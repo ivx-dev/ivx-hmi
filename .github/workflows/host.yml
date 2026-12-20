@@ -1,0 +1,13 @@
+name: IVX host
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    uses: ivx-dev/.github/.github/workflows/host.yml@253514c98d8752c0caa91ed0b9d471e6fe4c9b17
+    with:
+      mode: host

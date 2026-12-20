@@ -1,0 +1,50 @@
+"""ivx_hmi: the native Qt/QML HMI. M0: host smoke of a C++/QML application."""
+
+module(
+    name = "ivx_hmi",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_shell", version = "0.4.1")
+bazel_dep(name = "ivx_toolchain", version = "0.1.0")
+
+# The AGL 22.0.1 toolchain (GCC 15.3.0, glibc 2.43), the same pin as ivx.
+git_override(
+    module_name = "ivx_toolchain",
+    commit = "d3c6b71cd6211dc9ac36da19c5699c01b93a30cf",
+    remote = "https://github.com/ivx-dev/ivx-toolchain.git",
+)
+
+register_toolchains("@ivx_toolchain//toolchain:all")
+
+# Qt 6.12.0 and the Ubuntu 24.04 libraries it links against (bazel/deps.bzl).
+hmi_deps = use_extension("//bazel:deps.bzl", "hmi_deps")
+use_repo(hmi_deps, "noble_sysroot", "qt")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Qt 6.12 needs CMake >= 3.25. Same release and archive rules_foreign_cc 0.14.0
+# prebuilds.
+http_archive(
+    name = "cmake",
+    build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/cmake"])
+filegroup(name = "all", srcs = glob(["bin/**", "share/**"]))
+""",
+    sha256 = "3b72fde0d40fa8be617667ea08d12c5ee47f6cf8950c2fbfcf2acfb5f83fb9de",
+    strip_prefix = "cmake-3.31.1-linux-x86_64",
+    urls = ["https://github.com/Kitware/CMake/releases/download/v3.31.1/cmake-3.31.1-linux-x86_64.tar.gz"],
+)
+
+http_archive(
+    name = "ninja",
+    build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["ninja"])
+""",
+    sha256 = "6f98805688d19672bd699fbbfa2c2cf0fc054ac3df1f0e6a47664d963d530255",
+    urls = ["https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip"],
+)

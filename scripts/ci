@@ -1,0 +1,13 @@
+#!/bin/sh
+# Entry point for the shared IVX workflow (ivx-dev/.github host.yml).
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-host}" in
+  host)
+    mkdir -p reports
+    scripts/bazel test --lockfile_mode=error //...
+    cp bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
+    sha256sum bazel-bin/tests/smoke/smoke > reports/sha256.txt
+    ;;
+  *) exit 2 ;;
+esac
