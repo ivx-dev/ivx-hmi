@@ -1,0 +1,30 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# IVX Experience (L8), logical component ivx-experience: plain C++, no Qt.
+cc_library(
+    name = "experience",
+    srcs = ["Reference.cpp"],
+    hdrs = ["Experience.h", "Reference.h"],
+    visibility = ["//visibility:public"],
+)
+
+# For the System UI's CMake build (linked into the same host process for now).
+cc_static_library(
+    name = "libexperience",
+    deps = [":experience"],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "headers",
+    srcs = ["Experience.h", "Reference.h"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "reference_test",
+    size = "small",
+    srcs = ["reference_test.cpp"],
+    deps = [":experience"],
+)

@@ -1,0 +1,6 @@
+{
+  "name": "Broken",
+  "icon": "app",
+  "order": 90,
+  "presentations": [{"id": "full", "kind": "full"}]
+}

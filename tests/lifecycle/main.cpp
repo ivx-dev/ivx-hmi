@@ -113,9 +113,11 @@ int main(int argc, char** argv) {
     peer->inject(sample(1, 101500000));
     CHECK(QTest::qWaitFor([&] { return other && shown(other) == "101500000 Hz"; }, 1000));
     const auto peerPid = core.backendPid("receiver");
+    const auto peerGeneration = core.generation("receiver");
     CHECK(peerPid > 0 && peerPid != radioPid && peerPid != app.applicationPid());
     CHECK(::kill(peerPid, SIGKILL) == 0);
     CHECK(wait("receiver", State::Failed) && core.error("receiver") == "Backend crashed");
+    CHECK(core.generation("receiver") > peerGeneration);  // a failure invalidates the generation
     CHECK(!peer && !other && reaped(peerPid) && !core.available("receiver"));
     CHECK(core.backendPid("radio") == radioPid && core.state("radio") == State::Active);
     stub->inject(sample(3, 98700000));
@@ -203,6 +205,13 @@ int main(int argc, char** argv) {
     CHECK(core.remove("receiver") && core.state("receiver") == State::Missing);
     std::puts("PASS fresh retry, pending reply teardown, stalled child shutdown and startup cancellation");
 
+    // Presentations: the card replaces the full item; no card for a feature without one.
+    const auto radioGeneration = core.generation("radio");
+    QPointer<QQuickItem> card = core.present("radio", "card");
+    CHECK(card && !panel && shown(card) == "98.7 MHz" && !core.present("radio", "external"));
+    panel = core.present("radio", "full");
+    CHECK(panel && !card && shown(panel) == "98.7 MHz" && core.generation("radio") == radioGeneration);
+    CHECK(core.manifest("radio")["ui"].toObject()["name"] == "Radio" && core.manifest("missing").isEmpty());
     stub->inject(sample(4, 99000000, 300000000));
     CHECK(QTest::qWaitFor([&] { return panel && shown(panel) == "99 MHz"; }, 1000));
     CHECK(QTest::qWaitFor([&] { return panel && shown(panel) == "Unavailable"; }, 2000));

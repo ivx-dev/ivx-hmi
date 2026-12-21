@@ -1,0 +1,10 @@
+{
+  "name": "Radio",
+  "icon": "radio",
+  "order": 30,
+  "launcher": true,
+  "presentations": [
+    {"id": "full", "kind": "full"},
+    {"id": "card", "kind": "card", "region": "media"}
+  ]
+}

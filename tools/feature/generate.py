@@ -44,7 +44,38 @@ def projection(spec, graph, model):
     return dict(spec, node=node, request=request, reply=reply)
 
 
-def generate(spec, contract, templates, out, inputs):
+KINDS = {"card", "full", "external"}
+
+
+def presentation_ui(feature, ui, card):
+    """The System UI descriptor of a feature (launcher entry and presentations), checked.
+
+    Embedded in the manifest, so Core's discovery checks it with the rest of the identity.
+    Presentation IDs are qualified by the feature ID."""
+    if not isinstance(ui, dict) or set(ui) - {"name", "icon", "order", "launcher", "mandatory", "presentations"}:
+        raise ValueError("ui: expected name, icon, order, launcher, mandatory, presentations")
+    if not isinstance(ui.get("name"), str) or not ui["name"].strip():
+        raise ValueError("ui: name")
+    if not re.fullmatch("[a-z][a-z0-9_-]*", ui.get("icon", "app")):
+        raise ValueError("ui: icon")
+    if not isinstance(ui.get("order", 100), int):
+        raise ValueError("ui: order")
+    presentations = []
+    for entry in ui.get("presentations", [{"id": "full", "kind": "full"}]):
+        if set(entry) - {"id", "kind", "region"} or entry.get("kind") not in KINDS or \
+                not re.fullmatch("[a-z][a-z0-9_]*", entry.get("id", "")):
+            raise ValueError(f"ui: presentation {entry}")
+        if entry["kind"] == "card" and not card:
+            raise ValueError("ui: a card presentation needs the card QML")
+        presentations.append(dict(entry, id=f"{feature}.{entry['id']}"))
+    if len({p["id"] for p in presentations}) != len(presentations):
+        raise ValueError("ui: duplicate presentation id")
+    return {"name": ui["name"], "icon": ui.get("icon", "app"), "order": ui.get("order", 100),
+            "launcher": bool(ui.get("launcher", True)), "mandatory": bool(ui.get("mandatory", False)),
+            "presentations": presentations}
+
+
+def generate(spec, contract, templates, out, inputs, ui=None, card=False):
     graph = json.loads((contract / "graph.json").read_text())
     descriptor = (contract / "model.pb").read_bytes()
     values = projection(spec, graph, FileDescriptorSet.FromString(descriptor))
@@ -83,10 +114,22 @@ def generate(spec, contract, templates, out, inputs):
         "hostApi": 1,
         "profile": "sitl",
     }
+    if ui is not None:
+        manifest["ui"] = presentation_ui(feature, ui, card)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
-    descriptor, contract, templates, output, *inputs = map(Path, sys.argv[2:])
-    generate(dict(id=sys.argv[1], **json.loads(descriptor.read_text())),
-             contract, templates, output, inputs)
+    args = sys.argv[1:]
+    ui, card = None, False
+    while args[0].startswith("--"):          # --ui FILE, --card
+        flag = args.pop(0)
+        if flag == "--ui":
+            ui = json.loads(Path(args.pop(0)).read_text())
+        elif flag == "--card":
+            card = True
+        else:
+            raise SystemExit(f"unknown flag {flag}")
+    feature, descriptor, contract, templates, output, *inputs = args
+    generate(dict(id=feature, **json.loads(Path(descriptor).read_text())),
+             Path(contract), Path(templates), Path(output), list(map(Path, inputs)), ui, card)

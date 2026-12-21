@@ -14,9 +14,14 @@ if(NOT PANEL)
     set(PANEL "${app}/Panel.qml")
 endif()
 set_source_files_properties("${PANEL}" PROPERTIES QT_RESOURCE_ALIAS "Panel.qml")
+set(qml "${PANEL}")
+if(CARD)
+    set_source_files_properties("${CARD}" PROPERTIES QT_RESOURCE_ALIAS "Card.qml")
+    list(APPEND qml "${CARD}")
+endif()
 qt_add_resources(${target} panel
     PREFIX "/ivx/${id}"
-    FILES "${PANEL}"
+    FILES ${qml}
 )
 
 # One process per feature instance. Only Core loads the app library.

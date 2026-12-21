@@ -1,0 +1,86 @@
+#pragma once
+
+#include "Contracts.h"
+#include "Experience.h"
+#include "FeatureModel.h"
+#include "LayoutManager.h"
+#include "Registry.h"
+#include <QHash>
+#include <QObject>
+#include <QPointer>
+#include <QQuickItem>
+#include <functional>
+#include <memory>
+#include <optional>
+
+namespace ivx::ui {
+
+namespace exp = ivx::experience;
+
+// L7's side of the experience boundary. Gestures become L8 intents; L8's
+// decisions are executed here: Core is asked for readiness, the approved QML is
+// attached into the shell's regions, the layout is set, and the actual result is
+// acknowledged with the decision's identity. Nothing here chooses what to show.
+class PresentationHost : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)        // applied: home | full
+    Q_PROPERTY(QString active READ active NOTIFY changed FINAL)    // applied presentation (confirmed)
+    Q_PROPERTY(QString pending READ pending NOTIFY changed FINAL)  // decided, not yet applied
+    Q_PROPERTY(QString status READ status NOTIFY changed FINAL)
+    Q_PROPERTY(QString policy READ policy CONSTANT FINAL)
+
+public:
+    // Supplies the host-side binding (dependencies, projection) of a feature.
+    using Binding = std::function<std::unique_ptr<SnapshotModel>(const QJsonObject& manifest,
+                                                                 QStringList& dependencies)>;
+
+    PresentationHost(Registry& registry, FeatureModel& features, LayoutManager& layout,
+                     exp::Experience& experience, Binding binding);
+
+    void attach(QQuickItem* root);  // finds fullSlot and slot.<region>.<n>
+
+    QString mode() const { return projection_.applied.empty() ? "home" : "full"; }
+    QString active() const { return QString::fromStdString(projection_.applied); }
+    QString pending() const { return QString::fromStdString(projection_.pendingTarget); }
+    QString status() const { return QString::fromStdString(projection_.status); }
+    QString policy() const { return QString::fromStdString(experience_.name()); }
+    const exp::Projection& projection() const { return projection_; }
+    QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
+    QQuickItem* full() const { return fullItem_; }
+
+    // Intents. Asynchronous: the decision is executed from the event loop.
+    Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher");
+    Q_INVOKABLE void home(const QString& origin = "launcher");
+    Q_INVOKABLE void minimize() { persona(false, "persona"); }
+    Q_INVOKABLE void restore() { persona(true, "mic"); }
+
+signals:
+    void changed();
+    void decided(const ivx::experience::Decision& decision);
+
+private:
+    void persona(bool visible, const QString& origin);
+    void submit(exp::Intent intent);
+    void onDecision(const exp::Decision& decision);
+    void execute();
+    bool present(const exp::Decision& decision);
+    void acknowledge(const exp::Decision& decision, exp::Outcome outcome, const QString& reason = {});
+    void sync();
+    void refreshCards();
+    void place(QQuickItem* item, QQuickItem* slot);
+
+    Registry& registry_;
+    FeatureModel& features_;
+    LayoutManager& layout_;
+    exp::Experience& experience_;
+    Binding binding_;
+    exp::Projection projection_;
+    uint64_t requests_ = 0;
+    std::optional<exp::Decision> presenting_, persona_;  // decisions being executed
+    QString shownFeature_;  // feature whose full item is attached
+    QPointer<QQuickItem> fullItem_, fullSlot_;
+    QHash<QString, QList<QPointer<QQuickItem>>> regions_;  // region -> slots
+    QHash<QString, QPointer<QQuickItem>> cards_;           // feature -> card item
+};
+
+}  // namespace ivx::ui

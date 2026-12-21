@@ -1,0 +1,32 @@
+# IVX System UI (engineering prototype v0.1). Built through //system-ui:system-ui;
+# Bazel supplies the compiler, Qt, the sysroot, Core and the Radio scaffold.
+cmake_minimum_required(VERSION 3.25)
+project(ivx_system_ui LANGUAGES CXX)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
+qt_standard_project_setup(REQUIRES 6.12)
+
+add_library(systemui STATIC
+    Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
+    PresentationHost.h PresentationHost.cpp Shell.h)
+target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
+    "${RADIO}" "${RADIO}/radio-backend")
+target_link_libraries(systemui PUBLIC Qt6::Quick "${IVI_CORE}" "${EXPERIENCE}" "${WIRE}")
+
+set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
+list(TRANSFORM qml PREPEND "qml/")
+foreach(file IN LISTS qml)
+    get_filename_component(alias "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${alias}")
+endforeach()
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(systemui URI IVX.SystemUI VERSION 1.0 QML_FILES ${qml})
+
+qt_add_executable(ivx-system-ui main.cpp)
+target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
+
+if(TEST_MAIN)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(system_ui_test "${TEST_MAIN}")
+    target_link_libraries(system_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
+endif()

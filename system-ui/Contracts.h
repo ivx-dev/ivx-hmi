@@ -1,0 +1,84 @@
+#pragma once
+
+// L7 System UI descriptors (IVX System UI Engineering Prototype v0.1, §5).
+// The experience exchange (intent, decision, feedback, projection) is L8's
+// contract, in //experience; these are what L7 itself renders and lays out.
+
+#include <QList>
+#include <QQuickItem>
+#include <QRect>
+#include <QString>
+
+namespace ivx::ui {
+
+// presentation descriptor: one way a feature can be shown.
+struct PresentationDescriptor {
+    QString id;      // qualified, "<feature>.<name>"
+    QString kind;    // card | full | persona | external
+    QString region;  // card only: navigation | media | vehicle | context
+};
+
+// application descriptor: a registered feature as the System UI sees it.
+struct ApplicationDescriptor {
+    QString id;
+    QString name;
+    QString icon;
+    int order = 100;
+    bool launcher = true;
+    bool mandatory = false;
+    QString state;  // Core lifecycle state, by name
+    QString error;  // Core's reason, when Failed
+    quint64 generation = 0;
+    bool available = false;
+    QList<PresentationDescriptor> presentations;
+
+    const PresentationDescriptor* presentation(const QString& id) const {
+        for (const auto& p : presentations) if (p.id == id) return &p;
+        return nullptr;
+    }
+    const PresentationDescriptor* first(const QString& kind) const {
+        for (const auto& p : presentations) if (p.kind == kind) return &p;
+        return nullptr;
+    }
+};
+
+// registry snapshot with revision: what the System UI showed when a gesture was made.
+struct RegistrySnapshot {
+    quint64 revision = 0;
+    QList<ApplicationDescriptor> applications;
+
+    const ApplicationDescriptor* find(const QString& id) const {
+        for (const auto& a : applications) if (a.id == id) return &a;
+        return nullptr;
+    }
+    const ApplicationDescriptor* owner(const QString& presentation) const {
+        for (const auto& a : applications) if (a.presentation(presentation)) return &a;
+        return nullptr;
+    }
+};
+
+// layout descriptor: the persistent shell's regions (prototype §4.2 geometry fixture).
+struct LayoutDescriptor {
+    quint64 revision = 0;
+    bool personaExpanded = true;
+    QRect window{0, 0, 1280, 400};
+    QRect topBar;
+    QRect application;
+    QRect persona;  // empty when minimized
+};
+
+// Visual-tree search: QML items are found by their parent items, not QObject parents.
+template <typename Visit>
+void walk(QQuickItem* item, const Visit& visit) {
+    if (!item) return;
+    visit(item);
+    for (auto* child : item->childItems()) walk(child, visit);
+}
+
+inline QQuickItem* find(QQuickItem* root, const QString& objectName) {
+    QQuickItem* found = nullptr;
+    walk(root, [&](QQuickItem* item) { if (!found && item->objectName() == objectName) found = item; });
+    return found;
+}
+
+}  // namespace ivx::ui

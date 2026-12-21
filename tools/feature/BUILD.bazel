@@ -21,11 +21,13 @@ py_test(
     args = [
         "$(rootpath @ivx//sitl:ivxapi_contract)",
         "$(rootpath //features/radio:scaffold)",
+        "$(rootpath //features/radio:ui.json)",
         "$(rootpaths @ivx//sitl/native:feature_inputs)",
     ],
     data = [
         ":templates",
         "//features/radio:scaffold",
+        "//features/radio:ui.json",
         "@ivx//sitl:ivxapi_contract",
         "@ivx//sitl/native:feature_inputs",
     ],

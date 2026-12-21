@@ -1,0 +1,103 @@
+// L8 contract tests (Foundation v0.1 §7, L8-P01/P03/P04/P05) against the
+// reference implementation, with no Qt at all. The same tests are meant to run
+// against a Metis Director adapter before ownership switches to it.
+#include "Reference.h"
+#include <cstdio>
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); return 1; } } while (0)
+
+using namespace ivx::experience;
+
+static Feature feature(const std::string& id, uint64_t gen = 1, Eligibility e = Eligibility::Eligible) {
+    return {id, gen, e, Readiness::Idle, {}, {{id + ".full", "full"}, {id + ".card", "card"}}};
+}
+
+int main() {
+    Reference l8;
+    std::vector<Decision> published;
+    Projection seen;
+    l8.connect([&](const Decision& d) { published.push_back(d); }, [&](const Projection& p) { seen = p; });
+    uint64_t request = 0;
+    auto select = [&](const std::string& target) {
+        return l8.submit({++request, "launcher", IntentKind::Select, target, true, seen.epoch});
+    };
+    auto applied = [&](const Decision& d) {
+        l8.feedback({d.decision, d.epoch, d.generation, Outcome::Applied, d.target, d.personaVisible, 1, {}});
+    };
+
+    // L8-P01: starts at Home with Nina expanded; nothing pending.
+    CHECK(seen.applied.empty() && seen.desired.empty() && !seen.pending && seen.desiredPersona && seen.appliedPersona);
+    l8.registry({1, {feature("radio"), feature("receiver"), feature("off", 1, Eligibility::Disabled)}});
+
+    // Unknown, disabled and non-selectable targets are denied; Home stays.
+    CHECK(select("camera.full").status == DecisionStatus::Denied);
+    CHECK(select("off.full").status == DecisionStatus::Denied && seen.status == "off is disabled");
+    CHECK(select("radio.card").status == DecisionStatus::Denied);
+    CHECK(seen.applied.empty() && !seen.pending);
+
+    // L8-P03: pending until the matching acknowledgement; then applied.
+    const auto radio = select("radio.full");
+    CHECK(radio.status == DecisionStatus::Pending && radio.feature == "radio" && radio.generation == 1);
+    CHECK(seen.pending == radio.decision && seen.desired == "radio.full" && seen.applied.empty());
+    l8.feedback({radio.decision + 100, 0, 1, Outcome::Applied, "radio.full", true, 1, {}});  // foreign
+    CHECK(seen.ignored == 1 && seen.applied.empty());
+    applied(radio);
+    CHECK(seen.applied == "radio.full" && !seen.pending && seen.activity == "activity:radio");
+
+    // Home does not stop the activity.
+    const auto home = l8.submit({++request, "launcher", IntentKind::Home, {}, true, seen.epoch});
+    CHECK(home.mode == Mode::Home && seen.pending == home.decision);
+    applied(home);
+    CHECK(seen.applied.empty() && seen.activities == std::vector<std::string>{"activity:radio"});
+
+    // Rapid selection: the newer decision fences the older; its late ack is ignored.
+    const auto first = select("receiver.full");
+    const auto second = select("radio.full");
+    CHECK(seen.pending == second.decision);
+    applied(first);
+    CHECK(seen.ignored == 2 && seen.applied.empty());
+    applied(second);
+    CHECK(seen.applied == "radio.full");
+
+    // Failure keeps the valid applied presentation.
+    const auto failing = select("receiver.full");
+    l8.feedback({failing.decision, failing.epoch, failing.generation, Outcome::Failed, {}, true, 1, "QML error"});
+    CHECK(seen.applied == "radio.full" && seen.desired == "radio.full" && seen.status == "QML error");
+
+    // L8-P04: a generation change fences a pending decision...
+    const auto pending = select("receiver.full");
+    l8.registry({2, {feature("radio"), feature("receiver", 2), feature("off", 1, Eligibility::Disabled)}});
+    CHECK(!seen.pending && seen.desired == "radio.full");
+    applied(pending);
+    CHECK(seen.applied == "radio.full" && seen.ignored == 3);
+    // ...and removal of the applied feature selects Home, ending its activity.
+    published.clear();
+    l8.registry({3, {feature("receiver", 2)}});
+    CHECK(published.size() == 1 && published[0].mode == Mode::Home && seen.applied.empty());
+    CHECK(seen.status == "radio was removed" && seen.activities.empty());
+    applied(published[0]);
+    CHECK(!seen.pending && seen.applied.empty());
+    // A failed feature is not selectable; its acknowledgement for an old generation is ignored.
+    const auto again = select("receiver.full");
+    l8.registry({4, {{"receiver", 3, Eligibility::Failed, Readiness::Idle, "Backend crashed", {{"receiver.full", "full"}}}}});
+    CHECK(!seen.pending && seen.status == "receiver: Backend crashed");
+    applied(again);
+    CHECK(seen.applied.empty());
+    CHECK(select("receiver.full").reason == "receiver has failed: Backend crashed");
+
+    // L8-P05: Nina visibility is independent of the presentation; it fences nothing.
+    l8.registry({5, {feature("radio", 4)}});
+    const auto shown = select("radio.full");
+    const auto hide = l8.submit({++request, "launcher", IntentKind::Persona, {}, false, seen.epoch});
+    CHECK(seen.pending == shown.decision && !seen.desiredPersona && seen.appliedPersona);
+    l8.feedback({hide.decision, hide.epoch, 0, Outcome::Applied, {}, false, 2, {}});
+    CHECK(!seen.appliedPersona && seen.pending == shown.decision);
+    applied(shown);
+    CHECK(seen.applied == "radio.full" && !seen.appliedPersona);
+    const auto restore = l8.submit({++request, "mic", IntentKind::Persona, {}, true, seen.epoch});
+    l8.feedback({restore.decision, restore.epoch, 0, Outcome::Applied, {}, true, 3, {}});
+    CHECK(seen.appliedPersona && seen.applied == "radio.full");
+
+    std::puts("PASS L8 reference: Home, selection, fencing, failure, removal, generation, persona");
+    return 0;
+}

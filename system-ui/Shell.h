@@ -1,0 +1,79 @@
+#pragma once
+
+#include "Reference.h"
+#include "FeatureModel.h"
+#include "LayoutManager.h"
+#include "PresentationHost.h"
+#include "Registry.h"
+#include "radio-backend/Projection.h"
+#include <QFile>
+#include <QJsonDocument>
+#include <QPointer>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+
+namespace ivx::ui {
+
+// The host process: IVI Core, L8 (the deterministic reference, linked in for
+// now) and the L7 System UI (registry model, layout, presentation host, QML).
+struct Shell {
+    // SITL scope of the Radio snapshot contract, shared by every radio-provider feature.
+    static constexpr radio::Request scope{4, 7, 2, 1};
+
+    Registry core;
+    FeatureModel features{core};
+    LayoutManager layout;
+    experience::Reference experience;
+    QHash<QString, QPointer<radio::Projection>> radios;  // feature -> live projection
+    PresentationHost host{core, features, layout, experience,
+                          [this](const QJsonObject& manifest, QStringList& dependencies)
+                              -> std::unique_ptr<SnapshotModel> {
+        // Bound by provider: every Radio-snapshot feature uses the same projection.
+        if (manifest["provider"] != "radio") return nullptr;
+        dependencies = {"Radio.Snapshot"};
+        auto model = std::make_unique<radio::Projection>(scope);
+        radios[manifest["id"].toString()] = model.get();
+        return model;
+    }};
+    QQmlApplicationEngine engine;
+    QQuickWindow* window = nullptr;
+
+    static QJsonObject manifest(const QString& path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return {};
+        return QJsonDocument::fromJson(file.readAll()).object();
+    }
+
+    // A feature package: <dir>/manifest.json, its app library and backend executable.
+    bool discover(const QString& app, const QString& backend, const QString& manifestPath) {
+        return core.discover(app, backend, manifest(manifestPath));
+    }
+
+    bool load() {
+        engine.setInitialProperties({{"host", QVariant::fromValue<QObject*>(&host)},
+                                     {"features", QVariant::fromValue<QObject*>(&features)},
+                                     {"layout", QVariant::fromValue<QObject*>(&layout)}});
+        engine.loadFromModule("IVX.SystemUI", "Main");
+        if (engine.rootObjects().isEmpty()) return false;
+        window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        if (!window) return false;
+        host.attach(window->contentItem());
+        return true;
+    }
+
+    QQuickItem* item(const QString& name) const {
+        return window ? find(window->contentItem(), name) : nullptr;
+    }
+
+    // SITL provider fixture: a sample for one feature's projection, valid for ttl.
+    bool inject(const QString& feature, uint64_t sequence, uint32_t hz, uint64_t ttl = 10000000000) {
+        auto model = radios.value(feature);
+        if (!model) return false;
+        const auto now = SnapshotModel::steadyNow();
+        model->inject({system_ivxapi_Reason_Reason_OK, scope.service_epoch, scope.provider_session,
+                       scope.profile_session, scope.target, sequence, sequence, hz, now, now + ttl});
+        return true;
+    }
+};
+
+}  // namespace ivx::ui

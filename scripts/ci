@@ -10,6 +10,10 @@ case "${1:-host}" in
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
     install -m 0644 bazel-testlogs/tests/lifecycle/lifecycle_test/test.log reports/lifecycle.log
     install -m 0644 bazel-testlogs/tools/feature/generator_test/test.log reports/generator.log
+    install -m 0644 bazel-testlogs/experience/reference_test/test.log reports/experience.log
+    install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.log reports/system-ui.log
+    mkdir -p reports/system-ui
+    install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-bin/features/radio/scaffold/manifest.json reports/radio-manifest.json
     sha256sum bazel-bin/tests/smoke/smoke bazel-bin/tests/feature/feature_host \
         bazel-bin/ivi-core/libivi-core.a bazel-bin/tests/lifecycle/lifecycle_host \
@@ -18,7 +22,8 @@ case "${1:-host}" in
         bazel-bin/features/radio/radio-backend \
         bazel-bin/tests/lifecycle/receiver/receiver-backend \
         bazel-bin/tests/lifecycle/broken/broken-backend \
-        bazel-bin/features/radio/libradio-app.so > reports/sha256.txt
+        bazel-bin/features/radio/libradio-app.so \
+        bazel-bin/system-ui/ivx-system-ui bazel-bin/system-ui/system_ui_test > reports/sha256.txt
     find bazel-bin/features/radio/scaffold -type f -print0 | LC_ALL=C sort -z | \
         xargs -0 sha256sum > reports/scaffold.sha256
     ;;
