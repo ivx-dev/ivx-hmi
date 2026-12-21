@@ -1,0 +1,9 @@
+load("//tools/feature:feature.bzl", "ivx_feature")
+
+package(default_testonly = True)
+
+ivx_feature(
+    name = "broken",
+    descriptor = "//features/radio:feature.json",
+    panel = "Broken.qml",
+)

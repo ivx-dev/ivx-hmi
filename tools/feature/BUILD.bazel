@@ -1,0 +1,33 @@
+load("@ivx_pip//:requirements.bzl", "requirement")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+
+py_binary(
+    name = "generate",
+    srcs = ["generate.py"],
+    deps = [requirement("protobuf")],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "templates",
+    srcs = glob(["templates/*"]),
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "generator_test",
+    size = "small",
+    srcs = ["generate.py", "generator_test.py"],
+    args = [
+        "$(rootpath @ivx//sitl:ivxapi_contract)",
+        "$(rootpath //features/radio:scaffold)",
+        "$(rootpaths @ivx//sitl/native:feature_inputs)",
+    ],
+    data = [
+        ":templates",
+        "//features/radio:scaffold",
+        "@ivx//sitl:ivxapi_contract",
+        "@ivx//sitl/native:feature_inputs",
+    ],
+    deps = [requirement("protobuf")],
+)

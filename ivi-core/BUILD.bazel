@@ -1,0 +1,20 @@
+load("//bazel:qt.bzl", "qt_build")
+
+filegroup(
+    name = "headers",
+    srcs = ["Registry.h", "SnapshotModel.h"],
+    visibility = ["//visibility:public"],
+)
+
+qt_build(
+    name = "ivi-core",
+    srcs = [
+        "Registry.cpp",
+        ":headers",
+        "//framework:headers",
+        "@ivx//sitl:ivxapi_contract",
+    ],
+    outs = ["libivi-core.a"],
+    args = "-DCONTRACT=$$top/$(execpath @ivx//sitl:ivxapi_contract)/model.pb",
+    visibility = ["//visibility:public"],
+)

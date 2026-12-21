@@ -7,13 +7,13 @@ module(
 
 bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
-bazel_dep(name = "rules_shell", version = "0.4.1")
+bazel_dep(name = "rules_shell", version = "0.6.1")
 bazel_dep(name = "ivx_toolchain", version = "0.1.0")
 
 # The AGL 22.0.1 toolchain (GCC 15.3.0, glibc 2.43), the same pin as ivx.
 git_override(
     module_name = "ivx_toolchain",
-    commit = "d3c6b71cd6211dc9ac36da19c5699c01b93a30cf",
+    commit = "29d0b25d94f96e5b856b62585579b271c996625a",
     remote = "https://github.com/ivx-dev/ivx-toolchain.git",
 )
 
@@ -48,3 +48,27 @@ exports_files(["ninja"])
     sha256 = "6f98805688d19672bd699fbbfa2c2cf0fc054ac3df1f0e6a47664d963d530255",
     urls = ["https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip"],
 )
+
+# Use the integration workspace's locked IVX-API model, gen-fc and nanopb.
+# Overrides in a dependency's MODULE are ignored by Bazel.
+bazel_dep(name = "ivx", version = "0.0.0")
+git_override(
+    module_name = "ivx",
+    commit = "b7843e20cab96f2dc91e27ecb52fee751179a1dd",
+    remote = "https://github.com/ivx-dev/ivx.git",
+    patches = ["//bazel:feature_inputs.patch"],
+    patch_strip = 1,
+)
+git_override(
+    module_name = "pero_theia",
+    commit = "6f4c4d991d7e229252c1fc46a70fafd5f5419c7c",
+    remote = "https://github.com/perotheia/theia.git",
+)
+
+bazel_dep(name = "rules_python", version = "1.7.0")
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(is_default = True, python_version = "3.10")
+
+# Read model.pb with the same protobuf wheel used by IVX's contract checker.
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+use_repo(pip, "ivx_pip")

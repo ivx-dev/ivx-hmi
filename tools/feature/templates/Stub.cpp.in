@@ -1,0 +1,31 @@
+#include "Wire.h"
+#include <QFile>
+#include <cstdio>
+
+using namespace ivx::${id};
+
+// A scoped loopback for SITL. The test driver stands in for the provider.
+// Closing Core's write end releases the instance, including on parent exit.
+int main() {
+    QFile input;
+    if (!input.open(stdin, QIODevice::ReadOnly)) return 1;
+    auto readFrame = [&] {
+        auto line = input.readLine(512);
+        return line.endsWith('\n') ? line.chopped(1) : QByteArray();
+    };
+    Request scope{};
+    if (!decode(readFrame(), system_ivxapi_${request}_fields, &scope) ||
+        !scope.service_epoch || !scope.provider_session || !scope.profile_session || !scope.target)
+        return 2;
+    std::puts("${id}-backend " IVX_CONTRACT_HASH);
+    std::fflush(stdout);
+    while (true) {
+        const auto frame = readFrame();
+        if (frame.isEmpty()) return input.atEnd() ? 0 : 3;
+        Snapshot sample{};
+        if (!decode(frame, system_ivxapi_${reply}_fields, &sample)) return 4;
+        if (!matches(scope, sample)) continue;
+        const auto reply = encode(sample);
+        if (reply.isEmpty() || std::puts(reply.constData()) < 0 || std::fflush(stdout)) return 5;
+    }
+}

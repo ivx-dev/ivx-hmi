@@ -1,0 +1,9 @@
+load("//tools/feature:feature.bzl", "ivx_feature")
+
+ivx_feature(
+    name = "radio",
+    descriptor = "feature.json",
+    panel = "RadioPanel.qml",
+)
+
+exports_files(["feature.json"], visibility = ["//tests/lifecycle:__subpackages__"])

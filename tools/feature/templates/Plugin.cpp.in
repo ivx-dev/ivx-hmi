@@ -1,0 +1,12 @@
+#include "Feature.h"
+
+class Plugin final : public QObject, public ivx::Feature {
+    Q_OBJECT
+    Q_PLUGIN_METADATA(IID IVX_FEATURE_IID FILE "../manifest.json")
+    Q_INTERFACES(ivx::Feature)
+
+public:
+    QUrl panel() const override { return QUrl(QStringLiteral("qrc:/ivx/${id}/Panel.qml")); }
+};
+
+#include "Plugin.moc"

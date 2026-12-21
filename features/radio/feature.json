@@ -1,0 +1,5 @@
+{
+  "provider": "radio",
+  "field": "frequency_hz",
+  "unit": "Hz"
+}

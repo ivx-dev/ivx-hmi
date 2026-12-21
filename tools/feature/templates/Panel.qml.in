@@ -1,0 +1,11 @@
+import QtQuick
+
+Item {
+    required property QtObject model
+    readonly property alias shown: value.text
+
+    Text {
+        id: value
+        text: model.available ? model.value + " ${unit}" : qsTr("Unavailable")
+    }
+}

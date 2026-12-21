@@ -1,0 +1,40 @@
+#pragma once
+
+#include "Wire.h"
+#include "SnapshotModel.h"
+
+namespace ivx::${id} {
+
+// Host-only projection. A new service/profile scope requires a new instance.
+class Projection final : public SnapshotModel {
+public:
+    explicit Projection(Request scope, Clock simulated = {})
+        : SnapshotModel(std::move(simulated)), scope_(scope) {}
+
+    const Request& request() const { return scope_; }
+
+    QByteArray binding() const override { return encode(scope_); }
+
+    // Only the SITL driver injects provider observations.
+    void inject(const Snapshot& sample) { sendFixture(encode(sample)); }
+
+    bool receive(const QByteArray& frame) override {
+        Snapshot sample{};
+        if (!decode(frame, system_ivxapi_${reply}_fields, &sample)) return false;
+        accept(sample);
+        return true;
+    }
+
+    bool accept(const Snapshot& snapshot) {
+        if (!matches(scope_, snapshot)) return false;
+        std::optional<quint32> value;
+        if (snapshot.reason == system_ivxapi_Reason_Reason_OK) value = snapshot.${field};
+        return publish(value, snapshot.state_revision, snapshot.stream_sequence,
+                       snapshot.observed_ns, snapshot.valid_until_ns);
+    }
+
+private:
+    const Request scope_;
+};
+
+}  // namespace ivx::${id}

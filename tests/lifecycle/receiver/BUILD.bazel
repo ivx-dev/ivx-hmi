@@ -1,0 +1,9 @@
+load("//tools/feature:feature.bzl", "ivx_feature")
+
+package(default_testonly = True)
+
+# Second application identity using the same Radio snapshot contract.
+ivx_feature(
+    name = "receiver",
+    descriptor = "//features/radio:feature.json",
+)
