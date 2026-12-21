@@ -6,6 +6,7 @@
 // active). Gestures are mouse clicks on the real items. Screenshots go to $OUT.
 #include "Shell.h"
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 #include <csignal>
@@ -24,7 +25,7 @@ static bool reaped(qint64 pid) { return pid > 0 && ::kill(pid, 0) < 0 && errno =
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 10);
+    CHECK(argc == 12);
     const QString out = qEnvironmentVariable("OUT");
     ivx::ui::Shell shell;
     auto& core = shell.core;
@@ -52,6 +53,27 @@ int main(int argc, char** argv) {
     auto shown = [](QQuickItem* i) { return i ? i->property("shown").toString() : QString(); };
     auto projection = [&] { return host.projection(); };
 
+    // Nina as a persona component (contract ivx.persona/1): the reference window
+    // host with a fixture item, in its own process, started with L8.
+    const QString manifestPath = qEnvironmentVariable("TEST_TMPDIR", "/tmp") + "/persona.json";
+    {
+        QFile file(manifestPath);
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(QJsonObject{
+            {"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"}, {"mandatory", true},
+            {"version", "0-fixture"}, {"appId", "ivx-nina"},
+            {"exec", QJsonArray{argv[10], "--app-id", "ivx-nina", "--qml", argv[11]}}}).toJson());
+    }
+    QString personaError;
+    CHECK(shell.usePersona(manifestPath, &personaError));
+    auto& nina = shell.persona;
+    auto region = [&] {  // the persona region in global coordinates, as the component must cover it
+        auto* r = item("persona.region");
+        return r && r->isVisible()
+            ? r->mapRectToScene(QRectF(0, 0, r->width(), r->height())).toRect().translated(shell.window->position())
+            : QRect();
+    };
+
     // UI-P01: the persistent surface and the geometry fixture (mockup A).
     CHECK(shell.load());
     CHECK(QTest::qWaitForWindowExposed(shell.window));
@@ -62,6 +84,14 @@ int main(int argc, char** argv) {
     CHECK(host.mode() == "home" && host.policy() == "L8 reference (deterministic)");
     CHECK(projection().desiredPersona && projection().appliedPersona && !projection().pending);
     shot("p01-home-empty");
+    // Nina starts with L8 and covers her region under the System UI's header.
+    CHECK(wait([&] { return nina.ready() && nina.shown(); }));
+    CHECK(region().size() == QSize(370, 336) && region().topLeft() == shell.window->position() + QPoint(910, 64));
+    CHECK(wait([&] { return nina.appliedRect() == region(); }));
+    CHECK(item("persona.fallback")->property("text").toString().isEmpty());
+    const auto ninaPid = nina.pid();
+    CHECK(ninaPid > 0 && ninaPid != app.applicationPid());
+    std::puts("PASS NINA-P01 the persona component starts with L8 and covers 370x336 at (910,64)");
     std::puts("PASS UI-P01 1280x400 surface, main 910 + persona 370, top bar 64; L8 starts at Home, Nina expanded");
 
     // UI-P02: launcher entries come from the registry; no shell edits.
@@ -116,9 +146,12 @@ int main(int argc, char** argv) {
     CHECK(click("persona.minimize"));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 1280, 336); }));
     CHECK(shell.layout.descriptor().application == rect("application"));
+    // Acknowledged once Nina's window reports itself hidden, not before.
+    CHECK(wait([&] { return !projection().appliedPersona; }) && !nina.shown());
     CHECK(shell.layout.descriptor().revision == projection().layoutRevision);
     const auto minimizedRevision = projection().layoutRevision;
     CHECK(!projection().appliedPersona && rect("persona").isNull() && rect("topBar") == QRect(0, 0, 1280, 64));
+    CHECK(!nina.shown() && nina.pid() == ninaPid);  // hidden, still running
     CHECK(item("mic")->isVisible() && rect("mic").right() < 1280);
     CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() > 300; }));
     shot("p04-home-minimized");  // mockup B
@@ -129,10 +162,31 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return rect("persona") == QRect(910, 0, 370, 400); }));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 910, 336); }));
     CHECK(shell.layout.descriptor().persona == rect("persona"));
+    CHECK(wait([&] { return projection().appliedPersona; }));  // once Nina's window shows again
     CHECK(projection().layoutRevision > minimizedRevision);
     CHECK(!shell.layout.captureGranted() && !item("mic")->isVisible());
     CHECK(host.active() == "radio.full" && projection().appliedPersona);
+    CHECK(wait([&] { return nina.shown() && nina.appliedRect() == region(); }) && nina.pid() == ninaPid);
     std::puts("PASS UI-P04/L8-P05 Nina minimize/restore independent of the presentation, no capture grant");
+
+    // Nina's process crashes: the System UI says so in her region, restarts her,
+    // and places her again; the presentation is untouched.
+    CHECK(::kill(ninaPid, SIGKILL) == 0);
+    CHECK(wait([&] { return nina.state() == "restarting"; }));
+    CHECK(item("persona.fallback")->property("text").toString() == "Nina is restarting…");
+    CHECK(host.active() == "radio.full");
+    CHECK(wait([&] { return nina.ready() && nina.shown() && nina.appliedRect() == region(); }));
+    CHECK(nina.pid() != ninaPid && nina.restarts() == 1 && reaped(ninaPid));
+    // Minimized while she is down: the layout is acknowledged alone; she comes back hidden.
+    const auto secondPid = nina.pid();
+    CHECK(::kill(secondPid, SIGKILL) == 0);
+    CHECK(wait([&] { return nina.state() == "restarting"; }));
+    CHECK(click("persona.minimize"));
+    CHECK(wait([&] { return !projection().appliedPersona; }));
+    CHECK(wait([&] { return nina.ready() && nina.appliedRevision() > 0 && !nina.shown(); }));
+    CHECK(click("mic"));
+    CHECK(wait([&] { return projection().appliedPersona && nina.shown() && nina.appliedRect() == region(); }));
+    std::puts("PASS NINA-P02 crash: truthful fallback, restart, placed again; minimize while down");
 
     // UI-P05 / L8-P03: delayed readiness and stale selections.
     CHECK(click("launcher.receiver"));

@@ -93,6 +93,26 @@ void PresentationHost::schedule() {
     QTimer::singleShot(0, this, &PresentationHost::execute);
 }
 
+void PresentationHost::setPersona(PersonaComponent* component) {
+    component_ = component;
+    connect(component, &PersonaComponent::applied, this, &PresentationHost::personaPlaced);
+    connect(component, &PersonaComponent::changed, this, &PresentationHost::personaPlaced);
+}
+
+// The component reported a placement, or its state changed: settle a waiting
+// persona decision. Down, it cannot confirm; the layout alone is acknowledged.
+void PresentationHost::personaPlaced() {
+    if (!awaitingPersona_ || !component_) return;
+    const auto [d, revision] = *awaitingPersona_;
+    if (component_->ready() && !component_->placed(revision)) return;
+    awaitingPersona_.reset();
+    if (!current(d)) return;
+    if (component_->ready() && component_->shown() != d.personaVisible)
+        acknowledge(d, exp::Outcome::Failed, component_->name() + " window did not follow the layout");
+    else
+        acknowledge(d, exp::Outcome::Applied);
+}
+
 void PresentationHost::execute() {
     queued_ = false;
     executing_ = true;
@@ -101,7 +121,10 @@ void PresentationHost::execute() {
         if (current(d)) {
             if (d.personaVisible) layout_.restore();
             else layout_.minimize();
-            acknowledge(d, exp::Outcome::Applied);
+            layout_.measure();
+            const auto revision = component_ ? component_->sync() : 0;
+            if (revision && !component_->placed(revision)) awaitingPersona_ = {{d, revision}};
+            else acknowledge(d, exp::Outcome::Applied);
         }
         if (persona_ && persona_->decision == d.decision && persona_->epoch == d.epoch) persona_.reset();
     }

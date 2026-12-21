@@ -4,6 +4,7 @@
 #include "Experience.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
+#include "PersonaComponent.h"
 #include "Registry.h"
 #include <QHash>
 #include <QObject>
@@ -54,6 +55,10 @@ public:
     // Intents. Asynchronous: the decision is executed from the event loop.
     Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher");
     Q_INVOKABLE void home(const QString& origin = "launcher");
+    // The persona component, if any: persona decisions are acknowledged once its
+    // window reports the placement applied (or at once, degraded, while it is down).
+    void setPersona(PersonaComponent* component);
+
     Q_INVOKABLE void minimize() { persona(false, "persona"); }
     Q_INVOKABLE void restore() { persona(true, "mic"); }
 
@@ -85,6 +90,9 @@ private:
     exp::Projection projection_;
     uint64_t requests_ = 0;
     std::optional<exp::Decision> presenting_, persona_;  // decisions being executed
+    QPointer<PersonaComponent> component_;
+    std::optional<std::pair<exp::Decision, quint64>> awaitingPersona_;  // decision, placement revision
+    void personaPlaced();
     bool executing_ = false, queued_ = false, again_ = false;
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_;

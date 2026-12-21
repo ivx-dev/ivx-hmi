@@ -50,6 +50,31 @@ scene after layout, assigning a revision to the observed geometry. These
 measurements provide host evidence only. AGL surface and focus confirmation
 remain open.
 
+## Nina: the persona component
+
+Nina is mandatory and is started with L8 when the System UI starts. Core does
+not discover her. She runs as a separate process with her own window, so she
+can be updated (Mender) and restarted independently of the System UI, and the
+System UI places that window over its persona region (370×336 under the
+header, at (910,64) when expanded). The contract is `ivx.persona/1`; its text
+is in [`PersonaComponent.h`](PersonaComponent.h). In short:
+- **Manifest:** id, kind `persona`, contract, mandatory, version, appId, exec and env.
+- **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
+  `applied <rev> x y w h visible` from her window.
+
+A persona decision from L8 is acknowledged only when her window reports the
+placement applied. While she is down, the layout alone is acknowledged and
+her region says so ("Nina is restarting…"). The System UI restarts her with a
+bounded backoff, and minimizing her only hides her window.
+
+[`persona/main.cpp`](persona/main.cpp) (`ivx-persona`) is the reference
+window host, used by the tests with a fixture item. Nina's own host is
+`nina-car` (nina-kiosk `qt/`, car build).
+
+```sh
+bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json ...
+```
+
 ## Engineering record
 
 2026-12-21, branch `launcher/system-ui` on main `0e0ba2f` (PR #2 merged, with

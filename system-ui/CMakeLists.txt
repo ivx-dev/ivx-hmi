@@ -7,7 +7,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp Shell.h)
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp Shell.h)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
     "${RADIO}" "${RADIO}/radio-backend")
@@ -23,6 +23,8 @@ set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(systemui URI IVX.SystemUI VERSION 1.0 QML_FILES ${qml})
 
 qt_add_executable(ivx-system-ui main.cpp)
+qt_add_executable(ivx-persona persona/main.cpp)
+target_link_libraries(ivx-persona PRIVATE Qt6::Quick)
 target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
 
 if(TEST_MAIN)

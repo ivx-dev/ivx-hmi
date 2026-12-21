@@ -9,6 +9,7 @@ Window {
     required property QtObject host
     required property QtObject features
     required property QtObject layout
+    required property QtObject persona
 
     width: 1280
     height: 400
@@ -62,6 +63,7 @@ Window {
         PersonaPanel {
             objectName: "persona"
             host: window.host
+            persona: window.persona
             visible: window.layout.personaExpanded
             Layout.fillHeight: true
             Layout.preferredWidth: window.layout.personaWidth
