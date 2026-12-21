@@ -31,6 +31,13 @@ public:
     bool initialize(const QString& id, const QStringList& dependencies,
                     std::unique_ptr<SnapshotModel> model);
     QQuickItem* activate(const QString& id);  // Borrowed until Active ends.
+    // From Ready or Active: create the feature's "full" (Panel.qml) or "card" (Card.qml)
+    // item, replacing the one shown before. Borrowed until the next present or Active ends.
+    QQuickItem* present(const QString& id, const QString& kind);
+    QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
+    // Feature generation: new at discovery and at each failure. A change
+    // invalidates sessions and decisions made against the old generation.
+    quint64 generation(const QString& id) const;
     bool deactivate(const QString& id);
     bool setEnabled(const QString& id, bool enabled);
     bool remove(const QString& id);  // Only after teardown completes.
@@ -46,6 +53,7 @@ private:
     struct Entry;
     Entry* find(const QString& id) const;
     std::map<QString, std::unique_ptr<Entry>> entries_;
+    quint64 generations_ = 0;
 };
 
 }  // namespace ivx

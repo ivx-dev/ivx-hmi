@@ -1,0 +1,23 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+exports_files(["main.cpp"])
+
+FEATURES = [
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+    "//tests/lifecycle/receiver:libreceiver-app.so",
+    "//tests/lifecycle/receiver:receiver-backend",
+    "//tests/lifecycle/receiver:scaffold",
+    "//tests/lifecycle/broken:libbroken-app.so",
+    "//tests/lifecycle/broken:broken-backend",
+    "//tests/lifecycle/broken:scaffold",
+]
+
+sh_test(
+    name = "system_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath //system-ui:system_ui_test)"] + ["$(rootpath %s)" % target for target in FEATURES],
+    data = ["//system-ui:system_ui_test"] + FEATURES,
+)

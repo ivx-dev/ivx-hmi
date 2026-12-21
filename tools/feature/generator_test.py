@@ -9,7 +9,7 @@ import unittest
 from generate import generate
 
 
-CONTRACT, PACKAGE, *INPUTS = map(Path, sys.argv[1:])
+CONTRACT, PACKAGE, RADIO_UI, *INPUTS = map(Path, sys.argv[1:])
 TEMPLATES = Path(__file__).parent / "templates"
 RADIO = dict(id="radio", provider="radio", field="frequency_hz", unit="Hz")
 
@@ -22,7 +22,7 @@ class GeneratorTest(unittest.TestCase):
     def test_repeatable(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "output"
-            generate(RADIO, CONTRACT, TEMPLATES, out, INPUTS)
+            generate(RADIO, CONTRACT, TEMPLATES, out, INPUTS, json.loads(RADIO_UI.read_text()), True)
             self.assertEqual(contents(out), contents(PACKAGE))
             hooks = next(p for p in INPUTS if p.name == "scaffold") / "apps/NativeControls/impl"
             for name in ("Radio_state.hh", "Radio_handlers.cc"):
@@ -30,6 +30,25 @@ class GeneratorTest(unittest.TestCase):
                                  (hooks / name).read_bytes())
             with self.assertRaises(FileExistsError):
                 generate(RADIO, CONTRACT, TEMPLATES, out, INPUTS)
+
+    def test_ui_descriptor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            generate(RADIO, CONTRACT, TEMPLATES, out, INPUTS, json.loads(RADIO_UI.read_text()), True)
+            ui = json.loads((out / "manifest.json").read_text())["ui"]
+            self.assertEqual(ui["name"], "Radio")
+            self.assertEqual([p["id"] for p in ui["presentations"]], ["radio.full", "radio.card"])
+            self.assertFalse(ui["mandatory"])
+
+    def test_invalid_ui(self):
+        ui = json.loads(RADIO_UI.read_text())
+        for bad, card in ((dict(ui, name=""), True), (dict(ui, colour="red"), True), (ui, False),
+                          (dict(ui, presentations=[{"id": "x", "kind": "window"}]), True),
+                          (dict(ui, presentations=[{"id": "x", "kind": "full"}] * 2), True),
+                          (dict(ui, icon="../x"), True)):
+            with self.subTest(ui=bad, card=card), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError):
+                    generate(RADIO, CONTRACT, TEMPLATES, Path(tmp), INPUTS, bad, card)
 
     def test_new_identity(self):
         with tempfile.TemporaryDirectory() as tmp:

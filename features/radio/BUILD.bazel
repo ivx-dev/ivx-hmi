@@ -2,8 +2,10 @@ load("//tools/feature:feature.bzl", "ivx_feature")
 
 ivx_feature(
     name = "radio",
+    card = "RadioCard.qml",
     descriptor = "feature.json",
     panel = "RadioPanel.qml",
+    ui = "ui.json",
 )
 
-exports_files(["feature.json"], visibility = ["//tests/lifecycle:__subpackages__"])
+exports_files(["feature.json", "ui.json"], visibility = ["//visibility:public"])

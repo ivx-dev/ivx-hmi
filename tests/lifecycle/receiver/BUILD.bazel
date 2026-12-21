@@ -6,4 +6,6 @@ package(default_testonly = True)
 ivx_feature(
     name = "receiver",
     descriptor = "//features/radio:feature.json",
+    testonly = True,
+    ui = "ui.json",
 )

@@ -1,0 +1,6 @@
+{
+  "name": "Receiver",
+  "icon": "radio",
+  "order": 60,
+  "presentations": [{"id": "full", "kind": "full"}]
+}

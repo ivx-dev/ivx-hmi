@@ -164,8 +164,18 @@ four-part reference. [Qt Interface Framework research](https://github.com/ivx-de
 continues independently. This slice uses Qt Core plugins and the existing
 Artheia model directly.
 
-`scripts/ci host` runs the generator, Core lifecycle, Theia read and
-original window tests. See `reports/` for the logs, manifest and artifact hashes.
+To show a feature in the System UI, add the `ui` descriptor (launcher entry and
+presentations) and an optional `card` QML file; see [system-ui](system-ui/README.md).
+
+## System UI and L8 Experience
+
+[`system-ui`](system-ui/README.md) is the persistent 1280×400 System UI (L7).
+[`experience`](experience/README.md) is the first executable L8: a Qt-free,
+deterministic reference behind the experience boundary. Launcher selections
+are L8 intents. L7 executes L8's decisions through Core and acknowledges them.
+
+`scripts/ci host` runs the generator, Core lifecycle, Theia read,
+L8 contract, System UI scenario and original window tests. See `reports/` for the logs, manifest and artifact hashes.
 
 ## M0: native C++/QML host smoke
 

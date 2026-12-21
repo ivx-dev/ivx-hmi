@@ -6,4 +6,6 @@ ivx_feature(
     name = "broken",
     descriptor = "//features/radio:feature.json",
     panel = "Broken.qml",
+    testonly = True,
+    ui = "ui.json",
 )

@@ -5,8 +5,20 @@ Item {
     required property QtObject model
     readonly property alias shown: frequency.text
 
-    Text {
-        id: frequency
-        text: model.available ? (model.value / 1000000).toString() + " MHz" : qsTr("Unavailable")
+    Column {
+        anchors.centerIn: parent
+        spacing: 6
+        Text {
+            text: qsTr("Radio")
+            color: "#9a9a9a"
+            font.pixelSize: 16
+        }
+        Text {
+            id: frequency
+            text: model.available ? (model.value / 1000000).toString() + " MHz" : qsTr("Unavailable")
+            color: "#f2f2f2"
+            font.pixelSize: 44
+            font.weight: Font.DemiBold
+        }
     }
 }

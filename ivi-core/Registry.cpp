@@ -16,11 +16,13 @@ namespace ivx {
 struct Registry::Entry : QObject {
     Registry& owner;
     const QString id;
+    const QJsonObject meta;
     const QJsonArray required;
     QPluginLoader loader;
     QProcess backend;
     QTimer timeout;
     State state = State::Registered;
+    quint64 generation = ++owner.generations_;
     State afterStop = State::Registered;
     bool releasePending = false;
     bool creatingPanel = false;
@@ -28,10 +30,11 @@ struct Registry::Entry : QObject {
     std::unique_ptr<SnapshotModel> model;
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
+    std::unique_ptr<QQmlComponent> card;
     std::unique_ptr<QQuickItem> panel;
 
     Entry(Registry& owner, const QString& app, const QString& executable, const QJsonObject& meta)
-        : owner(owner), id(meta["id"].toString()), required(meta["requires"].toArray()), loader(app) {
+        : owner(owner), id(meta["id"].toString()), meta(meta), required(meta["requires"].toArray()), loader(app) {
         backend.setProgram(executable);
         backend.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         timeout.setSingleShot(true);
@@ -79,6 +82,7 @@ struct Registry::Entry : QObject {
 
     void release() {
         panel.reset();
+        card.reset();
         component.reset();
         engine.reset();
         if (model) model->revoke();
@@ -116,7 +120,14 @@ struct Registry::Entry : QObject {
     bool fail(QString reason) {
         if (state == State::Stopping) return false;
         error = std::move(reason);
+        generation = ++owner.generations_;
         stop(State::Failed);
+        return false;
+    }
+
+    bool hasCard() const {
+        for (const auto& p : meta["ui"].toObject()["presentations"].toArray())
+            if (p.toObject()["kind"] == "card") return true;
         return false;
     }
 
@@ -174,6 +185,10 @@ struct Registry::Entry : QObject {
         engine = std::make_unique<QQmlEngine>();
         component = std::make_unique<QQmlComponent>(engine.get(), url);
         if (!component->isReady()) return fail(component->errorString());
+        if (hasCard()) {
+            card = std::make_unique<QQmlComponent>(engine.get(), QUrl("qrc:/ivx/" + id + "/Card.qml"));
+            if (!card->isReady()) return fail(card->errorString());
+        }
         if (state != State::Starting) return false;
         transition(State::Ready);
         return true;
@@ -263,23 +278,45 @@ bool Registry::initialize(const QString& id, const QStringList& dependencies,
 
 QQuickItem* Registry::activate(const QString& id) {
     auto* entry = find(id);
-    if (!entry || entry->state != State::Ready || entry->creatingPanel) return nullptr;
+    if (!entry || entry->state != State::Ready) return nullptr;
+    return present(id, "full");
+}
+
+QJsonObject Registry::manifest(const QString& id) const {
+    auto* entry = find(id);
+    return entry ? entry->meta : QJsonObject();
+}
+
+quint64 Registry::generation(const QString& id) const {
+    auto* entry = find(id);
+    return entry ? entry->generation : 0;
+}
+
+QQuickItem* Registry::present(const QString& id, const QString& kind) {
+    auto* entry = find(id);
+    if (!entry || (entry->state != State::Ready && entry->state != State::Active) || entry->creatingPanel)
+        return nullptr;
+    auto* component = kind == "full" ? entry->component.get() : kind == "card" ? entry->card.get() : nullptr;
+    if (!component) return nullptr;
+    const auto before = entry->state;
     const auto guard = entry->model->dispatch();
     QScopedValueRollback creating(entry->creatingPanel, true);
-    std::unique_ptr<QObject> object(entry->component->createWithInitialProperties({
+    std::unique_ptr<QObject> object(component->createWithInitialProperties({
         {"model", QVariant::fromValue(static_cast<QObject*>(entry->model.get()))}
     }));
-    if (entry->state != State::Ready) return nullptr;
+    if (entry->state != before) return nullptr;
     auto* item = qobject_cast<QQuickItem*>(object.get());
     if (!item) {
-        const auto error = object ? QString("Expected a Qt Quick item") : entry->component->errorString();
+        const auto error = object ? QString("Expected a Qt Quick item") : component->errorString();
         object.reset();
         entry->fail(error);
         return nullptr;
     }
-    entry->panel.reset(item);
+    entry->panel.reset(item);  // replaces the item presented before, if any
     object.release();
-    entry->transition(State::Active);
+    // Destroying the previous QML panel can synchronously initiate teardown.
+    if (entry->state != before) return nullptr;
+    if (before != State::Active) entry->transition(State::Active);
     return item;
 }
 
