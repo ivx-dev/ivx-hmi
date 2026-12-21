@@ -15,6 +15,9 @@ case "${1:-host}" in
         bazel-bin/ivi-core/libivi-core.a bazel-bin/tests/lifecycle/lifecycle_host \
         bazel-bin/tests/lifecycle/receiver/libreceiver-app.so \
         bazel-bin/tests/lifecycle/broken/libbroken-app.so \
+        bazel-bin/features/radio/radio-backend \
+        bazel-bin/tests/lifecycle/receiver/receiver-backend \
+        bazel-bin/tests/lifecycle/broken/broken-backend \
         bazel-bin/features/radio/libradio-app.so > reports/sha256.txt
     find bazel-bin/features/radio/scaffold -type f -print0 | LC_ALL=C sort -z | \
         xargs -0 sha256sum > reports/scaffold.sha256

@@ -1,7 +1,15 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+
 exports_files(["CMakeLists.txt"])
 
 filegroup(
     name = "headers",
     srcs = ["Feature.h"],
+    visibility = ["//visibility:public"],
+)
+
+cc_static_library(
+    name = "wire",
+    deps = ["@ivx//sitl/native:feature_wire"],
     visibility = ["//visibility:public"],
 )

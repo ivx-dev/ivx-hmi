@@ -6,6 +6,7 @@ qt_build(
     testonly = True,
     srcs = [
         "main.cpp",
+        "//framework:wire",
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "//features/radio:scaffold",
@@ -13,6 +14,7 @@ qt_build(
     ],
     outs = ["lifecycle_host"],
     args = " ".join([
+        "-DWIRE=$$top/$(execpath //framework:wire)",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DRADIO=$$top/$(execpath //features/radio:scaffold)",
         "-DRECEIVER=$$top/$(execpath //tests/lifecycle/receiver:scaffold)",
@@ -26,6 +28,9 @@ ARTIFACTS = [
     "//tests/lifecycle/receiver:scaffold",
     "//tests/lifecycle/broken:libbroken-app.so",
     "//tests/lifecycle/broken:scaffold",
+    "//features/radio:radio-backend",
+    "//tests/lifecycle/receiver:receiver-backend",
+    "//tests/lifecycle/broken:broken-backend",
 ]
 
 sh_test(

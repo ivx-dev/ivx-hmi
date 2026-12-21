@@ -7,4 +7,4 @@ qt_add_executable(lifecycle_host main.cpp)
 target_include_directories(lifecycle_host PRIVATE ../../ivi-core
     "${RADIO}" "${RADIO}/radio-backend"
     "${RECEIVER}" "${RECEIVER}/receiver-backend")
-target_link_libraries(lifecycle_host PRIVATE Qt6::Quick "${IVI_CORE}")
+target_link_libraries(lifecycle_host PRIVATE Qt6::Quick "${IVI_CORE}" "${WIRE}")

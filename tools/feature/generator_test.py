@@ -38,7 +38,12 @@ class GeneratorTest(unittest.TestCase):
             manifest = json.loads((out / "manifest.json").read_text())
             self.assertEqual(manifest["app"], "receiver-app")
             self.assertEqual(manifest["requires"], ["Radio.Snapshot"])
-            self.assertTrue((out / "receiver-backend/Backend.h").is_file())
+            self.assertEqual(manifest["service"], "radio-service")
+            self.assertTrue((out / "radio-service/impl/Radio_handlers.cc").is_file())
+            self.assertFalse((out / "receiver-service").exists())
+            self.assertEqual(manifest["backend"], "receiver-backend")
+            for name in ("Projection.h", "Wire.h", "Stub.cpp"):
+                self.assertTrue((out / "receiver-backend" / name).is_file())
 
     def test_invalid_inputs(self):
         for change in (dict(id="../evil"), dict(provider="unknown"), dict(provider="camera"),

@@ -18,3 +18,11 @@ qt_add_resources(${target} panel
     PREFIX "/ivx/${id}"
     FILES "${PANEL}"
 )
+
+# One process per feature instance. Only Core loads the app library.
+string(JSON backend GET "${manifest}" backend)
+string(JSON digest GET "${manifest}" contractSha256)
+add_executable(${backend} "${SCAFFOLD}/${backend}/Stub.cpp")
+target_compile_definitions(${backend} PRIVATE IVX_CONTRACT_HASH="${digest}")
+target_link_libraries(${backend} PRIVATE Qt6::Core "${WIRE}")
+target_include_directories(${backend} PRIVATE "${SCAFFOLD}/${backend}")

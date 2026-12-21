@@ -41,15 +41,15 @@ def ivx_feature(name, descriptor, panel = None):
         descriptor = descriptor,
         visibility = ["//visibility:public"],
     )
-    inputs = [":scaffold", "//framework:headers"]
-    args = "-DSCAFFOLD=$$top/$(execpath :scaffold)"
+    inputs = [":scaffold", "//framework:headers", "//framework:wire"]
+    args = "-DSCAFFOLD=$$top/$(execpath :scaffold) -DWIRE=$$top/$(execpath //framework:wire)"
     if panel:
         inputs.append(panel)
         args += " -DPANEL=$$top/$(execpath %s)" % panel
     qt_build(
         name = name,
         srcs = inputs,
-        outs = ["lib" + name + "-app.so"],
+        outs = ["lib" + name + "-app.so", name + "-backend"],
         project = "//framework:CMakeLists.txt",
         args = args,
         visibility = ["//visibility:public"],

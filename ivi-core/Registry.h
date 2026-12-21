@@ -10,28 +10,33 @@ class QQuickItem;
 
 namespace ivx {
 
-// One registry on the host's Qt thread. Activation creates content for
-// the shell. The caller owns the presentation decision and surface.
-class Registry {
+// One registry on the host's Qt thread. The shell owns presentation policy.
+class Registry : public QObject {
+    Q_OBJECT
 public:
-    enum class State { Missing, Registered, Disabled, Ready, Active, Failed };
+    enum class State { Missing, Registered, Disabled, Starting, Ready, Active, Stopping, Failed };
 
     Registry();
-    ~Registry();
+    ~Registry() override;
 
-    // Each input is an explicit path and its trusted SITL build manifest.
-    // Discovery registers metadata only. Initialization loads native code.
-    bool discover(const QString& path, const QJsonObject& expected);
+    // Explicit paths from the trusted SITL build. Discovery reads metadata only.
+    bool discover(const QString& app, const QString& backend, const QJsonObject& expected);
     QStringList ids() const;
     State state(const QString& id) const;
     QString error(const QString& id) const;
     bool available(const QString& id) const;
+    qint64 backendPid(const QString& id) const;
 
-    bool initialize(const QString& id, std::unique_ptr<SnapshotModel> model);
-    QQuickItem* activate(const QString& id);
+    // Success admits an asynchronous start. Wait for Ready before activation.
+    bool initialize(const QString& id, const QStringList& dependencies,
+                    std::unique_ptr<SnapshotModel> model);
+    QQuickItem* activate(const QString& id);  // Borrowed until Active ends.
     bool deactivate(const QString& id);
     bool setEnabled(const QString& id, bool enabled);
-    bool remove(const QString& id);
+    bool remove(const QString& id);  // Only after teardown completes.
+
+signals:
+    void changed();  // Queued invalidation. Re-read state on delivery.
 
 private:
     struct Entry;

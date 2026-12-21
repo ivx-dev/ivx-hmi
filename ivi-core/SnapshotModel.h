@@ -26,6 +26,9 @@ public:
         connect(&expiry_, &QChronoTimer::timeout, this, &SnapshotModel::expire);
     }
 
+    virtual QByteArray binding() const = 0;
+    virtual bool receive(const QByteArray& frame) = 0;
+
     static uint64_t steadyNow() {
         using namespace std::chrono;
         return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
@@ -50,6 +53,11 @@ signals:
     void changed();
 
 protected:
+    // C++-only SITL input. Keep provider injection outside the QML meta-object.
+    void sendFixture(const QByteArray& frame) {
+        if (!revoked_ && fixtureInput_) fixtureInput_(frame);
+    }
+
     bool publish(quint32 value, uint64_t revision, uint64_t sequence,
                  uint64_t observed, uint64_t deadline) {
         expire();
@@ -84,6 +92,8 @@ private:
 
     uint64_t now() const { return simulated_ ? simulated_() : steadyNow(); }
 
+    friend class Registry;
+    std::function<void(const QByteArray&)> fixtureInput_;
     const Clock simulated_;
     QChronoTimer expiry_;
     uint64_t revision_ = 0, sequence_ = 0, floor_ = 0, deadline_ = 0;

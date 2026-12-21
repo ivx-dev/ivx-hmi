@@ -55,15 +55,16 @@ def generate(spec, contract, templates, out, inputs):
     node = values["node"]
     app = out / f"{feature}-app"
     backend = out / f"{feature}-backend"
-    service = out / f"{feature}-service" / "impl"
+    service = out / (values["provider"] + "-service") / "impl"
     for folder in (app, backend, service):
         folder.mkdir(parents=True, exist_ok=True)
 
-    for target in (app / "Plugin.cpp", app / "Panel.qml", backend / "Backend.h"):
+    for target in (app / "Plugin.cpp", app / "Panel.qml", backend / "Projection.h",
+                   backend / "Stub.cpp", backend / "Wire.h"):
         source = (templates / (target.name + ".in")).read_text()
         target.write_text(Template(source).substitute(values))
 
-    for name in ("pb.h", "ivxapi.pb.h"):
+    for name in ("pb.h", "pb_encode.h", "pb_decode.h", "ivxapi.pb.h"):
         shutil.copyfile(artifacts[name], backend / name)
     hooks = artifacts["scaffold"] / "apps/NativeControls/impl"
     for suffix in ("_state.hh", "_handlers.cc"):
@@ -74,7 +75,7 @@ def generate(spec, contract, templates, out, inputs):
         "id": feature,
         "app": f"{feature}-app",
         "backend": f"{feature}-backend",
-        "service": f"{feature}-service",
+        "service": values["provider"] + "-service",
         "provider": values["provider"],
         "requires": [f"{node}.Snapshot"],
         "requestedPermissions": [f"{values['provider']}.read"],
