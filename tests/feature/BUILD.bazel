@@ -6,9 +6,9 @@ load("//bazel:qt.bzl", "qt_build")
 qt_build(
     name = "native",
     testonly = True,
-    srcs = ["main.cpp", ":radio_sitl", "//framework:headers", "//features/radio:scaffold"],
+    srcs = ["main.cpp", ":radio_sitl", "//ivi-core:headers", "//ivi-core:ivi-core", "//features/radio:scaffold"],
     outs = ["feature_host"],
-    args = "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold) -DFRAMEWORK=$$top/framework -DRADIO_SITL=$$top/$(execpath :radio_sitl)",
+    args = "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold) -DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core) -DRADIO_SITL=$$top/$(execpath :radio_sitl)",
 )
 
 sh_test(

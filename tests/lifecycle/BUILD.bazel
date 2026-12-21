@@ -1,0 +1,37 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "main.cpp",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//features/radio:scaffold",
+        "//tests/lifecycle/receiver:scaffold",
+    ],
+    outs = ["lifecycle_host"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DRADIO=$$top/$(execpath //features/radio:scaffold)",
+        "-DRECEIVER=$$top/$(execpath //tests/lifecycle/receiver:scaffold)",
+    ]),
+)
+
+ARTIFACTS = [
+    "//features/radio:libradio-app.so",
+    "//features/radio:scaffold",
+    "//tests/lifecycle/receiver:libreceiver-app.so",
+    "//tests/lifecycle/receiver:scaffold",
+    "//tests/lifecycle/broken:libbroken-app.so",
+    "//tests/lifecycle/broken:scaffold",
+]
+
+sh_test(
+    name = "lifecycle_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath :lifecycle_host)"] + ["$(rootpath %s)" % target for target in ARTIFACTS],
+    data = [":lifecycle_host"] + ARTIFACTS,
+)

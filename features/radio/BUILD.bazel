@@ -5,3 +5,5 @@ ivx_feature(
     descriptor = "feature.json",
     panel = "RadioPanel.qml",
 )
+
+exports_files(["feature.json"], visibility = ["//tests/lifecycle:__subpackages__"])

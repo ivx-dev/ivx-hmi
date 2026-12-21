@@ -3,9 +3,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
-#include <QQmlComponent>
-#include <QQmlEngine>
-#include <QTimer>
+#include <QQuickItem>
 #include <cstdio>
 
 #define CHECK(condition) do { if (!(condition)) { \
@@ -22,65 +20,66 @@ int main(int argc, char** argv) {
     CHECK(file.open(QIODevice::ReadOnly));
     const auto manifest = QJsonDocument::fromJson(file.readAll()).object();
     CHECK(manifest.value("id") == "radio");
-    ivx::Registry registry;
-    auto wrong = manifest;
-    wrong["contractSha256"] = "incompatible";
-    CHECK(!registry.load(argv[1], wrong));
-    wrong = manifest;
-    wrong["profile"] = "production";
-    CHECK(!registry.load(argv[1], wrong));
-    auto* feature = registry.load(argv[1], manifest);
-    CHECK(feature);
-    CHECK(!registry.load(argv[1], manifest));
 
-    ivx::radio::Backend backend({4, 7, 2, 1});
-    QQmlEngine engine;
-    QQmlComponent component(&engine, feature->panel());
-    if (component.isError()) qCritical() << component.errors();
-    CHECK(component.isReady());
-    std::unique_ptr<QObject> panel(component.createWithInitialProperties({
-        {"model", QVariant::fromValue(static_cast<QObject*>(&backend))}
-    }));
+    // The NativeControls fixture starts at 100 ns. Advance its logical
+    // clock explicitly so no wall-time timer competes with simulated time.
+    uint64_t now = 100;
+    ivx::Registry registry;
+    CHECK(registry.discover(argv[1], manifest));
+    auto model = std::make_unique<ivx::radio::Backend>(
+        ivx::radio::Request{4, 7, 2, 1}, [&] { return now; });
+    auto* backend = model.get();
+    CHECK(registry.initialize("radio", std::move(model)));
+    auto* panel = registry.activate("radio");
     CHECK(panel);
     auto shown = [&] { return panel->property("shown").toString(); };
     CHECK(shown() == "Unavailable");
+
     ivx::radio::Snapshot snapshot{};
-    CHECK(readRadio(backend.request(), snapshot));
+    CHECK(readRadio(backend->request(), snapshot));
     CHECK(snapshot.reason == system_ivxapi_Reason_Reason_OK);
     CHECK(snapshot.frequency_hz == 100900000);
-    // The NativeControls test clock starts at 100 ns.
-    CHECK(snapshot.observed_ns == 100 && snapshot.valid_until_ns == 200);
+    CHECK(snapshot.observed_ns == now && snapshot.valid_until_ns == 200);
     auto foreign = snapshot;
     foreign.profile_session++;
-    CHECK(!backend.accept(foreign, 100));
+    CHECK(!backend->accept(foreign));
     CHECK(shown() == "Unavailable");
-    CHECK(backend.accept(snapshot, 100));
+    CHECK(backend->accept(snapshot));
     CHECK(shown() == "100.9 MHz");
-    auto conflict = snapshot;
-    conflict.frequency_hz = 99500000;
-    CHECK(!backend.accept(conflict, 101));
+
+    now = 101;
     auto stale = snapshot;
-    stale.state_revision--;
+    stale.stream_sequence++;
     stale.frequency_hz = 99500000;
-    CHECK(!backend.accept(stale, 101));
+    CHECK(!backend->accept(stale));
+    stale.state_revision--;
+    CHECK(!backend->accept(stale));
+    auto replay = snapshot;
+    replay.observed_ns = now;
+    replay.valid_until_ns = 500;
+    CHECK(!backend->accept(replay));
     CHECK(shown() == "100.9 MHz");
-    backend.invalidate(102);
+
+    now = 205;
+    backend->expire();
     CHECK(shown() == "Unavailable");
-    CHECK(!backend.accept(snapshot, 103));
-    snapshot.observed_ns = 104;
-    auto expired = snapshot;
-    expired.valid_until_ns = 104;
-    CHECK(!backend.accept(expired, 104));
-    CHECK(backend.accept(snapshot, 104));
-    QTimer::singleShot(1000, &app, &QCoreApplication::quit);
-    QObject::connect(&backend, &ivx::SnapshotModel::changed, &app, &QCoreApplication::quit);
-    app.exec();
+    replay.observed_ns = 200;  // A fresh sample queued before the late expiry callback.
+    CHECK(!backend->accept(replay));
+    replay.stream_sequence++;
+    CHECK(backend->accept(replay));
+    CHECK(shown() == "100.9 MHz");
+    now = 206;
+    backend->invalidate();
     CHECK(shown() == "Unavailable");
-    snapshot.observed_ns = 201;
-    snapshot.valid_until_ns = 300;
-    CHECK(backend.accept(snapshot, 201));
-    backend.revoke();
-    CHECK(!backend.accept(snapshot, 202));
+    CHECK(!backend->accept(replay));
+    replay.stream_sequence++;
+    CHECK(!backend->accept(replay));
+    replay.observed_ns = now;
+    CHECK(backend->accept(replay));
+    backend->revoke();
+    replay.stream_sequence++;
+    CHECK(!backend->accept(replay));
     CHECK(shown() == "Unavailable");
-    std::puts("PASS Theia Radio read, radio plugin, metadata, scoped snapshot, QML, stale, loss, expiry, revocation");
+    CHECK(registry.remove("radio"));
+    std::puts("PASS Theia Radio read, scoped QML, stale, replay, loss, expiry, revocation");
 }

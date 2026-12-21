@@ -4,16 +4,61 @@ The M0 host builds native C++ and Qt Quick components for the IVX cockpit.
 Use the Bazel wrapper on Linux x86-64. The first build fetches the locked
 sources, Qt SDK and compiler.
 
-## Generate and exercise the Radio feature
+## Run the IVI Core lifecycle tests
+
+```sh
+scripts/bazel build --lockfile_mode=error //ivi-core:ivi-core
+scripts/bazel test --lockfile_mode=error //tests/lifecycle:lifecycle_test
+scripts/ci host
+```
+
+[IVI Core](ivi-core/Registry.h) owns one registry on the host's Qt thread.
+The shell supplies explicit paths to trusted SITL artifacts and their expected
+build manifests. Discovery checks the [Qt interface](framework/Feature.h),
+feature identity, profile, host API, pinned contract digest and embedded
+manifest before loading code. The manifest records a permission request.
+Package admission, UCM transactions and runtime grants remain separate.
+
+| Operation | State and ownership |
+|---|---|
+| `discover` | Registers metadata once per ID. An incompatible artifact or duplicate leaves the registry unchanged. |
+| `initialize` | From Registered or Failed, load the native plugin with `QPluginLoader`, take ownership of the supplied model and prepare a per-feature QML engine and component. Success enters Ready. |
+| `activate` | From Ready, create a panel and enter Active. The shell borrows the item while active. L8 decides foreground and attention. AGL owns native launch and surfaces. |
+| `deactivate` | Destroy the panel and return to Ready. The scoped model survives. |
+| `setEnabled(false)` | Destroy the panel and engine, revoke the model and release the loader reference. Enabling returns to Registered and requires a fresh model. |
+| `remove` | Release the entry and its state. The ID can be registered again. |
+
+On load, QML initialization or panel creation failure, Core releases that
+entry's resources and retains its error for inspection. The host can retry
+or remove it. Data availability is independent of panel activation. The
+read-only model can expire while a panel remains active. Stub observations
+and expiry use the same steady clock. An equal stream sequence cannot renew
+a deadline or restore expired data.
+
+[Lifecycle SITL](tests/lifecycle/main.cpp) loads Radio and Receiver as two
+independently generated Qt plugins sharing **one Radio provider contract**.
+A stub supplies typed samples. A third fixture lacks a QML dependency.
+The test checks the failure, a retry with a missing model corrected, and
+continued Radio updates after terminating a separate test host running
+Receiver. The child process exists only in this test. Native plugins within
+one process share its privileges and crash boundary. Separate QML engines
+cannot contain a native crash or hang. Production process isolation, WASM
+and Metis LLP composition are outside this slice.
+
+Neptune 3 separates [running and active state](https://github.com/qtproject/qt-apps-neptune3-ui/blob/995eb2c822b82eba8849fcd6dc7de465a7ca72f3/imports_system/system/models/application/ApplicationInfo.qml#L48-L74)
+and handles [application exits](https://github.com/qtproject/qt-apps-neptune3-ui/blob/995eb2c822b82eba8849fcd6dc7de465a7ca72f3/imports_system/system/models/application/ApplicationModel.qml#L448-L507)
+through Qt Application Manager. These are lifecycle references. IVX keeps
+process supervision outside this library.
+
+## Verify the independent Theia Radio read
 
 ```sh
 scripts/bazel build //features/radio:scaffold
 scripts/bazel build //features/radio:radio
 scripts/bazel test --lockfile_mode=error //tests/feature:feature_test
-scripts/ci host
 ```
 
-The example exercises a single read. A test driver sends a generated
+This test links the same Core and exercises a single read. A test driver sends a generated
 `ReadRadio` to the integration workspace's simulated Radio through a Theia
 local mailbox. The scoped adapter publishes the returned `RadioSnapshot`
 to a read-only Qt model. The host loads the trusted plugin and creates its
@@ -31,8 +76,9 @@ expiry or revocation.
 The test links the existing provider fixture once. The service seed files
 are available for inspection and future domain implementation. Keep authored
 service handlers in the service repository. The test driver performs a
-synchronous call solely to check the local mailbox. An interactive host
-needs asynchronous delivery on the Qt thread and a shared monotonic clock.
+synchronous call solely to check the local mailbox. The model uses the
+fixture’s logical clock. The driver calls `expire()` when advancing time.
+An interactive host still needs asynchronous delivery on the Qt thread.
 
 ## Add a feature
 
@@ -58,20 +104,13 @@ and qualifies the nanopb overlay's protoc label for use from a dependent
 module. The build reuses the integration contract checks and the generated
 C types. Python runs only as host tooling and generator tests.
 
-[Registry](framework/Registry.h) accepts an explicit trusted SITL library
-and an expected manifest. It checks metadata before loading and rejects
-duplicate feature IDs. The library shares host privileges. The manifest
-describes requested access. Deployment verification, UCM, runtime grants,
-L8 presentation decisions, input and hardware integration remain separate
-work. The private Qt interface assumes a matched host and plugin build.
-
 The [UX draft](https://github.com/ivx-dev/ivx-docs/pull/12) supplies the
 four-part reference. [Qt Interface Framework research](https://github.com/ivx-dev/ivx-docs/pull/13)
 continues independently. This slice uses Qt Core plugins and the existing
 Artheia model directly.
 
-`scripts/ci host` runs the generator, native plugin and original window
-tests. See `reports/` for the logs, manifest and artifact hashes.
+`scripts/ci host` runs the generator, Core lifecycle, Theia read and
+original window tests. See `reports/` for the logs, manifest and artifact hashes.
 
 ## M0: native C++/QML host smoke
 

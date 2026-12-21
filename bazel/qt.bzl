@@ -1,6 +1,6 @@
 """Build a Qt CMake project under Bazel using the IVX toolchain and sysroot."""
 
-def qt_build(name, srcs, outs, args = "", project = "CMakeLists.txt", visibility = None, testonly = False):
+def qt_build(name, srcs, outs, args = "", project = "CMakeLists.txt", visibility = None, testonly = None):
     native.genrule(
         name = name,
         srcs = [project] + srcs,
