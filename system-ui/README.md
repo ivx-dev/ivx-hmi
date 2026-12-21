@@ -7,7 +7,7 @@ It runs at 1280×400.
 | Part | Role |
 |---|---|
 | [`FeatureModel`](FeatureModel.h) | Core's registry as a QML list model, with a revision. It updates in place while the set of features is unchanged. |
-| [`LayoutManager`](LayoutManager.h) | The layout descriptor. Expanded: main area 910 wide, Nina 370, top bar 64. Minimized: main area 1280. |
+| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, top bar 64. Minimized: main area 1280. |
 | [`PresentationHost`](PresentationHost.h) | L7's side of the L8 boundary. It turns gestures into intents and executes L8's decisions (Core readiness, then QML attachment and layout). It acknowledges each result with the decision ID. It decides nothing itself. |
 | [`qml/`](qml) | The window, top bar (launcher from the registry, status, clock, mic), the Home grid and Nina's panel. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
 | [`Shell.h`](Shell.h) | The process wiring: Core, L8, the L7 parts, and the QML engine. |
@@ -35,6 +35,21 @@ bazel-bin/system-ui/ivx-system-ui --sitl \
 `--sitl` sends each radio-provider feature a fixed sample through the stub
 backend. This is a labelled provider fixture, not a service.
 
+## Applying a decision
+
+The host checks the session, pending decision, feature generation and lifecycle
+before and after Core operations that can run QML. A reentrant selection keeps
+its own queued execution. A superseded panel stays detached or is removed from
+the slot, and eligible Home cards are restored. The launcher highlights only
+the last valid, confirmed selection. During invalidation it shows no selection
+until the host confirms Home or another target.
+
+For feedback the host checks the visible slot, attached panel and descriptor
+identity. It measures the top bar, application region and persona from the Qt
+scene after layout, assigning a revision to the observed geometry. These
+measurements provide host evidence only. AGL surface and focus confirmation
+remain open.
+
 ## Engineering record
 
 2026-12-21, branch `launcher/system-ui` on main `0e0ba2f` (PR #2 merged, with
@@ -49,7 +64,7 @@ Commands:
 |---|---|---|
 | UI-P01 | The surface is 1280×400. Measured item geometry: application (0,64,910,336), top bar (0,0,910,64), Nina (910,0,370,400). Screenshot `p03-home-cards`. | PASS (host) |
 | UI-P02 | Launcher buttons for two independently generated features (radio, receiver) appear in descriptor order. A third feature is added and removed at run time with no shell edit. A duplicate identity is refused. | PASS (host) |
-| UI-P03 | The Radio card sits in the media slot. Selecting Radio goes through L8 and shows the full presentation, attached only after acknowledgement (`p03-full-radio`, state C). Home brings the card back. Unknown and disabled targets are denied and their reason is shown. | PASS (host) |
+| UI-P03 | The Radio card sits in the media slot. Selecting Radio goes through L8 and shows the full presentation, confirmed after attachment and measurement (`p03-full-radio`, state C). Home brings the card back. Unknown and disabled targets are denied and their reason is shown. | PASS (host) |
 | UI-P04 | Minimize gives application (0,64,1280,336) and shows the mic (`p04-home-minimized`, mockup B). This holds while a presentation is shown. The mic restores the panel and `captureGranted` stays false. | PASS (host) |
 | UI-P05 | Delayed readiness: the receiver stays pending while its backend starts. Home or a newer selection fences it and it is never attached. A backend crash, a QML failure after readiness, and removal while active all reconcile to Home with the reason shown; the other feature is unharmed. | PASS (host) |
 | L8-P01 | `//experience:reference_test`, without Qt. | PASS |
@@ -66,3 +81,12 @@ Not claimed:
 - mockup parity for Navigation, Vehicle and the contextual cards. Their slots
   are labelled "no feature" because Radio is the only Snapshot route in the
   contract.
+
+### Contract review follow-up, 2026-12-22
+
+PR #3, based on `12441af`. The L8 reference, System UI and Core lifecycle
+tests each passed ten uncached runs. `scripts/ci host` passed all six targets.
+The new scenarios exercise foreign epochs and feedback, stale registries,
+delayed or failed Home, selection and disablement during QML replacement,
+and a hidden full panel. Resizing the offscreen window to 1280×440 reports
+a 376-pixel application height independently of the 336-pixel fixture request.

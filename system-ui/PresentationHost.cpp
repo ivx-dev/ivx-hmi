@@ -1,6 +1,7 @@
 #include "PresentationHost.h"
 #include <QJsonObject>
 #include <QTimer>
+#include <utility>
 
 namespace ivx::ui {
 
@@ -18,6 +19,9 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
 }
 
 void PresentationHost::attach(QQuickItem* root) {
+    layout_.attach(root);
+    layout_.measure();
+    homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
     walk(root, [this](QQuickItem* item) {
         const auto parts = item->objectName().split('.');
@@ -28,7 +32,7 @@ void PresentationHost::attach(QQuickItem* root) {
             list[n] = item;
         }
     });
-    refreshCards();
+    schedule();
 }
 
 // ---- Intents.
@@ -55,94 +59,173 @@ void PresentationHost::persona(bool visible, const QString& origin) {
 // executed (L8 has fenced it); execution waits for the event loop.
 
 void PresentationHost::onDecision(const exp::Decision& decision) {
+    // Install first. A direct observer may submit another decision from decided().
+    if (decision.status == exp::DecisionStatus::Pending && current(decision)) {
+        if (decision.kind == exp::IntentKind::Persona) persona_ = decision;
+        else presenting_ = decision;
+        schedule();
+    }
     emit decided(decision);
-    if (decision.status == exp::DecisionStatus::Denied) return;
-    if (decision.kind == exp::IntentKind::Persona) persona_ = decision;
-    else presenting_ = decision;
+}
+
+bool PresentationHost::current(const exp::Decision& d) const {
+    const auto p = experience_.projection();
+    const auto pending = d.kind == exp::IntentKind::Persona ? p.pendingPersona : p.pending;
+    return p.epoch == d.epoch && pending == d.decision;
+}
+
+bool PresentationHost::live(const exp::Decision& d) const {
+    if (!current(d)) return false;
+    if (d.kind != exp::IntentKind::Select) return true;
+    const auto id = QString::fromStdString(d.feature);
+    const auto state = registry_.state(id);
+    return registry_.generation(id) == d.generation && state != State::Stopping &&
+           state != State::Disabled && state != State::Failed && state != State::Missing;
+}
+
+void PresentationHost::schedule() {
+    if (executing_) {
+        again_ = true;
+        return;
+    }
+    if (queued_) return;
+    queued_ = true;
     QTimer::singleShot(0, this, &PresentationHost::execute);
 }
 
-void PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome, const QString& reason) {
-    const auto shown = outcome == exp::Outcome::Applied ? d.target : std::string();
-    experience_.feedback({d.decision, d.epoch, d.generation, outcome, shown,
-                          layout_.personaExpanded(), layout_.descriptor().revision, reason.toStdString()});
-}
-
 void PresentationHost::execute() {
+    queued_ = false;
+    executing_ = true;
     if (persona_) {
         const auto d = *persona_;
-        persona_.reset();
-        if (d.personaVisible) layout_.restore();
-        else layout_.minimize();  // Nina keeps running; capture is not touched
-        acknowledge(d, exp::Outcome::Applied);
+        if (current(d)) {
+            if (d.personaVisible) layout_.restore();
+            else layout_.minimize();
+            acknowledge(d, exp::Outcome::Applied);
+        }
+        if (persona_ && persona_->decision == d.decision && persona_->epoch == d.epoch) persona_.reset();
     }
-    if (!presenting_) return;
-    const auto d = *presenting_;
-    // Only the current decision is executed; a fenced one is dropped unapplied.
-    if (!projection_.pending || *projection_.pending != d.decision) {
-        presenting_.reset();
-        return;
+    if (presenting_) {
+        const auto d = *presenting_;
+        bool done = true;
+        if (current(d)) {
+            if (d.mode == exp::Mode::Home) show(d, nullptr);
+            else if (d.mode == exp::Mode::External)
+                acknowledge(d, exp::Outcome::Failed, "external surfaces need the AGL compositor (UI-P07)");
+            else done = present(d);
+        }
+        // Every call above can run QML or a direct observer. Preserve a replacement.
+        if (done && presenting_ && presenting_->decision == d.decision && presenting_->epoch == d.epoch)
+            presenting_.reset();
     }
-    if (d.mode == exp::Mode::Home) {
-        presenting_.reset();
-        if (fullItem_) fullItem_->setVisible(false);  // the feature keeps running
-        fullItem_.clear();
-        shownFeature_.clear();
-        acknowledge(d, exp::Outcome::Applied);
-        refreshCards();
-        return;
-    }
-    if (d.mode == exp::Mode::External) {
-        presenting_.reset();
-        acknowledge(d, exp::Outcome::Failed, "external surfaces need the AGL compositor (UI-P07)");
-        return;
-    }
-    if (present(d)) presenting_.reset();
+    refreshCards();
+    executing_ = false;
+    if (std::exchange(again_, false)) schedule();
 }
 
-// Ensure readiness through Core, then attach. False while the feature starts.
+// Read the actual slot and the descriptor for the hosted kind. No attachment
+// (or a hidden/misplaced panel) cannot stand for a confirmed Home.
+std::optional<std::string> PresentationHost::visiblePresentation() const {
+    if (!homeSlot_ || !fullSlot_) return {};
+    if (homeSlot_->isVisible() && !fullSlot_->isVisible() && !homeSlot_->size().isEmpty())
+        return std::string();
+    if (homeSlot_->isVisible() || !fullItem_ || !fullItem_->isVisible() ||
+        fullItem_->parentItem() != fullSlot_ || fullItem_->position() != QPointF() ||
+        fullItem_->size().isEmpty() || fullItem_->size() != fullSlot_->size()) return {};
+    const auto* app = features_.snapshot().find(shownFeature_);
+    const auto* full = app ? app->first("full") : nullptr;
+    if (!full || app->generation != registry_.generation(shownFeature_) ||
+        registry_.state(shownFeature_) != State::Active) return {};
+    return full->id.toStdString();
+}
+
+bool PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome, const QString& reason) {
+    const auto layout = layout_.measure();
+    const auto actual = visiblePresentation();
+    if (!current(d)) return false;
+    if (d.kind == exp::IntentKind::Select &&
+        registry_.generation(QString::fromStdString(d.feature)) != d.generation) return false;
+    const bool match = d.kind == exp::IntentKind::Persona ? layout.personaExpanded == d.personaVisible
+                                                         : actual && *actual == d.target;
+    if (outcome == exp::Outcome::Applied && (!layout.revision || !match || !live(d)))
+        outcome = exp::Outcome::Failed;
+    const auto failure = reason.isEmpty() && outcome == exp::Outcome::Failed
+        ? QString("presentation or layout did not match") : reason;
+    experience_.feedback({d.decision, d.epoch, d.generation, outcome, actual,
+                          layout.personaExpanded, layout.revision, failure.toStdString()});
+    return outcome == exp::Outcome::Applied;
+}
+
+// Stage only the approved item. If attachment itself supersedes the decision,
+// detach the candidate and keep the last confirmed surface until the next turn.
+bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
+    if (!fullSlot_ || !homeSlot_) return acknowledge(d, exp::Outcome::Failed, "missing shell slot");
+    const auto previous = fullItem_;
+    const auto previousFeature = shownFeature_;
+    const bool wasHome = homeSlot_->isVisible();
+    QPointer<QQuickItem> candidate = item;
+    if (candidate && candidate != previous) {
+        cards_.remove(QString::fromStdString(d.feature));
+        place(candidate, fullSlot_);
+    }
+    if (live(d) && previous && previous != candidate) previous->setVisible(false);
+    if (live(d)) {
+        fullItem_ = candidate;
+        shownFeature_ = QString::fromStdString(d.feature);
+        homeSlot_->setVisible(d.mode == exp::Mode::Home);
+        fullSlot_->setVisible(d.mode == exp::Mode::Full);
+        if (live(d) && acknowledge(d, exp::Outcome::Applied)) return true;
+    }
+    if (candidate && candidate != previous) {
+        candidate->setVisible(false);
+        if (candidate) candidate->setParentItem(nullptr);
+    }
+    fullItem_ = previous;
+    shownFeature_ = previousFeature;
+    if (previous) previous->setVisible(true);
+    homeSlot_->setVisible(wasHome);
+    fullSlot_->setVisible(!wasHome);
+    return false;
+}
+
+// False while Core is preparing the feature. Its registry notification resumes us.
 bool PresentationHost::present(const exp::Decision& d) {
     const auto feature = QString::fromStdString(d.feature);
-    if (registry_.generation(feature) != d.generation) {
-        acknowledge(d, exp::Outcome::Failed, feature + " changed generation");
-        return true;
-    }
+    if (!live(d)) return true;  // Core's next snapshot fences an invalidated selection.
     switch (registry_.state(feature)) {
     case State::Starting:
-    case State::Stopping:
-        return false;  // sync() continues
+        return false;
     case State::Registered: {
         QStringList dependencies;
         auto model = binding_(registry_.manifest(feature), dependencies);
+        if (!live(d)) return true;
         if (!model) {
             acknowledge(d, exp::Outcome::Failed, feature + ": no host binding");
             return true;
         }
-        if (!registry_.initialize(feature, dependencies, std::move(model))) {
-            acknowledge(d, exp::Outcome::Failed, feature + ": " + registry_.error(feature));
-            return true;
-        }
-        return false;
+        const bool started = registry_.initialize(feature, dependencies, std::move(model));
+        if (!live(d)) return true;
+        if (!started) acknowledge(d, exp::Outcome::Failed, feature + ": " + registry_.error(feature));
+        return !started;
     }
     case State::Ready:
     case State::Active:
         break;
     default:
-        acknowledge(d, exp::Outcome::Failed, feature + " is unavailable");
         return true;
     }
-    auto* item = fullSlot_ ? registry_.present(feature, "full") : nullptr;
-    if (!item) {
+    QPointer<QQuickItem> item;
+    if (shownFeature_ == feature && fullItem_) item = fullItem_;
+    else if (fullSlot_) item = registry_.present(feature, "full");
+    if (!live(d)) {
+        // A newly created item has no visual parent yet. Leave it detached.
+        // refreshCards() restores a replaced card when the feature is eligible.
+        if (item && item != fullItem_) item->setVisible(false);
+        return true;
+    }
+    if (!item || registry_.state(feature) != State::Active)
         acknowledge(d, exp::Outcome::Failed, feature + ": " + registry_.error(feature));
-        return true;
-    }
-    if (fullItem_ && shownFeature_ != feature) fullItem_->setVisible(false);
-    cards_.remove(feature);
-    shownFeature_ = feature;
-    fullItem_ = item;
-    place(item, fullSlot_);
-    acknowledge(d, exp::Outcome::Applied);
-    refreshCards();  // the previous feature, if it has a card, returns to it
+    else show(d, item);
     return true;
 }
 
@@ -155,7 +238,7 @@ void PresentationHost::sync() {
         exp::Feature f;
         f.id = app.id.toStdString();
         f.generation = app.generation;
-        f.eligibility = app.state == "Disabled" ? exp::Eligibility::Disabled
+        f.eligibility = (app.state == "Disabled" || app.state == "Stopping") ? exp::Eligibility::Disabled
                       : app.state == "Failed"   ? exp::Eligibility::Failed
                                                 : exp::Eligibility::Eligible;
         f.readiness = app.state == "Starting" ? exp::Readiness::Starting
@@ -167,8 +250,7 @@ void PresentationHost::sync() {
     }
     experience_.registry(input);
     if (!shownFeature_.isEmpty() && !fullItem_) shownFeature_.clear();  // Core stopped it
-    if (presenting_) QTimer::singleShot(0, this, &PresentationHost::execute);
-    refreshCards();
+    schedule();
 }
 
 // Home content (shell-owned): each feature with a card presentation gets the
@@ -176,7 +258,9 @@ void PresentationHost::sync() {
 // or disabled feature leaves its slot empty and is not restarted here.
 void PresentationHost::refreshCards() {
     QHash<QString, int> used;
-    for (const auto& app : features_.snapshot().applications) {
+    const auto snapshot = features_.snapshot();
+    for (const auto& app : snapshot.applications) {
+        if (app.generation != registry_.generation(app.id)) continue;
         const auto* card = app.first("card");
         if (!card) continue;
         auto& regionSlots = regions_[card->region];
@@ -187,10 +271,15 @@ void PresentationHost::refreshCards() {
         const auto state = registry_.state(app.id);
         if (state == State::Registered) {
             QStringList dependencies;
-            if (auto model = binding_(registry_.manifest(app.id), dependencies))
+            auto model = binding_(registry_.manifest(app.id), dependencies);
+            if (model && registry_.generation(app.id) == app.generation &&
+                registry_.state(app.id) == State::Registered)
                 registry_.initialize(app.id, dependencies, std::move(model));
         } else if (state == State::Ready || (state == State::Active && !cards_.value(app.id))) {
             if (auto* item = registry_.present(app.id, "card")) {
+                if (registry_.generation(app.id) != app.generation ||
+                    registry_.state(app.id) != State::Active ||
+                    (presenting_ && presenting_->feature == app.id.toStdString())) continue;
                 cards_[app.id] = item;
                 place(item, slot);
             }
@@ -200,13 +289,19 @@ void PresentationHost::refreshCards() {
     }
 }
 
-void PresentationHost::place(QQuickItem* item, QQuickItem* slot) {
+void PresentationHost::place(QQuickItem* panel, QQuickItem* slot) {
+    QPointer<QQuickItem> item = panel;
     item->setParentItem(slot);
-    item->setVisible(true);
-    item->setPosition({0, 0});
-    item->setSize(slot->size());
-    connect(slot, &QQuickItem::widthChanged, item, [item, slot] { item->setWidth(slot->width()); });
-    connect(slot, &QQuickItem::heightChanged, item, [item, slot] { item->setHeight(slot->height()); });
+    if (item) item->setPosition({0, 0});
+    if (item) item->setSize(slot->size());
+    if (item) item->setVisible(true);
+    if (!item) return;
+    connect(slot, &QQuickItem::widthChanged, item, [item, slot] {
+        if (item && item->parentItem() == slot) item->setWidth(slot->width());
+    });
+    connect(slot, &QQuickItem::heightChanged, item, [item, slot] {
+        if (item && item->parentItem() == slot) item->setHeight(slot->height());
+    });
 }
 
 }  // namespace ivx::ui

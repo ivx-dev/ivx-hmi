@@ -34,10 +34,10 @@ public:
     // From Ready or Active: create the feature's "full" (Panel.qml) or "card" (Card.qml)
     // item, replacing the one shown before. Borrowed until the next present or Active ends.
     QQuickItem* present(const QString& id, const QString& kind);
-    QJsonObject manifest(const QString& id) const;
+    QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
     // Feature generation: new at discovery and at each failure. A change
     // invalidates sessions and decisions made against the old generation.
-    quint64 generation(const QString& id) const;  // The checked manifest (with "ui", if any).
+    quint64 generation(const QString& id) const;
     bool deactivate(const QString& id);
     bool setEnabled(const QString& id, bool enabled);
     bool remove(const QString& id);  // Only after teardown completes.

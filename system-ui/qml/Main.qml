@@ -45,14 +45,14 @@ Window {
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
-                    visible: window.host.mode === "home"
+                    visible: true  // PresentationHost switches the two slots and verifies the result.
                 }
                 Rectangle {
                     objectName: "fullSlot"
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
-                    visible: window.host.mode === "full"
+                    visible: false
                     color: Theme.surface
                     radius: Theme.radius
                     clip: true

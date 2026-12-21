@@ -73,10 +73,12 @@ int main() {
     // ...and removal of the applied feature selects Home, ending its activity.
     published.clear();
     l8.registry({3, {feature("receiver", 2)}});
-    CHECK(published.size() == 1 && published[0].mode == Mode::Home && seen.applied.empty());
+    CHECK(published.size() == 1 && published[0].mode == Mode::Home);
+    CHECK(!seen.appliedValid && seen.applied == "radio.full" && seen.desired.empty());
+    CHECK(seen.pending == published[0].decision && seen.activity.empty());
     CHECK(seen.status == "radio was removed" && seen.activities.empty());
     applied(published[0]);
-    CHECK(!seen.pending && seen.applied.empty());
+    CHECK(!seen.pending && seen.appliedValid && seen.applied.empty());
     // A failed feature is not selectable; its acknowledgement for an old generation is ignored.
     const auto again = select("receiver.full");
     l8.registry({4, {{"receiver", 3, Eligibility::Failed, Readiness::Idle, "Backend crashed", {{"receiver.full", "full"}}}}});
@@ -98,6 +100,57 @@ int main() {
     l8.feedback({restore.decision, restore.epoch, 0, Outcome::Applied, {}, true, 3, {}});
     CHECK(seen.appliedPersona && seen.applied == "radio.full");
 
+    // Session and decision identity are independent of projection revisions.
+    const auto epoch = seen.epoch;
+    const auto revision = seen.revision;
+    Reference replacement;
+    const auto foreign = replacement.projection().epoch;
+    CHECK(epoch != foreign);
+    const auto keep = l8.submit({++request, "launcher", IntentKind::Home, {}, true, epoch});
+    CHECK(l8.submit({++request, "launcher", IntentKind::Select, "radio.full", true, foreign}).status
+          == DecisionStatus::Denied);
+    CHECK(seen.epoch == epoch && seen.revision > revision && seen.pending == keep.decision);
+    const auto ignored = seen.ignored;
+    l8.feedback({keep.decision, foreign, 0, Outcome::Applied, std::string(), true, 4, {}});
+    l8.feedback({keep.decision, epoch, 0, Outcome::Applied, "radio.full", true, 4, {}});
+    CHECK(seen.ignored == ignored + 2 && seen.pending == keep.decision && seen.applied == "radio.full");
+    l8.feedback({keep.decision, epoch, 0, Outcome::Applied, std::nullopt, true, 4, {}});
+    CHECK(seen.pending == keep.decision && seen.applied == "radio.full");
+    applied(keep);
+
+    const auto next = select("radio.full");
+    l8.registry({4, {}});  // older and duplicate registries cannot invalidate this selection
+    l8.registry({5, {}});
+    l8.feedback({next.decision, foreign, next.generation, Outcome::Applied, next.target, true, 4, {}});
+    l8.feedback({next.decision, epoch, next.generation, Outcome::Applied, "receiver.full", true, 4, {}});
+    l8.feedback({next.decision, epoch, next.generation + 1, Outcome::Applied, next.target, true, 4, {}});
+    CHECK(seen.ignored == ignored + 6 && seen.pending == next.decision && seen.applied.empty());
+    const auto minimize = l8.submit({++request, "persona", IntentKind::Persona, {}, false, epoch});
+    l8.feedback({minimize.decision, foreign, 0, Outcome::Applied, {}, false, 5, {}});
+    l8.feedback({minimize.decision, epoch, 0, Outcome::Applied, {}, true, 5, {}});
+    CHECK(seen.pendingPersona == minimize.decision && seen.appliedPersona && seen.pending == next.decision);
+    applied(next);
+    l8.feedback({minimize.decision, epoch, 0, Outcome::Applied, "radio.full", false, 5, {}});
+    CHECK(!seen.pendingPersona && !seen.appliedPersona && seen.applied == "radio.full");
+    CHECK(seen.layoutRevision == 5 && seen.epoch == epoch);
+
+    // Invalidation starts a Home transaction. A failed or delayed Home
+    // acknowledgement cannot manufacture a confirmed presentation.
+    published.clear();
+    l8.registry({6, {feature("radio", 5)}});
+    CHECK(published.size() == 1 && published[0].kind == IntentKind::Home);
+    const auto fallback = published[0];
+    CHECK(!seen.appliedValid && seen.applied == "radio.full" && seen.activities.empty());
+    CHECK(seen.desired.empty() && seen.pending == fallback.decision);
+    l8.feedback({fallback.decision, epoch, 0, Outcome::Failed, {}, false, 5, "Home unavailable"});
+    CHECK(!seen.appliedValid && !seen.pending && seen.status == "Home unavailable");
+    CHECK(published.size() == 1);
+    const auto retry = l8.submit({++request, "launcher", IntentKind::Home, {}, false, epoch});
+    applied(fallback);
+    CHECK(!seen.appliedValid && seen.pending == retry.decision);
+    applied(retry);
+    CHECK(seen.appliedValid && seen.applied.empty() && !seen.pending && !seen.appliedPersona);
+    std::puts("PASS stable session, ordered registry, independent acknowledgements and invalidated Home");
     std::puts("PASS L8 reference: Home, selection, fencing, failure, removal, generation, persona");
     return 0;
 }

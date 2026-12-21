@@ -60,8 +60,8 @@ struct RegistrySnapshot {
 // layout descriptor: the persistent shell's regions (prototype §4.2 geometry fixture).
 struct LayoutDescriptor {
     quint64 revision = 0;
-    bool personaExpanded = true;
-    QRect window{0, 0, 1280, 400};
+    bool personaExpanded = false;
+    QRect window;
     QRect topBar;
     QRect application;
     QRect persona;  // empty when minimized

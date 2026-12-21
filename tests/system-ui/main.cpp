@@ -115,6 +115,9 @@ int main(int argc, char** argv) {
     CHECK(!item("mic")->isVisible());
     CHECK(click("persona.minimize"));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 1280, 336); }));
+    CHECK(shell.layout.descriptor().application == rect("application"));
+    CHECK(shell.layout.descriptor().revision == projection().layoutRevision);
+    const auto minimizedRevision = projection().layoutRevision;
     CHECK(!projection().appliedPersona && rect("persona").isNull() && rect("topBar") == QRect(0, 0, 1280, 64));
     CHECK(item("mic")->isVisible() && rect("mic").right() < 1280);
     CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() > 300; }));
@@ -125,6 +128,8 @@ int main(int argc, char** argv) {
     CHECK(click("mic"));
     CHECK(wait([&] { return rect("persona") == QRect(910, 0, 370, 400); }));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 910, 336); }));
+    CHECK(shell.layout.descriptor().persona == rect("persona"));
+    CHECK(projection().layoutRevision > minimizedRevision);
     CHECK(!shell.layout.captureGranted() && !item("mic")->isVisible());
     CHECK(host.active() == "radio.full" && projection().appliedPersona);
     std::puts("PASS UI-P04/L8-P05 Nina minimize/restore independent of the presentation, no capture grant");
@@ -148,9 +153,19 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.receiver"));
     CHECK(wait([&] { return host.active() == "receiver.full"; }));
     CHECK(wait([&] { return host.card("radio"); }));  // radio left full: its card returns
+    bool invalidatedBeforeHome = false;
+    const auto invalidation = QObject::connect(&host, &ivx::ui::PresentationHost::changed, &app, [&] {
+        const auto p = projection();
+        if (!p.appliedValid && p.pending && p.desired.empty()) {
+            invalidatedBeforeHome = host.mode() == "unavailable" && host.active().isEmpty() &&
+                                    p.applied == "receiver.full" && !item("home")->isVisible();
+        }
+    });
     const auto pid = core.backendPid("receiver");
     CHECK(pid > 0 && ::kill(pid, SIGKILL) == 0);
     CHECK(wait([&] { return host.mode() == "home" && !projection().pending; }));
+    QObject::disconnect(invalidation);
+    CHECK(invalidatedBeforeHome && item("home")->isVisible());
     CHECK(host.status() == "receiver: Backend crashed" && reaped(pid));
     CHECK(core.state("radio") == State::Active && host.card("radio"));
     CHECK(click("launcher.receiver"));  // failed targets are denied
@@ -173,6 +188,70 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return !item("launcher.receiver"); }));
     CHECK(host.card("radio") && projection().activities == std::vector<std::string>{"activity:radio"});
     std::puts("PASS L8-P04 backend crash, QML failure and removal while active reconcile to Home");
+
+    // Reject a requested switch that did not actually become visible. The
+    // confirmed Home surface and Radio card must both survive rollback.
+    auto* slot = item("fullSlot");
+    const auto hidden = QObject::connect(slot, &QQuickItem::visibleChanged, &app, [slot] {
+        if (slot->isVisible()) slot->setVisible(false);
+    }, Qt::DirectConnection);
+    host.select("radio.full");
+    CHECK(wait([&] { return !projection().pending && host.card("radio"); }));
+    QObject::disconnect(hidden);
+    CHECK(host.mode() == "home" && !host.full() && item("home")->isVisible());
+    CHECK(host.status() == "presentation or layout did not match");
+    std::puts("PASS L8 confirms Home only after execution and rejects an invisible full panel");
+
+    // Replacing a card destroys it inside Core::present. A direct callback
+    // selects another feature while the first decision is still on the stack.
+    CHECK(shell.discover(argv[4], argv[5], argv[6]));
+    CHECK(wait([&] { return item("launcher.receiver"); }));
+    bool replaced = false;
+    bool staleApplied = false;
+    const auto monitor = QObject::connect(&host, &ivx::ui::PresentationHost::changed, &app, [&] {
+        if (host.active() == "radio.full") staleApplied = true;
+    });
+    QObject::connect(host.card("radio"), &QObject::destroyed, &app, [&] {
+        replaced = true;
+        host.select("receiver.full");
+        QCoreApplication::processEvents();
+    }, Qt::DirectConnection);
+    host.select("radio.full");
+    CHECK(wait([&] { return host.active() == "receiver.full" && !projection().pending; }));
+    CHECK(replaced && !staleApplied && host.card("radio"));
+    CHECK(host.full() && host.full()->parentItem() == slot && host.full()->isVisible());
+    CHECK(slot->childItems().size() == 1);
+
+    // Invalidate from the same destruction point. The stale candidate must
+    // never replace the confirmed Receiver or revive the stopping feature.
+    QPointer<QQuickItem> confirmed = host.full();
+    bool disabled = false;
+    QObject::connect(host.card("radio"), &QObject::destroyed, &app, [&] {
+        disabled = core.setEnabled("radio", false);
+    }, Qt::DirectConnection);
+    host.select("radio.full");
+    CHECK(wait([&] { return core.state("radio") == State::Disabled && !projection().pending; }));
+    CHECK(disabled && !staleApplied && confirmed && host.full() == confirmed && confirmed->isVisible());
+    CHECK(host.active() == "receiver.full" && slot->childItems().size() == 1);
+    QObject::disconnect(monitor);
+    CHECK(core.setEnabled("radio", true));
+    host.home();
+    CHECK(wait([&] { return host.mode() == "home" && host.card("radio"); }));
+    CHECK(core.setEnabled("receiver", false));
+    CHECK(wait([&] { return core.state("receiver") == State::Disabled; }) && core.remove("receiver"));
+    std::puts("PASS reentrant selection and disable during Core::present reconcile stale candidates");
+
+    // A non-fixture height distinguishes the real layout from requested
+    // constants. Only the Qt scene is measured here, without a compositor.
+    shell.window->resize(1280, 440);
+    CHECK(wait([&] { return rect("application").height() == 376; }));
+    host.minimize();
+    CHECK(wait([&] { return !projection().appliedPersona; }));
+    const auto observed = shell.layout.descriptor();
+    CHECK(observed.application == rect("application") && observed.application.height() == 376);
+    CHECK(observed.window == QRect(0, 0, 1280, 440) && observed.revision == projection().layoutRevision);
+    CHECK(observed.application != shell.layout.application());
+    std::puts("PASS layout acknowledgement uses measured Qt geometry after host resize");
 
     CHECK(core.remove("broken"));
     const auto radioPid = core.backendPid("radio");

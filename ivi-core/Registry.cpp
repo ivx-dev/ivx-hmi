@@ -314,6 +314,8 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
     }
     entry->panel.reset(item);  // replaces the item presented before, if any
     object.release();
+    // Destroying the previous QML panel can synchronously initiate teardown.
+    if (entry->state != before) return nullptr;
     if (before != State::Active) entry->transition(State::Active);
     return item;
 }

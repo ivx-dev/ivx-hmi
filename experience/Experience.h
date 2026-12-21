@@ -45,7 +45,7 @@ struct Intent {
     IntentKind kind = IntentKind::Home;
     std::string target;    // Select: presentation identity
     bool personaVisible = true;  // Persona: desired visibility
-    uint64_t epoch = 0;    // the projection epoch the origin acted on
+    uint64_t epoch = 0;    // stable session identity from the observed projection
 };
 
 // ---- Experience decision: correlated, fenced by decision identity.
@@ -74,7 +74,7 @@ struct Feedback {
     uint64_t epoch = 0;
     uint64_t generation = 0;
     Outcome outcome = Outcome::Applied;
-    std::string presentation;  // actually shown (empty = Home)
+    std::optional<std::string> presentation;  // absent = unavailable, empty ID = observed Home
     bool personaVisible = true;
     uint64_t layoutRevision = 0;
     std::string reason;
@@ -83,8 +83,12 @@ struct Feedback {
 // ---- Experience projection: the current state, for L7 and observers.
 struct Projection {
     uint64_t epoch = 0;
+    uint64_t revision = 0;        // publication sequence within this session
+    uint64_t layoutRevision = 0;  // latest confirmed L7 measurement
     std::string desired;  // presentation identity; empty = Home
-    std::string applied;
+    std::string applied;  // last confirmed identity, including during invalidation
+    bool appliedValid = true;  // only valid + empty denotes confirmed Home
+    std::optional<uint64_t> pendingPersona;
     std::optional<uint64_t> pending;  // decision awaiting feedback
     std::string pendingTarget;
     std::string activity;             // activity of the applied presentation

@@ -11,6 +11,7 @@ namespace ivx::experience {
 // interface and the same contract tests.
 class Reference final : public Experience {
 public:
+    Reference();
     std::string name() const override { return "L8 reference (deterministic)"; }
     void connect(DecisionSink decisions, ProjectionSink projections) override;
     void registry(const RegistryInput& input) override;

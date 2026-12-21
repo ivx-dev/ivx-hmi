@@ -23,7 +23,7 @@ namespace exp = ivx::experience;
 // acknowledged with the decision's identity. Nothing here chooses what to show.
 class PresentationHost : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)        // applied: home | full
+    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)        // applied: home | full | unavailable
     Q_PROPERTY(QString active READ active NOTIFY changed FINAL)    // applied presentation (confirmed)
     Q_PROPERTY(QString pending READ pending NOTIFY changed FINAL)  // decided, not yet applied
     Q_PROPERTY(QString status READ status NOTIFY changed FINAL)
@@ -39,8 +39,11 @@ public:
 
     void attach(QQuickItem* root);  // finds fullSlot and slot.<region>.<n>
 
-    QString mode() const { return projection_.applied.empty() ? "home" : "full"; }
-    QString active() const { return QString::fromStdString(projection_.applied); }
+    QString mode() const {
+        if (!projection_.appliedValid) return "unavailable";
+        return projection_.applied.empty() ? "home" : "full";
+    }
+    QString active() const { return projection_.appliedValid ? QString::fromStdString(projection_.applied) : QString(); }
     QString pending() const { return QString::fromStdString(projection_.pendingTarget); }
     QString status() const { return QString::fromStdString(projection_.status); }
     QString policy() const { return QString::fromStdString(experience_.name()); }
@@ -62,9 +65,14 @@ private:
     void persona(bool visible, const QString& origin);
     void submit(exp::Intent intent);
     void onDecision(const exp::Decision& decision);
+    void schedule();
     void execute();
+    bool current(const exp::Decision& decision) const;
+    bool live(const exp::Decision& decision) const;
+    std::optional<std::string> visiblePresentation() const;
+    bool show(const exp::Decision& decision, QQuickItem* item);
     bool present(const exp::Decision& decision);
-    void acknowledge(const exp::Decision& decision, exp::Outcome outcome, const QString& reason = {});
+    bool acknowledge(const exp::Decision& decision, exp::Outcome outcome, const QString& reason = {});
     void sync();
     void refreshCards();
     void place(QQuickItem* item, QQuickItem* slot);
@@ -77,8 +85,9 @@ private:
     exp::Projection projection_;
     uint64_t requests_ = 0;
     std::optional<exp::Decision> presenting_, persona_;  // decisions being executed
+    bool executing_ = false, queued_ = false, again_ = false;
     QString shownFeature_;  // feature whose full item is attached
-    QPointer<QQuickItem> fullItem_, fullSlot_;
+    QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_;
     QHash<QString, QList<QPointer<QQuickItem>>> regions_;  // region -> slots
     QHash<QString, QPointer<QQuickItem>> cards_;           // feature -> card item
 };
