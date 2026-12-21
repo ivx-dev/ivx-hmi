@@ -1,0 +1,37 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = ["main.cpp", ":radio_sitl", "//framework:headers", "//features/radio:scaffold"],
+    outs = ["feature_host"],
+    args = "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold) -DFRAMEWORK=$$top/framework -DRADIO_SITL=$$top/$(execpath :radio_sitl)",
+)
+
+sh_test(
+    name = "feature_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = [
+        "$(rootpath :feature_host)",
+        "$(rootpath //features/radio:libradio-app.so)",
+        "$(rootpath //features/radio:scaffold)",
+    ],
+    data = [":feature_host", "//features/radio:libradio-app.so", "//features/radio:scaffold"],
+)
+
+cc_library(
+    name = "radio_fixture",
+    testonly = True,
+    srcs = ["radio_fixture.cc"],
+    deps = ["@ivx//sitl/native:fixture"],
+)
+
+cc_static_library(
+    name = "radio_sitl",
+    testonly = True,
+    deps = [":radio_fixture"],
+)

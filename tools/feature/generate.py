@@ -1,0 +1,91 @@
+"""Project a NativeControls snapshot into a Qt feature, using checked gen-fc output."""
+
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+from string import Template
+import sys
+
+from google.protobuf.descriptor_pb2 import FieldDescriptorProto, FileDescriptorSet
+
+
+def unique(items, description):
+    matches = list(items)
+    if len(matches) != 1:
+        raise ValueError(f"expected exactly one {description}, got {len(matches)}")
+    return matches[0]
+
+
+def projection(spec, graph, model):
+    if set(spec) != {"id", "provider", "field", "unit"}:
+        raise ValueError("expected id, provider, field and unit")
+    for key, pattern in (("id", "[a-z][a-z0-9_]*"), ("provider", "[a-z][a-zA-Z0-9_]*"),
+                         ("field", "[a-z][a-z0-9_]*"), ("unit", "[A-Za-z0-9]+")):
+        if not isinstance(spec[key], str) or not re.fullmatch(pattern, spec[key]):
+            raise ValueError(f"invalid {key}")
+
+    composition = unique((c for c in graph["compositions"] if c["name"] == "NativeControls"),
+                         "NativeControls composition")
+    provider = spec["provider"]
+    node = unique((p["node"] for p in composition["prototypes"] if p["name"] == provider),
+                  "service prototype")
+    route = unique((c for c in composition["connections"]
+                    if c["source"]["prototype"] == "shell"
+                    and c["target"]["prototype"] == provider
+                    and c["interface"] == "Snapshot"), "Shell snapshot route")
+    request, reply = route["messages"]
+    reply_type = unique((msg for file in model.file if file.package == graph["package"]
+                         for msg in file.message_type if msg.name == reply), "snapshot type")
+    field = unique((f for f in reply_type.field if f.name == spec["field"]), "snapshot field")
+    if field.type != FieldDescriptorProto.TYPE_UINT32 or field.label == field.LABEL_REPEATED:
+        raise ValueError("the panel requires a scalar uint32")
+    return dict(spec, node=node, request=request, reply=reply)
+
+
+def generate(spec, contract, templates, out, inputs):
+    graph = json.loads((contract / "graph.json").read_text())
+    descriptor = (contract / "model.pb").read_bytes()
+    values = projection(spec, graph, FileDescriptorSet.FromString(descriptor))
+    if out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"refusing to overwrite {out}")
+    artifacts = {path.name: path for path in inputs}
+    feature = values["id"]
+    node = values["node"]
+    app = out / f"{feature}-app"
+    backend = out / f"{feature}-backend"
+    service = out / f"{feature}-service" / "impl"
+    for folder in (app, backend, service):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    for target in (app / "Plugin.cpp", app / "Panel.qml", backend / "Backend.h"):
+        source = (templates / (target.name + ".in")).read_text()
+        target.write_text(Template(source).substitute(values))
+
+    for name in ("pb.h", "ivxapi.pb.h"):
+        shutil.copyfile(artifacts[name], backend / name)
+    hooks = artifacts["scaffold"] / "apps/NativeControls/impl"
+    for suffix in ("_state.hh", "_handlers.cc"):
+        name = node + suffix
+        shutil.copyfile(hooks / name, service / name)
+
+    manifest = {
+        "id": feature,
+        "app": f"{feature}-app",
+        "backend": f"{feature}-backend",
+        "service": f"{feature}-service",
+        "provider": values["provider"],
+        "requires": [f"{node}.Snapshot"],
+        "requestedPermissions": [f"{values['provider']}.read"],
+        "contractSha256": hashlib.sha256(descriptor).hexdigest(),
+        "hostApi": 1,
+        "profile": "sitl",
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    descriptor, contract, templates, output, *inputs = map(Path, sys.argv[2:])
+    generate(dict(id=sys.argv[1], **json.loads(descriptor.read_text())),
+             contract, templates, output, inputs)

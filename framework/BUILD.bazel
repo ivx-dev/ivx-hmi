@@ -1,0 +1,7 @@
+exports_files(["CMakeLists.txt"])
+
+filegroup(
+    name = "headers",
+    srcs = ["Feature.h", "Registry.h", "SnapshotModel.h"],
+    visibility = ["//visibility:public"],
+)

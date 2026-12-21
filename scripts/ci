@@ -6,8 +6,14 @@ case "${1:-host}" in
   host)
     mkdir -p reports
     scripts/bazel test --lockfile_mode=error //...
-    cp bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
-    sha256sum bazel-bin/tests/smoke/smoke > reports/sha256.txt
+    install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
+    install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
+    install -m 0644 bazel-testlogs/tools/feature/generator_test/test.log reports/generator.log
+    install -m 0644 bazel-bin/features/radio/scaffold/manifest.json reports/radio-manifest.json
+    sha256sum bazel-bin/tests/smoke/smoke bazel-bin/tests/feature/feature_host \
+        bazel-bin/features/radio/libradio-app.so > reports/sha256.txt
+    find bazel-bin/features/radio/scaffold -type f -print0 | LC_ALL=C sort -z | \
+        xargs -0 sha256sum > reports/scaffold.sha256
     ;;
   *) exit 2 ;;
 esac

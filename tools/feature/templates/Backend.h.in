@@ -1,0 +1,36 @@
+#pragma once
+
+#include "ivxapi.pb.h"
+#include "SnapshotModel.h"
+
+namespace ivx::${id} {
+
+using Request = system_ivxapi_${request};
+using Snapshot = system_ivxapi_${reply};
+
+// Host-only projection. A new service/profile scope requires a new instance.
+class Backend final : public SnapshotModel {
+public:
+    explicit Backend(Request scope) : scope_(scope) {}
+
+    const Request& request() const { return scope_; }
+
+    bool accept(const Snapshot& snapshot, uint64_t now) {
+        if (!scope_.profile_session || !scope_.provider_session || !scope_.service_epoch ||
+            !scope_.target || scope_.profile_session != snapshot.profile_session ||
+            scope_.provider_session != snapshot.provider_session ||
+            scope_.service_epoch != snapshot.service_epoch || scope_.target != snapshot.target)
+            return false;
+        if (snapshot.reason != system_ivxapi_Reason_Reason_OK) {
+            invalidate(now);
+            return false;
+        }
+        return publish(snapshot.${field}, snapshot.state_revision, snapshot.stream_sequence,
+                       snapshot.observed_ns, snapshot.valid_until_ns, now);
+    }
+
+private:
+    const Request scope_;
+};
+
+}  // namespace ivx::${id}

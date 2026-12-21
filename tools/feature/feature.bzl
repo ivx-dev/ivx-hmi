@@ -1,0 +1,56 @@
+"""A feature is a build output. Regeneration cannot modify authored hooks."""
+
+load("//bazel:qt.bzl", "qt_build")
+
+def _generate(ctx):
+    out = ctx.actions.declare_directory(ctx.label.name)
+    inputs = ctx.files._inputs
+    args = ctx.actions.args()
+    args.add(ctx.attr.feature_id)
+    args.add(ctx.file.descriptor)
+    args.add(ctx.file._contract.path)
+    args.add(ctx.files._templates[0].dirname)
+    args.add(out.path)
+    args.add_all(inputs, expand_directories = False)
+    ctx.actions.run(
+        executable = ctx.executable._tool,
+        arguments = [args],
+        inputs = [ctx.file.descriptor, ctx.file._contract] + inputs + ctx.files._templates,
+        outputs = [out],
+        mnemonic = "IvxFeature",
+    )
+    return DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))
+
+_feature_package = rule(
+    implementation = _generate,
+    attrs = {
+        "feature_id": attr.string(mandatory = True),
+        "descriptor": attr.label(allow_single_file = [".json"], mandatory = True),
+        "_contract": attr.label(default = "@ivx//sitl:ivxapi_contract", allow_single_file = True),
+        "_inputs": attr.label(default = "@ivx//sitl/native:feature_inputs"),
+        "_templates": attr.label(default = "//tools/feature:templates"),
+        "_tool": attr.label(default = "//tools/feature:generate", executable = True, cfg = "exec"),
+    },
+)
+
+def ivx_feature(name, descriptor, panel = None):
+    """Build one trusted, read-only SITL feature per Bazel package."""
+    _feature_package(
+        name = "scaffold",
+        feature_id = name,
+        descriptor = descriptor,
+        visibility = ["//visibility:public"],
+    )
+    inputs = [":scaffold", "//framework:headers"]
+    args = "-DSCAFFOLD=$$top/$(execpath :scaffold)"
+    if panel:
+        inputs.append(panel)
+        args += " -DPANEL=$$top/$(execpath %s)" % panel
+    qt_build(
+        name = name,
+        srcs = inputs,
+        outs = ["lib" + name + "-app.so"],
+        project = "//framework:CMakeLists.txt",
+        args = args,
+        visibility = ["//visibility:public"],
+    )

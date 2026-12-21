@@ -1,0 +1,36 @@
+diff --git a/sitl/native/BUILD.bazel b/sitl/native/BUILD.bazel
+--- a/sitl/native/BUILD.bazel
++++ b/sitl/native/BUILD.bazel
+@@ -2,1 +2,12 @@
+ load("//bazel:contract.bzl", "artheia_fc")
++
++# Expose checked C types and original gen-fc seeds for feature scaffolding.
++filegroup(
++    name = "feature_inputs",
++    srcs = [
++        ":scaffold",
++        "system/ivxapi/ivxapi.pb.h",
++        "@nanopb//:pb.h",
++    ],
++    visibility = ["//visibility:public"],
++)
+@@ -64,2 +75,3 @@
+     name = "fixture",
++    visibility = ["//visibility:public"],
+     srcs = ["handlers.cc"],
+diff --git a/bazel/overlays/nanopb.BUILD b/bazel/overlays/nanopb.BUILD
+--- a/bazel/overlays/nanopb.BUILD
++++ b/bazel/overlays/nanopb.BUILD
+@@ -3,1 +3,3 @@
+ load("@ivx_pip//:requirements.bzl", "requirement")
++
++exports_files(["pb.h"])
+@@ -16,6 +18,6 @@
+     outs = ["generator/proto/nanopb_pb2.py"],
+-    tools = ["@//bazel:protoc"],
++    tools = ["@ivx//bazel:protoc"],
+     cmd = """
+         in=$(location generator/proto/nanopb.proto)
+-        $(location @//bazel:protoc) -I $$(dirname $$in) --python_out=$(@D) $$in
++        $(location @ivx//bazel:protoc) -I $$(dirname $$in) --python_out=$(@D) $$in
+     """,
