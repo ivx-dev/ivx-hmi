@@ -41,11 +41,38 @@ scripts/ci host
 | `setEnabled(false)` | Use the same teardown and end in Disabled. Enabling returns to Registered. |
 | `remove` | Forget metadata only from Registered, Disabled or Failed. |
 
-Listen for `Registry::changed` and re-read state on the Qt thread. When
-`initialize` returns true, startup is underway. Only Ready permits
-activation. Data availability is independent of panel activation. Expiry
-can clear the model while the panel remains active. An equal stream sequence
-cannot extend the deadline or restore availability.
+### Teardown and notifications
+
+When a stop or failure begins, Core immediately enters Stopping. The
+instance becomes unavailable and rejects new work. Existing panel pointers
+are no longer usable. Core waits for the outermost callback to unwind
+before queuing destruction, even if a direct signal handler processes Qt
+events recursively. Child exit cannot complete teardown before the panel,
+engine and projection are released. Wait for Registered, Disabled or Failed
+before removing the entry or attempting a fresh start.
+
+The shell subscribes to `Registry::changed` and reads `ids()`, `state(id)`
+and `available(id)` initially and on each notification. The registry queues
+and coalesces invalidations for membership, lifecycle and model changes.
+Several updates in one event loop turn may produce one notification of
+the latest state. An active panel can lose and regain data without a
+lifecycle transition. Model bindings use `SnapshotModel::changed` directly.
+
+### Snapshot ordering
+
+A scoped provider stream orders successful and negative observations
+together. Both require a strictly increasing sequence, a nonzero,
+nondecreasing revision, an observation at or after the freshness floor
+and a validity window covering the current time. Ignore foreign, stale,
+future, expired and replayed replies without moving the stream forward.
+
+A fresh negative reply consumes its sequence and revision, advances the
+floor to its observation time and clears availability. Its payload cannot
+replace a known value. A later successful observation at the same revision
+must still agree with any known value for that revision. `accept()` returns
+true only for a published value. Local loss immediately invalidates the
+model and advances the floor to local time. Revocation is permanent for
+the instance.
 
 ### Fault and retry policy in SITL
 

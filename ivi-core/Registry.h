@@ -36,9 +36,13 @@ public:
     bool remove(const QString& id);  // Only after teardown completes.
 
 signals:
-    void changed();  // Queued invalidation. Re-read state on delivery.
+    // Queued, coalesced invalidation for membership, lifecycle and model
+    // changes. Re-read ids(), state() and available() on delivery.
+    void changed();
 
 private:
+    void notify();
+    bool notificationPending_ = false;
     struct Entry;
     Entry* find(const QString& id) const;
     std::map<QString, std::unique_ptr<Entry>> entries_;

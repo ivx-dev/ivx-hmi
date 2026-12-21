@@ -132,10 +132,10 @@ int main(int argc, char** argv) {
     const auto newPid = core.backendPid("receiver");
     CHECK(newPid > 0 && newPid != peerPid);
     peer->inject(sample(2, 93200000));  // Close with a reply outstanding.
-    CHECK(core.deactivate("receiver") && !peer && !other);
+    CHECK(core.deactivate("receiver") && !core.available("receiver"));
     CHECK(core.state("receiver") == State::Stopping && !core.remove("receiver"));
     CHECK(!core.initialize("receiver", deps, std::make_unique<Receiver>(scope)));
-    CHECK(wait("receiver", State::Registered) && reaped(newPid));
+    CHECK(wait("receiver", State::Registered) && reaped(newPid) && !peer && !other);
     CHECK(core.initialize("receiver", deps, std::make_unique<Receiver>(scope)));
     CHECK(wait("receiver", State::Ready));
     other = core.activate("receiver");
@@ -143,13 +143,63 @@ int main(int argc, char** argv) {
     const auto disablePid = core.backendPid("receiver");
     // A stopped child cannot drain stdin. Core must still finish teardown.
     CHECK(disablePid > 0 && ::kill(disablePid, SIGSTOP) == 0);
-    CHECK(core.setEnabled("receiver", false) && !other);
-    CHECK(wait("receiver", State::Disabled) && reaped(disablePid));
+    CHECK(core.setEnabled("receiver", false));
+    CHECK(wait("receiver", State::Disabled) && reaped(disablePid) && !other);
     CHECK(!core.initialize("receiver", deps, std::make_unique<Receiver>(scope)));
     CHECK(core.setEnabled("receiver", true));
     CHECK(core.initialize("receiver", deps, std::make_unique<Receiver>(scope)));
     CHECK(core.deactivate("receiver"));  // Cancel while starting.
     CHECK(wait("receiver", State::Registered) && !core.backendPid("receiver"));
+    // Fail synchronously inside the model-owned send callback. With no
+    // event processing the bounded pipe queue must reject a write.
+    auto blocked = std::make_unique<Receiver>(scope);
+    peer = blocked.get();
+    CHECK(core.initialize("receiver", deps, std::move(blocked)));
+    CHECK(wait("receiver", State::Ready));
+    other = core.activate("receiver");
+    CHECK(other);
+    const auto blockedPid = core.backendPid("receiver");
+    CHECK(blockedPid > 0 && ::kill(blockedPid, SIGSTOP) == 0);
+    for (unsigned i = 1; i <= 4096 && core.state("receiver") == State::Active; ++i)
+        peer->inject(sample(i, 101500000));
+    CHECK(core.state("receiver") == State::Stopping && core.error("receiver") == "Backend pipe write failed");
+    CHECK(peer && other && !peer->available() && !core.remove("receiver"));
+    CHECK(wait("receiver", State::Failed) && !peer && !other && reaped(blockedPid));
+    std::puts("PASS synchronous pipe write failure fences immediately and releases after dispatch");
+
+    // Exercise both changed() sites in publish(): expiry before accepting a
+    // replacement, and publication itself. A nested event pump must be safe.
+    for (bool expireFirst : {true, false}) {
+        uint64_t now = 100;
+        auto scoped = std::make_unique<Receiver>(scope, [&] { return now; });
+        peer = scoped.get();
+        CHECK(core.initialize("receiver", deps, std::move(scoped)));
+        CHECK(wait("receiver", State::Ready));
+        other = core.activate("receiver");
+        CHECK(other);
+        auto first = sample(1, 101500000);
+        first.observed_ns = now;
+        first.valid_until_ns = 200;
+        if (expireFirst) CHECK(peer->accept(first));
+        int calls = 0;
+        bool fenced = false;
+        QObject::connect(peer, &ivx::SnapshotModel::changed, &core, [&] {
+            if (++calls != 1) return;
+            const bool stopped = core.deactivate("receiver");
+            QCoreApplication::processEvents();
+            fenced = stopped && peer && other && !peer->available() && !core.available("receiver") &&
+                     core.state("receiver") == State::Stopping && !core.deactivate("receiver") &&
+                     !core.setEnabled("receiver", true) && !core.remove("receiver");
+        }, Qt::DirectConnection);
+        now = 201;
+        auto next = sample(2, 102300000);
+        next.observed_ns = now;
+        next.valid_until_ns = 300;
+        CHECK(!peer->accept(next));
+        CHECK(fenced && calls == 1 && peer && other && !peer->accept(next));
+        CHECK(wait("receiver", State::Registered) && !peer && !other);
+    }
+    std::puts("PASS direct deactivation during expiry and publish, including nested event processing");
     CHECK(core.remove("receiver") && core.state("receiver") == State::Missing);
     std::puts("PASS fresh retry, pending reply teardown, stalled child shutdown and startup cancellation");
 
@@ -157,8 +207,8 @@ int main(int argc, char** argv) {
     CHECK(QTest::qWaitFor([&] { return panel && shown(panel) == "99 MHz"; }, 1000));
     CHECK(QTest::qWaitFor([&] { return panel && shown(panel) == "Unavailable"; }, 2000));
     CHECK(!core.available("radio") && core.state("radio") == State::Active);
-    CHECK(core.deactivate("radio") && !panel && !stub);
-    CHECK(wait("radio", State::Registered) && reaped(radioPid));
+    CHECK(core.deactivate("radio") && !core.available("radio"));
+    CHECK(wait("radio", State::Registered) && reaped(radioPid) && !panel && !stub);
     CHECK(core.remove("radio") && core.ids().isEmpty());
     std::puts("PASS steady-clock expiry and coordinated shutdown");
 }

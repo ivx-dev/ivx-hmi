@@ -44,6 +44,14 @@ int main(int argc, char** argv) {
     auto shown = [&] { return panel->property("shown").toString(); };
     CHECK(shown() == "Unavailable");
 
+    // A launcher can subscribe only to Core. Drain the activation event
+    // before watching for data changes with the lifecycle fixed at Active.
+    QCoreApplication::processEvents();
+    QList<bool> availability;
+    const auto subscription = QObject::connect(&registry, &ivx::Registry::changed, &app, [&] {
+        availability.append(registry.available("radio"));
+    });
+
     ivx::radio::Snapshot snapshot{};
     CHECK(readRadio(projection->request(), snapshot));
     CHECK(snapshot.reason == system_ivxapi_Reason_Reason_OK);
@@ -57,6 +65,7 @@ int main(int argc, char** argv) {
     CHECK(QTest::qWaitFor([&] { return panel && shown() == "100.9 MHz"; }, 1000));
     CHECK(shown() == "100.9 MHz");
 
+    CHECK(QTest::qWaitFor([&] { return availability == QList<bool>{true}; }, 1000));
     now = 101;
     auto stale = snapshot;
     stale.stream_sequence++;
@@ -72,6 +81,10 @@ int main(int argc, char** argv) {
 
     now = 205;
     projection->expire();
+    CHECK(availability.size() == 1);  // Queued even for a direct expiry.
+    QCoreApplication::processEvents();
+    CHECK((availability == QList<bool>{true, false}));
+    CHECK(registry.state("radio") == ivx::Registry::State::Active);
     CHECK(shown() == "Unavailable");
     replay.observed_ns = 200;  // A fresh sample queued before the late expiry callback.
     CHECK(!projection->accept(replay));
@@ -85,14 +98,55 @@ int main(int argc, char** argv) {
     replay.stream_sequence++;
     CHECK(!projection->accept(replay));
     replay.observed_ns = now;
+    replay.state_revision++;
     CHECK(projection->accept(replay));
+
+    // Errors share the provider stream. Reject an old sequence, old
+    // revision, expired or future error without erasing a newer good value.
+    auto negative = replay;
+    negative.reason = system_ivxapi_Reason_Reason_UNAVAILABLE;
+    negative.frequency_hz = 0;
+    negative.stream_sequence--;
+    CHECK(!projection->accept(negative) && projection->available());
+    negative.stream_sequence = replay.stream_sequence + 1;
+    negative.state_revision--;
+    CHECK(!projection->accept(negative) && projection->available());
+    negative.state_revision = replay.state_revision;
+    negative.observed_ns = now - 1;
+    CHECK(!projection->accept(negative) && projection->available());
+    negative.observed_ns = now;
+    negative.valid_until_ns = now;
+    CHECK(!projection->accept(negative) && projection->available());
+    negative.valid_until_ns = 500;
+    negative.observed_ns = now + 1;
+    CHECK(!projection->accept(negative) && projection->available());
+    negative.observed_ns = now;
+    QCoreApplication::processEvents();
+    availability.clear();
+    CHECK(!projection->accept(negative) && !projection->available());
+    CHECK(shown() == "Unavailable");
+    QCoreApplication::processEvents();
+    CHECK(availability == QList<bool>{false});
+    replay.stream_sequence = negative.stream_sequence;
+    CHECK(!projection->accept(replay));  // A negative consumes its sequence.
+    replay.stream_sequence++;
+    auto conflict = replay;
+    conflict.frequency_hz++;
+    CHECK(!projection->accept(conflict));
+    CHECK(projection->accept(replay));
+    CHECK(!projection->accept(negative) && shown() == "100.9 MHz");
+    QCoreApplication::processEvents();
+    CHECK((availability == QList<bool>{false, true}));
+    CHECK(registry.state("radio") == ivx::Registry::State::Active);
+    QObject::disconnect(subscription);
+    std::puts("PASS ordered negative observations, recovery and queued registry availability");
     projection->revoke();
     replay.stream_sequence++;
     CHECK(!projection->accept(replay));
     CHECK(shown() == "Unavailable");
     CHECK(registry.deactivate("radio"));
-    CHECK(!panel && !projection);
     CHECK(QTest::qWaitFor([&] { return registry.state("radio") == ivx::Registry::State::Registered; }, 2000));
+    CHECK(!panel && !projection);
     CHECK(registry.remove("radio"));
     ivx::radio::Snapshot after{};
     CHECK(readRadio(scope, after));

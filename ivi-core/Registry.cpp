@@ -9,6 +9,7 @@
 #include <QQuickItem>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QScopedValueRollback>
 
 namespace ivx {
 
@@ -21,6 +22,8 @@ struct Registry::Entry : QObject {
     QTimer timeout;
     State state = State::Registered;
     State afterStop = State::Registered;
+    bool releasePending = false;
+    bool creatingPanel = false;
     QString error;
     std::unique_ptr<SnapshotModel> model;
     std::unique_ptr<QQmlEngine> engine;
@@ -37,8 +40,11 @@ struct Registry::Entry : QObject {
             else if (state == State::Stopping) backend.kill();
         });
         connect(&backend, &QProcess::started, this, [this] {
-            if (state == State::Starting) send(model->binding());
-            else backend.closeWriteChannel();
+            if (state == State::Starting) {
+                const auto guard = model->dispatch();
+                const auto frame = model->binding();
+                if (state == State::Starting) send(frame);
+            } else backend.closeWriteChannel();
         });
         connect(&backend, &QProcess::readyReadStandardOutput, this, &Entry::readFrames);
         connect(&backend, &QProcess::errorOccurred, this, [this](QProcess::ProcessError reason) {
@@ -68,7 +74,7 @@ struct Registry::Entry : QObject {
 
     void transition(State next) {
         state = next;
-        QTimer::singleShot(0, &owner, &Registry::changed);
+        owner.notify();
     }
 
     void release() {
@@ -81,15 +87,26 @@ struct Registry::Entry : QObject {
     }
 
     void stopped() {
+        // A child can exit while the model is still dispatching a signal.
+        if (releasePending) return;
         timeout.stop();
         if (backend.isOpen()) backend.readAllStandardOutput();
         transition(afterStop);
     }
 
     void stop(State next) {
+        if (state == State::Stopping) return;
+        timeout.stop();
         afterStop = next;
         transition(State::Stopping);
+        if (!model) return stopped();  // Preflight failed before acquiring resources.
+        releasePending = true;
+        model->retire([this] { QTimer::singleShot(0, this, &Entry::drain); });
+    }
+
+    void drain() {
         release();
+        releasePending = false;
         if (backend.state() == QProcess::NotRunning) return stopped();
         // Revoke first. Ignore trailing replies, close stdin, then bound the drain.
         backend.closeWriteChannel();
@@ -97,6 +114,7 @@ struct Registry::Entry : QObject {
     }
 
     bool fail(QString reason) {
+        if (state == State::Stopping) return false;
         error = std::move(reason);
         stop(State::Failed);
         return false;
@@ -110,6 +128,7 @@ struct Registry::Entry : QObject {
 
     void start(std::unique_ptr<SnapshotModel> projection) {
         model = std::move(projection);
+        connect(model.get(), &SnapshotModel::changed, &owner, &Registry::notify);
         model->fixtureInput_ = [this](const QByteArray& frame) {
             if (state == State::Ready || state == State::Active) send(frame);
         };
@@ -134,15 +153,19 @@ struct Registry::Entry : QObject {
                     return;
                 }
                 load();
-            } else if ((state == State::Ready || state == State::Active) && !model->receive(frame)) {
-                fail("Invalid backend reply");
-                return;
+            } else if (state == State::Ready || state == State::Active) {
+                const auto guard = model->dispatch();
+                if (!model->receive(frame)) {
+                    fail("Invalid backend reply");
+                    return;
+                }
             }
         }
         if (state != State::Stopping && backend.bytesAvailable() > 510) fail("Oversize backend frame");
     }
 
     bool load() {
+        const auto guard = model->dispatch();
         timeout.stop();
         auto* plugin = qobject_cast<Feature*>(loader.instance());
         if (!plugin) return fail(loader.errorString());
@@ -151,6 +174,7 @@ struct Registry::Entry : QObject {
         engine = std::make_unique<QQmlEngine>();
         component = std::make_unique<QQmlComponent>(engine.get(), url);
         if (!component->isReady()) return fail(component->errorString());
+        if (state != State::Starting) return false;
         transition(State::Ready);
         return true;
     }
@@ -158,6 +182,15 @@ struct Registry::Entry : QObject {
 
 Registry::Registry() = default;
 Registry::~Registry() = default;
+
+void Registry::notify() {
+    if (notificationPending_) return;
+    notificationPending_ = true;
+    QTimer::singleShot(0, this, [this] {
+        notificationPending_ = false;
+        emit changed();
+    });
+}
 
 Registry::Entry* Registry::find(const QString& id) const {
     auto entry = entries_.find(id);
@@ -183,7 +216,7 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
         metadata.value("MetaData").toObject() != expected)
         return false;
     entries_.emplace(id, std::move(entry));
-    QTimer::singleShot(0, this, &Registry::changed);
+    notify();
     return true;
 }
 
@@ -230,10 +263,13 @@ bool Registry::initialize(const QString& id, const QStringList& dependencies,
 
 QQuickItem* Registry::activate(const QString& id) {
     auto* entry = find(id);
-    if (!entry || entry->state != State::Ready) return nullptr;
+    if (!entry || entry->state != State::Ready || entry->creatingPanel) return nullptr;
+    const auto guard = entry->model->dispatch();
+    QScopedValueRollback creating(entry->creatingPanel, true);
     std::unique_ptr<QObject> object(entry->component->createWithInitialProperties({
         {"model", QVariant::fromValue(static_cast<QObject*>(entry->model.get()))}
     }));
+    if (entry->state != State::Ready) return nullptr;
     auto* item = qobject_cast<QQuickItem*>(object.get());
     if (!item) {
         const auto error = object ? QString("Expected a Qt Quick item") : entry->component->errorString();
@@ -270,7 +306,7 @@ bool Registry::remove(const QString& id) {
     if (current != State::Registered && current != State::Failed && current != State::Disabled)
         return false;
     entries_.erase(id);
-    QTimer::singleShot(0, this, &Registry::changed);
+    notify();
     return true;
 }
 

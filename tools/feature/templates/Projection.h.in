@@ -27,11 +27,9 @@ public:
 
     bool accept(const Snapshot& snapshot) {
         if (!matches(scope_, snapshot)) return false;
-        if (snapshot.reason != system_ivxapi_Reason_Reason_OK) {
-            invalidate();
-            return false;
-        }
-        return publish(snapshot.${field}, snapshot.state_revision, snapshot.stream_sequence,
+        std::optional<quint32> value;
+        if (snapshot.reason == system_ivxapi_Reason_Reason_OK) value = snapshot.${field};
+        return publish(value, snapshot.state_revision, snapshot.stream_sequence,
                        snapshot.observed_ns, snapshot.valid_until_ns);
     }
 
