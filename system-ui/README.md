@@ -62,6 +62,12 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
   `applied <rev> x y w h visible` from her window.
 
+The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
+variables only. Her process does not inherit the System UI's environment, only
+the session and display variables and `NINA_*` (her token comes that way, from
+L8's environment). So no library, plugin or QML path of the System UI can load
+another Qt into her process.
+
 A persona decision from L8 is acknowledged only when her window reports the
 placement applied. While she is down, the layout alone is acknowledged and
 her region says so ("Nina is restarting…"). The System UI restarts her with a

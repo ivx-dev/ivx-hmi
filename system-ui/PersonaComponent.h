@@ -19,7 +19,14 @@ namespace ivx::ui {
 // Contract ivx.persona/1 (one line each way, UTF-8, at most 256 bytes):
 //   manifest: {"id", "kind": "persona", "contract": "ivx.persona/1", "mandatory",
 //              "version", "appId", "exec": [program, args...], "env": {...}}
-//              (a relative program resolves against the manifest's folder)
+//              The program is an absolute path. The component's environment is
+//              not the System UI's: only the display/session variables below and
+//              NINA_* pass through, and the manifest may set NINA_* keys only
+//              (no LD_*, QT_PLUGIN_PATH or QML paths from a manifest).
+//              Passed through: PATH HOME USER LANG LC_ALL XDG_RUNTIME_DIR
+//              WAYLAND_DISPLAY DISPLAY XAUTHORITY QT_QPA_PLATFORM
+//              QT_QUICK_BACKEND QT_QPA_FONTDIR QT_SCALE_FACTOR, and NINA_*
+//              (her token comes this way, from L8's environment).
 //   component -> System UI, once its window exists:  ivx.persona/1 ready <appId>
 //   System UI -> component:  place <rev> <x> <y> <w> <h> <visible 0|1>
 //                            (global coordinates of the persona region)

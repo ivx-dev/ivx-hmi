@@ -37,15 +37,26 @@ bool PersonaComponent::load(const QString& path, QString* error) {
     if (m["contract"] != Contract || m["kind"] != "persona" || !id.match(m["id"].toString()).hasMatch() ||
         !id.match(m["appId"].toString()).hasMatch() || exec.isEmpty() || !exec[0].isString())
         return fail("not an " + QString(Contract) + " persona manifest");
-    QString program = exec[0].toString();
-    if (QFileInfo(program).isRelative()) program = QFileInfo(path).absoluteDir().filePath(program);
+    const QString program = exec[0].toString();
+    if (QFileInfo(program).isRelative()) return fail("exec must be an absolute path: " + program);
     if (!QFileInfo(program).isExecutable()) return fail(program + " is not executable");
+    const auto extra = m["env"].toObject();
+    for (auto it = extra.begin(); it != extra.end(); ++it)
+        if (!it.key().startsWith("NINA_") || !it.value().isString())
+            return fail("env may set NINA_* strings only, not " + it.key());
     manifest_ = m;
     program_ = program;
     arguments_.clear();
     for (int i = 1; i < exec.size(); ++i) arguments_ << exec[i].toString();
-    auto env = QProcessEnvironment::systemEnvironment();
-    const auto extra = m["env"].toObject();
+    // A minimal environment: the session and display, and NINA_*; never the
+    // System UI's library, plugin or QML paths (they would load another Qt).
+    static const QStringList pass{"PATH", "HOME", "USER", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
+                                  "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "QT_QPA_PLATFORM",
+                                  "QT_QUICK_BACKEND", "QT_QPA_FONTDIR", "QT_SCALE_FACTOR"};
+    const auto system = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment env;
+    for (const auto& key : system.keys())
+        if (pass.contains(key) || key.startsWith("NINA_")) env.insert(key, system.value(key));
     for (auto it = extra.begin(); it != extra.end(); ++it) env.insert(it.key(), it.value().toString());
     process_.setProcessEnvironment(env);
     return true;

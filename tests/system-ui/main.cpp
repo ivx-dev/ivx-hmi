@@ -65,6 +65,26 @@ int main(int argc, char** argv) {
             {"exec", QJsonArray{argv[10], "--app-id", "ivx-nina", "--qml", argv[11]}}}).toJson());
     }
     QString personaError;
+    {   // Refused: a relative program, and a manifest setting anything but NINA_*.
+        ivx::ui::PersonaComponent refused;
+        auto write = [&](const QString& name, const QJsonObject& m) -> QString {
+            const auto path = qEnvironmentVariable("TEST_TMPDIR", "/tmp") + "/" + name;
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly)) return {};
+            file.write(QJsonDocument(m).toJson());
+            return path;
+        };
+        QJsonObject base{{"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"},
+                         {"appId", "ivx-nina"}, {"exec", QJsonArray{argv[10]}}};
+        auto relative = base;
+        relative["exec"] = QJsonArray{"ivx-persona"};
+        CHECK(!refused.load(write("relative.json", relative), &personaError) && personaError.contains("absolute"));
+        auto preload = base;
+        preload["env"] = QJsonObject{{"LD_PRELOAD", "/tmp/x.so"}};
+        CHECK(!refused.load(write("preload.json", preload), &personaError) && personaError.contains("LD_PRELOAD"));
+    }
+    qputenv("NINA_TOKEN", "from-l8");
+    qputenv("QML_IMPORT_PATH", "/not/for/her");
     CHECK(shell.usePersona(manifestPath, &personaError));
     auto& nina = shell.persona;
     auto region = [&] {  // the persona region in global coordinates, as the component must cover it
@@ -90,6 +110,13 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return nina.appliedRect() == region(); }));
     CHECK(item("persona.fallback")->property("text").toString().isEmpty());
     const auto ninaPid = nina.pid();
+    {   // Her environment: NINA_* from L8's, none of the System UI's QML/library paths.
+        QFile environ(QString("/proc/%1/environ").arg(nina.pid()));
+        CHECK(environ.open(QIODevice::ReadOnly));
+        const auto vars = environ.readAll().split('\0');
+        CHECK(vars.contains("NINA_TOKEN=from-l8"));
+        for (const auto& v : vars) CHECK(!v.startsWith("QML_IMPORT_PATH=") && !v.startsWith("LD_LIBRARY_PATH="));
+    }
     CHECK(ninaPid > 0 && ninaPid != app.applicationPid());
     std::puts("PASS NINA-P01 the persona component starts with L8 and covers 370x336 at (910,64)");
     std::puts("PASS UI-P01 1280x400 surface, main 910 + persona 370, top bar 64; L8 starts at Home, Nina expanded");
