@@ -47,7 +47,7 @@ public:
     QString active() const { return projection_.appliedValid ? QString::fromStdString(projection_.applied) : QString(); }
     QString pending() const { return QString::fromStdString(projection_.pendingTarget); }
     QString status() const { return QString::fromStdString(projection_.status); }
-    QString policy() const { return QString::fromStdString(experience_.name()); }
+    QString policy() const { return QString::fromStdString(experience_->name()); }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
     QQuickItem* full() const { return fullItem_; }
@@ -59,6 +59,10 @@ public:
     // window confirms the latest placement, failed (and the layout reverted) when
     // it reports another one, and on the layout alone (degraded) while it is down.
     void setPersona(PersonaComponent* component);
+    // A replacement L8 (a new session): what was being executed for the old one is
+    // dropped, the registry is fed again, and the shell returns to Home under the
+    // new session (Home stops no activity and no audio).
+    void rebind(exp::Experience& experience);
 
     Q_INVOKABLE void minimize() { persona(false, "persona"); }
     Q_INVOKABLE void restore() { persona(true, "mic"); }
@@ -86,7 +90,7 @@ private:
     Registry& registry_;
     FeatureModel& features_;
     LayoutManager& layout_;
-    exp::Experience& experience_;
+    exp::Experience* experience_;
     Binding binding_;
     exp::Projection projection_;
     uint64_t requests_ = 0;

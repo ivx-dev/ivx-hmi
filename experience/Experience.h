@@ -80,6 +80,26 @@ struct Feedback {
     std::string reason;
 };
 
+// ---- Audio observation (AUD -> L8, IVX-AUD §19.2 FocusStateChanged and
+// AudioStateChanged): confirmed audio state. An observation, never a command:
+// L8 consumes it and AUD's revision is never compared with L8's own.
+struct AudioStream {
+    std::string feature;     // the registered application (functional adapter)
+    std::string role;        // as AUD assigned it
+    bool audible = false;    // holds confirmed focus, unmuted
+    double effectiveGain = 0;
+};
+
+struct AudioObservation {
+    uint64_t epoch = 0;      // AUD service epoch
+    uint64_t revision = 0;   // AUD's revision, within its epoch
+    bool snapshot = false;   // a full snapshot (after (re)connecting), not a delta
+    double baseGain = 0;     // confirmed master gain
+    bool userMute = false;
+    bool degraded = false;
+    std::vector<AudioStream> streams;
+};
+
 // ---- Experience projection: the current state, for L7 and observers.
 struct Projection {
     uint64_t epoch = 0;
@@ -97,6 +117,10 @@ struct Projection {
     bool appliedPersona = true;
     std::string status;   // last denial, failure or invalidation, for the user
     uint64_t ignored = 0; // late or foreign acknowledgements seen and ignored
+    // Observed audio (from AUD, confirmed): activities that are audible now. Audio
+    // and visual attention are independent: audible need not be applied.
+    std::vector<std::string> audible;
+    uint64_t audioEpoch = 0, audioRevision = 0;  // AUD's, for correlation only
 };
 
 class Experience {
@@ -111,6 +135,9 @@ public:
     virtual Decision submit(const Intent& intent) = 0;
     virtual void feedback(const Feedback& feedback) = 0;
     virtual Projection projection() const = 0;
+    // Confirmed audio state from AUD. Optional for an implementation: the default
+    // ignores it, and nothing in L8 waits for it.
+    virtual void audio(const AudioObservation& observation) { (void)observation; }
 };
 
 }  // namespace ivx::experience

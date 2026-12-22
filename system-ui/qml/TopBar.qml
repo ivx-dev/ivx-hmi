@@ -2,12 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 
 // Top bar: Home, one button per registered feature with a full presentation,
-// the selection status, the clock and (Nina minimized) the mic that restores her.
+// the selection status, the master volume, the clock and (Nina minimized) the
+// mic that restores her. The volume shows AUD's confirmed base gain and mute,
+// never the ducked gain; the buttons send intents to AUD and decide nothing.
 Rectangle {
     id: bar
     required property QtObject host
     required property QtObject features
     required property QtObject layout
+    required property QtObject audio
 
     color: Theme.background
 
@@ -80,6 +83,30 @@ Rectangle {
                 border.color: Theme.line
                 radius: 4
             }
+        }
+        BarButton {
+            objectName: "volume.down"
+            text: "\u2212"
+            onClicked: bar.audio.setVolume(Math.max(0, Math.round(bar.audio.baseGain * 20 - 1) / 20))
+        }
+        Text {
+            objectName: "volume"
+            Layout.minimumWidth: 44
+            horizontalAlignment: Text.AlignHCenter
+            text: bar.audio.muted ? qsTr("muted") : Math.round(bar.audio.baseGain * 100) + "%"
+            color: bar.audio.degraded ? Theme.accent : Theme.text
+            font.pixelSize: 15
+        }
+        BarButton {
+            objectName: "volume.up"
+            text: "+"
+            onClicked: bar.audio.setVolume(Math.min(1, Math.round(bar.audio.baseGain * 20 + 1) / 20))
+        }
+        BarButton {
+            objectName: "volume.mute"
+            text: bar.audio.muted ? qsTr("unmute") : qsTr("mute")
+            current: bar.audio.muted
+            onClicked: bar.audio.setMute(!bar.audio.muted)
         }
         Text {
             id: clock

@@ -1,6 +1,6 @@
 import QtQuick
 
-// Nina's region (prototype §4.1), 370x400: the System UI's header (her name and
+// Nina's region (prototype §2, mockup A), 370x400: the System UI's header (her name and
 // the minimize control) over persona.region, 370x336. Nina's own window (the
 // persona component, contract ivx.persona/1) is placed over that region; the
 // region itself only shows what is true while her window is not there.

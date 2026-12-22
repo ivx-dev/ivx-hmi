@@ -91,12 +91,24 @@ python3 audio/mutate.py   # by hand; about a minute
   - After a manual pause, the restore notice carries `resume = false`.
 - **L8 activity context** is recorded for correlation only and never acted on.
 
+## In the System UI
+
+`system-ui/AudioHost` runs this core in the host process, on the simulated
+backend. `//tests/system-ui:audio_ui_test` covers AUD-EXP-P01 to P06; see
+`system-ui/README.md`. `python3 audio/mutate.py --ui` reverts the wiring rules
+one at a time against that test.
+
 ## Open points, for step 4 and the owner
 
 - **StreamGain:** AUD writes `Props.volume` on the stream node, in linear
   amplitude. It never writes `channelVolumes` (the client's own) and never uses
   the cubic mixer scale. Whether PipeWire keeps the two independent for every
   client type is to be shown on the real graph in step 4.
+- **Own stream before the grant:** a pending lease's own stream is unmuted as
+  soon as it is admitted, so a client that plays before its GAIN is audible
+  during the pending window. L8 is not told it is audible: `audible` needs an
+  Active lease. Holding the winner's own unmute until the losers are confirmed
+  would close this.
 - **Unmuted window:** a new stream node is audible from its appearance until
   AUD's mute is confirmed. Step 4 should create nodes muted, with a WirePlumber
   hook.

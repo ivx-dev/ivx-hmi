@@ -7,11 +7,12 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp Shell.h)
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp Shell.h)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../audio"
     "${RADIO}" "${RADIO}/radio-backend")
-target_link_libraries(systemui PUBLIC Qt6::Quick "${IVI_CORE}" "${EXPERIENCE}" "${WIRE}")
+target_link_libraries(systemui PUBLIC Qt6::Quick "${IVI_CORE}" "${EXPERIENCE}" "${AUDIO}" "${WIRE}")
 
 set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")
@@ -31,4 +32,9 @@ if(TEST_MAIN)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     qt_add_executable(system_ui_test "${TEST_MAIN}")
     target_link_libraries(system_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
+endif()
+if(TEST_AUDIO)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(audio_ui_test "${TEST_AUDIO}")
+    target_link_libraries(audio_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
 endif()

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Home (prototype §4.3): navigation spans both rows; media and vehicle on the
+// Home (prototype §2, mockup A): navigation spans both rows; media and vehicle on the
 // top right; three contextual cards below. Registered features fill the slots.
 GridLayout {
     columns: 4

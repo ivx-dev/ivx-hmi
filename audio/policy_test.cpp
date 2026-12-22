@@ -147,6 +147,14 @@ int t01MediaStarts() {
     r.settle();
     CHECK(r.state(g.lease) == LeaseState::Active && r.count(g.lease, Notice::Granted) == 1);
     CHECK(!r.muted(radio) && near(r.eff(radio), 0.65) && near(r.snap.baseGain, 0.65));
+    {   // Each published state carries a newer revision than the one before.
+        uint64_t last = r.snap.revision;
+        r.aud.setUserVolume(Master, 7, 0.6);
+        CHECK(r.snap.revision > last);
+        last = r.snap.revision;
+        r.settle();
+        CHECK(r.snap.revision > last && near(r.snap.baseGain, 0.6));
+    }
     std::puts("PASS AUD-T01 media starts: granted after the unmute is confirmed, effective 0.6500");
     return 0;
 }

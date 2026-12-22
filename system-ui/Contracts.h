@@ -1,6 +1,6 @@
 #pragma once
 
-// L7 System UI descriptors (IVX System UI Engineering Prototype v0.1, §5).
+// L7 System UI descriptors (IVX System UI Engineering Prototype v0.1, §4).
 // The experience exchange (intent, decision, feedback, projection) is L8's
 // contract, in //experience; these are what L7 itself renders and lays out.
 
@@ -57,7 +57,7 @@ struct RegistrySnapshot {
     }
 };
 
-// layout descriptor: the persistent shell's regions (prototype §4.2 geometry fixture).
+// layout descriptor: the persistent shell's regions (prototype §2, initial geometry fixture).
 struct LayoutDescriptor {
     quint64 revision = 0;
     bool personaExpanded = false;

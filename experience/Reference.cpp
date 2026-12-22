@@ -238,4 +238,19 @@ void Reference::registry(const RegistryInput& input) {
     if (dirty) changed();
 }
 
+// Observed audio. A delta older than what was seen in the same AUD epoch is
+// stale and ignored; a snapshot (or a new epoch) replaces everything.
+void Reference::audio(const AudioObservation& o) {
+    if (!o.snapshot && o.epoch == state_.audioEpoch && o.revision <= state_.audioRevision) return;
+    std::vector<std::string> audible;
+    for (const auto& s : o.streams)
+        if (s.audible) audible.push_back("activity:" + s.feature);
+    std::sort(audible.begin(), audible.end());
+    state_.audioEpoch = o.epoch;
+    state_.audioRevision = o.revision;
+    if (audible == state_.audible) return;  // correlation advanced, nothing to publish
+    state_.audible = std::move(audible);
+    changed();
+}
+
 }  // namespace ivx::experience

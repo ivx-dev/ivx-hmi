@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Reference.h"
+#include "AudioHost.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
 #include "PersonaComponent.h"
@@ -16,7 +17,8 @@
 namespace ivx::ui {
 
 // The host process: IVI Core, L8 (the deterministic reference, linked in for
-// now) and the L7 System UI (registry model, layout, presentation host, QML).
+// now), AUD (the policy core on the simulated backend, IVX-AUD §19.3) and the L7
+// System UI (registry model, layout, presentation host, QML).
 struct Shell {
     // SITL scope of the Radio snapshot contract, shared by every radio-provider feature.
     static constexpr radio::Request scope{4, 7, 2, 1};
@@ -24,9 +26,9 @@ struct Shell {
     Registry core;
     FeatureModel features{core};
     LayoutManager layout;
-    experience::Reference experience;
+    std::unique_ptr<experience::Reference> experience = std::make_unique<experience::Reference>();
     QHash<QString, QPointer<radio::Projection>> radios;  // feature -> live projection
-    PresentationHost host{core, features, layout, experience,
+    PresentationHost host{core, features, layout, *experience,
                           [this](const QJsonObject& manifest, QStringList& dependencies)
                               -> std::unique_ptr<SnapshotModel> {
         // Bound by provider: every Radio-snapshot feature uses the same projection.
@@ -36,6 +38,12 @@ struct Shell {
         radios[manifest["id"].toString()] = model.get();
         return model;
     }};
+    // AUD: functional adapters request focus from it directly; L7's master control
+    // goes to it directly; L8 observes it and sends it context, both ways observations.
+    AudioHost audio;
+    QMetaObject::Connection audioContext = QObject::connect(&host, &PresentationHost::changed, &audio,
+        [this] { audio.observe(host.projection()); });
+    bool audioLinked = (audio.setExperience(experience.get()), true);
     PersonaComponent persona;  // Nina: mandatory, started with L8, not discovered by Core
     bool hasPersona = false;
     QQmlApplicationEngine engine;
@@ -66,6 +74,7 @@ struct Shell {
         engine.setInitialProperties({{"host", QVariant::fromValue<QObject*>(&host)},
                                      {"features", QVariant::fromValue<QObject*>(&features)},
                                      {"layout", QVariant::fromValue<QObject*>(&layout)},
+                                     {"audio", QVariant::fromValue<QObject*>(&audio)},
                                      {"persona", QVariant::fromValue<QObject*>(hasPersona ? &persona : nullptr)}});
         engine.loadFromModule("IVX.SystemUI", "Main");
         if (engine.rootObjects().isEmpty()) return false;
@@ -78,6 +87,16 @@ struct Shell {
             persona.start();
         }
         return true;
+    }
+
+    // L8 goes away and a new instance (a new session) takes its place. AUD runs on
+    // alone meanwhile; the new L8 is reconciled from a snapshot, nothing replayed.
+    void dropExperience() { audio.setExperience(nullptr); }
+    void replaceExperience() {
+        auto next = std::make_unique<experience::Reference>();
+        host.rebind(*next);
+        experience = std::move(next);  // the old instance is destroyed here
+        audio.setExperience(experience.get());
     }
 
     QQuickItem* item(const QString& name) const {

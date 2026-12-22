@@ -111,6 +111,34 @@ is a scripted peer that the tests make wrong, late, silent or broken
 bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json ...
 ```
 
+## Audio: AUD in the host (IVX-AUD §19, step 3)
+
+`AudioHost` is the typed in-process adapter for the AUD policy core (`//audio`).
+In this increment it runs on the **simulated** backend, and the top bar shows
+that.
+
+| Path | Direction | What |
+|---|---|---|
+| Functional adapters → AUD | requests | Register, request, renew and release focus, and report playback intent, directly (`audio.policy()`). In this increment they are test fixtures (Radio, a Navigation prompt, a Nina TTS prompt) |
+| AUD → L8 | observation | `Experience::audio()` gets the confirmed audio state on every change, and a full snapshot when L8 (re)connects. L8 projects `audible` activities, independent of `applied` |
+| L8 → AUD | observation | The activity context (activity and applied presentation), sent from L8's projection only when it changes. AUD records it and decides nothing on it |
+| L7 → AUD | intent | The master volume and mute (`volume.down`, `volume.up`, `volume.mute`) under the applied control binding. L8 is not on this path |
+| AUD → L7 | state | `audio.baseGain` and `audio.muted`, both confirmed. The control shows the base gain, never the ducked gain |
+
+No QML names focus, leases or ducking; `audio_ui_test` checks that.
+`Shell::dropExperience()` and `Shell::replaceExperience()` take L8 away and put a
+new instance (a new session) in its place. AUD runs on alone in between, and the
+new L8 is reconciled from a snapshot, with nothing replayed.
+
+```sh
+scripts/bazel test --lockfile_mode=error //tests/system-ui:audio_ui_test   # AUD-EXP-P01..P06
+python3 audio/mutate.py --ui   # by hand: each wiring rule reverted must fail it
+```
+
+The full trace of a run is `aud-trace.txt`, and the P03 excerpt is
+`aud-p03-trace.txt`. Both are in the test outputs and in `reports/` after
+`scripts/ci host`.
+
 ## Engineering record
 
 2026-12-21, branch `launcher/system-ui` on main `0e0ba2f` (PR #2 merged, with

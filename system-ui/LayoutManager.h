@@ -6,7 +6,7 @@
 
 namespace ivx::ui {
 
-// Owns the shell layout requests and the last measured geometry (prototype §4.2).
+// Owns the shell layout requests and the last measured geometry (prototype §2, initial geometry fixture).
 class LayoutManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool personaExpanded READ personaExpanded NOTIFY changed FINAL)

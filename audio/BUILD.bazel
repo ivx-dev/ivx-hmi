@@ -1,3 +1,4 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 
 # IVX Audio Manager (AUD), logical component ivx-audio: the playback-focus
@@ -23,4 +24,18 @@ cc_test(
     size = "small",
     srcs = ["policy_test.cpp"],
     deps = [":audio", ":simulated"],
+)
+
+# For the System UI's CMake build: the policy core and the simulated backend,
+# linked into the host process for this increment (IVX-AUD §19.3).
+cc_static_library(
+    name = "libaudio",
+    deps = [":audio", ":simulated"],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "headers",
+    srcs = ["Audio.h", "Backend.h", "Policy.h", "Random.h", "Simulated.h"],
+    visibility = ["//visibility:public"],
 )

@@ -18,6 +18,7 @@ public:
     Decision submit(const Intent& intent) override;
     void feedback(const Feedback& feedback) override;
     Projection projection() const override { return state_; }
+    void audio(const AudioObservation& observation) override;
 
 private:
     const Feature* feature(const std::string& id) const;

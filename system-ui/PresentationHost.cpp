@@ -9,13 +9,24 @@ using State = Registry::State;
 
 PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, LayoutManager& layout,
                                    exp::Experience& experience, Binding binding)
-    : registry_(registry), features_(features), layout_(layout), experience_(experience),
+    : registry_(registry), features_(features), layout_(layout), experience_(&experience),
       binding_(std::move(binding)) {
-    experience_.connect([this](const exp::Decision& d) { onDecision(d); },
-                        [this](const exp::Projection& p) { projection_ = p; emit changed(); });
+    experience_->connect([this](const exp::Decision& d) { onDecision(d); },
+                         [this](const exp::Projection& p) { projection_ = p; emit changed(); });
     // After the model (connected to Core first), so the snapshot is current here.
     connect(&features_, &FeatureModel::revisionChanged, this, &PresentationHost::sync);
     sync();
+}
+
+void PresentationHost::rebind(exp::Experience& experience) {
+    presenting_.reset();
+    persona_.reset();
+    awaitingPersona_.reset();
+    experience_ = &experience;
+    experience_->connect([this](const exp::Decision& d) { onDecision(d); },
+                         [this](const exp::Projection& p) { projection_ = p; emit changed(); });
+    sync();
+    home("system");
 }
 
 void PresentationHost::attach(QQuickItem* root) {
@@ -40,7 +51,7 @@ void PresentationHost::attach(QQuickItem* root) {
 void PresentationHost::submit(exp::Intent intent) {
     intent.request = ++requests_;
     intent.epoch = projection_.epoch;
-    experience_.submit(intent);
+    experience_->submit(intent);
 }
 
 void PresentationHost::select(const QString& presentation, const QString& origin) {
@@ -69,7 +80,7 @@ void PresentationHost::onDecision(const exp::Decision& decision) {
 }
 
 bool PresentationHost::current(const exp::Decision& d) const {
-    const auto p = experience_.projection();
+    const auto p = experience_->projection();
     const auto pending = d.kind == exp::IntentKind::Persona ? p.pendingPersona : p.pending;
     return p.epoch == d.epoch && pending == d.decision;
 }
@@ -199,7 +210,7 @@ bool PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome,
         outcome = exp::Outcome::Failed;
     const auto failure = reason.isEmpty() && outcome == exp::Outcome::Failed
         ? QString("presentation or layout did not match") : reason;
-    experience_.feedback({d.decision, d.epoch, d.generation, outcome, actual,
+    experience_->feedback({d.decision, d.epoch, d.generation, outcome, actual,
                           layout.personaExpanded, layout.revision, failure.toStdString()});
     return outcome == exp::Outcome::Applied;
 }
@@ -296,7 +307,7 @@ void PresentationHost::sync() {
         for (const auto& p : app.presentations) f.presentations.push_back({p.id.toStdString(), p.kind.toStdString()});
         input.features.push_back(std::move(f));
     }
-    experience_.registry(input);
+    experience_->registry(input);
     if (!shownFeature_.isEmpty() && !fullItem_) shownFeature_.clear();  // Core stopped it
     schedule();
 }

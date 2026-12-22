@@ -514,6 +514,7 @@ void Policy::finish() {
     }
     if (dirty_) {
         dirty_ = false;
+        ++revision_;  // every published state has its own revision (consumers drop older ones)
         if (state_) state_(snapshot());
     }
 }

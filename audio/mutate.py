@@ -5,15 +5,19 @@ Each entry reverts one rule of audio/Policy.cpp by a single textual change, runs
 `scripts/bazel test //audio:policy_test`, and expects the test to fail. The
 source is restored afterwards. Exit 0 when every mutation is killed.
 
-    python3 audio/mutate.py            # all
+    python3 audio/mutate.py            # all, against //audio:policy_test
     python3 audio/mutate.py fight      # only names containing "fight"
+    python3 audio/mutate.py --ui       # the System UI wiring (system-ui/AudioHost.cpp)
+                                       # against //tests/system-ui:audio_ui_test
 """
 import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-src = root / "audio/Policy.cpp"
-log = root / "bazel-testlogs/audio/policy_test/test.log"
-test = root / "audio/policy_test.cpp"
+UI = "--ui" in sys.argv
+src = root / ("system-ui/AudioHost.cpp" if UI else "audio/Policy.cpp")
+target = "//tests/system-ui:audio_ui_test" if UI else "//audio:policy_test"
+log = root / ("bazel-testlogs/tests/system-ui/audio_ui_test/test.log" if UI else "bazel-testlogs/audio/policy_test/test.log")
+test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
 
 M = [
  ("grant before confirmation", "    if (reconciling_ || blocked(l)) return false;\n    const auto own", "    return true;\n    const auto own"),
@@ -55,8 +59,27 @@ M = [
  ("tokens derived from epoch and count", "    s.token = hex(entropy_.next()) + hex(entropy_.next());", "    s.token = hex(epoch_ << 32 | s.id) + hex(0);"),
 ]
 
+# The wiring of AUD into the System UI host (AUD-EXP-P01..P06).
+M_UI = [
+ ("no snapshot when L8 connects", "    ++sent_;\n    experience_->audio(o);\n}\n\nvoid AudioHost::observe", "}\n\nvoid AudioHost::observe"),
+ ("observations not sent to L8", "    if (!experience_) return;\n    const auto o = observation(false);", "    return;\n    const auto o = observation(false);"),
+ ("activity context not forwarded", "    policy_.observeActivity(context_);", ""),
+ ("applied binding ignored", "    const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), gain);", "    const Reason r = policy_.setUserVolume(policy_.binding(), policy_.epoch(), gain);"),
+ ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
+]
+
 
 def groups(lines):
+    if UI:  # the scenario (AUD-EXP-Pnn) each failing line belongs to
+        text = test.read_text().split("\n")
+        found = set()
+        for n in lines:
+            for i in range(n - 1, -1, -1):
+                m = re.search(r"// ---- (AUD-EXP-P\d+)", text[i])
+                if m:
+                    found.add(m.group(1))
+                    break
+        return sorted(found)
     """The test groups (functions in policy_test.cpp) that contain the failing lines."""
     starts = [(i + 1, m.group(1)) for i, l in enumerate(test.read_text().split("\n"))
               if (m := re.match(r"^int (\w+)\(\) \{", l))]
@@ -71,11 +94,12 @@ def groups(lines):
 
 
 def main():
-    only = sys.argv[1] if len(sys.argv) > 1 else ""
+    args = [a for a in sys.argv[1:] if a != "--ui"]
+    only = args[0] if args else ""
     orig = src.read_text()
     survivors = run = 0
     try:
-        for name, old, new in M:
+        for name, old, new in (M_UI if UI else M):
             if only and only not in name:
                 continue
             if orig.count(old) != 1:
@@ -85,7 +109,7 @@ def main():
             run += 1
             src.write_text(orig.replace(old, new))
             p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=12",
-                                "//audio:policy_test"], cwd=root, capture_output=True, text=True)
+                                target], cwd=root, capture_output=True, text=True)
             if p.returncode == 0:
                 print(f"SURVIVED  {name}")
                 survivors += 1

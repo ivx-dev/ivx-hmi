@@ -150,6 +150,28 @@ int main() {
     CHECK(!seen.appliedValid && seen.pending == retry.decision);
     applied(retry);
     CHECK(seen.appliedValid && seen.applied.empty() && !seen.pending && !seen.appliedPersona);
+    {   // Observed audio (IVX-AUD §19.2): independent of visual attention, never a
+        // decision; a stale delta is ignored, a snapshot replaces.
+        Reference l;
+        std::vector<Decision> made;
+        Projection p;
+        l.connect([&](const Decision& d) { made.push_back(d); }, [&](const Projection& q) { p = q; });
+        AudioObservation o;
+        o.epoch = 3;
+        o.revision = 10;
+        o.streams = {{"radio", "media", true, 0.65}, {"navigation", "navigation", false, 0}};
+        l.audio(o);
+        CHECK(p.audible == std::vector<std::string>{"activity:radio"} && p.applied.empty() && made.empty());
+        CHECK(p.audioEpoch == 3 && p.audioRevision == 10);
+        o.revision = 9;
+        o.streams = {};
+        l.audio(o);  // older delta in the same epoch: ignored
+        CHECK(p.audible == std::vector<std::string>{"activity:radio"});
+        o.snapshot = true;
+        l.audio(o);  // a snapshot replaces, whatever its revision
+        CHECK(p.audible.empty() && p.audioRevision == 9 && made.empty());
+    }
+    std::puts("PASS observed audio: independent of the applied presentation, no decision, stale deltas ignored");
     std::puts("PASS stable session, ordered registry, independent acknowledgements and invalidated Home");
     std::puts("PASS L8 reference: Home, selection, fencing, failure, removal, generation, persona");
     return 0;

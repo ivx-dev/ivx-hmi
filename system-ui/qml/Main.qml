@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The persistent System UI surface, 1280×400 (prototype §4.2 geometry fixture):
+// The persistent System UI surface, 1280×400 (prototype §2 geometry fixture):
 // a row of the main column (top bar over the application region) and, when
 // expanded, Nina's panel. One surface; features attach into its regions.
 Window {
@@ -10,6 +10,7 @@ Window {
     required property QtObject features
     required property QtObject layout
     required property QtObject persona
+    required property QtObject audio
 
     width: 1280
     height: 400
@@ -33,6 +34,7 @@ Window {
                 host: window.host
                 features: window.features
                 layout: window.layout
+                audio: window.audio
                 Layout.fillWidth: true
                 Layout.preferredHeight: window.layout.topBarHeight
             }
