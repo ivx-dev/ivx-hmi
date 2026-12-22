@@ -67,8 +67,32 @@ sh_test(
 # Built here so CI compiles it; the target binary is built with the AGL SDK.
 cc_binary(
     name = "graph_check",
-    srcs = ["graph_check.cpp"],
+    srcs = ["GraphCheck.h", "graph_check.cpp"],
     deps = [":audio", ":pipewire", "@noble_pipewire//:pipewire"],
+)
+
+cc_test(
+    name = "graph_check_test",
+    size = "small",
+    srcs = ["GraphCheck.h", "graph_check_test.cpp"],
+    deps = [":pipewire"],
+)
+
+sh_test(
+    name = "graph_check_out_test",
+    size = "small",
+    srcs = ["run-graph-check.sh"],
+    args = [
+        "$(rootpath :graph_check)",
+        "$(rootpath @noble_pipewire//:ROOT)",
+        "$(rootpath @noble_sysroot//:ROOT)",
+    ],
+    data = [
+        ":graph_check",
+        "@noble_pipewire//:ROOT",
+        "@noble_pipewire//:runtime",
+        "@noble_sysroot//:ROOT",
+    ],
 )
 
 # For the System UI's CMake build: the policy core and both backends, linked

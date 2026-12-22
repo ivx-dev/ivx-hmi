@@ -35,6 +35,7 @@ struct PipeWireBackend::Impl {
     PipeWireBackend& owner;
     std::string remote;
     std::function<void()> wake;
+    std::function<void(const PlumbingNode&)> plumbing;
 
     pw_thread_loop* loop = nullptr;
     pw_context* context = nullptr;
@@ -467,6 +468,10 @@ struct PipeWireBackend::Impl {
 
     // A reported value: the confirmation of AUD's command, or another writer.
     void changed(Node& n, Property p, double value) {
+        if (n.internal && plumbing) {
+            const PlumbingNode state{n.serial, n.name, n.volume, n.mute};
+            post([report = plumbing, state](BackendEvents&) { report(state); });
+        }
         if (n.mediaClass == StreamClass && n.internal) return;  // not an application's stream
         const bool isMaster = n.sink();
         if (isMaster && n.serial != master) return;
@@ -556,6 +561,8 @@ PipeWireBackend::~PipeWireBackend() {
 }
 
 void PipeWireBackend::onWake(std::function<void()> wake) { impl_->wake = std::move(wake); }
+
+void PipeWireBackend::onPlumbing(std::function<void(const PlumbingNode&)> plumbing) { impl_->plumbing = std::move(plumbing); }
 
 bool PipeWireBackend::start() {
     if (impl_->loop) return true;

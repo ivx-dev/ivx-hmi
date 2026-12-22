@@ -5,7 +5,7 @@
 // a radio (role Music, a 440 Hz tone) and a navigation prompt (role Navigation,
 // 880 Hz). WirePlumber links them as it would any application. A capture
 // stream on the default sink's monitor measures each tone's level separately
-// (Goertzel), every 20 ms.
+// (Goertzel), every 50 ms.
 //
 // Timeline (seconds from the radio's grant):
 //   0  radio plays, client's own channelVolumes 1.0       -> reference level
@@ -20,14 +20,18 @@
 //
 // A second connection watches every Props change on the stream nodes and the
 // sink. Every one must be one of AUD's own commands: anything else is a second
-// writer, and is listed.
+// writer, and is listed. It also watches AGL's role loopbacks, which the sound
+// passes through and AUD never writes: one that is not at volume 1.0 and
+// unmuted, at any time in the run, is a second writer too.
 //
 // Output (in --out DIR): levels.csv, events.txt, before/during/after.json
-// (pw-dump), summary.txt. Exit 0 when every check passes.
+// (pw-dump), summary.txt. DIR must exist. Exit 0 when every check passes, 1 when
+// one fails, 2 when the tool could not run (no PipeWire, DIR not writable).
 //
 // --hook-check: AUD does not run. One plain stream plays; exit 0 if it is muted
 // within a second (the image's WirePlumber hook mutes every new stream).
 
+#include "GraphCheck.h"
 #include "PipeWire.h"
 #include "Policy.h"
 #include "Random.h"
@@ -51,11 +55,9 @@
 #include <vector>
 
 using namespace ivx::audio;
+using namespace ivx::audio::check;
 
 namespace {
-
-constexpr int Rate = 48000;
-constexpr double RadioHz = 440, PromptHz = 880, Amplitude = 0.5;
 
 double seconds() {
     static const auto t0 = std::chrono::steady_clock::now();
@@ -153,7 +155,7 @@ struct Meter {
     pw_stream* stream = nullptr;
     std::mutex m;
     std::vector<Sample> samples;
-    std::vector<float> block;  // left channel, 20 ms
+    std::vector<float> block;  // left channel, BlockFrames
 
     Meter() {
         loop = pw_thread_loop_new("aud-meter", nullptr);
@@ -190,18 +192,6 @@ struct Meter {
         pw_thread_loop_stop(loop);
         pw_thread_loop_destroy(loop);
     }
-    // Amplitude of one frequency in a block (Goertzel), as a sine's peak.
-    static double level(const std::vector<float>& x, double hz) {
-        const double w = 2 * M_PI * hz / Rate, c = 2 * std::cos(w);
-        double s1 = 0, s2 = 0;
-        for (float v : x) {
-            const double s = v + c * s1 - s2;
-            s2 = s1;
-            s1 = s;
-        }
-        const double power = s1 * s1 + s2 * s2 - c * s1 * s2;
-        return 2 * std::sqrt(std::max(power, 0.0)) / x.size();
-    }
     void take() {
         pw_buffer* b = pw_stream_dequeue_buffer(stream);
         if (!b) return;
@@ -211,7 +201,7 @@ struct Meter {
             const uint32_t frames = d.chunk->size / (2 * sizeof(float));
             for (uint32_t i = 0; i < frames; ++i) {
                 block.push_back(in[2 * i]);
-                if (block.size() == Rate / 50) {
+                if (block.size() == BlockFrames) {
                     const Sample s{seconds(), level(block, RadioHz), level(block, PromptHz)};
                     block.clear();
                     std::lock_guard<std::mutex> lock(m);
@@ -281,9 +271,19 @@ void dump(const std::string& phase) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    for (int i = 1; i + 1 < argc; ++i)
-        if (std::string(argv[i]) == "--out") outDir = argv[i + 1];
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--out") {
+            if (++i == argc) {
+                std::fprintf(stderr, "aud-graph-check: --out needs a folder\n");
+                return 2;
+            }
+            outDir = argv[i];
+        }
     events.open(outDir + "/events.txt");
+    if (!events) {
+        std::fprintf(stderr, "aud-graph-check: --out %s: cannot write events.txt there (the folder must exist)\n", outDir.c_str());
+        return 2;
+    }
     pw_init(&argc, &argv);
     std::printf("aud-graph-check: PipeWire %s (library), output in %s\n", pw_get_library_version(), outDir.c_str());
     bool hookCheck = false;
@@ -324,6 +324,11 @@ int main(int argc, char** argv) {
     Watcher watcher;
     graph.attach(aud);
     watch.attach(watcher);
+    RoleLoopbacks roles;
+    watch.onPlumbing([&](const PlumbingNode& n) {
+        const std::string line = roles.see(n);
+        if (!line.empty()) event("role.loopback " + line);
+    });
     if (!graph.start() || !watch.start()) {
         std::fprintf(stderr, "PipeWire: %s\n", graph.error().c_str());
         return 2;
@@ -397,8 +402,9 @@ int main(int argc, char** argv) {
         for (const auto& s : meter.samples) csv << s.t << "," << s.radio << "," << s.prompt << "\n";
     }
 
-    // Who wrote what: every change on the two streams and the master must be AUD's.
-    std::vector<std::string> others;
+    // Who wrote what: every change on the two streams and the master must be AUD's,
+    // and nobody may have touched a role loopback.
+    std::vector<std::string> others = roles.writers();
     for (const auto& [t, v] : watcher.changes) {
         if (v.node != radioNode && v.node != navNode && v.node != MasterNode) continue;
         bool ours = false;
@@ -424,7 +430,7 @@ int main(int argc, char** argv) {
         {"prompt audible while granted", ducked.second > 0.25 * Amplitude},
         {"restored to the client's own level (x0.5)", std::fabs(restoreRatio - 0.5) < 0.05},
         {"prompt silent after release", restored.second < 0.01},
-        {"no second writer on the streams or the master", others.empty()},
+        {"no second writer on the streams, the role loopbacks or the master", others.empty()},
     };
     std::ofstream summary(outDir + "/summary.txt");
     char line[1024];
@@ -438,6 +444,7 @@ int main(int argc, char** argv) {
                   (granted - asked) * 1000);
     summary << line;
     summary << "master (MasterGain/MasterMute): " << graph.masterName() << "\n";
+    summary << "role loopbacks watched: " << roles.seen() << "\n";
     summary << "radio node while ducked: Props.volume 0.25 by AUD, channelVolumes [";
     for (size_t i = 0; i < ownDuring.size(); ++i) summary << (i ? " " : "") << ownDuring[i];
     summary << "] by the client\n";
@@ -448,6 +455,10 @@ int main(int argc, char** argv) {
         all = all && c.pass;
     }
     summary.close();
+    if (!summary) {
+        std::fprintf(stderr, "aud-graph-check: --out %s: cannot write summary.txt\n", outDir.c_str());
+        return 2;
+    }
     std::ifstream again(outDir + "/summary.txt");
     std::printf("%s", std::string(std::istreambuf_iterator<char>(again), {}).c_str());
     return all ? 0 : 1;

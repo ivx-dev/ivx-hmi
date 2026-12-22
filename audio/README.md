@@ -13,6 +13,7 @@ backend (step 4) come later.
 | `Random.h` | The product's token source (the OS random generator) |
 | `Simulated.h/.cpp` | The simulated backend, driven by tests |
 | `policy_test.cpp` | `//audio:policy_test` |
+| `GraphCheck.h` | `aud-graph-check`'s tone meter and role-loopback verdict, tested by `//audio:graph_check_test` |
 | `mutate.py` | The mutation check, run by hand: each rule reverted must fail the test |
 
 ```sh
@@ -148,16 +149,24 @@ to the `noble_pipewire` repository (as `tests/system-ui/run-audio.sh` does).
 `aud-graph-check` (`graph_check.cpp`) is AUD-EXP-P07 on a target: the policy
 core drives the target's own PipeWire and WirePlumber, two tone streams of its
 own play through WirePlumber's routing, and the default sink's monitor is
-measured per tone. Build it with the AGL SDK from a clean commit:
+measured per tone, in blocks of 50 ms (whole cycles of both tones). Its
+second-writer check covers the two streams, the master and AGL's role loopbacks
+(`*.loopback.sink.role.*`): AUD never writes a loopback, so one that is not at
+volume 1.0 and unmuted at any time in the run is WirePlumber's own role policy
+at work. `python3 audio/mutate.py --check` reverts these rules. Build it with the AGL SDK from a clean commit:
 
     audio/build-graph-check.sh <sdk-dir> <artifacts-dir>
 
 This writes `<artifacts-dir>/ivx-hmi/<commit>/aud-graph-check` with
-`aud-graph-check.sha256` and `BUILDINFO` (commit, SDK version, compiler,
-libpipewire). The build is reproducible: the same commit and SDK give the
+`aud-graph-check.sha256` and `BUILDINFO` (commit, machine, SDK version, compiler,
+libpipewire). With an aarch64 SDK the three files go to
+`<artifacts-dir>/ivx-hmi/<commit>/aarch64/`. The build is reproducible: the same commit and SDK give the
 same sha256. On the emulator workstation the artifacts directory is
 `/bigdata/work/ivx-emu/artifacts`. Then:
 
     # on the target:
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --out DIR
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --hook-check
+
+`DIR` must exist. Exit 0: every check passed; 1: a check failed; 2: the tool
+could not run (no PipeWire, or `DIR` cannot be written).

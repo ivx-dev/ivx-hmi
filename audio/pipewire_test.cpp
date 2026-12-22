@@ -162,6 +162,21 @@ struct Client {
         pw_thread_loop_stop(loop);
         pw_thread_loop_destroy(loop);
     }
+    // The node's scalar volume and mute, as a session manager's role policy writes
+    // them (pw_stream_set_control would send the volume as an array, which is ignored).
+    void nodeVolume(float volume, bool muted) {
+        pw_thread_loop_lock(loop);
+        uint8_t buffer[256];
+        spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+        spa_pod_frame f;
+        spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+        spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
+        spa_pod_builder_float(&b, volume);
+        spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
+        spa_pod_builder_bool(&b, muted);
+        pw_stream_set_param(stream, SPA_PARAM_Props, static_cast<spa_pod*>(spa_pod_builder_pop(&b, &f)));
+        pw_thread_loop_unlock(loop);
+    }
     // The client's own volume: Props.channelVolumes, which AUD never writes.
     void ownVolume(float v) {
         pw_thread_loop_lock(loop);
@@ -178,6 +193,8 @@ int main() {
     Recorder rec;
     PipeWireBackend pw;
     pw.attach(rec);
+    std::vector<PlumbingNode> plumbing;
+    pw.onPlumbing([&](const PlumbingNode& n) { plumbing.push_back(n); });
     uint64_t request = 0;
     auto command = [&](uint64_t node, Property p, double v) {
         pw.apply({pw.epoch(), ++request, node, p, v});
@@ -199,7 +216,7 @@ int main() {
 
     uint64_t radioNode = 0;
     {   // A stream appears with its token and the pid PipeWire saw, not the one it claims.
-        Client plumbing("loopback-out", "Loopback", "tok-plumbing", nullptr, "test-loopback");
+        Client loopback("loopback-out", "Loopback", "tok-plumbing", nullptr, "test-loopback");
         Client radio("radio", "Music", "tok-radio", "1");
         CHECK(waitFor(pw, [&] { return rec.stream("tok-radio"); }));
         const StreamInfo s = *rec.stream("tok-radio");
@@ -233,6 +250,23 @@ int main() {
         pw.pump();
         for (const auto& o : rec.observations) CHECK(!(o.node == s.node && o.property == Property::StreamGain));
         std::printf("PASS PW-04 the client's channelVolumes 0.5 leaves AUD's Props.volume 0.25 alone\n");
+
+        {   // The graph's plumbing is watched, though AUD never takes it for a stream.
+            auto saw = [&](const char* name, double volume, bool muted) {
+                for (const auto& n : plumbing)
+                    if (n.name == name && n.node && std::fabs(n.volume - volume) < 1e-4 && n.muted == muted) return true;
+                return false;
+            };
+            CHECK(saw("loopback-like", 1.0, false) && saw("loopback-out", 1.0, false));  // as first reported
+            const size_t before = rec.observations.size();
+            loopback.nodeVolume(0.2f, false);
+            CHECK(waitFor(pw, [&] { return saw("loopback-out", 0.2, false); }));
+            loopback.nodeVolume(0.2f, true);
+            CHECK(waitFor(pw, [&] { return saw("loopback-out", 0.2, true); }));
+            CHECK(rec.observations.size() == before);
+            for (const auto& n : plumbing) CHECK(n.name != "radio" && n.name != "ivx-null");
+            std::printf("PASS PW-11 plumbing nodes report their volume and mute, first and on change, and only to onPlumbing()\n");
+        }
 
         {   // Another writer on the same daemon is observed, never confirmed.
             Recorder other;

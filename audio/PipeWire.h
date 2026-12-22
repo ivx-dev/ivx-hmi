@@ -39,6 +39,15 @@
 
 namespace ivx::audio {
 
+// A node of the graph's own plumbing (node.link-group) and what it does to the
+// sound that passes through it. Read only: AUD never writes one.
+struct PlumbingNode {
+    uint64_t node = 0;  // object serial
+    std::string name;   // node.name
+    double volume = 1;  // Props.volume
+    bool muted = false;
+};
+
 class PipeWireBackend : public Backend {
 public:
     // remote: the daemon's socket name (empty: PIPEWIRE_REMOTE or "pipewire-0").
@@ -49,6 +58,10 @@ public:
 
     void attach(BackendEvents& events) { events_ = &events; }
     void onWake(std::function<void()> wake);  // set before start()
+
+    // Every plumbing node's volume and mute, as first reported and on each change.
+    // Called from pump(). For evidence (aud-graph-check); set before start().
+    void onPlumbing(std::function<void(const PlumbingNode&)> plumbing);
 
     // Starts the thread loop and connects. False if PipeWire could not be set
     // up at all (error() says why); a daemon that is not there yet is not an

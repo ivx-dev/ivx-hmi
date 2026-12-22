@@ -11,13 +11,19 @@ source is restored afterwards. Exit 0 when every mutation is killed.
                                        # against //tests/system-ui:audio_ui_test
     python3 audio/mutate.py --pw       # the PipeWire backend (audio/PipeWire.cpp)
                                        # against //audio:pipewire_test
+    python3 audio/mutate.py --check    # aud-graph-check's meter and verdict (audio/GraphCheck.h)
+                                       # against //audio:graph_check_test
 """
 import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 UI = "--ui" in sys.argv
 PW = "--pw" in sys.argv
-if PW:
+GC = "--check" in sys.argv
+if GC:
+    src, target = root / "audio/GraphCheck.h", "//audio:graph_check_test"
+    log, test = root / "bazel-testlogs/audio/graph_check_test/test.log", root / "audio/graph_check_test.cpp"
+elif PW:
     src, target = root / "audio/PipeWire.cpp", "//audio:pipewire_test"
     log, test = root / "bazel-testlogs/audio/pipewire_test/test.log", root / "audio/pipewire_test.cpp"
 else:
@@ -80,7 +86,7 @@ M_UI = [
  ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
 ]
 
-# The PipeWire backend (PW-01..PW-09).
+# The PipeWire backend (PW-01..PW-11).
 M_PW = [
  ("own commands taken for another writer", "auto it = pending.find({key, p});", "auto it = pending.end();"),
  ("a no-op waits for an event that never comes", "if (!pending.count(key) && known && same(current, value)) {", "if (false) {"),
@@ -94,6 +100,17 @@ M_PW = [
  ("the graph's plumbing taken for streams", "n.internal = spa_dict_lookup(p, PW_KEY_NODE_LINK_GROUP) != nullptr;", "n.internal = false;"),
  ("a plumbing sink chosen as the master", "            if (n->internal) continue;\n", ""),
  ("an AUD write confirmed without the node's read-back", "        pending[key] = {request, value, seq};", "        (void)seq;\n        post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });"),
+ ("plumbing changes not reported", "        if (n.internal && plumbing) {", "        if (false) {"),
+ ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
+]
+
+# aud-graph-check's own judgement.
+M_GC = [
+ ("a block of 20 ms", "BlockFrames = Rate / 20;", "BlockFrames = Rate / 50;"),
+ ("role loopbacks' volume not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "n.muted;"),
+ ("role loopbacks' mute not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "std::fabs(n.volume - 1.0) > 1e-3;"),
+ ("only the playback side watched", ' || name.rfind("input.loopback.sink.role.", 0) == 0;', ";"),
+ ("other plumbing taken for a role loopback", "        if (!is(n.name)) return {};\n", ""),
 ]
 
 
@@ -132,12 +149,12 @@ def groups(lines):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw")]
+    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw", "--check")]
     only = args[0] if args else ""
     orig = src.read_text()
     survivors = run = 0
     try:
-        for name, old, new in (M_PW if PW else M_UI if UI else M):
+        for name, old, new in (M_GC if GC else M_PW if PW else M_UI if UI else M):
             if only and only not in name:
                 continue
             if orig.count(old) != 1:
