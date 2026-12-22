@@ -33,6 +33,7 @@ else:
     test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
 
 M = [
+ ("an unmute sent before a duck", "quieter(key, p) != first", "first"),
  ("grant before confirmation", "    if (!othersReady(l)) return false;\n    const auto own", "    const auto own"),
  ("own stream unmuted before the others are confirmed", "mute = l->state == LeaseState::Pending && !othersReady(*l);", "mute = false;"),
  ("duck readiness against the last desired value", "same(p->second.confirmed, config_.trim(s.role) * duck(s));", "(!p->second.desired || same(p->second.confirmed, *p->second.desired));"),
@@ -57,7 +58,7 @@ M = [
  ("old-epoch events accepted", "    if (epoch == backendEpoch_ && epoch) return true;", "    return true;"),
  ("restart drops held ducks", "!(admitted(m.state) || m.held)", "!admitted(m.state)"),
  ("unbound streams audible", "if (config_.unbound == UnboundPolicy::Mute) want[{node, Property::StreamMute}] = 1;", ""),
- ("binding ignores pid", "if (s.node || s.owner.pid != n.info.pid) continue;", "if (s.node) continue;"),
+ ("binding ignores pid", "        if (s.owner.pid != n.info.pid) continue;\n", ""),
  ("stale binding accepted", "    if (binding != binding_) return Reason::StaleBinding;\n    if (!(gain", "    if (!(gain"),
  ("source change resumes", "    if (intent == Intent::Stopped || intent == Intent::SourceChanged)\n        if (Lease* l", "    if (false)\n        if (Lease* l"),
  ("manual pause undone", "l->restored && playing);", "l->restored);"),

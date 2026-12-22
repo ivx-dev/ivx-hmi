@@ -459,8 +459,15 @@ bool Policy::step() {
         }
     }
     if (backendEpoch_) {
+        // What makes a stream quieter goes first: a stream that is not running is not
+        // waited for (silent()), and it may start at this moment.
+        const auto quieter = [](const Key& key, const Prop& p) {
+            const bool mute = key.second == Property::StreamMute || key.second == Property::MasterMute;
+            return mute ? *p.desired > 0.5 : p.confirmed && *p.desired < *p.confirmed;
+        };
+        for (const bool first : {true, false})
         for (auto& [key, p] : props_) {
-            if (!p.desired || p.degraded) continue;
+            if (!p.desired || p.degraded || quieter(key, p) != first) continue;
             const double v = *p.desired;
             if (p.request ? std::fabs(p.requested - v) < Eps : same(p.confirmed, v)) continue;
             if (same(p.failed, v)) continue;

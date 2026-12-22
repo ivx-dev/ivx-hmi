@@ -27,8 +27,9 @@ python3 audio/mutate.py   # by hand; about a minute
   `Config`), never from the caller.
 - **Grants:** a request gets Pending, Delayed or Denied in its reply, never
   Active. The lease becomes Active, with a GAIN notice, in this order:
-  1. Every stream it ducks is confirmed at its new gain, and every stream it
-     pauses is silent (idle, or muted).
+  1. Every stream it ducks is confirmed at its new gain, or is silent (not
+     running, or muted), and every stream it pauses is silent. The duck of a
+     silent stream is sent as well, before the unmute of step 2.
   2. Only then is its own stream unmuted. It stays muted until this point, so a
      client that plays before its GAIN is not heard over an unducked source.
   3. Once that unmute is confirmed, the lease is Active.

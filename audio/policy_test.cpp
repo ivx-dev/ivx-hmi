@@ -186,6 +186,26 @@ int grantAfterConfirmation() {
     CHECK(r.state(t.lease) == LeaseState::Active && near(r.sim.value(radio.node, Property::StreamGain), 0.15));
     CHECK(r.sim.log.size() == sent + 2 && r.sim.log[sent].node == radio.node && r.sim.log[sent + 1].node == nina.node);
     std::puts("PASS grant only after the backend confirms: the duck, then her own unmute, then Active");
+
+    // A radio that is not running is not waited for; still its duck is sent before
+    // the unmute, whichever node is older.
+    for (const bool older : {true, false}) {
+        Rig q;
+        App a = q.app(older ? 100 : 200, older ? "radio" : "nina"), b = q.app(older ? 200 : 100, older ? "nina" : "radio");
+        const App &music = older ? a : b, &voice = older ? b : a;
+        q.ask(music, FocusMode::Gain);
+        q.settle();
+        q.sim.setRunning(music.node, false);
+        q.settle();
+        q.sim.hold(true);
+        const size_t before = q.sim.log.size();
+        q.ask(voice, FocusMode::GainTransientMayDuck, 5000);
+        q.settle();
+        CHECK(q.sim.log.size() == before + 2);
+        CHECK(q.sim.log[before].node == music.node && q.sim.log[before].property == Property::StreamGain);
+        CHECK(q.sim.log[before + 1].node == voice.node && q.sim.log[before + 1].value == 0);
+    }
+    std::puts("PASS commands of one pass: what makes a stream quieter goes first");
     return 0;
 }
 

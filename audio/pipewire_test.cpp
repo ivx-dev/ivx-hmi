@@ -1,7 +1,7 @@
 // AUD's PipeWire backend against a private PipeWire daemon (host tier): a null
 // sink, test streams made by this process as PipeWire clients, and a second
-// writer. No session manager, so nothing is linked and no stream runs; the
-// measured duck on a real graph is step 4's target evidence, not this test's.
+// writer. No session manager, so nothing is linked, and a stream runs only where
+// the test asks for it (node.always-process); the measured duck on a real graph is step 4's target evidence, not this test's.
 //
 // The wrapper (run-pipewire.sh) sets the environment both sides need and names
 // the daemon (PW_BIN), its library path (PW_LIBS) and config (PW_CONF). The
@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -90,9 +91,18 @@ struct Recorder : BackendEvents {
     void observed(uint64_t, const PropertyValue& v) override { observations.push_back(v); }
     void appeared(uint64_t, const StreamInfo& s) override { appearances.push_back(s); }
     void gone(uint64_t, uint64_t node) override { departures.push_back(node); }
-    void running(uint64_t, uint64_t, bool) override {}
+    std::map<uint64_t, bool> runs;
+    void running(uint64_t, uint64_t node, bool on) override { runs[node] = on; }
     void restarted(uint64_t epoch, const BackendSnapshot& s) override { restarts.push_back({epoch, s}); }
 
+    double mute(uint64_t node) const {  // the last one reported
+        double v = -1;
+        for (const auto& s : appearances)
+            if (s.node == node) v = s.muted;
+        for (const auto& o : observations)
+            if (o.node == node && o.property == Property::StreamMute) v = o.value;
+        return v;
+    }
     const Applied* applyOf(uint64_t request) const {
         for (const auto& a : applies)
             if (a.request == request) return &a;
@@ -128,7 +138,7 @@ struct Client {
     pw_stream* stream = nullptr;
 
     Client(const char* app, const char* role, const char* token, const char* claimedPid = nullptr,
-           const char* linkGroup = nullptr) {
+           const char* linkGroup = nullptr, bool runs = false) {
         loop = pw_thread_loop_new("test-client", nullptr);
         pw_thread_loop_start(loop);
         pw_thread_loop_lock(loop);
@@ -137,6 +147,10 @@ struct Client {
         if (token) pw_properties_set(props, "ivx.aud.stream", token);
         if (claimedPid) pw_properties_set(props, PW_KEY_APP_PROCESS_ID, claimedPid);
         if (linkGroup) pw_properties_set(props, PW_KEY_NODE_LINK_GROUP, linkGroup);
+        if (runs) {  // what a session manager would do: ports, and a reason to run
+            pw_properties_set(props, "adapter.auto-port-config", "{ mode = dsp }");
+            pw_properties_set(props, PW_KEY_NODE_ALWAYS_PROCESS, "true");
+        }
         static const pw_stream_events events = [] {
             pw_stream_events e{};
             e.version = PW_VERSION_STREAM_EVENTS;
@@ -257,7 +271,9 @@ int main() {
                     if (n.name == name && n.node && std::fabs(n.volume - volume) < 1e-4 && n.muted == muted) return true;
                 return false;
             };
-            CHECK(saw("loopback-like", 1.0, false) && saw("loopback-out", 1.0, false));  // as first reported
+            // As first reported; and now that it is there for certain, still no application's stream.
+            CHECK(waitFor(pw, [&] { return saw("loopback-like", 1.0, false) && saw("loopback-out", 1.0, false); }));
+            CHECK(!rec.stream("tok-plumbing"));
             const size_t before = rec.observations.size();
             loopback.nodeVolume(0.2f, false);
             CHECK(waitFor(pw, [&] { return saw("loopback-out", 0.2, false); }));
@@ -326,6 +342,8 @@ int main() {
         const Config config = Config::reference();
         Policy aud(config, graph, clock, entropy, 77);
         graph.attach(aud);
+        Snapshot known;
+        aud.connect({}, [&](const Snapshot& s) { known = s; });
         CHECK(graph.start());
         auto drive = [&](const std::function<bool()>& done, int ms = 3000) {
             for (int t = 0; t < ms; t += 5) {
@@ -342,13 +360,25 @@ int main() {
         const Registered radioReg = aud.registerStream(radioApp, "radio");
         const Registered navReg = aud.registerStream(navApp, "navigation");
         CHECK(radioReg.reason == Reason::None && navReg.reason == Reason::None);
-        Client radio("radio", "Music", radioReg.token.c_str());
+        // The prompt's node is the older one, so that no order of nodes helps, and the
+        // radio runs: AUD does not wait for the duck of a stream that is silent.
         Client nav("navigation", "Navigation", navReg.token.c_str());
-        CHECK(drive([&] { return rec.stream(radioReg.token) && rec.stream(navReg.token); }));
+        CHECK(drive([&] { return rec.stream(navReg.token); }));
+        Client radio("radio", "Music", radioReg.token.c_str(), nullptr, nullptr, true);
+        CHECK(drive([&] { return rec.stream(radioReg.token); }));
+        // This recorder has connections of its own: that it sees a stream, or its mute,
+        // does not say that AUD does, nor the other way round.
+        CHECK(drive([&] {
+            size_t n = 0;
+            for (const auto& s : known.streams)
+                n += s.node && rec.mute(s.node) == 1.0;
+            return n == 2;
+        }));
         const uint64_t radioNode = rec.stream(radioReg.token)->node, navNode = rec.stream(navReg.token)->node;
 
         const Response playing = aud.request(radioApp, radioReg.stream, radioReg.token, aud.epoch(), FocusMode::Gain);
         CHECK(drive([&] { return aud.state(playing.lease) == LeaseState::Active; }));
+        CHECK(navNode < radioNode && drive([&] { return rec.runs[radioNode] || rec.stream(radioReg.token)->running; }));
         const size_t from = rec.observations.size();
         const Response prompt = aud.request(navApp, navReg.stream, navReg.token, aud.epoch(),
                                             FocusMode::GainTransientMayDuck, 5000);
