@@ -6,7 +6,6 @@
 # The emulator system tests (s-223d3b6a) take the binary from there.
 #
 #   audio/build-graph-check.sh <sdk-dir> <artifacts-dir>
-#   e.g. audio/build-graph-check.sh /bigdata/work/ivx-emu/sdk /bigdata/work/ivx-emu/artifacts
 set -eu
 [ $# -eq 2 ] || { echo "usage: $0 <sdk-dir> <artifacts-dir>" >&2; exit 2; }
 sdk=$(cd "$1" && pwd)

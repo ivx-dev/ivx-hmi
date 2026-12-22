@@ -162,8 +162,7 @@ This writes `<artifacts-dir>/ivx-hmi/<commit>/aud-graph-check` with
 `aud-graph-check.sha256` and `BUILDINFO` (commit, machine, SDK version, compiler,
 libpipewire). With an aarch64 SDK the three files go to
 `<artifacts-dir>/ivx-hmi/<commit>/aarch64/`. The build is reproducible: the same commit and SDK give the
-same sha256. On the emulator workstation the artifacts directory is
-`/bigdata/work/ivx-emu/artifacts`. Then:
+same sha256. Then:
 
     # on the target:
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --out DIR
