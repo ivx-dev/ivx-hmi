@@ -153,7 +153,11 @@ core drives the target's own PipeWire and WirePlumber, two tone streams of its
 own play through WirePlumber's routing, and the default sink's monitor is
 measured per tone, in blocks of 50 ms (whole cycles of both tones). Its
 second-writer check covers the two streams, the master and AGL's role loopbacks
-(`*.loopback.sink.role.*`): AUD never writes a loopback, so one that is not at
+(`*.loopback.sink.role.*`). A change on a stream or the master is AUD's only if
+AUD has asked for that value since the last change it asked for; the session
+manager's hook may mute a new stream once, in its first second, and the summary
+names it. So the tool fails beside a running `ivx-audiod`, which is a policy of
+its own: stop that first. AUD never writes a loopback, so one that is not at
 volume 1.0 and unmuted at any time in the run is WirePlumber's own role policy
 at work. A run that saw no loopback at all fails too; `--no-role-loopbacks` is
 for a graph that has none. `python3 audio/mutate.py --check` reverts these rules. Build it with the AGL SDK from a clean commit:
