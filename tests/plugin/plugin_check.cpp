@@ -171,6 +171,15 @@ int main(int argc, char** argv) {
     std::puts("PASS PL-05 calls: only declared routes, bounded in time, size and number, never repeated");
 
     // PL-06: the host goes. What was shown stays, marked, and comes back right.
+    host.tell("mode late");
+    const int posts = host.count("POST /ui/play");
+    CHECK(sent("send", "/ui/play") && wait([&] { return host.count("POST /ui/play") == posts + 1; }));
+    host.tell("drop");  // the events only: the call is still under way
+    CHECK(shows("away|after|8"));
+    host.tell("late 200 {\"late\":true}");
+    CHECK(answered("200 {\"late\":true}"));
+    host.tell("mode ok");
+    CHECK(shows("up|after|8", 6000));
     host.kill();
     CHECK(shows("away|after|8") && !core.available("test-radio") && core.state("test-radio") == State::Active);
     CHECK(!sent("send", "/ui/play"));
@@ -187,7 +196,7 @@ int main(int argc, char** argv) {
     CHECK(shows("away|playing|1"));
     QTest::qWait(1500);
     CHECK(shown() == "away|playing|1");
-    std::puts("PASS PL-06 a host killed, restarted, dropping, flooding, or without a revision");
+    std::puts("PASS PL-06 a call outlives the events; a host killed, restarted, dropping, flooding, or without a revision");
 
     // PL-07: leaving. The answer of a call under way is not delivered, the host
     // lives on, and a new activation starts clean.

@@ -42,6 +42,7 @@ M = [
  (L, "no bound on an answer's size", "if (reply->bytesAvailable() > MaxBody) reply->abort();", ""),
  (L, "no bound on an event's size", "if (line_.size() + data_.size() > MaxBody) return lost();", ""),
  (L, "a silent host not noticed", "    handshake_.start(Handshake);\n    connect(events_", "    connect(events_"),
+ (L, "a call cut off when the events end", "if (!calls_) network_.clearConnectionCache();", "network_.clearConnectionCache();"),
  (L, "failed connections kept", "    if (!calls_) network_.clearConnectionCache();\n", ""),
  (L, "no reconnection", "    retry_.start(backoff_);\n", ""),
  (L, "the state dropped with the host", '    link_ = "away";\n', '    link_ = "away";\n    state_ = {};\n'),
