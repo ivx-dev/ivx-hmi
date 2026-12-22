@@ -71,6 +71,12 @@ cc_binary(
     deps = [":audio", ":pipewire", "@noble_pipewire//:pipewire"],
 )
 
+cc_binary(
+    name = "access_check",
+    srcs = ["access_check.cpp"],
+    deps = ["@noble_pipewire//:pipewire"],
+)
+
 cc_test(
     name = "graph_check_test",
     size = "small",

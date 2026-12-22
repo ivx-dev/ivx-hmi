@@ -17,7 +17,7 @@ qt_build(
         "@noble_pipewire//:ROOT",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["libaudiod.a", "ivx-audiod", "ivx-audiod-fixture"],
+    outs = ["libaudiod.a", "ivx-audiod", "ivx-audiod-fixture", "ivx-audiod-client"],
     args = " ".join([
         "-DAUDIO=$$top/$(execpath //audio:libaudio)",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",

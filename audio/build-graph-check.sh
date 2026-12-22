@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build aud-graph-check with a target's Yocto SDK, from a clean ivx-hmi commit,
+# Build aud-graph-check and aud-access-check with a target's Yocto SDK, from a clean ivx-hmi commit,
 # with a sha256 file and the build facts. The SDK says which machine it is for:
 #   x86_64 (the emulator image)      <artifacts>/ivx-hmi/<commit>/
 #   aarch64 (raspberrypi4, bench)    <artifacts>/ivx-hmi/<commit>/aarch64/
@@ -28,9 +28,11 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin sh -c '
     . "$1" && cd audio &&
     $CXX -std=c++17 -O2 -Wall -Werror Policy.cpp PipeWire.cpp graph_check.cpp \
         $(pkg-config --cflags --libs libpipewire-0.3) -lm -o "$2/aud-graph-check" &&
+    $CXX -std=c++17 -O2 -Wall -Werror access_check.cpp \
+        $(pkg-config --cflags --libs libpipewire-0.3) -o "$2/aud-access-check" &&
     $READELF -h "$2/aud-graph-check" | grep -q "Machine:.*$5" &&
     { echo "commit $3"; echo "machine $OECORE_TARGET_ARCH"; echo "sdk $(cat "$4"/version-* | tr "\n" " ")";
       echo "cxx $($CXX --version | head -1)";
       echo "libpipewire $(pkg-config --modversion libpipewire-0.3)"; } > "$2/BUILDINFO"
 ' sh "$setup" "$(cd "$out" && pwd)" "$commit" "$sdk" "$elf"
-(cd "$out" && sha256sum aud-graph-check > aud-graph-check.sha256 && cat aud-graph-check.sha256 BUILDINFO)
+(cd "$out" && sha256sum aud-graph-check > aud-graph-check.sha256 && sha256sum aud-access-check > aud-access-check.sha256 && cat aud-graph-check.sha256 BUILDINFO)

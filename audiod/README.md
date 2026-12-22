@@ -12,6 +12,7 @@ stays muted until its client has registered and asked again.
 | `Wire` | the names and values on the port |
 | `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]`, on PipeWire |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
+| `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
 
 ## Who may ask
 

@@ -25,5 +25,7 @@ target_link_libraries(ivx-audiod PRIVATE audiod)
 qt_add_executable(ivx-audiod-fixture fixture.cpp)
 target_link_libraries(ivx-audiod-fixture PRIVATE audiod)
 
+add_executable(ivx-audiod-client client.cpp)
+
 include(GNUInstallDirs)
-install(TARGETS ivx-audiod RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")  # never the fixture
+install(TARGETS ivx-audiod RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")  # never the fixture, nor the client
