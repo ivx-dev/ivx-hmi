@@ -32,6 +32,12 @@
 // --hook-check: AUD does not run. One plain stream plays; exit 0 if it is muted
 // within a second (the image's WirePlumber hook mutes every new stream).
 //
+// --master: after all that, the radio alone, AUD mutes the master for a second and
+// unmutes it for a second (events "master muted", "master unmuted", "master done").
+// One more check: both read back, on a sound device's sink softMute with them. The
+// level is NOT checked here: the monitor is taken before the sink's volume. The
+// sound card must be heard to be at the level it had before (the rig's recording).
+//
 // --own-client: what AUD's writes are worth when the stream's own client works
 // against them (IVX-AUD 19.5, item 1). Three cases, each measured on the
 // monitor. It reports HELD or BYPASSED per case and judges neither: exit 0 when
@@ -392,7 +398,8 @@ int main(int argc, char** argv) {
             for (int number = 1; number <= 3; ++number) all = ownClient(number, summary) && all;
             return all ? 0 : 1;
         }
-    bool hookCheck = false, noRoleLoopbacks = false;
+    bool hookCheck = false, noRoleLoopbacks = false, master = false;
+    for (int i = 1; i < argc; ++i) master = master || std::string(argv[i]) == "--master";
     for (int i = 1; i < argc; ++i) noRoleLoopbacks = noRoleLoopbacks || std::string(argv[i]) == "--no-role-loopbacks";
     for (int i = 1; i < argc; ++i) hookCheck = hookCheck || std::string(argv[i]) == "--hook-check";
     if (hookCheck) {
@@ -498,6 +505,20 @@ int main(int argc, char** argv) {
     drive(nullptr, 1.0);
     dump("after");
     const double end = seconds();
+    bool masterMuted = false, masterBack = false;
+    if (master) {
+        auto to = [&](bool mute) {
+            return aud.setUserMute(aud.binding(), aud.epoch(), mute) == Reason::None &&
+                   drive([&] { return aud.snapshot().userMute == mute && graph.masterSoftMute() == (mute && graph.masterIsDevice()); }, 2);
+        };
+        masterMuted = to(true);
+        event("master muted");
+        drive(nullptr, 1.0);
+        masterBack = to(false);
+        event("master unmuted");
+        drive(nullptr, 1.0);
+        event("master done");
+    }
 
     // Levels, settled: skip 300 ms after each change.
     const auto reference = meter.mean(t0 + 0.3, t0 + 1.0);
@@ -521,7 +542,7 @@ int main(int argc, char** argv) {
     const double ownRatio = own.first / r, duckRatio = ducked.first / r, restoreRatio = restored.first / r;
     const double duckGain = config.trim("media") * 0.25;
     struct Check { const char* name; bool pass; };
-    const std::vector<Check> checks = {
+    std::vector<Check> checks = {
         {"radio granted by AUD", radioActive},
         {"prompt granted by AUD", promptActive},
         {"radio audible at the reference", r > 0.01},
@@ -532,6 +553,7 @@ int main(int argc, char** argv) {
         {"prompt silent after release", restored.second < 0.01},
         {"no second writer on the streams, the role loopbacks or the master", others.empty()},
     };
+    if (master) checks.push_back({"master muted and unmuted, read back (its level: on the sound card)", masterMuted && masterBack});
     std::ofstream summary(outDir + "/summary.txt");
     char line[1024];
     std::snprintf(line, sizeof line,

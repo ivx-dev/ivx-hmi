@@ -661,6 +661,15 @@ bool PipeWireBackend::masterSoftMute() const {
     return on;
 }
 
+bool PipeWireBackend::masterIsDevice() const {
+    if (!impl_->loop) return false;
+    pw_thread_loop_lock(impl_->loop);
+    const auto* n = impl_->bySerial(impl_->master);
+    const bool device = n && n->device;
+    pw_thread_loop_unlock(impl_->loop);
+    return device;
+}
+
 std::vector<float> PipeWireBackend::channelVolumes(uint64_t node) const {
     if (!impl_->loop) return {};
     pw_thread_loop_lock(impl_->loop);

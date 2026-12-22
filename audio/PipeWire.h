@@ -80,7 +80,8 @@ public:
     // Props.channelVolumes of a node as last reported (the client's own volume;
     // AUD never writes it). Empty if unknown. For evidence and tests.
     std::vector<float> channelVolumes(uint64_t node) const;
-    bool masterSoftMute() const;     // Props.softMute there, for tests
+    bool masterSoftMute() const;     // Props.softMute there, for evidence and tests
+    bool masterIsDevice() const;     // that sink belongs to a sound device
     std::string masterName() const;  // node.name of the sink the master properties are on
 
     struct Impl;
