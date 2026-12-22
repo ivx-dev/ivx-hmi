@@ -7,14 +7,14 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp Shell.h)
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Shell.h)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../audio"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod"
     "${RADIO}" "${RADIO}/radio-backend")
 # AUD's PipeWire backend needs the PipeWire client library (the pinned noble
 # one on the host; the image's own on the target).
-target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${EXPERIENCE}" "${AUDIO}" "${WIRE}"
+target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network "${AUDIOD}" "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${EXPERIENCE}" "${AUDIO}" "${WIRE}"
     "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0")
 
 set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
@@ -40,6 +40,11 @@ if(TEST_AUDIO)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     qt_add_executable(audio_ui_test "${TEST_AUDIO}")
     target_link_libraries(audio_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
+endif()
+if(TEST_SERVICE)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(audio_service_ui_check "${TEST_SERVICE}")
+    target_link_libraries(audio_service_ui_check PRIVATE systemui systemuiplugin Qt6::Test)
 endif()
 if(TEST_PLUGIN)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

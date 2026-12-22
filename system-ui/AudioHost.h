@@ -1,14 +1,11 @@
 #pragma once
 
+#include "AudioLink.h"
+#include "AudioService.h"
 #include "Experience.h"
-#include "Policy.h"
-#include "Random.h"
-#include "PipeWire.h"
-#include "Simulated.h"
 #include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
-#include <QTimer>
 #include <functional>
 #include <memory>
 
@@ -16,14 +13,13 @@ namespace ivx::ui {
 
 namespace exp = ivx::experience;
 
-// The System UI host's typed in-process adapter for AUD (IVX-AUD §19.2, host
-// SITL): the policy core and its backend on this event loop. The backend is
-// chosen by name at start: "pipewire" (the live graph), or "simulated" (no
-// audio at all, labelled so in `backend` and in the trace). An unknown name
-// leaves AUD without a backend: nothing is granted, and `error` says why. The service epoch differs
-// per start, so a restarted System UI's predecessor's tokens are stale.
-//   - Functional adapters (fixtures in this increment) register and request focus
-//     from AUD directly, through policy().
+// The System UI's side of AUD. By name at start:
+//   "service"    a client of ivx-audiod (audiod/README.md): the product. The service
+//                holds the policy and the leases, so the sound goes on without us.
+//   "simulated"  AUD in this process on the simulated backend, for host tests; the
+//                top bar says so. "pipewire" is the same on the live graph, until
+//                every image has the service.
+// Another name leaves AUD without a backend: nothing is granted, `error` says why.
 //   - L7 submits master volume and mute directly (setVolume/setMute), under the
 //     control binding; L8 does not relay them.
 //   - AUD publishes confirmed audio state to L8 (Experience::audio) and to L7
@@ -36,27 +32,28 @@ class AudioHost : public QObject {
     Q_PROPERTY(double baseGain READ baseGain NOTIFY changed FINAL)  // confirmed master gain
     Q_PROPERTY(bool muted READ muted NOTIFY changed FINAL)          // confirmed master mute
     Q_PROPERTY(bool degraded READ degraded NOTIFY changed FINAL)
-    Q_PROPERTY(QString backend READ backendName CONSTANT FINAL)    // "simulated", or "none"
+    Q_PROPERTY(QString backend READ backendName NOTIFY changed FINAL)  // "pipewire", "simulated" or "none"
     Q_PROPERTY(QString error READ error NOTIFY changed FINAL)
 
 public:
-    // epoch 0: a fresh random service epoch for this start.
-    explicit AudioHost(const QString& backend = "simulated", uint64_t epoch = 0, QObject* parent = nullptr);
-    ~AudioHost() override;
+    // socket: the service's port, for "service".
+    explicit AudioHost(const QString& backend = "simulated", const QString& socket = {}, QObject* parent = nullptr);
 
-    audio::Policy& policy() { return policy_; }
-    audio::SimulatedBackend* simulated() { return sim_.get(); }  // null unless simulated
-    audio::PipeWireBackend* pipewire() { return pw_.get(); }     // null unless pipewire
+    // AUD in this process; not for "service".
+    audio::Policy& policy() { return service_->policy(); }
+    audio::SimulatedBackend* simulated() { return service_ ? service_->simulated() : nullptr; }
+    audio::PipeWireBackend* pipewire() { return service_ ? service_->pipewire() : nullptr; }
     const audio::Snapshot& snapshot() const { return snapshot_; }
 
     double baseGain() const { return snapshot_.baseGain; }
     bool muted() const { return snapshot_.userMute; }
     bool degraded() const { return snapshot_.degraded; }
-    QString backendName() const { return backendName_; }
+    QString backendName() const { return service_ ? service_->backendName() : backendName_; }
     QString error() const;  // why there is no audio graph, if there is none
 
     // L7 -> AUD (AudioControlIntent) under the binding L7 has applied. The result
-    // is AUD's reason; the property changes only when the backend confirms.
+    // is AUD's reason (from the service: whether it was sent; a refusal is traced);
+    // the property changes only when the backend confirms.
     Q_INVOKABLE int setVolume(double gain);
     Q_INVOKABLE int stepVolume(int steps);  // relative, from where AUD is taking it
     Q_INVOKABLE int setMute(bool mute);
@@ -84,46 +81,25 @@ signals:
     void focus(const ivx::audio::FocusEvent& event);
 
 private:
-    struct SteadyClock : audio::Clock {
-        QElapsedTimer timer;
-        SteadyClock() { timer.start(); }
-        audio::Millis now() const override { return audio::Millis(timer.elapsed()) + 1000; }
-    };
-    // The backend as AUD sees it: every command traced, confirmations pumped from
-    // the event loop (never from inside apply()).
-    struct Tracing : audio::Backend, audio::BackendEvents {
-        AudioHost& host;
-        explicit Tracing(AudioHost& h) : host(h) {}
-        void apply(const audio::Command& c) override;
-        void applied(uint64_t epoch, uint64_t request, double value) override;
-        void failed(uint64_t epoch, uint64_t request, const std::string& why) override;
-        void observed(uint64_t epoch, const audio::PropertyValue& value) override;
-        void appeared(uint64_t epoch, const audio::StreamInfo& stream) override;
-        void gone(uint64_t epoch, uint64_t node) override;
-        void running(uint64_t epoch, uint64_t node, bool running) override;
-        void restarted(uint64_t epoch, const audio::BackendSnapshot& snapshot) override;
-    };
-
-    void published(const audio::Snapshot& snapshot);
+    void published(const audio::Snapshot& snapshot, bool full = false);
     void delivered(const audio::FocusEvent& event);
+    void received(const QJsonObject& packet);  // from the service
+    void away();
+    int control(QJsonObject intent);
+    void context();
     exp::AudioObservation observation(bool full) const;
-    void schedulePump();
 
-    SteadyClock clock_;
-    audio::RandomEntropy entropy_;
-    std::unique_ptr<audio::SimulatedBackend> sim_;
-    std::unique_ptr<audio::PipeWireBackend> pw_;
-    QString backendName_, error_;
-    Tracing tracing_{*this};
-    audio::Policy policy_;
+    QElapsedTimer clock_;
+    QStringList trace_;
+    std::unique_ptr<audio::AudioService> service_;  // in this process, or
+    std::unique_ptr<AudioLink> link_;               // ivx-audiod's port
+    bool linked_ = false;                           // its state has been read on this connection
+    QString backendName_ = "none", error_;          // as the service says
     audio::Snapshot snapshot_;
     audio::Binding binding_;
     exp::Experience* experience_ = nullptr;
     audio::ActivityContext context_;
     std::vector<FocusListener> listeners_;
-    QStringList trace_;
-    QTimer tick_;
-    bool pumpQueued_ = false;
     uint64_t sent_ = 0;
 };
 

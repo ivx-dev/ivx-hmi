@@ -1,119 +1,87 @@
 #include "AudioHost.h"
+#include "Wire.h"
 
 namespace ivx::ui {
 
 using namespace ivx::audio;
 
-AudioHost::AudioHost(const QString& backend, uint64_t epoch, QObject* parent)
-    : QObject(parent),
-      sim_(backend == "simulated" ? std::make_unique<SimulatedBackend>() : nullptr),
-      pw_(backend == "pipewire" ? std::make_unique<PipeWireBackend>() : nullptr),
-      backendName_(sim_ ? "simulated" : pw_ ? "pipewire" : "none"),
-      error_(sim_ || pw_ ? QString() : QString("unknown audio backend \"%1\"").arg(backend)),
-      policy_(Config::reference(), tracing_, clock_, entropy_, epoch ? epoch : (entropy_.next() >> 12) | 1) {
-    binding_ = policy_.binding();  // the preapproved local control
-    policy_.connect([this](const FocusEvent& e) { delivered(e); },
-                    [this](const Snapshot& s) { published(s); });
-    note(QString("aud.start epoch=%1 backend=%2%3").arg(policy_.epoch()).arg(backendName_)
-             .arg(sim_ ? " (SIMULATED: no audio graph)" : pw_ ? "" : " (" + error_ + ")"));
-    if (pw_) {
-        pw_->attach(tracing_);
-        // From PipeWire's thread: only post; events are delivered on this one.
-        pw_->onWake([this] { QMetaObject::invokeMethod(this, [this] { schedulePump(); }, Qt::QueuedConnection); });
-        if (!pw_->start()) error_ = QString::fromStdString(pw_->error());
-    }
-    if (sim_) {
-        sim_->attach(tracing_);
-        sim_->start();
-        schedulePump();
-    }
-    tick_.setInterval(50);  // bounds and expiries are measured by AUD's clock; this only wakes it
-    connect(&tick_, &QTimer::timeout, this, [this] {
-        policy_.tick();
-        if (sim_ && sim_->queued()) schedulePump();  // e.g. after a held queue is released
-    });
-    tick_.start();
-}
-
-AudioHost::~AudioHost() {
-    pw_.reset();  // stop PipeWire's thread before what it posts to goes away
-}
-
-QString AudioHost::error() const {
-    if (!error_.isEmpty() || !pw_ || pw_->connected()) return error_;
-    const auto e = pw_->error();
-    return e.empty() ? QString("connecting to PipeWire") : QString::fromStdString(e);
-}
-
-void AudioHost::note(const QString& line) {
-    trace_ << QString("%1 %2").arg(clock_.now(), 7).arg(line);
-}
-
-void AudioHost::schedulePump() {
-    if (pumpQueued_) return;
-    pumpQueued_ = true;
-    QTimer::singleShot(0, this, [this] {
-        pumpQueued_ = false;
-        if (sim_) while (sim_->pump()) {}
-        if (pw_) while (pw_->pump()) {}
-    });
-}
-
-// ---- The backend, traced.
-
-void AudioHost::Tracing::apply(const Command& c) {
-    host.note(QString("backend.command req=%1 node=%2 %3=%4 epoch=%5")
-                  .arg(c.request).arg(c.node).arg(name(c.property)).arg(c.value, 0, 'f', 4).arg(c.epoch));
-    if (host.pw_) {
-        host.pw_->apply(c);  // confirmed later, from PipeWire's thread via pump()
+AudioHost::AudioHost(const QString& backend, const QString& socket, QObject* parent) : QObject(parent) {
+    clock_.start();
+    if (backend == "service") {
+        error_ = "no audio service";
+        link_ = std::make_unique<AudioLink>(socket.isEmpty() ? QString(wire::Socket) : socket);
+        connect(link_.get(), &AudioLink::opened, this, [this] { link_->send({{"op", "GetSnapshot"}}); });
+        connect(link_.get(), &AudioLink::packet, this, &AudioHost::received);
+        connect(link_.get(), &AudioLink::lost, this, &AudioHost::away);
+        link_->open();
         return;
     }
-    if (!host.sim_) return;  // no backend: nothing is ever confirmed, nothing granted
-    host.sim_->apply(c);
-    host.schedulePump();
+    service_ = std::make_unique<AudioService>(backend, Config::reference(), 0, [this](const QString& line) { note(line); });
+    connect(service_.get(), &AudioService::published, this, [this](const Snapshot& s) { published(s); });
+    connect(service_.get(), &AudioService::delivered, this, &AudioHost::delivered);
+    snapshot_ = policy().snapshot();
+    binding_ = policy().binding();  // the preapproved local control
 }
 
-void AudioHost::Tracing::applied(uint64_t epoch, uint64_t request, double value) {
-    host.note(QString("backend.confirmed req=%1 value=%2").arg(request).arg(value, 0, 'f', 4));
-    host.policy_.applied(epoch, request, value);
+QString AudioHost::error() const { return service_ ? service_->error() : error_; }
+
+void AudioHost::note(const QString& line) {
+    trace_ << QString("%1 %2").arg(clock_.elapsed(), 7).arg(line);
 }
 
-void AudioHost::Tracing::failed(uint64_t epoch, uint64_t request, const std::string& why) {
-    host.note(QString("backend.failed req=%1 %2").arg(request).arg(QString::fromStdString(why)));
-    host.policy_.failed(epoch, request, why);
+// ---- The service's port.
+
+void AudioHost::received(const QJsonObject& packet) {
+    if (packet.contains("snapshot")) {
+        backendName_ = packet["backend"].toString();
+        error_ = packet["error"].toString();
+        const bool first = !std::exchange(linked_, true);
+        const auto s = wire::decode(packet["snapshot"].toObject());
+        if (first) {
+            note(QString("aud.link epoch=%1 backend=%2").arg(s.epoch).arg(backendName_));
+            binding_ = s.binding;  // the preapproved local control
+        }
+        published(s, first);
+        if (first && context_.revision) context();
+    } else if (packet["event"] == "Refused") {
+        error_ = "refused by the audio service";
+        note("aud.refused");
+        emit changed();
+    } else if (const auto reason = packet["reason"].toString(); packet.contains("id") && reason != "None") {
+        note("aud.answer " + reason);
+    }
 }
 
-void AudioHost::Tracing::observed(uint64_t epoch, const PropertyValue& v) {
-    host.note(QString("backend.observed node=%1 %2=%3").arg(v.node).arg(name(v.property)).arg(v.value, 0, 'f', 4));
-    host.policy_.observed(epoch, v);
+// The service has gone, and what it said with it: nobody holds confirmed focus, and
+// the volume is the last one known. It is not ours to say that the sound has stopped.
+void AudioHost::away() {
+    if (!std::exchange(linked_, false)) return;
+    note("aud.lost");
+    backendName_ = "none";
+    error_ = "no audio service";
+    auto s = snapshot_;
+    s.streams.clear();
+    s.leases.clear();
+    published(s, true);
 }
 
-void AudioHost::Tracing::appeared(uint64_t epoch, const StreamInfo& s) {
-    host.note(QString("backend.stream node=%1 pid=%2 app=%3").arg(s.node).arg(s.pid).arg(QString::fromStdString(s.app)));
-    host.policy_.appeared(epoch, s);
+int AudioHost::control(QJsonObject intent) {
+    intent["op"] = "AudioControlIntent";
+    intent["binding"] = QJsonObject{{"id", QString::fromStdString(binding_.id)}, {"revision", qint64(binding_.revision)}};
+    return int(linked_ && link_->send(intent) ? Reason::None : Reason::BackendFailed);
 }
 
-void AudioHost::Tracing::gone(uint64_t epoch, uint64_t node) {
-    host.note(QString("backend.gone node=%1").arg(node));
-    host.policy_.gone(epoch, node);
-}
-
-void AudioHost::Tracing::running(uint64_t epoch, uint64_t node, bool running) {
-    host.note(QString("backend.running node=%1 %2").arg(node).arg(running));
-    host.policy_.running(epoch, node, running);
-}
-
-void AudioHost::Tracing::restarted(uint64_t epoch, const BackendSnapshot& snapshot) {
-    host.note(QString("backend.restarted epoch=%1 streams=%2").arg(epoch).arg(snapshot.streams.size()));
-    host.policy_.restarted(epoch, snapshot);
+void AudioHost::context() {
+    if (service_) return policy().observeActivity(context_);
+    if (linked_)
+        link_->send({{"op", "ActivityContextChanged"}, {"activity", QString::fromStdString(context_.activity)},
+                     {"presentation", QString::fromStdString(context_.presentation)},
+                     {"revision", qint64(context_.revision)}});
 }
 
 // ---- AUD -> clients, L8 and L7.
 
 void AudioHost::delivered(const FocusEvent& e) {
-    note(QString("aud.focus rev=%1 lease=%2 stream=%3 %4 %5 reason=%6 corr=%7%8")
-             .arg(e.revision).arg(e.lease).arg(e.stream).arg(name(e.state)).arg(name(e.notice))
-             .arg(name(e.reason)).arg(e.correlation).arg(e.resume ? " resume" : ""));
     for (const auto& listener : listeners_) listener(e);
     emit focus(e);
 }
@@ -134,11 +102,11 @@ exp::AudioObservation AudioHost::observation(bool full) const {
     return o;
 }
 
-void AudioHost::published(const Snapshot& s) {
+void AudioHost::published(const Snapshot& s, bool full) {
     snapshot_ = s;
     emit changed();
     if (!experience_) return;
-    const auto o = observation(false);
+    const auto o = observation(full);
     QStringList audible;
     for (const auto& st : o.streams)
         if (st.audible) audible << QString::fromStdString(st.feature);
@@ -165,27 +133,27 @@ void AudioHost::observe(const exp::Projection& p) {
     context_ = {p.activity, 0, presentation, p.revision};
     note(QString("l8.context activity=%1 presentation=%2 l8rev=%3")
              .arg(QString::fromStdString(p.activity), QString::fromStdString(presentation)).arg(p.revision));
-    policy_.observeActivity(context_);
+    context();
 }
 
 // ---- L7 -> AUD.
 
 int AudioHost::setVolume(double gain) {
-    const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), gain);
+    const Reason r = link_ ? Reason(control({{"gain", gain}})) : policy().setUserVolume(binding_, policy().epoch(), gain);
     note(QString("l7.volume %1 binding=%2/%3 -> %4")
              .arg(gain, 0, 'f', 4).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
     return int(r);
 }
 
 int AudioHost::stepVolume(int steps) {
-    const Reason r = policy_.stepUserVolume(binding_, policy_.epoch(), steps);
+    const Reason r = link_ ? Reason(control({{"steps", steps}})) : policy().stepUserVolume(binding_, policy().epoch(), steps);
     note(QString("l7.volume.step %1 binding=%2/%3 -> %4")
              .arg(steps).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
     return int(r);
 }
 
 int AudioHost::setMute(bool mute) {
-    const Reason r = policy_.setUserMute(binding_, policy_.epoch(), mute);
+    const Reason r = link_ ? Reason(control({{"mute", mute}})) : policy().setUserMute(binding_, policy().epoch(), mute);
     note(QString("l7.mute %1 binding=%2/%3 -> %4")
              .arg(mute).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
     return int(r);

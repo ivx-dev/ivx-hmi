@@ -1,0 +1,134 @@
+// ivx-audiod-fixture: the same port on the simulated backend, for tests that run
+// outside systemd. NOT the product: a client says who it is, in its first packet
+//   {"op": "Hello", "client": "web-radio"}
+// and one whose first packet is anything else is the System UI. It refuses the
+// product's directory, and it is never packaged.
+//
+//   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR
+//
+// Prints "listening". Commands on stdin, each answered with "done":
+//   play UNIT      a sound of this service appears in the graph
+//   stop UNIT      it goes
+//   prompt [MS]    a navigation prompt that ducks the others (4000)
+//   call [MS]      one that does not: the others pause
+//   end            the prompt or call is over
+//   take           another media source takes over for good
+//   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
+#include "Port.h"
+#include "Wire.h"
+#include <QCommandLineParser>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <cstdio>
+#include <iostream>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+using namespace ivx::audio;
+
+namespace {
+
+std::optional<Caller> introduced(int fd, const QSet<QString>& plugins) {
+    pollfd ready{fd, POLLIN, 0};
+    if (::poll(&ready, 1, 2000) != 1) return std::nullopt;
+    char buffer[wire::MaxRequest];
+    const auto size = ::recv(fd, buffer, sizeof buffer, MSG_PEEK);
+    if (size <= 0) return std::nullopt;
+    const auto first = QJsonDocument::fromJson(QByteArray(buffer, size)).object();
+    if (first["op"].toString() != "Hello") return callerOf("ivx-system-ui.service", plugins);
+    (void)::recv(fd, buffer, sizeof buffer, 0);
+    return callerOf("nina-plugin@" + first["client"].toString() + ".service", plugins);
+}
+
+// A client inside the service: the navigation prompt, the other source.
+struct Inner {
+    AudioService& service;
+    ClientId id;
+    Registered stream;
+    Response lease;
+
+    Inner(AudioService& s, uint64_t pid, const char* app) : service(s), id{pid, app} {
+        stream = s.policy().registerStream(id, app);
+        s.simulated()->addStream({0, pid, app, "", stream.token, true, 1.0, false});
+    }
+    void ask(FocusMode mode, Millis ms) {
+        lease = service.policy().request(id, stream.stream, stream.token, service.policy().epoch(), mode, ms);
+    }
+    void end() { service.policy().release(id, lease.lease, lease.token, service.policy().epoch()); }
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    QCommandLineParser options;
+    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}});
+    options.process(app);
+    const auto path = options.value("socket");
+    const auto directory = QFileInfo(path).dir().canonicalPath();
+    if (directory.isEmpty() || directory == "/run/ivx" || directory.startsWith("/run/ivx/")) {
+        std::fprintf(stderr, "the fixture does not serve %s\n", qPrintable(path));
+        return 2;
+    }
+    const auto installed = readInstalled(options.value("plugins"), options.value("services"));
+    for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
+    AudioService service("simulated", installed.config, 0,
+                         [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });
+    Port port(service, [&](int fd) { return introduced(fd, installed.plugins); });
+    QString error;
+    if (!port.listen(path, &error)) {
+        std::fprintf(stderr, "%s\n", qPrintable(error));
+        return 1;
+    }
+
+    // Ids no connection of the port has.
+    Inner prompt(service, 1ull << 40, "navigation"), other(service, 1ull << 41, "mediaplayer");
+    std::map<QString, uint64_t> sounds;
+    std::string buffered;
+    QSocketNotifier input(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&input, &QSocketNotifier::activated, &app, [&] {
+        char chunk[512];
+        const auto size = ::read(STDIN_FILENO, chunk, sizeof chunk);
+        if (size <= 0) return app.quit();
+        buffered.append(chunk, size_t(size));
+        for (size_t end; (end = buffered.find('\n')) != std::string::npos; buffered.erase(0, end + 1)) {
+            const auto words = QString::fromStdString(buffered.substr(0, end)).split(' ');
+            const auto what = words.first(), argument = words.value(1);
+            const auto ms = argument.isEmpty() ? Millis(4000) : Millis(argument.toUInt());
+            if (what == "play" && !sounds.count(argument)) {
+                StreamInfo sound;
+                sound.running = true;
+                sound.unit = argument.toStdString();
+                sounds[argument] = service.simulated()->addStream(sound);
+            } else if (what == "stop" && sounds.count(argument)) {
+                service.simulated()->removeStream(sounds[argument]);
+                sounds.erase(argument);
+            } else if (what == "prompt") {
+                prompt.ask(FocusMode::GainTransientMayDuck, ms);
+            } else if (what == "call") {
+                prompt.ask(FocusMode::GainTransient, ms);
+            } else if (what == "end") {
+                prompt.end();
+            } else if (what == "take") {
+                other.ask(FocusMode::Gain, 0);
+            } else if (what == "volume") {
+                for (const auto& [unit, node] : sounds) {
+                    const auto& sim = *service.simulated();
+                    const bool muted = sim.value(node, Property::StreamMute) > 0.5;
+                    std::printf("volume %s %.4f\n", qPrintable(unit), muted ? 0.0 : sim.value(node, Property::StreamGain));
+                }
+            } else {
+                std::fprintf(stderr, "no such command: %s\n", qPrintable(words.join(' ')));
+                return app.exit(3);
+            }
+            std::puts("done");
+            std::fflush(stdout);
+        }
+    });
+    std::puts("listening");
+    std::fflush(stdout);
+    return app.exec();
+}

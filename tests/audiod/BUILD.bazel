@@ -1,0 +1,48 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+exports_files(["Fixture.h", "ui.cpp"])
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "Fixture.h",
+        "port.cpp",
+        "//audio:headers",
+        "//audio:libaudio",
+        "//audiod:headers",
+        "//audiod:libaudiod.a",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//tests/plugin:Support.h",
+        "@noble_pipewire//:ROOT",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["port_check"],
+    args = " ".join([
+        "-DAUDIO=$$top/$(execpath //audio:libaudio)",
+        "-DAUDIOD=$$top/$(execpath //audiod:libaudiod.a)",
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DPIPEWIRE_ROOT=$$(cut -d' ' -f2 $(execpath @noble_pipewire//:ROOT))",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)
+
+# The port packet by packet, on the fixture, and the product's refusal.
+sh_test(
+    name = "audio_port_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :port_check)", "$(rootpath //audiod:ivx-audiod-fixture)", "$(rootpath //audiod:ivx-audiod)"],
+    data = [":port_check", "//audiod:ivx-audiod", "//audiod:ivx-audiod-fixture", "@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+)
+
+# The System UI as a client of the service.
+sh_test(
+    name = "audio_service_ui_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath //system-ui:audio_service_ui_check)", "$(rootpath //audiod:ivx-audiod-fixture)"],
+    data = ["//audiod:ivx-audiod-fixture", "//system-ui:audio_service_ui_check", "@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+)

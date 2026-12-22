@@ -1,0 +1,72 @@
+// ivx-audiod: the car's audio service. The policy core on the live graph, and the
+// port its clients speak (README.md).
+//
+//   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]
+#include "Port.h"
+#include "Unit.h"
+#include "Wire.h"
+#include <QCommandLineParser>
+#include <QCoreApplication>
+#include <csignal>
+#include <cstdio>
+#include <poll.h>
+#include <sys/signalfd.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#ifndef SO_PEERPIDFD
+#define SO_PEERPIDFD 77  // Linux 6.5
+#endif
+
+namespace {
+
+// The unit of the process that connected, from the kernel. A pid can be given to
+// another process once its own has ended; the pidfd says that it had not.
+QString peerUnit(int fd) {
+    ucred peer{};
+    socklen_t size = sizeof peer;
+    if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0 || peer.pid <= 0) return {};
+    const auto unit = QString::fromStdString(ivx::audio::unitOfProcess(uint64_t(peer.pid)));
+    int process = -1;
+    size = sizeof process;
+    if (::getsockopt(fd, SOL_SOCKET, SO_PEERPIDFD, &process, &size) != 0)
+        return errno == ENOPROTOOPT ? unit : QString();  // an older kernel, or a process already gone
+    pollfd ended{process, POLLIN, 0};
+    const bool alive = ::poll(&ended, 1, 0) == 0;
+    ::close(process);
+    return alive ? unit : QString();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    QCommandLineParser options;
+    options.addOptions({{"socket", "The port.", "path", ivx::audio::wire::Socket},
+                        {"plugins", "Installed plugins.", "dir", "/usr/share/ivx/plugins"},
+                        {"services", "The platform's table.", "dir", "/etc/ivx/services.d"}});
+    options.process(app);
+
+    // Before any thread starts, so that none of them takes the signal.
+    sigset_t stop;
+    sigemptyset(&stop);
+    sigaddset(&stop, SIGTERM);
+    sigaddset(&stop, SIGINT);
+    sigprocmask(SIG_BLOCK, &stop, nullptr);
+
+    const auto installed = ivx::audio::readInstalled(options.value("plugins"), options.value("services"));
+    for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
+    ivx::audio::AudioService service("pipewire", installed.config, 0,
+                                     [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });
+    ivx::audio::Port port(service, [&](int fd) { return ivx::audio::callerOf(peerUnit(fd), installed.plugins); });
+
+    QSocketNotifier stopped(::signalfd(-1, &stop, SFD_CLOEXEC | SFD_NONBLOCK), QSocketNotifier::Read);
+    QObject::connect(&stopped, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
+
+    QString error;
+    if (!port.listen(options.value("socket"), &error)) {
+        std::fprintf(stderr, "%s\n", qPrintable(error));
+        return 1;
+    }
+    return app.exec();
+}

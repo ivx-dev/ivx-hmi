@@ -1,7 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Support.h", "ui.cpp"])
+exports_files(["Support.h", "run.sh", "ui.cpp"])
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 

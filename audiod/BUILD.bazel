@@ -1,0 +1,28 @@
+load("//bazel:qt.bzl", "qt_build")
+
+filegroup(
+    name = "headers",
+    srcs = ["AudioService.h", "Port.h", "Wire.h"],
+    visibility = ["//visibility:public"],
+)
+
+qt_build(
+    name = "audiod",
+    srcs = glob(["*.cpp"]) + [
+        ":headers",
+        "//audio:headers",
+        "//audio:libaudio",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "@noble_pipewire//:ROOT",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["libaudiod.a", "ivx-audiod", "ivx-audiod-fixture"],
+    args = " ".join([
+        "-DAUDIO=$$top/$(execpath //audio:libaudio)",
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DPIPEWIRE_ROOT=$$(cut -d' ' -f2 $(execpath @noble_pipewire//:ROOT))",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+    visibility = ["//visibility:public"],
+)

@@ -39,8 +39,10 @@ int main(int argc, char** argv) {
     for (int i = 0; i < args.size(); i += 3)
         if (!shell.discover(args[i], args[i + 1], args[i + 2]))
             std::fprintf(stderr, "refused feature %s\n", qPrintable(args[i + 2]));
-    // audio-focus/1 joins the facilities when the audio service has its port.
-    const auto platform = [&] { return ivx::readPlatform(services, {"ivx-view/1"}); };
+    // A plugin that plays gets its focus from ivx-audiod; without it there is none to offer.
+    QStringList facilities{"ivx-view/1"};
+    if (qEnvironmentVariable("IVX_AUDIO_BACKEND") == "service") facilities << "audio-focus/1";
+    const auto platform = [&] { return ivx::readPlatform(services, facilities); };
     for (const auto& refused : platform().refused)
         std::fprintf(stderr, "platform table: not used: %s\n", qPrintable(refused));
     for (const auto& found : shell.core.discoverPlugins(plugins, sockets, platform))

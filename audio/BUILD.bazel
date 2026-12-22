@@ -106,6 +106,6 @@ cc_static_library(
 
 filegroup(
     name = "headers",
-    srcs = ["Audio.h", "Backend.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h"],
+    srcs = ["Audio.h", "Backend.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
     visibility = ["//visibility:public"],
 )

@@ -82,11 +82,10 @@ M = [
 # The wiring of AUD into the System UI host (AUD-EXP-P01..P06).
 M_UI = [
  ("no snapshot when L8 connects", "    ++sent_;\n    experience_->audio(o);\n}\n\nvoid AudioHost::observe", "}\n\nvoid AudioHost::observe"),
- ("observations not sent to L8", "    if (!experience_) return;\n    const auto o = observation(false);", "    return;\n    const auto o = observation(false);"),
- ("activity context not forwarded", "    policy_.observeActivity(context_);", ""),
- ("applied binding ignored", "    const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), gain);", "    const Reason r = policy_.setUserVolume(policy_.binding(), policy_.epoch(), gain);"),
- ("volume steps from the confirmed value", "const Reason r = policy_.stepUserVolume(binding_, policy_.epoch(), steps);", "const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), baseGain() + 0.05 * steps);"),
- ("the same service epoch every start", "epoch ? epoch : (entropy_.next() >> 12) | 1", "epoch ? epoch : 1"),
+ ("observations not sent to L8", "    if (!experience_) return;\n    const auto o = observation(full);", "    return;\n    const auto o = observation(full);"),
+ ("activity context not forwarded", "    context();\n}", "}"),
+ ("applied binding ignored", "policy().setUserVolume(binding_, policy().epoch(), gain);", "policy().setUserVolume(policy().binding(), policy().epoch(), gain);"),
+ ("volume steps from the confirmed value", "policy().stepUserVolume(binding_, policy().epoch(), steps);", "policy().setUserVolume(binding_, policy().epoch(), baseGain() + 0.05 * steps);"),
  ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
 ]
 

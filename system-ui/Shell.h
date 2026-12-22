@@ -17,8 +17,7 @@
 namespace ivx::ui {
 
 // The host process: IVI Core, L8 (the deterministic reference, linked in for
-// now), AUD (the policy core on the simulated backend, IVX-AUD §19.3) and the L7
-// System UI (registry model, layout, presentation host, QML).
+// now), the audio service's client, and the L7 System UI (registry model, layout, presentation host, QML).
 struct Shell {
     // SITL scope of the Radio snapshot contract, shared by every radio-provider feature.
     static constexpr radio::Request scope{4, 7, 2, 1};
@@ -38,9 +37,10 @@ struct Shell {
         radios[manifest["id"].toString()] = model.get();
         return model;
     }};
-    // AUD: functional adapters request focus from it directly; L7's master control
+    // AUD, in its own service or (host tests) in this process: L7's master control
     // goes to it directly; L8 observes it and sends it context, both ways observations.
-    AudioHost audio{qEnvironmentVariable("IVX_AUDIO_BACKEND", "simulated")};  // chosen at start
+    AudioHost audio{qEnvironmentVariable("IVX_AUDIO_BACKEND", "simulated"),  // chosen at start
+                    qEnvironmentVariable("IVX_AUDIO_SOCKET")};
     QMetaObject::Connection audioContext = QObject::connect(&host, &PresentationHost::changed, &audio,
         [this] { audio.observe(host.projection()); });
     bool audioLinked = (audio.setExperience(experience.get()), true);

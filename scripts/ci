@@ -22,6 +22,9 @@ case "${1:-host}" in
     for test in manifest plugin plugin_ui; do
         install -m 0644 "bazel-testlogs/tests/plugin/${test}_test/test.log" "reports/$test.log"
     done
+    for test in audio_port audio_service_ui; do
+        install -m 0644 "bazel-testlogs/tests/audiod/${test}_test/test.log" "reports/$test.log"
+    done
     install -m 0644 bazel-testlogs/tests/plugin/plugin_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-bin/features/radio/scaffold/manifest.json reports/radio-manifest.json
     sha256sum bazel-bin/tests/smoke/smoke bazel-bin/tests/feature/feature_host \
@@ -32,6 +35,7 @@ case "${1:-host}" in
         bazel-bin/tests/lifecycle/receiver/receiver-backend \
         bazel-bin/tests/lifecycle/broken/broken-backend \
         bazel-bin/features/radio/libradio-app.so \
+        bazel-bin/audiod/ivx-audiod bazel-bin/audiod/ivx-audiod-fixture \
         bazel-bin/system-ui/ivx-system-ui bazel-bin/system-ui/system_ui_test \
         bazel-bin/system-ui/audio_ui_test > reports/sha256.txt
     find bazel-bin/features/radio/scaffold -type f -print0 | LC_ALL=C sort -z | \
