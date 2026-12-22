@@ -1,11 +1,25 @@
+# IVI Core. Bazel gives CONTRACT and YAML_ROOT; without them this builds with the
+# target's own SDK. CONTRACT is the file whose hash a generated feature's backend
+# must know: without it such a feature is refused, and plugins are not concerned.
 cmake_minimum_required(VERSION 3.25)
 project(ivx_ivi_core LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
-file(SHA256 "${CONTRACT}" contract_hash)
+if(CONTRACT)
+    file(SHA256 "${CONTRACT}" contract_hash)
+else()
+    set(contract_hash "none")
+endif()
 add_library(ivi-core STATIC HostModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h
     Registry.cpp Registry.h SnapshotModel.h Yaml.cpp Yaml.h)
 target_compile_definitions(ivi-core PRIVATE IVX_CONTRACT_HASH="${contract_hash}")
-target_include_directories(ivi-core PRIVATE ../framework "${YAML_ROOT}/usr/include")
+target_include_directories(ivi-core PUBLIC . PRIVATE ../framework)
+if(YAML_ROOT)
+    target_include_directories(ivi-core PRIVATE "${YAML_ROOT}/usr/include")
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(YAML REQUIRED IMPORTED_TARGET GLOBAL yaml-0.1)
+    target_link_libraries(ivi-core PUBLIC PkgConfig::YAML)
+endif()
 target_link_libraries(ivi-core PUBLIC Qt6::Quick Qt6::Network)

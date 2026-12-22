@@ -1,5 +1,7 @@
 # ivx-audiod, its test fixture, and the library both and the System UI use.
-# Built through //audiod:audiod.
+# Built through //audiod:audiod, which gives AUDIO, IVI_CORE, YAML_ROOT and
+# PIPEWIRE_ROOT; without them this builds with the target's own SDK:
+#   cmake -S audiod -B DIR -G Ninja && cmake --build DIR && cmake --install DIR
 cmake_minimum_required(VERSION 3.25)
 project(ivx_audiod LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
@@ -7,10 +9,23 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(audiod STATIC AudioService.cpp AudioService.h Port.cpp Port.h Wire.cpp Wire.h)
 target_include_directories(audiod PUBLIC ../audio ../ivi-core)
-target_link_libraries(audiod PUBLIC "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${AUDIO}"
-    "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0" Qt6::Core)
+if(AUDIO)
+    target_link_libraries(audiod PUBLIC "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${AUDIO}"
+        "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0" Qt6::Core)
+else()
+    if(NOT TARGET ivx-audio)
+        add_subdirectory(../audio audio)
+    endif()
+    if(NOT TARGET ivi-core)
+        add_subdirectory(../ivi-core ivi-core)
+    endif()
+    target_link_libraries(audiod PUBLIC ivi-core ivx-audio Qt6::Core)
+endif()
 
 qt_add_executable(ivx-audiod main.cpp)
 target_link_libraries(ivx-audiod PRIVATE audiod)
 qt_add_executable(ivx-audiod-fixture fixture.cpp)
 target_link_libraries(ivx-audiod-fixture PRIVATE audiod)
+
+include(GNUInstallDirs)
+install(TARGETS ivx-audiod RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")  # never the fixture

@@ -9,3 +9,8 @@ target_include_directories(web-radio-view PRIVATE ../../ivi-core)
 target_link_libraries(web-radio-view PRIVATE Qt6::Core)
 qt_add_resources(web-radio-view "web-radio-view-qml" PREFIX "/qt/qml/WebRadio/View" FILES
     qmldir Card.qml Control.qml Controls.qml Look.qml Panel.qml Radio.qml Status.qml Symbol.qml)
+
+# Beside the plugin.yaml and the module that Nina's package brings.
+include(GNUInstallDirs)
+install(TARGETS web-radio-view LIBRARY
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/ivx/plugins/web-radio/view/${CMAKE_SYSTEM_PROCESSOR}")
