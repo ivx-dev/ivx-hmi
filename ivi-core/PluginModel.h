@@ -17,16 +17,17 @@ namespace ivx {
 // The `model` of a plugin's view (org.ivx.hmi.View/1): the link to its plugin
 // host, HTTP/1.1 on a unix socket. The QML never gets the socket.
 //
-//   state      the module's last /ui/state document or event. Kept while the host
+//   state      the module's last /ui/state document, read or told. Kept while the host
 //              is away, when `available` is false: what is shown may be old.
 //   link       connecting (no state yet), up, or away (the reconnection is running)
 //   get, post  one of the manifest's view.ui routes. False: not sent (no such
 //              route, link not up, body over 64 KiB, 8 calls under way). Otherwise
 //              answer(status, body) is called once, with status 0 if none came.
 //
+// An event is {"kind", "data"}: data is a whole state, or kind is plugin_restarted.
 // Every state carries {start, revision}. Order: open GET /ui/events, read
-// GET /ui/state, then apply each event one above. A gap, another start or a
-// reconnection reads the state again. A call is never repeated, and its answer
+// GET /ui/state, then apply each event one above. A gap, another start, a restart
+// or a reconnection reads the state again. A call is never repeated, and its answer
 // does not set `state`: the event of the change does.
 class PluginModel final : public HostModel {
     Q_OBJECT

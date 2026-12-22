@@ -77,10 +77,11 @@ int main(int argc, char** argv) {
     };
     CHECK(shows("away|-|-") && !core.available("test-radio") && core.state("test-radio") == State::Active);
     Host host(argv[1], run + "/test-radio/ui.sock");
+    QTest::qWait(8500);  // six tries: as many connections as Qt keeps
     CHECK(host.start(state("a", 3, "playing")));
     CHECK(shows("up|playing|3", 6000) && core.available("test-radio"));
     CHECK(host.seen.indexOf("GET /ui/events") < host.seen.indexOf("GET /ui/state"));
-    std::puts("PASS PL-03 a host that comes later is found; events are opened before the state is read");
+    std::puts("PASS PL-03 a host that comes much later is found; events are opened before the state is read");
 
     // PL-04: the revision rule.
     const auto reads = [&] { return host.count("GET /ui/state"); };
@@ -111,7 +112,22 @@ int main(int argc, char** argv) {
     host.tell("state " + state("b", 8, "after"));
     host.tell("event " + state("b", 10, "gap"));
     CHECK(shows("up|after|8"));
-    std::puts("PASS PL-04 next applied, old ignored; a gap, another start and a race read the state again");
+    // A restarted module tells nothing of itself; its host does, also while the state is read.
+    const auto so = reads();
+    host.tell("state " + state("c", 0, "fresh"));
+    host.tell("raw data: {\"kind\":\"plugin_restarted\",\"data\":{\"count\":1,\"why\":\"x\"}}\\n\\n");
+    CHECK(shows("up|fresh|0") && reads() == so + 1);
+    host.tell("hold");
+    host.tell("event " + state("c", 5, "gap"));
+    CHECK(wait([&] { return reads() == so + 2; }));
+    host.tell("raw data: {\"kind\":\"plugin_restarted\",\"data\":{\"count\":2,\"why\":\"x\"}}\\n\\n");
+    QTest::qWait(100);
+    host.tell("release");
+    CHECK(wait([&] { return reads() == so + 3; }));
+    host.tell("state " + state("b", 8, "after"));
+    host.tell("event " + state("b", 8, "another start"));
+    CHECK(shows("up|after|8"));
+    std::puts("PASS PL-04 next applied, old ignored; a gap, another start, a restart and a race read the state again");
 
     // PL-05: calls.
     auto sent = [&](const char* method, const char* route, const QVariantMap& body = {}) {

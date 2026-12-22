@@ -70,8 +70,17 @@ in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its o
 native code in the System UI's process: the interface is compatibility, not isolation.
 
 What Core expects of the plugin host: the headers of `GET /ui/events` sent at once
-(Core reads the state only after them, and gives up after 3 s), each event a whole
-state document with `start` and `revision`, and `/ui/state` the same document.
+(Core reads the state only after them, and gives up after 3 s), and each event one
+`data:` line, as `nina-plugin-host` sends it:
+
+```
+data: {"kind":"radio_state","data":{"start":"mxz6elf4","revision":1,"state":"stopped"}}
+data: {"kind":"plugin_restarted","data":{"count":1,"why":"..."}}
+```
+
+`data` is the whole `/ui/state` document, with `start` and `revision`; its `kind` is
+the module's own word. After `plugin_restarted` Core reads the state again. Any other
+event is ignored.
 
 ## Tests
 

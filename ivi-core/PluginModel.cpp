@@ -92,12 +92,18 @@ void PluginModel::readEvents() {
         const auto line = std::exchange(line_, {}).trimmed();
         if (line.startsWith("data:")) data_ += line.mid(5).trimmed() + '\n';
         else if (line.isEmpty() && !data_.isEmpty()) event(std::exchange(data_, {}));
-        // event: and id: repeat what the document says; a comment keeps the line alive.
+        // Other fields say nothing Core needs; a comment keeps the line alive.
     }
 }
 
 void PluginModel::event(const QByteArray& data) {
-    const auto next = QJsonDocument::fromJson(data).object();
+    const auto told = QJsonDocument::fromJson(data).object();
+    const auto next = told["data"].toObject();
+    if (told["kind"] == "plugin_restarted") {  // another start, which tells nothing until it changes
+        if (!reading_) return snapshot();
+        passed_.emplace();
+        return;
+    }
     if (!numbered(next)) return;  // not a state
     if (reading_) {
         passed_ = next;
@@ -115,6 +121,9 @@ void PluginModel::lost() {
     handshake_.stop();
     drop(events_);
     drop(reading_);
+    // Qt keeps six connections for a host, and one that failed is not used again:
+    // the next try starts with none. Not while a call waits for its answer on one.
+    if (!calls_) network_.clearConnectionCache();
     if (link_ == "up" && up_.hasExpired(Settled)) backoff_ = FirstRetry;
     retry_.start(backoff_);
     backoff_ = std::min(backoff_ * 2, LastRetry);

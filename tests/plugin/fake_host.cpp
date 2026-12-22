@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
             input.remove(0, end + 1);
             const auto word = line.split(' ').first(), rest = line.mid(word.size() + 1);
             if (word == "state") state = rest;
-            else if (word == "event") tell("event: radio_state\nid: x\ndata: " + rest + "\n\n");
+            else if (word == "event") tell("data: {\"kind\":\"radio_state\",\"data\":" + rest + "}\n\n");
             else if (word == "raw") tell(QByteArray(rest).replace("\\n", "\n"));
             else if (word == "answer") code = rest.left(3).toInt(), answer = rest.mid(4);
             else if (word == "on") {

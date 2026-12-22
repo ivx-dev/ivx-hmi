@@ -32,6 +32,9 @@ M = [
  (L, "a gap applied", "if (revision(next) > revision(state_) + 1) return snapshot();", ""),
  (L, "an old event applied", "if (revision(next) <= revision(state_)) return;", ""),
  (L, "another start not noticed", "if (start(next) != start(state_)) return snapshot();", ""),
+ (L, "a bare state taken for an event", 'told["data"].toObject()', "told"),
+ (L, "a restart not noticed", "        if (!reading_) return snapshot();\n", ""),
+ (L, "a restart during the reading lost", "        passed_.emplace();\n", ""),
  (L, "an event during the reading lost", "        passed_ = next;\n", ""),
  (L, "undeclared routes sent", "&& routes_.contains(route)", ""),
  (L, "no bound on calls under way", "calls_ < 8", "true"),
@@ -39,6 +42,7 @@ M = [
  (L, "no bound on an answer's size", "if (reply->bytesAvailable() > MaxBody) reply->abort();", ""),
  (L, "no bound on an event's size", "if (line_.size() + data_.size() > MaxBody) return lost();", ""),
  (L, "a silent host not noticed", "    handshake_.start(Handshake);\n    connect(events_", "    connect(events_"),
+ (L, "failed connections kept", "    if (!calls_) network_.clearConnectionCache();\n", ""),
  (L, "no reconnection", "    retry_.start(backoff_);\n", ""),
  (L, "the state dropped with the host", '    link_ = "away";\n', '    link_ = "away";\n    state_ = {};\n'),
 ]

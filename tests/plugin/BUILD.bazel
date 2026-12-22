@@ -42,7 +42,7 @@ sh_test(
 # Discovery, the view's library, and the link against a fake host.
 sh_test(
     name = "plugin_test",
-    size = "small",
+    size = "medium",  # it waits for a host long away
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in [":plugin_check", ":fake_host"] + VIEWS],
     data = [":plugin_check", ":fake_host"] + VIEWS,
