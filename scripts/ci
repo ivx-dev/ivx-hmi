@@ -11,6 +11,7 @@ case "${1:-host}" in
     install -m 0644 bazel-testlogs/tests/lifecycle/lifecycle_test/test.log reports/lifecycle.log
     install -m 0644 bazel-testlogs/tools/feature/generator_test/test.log reports/generator.log
     install -m 0644 bazel-testlogs/experience/reference_test/test.log reports/experience.log
+    install -m 0644 bazel-testlogs/audio/policy_test/test.log reports/audio.log
     install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.log reports/system-ui.log
     mkdir -p reports/system-ui
     install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.outputs/*.png reports/system-ui/

@@ -1,0 +1,26 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# IVX Audio Manager (AUD), logical component ivx-audio: the playback-focus
+# policy core and its backend adapter interface. Plain C++, no Qt, no PipeWire.
+cc_library(
+    name = "audio",
+    srcs = ["Policy.cpp"],
+    hdrs = ["Audio.h", "Backend.h", "Policy.h"],
+    visibility = ["//visibility:public"],
+)
+
+# The simulated backend: the graph AUD drives in tests and in host runs.
+cc_library(
+    name = "simulated",
+    srcs = ["Simulated.cpp"],
+    hdrs = ["Simulated.h"],
+    visibility = ["//visibility:public"],
+    deps = [":audio"],
+)
+
+cc_test(
+    name = "policy_test",
+    size = "small",
+    srcs = ["policy_test.cpp"],
+    deps = [":audio", ":simulated"],
+)

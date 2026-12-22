@@ -1,0 +1,681 @@
+// IVX-AUD step 2: the playback-focus policy core against the simulated backend,
+// with a fake clock. Acceptance scenarios AUD-T01/T02/T04/T05/T07/T12/T13/T15/T33
+// (IVX-AUD §16), the §7 example, and the enforcement rules of §5/§8 and the
+// step-1 review (bounds, second writer, backend restart, binding, unbound streams).
+#include "Policy.h"
+#include "Simulated.h"
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); return 1; } } while (0)
+
+using namespace ivx::audio;
+
+namespace {
+
+struct FakeClock : Clock {
+    Millis t = 1000;
+    Millis now() const override { return t; }
+};
+
+struct App {
+    ClientId id;
+    Registered reg;
+    uint64_t node = 0;
+};
+
+bool near(double a, double b) { return std::fabs(a - b) < 5e-5; }  // four decimals
+
+Config mixing() {  // §7's example has Nina and navigation sounding together
+    Config c = Config::reference();
+    for (auto& r : c.rules)
+        if ((r.incoming == "navigation" && r.existing == "nina_tts") ||
+            (r.incoming == "nina_tts" && r.existing == "navigation"))
+            r.action = Action::Mix;
+    return c;
+}
+
+struct Rig {
+    FakeClock clock;
+    SimulatedBackend sim;
+    Policy aud;
+    std::vector<FocusEvent> events;
+    Snapshot snap;
+
+    explicit Rig(Config c = Config::reference(), double master = 0.65, uint64_t epoch = 7)
+        : aud(std::move(c), sim, clock, epoch) {
+        sim.preset(MasterNode, Property::MasterGain, master);
+        sim.attach(aud);
+        aud.connect([this](const FocusEvent& e) { events.push_back(e); }, [this](const Snapshot& s) { snap = s; });
+        sim.start();
+        settle();
+    }
+    void settle() {
+        while (sim.pump()) {}
+        aud.tick();
+    }
+    void advance(Millis ms) {
+        clock.t += ms;
+        aud.tick();
+    }
+    App app(uint64_t pid, const std::string& name, bool node = true, std::string token = "-") {
+        App a;
+        a.id = {pid, name};
+        a.reg = aud.registerStream(a.id, name);
+        if (node)
+            a.node = sim.addStream({0, pid, name, "Music", token == "-" ? a.reg.token : token, true, 1.0, false});
+        settle();
+        return a;
+    }
+    Response ask(const App& a, FocusMode m, Millis d = 0) {
+        return aud.request(a.id, a.reg.stream, a.reg.token, aud.epoch(), m, d);
+    }
+    Reason drop(const App& a, const Response& r) { return aud.release(a.id, r.lease, r.token, aud.epoch()); }
+    const StreamView* view(const App& a) const {
+        for (const auto& s : snap.streams)
+            if (s.stream == a.reg.stream) return &s;
+        return nullptr;
+    }
+    double eff(const App& a) const { return view(a) ? view(a)->effectiveGain : -1; }
+    size_t count(LeaseId l, Notice n) const {
+        size_t k = 0;
+        for (const auto& e : events) k += e.lease == l && e.notice == n;
+        return k;
+    }
+    const FocusEvent* last(LeaseId l) const {
+        for (auto it = events.rbegin(); it != events.rend(); ++it)
+            if (it->lease == l) return &*it;
+        return nullptr;
+    }
+    LeaseState state(LeaseId l) const { return aud.state(l); }
+    size_t live(LeaseState s) const {
+        size_t k = 0;
+        for (const auto& l : snap.leases) k += l.state == s;
+        return k;
+    }
+    bool muted(const App& a) const { return sim.value(a.node, Property::StreamMute) > 0.5; }
+};
+
+// ---------------------------------------------------------------------------
+
+int configuration() {
+    CHECK(Config::reference().validate().empty());
+    Config missing = Config::reference();
+    missing.rules.pop_back();
+    CHECK(missing.validate() == "missing role pair");
+    Config twice = Config::reference();
+    twice.rules.push_back({"media", "media", Action::Mix, 1.0});
+    CHECK(twice.validate().rfind("conflicting rules", 0) == 0);
+    Config gain = Config::reference();
+    gain.rules[3].gain = 0;  // navigation over media: a duck to silence is a pause
+    CHECK(gain.validate().rfind("duck gain out of range", 0) == 0);
+    Config queue = Config::reference();
+    queue.queueLimit = 0;
+    CHECK(queue.validate() == "queue limit is zero");
+    Config role = Config::reference();
+    role.registrations["browser"] = "web";
+    CHECK(role.validate().find("unknown role") != std::string::npos);
+    std::puts("PASS configuration: every role pair once, bounded queue, valid gains");
+    return 0;
+}
+
+int t01MediaStarts() {
+    Rig r;
+    App radio = r.app(100, "radio");
+    CHECK(radio.reg.reason == Reason::None && radio.reg.role == "media" && radio.reg.epoch == 7);
+    CHECK(r.view(radio)->node == radio.node && r.muted(radio) && r.eff(radio) == 0);  // no lease: silent
+    const Response g = r.ask(radio, FocusMode::Gain);
+    CHECK(g.state == LeaseState::Pending && g.reason == Reason::None && g.epoch == 7 && !g.token.empty());
+    CHECK(r.state(g.lease) == LeaseState::Pending && r.count(g.lease, Notice::Granted) == 0);
+    r.settle();
+    CHECK(r.state(g.lease) == LeaseState::Active && r.count(g.lease, Notice::Granted) == 1);
+    CHECK(!r.muted(radio) && near(r.eff(radio), 0.65) && near(r.snap.baseGain, 0.65));
+    std::puts("PASS AUD-T01 media starts: granted after the unmute is confirmed, effective 0.6500");
+    return 0;
+}
+
+int grantAfterConfirmation() {
+    Rig r;
+    App radio = r.app(100, "radio");
+    r.sim.hold(true);
+    const Response g = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    r.advance(400);
+    CHECK(r.state(g.lease) == LeaseState::Pending && r.count(g.lease, Notice::Granted) == 0 && r.sim.queued() == 1);
+    r.sim.hold(false);
+    r.settle();
+    CHECK(r.state(g.lease) == LeaseState::Active && r.count(g.lease, Notice::Granted) == 1);
+
+    // Nina's grant waits for the duck on the radio, not only for her own unmute.
+    App nina = r.app(200, "nina");
+    r.sim.hold(true);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck, 5000);
+    r.sim.hold(false);
+    r.sim.pump();  // confirms only what was queued: her unmute and the duck, in order
+    CHECK(r.state(t.lease) == LeaseState::Active && near(r.sim.value(radio.node, Property::StreamGain), 0.15));
+    std::puts("PASS grant only after the backend confirms the enforcement it needs");
+    return 0;
+}
+
+int t02NinaTts() {
+    Rig r;
+    App radio = r.app(100, "radio");
+    const Response m = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    App nina = r.app(200, "nina");
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck, 5000);
+    CHECK(t.state == LeaseState::Pending);
+    r.settle();
+    CHECK(r.state(t.lease) == LeaseState::Active && near(r.eff(radio), 0.0975) && near(r.eff(nina), 0.65));
+    CHECK(r.count(m.lease, Notice::LossTransientCanDuck) == 1 && r.state(m.lease) == LeaseState::Active);
+    CHECK(r.drop(nina, t) == Reason::None);
+    r.settle();
+    CHECK(near(r.eff(radio), 0.65) && r.count(m.lease, Notice::Restored) == 1 && r.muted(nina));
+    std::puts("PASS AUD-T02 Nina TTS: media ducked to 0.0975 and restored to the current base 0.6500");
+    return 0;
+}
+
+int section7Example() {
+    Rig r(mixing(), 0.5);
+    CHECK(mixing().validate().empty());
+    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.65) == Reason::None);
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina"), nav = r.app(300, "navigation");
+    r.ask(radio, FocusMode::Gain);
+    r.settle();
+    const double base = r.eff(radio);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+    r.settle();
+    const double withNina = r.eff(radio);
+    const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
+    r.settle();
+    const double withBoth = r.eff(radio);
+    r.drop(nina, t);
+    r.settle();
+    const double navOnly = r.eff(radio);
+    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.40) == Reason::None);
+    r.settle();
+    const double newBase = r.eff(radio);
+    r.drop(nav, n);
+    r.settle();
+    const double after = r.eff(radio);
+    std::printf("  section 7: %.4f -> %.4f -> %.4f -> %.4f -> %.4f -> %.4f\n", base, withNina, withBoth, navOnly,
+                newBase, after);
+    CHECK(near(base, 0.65) && near(withNina, 0.0975) && near(withBoth, 0.0975) && near(navOnly, 0.1625));
+    CHECK(near(newBase, 0.10) && near(after, 0.40) && near(r.snap.baseGain, 0.40));
+    std::puts("PASS section 7 example: 0.6500 0.0975 0.0975 0.1625 0.1000 0.4000 (strongest duck wins)");
+    return 0;
+}
+
+int t04TwoDucks() {
+    for (int order = 0; order < 2; ++order) {
+        Rig r(mixing());
+        App radio = r.app(100, "radio"), nina = r.app(200, "nina"), nav = r.app(300, "navigation");
+        r.ask(radio, FocusMode::Gain);
+        const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+        const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
+        r.settle();
+        CHECK(near(r.eff(radio), 0.0975));
+        if (order == 0) {
+            r.drop(nina, t);
+            r.settle();
+            CHECK(near(r.eff(radio), 0.1625));  // navigation's 0.25 remains
+            r.drop(nav, n);
+        } else {
+            r.drop(nav, n);
+            r.settle();
+            CHECK(near(r.eff(radio), 0.0975));  // Nina's 0.15 remains
+            r.drop(nina, t);
+        }
+        r.settle();
+        CHECK(near(r.eff(radio), 0.65));
+    }
+    std::puts("PASS AUD-T04 two duck leases end in either order: the remaining attenuation stays");
+    return 0;
+}
+
+int t05VolumeWhileDucked() {
+    Rig r;
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+    r.ask(radio, FocusMode::Gain);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+    r.settle();
+    CHECK(near(r.eff(radio), 0.0975));
+    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.40) == Reason::None);
+    r.settle();
+    CHECK(near(r.eff(radio), 0.06) && near(r.snap.baseGain, 0.40));  // the dial shows the base, not the duck
+    r.drop(nina, t);
+    r.settle();
+    CHECK(near(r.eff(radio), 0.40));
+    std::puts("PASS AUD-T05 volume changed while ducked: the new base 0.4000 is restored");
+    return 0;
+}
+
+int t07SourceChange() {
+    {   // Another source selected while the radio is suspended: the radio is not resumed.
+        Rig r;
+        App radio = r.app(100, "radio"), player = r.app(101, "mediaplayer"), nav = r.app(300, "navigation");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Response n = r.ask(nav, FocusMode::GainTransient);  // no ducking permitted: a pause
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Suspended && r.count(m.lease, Notice::LossTransient) == 1);
+        r.sim.setRunning(radio.node, false);  // the radio pauses
+        CHECK(r.state(n.lease) == LeaseState::Active);
+        const Response p = r.ask(player, FocusMode::Gain);
+        CHECK(p.state == LeaseState::Delayed);  // it waits for the prompt, not plays under it
+        r.drop(nav, n);
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Revoked && r.last(m.lease)->reason == Reason::Preempted);
+        CHECK(r.count(m.lease, Notice::Restored) == 0 && r.muted(radio));
+        CHECK(r.state(p.lease) == LeaseState::Active && near(r.eff(player), 0.65));
+    }
+    {   // The user changes the radio's own source while suspended.
+        Rig r;
+        App radio = r.app(100, "radio"), nav = r.app(300, "navigation");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Response n = r.ask(nav, FocusMode::GainTransient);
+        r.sim.setRunning(radio.node, false);
+        r.settle();
+        CHECK(r.aud.reportIntent(radio.id, radio.reg.stream, Intent::SourceChanged) == Reason::None);
+        CHECK(r.state(m.lease) == LeaseState::Revoked && r.last(m.lease)->reason == Reason::UserIntent);
+        r.drop(nav, n);
+        r.settle();
+        CHECK(r.count(m.lease, Notice::Restored) == 0 && r.muted(radio));
+    }
+    {   // A manual pause during the interruption is not undone by the release.
+        Rig r;
+        App radio = r.app(100, "radio"), nav = r.app(300, "navigation");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Response n = r.ask(nav, FocusMode::GainTransient);
+        r.sim.setRunning(radio.node, false);
+        r.settle();
+        r.aud.reportIntent(radio.id, radio.reg.stream, Intent::Paused);
+        r.drop(nav, n);
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Active && r.count(m.lease, Notice::Restored) == 1);
+        CHECK(!r.last(m.lease)->resume);
+    }
+    std::puts("PASS AUD-T07 source changed during an interruption: the old source is not resumed");
+    return 0;
+}
+
+int t12OwnerDies() {
+    Rig r;
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+    r.ask(radio, FocusMode::Gain);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+    r.settle();
+    CHECK(near(r.eff(radio), 0.0975));
+    r.aud.clientGone(200);
+    r.settle();
+    CHECK(r.state(t.lease) == LeaseState::Revoked && r.last(t.lease)->reason == Reason::OwnerGone);
+    CHECK(near(r.eff(radio), 0.65) && r.snap.leases.size() == 1);
+    // Her node, if it lingers, is unbound now: shown, and muted by default.
+    CHECK(r.snap.unbound.size() == 1 && r.snap.unbound[0].node == nina.node && r.snap.unbound[0].muted);
+    CHECK(r.aud.release(nina.id, t.lease, t.token, 7) == Reason::None);  // late release: idempotent
+    std::puts("PASS AUD-T12 TTS process dies: lease revoked, duck removed, stray node muted");
+    return 0;
+}
+
+int t13ExpiryAndRelease() {
+    Rig r;
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+    const Response m = r.ask(radio, FocusMode::Gain);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck, 3000);
+    r.settle();
+    r.advance(2999);
+    CHECK(r.state(t.lease) == LeaseState::Active);
+    r.advance(1);
+    r.settle();
+    CHECK(r.state(t.lease) == LeaseState::Revoked && r.last(t.lease)->reason == Reason::Expired);
+    CHECK(near(r.eff(radio), 0.65));
+    size_t before = r.events.size();
+    CHECK(r.drop(nina, t) == Reason::None && r.events.size() == before);  // after expiry: nothing
+
+    // Cross-client release is refused; duplicate release changes nothing.
+    CHECK(r.aud.release(nina.id, m.lease, m.token, 7) == Reason::NotOwner && r.state(m.lease) == LeaseState::Active);
+    CHECK(r.drop(radio, m) == Reason::None && r.state(m.lease) == LeaseState::Released);
+    before = r.events.size();
+    CHECK(r.drop(radio, m) == Reason::None && r.events.size() == before);
+    r.settle();
+    CHECK(r.muted(radio) && r.snap.leases.empty());
+
+    // A long-lived lease lives by renewal; a transient one cannot be renewed.
+    const Response g = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    r.advance(20000);
+    CHECK(r.aud.renew(radio.id, g.lease, g.token, 7) == Reason::None);
+    r.advance(20000);
+    CHECK(r.state(g.lease) == LeaseState::Active);
+    r.advance(10000);
+    CHECK(r.state(g.lease) == LeaseState::Revoked && r.last(g.lease)->reason == Reason::Expired);
+    const Response u = r.ask(nina, FocusMode::GainTransientMayDuck, 1000);
+    CHECK(r.aud.renew(nina.id, u.lease, u.token, 7) == Reason::Denied);
+    std::puts("PASS AUD-T13 expiry and duplicate release: idempotent, cross-client refused, renewal bounded");
+    return 0;
+}
+
+int t15StaleAfterRestart() {
+    Rig r;
+    App radio = r.app(100, "radio");
+    const Response m = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    // Within this epoch: a wrong token is stale, for streams and for leases.
+    CHECK(r.aud.request(radio.id, radio.reg.stream, "forged", 7, FocusMode::Gain).reason == Reason::StaleToken);
+    CHECK(r.aud.release(radio.id, m.lease, "forged", 7) == Reason::StaleToken);
+    CHECK(r.aud.request(radio.id, radio.reg.stream, radio.reg.token, 6, FocusMode::Gain).reason == Reason::StaleEpoch);
+    CHECK(r.state(m.lease) == LeaseState::Active);
+
+    // AUD restarts (epoch 8): nothing of epoch 7 is accepted, no grant survives.
+    Policy aud(Config::reference(), r.sim, r.clock, 8);
+    Snapshot snap;
+    aud.connect(nullptr, [&](const Snapshot& s) { snap = s; });
+    r.sim.attach(aud);
+    r.sim.start();
+    while (r.sim.pump()) {}
+    aud.tick();
+    CHECK(aud.request(radio.id, radio.reg.stream, radio.reg.token, 7, FocusMode::Gain).reason == Reason::StaleEpoch);
+    CHECK(aud.release(radio.id, m.lease, m.token, 7) == Reason::StaleEpoch);
+    CHECK(aud.request(radio.id, radio.reg.stream, radio.reg.token, 8, FocusMode::Gain).reason == Reason::UnknownStream);
+    CHECK(aud.release(radio.id, m.lease, m.token, 8) == Reason::UnknownLease);
+    CHECK(snap.leases.empty() && snap.unbound.size() == 1 && r.sim.value(radio.node, Property::StreamMute) > 0.5);
+    const Registered again = aud.registerStream(radio.id, "radio");
+    CHECK(again.epoch == 8 && again.token != radio.reg.token);
+    std::puts("PASS AUD-T15 stale token after restart: rejected; no live grant persists");
+    return 0;
+}
+
+int t33RapidRequests() {
+    auto run = [](std::vector<std::string>& trace) -> int {
+        Config c = Config::reference();
+        c.queueLimit = 2;
+        Rig r(c);
+        App nav = r.app(300, "navigation");
+        std::vector<App> ninas;
+        for (uint64_t pid = 200; pid < 205; ++pid) ninas.push_back(r.app(pid, "nina"));
+        const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
+        r.settle();
+        std::vector<Response> asked;
+        for (const App& a : ninas) asked.push_back(r.ask(a, FocusMode::GainTransientMayDuck, 4000));
+        CHECK(asked[0].state == LeaseState::Delayed && asked[1].state == LeaseState::Delayed);
+        for (size_t i = 2; i < asked.size(); ++i)
+            CHECK(asked[i].state == LeaseState::Denied && asked[i].reason == Reason::QueueFull);
+        CHECK(r.live(LeaseState::Delayed) == 2);
+        r.drop(nav, n);
+        r.settle();
+        // Admitted first in first out; Nina replaces Nina: the newest one speaks.
+        CHECK(r.state(asked[0].lease) == LeaseState::Revoked && r.last(asked[0].lease)->reason == Reason::Preempted);
+        CHECK(r.state(asked[1].lease) == LeaseState::Active);
+        // The same stream asking again and again holds one lease.
+        App radio = r.app(100, "radio");
+        std::vector<Response> burst;
+        for (int i = 0; i < 10; ++i) burst.push_back(r.ask(radio, FocusMode::Gain));
+        r.settle();
+        size_t radioLeases = 0;
+        for (const auto& l : r.snap.leases) radioLeases += l.stream == radio.reg.stream;
+        CHECK(radioLeases == 1 && r.state(burst.back().lease) == LeaseState::Active);
+        CHECK(r.last(burst[0].lease)->reason == Reason::Superseded);
+        // A delayed request is not kept forever (validity 5000 ms).
+        r.sim.setRunning(ninas[1].node, false);  // the suspended Nina pauses for the prompt
+        const Response nav2 = r.ask(nav, FocusMode::GainTransientMayDuck);
+        r.settle();
+        CHECK(r.state(nav2.lease) == LeaseState::Active);
+        const Response late = r.ask(ninas[0], FocusMode::GainTransientMayDuck);
+        CHECK(late.state == LeaseState::Delayed);
+        r.advance(4999);
+        CHECK(r.state(late.lease) == LeaseState::Delayed);
+        r.advance(1);
+        CHECK(r.state(late.lease) == LeaseState::Revoked && r.last(late.lease)->reason == Reason::Expired);
+        for (const auto& e : r.events)
+            trace.push_back(std::to_string(e.lease) + name(e.state) + name(e.notice) + name(e.reason));
+        return 0;
+    };
+    std::vector<std::string> a, b;
+    CHECK(run(a) == 0 && run(b) == 0);
+    CHECK(!a.empty() && a == b);
+    std::puts("PASS AUD-T33 rapid focus requests: deterministic, queue bounded at 2, one lease per stream");
+    return 0;
+}
+
+int failureAndTimeout() {
+    {   // The backend cannot duck the radio: Nina's pending lease is revoked.
+        Rig r;
+        App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        r.sim.failNext(radio.node, Property::StreamGain);
+        const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        CHECK(r.state(t.lease) == LeaseState::Revoked && r.last(t.lease)->reason == Reason::BackendFailed);
+        CHECK(r.count(t.lease, Notice::Loss) == 1 && r.count(t.lease, Notice::Granted) == 0);
+        CHECK(near(r.eff(radio), 0.65) && r.muted(nina));
+    }
+    {   // The backend never answers: revoked at the bound, not before, not later.
+        Rig r;
+        App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        r.sim.dropNext(radio.node, Property::StreamGain);
+        const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        r.advance(500);
+        CHECK(r.state(t.lease) == LeaseState::Pending);
+        r.advance(1);
+        CHECK(r.state(t.lease) == LeaseState::Revoked && r.last(t.lease)->reason == Reason::BackendTimeout);
+        CHECK(r.count(t.lease, Notice::Granted) == 0);
+    }
+    {   // Nothing in flight, yet the grant is impossible: a lease-less stream that keeps
+        // playing (mute without lease configured off). The lease's own bound revokes it.
+        Config c = Config::reference();
+        c.muteWithoutLease = false;
+        Rig r(c);
+        App radio = r.app(100, "radio"), nav = r.app(300, "navigation");
+        const Response n = r.ask(nav, FocusMode::GainTransient);
+        r.settle();
+        CHECK(r.sim.queued() == 0 && !r.muted(radio));
+        r.advance(500);
+        CHECK(r.state(n.lease) == LeaseState::Pending);
+        r.advance(1);
+        CHECK(r.state(n.lease) == LeaseState::Revoked && r.last(n.lease)->reason == Reason::BackendTimeout);
+    }
+    {   // A command lost during reconciliation after a backend restart: at its bound it
+        // counts as failed, reconciliation ends and the leases come back.
+        Rig r;
+        App radio = r.app(100, "radio");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        r.aud.setUserVolume("systemui.master", 7, 0.5);
+        r.sim.hold(true);
+        r.sim.start();  // the master command was queued in the old epoch: lost with it
+        r.sim.dropNext(MasterNode, Property::MasterGain);
+        r.sim.hold(false);
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Suspended);
+        r.advance(501);
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Active && r.count(m.lease, Notice::Restored) == 1);
+    }
+    std::puts("PASS backend failure and timeout revoke a pending lease (confirm bound 500 ms)");
+    return 0;
+}
+
+int pauseBound() {
+    {   // The radio never pauses: muted at the bound, then the prompt is granted.
+        Rig r;
+        App radio = r.app(100, "radio"), nav = r.app(300, "navigation");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Millis t0 = r.clock.t;
+        const Response n = r.ask(nav, FocusMode::GainTransient);
+        r.settle();
+        r.advance(999);
+        r.settle();
+        CHECK(r.state(n.lease) == LeaseState::Pending && !r.muted(radio));
+        r.advance(1);
+        r.settle();
+        CHECK(r.muted(radio) && r.state(n.lease) == LeaseState::Active);
+        CHECK(r.clock.t - t0 <= 1000 + 500);
+    }
+    {   // The radio pauses in time: granted at once, no graph mute.
+        Rig r;
+        App radio = r.app(100, "radio"), nav = r.app(300, "navigation");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Response n = r.ask(nav, FocusMode::GainTransient);
+        r.settle();
+        r.advance(100);
+        const size_t sent = r.sim.log.size();
+        r.sim.setRunning(radio.node, false);
+        r.settle();
+        CHECK(r.state(n.lease) == LeaseState::Active && !r.muted(radio));
+        for (size_t i = sent; i < r.sim.log.size(); ++i)
+            CHECK(!(r.sim.log[i].node == radio.node && r.sim.log[i].property == Property::StreamMute));
+    }
+    std::puts("PASS client-did-not-pause bound 1000 ms: the winner never waits longer, then graph mute");
+    return 0;
+}
+
+int secondWriter() {
+    Rig r;
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+    r.ask(radio, FocusMode::Gain);
+    r.ask(nina, FocusMode::GainTransientMayDuck);
+    r.settle();
+    r.sim.write(radio.node, Property::StreamGain, 0.9);  // someone else moves the duck
+    CHECK(near(r.eff(radio), 0.585) && !r.snap.degraded);  // the actual state is published
+    r.settle();
+    CHECK(near(r.sim.value(radio.node, Property::StreamGain), 0.15) && near(r.eff(radio), 0.0975));  // re-applied
+    const size_t sent = r.sim.log.size();
+    r.sim.write(radio.node, Property::StreamGain, 0.8);
+    r.settle();
+    CHECK(r.snap.degraded && r.sim.log.size() == sent && near(r.eff(radio), 0.52));  // no write loop
+    App nav = r.app(300, "navigation");
+    CHECK(r.ask(nav, FocusMode::GainTransientMayDuck).reason == Reason::BackendDegraded);
+    r.sim.start();  // a backend restart clears it
+    r.settle();
+    CHECK(!r.snap.degraded && near(r.eff(radio), 0.0975));
+    std::puts("PASS second writer: published, re-applied once, then degraded with no write loop");
+    return 0;
+}
+
+int backendRestart() {
+    Rig r;
+    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+    const Response m = r.ask(radio, FocusMode::Gain);
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck, 10000);
+    r.settle();
+    const uint64_t old = r.sim.epoch();
+    r.sim.hold(true);
+    r.aud.setUserVolume("systemui.master", 7, 0.5);  // a command in flight in the old epoch
+    const uint64_t inflight = r.sim.log.back().request;
+    r.sim.start();
+    r.sim.hold(false);
+    CHECK(r.state(m.lease) == LeaseState::Suspended && r.state(t.lease) == LeaseState::Suspended);
+    CHECK(r.last(t.lease)->reason == Reason::BackendRestarted && r.count(t.lease, Notice::LossTransient) == 1);
+    const size_t ignored = r.snap.ignored;
+    r.aud.applied(old, inflight, 0.5);           // a confirmation from the old epoch: dropped
+    r.aud.observed(old, {radio.node, Property::StreamGain, 1.0});
+    CHECK(r.snap.ignored == ignored + 2 && r.state(t.lease) == LeaseState::Suspended);
+    r.settle();
+    for (const auto& c : r.sim.log)  // the duck held through reconciliation: never raised
+        CHECK(!(c.epoch == r.sim.epoch() && c.node == radio.node && c.property == Property::StreamGain));
+    CHECK(r.state(m.lease) == LeaseState::Active && r.state(t.lease) == LeaseState::Active);
+    CHECK(r.count(t.lease, Notice::Restored) == 1 && near(r.eff(radio), 0.5 * 0.15));
+    {   // A new source selected while every lease is suspended for a restart replaces
+        // the suspended one: the old source is not restored after reconciliation.
+        Rig q;
+        App a = q.app(100, "radio"), b = q.app(101, "mediaplayer");
+        const Response first = q.ask(a, FocusMode::Gain);
+        q.settle();
+        q.sim.hold(true);
+        q.aud.setUserVolume("systemui.master", 7, 0.5);  // lost with the old epoch:
+        q.sim.start();                                    // reconciliation has work to do
+        const Response second = q.ask(b, FocusMode::Gain);
+        CHECK(second.state == LeaseState::Pending && q.state(first.lease) == LeaseState::Revoked);
+        q.sim.hold(false);
+        q.settle();
+        CHECK(q.state(second.lease) == LeaseState::Active && q.count(first.lease, Notice::Restored) == 0 && q.muted(a));
+    }
+    std::puts("PASS backend restart: leases suspended until reconciled, old-epoch confirmations dropped");
+    return 0;
+}
+
+int bindingAndUnbound() {
+    {   // A token names the registration, the pid must match: a token alone is not enough.
+        Rig r;
+        App radio = r.app(100, "radio", false);
+        const uint64_t spoof = r.sim.addStream({0, 999, "browser", "Music", radio.reg.token, true, 1.0, false});
+        r.settle();
+        CHECK(r.view(radio)->node == 0 && r.snap.unbound.size() == 1 && r.snap.unbound[0].node == spoof);
+        CHECK(r.snap.unbound[0].muted && r.snap.unbound[0].app == "browser");  // unbound: muted by default
+        const uint64_t own = r.sim.addStream({0, 100, "radio", "Music", radio.reg.token, true, 1.0, false});
+        r.settle();
+        CHECK(r.view(radio)->node == own);
+        // No token: bound only when the pid has exactly one unbound registration.
+        App a = r.app(400, "mediaplayer", false), b = r.app(400, "mediaplayer", false);
+        const uint64_t anon = r.sim.addStream({0, 400, "mediaplayer", "Music", "", true, 1.0, false});
+        r.settle();
+        CHECK(r.view(a)->node == 0 && r.view(b)->node == 0 && r.snap.unbound.size() == 2);
+        (void)anon;
+        App single = r.app(500, "radio", false);
+        r.sim.addStream({0, 500, "radio", "Music", "", true, 1.0, false});
+        r.settle();
+        CHECK(r.view(single)->node != 0);
+        CHECK(r.aud.registerStream({600, "browser"}, "web").reason == Reason::UnknownApp);
+    }
+    {   // Allowing unbound streams is a configuration value.
+        Config c = Config::reference();
+        c.unbound = UnboundPolicy::Allow;
+        Rig r(c);
+        const uint64_t stray = r.sim.addStream({0, 999, "browser", "Music", "", true, 1.0, false});
+        r.settle();
+        CHECK(r.snap.unbound.size() == 1 && !r.snap.unbound[0].muted && r.sim.value(stray, Property::StreamMute) == 0);
+    }
+    std::puts("PASS binding by token and pid; unbound streams shown and muted unless configured");
+    return 0;
+}
+
+int controlAndContext() {
+    Rig r;
+    App radio = r.app(100, "radio");
+    r.ask(radio, FocusMode::Gain);
+    r.settle();
+    CHECK(r.aud.setUserVolume("knob.left.call", 7, 0.3) == Reason::StaleBinding);
+    CHECK(r.aud.setUserVolume("systemui.master", 6, 0.3) == Reason::StaleEpoch);
+    CHECK(r.aud.setUserVolume("systemui.master", 7, 1.5) == Reason::InvalidValue);
+    r.settle();
+    CHECK(near(r.snap.baseGain, 0.65));
+    r.aud.installBinding("knob.left.media");
+    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.3) == Reason::StaleBinding);
+    CHECK(r.aud.setUserMute("knob.left.media", 7, true) == Reason::None);
+    r.settle();
+    CHECK(r.snap.userMute && r.eff(radio) == 0 && near(r.snap.baseGain, 0.65));
+    // L8 activity is recorded for correlation only: no command, no focus event.
+    const size_t sent = r.sim.log.size(), events = r.events.size();
+    r.aud.observeActivity({"activity:radio", 3, "radio.full", 41});
+    CHECK(r.snap.activity.revision == 41 && r.sim.log.size() == sent && r.events.size() == events);
+    std::puts("PASS master control under the installed binding only; L8 context observed, not acted on");
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    int failed = 0;
+    for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
+                      t04TwoDucks, t05VolumeWhileDucked, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
+                      t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
+                      backendRestart, bindingAndUnbound, controlAndContext})
+        failed += test();
+    if (failed) {
+        std::fprintf(stderr, "%d test group(s) failed\n", failed);
+        return 1;
+    }
+    std::puts("PASS IVX-AUD policy core: all groups");
+    return 0;
+}
