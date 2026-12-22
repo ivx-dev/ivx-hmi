@@ -5,7 +5,7 @@ exports_files(["CMakeLists.txt"])
 # The System UI and its scenario test host (the test's features are runtime data).
 qt_build(
     name = "system-ui",
-    srcs = glob(["*.h", "*.cpp", "qml/*.qml"]) + [
+    srcs = glob(["*.h", "*.cpp", "qml/*.qml", "persona/*.cpp"]) + [
         "//experience:headers",
         "//experience:libexperience",
         "//framework:wire",
@@ -14,7 +14,7 @@ qt_build(
         "//features/radio:scaffold",
         "//tests/system-ui:main.cpp",
     ],
-    outs = ["ivx-system-ui", "system_ui_test"],
+    outs = ["ivx-system-ui", "ivx-persona", "system_ui_test"],
     args = " ".join([
         "-DWIRE=$$top/$(execpath //framework:wire)",
         "-DEXPERIENCE=$$top/$(execpath //experience:libexperience)",

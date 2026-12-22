@@ -93,6 +93,51 @@ void PresentationHost::schedule() {
     QTimer::singleShot(0, this, &PresentationHost::execute);
 }
 
+void PresentationHost::setPersona(PersonaComponent* component) {
+    component_ = component;
+    connect(component, &PersonaComponent::applied, this, &PresentationHost::personaPlaced);
+    connect(component, &PersonaComponent::changed, this, &PresentationHost::personaPlaced);
+}
+
+// The component answered a placement, or its state changed: settle a waiting
+// persona decision.
+void PresentationHost::personaPlaced() {
+    if (!awaitingPersona_) return;
+    const auto d = *awaitingPersona_;
+    if (!current(d)) return awaitingPersona_.reset();  // superseded: the newer one settles
+    if (component_ && component_->placement() == PersonaComponent::Placement::Pending) return;
+    awaitingPersona_.reset();
+    settlePersona(d);
+}
+
+// One rule for the immediate and the delayed path. The component's latest
+// placement (it follows the region, so the layout) decides; down, it cannot
+// confirm and the layout alone is acknowledged (degraded: her region says so).
+void PresentationHost::settlePersona(const exp::Decision& d) {
+    using P = PersonaComponent::Placement;
+    switch (component_ ? component_->placement() : P::Down) {
+    case P::Pending:
+        awaitingPersona_ = d;
+        return;
+    case P::Down:
+        acknowledge(d, exp::Outcome::Applied);
+        return;
+    case P::Applied:
+        if (component_->shown() == d.personaVisible) acknowledge(d, exp::Outcome::Applied);
+        else acknowledge(d, exp::Outcome::Failed, component_->name() + " window did not follow the layout");
+        return;
+    case P::Failed: {
+        // Her window is not where the layout puts it: undo the layout change, so
+        // the shell, L8 and the screen agree again (L8 keeps the previous state).
+        const auto reason = component_->name() + " window did not follow the layout: " + component_->error();
+        if (d.personaVisible) layout_.minimize();
+        else layout_.restore();
+        acknowledge(d, exp::Outcome::Failed, reason);
+        return;
+    }
+    }
+}
+
 void PresentationHost::execute() {
     queued_ = false;
     executing_ = true;
@@ -101,7 +146,10 @@ void PresentationHost::execute() {
         if (current(d)) {
             if (d.personaVisible) layout_.restore();
             else layout_.minimize();
-            acknowledge(d, exp::Outcome::Applied);
+            layout_.measure();
+            if (component_) component_->sync();
+            awaitingPersona_.reset();
+            settlePersona(d);
         }
         if (persona_ && persona_->decision == d.decision && persona_->epoch == d.epoch) persona_.reset();
     }

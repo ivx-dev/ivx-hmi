@@ -6,8 +6,13 @@
 // active). Gestures are mouse clicks on the real items. Screenshots go to $OUT.
 #include "Shell.h"
 #include <QGuiApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QSet>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
+#include <algorithm>
 #include <csignal>
 #include <cerrno>
 #include <cstdio>
@@ -22,9 +27,19 @@ using State = ivx::Registry::State;
 
 static bool reaped(qint64 pid) { return pid > 0 && ::kill(pid, 0) < 0 && errno == ESRCH; }
 
+static QList<QByteArray> environment(qint64 pid) {
+    QFile file(QString("/proc/%1/environ").arg(pid));
+    return pid > 0 && file.open(QIODevice::ReadOnly) ? file.readAll().split('\0') : QList<QByteArray>{};
+}
+
+static bool hasPrefix(const QList<QByteArray>& vars, const QByteArray& prefix) {
+    for (const auto& v : vars) if (v.startsWith(prefix)) return true;
+    return false;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 10);
+    CHECK(argc == 13);
     const QString out = qEnvironmentVariable("OUT");
     ivx::ui::Shell shell;
     auto& core = shell.core;
@@ -52,6 +67,65 @@ int main(int argc, char** argv) {
     auto shown = [](QQuickItem* i) { return i ? i->property("shown").toString() : QString(); };
     auto projection = [&] { return host.projection(); };
 
+    // Nina as a persona component (contract ivx.persona/1): the reference window
+    // host with a fixture item, in its own process, started with L8.
+    const QString manifestPath = qEnvironmentVariable("TEST_TMPDIR", "/tmp") + "/persona.json";
+    {
+        QFile file(manifestPath);
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(QJsonObject{
+            {"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"}, {"mandatory", true},
+            {"version", "0-fixture"}, {"appId", "ivx-nina"},
+            {"exec", QJsonArray{argv[10], "--app-id", "ivx-nina", "--qml", argv[11]}}}).toJson());
+    }
+    QString personaError;
+    {   // The mandatory manifest is checked field by field; a refusal is a state.
+        ivx::ui::PersonaComponent refused;
+        auto write = [&](const QString& name, const QJsonObject& m) -> QString {
+            const auto path = qEnvironmentVariable("TEST_TMPDIR", "/tmp") + "/" + name;
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly)) return {};
+            file.write(QJsonDocument(m).toJson());
+            return path;
+        };
+        const QJsonObject base{{"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"},
+                               {"mandatory", true}, {"version", "0-fixture"}, {"appId", "ivx-nina"},
+                               {"exec", QJsonArray{argv[10]}}};
+        CHECK(refused.load(write("base.json", base), &personaError) && refused.state() == "none");
+        auto bad = [&](const QString& name, auto edit, const QString& expect) {
+            auto m = base;
+            edit(m);
+            const bool ok = !refused.load(write(name, m), &personaError) && personaError.contains(expect) &&
+                            refused.state() == "invalid" && refused.error() == personaError;
+            if (!ok) qCritical() << name << "->" << personaError;
+            return ok;
+        };
+        CHECK(bad("relative.json", [](QJsonObject& m) { m["exec"] = QJsonArray{"ivx-persona"}; }, "absolute"));
+        CHECK(bad("preload.json", [](QJsonObject& m) { m["env"] = QJsonObject{{"LD_PRELOAD", "/tmp/x.so"}}; }, "LD_PRELOAD"));
+        CHECK(bad("noversion.json", [](QJsonObject& m) { m.remove("version"); }, "version"));
+        CHECK(bad("emptyversion.json", [](QJsonObject& m) { m["version"] = " "; }, "version"));
+        CHECK(bad("optional.json", [](QJsonObject& m) { m["mandatory"] = false; }, "mandatory"));
+        CHECK(bad("nomandatory.json", [](QJsonObject& m) { m.remove("mandatory"); }, "mandatory"));
+        CHECK(bad("execnumber.json", [&](QJsonObject& m) { m["exec"] = QJsonArray{argv[10], 7}; }, "exec entry"));
+        CHECK(bad("execstring.json", [&](QJsonObject& m) { m["exec"] = argv[10]; }, "exec must be"));
+        CHECK(bad("envarray.json", [](QJsonObject& m) { m["env"] = QJsonArray{"NINA_X=1"}; }, "env must be an object"));
+        CHECK(bad("envnumber.json", [](QJsonObject& m) { m["env"] = QJsonObject{{"NINA_X", 1}}; }, "NINA_X"));
+        CHECK(bad("unknown.json", [](QJsonObject& m) { m["preload"] = "x"; }, "unknown manifest key"));
+    }
+    qputenv("NINA_TOKEN", "from-l8");
+    qputenv("QML_IMPORT_PATH", "/not/for/her");
+    qputenv("QT_PLUGIN_PATH", "/not/for/her");
+    CHECK(shell.usePersona(manifestPath, &personaError));
+    CHECK(qEnvironmentVariable("NINA_TOKEN").isEmpty());  // it left the System UI's environment
+    qputenv("NINA_LATE", "set-after-load");  // only Core's backend filter keeps this one in
+    auto& nina = shell.persona;
+    auto region = [&] {  // the persona region in global coordinates, as the component must cover it
+        auto* r = item("persona.region");
+        return r && r->isVisible()
+            ? r->mapRectToScene(QRectF(0, 0, r->width(), r->height())).toRect().translated(shell.window->position())
+            : QRect();
+    };
+
     // UI-P01: the persistent surface and the geometry fixture (mockup A).
     CHECK(shell.load());
     CHECK(QTest::qWaitForWindowExposed(shell.window));
@@ -62,6 +136,42 @@ int main(int argc, char** argv) {
     CHECK(host.mode() == "home" && host.policy() == "L8 reference (deterministic)");
     CHECK(projection().desiredPersona && projection().appliedPersona && !projection().pending);
     shot("p01-home-empty");
+    // Nina starts with L8 and covers her region under the System UI's header.
+    CHECK(wait([&] { return nina.ready() && nina.shown(); }));
+    CHECK(region().size() == QSize(370, 336) && region().topLeft() == shell.window->position() + QPoint(910, 64));
+    CHECK(wait([&] { return nina.appliedRect() == region(); }));
+    CHECK(item("persona.fallback")->property("text").toString().isEmpty());
+    const auto ninaPid = nina.pid();
+    {   // Her environment: NINA_* from L8's, none of the System UI's QML/library paths.
+        const auto vars = environment(nina.pid());
+        CHECK(vars.contains("NINA_TOKEN=from-l8"));
+        CHECK(!hasPrefix(vars, "QML_IMPORT_PATH=") && !hasPrefix(vars, "QT_PLUGIN_PATH="));
+    }
+    {   // Her Qt and its indirect dependencies come from her own pinned runtime (her
+        // launcher's library path), never from the host's /lib.
+        QStringList pinned;
+        for (const auto& dir : qEnvironmentVariable("LD_LIBRARY_PATH").split(':', Qt::SkipEmptyParts))
+            pinned << QFileInfo(dir).canonicalFilePath() + "/";
+        QFile maps(QString("/proc/%1/maps").arg(nina.pid()));
+        CHECK(maps.open(QIODevice::ReadOnly));
+        QSet<QString> checked;
+        for (const auto& line : maps.readAll().split('\n')) {
+            const auto at = line.indexOf('/');
+            if (at < 0) continue;
+            const auto path = QString::fromLocal8Bit(line.mid(at));
+            const auto file = QFileInfo(path).fileName();
+            if (!file.startsWith("libEGL.so") && !file.startsWith("libGLdispatch.so") && !file.startsWith("libQt6Gui.so"))
+                continue;
+            if (std::none_of(pinned.begin(), pinned.end(), [&](const QString& dir) { return path.startsWith(dir); })) {
+                qCritical() << "unpinned library" << path;
+                return 1;
+            }
+            checked << file.section('.', 0, 0);
+        }
+        CHECK(checked.contains("libEGL") && checked.contains("libQt6Gui"));
+    }
+    CHECK(ninaPid > 0 && ninaPid != app.applicationPid());
+    std::puts("PASS NINA-P01 the persona component starts with L8 and covers 370x336 at (910,64)");
     std::puts("PASS UI-P01 1280x400 surface, main 910 + persona 370, top bar 64; L8 starts at Home, Nina expanded");
 
     // UI-P02: launcher entries come from the registry; no shell edits.
@@ -94,6 +204,8 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return host.active() == "radio.full"; }));
     CHECK(!host.card("radio") && host.full()->parentItem() == item("fullSlot"));
     CHECK(shown(host.full()) == "100.9 MHz" && projection().activity == "activity:radio");
+    CHECK(!environment(core.backendPid("radio")).isEmpty());
+    CHECK(!hasPrefix(environment(core.backendPid("radio")), "NINA_"));  // her credential is hers alone
     CHECK(rect("fullSlot") == QRect(10, 64, 890, 326));
     shot("p03-full-radio");  // state C: full native app, Nina expanded
     CHECK(click("launcher.home"));
@@ -116,9 +228,12 @@ int main(int argc, char** argv) {
     CHECK(click("persona.minimize"));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 1280, 336); }));
     CHECK(shell.layout.descriptor().application == rect("application"));
+    // Acknowledged once Nina's window reports itself hidden, not before.
+    CHECK(wait([&] { return !projection().appliedPersona; }) && !nina.shown());
     CHECK(shell.layout.descriptor().revision == projection().layoutRevision);
     const auto minimizedRevision = projection().layoutRevision;
     CHECK(!projection().appliedPersona && rect("persona").isNull() && rect("topBar") == QRect(0, 0, 1280, 64));
+    CHECK(!nina.shown() && nina.pid() == ninaPid);  // hidden, still running
     CHECK(item("mic")->isVisible() && rect("mic").right() < 1280);
     CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() > 300; }));
     shot("p04-home-minimized");  // mockup B
@@ -129,10 +244,35 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return rect("persona") == QRect(910, 0, 370, 400); }));
     CHECK(wait([&] { return rect("application") == QRect(0, 64, 910, 336); }));
     CHECK(shell.layout.descriptor().persona == rect("persona"));
+    CHECK(wait([&] { return projection().appliedPersona; }));  // once Nina's window shows again
     CHECK(projection().layoutRevision > minimizedRevision);
     CHECK(!shell.layout.captureGranted() && !item("mic")->isVisible());
     CHECK(host.active() == "radio.full" && projection().appliedPersona);
+    CHECK(wait([&] { return nina.shown() && nina.appliedRect() == region(); }) && nina.pid() == ninaPid);
     std::puts("PASS UI-P04/L8-P05 Nina minimize/restore independent of the presentation, no capture grant");
+
+    // Nina's process crashes: the System UI says so in her region, restarts her,
+    // and places her again; the presentation is untouched.
+    CHECK(::kill(ninaPid, SIGKILL) == 0);
+    CHECK(wait([&] { return nina.state() == "restarting"; }));
+    CHECK(item("persona.fallback")->property("text").toString() == "Nina is restarting…");
+    CHECK(host.active() == "radio.full");
+    CHECK(wait([&] { return nina.ready() && nina.shown() && nina.appliedRect() == region(); }));
+    CHECK(nina.pid() != ninaPid && nina.restarts() == 1 && reaped(ninaPid));
+    // Minimized while she is down: the layout is acknowledged alone; she comes back hidden.
+    const auto secondPid = nina.pid();
+    CHECK(::kill(secondPid, SIGKILL) == 0);
+    CHECK(wait([&] { return nina.state() == "restarting"; }));
+    CHECK(click("persona.minimize"));
+    CHECK(wait([&] { return !projection().appliedPersona; }));
+    // Only the new process's own answer to its latest (hidden) placement counts.
+    CHECK(wait([&] {
+        return nina.ready() && nina.pid() != secondPid &&
+               nina.placement() == ivx::ui::PersonaComponent::Placement::Applied && !nina.shown();
+    }));
+    CHECK(click("mic"));
+    CHECK(wait([&] { return projection().appliedPersona && nina.shown() && nina.appliedRect() == region(); }));
+    std::puts("PASS NINA-P02 crash: truthful fallback, restart, placed again; minimize while down");
 
     // UI-P05 / L8-P03: delayed readiness and stale selections.
     CHECK(click("launcher.receiver"));
@@ -141,6 +281,8 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.home"));  // before the receiver backend is ready
     CHECK(wait([&] { return host.mode() == "home" && !projection().pending; }));
     CHECK(wait([&] { return core.state("receiver") == State::Ready; }));  // started; never attached
+    CHECK(!environment(core.backendPid("receiver")).isEmpty());
+    CHECK(!hasPrefix(environment(core.backendPid("receiver")), "NINA_"));
     CHECK(!host.full() && host.active().isEmpty());
     CHECK(click("launcher.receiver"));
     CHECK(click("launcher.radio"));  // supersedes the receiver selection
@@ -252,6 +394,179 @@ int main(int argc, char** argv) {
     CHECK(observed.window == QRect(0, 0, 1280, 440) && observed.revision == projection().layoutRevision);
     CHECK(observed.application != shell.layout.application());
     std::puts("PASS layout acknowledgement uses measured Qt geometry after host resize");
+
+
+    // The contract against a scripted peer (scripted-persona.sh): what a broken,
+    // slow or lying component does to L8 and to her region. Short timings.
+    using Placement = ivx::ui::PersonaComponent::Placement;
+    const QString fixtureDir = qEnvironmentVariable("TEST_TMPDIR", "/tmp") + "/scripted";
+    CHECK(QDir().mkpath(fixtureDir));
+    auto mode = [&](const QByteArray& m) {
+        QFile file(fixtureDir + "/mode");
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(m + "\n") > 0;
+    };
+    auto writeManifest = [&](const QString& name, const QJsonObject& m) {
+        QFile file(fixtureDir + "/" + name);
+        return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(m).toJson()) > 0;
+    };
+    auto nudge = [&] { shell.window->setPosition(shell.window->position() + QPoint(2, 0)); };  // a new placement
+    auto settled = [&] { return !projection().pendingPersona; };
+    auto healthy = [&] { return nina.ready() && nina.placement() == Placement::Applied; };
+    QJsonObject scripted{{"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"}, {"mandatory", true},
+                         {"version", "0-scripted"}, {"appId", "ivx-nina"},
+                         {"exec", QJsonArray{"/bin/sh", argv[12]}}, {"env", QJsonObject{{"NINA_FIXTURE_DIR", fixtureDir}}}};
+    CHECK(writeManifest("scripted.json", scripted) && mode("ok"));
+    nina.stop();
+    CHECK(nina.state() == "none");
+    CHECK(nina.load(fixtureDir + "/scripted.json", &personaError));
+    nina.setTiming({2000, 600, 800});
+    nina.start();
+    CHECK(wait(healthy) && !nina.shown() && !projection().appliedPersona);  // minimized above
+
+    // A visible answer with the wrong rectangle fails the restore; the layout
+    // goes back to what her window shows. The hidden answer after it is right.
+    CHECK(mode("wrong") && click("mic"));
+    CHECK(wait(settled) && !projection().appliedPersona);
+    CHECK(host.status().contains("did not follow the layout") && host.status().contains("5,6 20x20"));
+    CHECK(wait([&] { return item("mic")->isVisible() && rect("persona").isNull(); }));
+    CHECK(wait([&] { return healthy() && !nina.shown(); }));
+    CHECK(mode("ok") && click("mic"));
+    CHECK(wait([&] { return settled() && projection().appliedPersona; }));
+    CHECK(nina.shown() && nina.appliedRect() == region());
+    std::puts("PASS NINA-P03 a wrong rectangle fails the decision and the layout reverts");
+
+    // A duplicate answer changes nothing and is not a second confirmation.
+    int answers = 0;
+    const auto counting = QObject::connect(&nina, &ivx::ui::PersonaComponent::applied, &app, [&] { ++answers; });
+    const auto sentBefore = nina.revision();
+    const auto scriptedPid = nina.pid();
+    CHECK(mode("dup") && click("persona.minimize"));
+    CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
+    QTest::qWait(150);
+    CHECK(answers == int(nina.revision() - sentBefore) && healthy() && nina.pid() == scriptedPid);
+    QObject::disconnect(counting);
+
+    // Moved while a restore waits: an answer for the superseded placement does
+    // not confirm; only the latest one, at the new position, does.
+    CHECK(mode("silent") && click("mic"));
+    CHECK(wait([&] { return nina.placement() == Placement::Pending && projection().pendingPersona; }));
+    const auto waiting = nina.revision();
+    CHECK(mode("stale"));
+    nudge();
+    CHECK(wait([&] { return nina.revision() > waiting; }));
+    QTest::qWait(150);
+    CHECK(nina.placement() == Placement::Pending && projection().pendingPersona && nina.pid() == scriptedPid);
+    CHECK(mode("ok"));
+    nudge();
+    CHECK(wait([&] { return settled() && projection().appliedPersona; }));
+    CHECK(nina.appliedRevision() == nina.revision() && nina.appliedRect() == region() && nina.pid() == scriptedPid);
+    std::puts("PASS NINA-P04 duplicate and superseded answers never confirm a placement");
+
+    // Alive but silent: the watchdog restarts her; the current intent (a restore
+    // that superseded a minimize) settles on the layout alone, and the new
+    // process is placed by the current layout, not by the superseded decision.
+    const int restartsBefore = nina.restarts();
+    CHECK(mode("silent") && click("persona.minimize"));
+    CHECK(wait([&] { return nina.placement() == Placement::Pending && projection().pendingPersona; }));
+    CHECK(click("mic"));
+    QString fallbackWhileDown;
+    CHECK(wait([&] {
+        if (nina.restarts() > restartsBefore && fallbackWhileDown.isEmpty())
+            fallbackWhileDown = item("persona.fallback")->property("text").toString();
+        return nina.restarts() > restartsBefore;
+    }));
+    CHECK(nina.error().contains("not answered") && fallbackWhileDown == "Nina is restarting…");
+    CHECK(wait(settled) && projection().appliedPersona && reaped(scriptedPid));
+    CHECK(mode("ok"));
+    CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }));
+    std::puts("PASS NINA-P05 a stalled component is restarted; L8 settles degraded; no stale decision replayed");
+
+    // After a restart nothing from the previous process counts: a withheld
+    // first answer leaves the placement pending until the watchdog acts.
+    const auto beforeKill = nina.pid();
+    CHECK(mode("silent") && ::kill(beforeKill, SIGKILL) == 0);
+    CHECK(wait([&] { return nina.ready() && nina.pid() != beforeKill; }));
+    QTest::qWait(200);
+    CHECK(nina.placement() == Placement::Pending && nina.appliedRevision() == 0 && !nina.shown());
+    CHECK(mode("ok"));
+    CHECK(wait([&] { return healthy() && nina.shown(); }));
+    std::puts("PASS NINA-P06 restart evidence is per process; a withheld answer is not confirmed");
+
+    // Crashing right after ready: the backoff doubles to 4 s and resets only
+    // after she stays healthy.
+    QTest::qWait(900);
+    int seen = nina.restarts();
+    QList<int> delays;
+    const auto tracking = QObject::connect(&nina, &ivx::ui::PersonaComponent::changed, &app, [&] {
+        if (nina.restarts() > seen) { seen = nina.restarts(); delays << nina.backoff(); }
+    });
+    CHECK(mode("crash"));
+    nudge();
+    CHECK(wait([&] { return delays.size() >= 5; }, 9000));
+    CHECK(delays.mid(0, 5) == QList<int>({250, 500, 1000, 2000, 4000}));
+    CHECK(mode("ok"));
+    CHECK(wait(healthy, 6000));
+    QTest::qWait(900);  // healthy longer than timing.healthy
+    CHECK(mode("crash"));
+    nudge();
+    CHECK(wait([&] { return delays.size() >= 6; }) && delays.last() == 250);
+    CHECK(mode("ok") && wait(healthy));
+    QObject::disconnect(tracking);
+    std::puts("PASS NINA-P07 repeated post-ready crashes back off 0.25 s to 4 s; reset after sustained health");
+
+    // Protocol violations: an over-long line, an unterminated flood, an answer
+    // to a placement never sent. Each one restarts her.
+    for (const QByteArray m : {"long", "flood", "future"}) {
+        CHECK(wait(healthy));
+        const int r = nina.restarts();
+        CHECK(mode(m));
+        nudge();
+        CHECK(wait([&] { return nina.restarts() == r + 1; }));
+        CHECK(mode("ok"));
+    }
+    CHECK(wait([&] { return healthy() && nina.shown(); }));
+    std::puts("PASS NINA-P08 over-long, unterminated and foreign frames are protocol failures");
+
+    // nopos (a Wayland client cannot see its own position): size and visibility
+    // are checked; the position is the requested one, never claimed as observed.
+    CHECK(nina.positionObserved());
+    QTest::qWait(900);  // healthy: the backoff starts again at 0.25 s
+    {
+        const auto before = nina.pid();
+        CHECK(mode("nopos") && ::kill(before, SIGKILL) == 0);
+        CHECK(wait([&] { return healthy() && nina.pid() != before && nina.shown(); }, 6000));
+    }
+    CHECK(!nina.positionObserved() && nina.appliedRect() == region());
+    CHECK(click("persona.minimize"));
+    CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
+    CHECK(mode("noposwrong") && click("mic"));  // a wrong size still fails the decision
+    CHECK(wait(settled) && !projection().appliedPersona && host.status().contains("-,- 20x20"));
+    CHECK(wait([&] { return healthy() && !nina.shown(); }));
+    CHECK(mode("nopos") && click("mic"));
+    CHECK(wait([&] { return settled() && projection().appliedPersona && nina.shown(); }));
+    // Numbers after nopos, and "-" without it, are protocol failures.
+    const int noposRestarts = nina.restarts();
+    CHECK(mode("noposnumbers"));
+    nudge();
+    CHECK(wait([&] { return nina.restarts() == noposRestarts + 1; }));
+    CHECK(mode("dash"));  // the next process: a plain ready, then "-"
+    CHECK(wait([&] { return nina.restarts() == noposRestarts + 2; }, 6000));
+    CHECK(mode("ok"));
+    CHECK(wait([&] { return healthy() && nina.shown() && nina.positionObserved(); }, 6000));
+    std::puts("PASS NINA-P10 nopos: size and visibility checked, position requested not observed");
+
+    // An invalid manifest on the configured component: a state of its own, not
+    // the shell-only mode; L8 still works on the layout alone.
+    nina.stop();
+    scripted["mandatory"] = false;
+    CHECK(writeManifest("optional.json", scripted));
+    CHECK(!nina.load(fixtureDir + "/optional.json", &personaError) && nina.state() == "invalid");
+    CHECK(wait([&] { return item("persona.fallback")->property("text").toString() == "Nina is unavailable"; }));
+    CHECK(click("persona.minimize"));
+    CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
+    CHECK(click("mic"));
+    CHECK(wait([&] { return settled() && projection().appliedPersona; }));
+    std::puts("PASS NINA-P09 an invalid component manifest is a visible degraded state; L8 keeps working");
 
     CHECK(core.remove("broken"));
     const auto radioPid = core.backendPid("radio");

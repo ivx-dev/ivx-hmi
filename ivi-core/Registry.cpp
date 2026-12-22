@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QPluginLoader>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -146,6 +147,11 @@ struct Registry::Entry : QObject {
         error.clear();
         transition(State::Starting);
         timeout.start(3000);
+        auto environment = QProcessEnvironment::systemEnvironment();
+        for (const auto& key : environment.keys())
+            for (const auto& prefix : owner.withheld_)
+                if (key.startsWith(prefix)) environment.remove(key);
+        backend.setProcessEnvironment(environment);
         backend.start();
     }
 

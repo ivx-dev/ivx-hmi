@@ -50,6 +50,67 @@ scene after layout, assigning a revision to the observed geometry. These
 measurements provide host evidence only. AGL surface and focus confirmation
 remain open.
 
+## Nina: the persona component
+
+Nina is mandatory and is started with L8 when the System UI starts. Core does
+not discover her. She runs as a separate process with her own window, so she
+can be updated (Mender) and restarted independently of the System UI, and the
+System UI places that window over its persona region (370×336 under the
+header, at (910,64) when expanded). The contract is `ivx.persona/1`; its text
+is in [`PersonaComponent.h`](PersonaComponent.h). In short:
+- **Manifest:** exactly id, kind `persona`, contract, `"mandatory": true`, a
+  non-empty version, appId, exec (all strings) and an optional env object.
+  A refused manifest leaves the component in the state `invalid`: the System UI
+  runs on, her region says "Nina is unavailable", and persona decisions are
+  acknowledged on the layout alone. That is distinct from running without
+  `--persona`, which only the System UI tests do.
+- **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
+  `applied <rev> x y w h visible` from her window.
+
+The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
+variables only. Her process does not inherit the System UI's environment, only
+the session and display variables and `NINA_*` (her token comes that way, from
+L8's environment). So no library, plugin or QML path of the System UI can load
+another Qt into her process. A component that needs its own library path ships
+its own launcher (the tests' `ivx-persona` fixture does). `NINA_*` leaves the
+System UI's own environment when the manifest is loaded, and Core withholds
+`NINA_*` from every feature backend it starts, so her credential reaches her
+process only.
+
+A persona decision from L8 is acknowledged only when her current process
+answers the latest `place` with exactly what was asked: the same visibility
+and, when shown, the same rectangle (a hidden window may keep any geometry).
+Answers to older revisions only show that she is alive; duplicates change
+nothing. A Wayland client cannot see its own global position: it says
+`ready <appId> nopos` and answers `-` for x and y. Then only size and
+visibility are checked, and the position is the requested one, recorded as
+not observed (`positionObserved` false). Under AGL the System UI will ask
+agl-shell for it: `set_app_float(app_id, x, y)` before she starts, moves only
+after `app_state` started. A compositor geometry event (agl_shell v12
+`app_geometry`, proposed upstream) would make it observed. A wrong answer fails the decision and reverts the layout, so the
+shell, L8 and the screen agree. While she is down, the layout alone is
+acknowledged and her region says so ("Nina is restarting…").
+
+Her process is supervised:
+- A placement not answered within 2 s, a line over 256 bytes (terminated or
+  not), an answer to a revision never sent, a second `ready` and more than
+  4 KiB of unread input are protocol failures. Each kills her, and she restarts.
+- Restarts back off from 0.25 s, doubling to 4 s. The backoff resets only
+  after she has stayed ready for 10 s.
+- Nothing a previous process answered counts for the next one.
+- Minimizing her only hides her window.
+
+[`persona/main.cpp`](persona/main.cpp) (`ivx-persona`) is the reference
+window host, used by the tests with a fixture item;
+[`tests/system-ui/scripted-persona.sh`](../tests/system-ui/scripted-persona.sh)
+is a scripted peer that the tests make wrong, late, silent or broken
+(NINA-P03..P09). Nina's own host is
+`nina-car` (nina-kiosk `qt/`, car build).
+
+```sh
+bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json ...
+```
+
 ## Engineering record
 
 2026-12-21, branch `launcher/system-ui` on main `0e0ba2f` (PR #2 merged, with

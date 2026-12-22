@@ -3,6 +3,7 @@
 #include "Reference.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
+#include "PersonaComponent.h"
 #include "PresentationHost.h"
 #include "Registry.h"
 #include "radio-backend/Projection.h"
@@ -35,8 +36,20 @@ struct Shell {
         radios[manifest["id"].toString()] = model.get();
         return model;
     }};
+    PersonaComponent persona;  // Nina: mandatory, started with L8, not discovered by Core
+    bool hasPersona = false;
     QQmlApplicationEngine engine;
     QQuickWindow* window = nullptr;
+
+    // The persona component's manifest (contract ivx.persona/1). Optional only
+    // for tests of the System UI alone; the product always has one. A refused
+    // manifest still configures the component, in its "invalid" state: the
+    // System UI runs on without Nina and her region says she is unavailable.
+    bool usePersona(const QString& manifestPath, QString* error = nullptr) {
+        core.withholdEnvironment({"NINA_"});  // her credentials never reach a feature backend
+        hasPersona = true;
+        return persona.load(manifestPath, error);
+    }
 
     static QJsonObject manifest(const QString& path) {
         QFile file(path);
@@ -52,12 +65,18 @@ struct Shell {
     bool load() {
         engine.setInitialProperties({{"host", QVariant::fromValue<QObject*>(&host)},
                                      {"features", QVariant::fromValue<QObject*>(&features)},
-                                     {"layout", QVariant::fromValue<QObject*>(&layout)}});
+                                     {"layout", QVariant::fromValue<QObject*>(&layout)},
+                                     {"persona", QVariant::fromValue<QObject*>(hasPersona ? &persona : nullptr)}});
         engine.loadFromModule("IVX.SystemUI", "Main");
         if (engine.rootObjects().isEmpty()) return false;
         window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         if (!window) return false;
         host.attach(window->contentItem());
+        if (hasPersona) {
+            persona.bind(window, find(window->contentItem(), "persona.region"));
+            host.setPersona(&persona);
+            persona.start();
+        }
         return true;
     }
 
