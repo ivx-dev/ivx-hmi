@@ -29,6 +29,14 @@ nothing else does.
 | `nina-plugin@NAME.service` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
 | anything else | nobody | nothing: `Refused`, and the connection is closed |
 
+The socket's file is open to everyone (mode 0666), on purpose. The clients run as
+other users than the service, and the group a supervisor will give its children is
+not settled; a file mode would only be a second, coarser list of who may ask. A
+stranger is told `Refused` and closed before a byte of theirs is read as a request,
+and holds no connection. What the mode does not stop is a local process that knocks
+without end and costs the service time; that is to be closed with the group, once
+the supervisor gives one.
+
 Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
 speak for it from the installed manifests. Both are read at start. An entry that
 does not fit (an unknown role, a unit named twice, a role the platform does not

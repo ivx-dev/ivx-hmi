@@ -125,7 +125,7 @@ bool Port::listen(const QString& path, QString* error) {
         return failed("bind");
     }
     path_ = path;
-    // Anyone may knock: who may speak is decided by who they are, not by the file.
+    // Anyone may knock: who may speak is decided by who they are, not by the file (README).
     if (::chmod(file.constData(), 0666) != 0) return failed("chmod");
     if (::listen(listener_, 16) != 0) return failed("listen");
     incoming_ = std::make_unique<QSocketNotifier>(listener_, QSocketNotifier::Read);
