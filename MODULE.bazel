@@ -55,7 +55,7 @@ exports_files(["ninja"])
 bazel_dep(name = "ivx", version = "0.0.0")
 git_override(
     module_name = "ivx",
-    commit = "7b19db881a2d5090761dc2e19276c085d2c28f73",
+    commit = "ac0a5bcf588f0f3b2b5833e8d3b108a272d7b33f",
     remote = "https://github.com/ivx-dev/ivx.git",
     patches = ["//bazel:feature_inputs.patch"],
     patch_strip = 1,
