@@ -41,16 +41,17 @@ int tonesDoNotLeak() {
 
 int roleLoopbacks() {
     RoleLoopbacks roles;
+    CHECK(roles.problems(false).size() == 1 && roles.problems(true).empty());  // none seen proves nothing
     CHECK(roles.see({56, "output.loopback.sink.role.multimedia", 1.0, false}).empty());
     CHECK(roles.see({57, "input.loopback.sink.role.multimedia", 1.0, false}).empty());
     CHECK(roles.see({53, "eq-sink", 0.3, true}).empty());  // plumbing, but no role loopback
-    CHECK(roles.seen() == 2 && roles.writers().empty());
+    CHECK(roles.seen() == 2 && roles.writers().empty() && roles.problems(false).empty());
     CHECK(!roles.see({56, "output.loopback.sink.role.multimedia", 0.2, false}).empty());  // AGL's built-in duck
     CHECK(roles.writers().size() == 1 && roles.writers()[0].find("role.multimedia volume=0.2000") != std::string::npos);
     CHECK(!roles.see({56, "output.loopback.sink.role.multimedia", 1.0, false}).empty());  // its end is logged
     CHECK(roles.writers().size() == 1);  // and the duck is not forgotten
     CHECK(!roles.see({57, "input.loopback.sink.role.multimedia", 1.0, true}).empty());
-    CHECK(roles.writers().size() == 2 && roles.seen() == 2);
+    CHECK(roles.writers().size() == 2 && roles.seen() == 2 && roles.problems(true).size() == 2);
     std::printf("PASS a role loopback off 1.0, or muted, at any time is another writer\n");
     return 0;
 }

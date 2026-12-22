@@ -22,7 +22,8 @@
 // sink. Every one must be one of AUD's own commands: anything else is a second
 // writer, and is listed. It also watches AGL's role loopbacks, which the sound
 // passes through and AUD never writes: one that is not at volume 1.0 and
-// unmuted, at any time in the run, is a second writer too.
+// unmuted, at any time in the run, is a second writer too. Having seen none fails
+// the check, unless --no-role-loopbacks says that the graph has none.
 //
 // Output (in --out DIR): levels.csv, events.txt, before/during/after.json
 // (pw-dump), summary.txt. DIR must exist. Exit 0 when every check passes, 1 when
@@ -30,6 +31,11 @@
 //
 // --hook-check: AUD does not run. One plain stream plays; exit 0 if it is muted
 // within a second (the image's WirePlumber hook mutes every new stream).
+//
+// --own-client: what AUD's writes are worth when the stream's own client works
+// against them (IVX-AUD 19.5, item 1). Three cases, each measured on the
+// monitor. It reports HELD or BYPASSED per case and judges neither: exit 0 when
+// all three were measured, 1 when one could not be.
 
 #include "GraphCheck.h"
 #include "PipeWire.h"
@@ -137,6 +143,19 @@ struct Tone {
         d.chunk->stride = stride;
         d.chunk->size = frames * stride;
         pw_stream_queue_buffer(stream, b);
+    }
+    // The client writes the very properties AUD writes: Props.volume, Props.mute.
+    void overwrite(uint32_t property, float value) {
+        pw_thread_loop_lock(loop);
+        uint8_t buffer[256];
+        spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+        spa_pod_frame f;
+        spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+        spa_pod_builder_prop(&b, property, 0);
+        if (property == SPA_PROP_mute) spa_pod_builder_bool(&b, value > 0.5f);
+        else spa_pod_builder_float(&b, value);
+        pw_stream_set_param(stream, SPA_PARAM_Props, static_cast<spa_pod*>(spa_pod_builder_pop(&b, &f)));
+        pw_thread_loop_unlock(loop);
     }
     // The client's own volume (Props.channelVolumes), as an application's slider would set it.
     void ownVolume(float v) {
@@ -268,6 +287,84 @@ void dump(const std::string& phase) {
     event("dump " + phase + (std::system(cmd.c_str()) == 0 ? "" : " (pw-dump failed)"));
 }
 
+// One case of --own-client, on a graph connection, policy and streams of its own.
+// Returns whether it could be measured.
+bool ownClient(int number, std::ofstream& summary) {
+    static const char* const what[] = {"", "ducked, raises its own channelVolumes to 4.0",
+                                       "no focus, writes its mute back to false every 100 ms",
+                                       "ducked, writes its Props.volume back to 1.0 every 100 ms"};
+    Steady clock;
+    RandomEntropy entropy;
+    PipeWireBackend graph;
+    Commands commands(graph);
+    Policy aud(Config::reference(), commands, clock, entropy, (entropy.next() >> 12) | 1);
+    graph.attach(aud);
+    if (!graph.start()) return false;
+    auto drive = [&](const std::function<bool()>& done, double s, const std::function<void()>& client = {}) {
+        const double until = seconds() + s;
+        double next = 0;
+        while (seconds() < until) {
+            if (client && seconds() >= next) {
+                client();
+                next = seconds() + 0.1;
+            }
+            graph.pump();
+            aud.tick();
+            if (done && done()) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return done ? done() : true;
+    };
+    if (!drive([&] { return graph.connected(); }, 5)) return false;
+    event("case " + std::to_string(number) + ": " + what[number]);
+    const uint64_t pid = uint64_t(getpid());
+    const ClientId radioApp{pid, "radio"}, navApp{pid, "navigation"};
+    const Registered radioReg = aud.registerStream(radioApp, "radio"), navReg = aud.registerStream(navApp, "navigation");
+    Meter meter;
+    Tone radio("aud-check-radio", "Music", radioReg.token, RadioHz);
+    Tone nav("aud-check-navigation", "Navigation", navReg.token, PromptHz);
+    const Response playing = aud.request(radioApp, radioReg.stream, radioReg.token, aud.epoch(), FocusMode::Gain);
+    auto bound = [&] {
+        size_t n = 0;
+        for (const auto& s : aud.snapshot().streams) n += s.node != 0;
+        return n == 2 && aud.state(playing.lease) == LeaseState::Active;
+    };
+    if (!drive(bound, 5)) return false;
+    drive(nullptr, 1.0);
+    const double reference = meter.mean(seconds() - 0.6, seconds()).first;
+    if (number == 2) {
+        aud.release(radioApp, playing.lease, playing.token, aud.epoch());
+    } else {
+        const Response prompt = aud.request(navApp, navReg.stream, navReg.token, aud.epoch(), FocusMode::GainTransientMayDuck, 10000);
+        if (!drive([&] { return aud.state(prompt.lease) == LeaseState::Active; }, 3)) return false;
+    }
+    drive(nullptr, 0.8);
+    const double enforced = meter.mean(seconds() - 0.4, seconds()).first;
+    event("the client starts");
+    std::function<void()> client;
+    if (number == 1) radio.ownVolume(4.0f);
+    if (number == 2) client = [&] { radio.overwrite(SPA_PROP_mute, 0); };
+    if (number == 3) client = [&] { radio.overwrite(SPA_PROP_volume, 1); };
+    drive(nullptr, 1.5, client);
+    const double during = meter.mean(seconds() - 0.8, seconds()).first;
+    event("the client stops");
+    drive(nullptr, 1.0);
+    const double after = meter.mean(seconds() - 0.5, seconds()).first;
+    const Snapshot snap = aud.snapshot();
+    const double expected = number == 2 ? 0 : 0.25;
+    const bool measured = reference > 0.01 && std::fabs(enforced / reference - expected) < 0.02;
+    const bool held = std::fabs(during / reference - expected) < 0.02 && std::fabs(after / reference - expected) < 0.02;
+    char line[400];
+    std::snprintf(line, sizeof line,
+                  "%s case %d: %s\n  of the reference: enforced x%.3f, while the client writes x%.3f, 1 s after it stops x%.3f; "
+                  "AUD reports degraded: %s\n",
+                  !measured ? "NOT MEASURED" : held ? "HELD" : "BYPASSED", number, what[number], enforced / reference,
+                  during / reference, after / reference, snap.degraded ? "yes" : "no");
+    summary << line;
+    std::printf("%s", line);
+    return measured;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -286,7 +383,15 @@ int main(int argc, char** argv) {
     }
     pw_init(&argc, &argv);
     std::printf("aud-graph-check: PipeWire %s (library), output in %s\n", pw_get_library_version(), outDir.c_str());
-    bool hookCheck = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--own-client") {
+            std::ofstream summary(outDir + "/summary.txt");
+            bool all = true;
+            for (int number = 1; number <= 3; ++number) all = ownClient(number, summary) && all;
+            return all ? 0 : 1;
+        }
+    bool hookCheck = false, noRoleLoopbacks = false;
+    for (int i = 1; i < argc; ++i) noRoleLoopbacks = noRoleLoopbacks || std::string(argv[i]) == "--no-role-loopbacks";
     for (int i = 1; i < argc; ++i) hookCheck = hookCheck || std::string(argv[i]) == "--hook-check";
     if (hookCheck) {
         PipeWireBackend watch;
@@ -404,7 +509,7 @@ int main(int argc, char** argv) {
 
     // Who wrote what: every change on the two streams and the master must be AUD's,
     // and nobody may have touched a role loopback.
-    std::vector<std::string> others = roles.writers();
+    std::vector<std::string> others = roles.problems(noRoleLoopbacks);
     for (const auto& [t, v] : watcher.changes) {
         if (v.node != radioNode && v.node != navNode && v.node != MasterNode) continue;
         bool ours = false;

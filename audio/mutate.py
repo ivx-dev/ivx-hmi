@@ -109,6 +109,7 @@ M_GC = [
  ("a block of 20 ms", "BlockFrames = Rate / 20;", "BlockFrames = Rate / 50;"),
  ("role loopbacks' volume not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "n.muted;"),
  ("role loopbacks' mute not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "std::fabs(n.volume - 1.0) > 1e-3;"),
+ ("no loopback seen passes", "if (!seen() && !noneExpected)", "if (false)"),
  ("only the playback side watched", ' || name.rfind("input.loopback.sink.role.", 0) == 0;', ";"),
  ("other plumbing taken for a role loopback", "        if (!is(n.name)) return {};\n", ""),
 ]

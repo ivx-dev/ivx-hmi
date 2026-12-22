@@ -153,7 +153,8 @@ measured per tone, in blocks of 50 ms (whole cycles of both tones). Its
 second-writer check covers the two streams, the master and AGL's role loopbacks
 (`*.loopback.sink.role.*`): AUD never writes a loopback, so one that is not at
 volume 1.0 and unmuted at any time in the run is WirePlumber's own role policy
-at work. `python3 audio/mutate.py --check` reverts these rules. Build it with the AGL SDK from a clean commit:
+at work. A run that saw no loopback at all fails too; `--no-role-loopbacks` is
+for a graph that has none. `python3 audio/mutate.py --check` reverts these rules. Build it with the AGL SDK from a clean commit:
 
     audio/build-graph-check.sh <sdk-dir> <artifacts-dir>
 
@@ -167,6 +168,14 @@ same sha256. On the emulator workstation the artifacts directory is
     # on the target:
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --out DIR
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --hook-check
+
+    PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --own-client --out DIR
+
+`--own-client` measures what AUD's writes are worth when the stream's own client
+works against them. On the emulator image all three cases are BYPASSED: a ducked
+stream that raises its `channelVolumes` is back at full level and AUD does not
+see it; one that writes its mute or `Props.volume` back is audible at full level
+once AUD has stopped writing the property (it reports degraded).
 
 `DIR` must exist. Exit 0: every check passed; 1: a check failed; 2: the tool
 could not run (no PipeWire, or `DIR` cannot be written).

@@ -59,6 +59,13 @@ public:
         return line;
     }
     size_t seen() const { return touched_.size(); }
+    // What stands against "nobody else writes here". Having seen no loopback at all is
+    // no evidence (renamed, or no policy graph), unless the caller says there is none.
+    std::vector<std::string> problems(bool noneExpected) const {
+        auto all = writers_;
+        if (!seen() && !noneExpected) all.push_back("no role loopback seen: nothing was watched (--no-role-loopbacks if the graph has none)");
+        return all;
+    }
     const std::vector<std::string>& writers() const { return writers_; }
 
 private:

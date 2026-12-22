@@ -653,7 +653,20 @@ int secondWriter() {
         r.settle();
         CHECK(!r.snap.degraded);
     }
-    std::puts("PASS second writer: a fight within 2000 ms degrades that property only; apart, re-applied; retried after 30000 ms quiet");
+    {   // The session manager's hook mutes a new stream late, after AUD's unmute: one
+        // outside change, so AUD unmutes once more and the lease stays active.
+        Rig r;
+        const App radio = r.app(100, "radio");
+        const Response play = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        CHECK(r.state(play.lease) == LeaseState::Active && !r.muted(radio));
+        const size_t sent = r.sim.log.size(), told = r.events.size();
+        r.sim.write(radio.node, Property::StreamMute, 1);
+        r.settle();
+        CHECK(!r.muted(radio) && r.sim.log.size() == sent + 1);
+        CHECK(r.state(play.lease) == LeaseState::Active && !r.snap.degraded && r.events.size() == told);
+    }
+    std::puts("PASS second writer: a late hook mute is undone once, the lease stays active; a fight within 2000 ms degrades that property only; apart, re-applied; retried after 30000 ms quiet");
     return 0;
 }
 
