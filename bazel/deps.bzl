@@ -8,6 +8,7 @@ Bazel resolves, the pinned AGL 22.0.1 toolchain from ivx-toolchain.
 """
 
 load(":qt_archives.bzl", "QT_ARCHIVES", "QT_VERSION")
+load(":pipewire_packages.bzl", PIPEWIRE_PACKAGES = "PACKAGES", PIPEWIRE_SNAPSHOT = "SNAPSHOT")
 load(":sysroot_packages.bzl", "PACKAGES", "SNAPSHOT")
 
 def _qt_impl(rctx):
@@ -53,8 +54,8 @@ exports_files(["PREFIX"])
 
 qt_sdk = repository_rule(implementation = _qt_impl)
 
-def _sysroot_impl(rctx):
-    for url, sha256 in PACKAGES:
+def _extract_debs(rctx, packages):
+    for url, sha256 in packages:
         name = url.rsplit("/", 1)[1]
         rctx.download_and_extract(url = url, sha256 = sha256, type = "deb", output = "pkg/" + name)
         data = [e for e in rctx.path("pkg/" + name).readdir() if e.basename.startswith("data.tar")]
@@ -62,6 +63,54 @@ def _sysroot_impl(rctx):
             fail("{}: expected one data.tar".format(name))
         rctx.extract(archive = data[0], output = "root")
         rctx.delete("pkg/" + name)
+
+# PipeWire for AUD's PipeWire backend (bazel/pipewire_packages.bzl): headers and
+# the client library to build it; the daemon, its modules and SPA plugins to run
+# a private graph with a null sink in the host test. Other libraries the daemon
+# loads come from the Qt sysroot.
+def _pipewire_impl(rctx):
+    _extract_debs(rctx, PIPEWIRE_PACKAGES)
+    lib = "root/usr/lib/x86_64-linux-gnu/"
+    for f in [lib + "libpipewire-0.3.so.0", "root/usr/bin/pipewire", lib + "pipewire-0.3/libpipewire-module-adapter.so",
+              lib + "spa-0.2/support/libspa-support.so", "root/usr/include/pipewire-0.3/pipewire/pipewire.h"]:
+        if not rctx.path(f).exists:
+            fail("pipewire: {} missing".format(f))
+    rctx.file("BUILD.bazel", """\
+load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_import(
+    name = "libpipewire",
+    shared_library = "root/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0",
+)
+
+cc_library(
+    name = "pipewire",
+    hdrs = glob(["root/usr/include/pipewire-0.3/**/*.h", "root/usr/include/spa-0.2/**/*.h"]),
+    includes = ["root/usr/include/pipewire-0.3", "root/usr/include/spa-0.2"],
+    deps = [":libpipewire"],
+)
+
+# The daemon and everything it loads, for tests.
+filegroup(
+    name = "runtime",
+    srcs = glob([
+        "root/usr/bin/pipewire",
+        "root/usr/lib/x86_64-linux-gnu/*.so*",
+        "root/usr/lib/x86_64-linux-gnu/pipewire-0.3/**",
+        "root/usr/lib/x86_64-linux-gnu/spa-0.2/**",
+    ]),
+)
+
+exports_files(["ROOT"])
+""")
+    rctx.file("ROOT", "noble@{} {}\n".format(PIPEWIRE_SNAPSHOT, rctx.path("root")))
+
+noble_pipewire = repository_rule(implementation = _pipewire_impl)
+
+def _sysroot_impl(rctx):
+    _extract_debs(rctx, PACKAGES)
     for lib in ["libOpenGL.so", "libGLX.so", "libX11.so.6", "libglib-2.0.so.0", "libfontconfig.so.1"]:
         if not rctx.path("root/usr/lib/x86_64-linux-gnu/" + lib).exists:
             fail("sysroot: {} missing".format(lib))
@@ -77,6 +126,7 @@ ubuntu_sysroot = repository_rule(implementation = _sysroot_impl)
 def _hmi_deps_impl(mctx):
     qt_sdk(name = "qt")
     ubuntu_sysroot(name = "noble_sysroot")
+    noble_pipewire(name = "noble_pipewire")
     return mctx.extension_metadata(reproducible = True)
 
 hmi_deps = module_extension(implementation = _hmi_deps_impl)

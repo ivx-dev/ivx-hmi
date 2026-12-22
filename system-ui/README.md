@@ -114,9 +114,9 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## Audio: AUD in the host (IVX-AUD §19, step 3)
 
 `AudioHost` is the typed in-process adapter for the AUD policy core (`//audio`).
-The backend is chosen at start with `IVX_AUDIO_BACKEND`. The default and, so
-far, the only one built is `simulated`, which the top bar labels "sim" and the
-trace labels SIMULATED. An unknown name leaves AUD without a backend: nothing
+The backend is chosen at start with `IVX_AUDIO_BACKEND`: `pipewire` (the live
+graph, see `audio/README.md`) or `simulated`, the default on the host, which the
+top bar labels "sim" and the trace labels SIMULATED. An unknown name leaves AUD without a backend: nothing
 is granted, the top bar says "no audio", and `audio.error` says why. Each start
 gets a fresh random service epoch, so tokens from an earlier System UI are
 stale.

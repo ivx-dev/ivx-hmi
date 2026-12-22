@@ -12,7 +12,10 @@ target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
     "${CMAKE_CURRENT_SOURCE_DIR}/../audio"
     "${RADIO}" "${RADIO}/radio-backend")
-target_link_libraries(systemui PUBLIC Qt6::Quick "${IVI_CORE}" "${EXPERIENCE}" "${AUDIO}" "${WIRE}")
+# AUD's PipeWire backend needs the PipeWire client library (the pinned noble
+# one on the host; the image's own on the target).
+target_link_libraries(systemui PUBLIC Qt6::Quick "${IVI_CORE}" "${EXPERIENCE}" "${AUDIO}" "${WIRE}"
+    "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0")
 
 set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")

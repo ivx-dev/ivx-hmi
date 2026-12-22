@@ -117,6 +117,18 @@ int main(int argc, char** argv) {
         // Nothing reconciles or confirms: the lease is held suspended, never granted.
         CHECK(r.state == LeaseState::Pending && other.policy().state(r.lease) == LeaseState::Suspended);
     }
+    {   // The live graph by name: with no daemon there, it says so, keeps trying, grants nothing.
+        ivx::ui::AudioHost live("pipewire");
+        CHECK(live.backendName() == "pipewire" && live.pipewire() && !live.simulated());
+        QTest::qWait(300);
+        CHECK(!live.pipewire()->connected() && !live.error().isEmpty());
+        CHECK(live.trace().first().contains("backend=pipewire") && !live.trace().first().contains("SIMULATED"));
+        const ClientId c{901, "radio"};
+        const auto reg = live.policy().registerStream(c, "radio");
+        const auto r = live.policy().request(c, reg.stream, reg.token, live.policy().epoch(), FocusMode::Gain);
+        QTest::qWait(700);
+        CHECK(live.policy().state(r.lease) != LeaseState::Active);
+    }
     CHECK(wait([&] { return settled() && near(aud.baseGain(), 0.5); }));
     CHECK(volumeText() == "50%");
     {   // No audio rule in QML: the module's QML never names focus, leases or ducking.

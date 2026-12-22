@@ -9,15 +9,22 @@ source is restored afterwards. Exit 0 when every mutation is killed.
     python3 audio/mutate.py fight      # only names containing "fight"
     python3 audio/mutate.py --ui       # the System UI wiring (system-ui/AudioHost.cpp)
                                        # against //tests/system-ui:audio_ui_test
+    python3 audio/mutate.py --pw       # the PipeWire backend (audio/PipeWire.cpp)
+                                       # against //audio:pipewire_test
 """
 import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 UI = "--ui" in sys.argv
-src = root / ("system-ui/AudioHost.cpp" if UI else "audio/Policy.cpp")
-target = "//tests/system-ui:audio_ui_test" if UI else "//audio:policy_test"
-log = root / ("bazel-testlogs/tests/system-ui/audio_ui_test/test.log" if UI else "bazel-testlogs/audio/policy_test/test.log")
-test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
+PW = "--pw" in sys.argv
+if PW:
+    src, target = root / "audio/PipeWire.cpp", "//audio:pipewire_test"
+    log, test = root / "bazel-testlogs/audio/pipewire_test/test.log", root / "audio/pipewire_test.cpp"
+else:
+    src = root / ("system-ui/AudioHost.cpp" if UI else "audio/Policy.cpp")
+    target = "//tests/system-ui:audio_ui_test" if UI else "//audio:policy_test"
+    log = root / ("bazel-testlogs/tests/system-ui/audio_ui_test/test.log" if UI else "bazel-testlogs/audio/policy_test/test.log")
+    test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
 
 M = [
  ("grant before confirmation", "    if (!othersReady(l)) return false;\n    const auto own", "    const auto own"),
@@ -73,8 +80,32 @@ M_UI = [
  ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
 ]
 
+# The PipeWire backend (PW-01..PW-09).
+M_PW = [
+ ("own commands taken for another writer", "auto it = pending.find({key, p});", "auto it = pending.end();"),
+ ("a no-op waits for an event that never comes", "if (!pending.count(key) && known && same(current, value)) {", "if (false) {"),
+ ("commands for an earlier epoch applied", "if (c.epoch != epoch || !core || !ready) {", "if (!core || !ready) {"),
+ ("sink values reported as stream values", "changed(n, n.sink() ? Property::MasterGain : Property::StreamGain, f);", "changed(n, Property::StreamGain, f);"),
+ ("pid as the client claims it", "clientPid[id] = number(spa_dict_lookup(props, PW_KEY_SEC_PID));", "clientPid[id] = number(spa_dict_lookup(props, PW_KEY_APP_PROCESS_ID));"),
+ ("snapshot without the master", "            if (const Node* m = bySerial(master)) {", "            if (const Node* m = nullptr) {"),
+ ("another writer's change not reported", "        post([e, v](BackendEvents& ev) { ev.observed(e, v); });", ""),
+ ("a stream's end not reported", "            if (n->announced && ready) post([e, serial](BackendEvents& ev) { ev.gone(e, serial); });", ""),
+ ("no reconnection after a lost daemon", "                if (!self->core) self->connect();", ""),
+ ("an AUD write confirmed without the node's read-back", "        pending[key] = {request, value, seq};", "        (void)seq;\n        post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });"),
+]
+
 
 def groups(lines):
+    if PW:  # the check (PW-nn) whose PASS line follows each failing line
+        text = test.read_text().split("\n")
+        found = set()
+        for n in lines:
+            for i in range(n - 1, len(text)):
+                m = re.search(r"PASS (PW-\d+)", text[i])
+                if m:
+                    found.add(m.group(1))
+                    break
+        return sorted(found)
     if UI:  # the scenario (AUD-EXP-Pnn) each failing line belongs to
         text = test.read_text().split("\n")
         found = set()
@@ -99,12 +130,12 @@ def groups(lines):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--ui"]
+    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw")]
     only = args[0] if args else ""
     orig = src.read_text()
     survivors = run = 0
     try:
-        for name, old, new in (M_UI if UI else M):
+        for name, old, new in (M_PW if PW else M_UI if UI else M):
             if only and only not in name:
                 continue
             if orig.count(old) != 1:
@@ -123,7 +154,11 @@ def main():
                 print(f"NOBUILD   {name}")
                 survivors += 1
                 continue
-            failed = [int(x) for x in re.findall(r"Failed at (\d+)", log.read_text(errors="replace"))]
+            text = log.read_text(errors="replace")
+            failed = [int(x) for x in re.findall(r"Failed at (\d+)", text)]
+            if not failed and PW:
+                print(f"killed    {name}: crashed or timed out ({(p.stdout + p.stderr).count('TIMEOUT')} timeouts)")
+                continue
             print(f"killed    {name}: {', '.join(groups(failed))}")
     finally:
         src.write_text(orig)

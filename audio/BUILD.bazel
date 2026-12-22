@@ -1,5 +1,6 @@
 load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 # IVX Audio Manager (AUD), logical component ivx-audio: the playback-focus
 # policy core and its backend adapter interface. Plain C++, no Qt, no PipeWire.
@@ -26,16 +27,53 @@ cc_test(
     deps = [":audio", ":simulated"],
 )
 
-# For the System UI's CMake build: the policy core and the simulated backend,
-# linked into the host process for this increment (IVX-AUD §19.3).
+# The PipeWire backend: the AUD properties on a live graph (step 4).
+cc_library(
+    name = "pipewire",
+    srcs = ["PipeWire.cpp"],
+    hdrs = ["PipeWire.h"],
+    visibility = ["//visibility:public"],
+    deps = [":audio", "@noble_pipewire//:pipewire"],
+)
+
+cc_binary(
+    name = "pipewire_test_bin",
+    testonly = True,
+    srcs = ["pipewire_test.cpp"],
+    deps = [":audio", ":pipewire", "@noble_pipewire//:pipewire"],
+)
+
+# Against a private daemon with a null sink (host tier).
+sh_test(
+    name = "pipewire_test",
+    size = "small",
+    srcs = ["run-pipewire.sh"],
+    args = [
+        "$(rootpath :pipewire_test_bin)",
+        "$(rootpath @noble_pipewire//:ROOT)",
+        "$(rootpath @noble_sysroot//:ROOT)",
+        "$(rootpath testdata/pipewire.conf)",
+    ],
+    data = [
+        "testdata/pipewire.conf",
+        ":pipewire_test_bin",
+        "@noble_pipewire//:ROOT",
+        "@noble_pipewire//:runtime",
+        "@noble_sysroot//:ROOT",
+    ],
+)
+
+# For the System UI's CMake build: the policy core and both backends, linked
+# into the host process (IVX-AUD §19.3). The PipeWire client library itself is
+# linked by CMake (-DPIPEWIRE_ROOT).
 cc_static_library(
     name = "libaudio",
-    deps = [":audio", ":simulated"],
+    deps = [":audio", ":pipewire", ":simulated"],
     visibility = ["//visibility:public"],
 )
 
 filegroup(
     name = "headers",
-    srcs = ["Audio.h", "Backend.h", "Policy.h", "Random.h", "Simulated.h"],
+    srcs = ["Audio.h", "Backend.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h"],
     visibility = ["//visibility:public"],
 )

@@ -7,14 +7,21 @@ using namespace ivx::audio;
 AudioHost::AudioHost(const QString& backend, uint64_t epoch, QObject* parent)
     : QObject(parent),
       sim_(backend == "simulated" ? std::make_unique<SimulatedBackend>() : nullptr),
-      backendName_(sim_ ? "simulated" : "none"),
-      error_(sim_ ? QString() : QString("unknown audio backend \"%1\"").arg(backend)),
+      pw_(backend == "pipewire" ? std::make_unique<PipeWireBackend>() : nullptr),
+      backendName_(sim_ ? "simulated" : pw_ ? "pipewire" : "none"),
+      error_(sim_ || pw_ ? QString() : QString("unknown audio backend \"%1\"").arg(backend)),
       policy_(Config::reference(), tracing_, clock_, entropy_, epoch ? epoch : (entropy_.next() >> 12) | 1) {
     binding_ = policy_.binding();  // the preapproved local control
     policy_.connect([this](const FocusEvent& e) { delivered(e); },
                     [this](const Snapshot& s) { published(s); });
     note(QString("aud.start epoch=%1 backend=%2%3").arg(policy_.epoch()).arg(backendName_)
-             .arg(sim_ ? " (SIMULATED: no audio graph)" : " (" + error_ + ")"));
+             .arg(sim_ ? " (SIMULATED: no audio graph)" : pw_ ? "" : " (" + error_ + ")"));
+    if (pw_) {
+        pw_->attach(tracing_);
+        // From PipeWire's thread: only post; events are delivered on this one.
+        pw_->onWake([this] { QMetaObject::invokeMethod(this, [this] { schedulePump(); }, Qt::QueuedConnection); });
+        if (!pw_->start()) error_ = QString::fromStdString(pw_->error());
+    }
     if (sim_) {
         sim_->attach(tracing_);
         sim_->start();
@@ -28,7 +35,15 @@ AudioHost::AudioHost(const QString& backend, uint64_t epoch, QObject* parent)
     tick_.start();
 }
 
-AudioHost::~AudioHost() = default;
+AudioHost::~AudioHost() {
+    pw_.reset();  // stop PipeWire's thread before what it posts to goes away
+}
+
+QString AudioHost::error() const {
+    if (!error_.isEmpty() || !pw_ || pw_->connected()) return error_;
+    const auto e = pw_->error();
+    return e.empty() ? QString("connecting to PipeWire") : QString::fromStdString(e);
+}
 
 void AudioHost::note(const QString& line) {
     trace_ << QString("%1 %2").arg(clock_.now(), 7).arg(line);
@@ -40,6 +55,7 @@ void AudioHost::schedulePump() {
     QTimer::singleShot(0, this, [this] {
         pumpQueued_ = false;
         if (sim_) while (sim_->pump()) {}
+        if (pw_) while (pw_->pump()) {}
     });
 }
 
@@ -48,6 +64,10 @@ void AudioHost::schedulePump() {
 void AudioHost::Tracing::apply(const Command& c) {
     host.note(QString("backend.command req=%1 node=%2 %3=%4 epoch=%5")
                   .arg(c.request).arg(c.node).arg(name(c.property)).arg(c.value, 0, 'f', 4).arg(c.epoch));
+    if (host.pw_) {
+        host.pw_->apply(c);  // confirmed later, from PipeWire's thread via pump()
+        return;
+    }
     if (!host.sim_) return;  // no backend: nothing is ever confirmed, nothing granted
     host.sim_->apply(c);
     host.schedulePump();

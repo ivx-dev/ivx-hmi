@@ -28,6 +28,7 @@ sh_test(
     name = "audio_ui_test",
     size = "small",
     srcs = ["run-audio.sh"],
-    args = ["$(rootpath //system-ui:audio_ui_test)"] + ["$(rootpath %s)" % target for target in FEATURES[:6]],
-    data = ["//system-ui:audio_ui_test"] + FEATURES[:6],
+    args = ["$(rootpath //system-ui:audio_ui_test)"] + ["$(rootpath %s)" % target for target in FEATURES[:6]] +
+           ["$(rootpath @noble_pipewire//:ROOT)"],
+    data = ["//system-ui:audio_ui_test", "@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"] + FEATURES[:6],
 )

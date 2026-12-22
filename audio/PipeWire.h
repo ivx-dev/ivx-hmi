@@ -1,0 +1,73 @@
+#pragma once
+
+// The PipeWire backend (IVX-AUD §14.1, step 4): the four AUD properties on a
+// live PipeWire graph, behind the same Backend interface as the simulated one.
+//
+// What it reads and writes (see Backend.h):
+//   StreamGain / StreamMute  Props.volume / Props.mute on a playback stream
+//                            node (media.class Stream/Output/Audio).
+//   MasterGain / MasterMute  the same on the default sink: the metadata
+//                            "default" key default.audio.sink when a session
+//                            manager sets it, else the Audio/Sink with the
+//                            highest priority.session.
+// Props.channelVolumes is never written: it is the client's own volume.
+//
+// A command is confirmed when the node reports the value back in a Props param
+// event (or at once, if it already holds it); a node that answers with an error
+// fails it. A changed value with nothing pending is another writer: observed().
+//
+// Trust: StreamInfo.pid is pipewire.sec.pid, which the daemon takes from the
+// socket's peer credentials, not the application.process.id the client claims.
+// A client whose pid PipeWire does not know gets pid 0, so it never binds.
+//
+// Threads: PipeWire runs on its own thread loop. apply() may be called from any
+// thread and never calls back. Events are queued and delivered by pump(), on
+// the caller's thread; the wake callback (from the PipeWire thread) says when
+// there is something to pump. A lost daemon is reconnected every 500 ms; each
+// connection is a new epoch, announced by restarted() with the whole graph once
+// it has been read.
+
+#include "Backend.h"
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace ivx::audio {
+
+class PipeWireBackend : public Backend {
+public:
+    // remote: the daemon's socket name (empty: PIPEWIRE_REMOTE or "pipewire-0").
+    explicit PipeWireBackend(std::string remote = {});
+    ~PipeWireBackend() override;
+    PipeWireBackend(const PipeWireBackend&) = delete;
+    PipeWireBackend& operator=(const PipeWireBackend&) = delete;
+
+    void attach(BackendEvents& events) { events_ = &events; }
+    void onWake(std::function<void()> wake);  // set before start()
+
+    // Starts the thread loop and connects. False if PipeWire could not be set
+    // up at all (error() says why); a daemon that is not there yet is not an
+    // error: the backend keeps trying.
+    bool start();
+
+    void apply(const Command& command) override;
+    size_t pump();  // deliver queued events here; returns how many
+
+    uint64_t epoch() const;      // current connection's epoch, 0 before the first
+    bool connected() const;      // connected and the graph read
+    std::string error() const;   // the last connection or setup error
+    size_t stale() const;        // commands for an earlier epoch, dropped
+
+    // Props.channelVolumes of a node as last reported (the client's own volume;
+    // AUD never writes it). Empty if unknown. For evidence and tests.
+    std::vector<float> channelVolumes(uint64_t node) const;
+
+    struct Impl;
+
+private:
+    BackendEvents* events_ = nullptr;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace ivx::audio

@@ -3,6 +3,7 @@
 #include "Experience.h"
 #include "Policy.h"
 #include "Random.h"
+#include "PipeWire.h"
 #include "Simulated.h"
 #include <QElapsedTimer>
 #include <QObject>
@@ -17,9 +18,9 @@ namespace exp = ivx::experience;
 
 // The System UI host's typed in-process adapter for AUD (IVX-AUD §19.2, host
 // SITL): the policy core and its backend on this event loop. The backend is
-// chosen by name at start ("simulated" is the only one built so far, and it is
-// labelled so in `backend` and in the trace); an unknown name leaves AUD without
-// a backend: nothing is granted, and `error` says why. The service epoch differs
+// chosen by name at start: "pipewire" (the live graph), or "simulated" (no
+// audio at all, labelled so in `backend` and in the trace). An unknown name
+// leaves AUD without a backend: nothing is granted, and `error` says why. The service epoch differs
 // per start, so a restarted System UI's predecessor's tokens are stale.
 //   - Functional adapters (fixtures in this increment) register and request focus
 //     from AUD directly, through policy().
@@ -36,7 +37,7 @@ class AudioHost : public QObject {
     Q_PROPERTY(bool muted READ muted NOTIFY changed FINAL)          // confirmed master mute
     Q_PROPERTY(bool degraded READ degraded NOTIFY changed FINAL)
     Q_PROPERTY(QString backend READ backendName CONSTANT FINAL)    // "simulated", or "none"
-    Q_PROPERTY(QString error READ error CONSTANT FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY changed FINAL)
 
 public:
     // epoch 0: a fresh random service epoch for this start.
@@ -45,13 +46,14 @@ public:
 
     audio::Policy& policy() { return policy_; }
     audio::SimulatedBackend* simulated() { return sim_.get(); }  // null unless simulated
+    audio::PipeWireBackend* pipewire() { return pw_.get(); }     // null unless pipewire
     const audio::Snapshot& snapshot() const { return snapshot_; }
 
     double baseGain() const { return snapshot_.baseGain; }
     bool muted() const { return snapshot_.userMute; }
     bool degraded() const { return snapshot_.degraded; }
     QString backendName() const { return backendName_; }
-    QString error() const { return error_; }
+    QString error() const;  // why there is no audio graph, if there is none
 
     // L7 -> AUD (AudioControlIntent) under the binding L7 has applied. The result
     // is AUD's reason; the property changes only when the backend confirms.
@@ -110,6 +112,7 @@ private:
     SteadyClock clock_;
     audio::RandomEntropy entropy_;
     std::unique_ptr<audio::SimulatedBackend> sim_;
+    std::unique_ptr<audio::PipeWireBackend> pw_;
     QString backendName_, error_;
     Tracing tracing_{*this};
     audio::Policy policy_;

@@ -1,0 +1,620 @@
+#include "PipeWire.h"
+
+#include <pipewire/extensions/metadata.h>
+#include <pipewire/pipewire.h>
+#include <spa/param/props.h>
+#include <spa/pod/builder.h>
+#include <spa/pod/iter.h>
+#include <spa/utils/result.h>
+
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <mutex>
+
+namespace ivx::audio {
+
+namespace {
+
+bool same(double a, double b) { return std::fabs(a - b) < 1e-4; }
+uint64_t number(const char* s) { return s ? std::strtoull(s, nullptr, 10) : 0; }
+std::string text(const char* s) { return s ? s : ""; }
+
+const char* const StreamClass = "Stream/Output/Audio";
+const char* const SinkClass = "Audio/Sink";
+const char* const TokenKey = "ivx.aud.stream";
+
+}  // namespace
+
+struct PipeWireBackend::Impl {
+    explicit Impl(PipeWireBackend& o, std::string r) : owner(o), remote(std::move(r)) {}
+
+    PipeWireBackend& owner;
+    std::string remote;
+    std::function<void()> wake;
+
+    pw_thread_loop* loop = nullptr;
+    pw_context* context = nullptr;
+    pw_core* core = nullptr;
+    pw_registry* registry = nullptr;
+    spa_hook coreListener{}, registryListener{};
+    spa_source* retry = nullptr;
+
+    std::atomic<uint64_t> epoch{0};
+    std::atomic<bool> ready{false};
+    std::atomic<size_t> staleCount{0};
+    bool lost = false;      // connection gone; torn down from the retry timer, not its own callback
+    std::string lastError;  // under the loop lock
+
+    struct Node {
+        Impl* impl = nullptr;
+        uint32_t id = 0;
+        pw_proxy* proxy = nullptr;
+        spa_hook proxyListener{}, nodeListener{};
+        uint64_t serial = 0;
+        std::string name, mediaClass;
+        int priority = 0;  // priority.session
+        uint32_t client = 0;
+        StreamInfo info;
+        bool announced = false;
+        bool haveVolume = false, haveMute = false;
+        double volume = 1;
+        bool mute = false;
+        std::vector<float> channelVolumes;
+        bool stream() const { return mediaClass == StreamClass; }
+        bool sink() const { return mediaClass == SinkClass; }
+    };
+    std::map<uint32_t, std::unique_ptr<Node>> nodes;  // by global id (ids are reused: never exposed)
+    std::map<uint32_t, uint64_t> clientPid;           // client global id -> pipewire.sec.pid
+
+    struct Metadata {
+        Impl* impl = nullptr;
+        uint32_t id = 0;
+        pw_proxy* proxy = nullptr;
+        spa_hook listener{};
+    };
+    std::unique_ptr<Metadata> metadata;
+    std::string defaultSink;  // node.name from default.audio.sink
+    uint64_t master = 0;      // serial of the default sink, 0 if none
+
+    int listSync = -1, graphSync = -1;
+    std::map<int, uint32_t> nodeSync;  // core sync seq -> node waiting to be announced
+
+    struct Pending {
+        uint64_t request = 0;
+        double value = 0;
+        int seq = 0;
+    };
+    std::map<std::pair<uint64_t, Property>, Pending> pending;  // node: MasterNode for the master
+
+    std::mutex queueMutex;
+    std::deque<std::function<void(BackendEvents&)>> queue;
+
+    // --- delivery -----------------------------------------------------------
+
+    void post(std::function<void(BackendEvents&)> event) {
+        {
+            std::lock_guard<std::mutex> lock(queueMutex);
+            queue.push_back(std::move(event));
+        }
+        if (wake) wake();
+    }
+
+    // --- connection ---------------------------------------------------------
+
+    void connect() {
+        pw_properties* props = remote.empty() ? nullptr : pw_properties_new(PW_KEY_REMOTE_NAME, remote.c_str(), nullptr);
+        core = pw_context_connect(context, props, 0);
+        if (!core) {
+            lastError = std::string("cannot connect to PipeWire: ") + std::strerror(errno);
+            scheduleRetry();
+            return;
+        }
+        ++epoch;
+        ready = false;
+        static const pw_core_events coreEvents = [] {
+            pw_core_events e{};
+            e.version = PW_VERSION_CORE_EVENTS;
+            e.done = [](void* data, uint32_t id, int seq) { static_cast<Impl*>(data)->done(id, seq); };
+            e.error = [](void* data, uint32_t id, int seq, int res, const char* message) {
+                static_cast<Impl*>(data)->coreError(id, seq, res, message);
+            };
+            return e;
+        }();
+        pw_core_add_listener(core, &coreListener, &coreEvents, this);
+        registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
+        static const pw_registry_events registryEvents = [] {
+            pw_registry_events e{};
+            e.version = PW_VERSION_REGISTRY_EVENTS;
+            e.global = [](void* data, uint32_t id, uint32_t, const char* type, uint32_t, const spa_dict* props) {
+                static_cast<Impl*>(data)->global(id, type, props);
+            };
+            e.global_remove = [](void* data, uint32_t id) { static_cast<Impl*>(data)->globalRemove(id); };
+            return e;
+        }();
+        pw_registry_add_listener(registry, &registryListener, &registryEvents, this);
+        listSync = pw_core_sync(core, PW_ID_CORE, 0);
+        graphSync = -1;
+    }
+
+    void disconnect() {
+        ready = false;
+        for (auto& [id, n] : nodes) destroy(*n);
+        nodes.clear();
+        clientPid.clear();
+        if (metadata) {
+            spa_hook_remove(&metadata->listener);
+            pw_proxy_destroy(metadata->proxy);
+            metadata.reset();
+        }
+        defaultSink.clear();
+        master = 0;
+        pending.clear();  // lost with the epoch, as AUD expects
+        nodeSync.clear();
+        if (registry) {
+            spa_hook_remove(&registryListener);
+            pw_proxy_destroy(reinterpret_cast<pw_proxy*>(registry));
+            registry = nullptr;
+        }
+        if (core) {
+            spa_hook_remove(&coreListener);
+            pw_core_disconnect(core);
+            core = nullptr;
+        }
+    }
+
+    void scheduleRetry(long ms = 500) {
+        pw_loop* l = pw_thread_loop_get_loop(loop);
+        if (!retry)
+            retry = pw_loop_add_timer(l, [](void* data, uint64_t) {
+                auto* self = static_cast<Impl*>(data);
+                if (self->lost) {
+                    self->lost = false;
+                    self->disconnect();
+                    self->scheduleRetry();
+                    return;
+                }
+                if (!self->core) self->connect();
+            }, this);
+        timespec t{0, ms * 1000 * 1000};
+        pw_loop_update_timer(l, retry, &t, nullptr, false);
+    }
+
+    void coreError(uint32_t id, int seq, int res, const char* message) {
+        (void)seq;
+        if (id == PW_ID_CORE && res == -EPIPE) {
+            lastError = std::string("PipeWire connection lost: ") + text(message);
+            ready = false;
+            lost = true;
+            scheduleRetry(1);  // tear down at once, outside this callback; reconnect after 500 ms
+        }
+    }
+
+    void done(uint32_t id, int seq) {
+        if (id != PW_ID_CORE) return;
+        if (seq == listSync) {
+            // Every global is listed and bound; one more round trip and every
+            // bound node has sent its info and Props.
+            listSync = -1;
+            graphSync = pw_core_sync(core, PW_ID_CORE, 0);
+        } else if (seq == graphSync) {
+            graphSync = -1;
+            nodeSync.clear();
+            for (auto& [nid, n] : nodes) n->announced = true;
+            chooseMaster(false);
+            BackendSnapshot snap;
+            for (auto& [nid, n] : nodes)
+                if (n->stream()) snap.streams.push_back(streamInfo(*n));
+            if (const Node* m = bySerial(master)) {
+                snap.values.push_back({MasterNode, Property::MasterGain, m->volume});
+                snap.values.push_back({MasterNode, Property::MasterMute, m->mute ? 1.0 : 0.0});
+            }
+            const uint64_t e = epoch;
+            ready = true;
+            lastError.clear();
+            post([e, snap](BackendEvents& ev) { ev.restarted(e, snap); });
+        } else if (auto it = nodeSync.find(seq); it != nodeSync.end()) {
+            const uint32_t nid = it->second;
+            nodeSync.erase(it);
+            auto n = nodes.find(nid);
+            if (n == nodes.end() || !ready) return;
+            n->second->announced = true;
+            if (n->second->stream()) {
+                const uint64_t e = epoch;
+                const StreamInfo info = streamInfo(*n->second);
+                post([e, info](BackendEvents& ev) { ev.appeared(e, info); });
+            } else {
+                chooseMaster(true);
+            }
+        }
+    }
+
+    // --- registry -----------------------------------------------------------
+
+    void global(uint32_t id, const char* type, const spa_dict* props) {
+        if (std::strcmp(type, PW_TYPE_INTERFACE_Client) == 0) {
+            clientPid[id] = number(spa_dict_lookup(props, PW_KEY_SEC_PID));
+        } else if (std::strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0) {
+            if (text(spa_dict_lookup(props, PW_KEY_METADATA_NAME)) == "default" && !metadata) bindMetadata(id);
+        } else if (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
+            const std::string cls = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
+            if (cls != StreamClass && cls != SinkClass) return;
+            bindNode(id, props);
+        }
+    }
+
+    void globalRemove(uint32_t id) {
+        clientPid.erase(id);
+        if (metadata && metadata->id == id) {
+            spa_hook_remove(&metadata->listener);
+            pw_proxy_destroy(metadata->proxy);
+            metadata.reset();
+            defaultSink.clear();
+            chooseMaster(true);
+        }
+        auto it = nodes.find(id);
+        if (it == nodes.end()) return;
+        std::unique_ptr<Node> n = std::move(it->second);
+        nodes.erase(it);
+        const uint64_t e = epoch, serial = n->serial;
+        if (n->stream()) {
+            pending.erase({serial, Property::StreamGain});
+            pending.erase({serial, Property::StreamMute});
+            if (n->announced && ready) post([e, serial](BackendEvents& ev) { ev.gone(e, serial); });
+        }
+        destroy(*n);
+        if (n->sink() && serial == master) chooseMaster(true);
+    }
+
+    void bindNode(uint32_t id, const spa_dict* props) {
+        auto n = std::make_unique<Node>();
+        n->impl = this;
+        n->id = id;
+        n->serial = number(spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL));
+        n->mediaClass = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
+        n->name = text(spa_dict_lookup(props, PW_KEY_NODE_NAME));
+        n->priority = int(number(spa_dict_lookup(props, PW_KEY_PRIORITY_SESSION)));
+        n->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
+        if (!n->proxy) return;
+        static const pw_proxy_events proxyEvents = [] {
+            pw_proxy_events e{};
+            e.version = PW_VERSION_PROXY_EVENTS;
+            e.error = [](void* data, int seq, int res, const char* message) {
+                auto* node = static_cast<Node*>(data);
+                node->impl->nodeError(*node, seq, res, message);
+            };
+            return e;
+        }();
+        static const pw_node_events nodeEvents = [] {
+            pw_node_events e{};
+            e.version = PW_VERSION_NODE_EVENTS;
+            e.info = [](void* data, const pw_node_info* info) {
+                auto* node = static_cast<Node*>(data);
+                node->impl->nodeInfo(*node, info);
+            };
+            e.param = [](void* data, int, uint32_t id, uint32_t, uint32_t, const spa_pod* param) {
+                auto* node = static_cast<Node*>(data);
+                if (id == SPA_PARAM_Props) node->impl->nodeProps(*node, param);
+            };
+            return e;
+        }();
+        pw_proxy_add_listener(n->proxy, &n->proxyListener, &proxyEvents, n.get());
+        auto* node = reinterpret_cast<pw_node*>(n->proxy);
+        pw_node_add_listener(node, &n->nodeListener, &nodeEvents, n.get());
+        uint32_t ids[] = {SPA_PARAM_Props};
+        pw_node_subscribe_params(node, ids, 1);
+        nodeSync[pw_core_sync(core, PW_ID_CORE, 0)] = id;
+        nodes[id] = std::move(n);
+    }
+
+    void destroy(Node& n) {
+        if (!n.proxy) return;
+        spa_hook_remove(&n.nodeListener);
+        spa_hook_remove(&n.proxyListener);
+        pw_proxy_destroy(n.proxy);
+        n.proxy = nullptr;
+    }
+
+    void bindMetadata(uint32_t id) {
+        auto m = std::make_unique<Metadata>();
+        m->impl = this;
+        m->id = id;
+        m->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Metadata, PW_VERSION_METADATA, 0));
+        if (!m->proxy) return;
+        static const pw_metadata_events events = [] {
+            pw_metadata_events e{};
+            e.version = PW_VERSION_METADATA_EVENTS;
+            e.property = [](void* data, uint32_t subject, const char* key, const char*, const char* value) -> int {
+                auto* meta = static_cast<Metadata*>(data);
+                if (subject == PW_ID_CORE && (!key || std::strcmp(key, "default.audio.sink") == 0))
+                    meta->impl->setDefaultSink(value);
+                return 0;
+            };
+            return e;
+        }();
+        pw_metadata_add_listener(reinterpret_cast<pw_metadata*>(m->proxy), &m->listener, &events, m.get());
+        metadata = std::move(m);
+    }
+
+    // value: JSON such as {"name":"alsa_output.pci..."}; null clears.
+    void setDefaultSink(const char* value) {
+        std::string name;
+        if (value) {
+            const std::string v = value;
+            const auto k = v.find("\"name\"");
+            const auto a = k == std::string::npos ? k : v.find('"', v.find(':', k) + 1);
+            const auto b = a == std::string::npos ? a : v.find('"', a + 1);
+            if (b != std::string::npos) name = v.substr(a + 1, b - a - 1);
+        }
+        defaultSink = name;
+        chooseMaster(true);
+    }
+
+    void chooseMaster(bool announce) {
+        const Node* best = nullptr;
+        for (auto& [id, n] : nodes) {
+            if (!n->sink() || !n->announced) continue;
+            if (!defaultSink.empty() && n->name == defaultSink) {
+                best = n.get();
+                break;
+            }
+            if (!best || n->priority > best->priority || (n->priority == best->priority && n->serial < best->serial))
+                best = n.get();
+        }
+        const uint64_t chosen = best ? best->serial : 0;
+        if (chosen == master) return;
+        master = chosen;
+        pending.erase({MasterNode, Property::MasterGain});
+        pending.erase({MasterNode, Property::MasterMute});
+        if (!announce || !ready || !best) return;
+        // A different sink is the master now: its values are what AUD sees.
+        const uint64_t e = epoch;
+        const PropertyValue gain{MasterNode, Property::MasterGain, best->volume};
+        const PropertyValue mute{MasterNode, Property::MasterMute, best->mute ? 1.0 : 0.0};
+        post([e, gain, mute](BackendEvents& ev) {
+            ev.observed(e, gain);
+            ev.observed(e, mute);
+        });
+    }
+
+    // --- nodes --------------------------------------------------------------
+
+    StreamInfo streamInfo(const Node& n) const {
+        StreamInfo s = n.info;
+        s.node = n.serial;
+        auto pid = clientPid.find(n.client);
+        s.pid = pid == clientPid.end() ? 0 : pid->second;
+        s.gain = n.volume;
+        s.muted = n.mute;
+        return s;
+    }
+
+    Node* bySerial(uint64_t serial) {
+        if (!serial) return nullptr;
+        for (auto& [id, n] : nodes)
+            if (n->serial == serial) return n.get();
+        return nullptr;
+    }
+
+    void nodeInfo(Node& n, const pw_node_info* info) {
+        if ((info->change_mask & PW_NODE_CHANGE_MASK_PROPS) && info->props) {
+            const spa_dict* p = info->props;
+            n.info.app = text(spa_dict_lookup(p, PW_KEY_APP_NAME));
+            n.info.mediaRole = text(spa_dict_lookup(p, PW_KEY_MEDIA_ROLE));
+            n.info.token = text(spa_dict_lookup(p, TokenKey));
+            n.client = uint32_t(number(spa_dict_lookup(p, PW_KEY_CLIENT_ID)));
+            if (const char* s = spa_dict_lookup(p, PW_KEY_OBJECT_SERIAL)) n.serial = number(s);
+        }
+        if (info->change_mask & PW_NODE_CHANGE_MASK_STATE) {
+            const bool running = info->state == PW_NODE_STATE_RUNNING;
+            if (running != n.info.running) {
+                n.info.running = running;
+                if (n.stream() && n.announced && ready) {
+                    const uint64_t e = epoch, serial = n.serial;
+                    post([e, serial, running](BackendEvents& ev) { ev.running(e, serial, running); });
+                }
+            }
+        }
+    }
+
+    void nodeProps(Node& n, const spa_pod* param) {
+        if (!param || !spa_pod_is_object_type(param, SPA_TYPE_OBJECT_Props)) return;
+        const auto* obj = reinterpret_cast<const spa_pod_object*>(param);
+        const spa_pod_prop* prop;
+        SPA_POD_OBJECT_FOREACH(obj, prop) {
+            switch (prop->key) {
+            case SPA_PROP_volume: {
+                float f;
+                if (spa_pod_get_float(&prop->value, &f) == 0) {
+                    const bool first = !n.haveVolume;
+                    n.haveVolume = true;
+                    if (first || !same(f, n.volume)) {
+                        n.volume = f;
+                        changed(n, n.sink() ? Property::MasterGain : Property::StreamGain, f);
+                    }
+                }
+                break;
+            }
+            case SPA_PROP_mute: {
+                bool b;
+                if (spa_pod_get_bool(&prop->value, &b) == 0) {
+                    const bool first = !n.haveMute;
+                    n.haveMute = true;
+                    if (first || b != n.mute) {
+                        n.mute = b;
+                        changed(n, n.sink() ? Property::MasterMute : Property::StreamMute, b ? 1.0 : 0.0);
+                    }
+                }
+                break;
+            }
+            case SPA_PROP_channelVolumes: {
+                float v[64];
+                const uint32_t count = spa_pod_copy_array(&prop->value, SPA_TYPE_Float, v, 64);
+                n.channelVolumes.assign(v, v + count);
+                break;
+            }
+            default:
+                break;
+            }
+        }
+    }
+
+    // A reported value: the confirmation of AUD's command, or another writer.
+    void changed(Node& n, Property p, double value) {
+        const bool isMaster = n.sink();
+        if (isMaster && n.serial != master) return;
+        const uint64_t key = isMaster ? MasterNode : n.serial;
+        const uint64_t e = epoch;
+        auto it = pending.find({key, p});
+        if (it != pending.end()) {
+            if (!same(it->second.value, value)) return;  // an earlier value on its way
+            const uint64_t request = it->second.request;
+            pending.erase(it);
+            post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });
+            return;
+        }
+        if (!n.announced || !ready) return;  // part of the snapshot or of appeared()
+        const PropertyValue v{key, p, value};
+        post([e, v](BackendEvents& ev) { ev.observed(e, v); });
+    }
+
+    void nodeError(Node& n, int seq, int res, const char* message) {
+        const uint64_t key = n.sink() ? MasterNode : n.serial;
+        for (auto it = pending.begin(); it != pending.end(); ++it) {
+            if (it->first.first != key || it->second.seq != seq) continue;
+            const uint64_t e = epoch, request = it->second.request;
+            const std::string why = text(message) + " (" + spa_strerror(res) + ")";
+            pending.erase(it);
+            post([e, request, why](BackendEvents& ev) { ev.failed(e, request, why); });
+            return;
+        }
+    }
+
+    // --- commands -----------------------------------------------------------
+
+    void apply(const Command& c) {
+        if (c.epoch != epoch || !core || !ready) {
+            ++staleCount;  // lost with its epoch, like a queued command at a restart
+            return;
+        }
+        const bool masterProp = c.property == Property::MasterGain || c.property == Property::MasterMute;
+        const uint64_t e = epoch, request = c.request;
+        Node* n = nullptr;
+        if (masterProp == (c.node == MasterNode)) n = masterProp ? bySerial(master) : bySerial(c.node);
+        if (n && !masterProp && !n->stream()) n = nullptr;
+        if (!n) {
+            post([e, request](BackendEvents& ev) { ev.failed(e, request, "no such node"); });
+            return;
+        }
+        const bool gain = c.property == Property::StreamGain || c.property == Property::MasterGain;
+        const double value = gain ? c.value : (c.value > 0.5 ? 1.0 : 0.0);
+        const std::pair<uint64_t, Property> key{c.node, c.property};
+        const double current = gain ? n->volume : (n->mute ? 1.0 : 0.0);
+        const bool known = gain ? n->haveVolume : n->haveMute;
+        if (!pending.count(key) && known && same(current, value)) {
+            // Already so: no Props event would come.
+            post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });
+            return;
+        }
+        uint8_t buffer[256];
+        spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+        spa_pod_frame f;
+        spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+        if (gain) {
+            spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
+            spa_pod_builder_float(&b, float(value));
+        } else {
+            spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
+            spa_pod_builder_bool(&b, value > 0.5);
+        }
+        auto* pod = static_cast<spa_pod*>(spa_pod_builder_pop(&b, &f));
+        const int seq = pw_node_set_param(reinterpret_cast<pw_node*>(n->proxy), SPA_PARAM_Props, 0, pod);
+        pending[key] = {request, value, seq};
+    }
+};
+
+PipeWireBackend::PipeWireBackend(std::string remote) : impl_(std::make_unique<Impl>(*this, std::move(remote))) {
+    pw_init(nullptr, nullptr);
+}
+
+PipeWireBackend::~PipeWireBackend() {
+    if (impl_->loop) {
+        pw_thread_loop_stop(impl_->loop);
+        impl_->disconnect();
+        if (impl_->retry) pw_loop_destroy_source(pw_thread_loop_get_loop(impl_->loop), impl_->retry);
+        if (impl_->context) pw_context_destroy(impl_->context);
+        pw_thread_loop_destroy(impl_->loop);
+    }
+    pw_deinit();
+}
+
+void PipeWireBackend::onWake(std::function<void()> wake) { impl_->wake = std::move(wake); }
+
+bool PipeWireBackend::start() {
+    if (impl_->loop) return true;
+    impl_->loop = pw_thread_loop_new("ivx-aud-pw", nullptr);
+    if (!impl_->loop) {
+        impl_->lastError = "cannot create the PipeWire thread loop";
+        return false;
+    }
+    impl_->context = pw_context_new(pw_thread_loop_get_loop(impl_->loop), nullptr, 0);
+    if (!impl_->context) {
+        impl_->lastError = std::string("cannot create a PipeWire context: ") + std::strerror(errno);
+        return false;
+    }
+    if (pw_thread_loop_start(impl_->loop) < 0) {
+        impl_->lastError = "cannot start the PipeWire thread loop";
+        return false;
+    }
+    pw_thread_loop_lock(impl_->loop);
+    impl_->connect();
+    pw_thread_loop_unlock(impl_->loop);
+    return true;
+}
+
+void PipeWireBackend::apply(const Command& command) {
+    if (!impl_->loop) {
+        ++impl_->staleCount;
+        return;
+    }
+    pw_thread_loop_lock(impl_->loop);
+    impl_->apply(command);
+    pw_thread_loop_unlock(impl_->loop);
+}
+
+size_t PipeWireBackend::pump() {
+    std::deque<std::function<void(BackendEvents&)>> batch;
+    {
+        std::lock_guard<std::mutex> lock(impl_->queueMutex);
+        batch.swap(impl_->queue);
+    }
+    if (events_)
+        for (auto& event : batch) event(*events_);
+    return batch.size();
+}
+
+uint64_t PipeWireBackend::epoch() const { return impl_->epoch; }
+bool PipeWireBackend::connected() const { return impl_->ready; }
+size_t PipeWireBackend::stale() const { return impl_->staleCount; }
+
+std::string PipeWireBackend::error() const {
+    if (!impl_->loop) return impl_->lastError;
+    pw_thread_loop_lock(impl_->loop);
+    std::string e = impl_->lastError;
+    pw_thread_loop_unlock(impl_->loop);
+    return e;
+}
+
+std::vector<float> PipeWireBackend::channelVolumes(uint64_t node) const {
+    if (!impl_->loop) return {};
+    pw_thread_loop_lock(impl_->loop);
+    std::vector<float> v;
+    if (const auto* n = impl_->bySerial(node == MasterNode ? impl_->master : node)) v = n->channelVolumes;
+    pw_thread_loop_unlock(impl_->loop);
+    return v;
+}
+
+}  // namespace ivx::audio

@@ -19,9 +19,10 @@ git_override(
 
 register_toolchains("@ivx_toolchain//toolchain:all")
 
-# Qt 6.12.0 and the Ubuntu 24.04 libraries it links against (bazel/deps.bzl).
+# Qt 6.12.0 and the Ubuntu 24.04 libraries it links against, and PipeWire for
+# AUD (bazel/deps.bzl).
 hmi_deps = use_extension("//bazel:deps.bzl", "hmi_deps")
-use_repo(hmi_deps, "noble_sysroot", "qt")
+use_repo(hmi_deps, "noble_pipewire", "noble_sysroot", "qt")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
