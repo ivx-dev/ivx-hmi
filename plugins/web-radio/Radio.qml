@@ -46,8 +46,8 @@ QtObject {
     function next() { call("next", "/ui/next", {}) }
     function stop() { call("stop", "/ui/stop", {}) }
 
+    // The controls are off while one is pending or nobody is there.
     function call(name, route, body) {
-        if (pending || !available) return
         const mine = ++calls
         pending = name
         refusal = ""

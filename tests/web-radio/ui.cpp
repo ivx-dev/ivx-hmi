@@ -159,13 +159,13 @@ int main(int argc, char** argv) {
     host.tell("event " + radio(10, "starting", "swiss-jazz", "Radio <b>Swiss</b> Jazz"));
     CHECK(says("title", "Radio <b>Swiss</b> Jazz"));
     CHECK(part("title")->property("textFormat").toInt() == 0);  // Text.PlainText
-    host.tell("on /ui/next 200 " + radio(11, "starting", "groove-salad", "SomaFM Groove Salad"));
+    host.tell("on /ui/next 200 " + radio(11, "starting", "radio-paradise", "Radio Paradise"));
     CHECK(press("next") && wait([&] { return host.count("POST /ui/next") == 2; }));
-    host.tell("event " + radio(11, "starting", "groove-salad", "SomaFM Groove Salad"));
+    host.tell("event " + radio(11, "starting", "radio-paradise", "Radio Paradise"));
     host.tell("on /ui/stop 200 " + radio(12, "stopped"));
     CHECK(press("play") && wait([&] { return host.count("POST /ui/stop") == 1; }));  // it plays: the button stops
     host.tell("event " + radio(12, "stopped"));
-    CHECK(says("status", "Stopped") && says("title", "SomaFM Groove Salad"));
+    CHECK(says("status", "Stopped") && says("title", "Radio Paradise"));  // the last one, not the list's first
     // The next warning brings the list again, with the station that gave no sound.
     const int reads = host.count("GET /ui/stations");
     host.tell("event " + radio(13, "stopped", "", "", silent));

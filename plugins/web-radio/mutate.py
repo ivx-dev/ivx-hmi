@@ -13,7 +13,7 @@ root = pathlib.Path(__file__).resolve().parent.parent.parent
 R, C, P = ("plugins/web-radio/" + f for f in ("Radio.qml", "Controls.qml", "Panel.qml"))
 T, UI = "system-ui/qml/TopBar.qml", "web-radio:web_radio_ui"
 M = [
- (R, UI, "a second call while one is pending", "if (pending || !available) return", "if (!available) return"),
+ (C, UI, "a second call while one is pending", 'radio.available && radio.pending === ""', "radio.available"),
  (R, UI, "done at the answer, not at the event", "now.revision >= awaited.revision", "true"),
  (R, UI, "a refusal not said", '? (answer.error ?? qsTr("The radio could not do it."))', '? ""'),
  (R, UI, "a refusal hidden while it plays", 'refusal ? "failed" : active', "active"),
@@ -23,7 +23,7 @@ M = [
  (R, UI, "the last station forgotten", "if (station) last = station", ""),
  (R, UI, "the list read once", "onListedChanged: read()", ""),
  (R, UI, "an unknown state taken for a stop", 'what === "stopped" ? "stopped" : ""', '"stopped"'),
- (C, UI, "controls that work with nobody there", "radio.available && radio.pending", "radio.pending"),
+ (C, UI, "controls that work with nobody there", 'radio.available && radio.pending === ""', 'radio.pending === ""'),
  (C, UI, "the button always plays", "controls.radio.active ? controls.radio.stop()", "false ? controls.radio.stop()"),
  (P, UI, "the station that plays can be chosen", ' && !cell.on\n', "\n"),
  (T, UI, "a failed plugin not said in the launcher", 'model.state === "Failed"', "false"),
