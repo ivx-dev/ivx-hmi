@@ -1,0 +1,28 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "tool_check.cpp",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//tests/plugin:Support.h",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["tool_check"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)
+
+# The installer: every refusal, a kill at work, an update, removing.
+sh_test(
+    name = "tool_test",
+    size = "medium",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :tool_check)", "$(rootpath //plugin-tool:ivx-plugin)", "$(rootpath //tests/plugin:libtest-view.so)"],
+    data = [":tool_check", "//plugin-tool:ivx-plugin", "//tests/plugin:libtest-view.so"],
+)

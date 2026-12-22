@@ -1,0 +1,16 @@
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "plugin-tool",
+    srcs = glob(["*.cpp", "*.h"]) + [
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["ivx-plugin"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+    visibility = ["//visibility:public"],
+)

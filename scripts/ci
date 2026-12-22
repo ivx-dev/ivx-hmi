@@ -25,6 +25,7 @@ case "${1:-host}" in
     for test in audio_port audio_service_ui; do
         install -m 0644 "bazel-testlogs/tests/audiod/${test}_test/test.log" "reports/$test.log"
     done
+    install -m 0644 bazel-testlogs/tests/plugin-tool/tool_test/test.log reports/plugin-tool.log
     install -m 0644 bazel-testlogs/tests/plugin/plugin_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.log reports/web-radio.log
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.outputs/*.png reports/system-ui/
@@ -39,6 +40,7 @@ case "${1:-host}" in
         bazel-bin/features/radio/libradio-app.so \
         bazel-bin/plugins/web-radio/libweb-radio-view.so \
         bazel-bin/audiod/ivx-audiod bazel-bin/audiod/ivx-audiod-fixture \
+        bazel-bin/plugin-tool/ivx-plugin \
         bazel-bin/system-ui/ivx-system-ui bazel-bin/system-ui/system_ui_test \
         bazel-bin/system-ui/audio_ui_test > reports/sha256.txt
     find bazel-bin/features/radio/scaffold -type f -print0 | LC_ALL=C sort -z | \
