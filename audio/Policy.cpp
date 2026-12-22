@@ -220,7 +220,9 @@ void Policy::admit(Lease& l) {
     l.seq = ++seq_;
     l.restored = false;
     l.expiry = now + (l.mode == FocusMode::Gain ? config_.leaseTtl : l.duration);
-    l.deadline = now + config_.confirmTimeout + (pauses ? config_.pauseTimeout : 0);
+    // Two confirmations (what it ducks or silences, then its own stream), plus the
+    // pause bound when it suspends someone.
+    l.deadline = now + 2 * config_.confirmTimeout + (pauses ? config_.pauseTimeout : 0);
     set(l, LeaseState::Pending, Notice::None, Reason::None);
 }
 
@@ -266,19 +268,20 @@ bool Policy::affects(const Lease& l, const Stream& s) const {
     return a == Action::Duck || a == Action::Pause || a == Action::Replace;
 }
 
-bool Policy::ready(const Lease& l) const {
+// What the lease ducks or silences is confirmed (step 1 of a grant).
+bool Policy::othersReady(const Lease& l) const {
     if (reconciling_ || blocked(l)) return false;
-    const auto own = streams_.find(l.stream);
-    if (own == streams_.end()) return false;
-    if (own->second.node && (!settled(own->second.node, Property::StreamMute) ||
-                             !settled(own->second.node, Property::StreamGain)))
-        return false;
     for (const auto& [node, n] : nodes_) {
         if (!n.stream || n.stream == l.stream) continue;
         const Stream& s = streams_.at(n.stream);
         const Action a = action(l, s.role);
         if (a == Action::Duck) {
-            if (!settled(node, Property::StreamGain) && !silent(node)) return false;
+            // Against the gain the duck requires now, not the desired value of the
+            // last pass (which may not include this lease yet).
+            const auto p = props_.find({node, Property::StreamGain});
+            const bool applied = p != props_.end() && !p->second.request &&
+                                 same(p->second.confirmed, config_.trim(s.role) * duck(s));
+            if (!applied && !silent(node)) return false;
         } else if (a == Action::Pause || a == Action::Replace) {
             // Only a stream this lease actually silences: an admitted newer lease outranks it.
             bool outranks = false;
@@ -288,6 +291,17 @@ bool Policy::ready(const Lease& l) const {
         }
     }
     return true;
+}
+
+// The grant order: what the lease ducks or silences is confirmed, then its own
+// stream is unmuted (step() desires that only now), then that is confirmed, then
+// Active. A client that plays before its GAIN is not heard over an unducked source.
+bool Policy::ready(const Lease& l) const {
+    if (!othersReady(l)) return false;
+    const auto own = streams_.find(l.stream);
+    if (own == streams_.end()) return false;
+    return !own->second.node || (settled(own->second.node, Property::StreamMute) &&
+                                 settled(own->second.node, Property::StreamGain));
 }
 
 void Policy::lost(uint64_t node, Reason reason) {
@@ -375,7 +389,7 @@ bool Policy::step() {
             }
             l->restored = true;
             l->held = false;
-            l->deadline = now + config_.confirmTimeout;
+            l->deadline = now + 2 * config_.confirmTimeout;
             set(*l, LeaseState::Pending, Notice::None, Reason::None);
             changed = true;
         }
@@ -413,7 +427,7 @@ bool Policy::step() {
         for (const auto& [id, o] : leases_)
             if (o.stream == s->id && live(o.state)) l = &o;
         bool mute = config_.muteWithoutLease;
-        if (l && admitted(l->state)) mute = false;
+        if (l && admitted(l->state)) mute = l->state == LeaseState::Pending && !othersReady(*l);
         else if (l && l->state == LeaseState::Suspended) mute = now >= l->pauseDeadline;
         want[{node, Property::StreamMute}] = mute ? 1 : 0;
     }
@@ -677,6 +691,23 @@ Reason Policy::setUserVolume(const Binding& binding, uint64_t epoch, double gain
     if (binding != binding_) return Reason::StaleBinding;
     if (!(gain >= 0 && gain <= 1)) return Reason::InvalidValue;
     base_ = gain;
+    dirty_ = true;
+    return Reason::None;
+}
+
+Reason Policy::stepUserVolume(const Binding& binding, uint64_t epoch, int steps) {
+    Scope scope(*this);
+    if (epoch != epoch_) return Reason::StaleEpoch;
+    if (binding != binding_) return Reason::StaleBinding;
+    double current = 0;
+    if (base_) {
+        current = *base_;  // where AUD is taking it
+    } else if (const auto it = props_.find({MasterNode, Property::MasterGain});
+               it != props_.end() && it->second.confirmed) {
+        current = *it->second.confirmed;
+    }
+    const double step = config_.volumeStep;
+    base_ = std::clamp(std::round(current / step + steps) * step, 0.0, 1.0);
     dirty_ = true;
     return Reason::None;
 }

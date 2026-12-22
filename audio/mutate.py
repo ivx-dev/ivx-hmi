@@ -20,7 +20,10 @@ log = root / ("bazel-testlogs/tests/system-ui/audio_ui_test/test.log" if UI else
 test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
 
 M = [
- ("grant before confirmation", "    if (reconciling_ || blocked(l)) return false;\n    const auto own", "    return true;\n    const auto own"),
+ ("grant before confirmation", "    if (!othersReady(l)) return false;\n    const auto own", "    const auto own"),
+ ("own stream unmuted before the others are confirmed", "mute = l->state == LeaseState::Pending && !othersReady(*l);", "mute = false;"),
+ ("duck readiness against the last desired value", "same(p->second.confirmed, config_.trim(s.role) * duck(s));", "(!p->second.desired || same(p->second.confirmed, *p->second.desired));"),
+ ("relative steps from the confirmed value", "    if (base_) {\n        current = *base_;  // where AUD is taking it", "    if (false) {\n        current = *base_;  // where AUD is taking it"),
  ("ducks stack multiplicatively", "g = std::min(g, gain);", "g = g * gain;"),
  ("ended leases keep ducking", "if (m.stream == s.id || !(admitted(m.state) || m.held)) continue;", "if (m.stream == s.id) continue;"),
  ("no confirmation bound", "if (!p.request || now <= p.deadline) continue;", "if (true) continue;"),
@@ -65,6 +68,8 @@ M_UI = [
  ("observations not sent to L8", "    if (!experience_) return;\n    const auto o = observation(false);", "    return;\n    const auto o = observation(false);"),
  ("activity context not forwarded", "    policy_.observeActivity(context_);", ""),
  ("applied binding ignored", "    const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), gain);", "    const Reason r = policy_.setUserVolume(policy_.binding(), policy_.epoch(), gain);"),
+ ("volume steps from the confirmed value", "const Reason r = policy_.stepUserVolume(binding_, policy_.epoch(), steps);", "const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), baseGain() + 0.05 * steps);"),
+ ("the same service epoch every start", "epoch ? epoch : (entropy_.next() >> 12) | 1", "epoch ? epoch : 1"),
  ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
 ]
 

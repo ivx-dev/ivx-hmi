@@ -25,11 +25,15 @@ python3 audio/mutate.py   # by hand; about a minute
 - **Roles:** a role comes from trusted registration (application to role in
   `Config`), never from the caller.
 - **Grants:** a request gets Pending, Delayed or Denied in its reply, never
-  Active. The lease becomes Active, with a GAIN notice, only after the backend
-  has confirmed everything it needs:
-  - every stream it ducks is at its new gain;
-  - every stream it pauses is silent (idle, or muted);
-  - its own stream is unmuted, if it is bound.
+  Active. The lease becomes Active, with a GAIN notice, in this order:
+  1. Every stream it ducks is confirmed at its new gain, and every stream it
+     pauses is silent (idle, or muted).
+  2. Only then is its own stream unmuted. It stays muted until this point, so a
+     client that plays before its GAIN is not heard over an unducked source.
+  3. Once that unmute is confirmed, the lease is Active.
+- **Volume steps:** `stepUserVolume` moves the master by `Config::volumeStep`
+  from the value AUD is taking it to, not from the last confirmed one, so quick
+  steps (a dial) all count. The control still shows the confirmed value.
 - **Gain (§7):**
   - Stream gain = role trim × the strongest duck (the minimum) over admitted
     leases.
@@ -43,7 +47,8 @@ python3 audio/mutate.py   # by hand; about a minute
   - Ordering by admission makes this deterministic and free of cycles.
 - **Two bounds, both from `Config`:**
   - A command that is not confirmed within `confirmTimeout` (500 ms) fails.
-  - A pending lease is revoked when it is not Active by `confirmTimeout`, plus
+  - A pending lease is revoked when it is not Active within two
+    `confirmTimeout`s (what it ducks or silences, then its own stream), plus
     `pauseTimeout` (1000 ms) when it suspends someone.
   - A suspended client that has not paused by `pauseTimeout` is muted in the
     graph, so the winner never waits longer than that.
@@ -104,11 +109,6 @@ one at a time against that test.
   amplitude. It never writes `channelVolumes` (the client's own) and never uses
   the cubic mixer scale. Whether PipeWire keeps the two independent for every
   client type is to be shown on the real graph in step 4.
-- **Own stream before the grant:** a pending lease's own stream is unmuted as
-  soon as it is admitted, so a client that plays before its GAIN is audible
-  during the pending window. L8 is not told it is audible: `audible` needs an
-  Active lease. Holding the winner's own unmute until the losers are confirmed
-  would close this.
 - **Unmuted window:** a new stream node is audible from its appearance until
   AUD's mute is confirmed. Step 4 should create nodes muted, with a WirePlumber
   hook.

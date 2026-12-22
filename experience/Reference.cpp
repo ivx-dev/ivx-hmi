@@ -244,6 +244,9 @@ void Reference::audio(const AudioObservation& o) {
     if (!o.snapshot && o.epoch == state_.audioEpoch && o.revision <= state_.audioRevision) return;
     std::vector<std::string> audible;
     for (const auto& s : o.streams)
+        // The activity is named after the application that registered with AUD.
+        // Right for the fixtures; once a feature backend registers itself, the
+        // mapping comes from the feature's manifest, not from this name.
         if (s.audible) audible.push_back("activity:" + s.feature);
     std::sort(audible.begin(), audible.end());
     state_.audioEpoch = o.epoch;

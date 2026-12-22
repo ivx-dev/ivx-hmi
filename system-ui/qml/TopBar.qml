@@ -87,7 +87,7 @@ Rectangle {
         BarButton {
             objectName: "volume.down"
             text: "\u2212"
-            onClicked: bar.audio.setVolume(Math.max(0, Math.round(bar.audio.baseGain * 20 - 1) / 20))
+            onClicked: bar.audio.stepVolume(-1)
         }
         Text {
             objectName: "volume"
@@ -100,7 +100,14 @@ Rectangle {
         BarButton {
             objectName: "volume.up"
             text: "+"
-            onClicked: bar.audio.setVolume(Math.min(1, Math.round(bar.audio.baseGain * 20 + 1) / 20))
+            onClicked: bar.audio.stepVolume(1)
+        }
+        Text {
+            objectName: "audio.backend"
+            visible: bar.audio.backend !== "pipewire"
+            text: bar.audio.backend === "simulated" ? qsTr("sim") : qsTr("no audio")
+            color: Theme.muted
+            font.pixelSize: 11
         }
         BarButton {
             objectName: "volume.mute"

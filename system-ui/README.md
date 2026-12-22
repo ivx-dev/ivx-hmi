@@ -114,15 +114,19 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## Audio: AUD in the host (IVX-AUD §19, step 3)
 
 `AudioHost` is the typed in-process adapter for the AUD policy core (`//audio`).
-In this increment it runs on the **simulated** backend, and the top bar shows
-that.
+The backend is chosen at start with `IVX_AUDIO_BACKEND`. The default and, so
+far, the only one built is `simulated`, which the top bar labels "sim" and the
+trace labels SIMULATED. An unknown name leaves AUD without a backend: nothing
+is granted, the top bar says "no audio", and `audio.error` says why. Each start
+gets a fresh random service epoch, so tokens from an earlier System UI are
+stale.
 
 | Path | Direction | What |
 |---|---|---|
 | Functional adapters → AUD | requests | Register, request, renew and release focus, and report playback intent, directly (`audio.policy()`). In this increment they are test fixtures (Radio, a Navigation prompt, a Nina TTS prompt) |
 | AUD → L8 | observation | `Experience::audio()` gets the confirmed audio state on every change, and a full snapshot when L8 (re)connects. L8 projects `audible` activities, independent of `applied` |
 | L8 → AUD | observation | The activity context (activity and applied presentation), sent from L8's projection only when it changes. AUD records it and decides nothing on it |
-| L7 → AUD | intent | The master volume and mute (`volume.down`, `volume.up`, `volume.mute`) under the applied control binding. L8 is not on this path |
+| L7 → AUD | intent | The master volume and mute (`volume.down`, `volume.up`, `volume.mute`) under the applied control binding. The buttons send relative steps, so quick presses all count. L8 is not on this path |
 | AUD → L7 | state | `audio.baseGain` and `audio.muted`, both confirmed. The control shows the base gain, never the ducked gain |
 
 No QML names focus, leases or ducking; `audio_ui_test` checks that.

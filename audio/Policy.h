@@ -15,11 +15,13 @@
 //      user's. Unbound streams follow Config::unbound.
 //   4. Commands for every property whose desired value differs from the
 //      confirmed one.
-//   5. A pending lease becomes Active once everything it needs is confirmed:
-//      every stream it ducks at its new gain, every stream it suspends silent
-//      (its node idle, or muted after pauseTimeout), its own stream unmuted.
+//   5. A pending lease becomes Active in this order: every stream it ducks is
+//      confirmed at its new gain and every stream it suspends is silent (idle,
+//      or muted after pauseTimeout); only then is its own stream unmuted; once
+//      that is confirmed, Active. Its own stream stays muted until then, so a
+//      client that plays before its GAIN is not heard.
 //
-// Bounds: a pending lease that is not Active within confirmTimeout (plus
+// Bounds: a pending lease that is not Active within two confirmTimeouts (plus
 // pauseTimeout when it suspends someone) is revoked; the winner never waits on
 // a loser's cooperation beyond pauseTimeout: then the loser is muted.
 // A second writer: an outside change to a property AUD owns is published and
@@ -65,6 +67,9 @@ public:
     const Binding& binding() const { return binding_; }
     Reason setUserVolume(const Binding& binding, uint64_t epoch, double gain);
     Reason setUserMute(const Binding& binding, uint64_t epoch, bool mute);
+    // Relative: `steps` of Config::volumeStep from the value AUD is moving to (not
+    // the last confirmed one), so steps given before a confirmation all count.
+    Reason stepUserVolume(const Binding& binding, uint64_t epoch, int steps);
 
     // ---- L8 (ActivityContextChanged): recorded for correlation, never acted on.
     void observeActivity(const ActivityContext& context);
@@ -143,6 +148,7 @@ private:
     bool silent(uint64_t node) const;
     bool settled(uint64_t node, Property p) const;
     bool ready(const Lease& l) const;
+    bool othersReady(const Lease& l) const;
     bool affects(const Lease& l, const Stream& s) const;
     void lost(uint64_t node, Reason reason);
     void degrade(uint64_t node);

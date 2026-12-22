@@ -171,14 +171,20 @@ int grantAfterConfirmation() {
     r.settle();
     CHECK(r.state(g.lease) == LeaseState::Active && r.count(g.lease, Notice::Granted) == 1);
 
-    // Nina's grant waits for the duck on the radio, not only for her own unmute.
+    // The grant order: the duck on the radio is confirmed, then Nina's own stream is
+    // unmuted, then that is confirmed, then Active. Playing early, she is not heard.
     App nina = r.app(200, "nina");
     r.sim.hold(true);
+    const size_t sent = r.sim.log.size();
     const Response t = r.ask(nina, FocusMode::GainTransientMayDuck, 5000);
+    r.settle();
+    CHECK(r.sim.queued() == 1 && r.sim.log.back().node == radio.node);  // only the duck so far
+    CHECK(r.muted(nina) && r.state(t.lease) == LeaseState::Pending);
     r.sim.hold(false);
-    r.sim.pump();  // confirms only what was queued: her unmute and the duck, in order
+    r.settle();
     CHECK(r.state(t.lease) == LeaseState::Active && near(r.sim.value(radio.node, Property::StreamGain), 0.15));
-    std::puts("PASS grant only after the backend confirms the enforcement it needs");
+    CHECK(r.sim.log.size() == sent + 2 && r.sim.log[sent].node == radio.node && r.sim.log[sent + 1].node == nina.node);
+    std::puts("PASS grant only after the backend confirms: the duck, then her own unmute, then Active");
     return 0;
 }
 
@@ -285,6 +291,7 @@ int t07SourceChange() {
         r.settle();
         CHECK(r.state(m.lease) == LeaseState::Suspended && r.count(m.lease, Notice::LossTransient) == 1);
         r.sim.setRunning(radio.node, false);  // the radio pauses
+        r.settle();                            // then the prompt's own stream is unmuted
         CHECK(r.state(n.lease) == LeaseState::Active);
         const Response p = r.ask(player, FocusMode::Gain);
         CHECK(p.state == LeaseState::Delayed);  // it waits for the prompt, not plays under it
@@ -501,7 +508,7 @@ int failureAndTimeout() {
         const Response n = r.ask(nav, FocusMode::GainTransient);
         r.settle();
         CHECK(r.sim.queued() == 0 && !r.muted(radio));
-        r.advance(500);
+        r.advance(1000);  // two confirmations: what it silences, then its own stream
         CHECK(r.state(n.lease) == LeaseState::Pending);
         r.advance(1);
         CHECK(r.state(n.lease) == LeaseState::Revoked && r.last(n.lease)->reason == Reason::BackendTimeout);
@@ -585,7 +592,7 @@ int secondWriter() {
         const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
         CHECK(n.state == LeaseState::Pending);
         r.settle();
-        r.advance(1500);  // it also pauses Nina: confirm + pause bound
+        r.advance(2000);  // it also pauses Nina: two confirmations + the pause bound
         CHECK(r.state(n.lease) == LeaseState::Pending);
         r.advance(1);
         CHECK(r.state(n.lease) == LeaseState::Revoked && r.last(n.lease)->reason == Reason::BackendDegraded);
@@ -750,6 +757,17 @@ int controlAndContext() {
     r.settle();
     CHECK(r.snap.userMute && r.eff(radio) == 0 && near(r.snap.baseGain, 0.65));
     CHECK(r.snap.binding == (Binding{"knob.left.media", 2}));
+    // Relative steps count from where AUD is taking the value, not the confirmed one.
+    const Binding media{"knob.left.media", 2};
+    r.sim.hold(true);
+    CHECK(r.aud.stepUserVolume(media, 7, 1) == Reason::None && r.aud.stepUserVolume(media, 7, 1) == Reason::None);
+    CHECK(near(r.snap.baseGain, 0.65));  // the display stays on the confirmed value
+    r.sim.hold(false);
+    r.settle();
+    CHECK(near(r.snap.baseGain, 0.75));
+    CHECK(r.aud.stepUserVolume(media, 7, -100) == Reason::None && r.aud.stepUserVolume(Master, 7, 1) == Reason::StaleBinding);
+    r.settle();
+    CHECK(near(r.snap.baseGain, 0.0));
     // L8 activity is recorded for correlation only: no command, no focus event.
     const size_t sent = r.sim.log.size(), events = r.events.size();
     r.aud.observeActivity({"activity:radio", 3, "radio.full", 41});

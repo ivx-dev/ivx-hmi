@@ -40,7 +40,7 @@ struct Shell {
     }};
     // AUD: functional adapters request focus from it directly; L7's master control
     // goes to it directly; L8 observes it and sends it context, both ways observations.
-    AudioHost audio;
+    AudioHost audio{qEnvironmentVariable("IVX_AUDIO_BACKEND", "simulated")};  // chosen at start
     QMetaObject::Connection audioContext = QObject::connect(&host, &PresentationHost::changed, &audio,
         [this] { audio.observe(host.projection()); });
     bool audioLinked = (audio.setExperience(experience.get()), true);

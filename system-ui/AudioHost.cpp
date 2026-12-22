@@ -4,16 +4,27 @@ namespace ivx::ui {
 
 using namespace ivx::audio;
 
-AudioHost::AudioHost(uint64_t epoch, QObject* parent)
-    : QObject(parent), policy_(Config::reference(), tracing_, clock_, entropy_, epoch) {
+AudioHost::AudioHost(const QString& backend, uint64_t epoch, QObject* parent)
+    : QObject(parent),
+      sim_(backend == "simulated" ? std::make_unique<SimulatedBackend>() : nullptr),
+      backendName_(sim_ ? "simulated" : "none"),
+      error_(sim_ ? QString() : QString("unknown audio backend \"%1\"").arg(backend)),
+      policy_(Config::reference(), tracing_, clock_, entropy_, epoch ? epoch : (entropy_.next() >> 12) | 1) {
     binding_ = policy_.binding();  // the preapproved local control
     policy_.connect([this](const FocusEvent& e) { delivered(e); },
                     [this](const Snapshot& s) { published(s); });
-    sim_.attach(tracing_);
-    sim_.start();
-    schedulePump();
+    note(QString("aud.start epoch=%1 backend=%2%3").arg(policy_.epoch()).arg(backendName_)
+             .arg(sim_ ? " (SIMULATED: no audio graph)" : " (" + error_ + ")"));
+    if (sim_) {
+        sim_->attach(tracing_);
+        sim_->start();
+        schedulePump();
+    }
     tick_.setInterval(50);  // bounds and expiries are measured by AUD's clock; this only wakes it
-    connect(&tick_, &QTimer::timeout, this, [this] { policy_.tick(); });
+    connect(&tick_, &QTimer::timeout, this, [this] {
+        policy_.tick();
+        if (sim_ && sim_->queued()) schedulePump();  // e.g. after a held queue is released
+    });
     tick_.start();
 }
 
@@ -28,7 +39,7 @@ void AudioHost::schedulePump() {
     pumpQueued_ = true;
     QTimer::singleShot(0, this, [this] {
         pumpQueued_ = false;
-        while (sim_.pump()) {}
+        if (sim_) while (sim_->pump()) {}
     });
 }
 
@@ -37,7 +48,8 @@ void AudioHost::schedulePump() {
 void AudioHost::Tracing::apply(const Command& c) {
     host.note(QString("backend.command req=%1 node=%2 %3=%4 epoch=%5")
                   .arg(c.request).arg(c.node).arg(name(c.property)).arg(c.value, 0, 'f', 4).arg(c.epoch));
-    host.sim_.apply(c);
+    if (!host.sim_) return;  // no backend: nothing is ever confirmed, nothing granted
+    host.sim_->apply(c);
     host.schedulePump();
 }
 
@@ -142,6 +154,13 @@ int AudioHost::setVolume(double gain) {
     const Reason r = policy_.setUserVolume(binding_, policy_.epoch(), gain);
     note(QString("l7.volume %1 binding=%2/%3 -> %4")
              .arg(gain, 0, 'f', 4).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
+    return int(r);
+}
+
+int AudioHost::stepVolume(int steps) {
+    const Reason r = policy_.stepUserVolume(binding_, policy_.epoch(), steps);
+    note(QString("l7.volume.step %1 binding=%2/%3 -> %4")
+             .arg(steps).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
     return int(r);
 }
 

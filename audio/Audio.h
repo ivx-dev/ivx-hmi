@@ -186,6 +186,7 @@ struct Config {
     Millis maxTransient = 15000;   // longest transient lease
     Millis leaseTtl = 30000;       // a long-lived lease lives this long per renewal
     Millis delayValidity = 5000;   // a delayed request is dropped after this
+    double volumeStep = 0.05;      // one step of a relative volume control (a dial detent, a button)
     Millis fightWindow = 2000;     // two outside changes to one property this close: degraded
     Millis retryQuiet = 30000;     // a degraded property is written once more after this quiet
     // The preapproved local control: the System UI's master volume and mute work
