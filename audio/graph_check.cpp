@@ -249,10 +249,10 @@ struct Meter {
 
 struct Commands : Backend {
     Backend& inner;
-    std::vector<Command> log;
+    Writers* writers = nullptr;
     explicit Commands(Backend& b) : inner(b) {}
     void apply(const Command& c) override {
-        log.push_back(c);
+        if (writers) writers->command(seconds(), c.node, c.property, c.value);
         char line[160];
         std::snprintf(line, sizeof line, "aud.command req=%llu node=%llu %s=%.4f", (unsigned long long)c.request,
                       (unsigned long long)c.node, name(c.property), c.value);
@@ -264,10 +264,12 @@ struct Commands : Backend {
 struct Watcher : BackendEvents {
     std::vector<std::pair<double, PropertyValue>> changes;
     std::vector<StreamInfo> streams;
+    Writers* writers = nullptr;
     void applied(uint64_t, uint64_t, double) override {}
     void failed(uint64_t, uint64_t, const std::string&) override {}
     void observed(uint64_t, const PropertyValue& v) override {
         changes.push_back({seconds(), v});
+        if (writers) writers->change(changes.back().first, v.node, v.property, v.value);
         char line[160];
         std::snprintf(line, sizeof line, "graph.change node=%llu %s=%.4f", (unsigned long long)v.node, name(v.property), v.value);
         event(line);
@@ -429,6 +431,8 @@ int main(int argc, char** argv) {
     Watcher watcher;
     graph.attach(aud);
     watch.attach(watcher);
+    Writers writers;
+    commands.writers = watcher.writers = &writers;
     RoleLoopbacks roles;
     watch.onPlumbing([&](const PlumbingNode& n) {
         const std::string line = roles.see(n);
@@ -510,17 +514,8 @@ int main(int argc, char** argv) {
     // Who wrote what: every change on the two streams and the master must be AUD's,
     // and nobody may have touched a role loopback.
     std::vector<std::string> others = roles.problems(noRoleLoopbacks);
-    for (const auto& [t, v] : watcher.changes) {
-        if (v.node != radioNode && v.node != navNode && v.node != MasterNode) continue;
-        bool ours = false;
-        for (const auto& c : commands.log)
-            ours = ours || (c.node == v.node && c.property == v.property && std::fabs(c.value - v.value) < 1e-3);
-        if (!ours) {
-            char line[160];
-            std::snprintf(line, sizeof line, "%.3f node=%llu %s=%.4f", t, (unsigned long long)v.node, name(v.property), v.value);
-            others.push_back(line);
-        }
-    }
+    const std::set<uint64_t> judged{radioNode, navNode, MasterNode};
+    for (const auto& line : writers.others(judged)) others.push_back(line);
 
     const double r = reference.first;
     const double ownRatio = own.first / r, duckRatio = ducked.first / r, restoreRatio = restored.first / r;
@@ -553,6 +548,7 @@ int main(int argc, char** argv) {
     summary << "radio node while ducked: Props.volume 0.25 by AUD, channelVolumes [";
     for (size_t i = 0; i < ownDuring.size(); ++i) summary << (i ? " " : "") << ownDuring[i];
     summary << "] by the client\n";
+    for (const auto& h : writers.hook(judged)) summary << "  the hook's mute, once per new stream: " << h << "\n";
     for (const auto& o : others) summary << "  other writer: " << o << "\n";
     bool all = true;
     for (const auto& c : checks) {

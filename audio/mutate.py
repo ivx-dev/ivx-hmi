@@ -110,6 +110,11 @@ M_PW = [
 
 # aud-graph-check's own judgement.
 M_GC = [
+ ("any earlier write explains a change", "asked.erase(asked.begin(), asked.begin() + long(i) + 1);", ""),
+ ("the hook excuses every early mute", " && hooked_.insert(node).second", ""),
+ ("the hook excuses a mute at any time", "since <= HookWindow", "true"),
+ ("the hook's mute taken for a writer", "since <= HookWindow", "false"),
+ ("a gain taken for the hook's", "p == Property::StreamMute && value > 0.5 &&", ""),
  ("a block of 20 ms", "BlockFrames = Rate / 20;", "BlockFrames = Rate / 50;"),
  ("role loopbacks' volume not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "n.muted;"),
  ("role loopbacks' mute not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "std::fabs(n.volume - 1.0) > 1e-3;"),

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,55 @@ public:
 private:
     std::map<uint64_t, bool> touched_;  // by serial: every role loopback seen, and whether it is off 1.0 now
     std::vector<std::string> writers_;
+};
+
+// Whose is each change on a stream or the master? AUD's if AUD asked for that value
+// after the last change it asked for: every command explains one change, in order.
+// That AUD wrote the same value at some other time proves nothing: another policy
+// writes the same mutes and gains (ivx-audiod beside this tool did, unnoticed).
+//
+// One change is expected from outside: the session manager's hook mutes each new
+// stream once, and may come after AUD's unmute. Only near the stream's beginning.
+class Writers {
+public:
+    static constexpr double HookWindow = 1.0;  // seconds from the node's first event
+
+    void command(double t, uint64_t node, Property p, double value) {
+        first_.emplace(node, t);
+        asked_[{node, p}].push_back(value);
+    }
+    void change(double t, uint64_t node, Property p, double value) {
+        const double since = t - first_.emplace(node, t).first->second;
+        auto& asked = asked_[{node, p}];
+        for (size_t i = 0; i < asked.size(); ++i)
+            if (std::fabs(asked[i] - value) < 1e-3) {
+                asked.erase(asked.begin(), asked.begin() + long(i) + 1);  // the earlier ones made no change
+                return;
+            }
+        char line[160];
+        std::snprintf(line, sizeof line, "%.3f node=%llu %s=%.4f", t, (unsigned long long)node, name(p), value);
+        if (p == Property::StreamMute && value > 0.5 && since <= HookWindow && hooked_.insert(node).second)
+            hook_.push_back({node, line});
+        else
+            others_.push_back({node, line});
+    }
+    // For these nodes only, or for all.
+    std::vector<std::string> others(const std::set<uint64_t>& nodes = {}) const { return of(others_, nodes); }
+    std::vector<std::string> hook(const std::set<uint64_t>& nodes = {}) const { return of(hook_, nodes); }
+
+private:
+    std::map<uint64_t, double> first_;
+    std::map<std::pair<uint64_t, Property>, std::vector<double>> asked_;  // not yet seen on the graph
+    std::set<uint64_t> hooked_;
+    using Lines = std::vector<std::pair<uint64_t, std::string>>;
+    Lines others_, hook_;
+
+    static std::vector<std::string> of(const Lines& lines, const std::set<uint64_t>& nodes) {
+        std::vector<std::string> out;
+        for (const auto& [node, line] : lines)
+            if (nodes.empty() || nodes.count(node)) out.push_back(line);
+        return out;
+    }
 };
 
 }  // namespace ivx::audio::check
