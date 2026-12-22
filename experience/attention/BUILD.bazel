@@ -1,0 +1,39 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# L8 attention selection: the preference step of IVX-EXP §5.1 (the reducer),
+# moved here from ivx-dev/ivx-experience 881b437 without a behaviour change
+# (ivx-m0-close step 1). Plain C++, no Qt. replay.py, the M0 host simulator,
+# is run by the ivx integration workspace with its scenarios and the IVX-API
+# oracle; it is kept here with the code it loads.
+
+package(default_visibility = ["//visibility:public"])
+
+COPTS = ["-std=c++17", "-Wall", "-Wextra", "-Wpedantic", "-Werror"]
+
+cc_library(
+    name = "policy",
+    srcs = ["policy.cpp"],
+    hdrs = ["policy.hpp"],
+    copts = COPTS,
+)
+
+cc_test(
+    name = "policy_test",
+    size = "small",
+    srcs = ["policy_test.cpp"],
+    copts = ["-std=c++17"],
+    deps = [":policy"],
+)
+
+# Order independence on 10000 seeded random cuts (fuzz.cpp's property with
+# libFuzzer's old bounds). The pinned GCC 15.3 toolchain has no sanitizer
+# runtimes (no libasan or libubsan), so this runs without ASan and UBSan.
+cc_test(
+    name = "fuzz_test",
+    size = "small",
+    srcs = ["fuzz.cpp", "fuzz_main.cpp"],
+    copts = ["-std=c++17"],
+    deps = [":policy"],
+)
+
+exports_files(["policy.hpp", "policy.cpp", "policy_test.cpp", "replay.py"])

@@ -43,3 +43,27 @@ tests against it.
 `scripts/bazel test //experience:reference_test` runs the contract tests
 (L8-P01, P03–P05 at the boundary). The integrated L7 scenarios are in
 [`tests/system-ui`](../tests/system-ui/main.cpp).
+
+## Attention selection (`attention/`)
+
+The preference step of IVX-EXP §5.1, moved here unchanged from
+[ivx-experience](https://github.com/ivx-dev/ivx-experience) 881b437 so that L8
+lives in one place (IMP §2).
+
+- [`policy.hpp`](attention/policy.hpp) / [`policy.cpp`](attention/policy.cpp):
+  `ivx_select` takes a frozen cut of up to 64 claims, already reconciled by the
+  caller, and returns the winner. Rank, incumbent, source and claim ID decide it,
+  independent of delivery order. Invalid or duplicate entries reject the cut.
+  Expiry uses the injected clock. No result grants capture, vehicle access or
+  permission to dispatch an operation. The C ABI is a private host test control.
+- `scripts/bazel test //experience/attention/...` runs `policy_test` (every
+  delivery order of a four-claim cut, expiry, incumbent, rejects) and
+  `fuzz_test` (order independence on 10000 seeded random cuts). The pinned GCC
+  toolchain has no sanitizer runtimes, so the old ASan/UBSan/libFuzzer stress
+  job has no counterpart here.
+- [`replay.py`](attention/replay.py) is the M0 host simulator. The
+  [ivx](https://github.com/ivx-dev/ivx) workspace runs it with its scenarios,
+  fixtures and expected traces and the IVX-API oracle. It loads the reducer
+  from `IVX_POLICY_LIB`, a shared library the caller builds from `policy.cpp`.
+
+The reference implementation above does not call `ivx_select` yet.
