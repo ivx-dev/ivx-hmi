@@ -148,6 +148,11 @@ Running the System UI on the host with `pipewire` needs the pinned modules, not
 the host's: set `PIPEWIRE_MODULE_DIR`, `SPA_PLUGIN_DIR` and `PIPEWIRE_CONFIG_DIR`
 to the `noble_pipewire` repository (as `tests/system-ui/run-audio.sh` does).
 
+`aud-access-check` (`access_check.cpp`) says what the process that runs it may
+write in the graph: another client's stream, a role loopback, the hardware sink.
+`--list` prints the streams and sinks. Run it as the user, and on the socket
+(`PIPEWIRE_REMOTE`), in question.
+
 `aud-graph-check` (`graph_check.cpp`) is AUD-EXP-P07 on a target: the policy
 core drives the target's own PipeWire and WirePlumber, two tone streams of its
 own play through WirePlumber's routing, and the default sink's monitor is
