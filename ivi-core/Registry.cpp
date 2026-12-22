@@ -1,5 +1,7 @@
 #include "Registry.h"
 #include "Feature.h"
+#include "PluginModel.h"
+#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QPluginLoader>
@@ -11,6 +13,8 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QScopedValueRollback>
+#include <algorithm>
+#include <optional>
 
 namespace ivx {
 
@@ -19,6 +23,8 @@ struct Registry::Entry : QObject {
     const QString id;
     const QJsonObject meta;
     const QJsonArray required;
+    const std::optional<PluginManifest> plugin;
+    const QString socket;  // of the plugin's host
     QPluginLoader loader;
     QProcess backend;
     QTimer timeout;
@@ -28,7 +34,8 @@ struct Registry::Entry : QObject {
     bool releasePending = false;
     bool creatingPanel = false;
     QString error;
-    std::unique_ptr<SnapshotModel> model;
+    std::unique_ptr<HostModel> model;
+    SnapshotModel* projection = nullptr;  // model, of a fixture feature
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
     std::unique_ptr<QQmlComponent> card;
@@ -46,7 +53,7 @@ struct Registry::Entry : QObject {
         connect(&backend, &QProcess::started, this, [this] {
             if (state == State::Starting) {
                 const auto guard = model->dispatch();
-                const auto frame = model->binding();
+                const auto frame = projection->binding();
                 if (state == State::Starting) send(frame);
             } else backend.closeWriteChannel();
         });
@@ -65,6 +72,10 @@ struct Registry::Entry : QObject {
                                                    : QString("Unexpected backend exit %1").arg(code));
         });
     }
+
+    Entry(Registry& owner, const PluginManifest& plugin, const QString& socket)
+        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"ui", plugin.ui}}), plugin(plugin),
+          socket(socket), loader(plugin.library) {}
 
     ~Entry() override {
         backend.disconnect(this);
@@ -87,6 +98,7 @@ struct Registry::Entry : QObject {
         component.reset();
         engine.reset();
         if (model) model->revoke();
+        projection = nullptr;
         model.reset();
         if (loader.isLoaded()) loader.unload();
     }
@@ -138,14 +150,28 @@ struct Registry::Entry : QObject {
             fail("Backend pipe write failed");
     }
 
-    void start(std::unique_ptr<SnapshotModel> projection) {
-        model = std::move(projection);
-        connect(model.get(), &SnapshotModel::changed, &owner, &Registry::notify);
-        model->fixtureInput_ = [this](const QByteArray& frame) {
-            if (state == State::Ready || state == State::Active) send(frame);
-        };
+    void begin(std::unique_ptr<HostModel> next) {
+        model = std::move(next);
+        connect(model.get(), &HostModel::changed, &owner, &Registry::notify);
         error.clear();
         transition(State::Starting);
+    }
+
+    void startPlugin() {
+        auto link = std::make_unique<PluginModel>(socket, plugin->routes, plugin->callMs);
+        auto* opening = link.get();
+        begin(std::move(link));
+        QTimer::singleShot(0, opening, [this, opening] {
+            if (state == State::Starting && loadView()) opening->open();
+        });
+    }
+
+    void start(std::unique_ptr<SnapshotModel> next) {
+        projection = next.get();
+        begin(std::move(next));
+        projection->fixtureInput_ = [this](const QByteArray& frame) {
+            if (state == State::Ready || state == State::Active) send(frame);
+        };
         timeout.start(3000);
         auto environment = QProcessEnvironment::systemEnvironment();
         for (const auto& key : environment.keys())
@@ -172,13 +198,30 @@ struct Registry::Entry : QObject {
                 load();
             } else if (state == State::Ready || state == State::Active) {
                 const auto guard = model->dispatch();
-                if (!model->receive(frame)) {
+                if (!projection->receive(frame)) {
                     fail("Invalid backend reply");
                     return;
                 }
             }
         }
         if (state != State::Stopping && backend.bytesAvailable() > 510) fail("Oversize backend frame");
+    }
+
+    // The view: code from the plugin's own directory, vouched for by who installed it.
+    bool loadView() {
+        const auto guard = model->dispatch();
+        if (!loader.load()) return fail(loader.errorString());
+        engine = std::make_unique<QQmlEngine>();
+        for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
+            const bool full = value.toObject()["kind"] == "full";
+            auto& made = full ? component : card;
+            made = std::make_unique<QQmlComponent>(engine.get());
+            made->loadFromModule(plugin->qml, full ? "Panel" : "Card");
+            if (!made->isReady()) return fail(made->errorString());
+        }
+        if (state != State::Starting) return false;
+        transition(State::Ready);
+        return true;
     }
 
     bool load() {
@@ -241,6 +284,46 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
     return true;
 }
 
+QList<Registry::Found> Registry::discoverPlugins(const QString& root, const QString& sockets,
+                                                 PlatformSource platform) {
+    platform_ = std::move(platform);
+    const auto offered = platform_();
+    QList<Found> found;
+    for (const auto& dir : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        auto read = readPlugin(dir.filePath());
+        const auto& plugin = read.manifest;
+        const auto refuse = [&](const QString& reason) {
+            read.outcome = PluginRead::Refused;
+            read.reason = reason;
+        };
+        if (read.outcome == PluginRead::Loaded) {
+            // The module's name is its place in the process's resources: one owner each.
+            const auto taken = [&](const auto& entry) { return entry.second->plugin && entry.second->plugin->qml == plugin.qml; };
+            if (const auto missing = unmet(plugin, offered); !missing.isEmpty()) refuse(missing);
+            else if (find(plugin.name)) refuse("another feature has this name");
+            else if (std::any_of(entries_.begin(), entries_.end(), taken) ||
+                     QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/')))
+                refuse("view.qml " + plugin.qml + " is taken");
+        }
+        if (read.outcome == PluginRead::Loaded) {
+            auto entry = std::make_unique<Entry>(*this, plugin, sockets + "/" + plugin.name + "/ui.sock");
+            const auto metadata = entry->loader.metaData();  // read from the file, not run
+            if (metadata["IID"] != IVX_VIEW_IID) refuse("view.library is not an " IVX_VIEW_IID);
+            else if (metadata["MetaData"].toObject()["plugin"] != plugin.name)
+                refuse("view.library belongs to another plugin");
+            else entries_.emplace(plugin.name, std::move(entry));
+        }
+        found.append({dir.fileName(), read.outcome, read.reason});
+    }
+    notify();
+    return found;
+}
+
+bool Registry::isPlugin(const QString& id) const {
+    auto* entry = find(id);
+    return entry && entry->plugin;
+}
+
 QStringList Registry::ids() const {
     QStringList ids;
     for (const auto& entry : entries_) ids.append(entry.first);
@@ -271,7 +354,7 @@ bool Registry::available(const QString& id) const {
 bool Registry::initialize(const QString& id, const QStringList& dependencies,
                           std::unique_ptr<SnapshotModel> model) {
     auto* entry = find(id);
-    if (!entry || (entry->state != State::Registered && entry->state != State::Failed))
+    if (!entry || entry->plugin || (entry->state != State::Registered && entry->state != State::Failed))
         return false;
     for (const auto& dependency : entry->required) {
         if (dependency.toString().isEmpty() || !dependencies.contains(dependency.toString()))
@@ -279,6 +362,15 @@ bool Registry::initialize(const QString& id, const QStringList& dependencies,
     }
     if (!model) return entry->fail("Missing host model");
     entry->start(std::move(model));
+    return true;
+}
+
+bool Registry::initialize(const QString& id) {
+    auto* entry = find(id);
+    if (!entry || !entry->plugin || (entry->state != State::Registered && entry->state != State::Failed))
+        return false;
+    if (const auto missing = unmet(*entry->plugin, platform_()); !missing.isEmpty()) return entry->fail(missing);
+    entry->startPlugin();
     return true;
 }
 

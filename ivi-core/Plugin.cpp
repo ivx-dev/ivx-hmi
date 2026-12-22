@@ -1,0 +1,199 @@
+#include "Plugin.h"
+#include "Yaml.h"
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QRegularExpression>
+#include <QSet>
+#include <stdexcept>
+
+namespace ivx {
+namespace {
+
+#if defined(__x86_64__)
+constexpr auto Machine = "x86_64";
+#elif defined(__aarch64__)
+constexpr auto Machine = "aarch64";
+#else
+#error "no view/<machine> name for this architecture"
+#endif
+
+// The first rule broken ends the reading; its text is the refusal.
+struct Refusal : std::runtime_error {
+    explicit Refusal(const QString& why) : std::runtime_error(why.toStdString()) {}
+};
+
+bool matches(const QString& text, const char* pattern) {
+    return QRegularExpression(QString("\\A(?:%1)\\z").arg(pattern)).match(text).hasMatch();
+}
+
+constexpr auto Name = "[a-z][a-z0-9-]{0,63}";
+
+QString string(const QJsonObject& map, const QString& key, const QString& where, const char* pattern) {
+    const auto value = map[key];
+    if (value.isUndefined()) throw Refusal(where + key + " is missing");
+    if (!value.isString() || !matches(value.toString(), pattern)) throw Refusal(where + key + " is not valid");
+    return value.toString();
+}
+
+QJsonObject object(const QJsonValue& value, const QString& where, const QStringList& known) {
+    if (!value.isObject()) throw Refusal(where + " must be a mapping");
+    const auto map = value.toObject();
+    for (const auto& key : map.keys())
+        if (!known.contains(key)) throw Refusal("unknown key " + where + "." + key);
+    return map;
+}
+
+QJsonArray array(const QJsonValue& value, const QString& where) {
+    if (value.isUndefined()) return {};
+    if (!value.isArray()) throw Refusal(where + " must be a list");
+    return value.toArray();
+}
+
+QStringList strings(const QJsonValue& value, const QString& where, const char* pattern) {
+    QStringList out;
+    for (const auto& item : array(value, where)) {
+        if (!item.isString() || !matches(item.toString(), pattern))
+            throw Refusal(where + ": not valid: " + item.toVariant().toString());
+        if (out.contains(item.toString())) throw Refusal(where + ": twice: " + item.toString());
+        out.append(item.toString());
+    }
+    return out;
+}
+
+QJsonObject mapping(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) throw Refusal("cannot read " + QFileInfo(path).fileName());
+    QString error;
+    const auto root = parseYaml(file.read(65537), &error);
+    if (!root) throw Refusal(QFileInfo(path).fileName() + " " + error);
+    if (!root->isObject()) throw Refusal(QFileInfo(path).fileName() + " must be a mapping");
+    return root->toObject();
+}
+
+// The role of `audio: {role}`, or empty without one.
+QString role(const QJsonObject& service, const QString& where) {
+    if (!service.contains("audio")) return {};
+    return string(object(service["audio"], where + "audio", {"role"}), "role", where + "audio.", "[A-Z][A-Za-z]*");
+}
+
+QJsonObject descriptor(const QString& name, const QJsonObject& view) {
+    QJsonArray presentations;
+    QSet<QString> ids, kinds;
+    for (const auto& value : array(view["presentations"], "view.presentations")) {
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "region"});
+        const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
+        const auto kind = string(p, "kind", "view.presentations[].", "card|full");
+        if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
+        if (kinds.contains(kind)) throw Refusal("view.presentations: more than one " + kind);
+        ids.insert(id);
+        kinds.insert(kind);
+        QJsonObject out{{"id", name + "." + id}, {"kind", kind}};
+        if (kind == "card") out["region"] = string(p, "region", "view.presentations[].", "navigation|media|vehicle|context");
+        else if (p.contains("region")) throw Refusal("view.presentations: only a card has a region");
+        presentations.append(out);
+    }
+    if (presentations.isEmpty()) throw Refusal("view.presentations is missing");
+    const auto launcher = view["launcher"];
+    if (!launcher.isUndefined() && !launcher.isBool()) throw Refusal("view.launcher must be true or false");
+    if (launcher.toBool(true) && !kinds.contains("full")) throw Refusal("view.launcher needs a full presentation");
+    const auto order = view["order"];
+    if (!order.isUndefined() && (!order.isDouble() || order.toInteger(-1) < 0 || order.toInteger(-1) > 1000))
+        throw Refusal("view.order must be a whole number from 0 to 1000");
+    return {{"name", string(view, "title", "view.", "[^\\x00-\\x1f]{1,40}")},
+            {"icon", view.contains("icon") ? string(view, "icon", "view.", "[a-z][a-z0-9_-]*") : QString("app")},
+            {"order", order.toInt(100)}, {"launcher", launcher.toBool(true)}, {"presentations", presentations}};
+}
+
+}  // namespace
+
+PluginRead readPlugin(const QString& directory) {
+    const QFileInfo dir(directory);
+    PluginRead out;
+    auto& m = out.manifest;
+    try {
+        const auto root = mapping(dir.filePath() + "/plugin.yaml");
+        m.name = string(root, "name", "", Name);
+        if (m.name != dir.fileName()) throw Refusal("name " + m.name + " is not the directory's");
+        // Before the IVX sections: a plugin for other targets is no fault of its own.
+        if (!strings(root["targets"], "targets", "[a-z][a-z0-9-]*").contains("ivx"))
+            return {PluginRead::Skipped, "targets does not name ivx", m};
+        // `system` is checked for every plugin of this target, with a view or not.
+        if (root.contains("system")) {
+            const auto system = object(root["system"], "system", {"services"});
+            for (const auto& value : array(system["services"], "system.services")) {
+                const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
+                const auto name = string(s, "name", "system.services[].", Name);
+                if (s["provided_by"] != "image") throw Refusal("system.services " + name + ": provided_by must be image");
+                if (!m.services.emplace(name, role(s, "system.services[].")).second)
+                    throw Refusal("system.services: twice: " + name);
+            }
+        }
+        m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
+        if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
+        const auto view = object(root["view"], "view",
+                                 {"title", "library", "qml", "presentations", "icon", "order", "launcher", "ui"});
+        m.ui = descriptor(m.name, view);
+        m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
+
+        // The module's own part is Nina's; only what the view leans on is read.
+        const auto module = root["module"].toObject();
+        QStringList served;
+        for (const auto& route : module["routes"].toArray())
+            served.append(route.isObject() ? route.toObject()["path"].toString() : route.toString());
+        m.routes = strings(view["ui"], "view.ui", "/ui/[a-z0-9_/-]+");
+        for (const auto& route : m.routes)
+            if (!served.contains(route)) throw Refusal("view.ui: not in module.routes: " + route);
+        for (const auto* route : {"/ui/state", "/ui/events"})
+            if (m.routes.contains(route)) throw Refusal(QString("view.ui: %1 is the host's to read").arg(route));
+        if (!served.contains("/ui/state")) throw Refusal("module.routes has no /ui/state");
+        if (const auto ms = module["limits"].toObject()["call_ms"]; !ms.isUndefined()) {
+            if (!ms.isDouble() || ms.toInteger() < 1 || ms.toInteger() > 60000)
+                throw Refusal("module.limits.call_ms must be 1 to 60000");
+            m.callMs = ms.toInt();
+        }
+
+        const auto library = string(view, "library", "view.", "[A-Za-z0-9_-][A-Za-z0-9._-]*");
+        const QFileInfo file(dir.filePath() + "/view/" + Machine + "/" + library);
+        if (!file.isFile()) throw Refusal(QString("view.library: no view/%1/%2").arg(Machine, library));
+        m.library = file.canonicalFilePath();
+        if (!m.library.startsWith(dir.canonicalFilePath() + "/")) throw Refusal("view.library is outside the plugin");
+        out.outcome = PluginRead::Loaded;
+    } catch (const Refusal& refusal) {
+        out.reason = refusal.what();
+    }
+    return out;
+}
+
+Platform readPlatform(const QString& servicesDir, const QStringList& facilities) {
+    Platform out;
+    out.facilities = facilities;
+    for (const auto& file : QDir(servicesDir).entryInfoList({"*.yaml"}, QDir::Files, QDir::Name)) {
+        try {
+            const auto s = object(mapping(file.filePath()), "service", {"name", "unit", "socket", "audio"});
+            const auto name = string(s, "name", "", Name);
+            if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
+            out.services[name] = {string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service"),
+                                  string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), role(s, "")};
+        } catch (const Refusal& refusal) {
+            out.refused.append(file.fileName() + ": " + refusal.what());
+        }
+    }
+    return out;
+}
+
+QString unmet(const PluginManifest& plugin, const Platform& platform) {
+    for (const auto& need : plugin.needs)
+        if (!platform.facilities.contains(need)) return "needs " + need + ", which this device does not offer";
+    for (const auto& [name, role] : plugin.services) {
+        const auto s = platform.services.find(name);
+        if (s == platform.services.end()) return "system part " + name + " is not on this device";
+        if (s->second.role != role)
+            return QString("system part %1: audio role %2 asked, the platform has %3")
+                .arg(name, role.isEmpty() ? "none" : role, s->second.role.isEmpty() ? "none" : s->second.role);
+    }
+    return {};
+}
+
+}  // namespace ivx

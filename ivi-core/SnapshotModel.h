@@ -1,8 +1,7 @@
 #pragma once
 
+#include "HostModel.h"
 #include <QChronoTimer>
-#include <QObject>
-#include <QScopeGuard>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -14,27 +13,9 @@ namespace ivx {
 
 // One scoped projection on the Qt thread. For a simulated clock the driver
 // calls expire() as it advances time. Live timers use steady_clock throughout.
-class SnapshotModel : public QObject {
+class SnapshotModel : public HostModel {
     Q_OBJECT
-    Q_PROPERTY(bool available READ available NOTIFY changed FINAL)
     Q_PROPERTY(quint32 value READ value NOTIFY changed FINAL)
-
-    // A queued callback alone can run inside a nested Qt event loop. Post
-    // teardown only after the outermost protected call has returned.
-    auto dispatch() {
-        ++dispatchDepth_;
-        return qScopeGuard([this] {
-            if (--dispatchDepth_ == 0 && onIdle_) std::exchange(onIdle_, {})();
-        });
-    }
-
-    void retire(std::function<void()> schedule) {
-        revoked_ = true;
-        current_ = false;  // Registry already notified Stopping. No teardown signals.
-        expiry_.stop();
-        if (dispatchDepth_) onIdle_ = std::move(schedule);
-        else schedule();
-    }
 
 public:
     using Clock = std::function<uint64_t()>;
@@ -53,7 +34,7 @@ public:
         return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
     }
 
-    bool available() const { return !revoked_ && current_ && now() < deadline_; }
+    bool available() const override { return !revoked_ && current_ && now() < deadline_; }
     quint32 value() const { return available() ? value_ : 0; }
 
     void invalidate() {
@@ -67,15 +48,17 @@ public:
         if (current_ && now() >= deadline_) clearAt(deadline_);
     }
 
-    void revoke() {
+    void revoke() override {
         revoked_ = true;
         invalidate();
     }
 
-signals:
-    void changed();
-
 protected:
+    void halt() override {
+        current_ = false;
+        expiry_.stop();
+    }
+
     // C++-only SITL input. Keep provider injection outside the QML meta-object.
     void sendFixture(const QByteArray& frame) {
         const auto guard = dispatch();
@@ -125,14 +108,12 @@ private:
     uint64_t now() const { return simulated_ ? simulated_() : steadyNow(); }
 
     friend class Registry;
-    int dispatchDepth_ = 0;
-    std::function<void()> onIdle_;
     std::function<void(const QByteArray&)> fixtureInput_;
     const Clock simulated_;
     QChronoTimer expiry_;
     uint64_t revision_ = 0, valueRevision_ = 0, sequence_ = 0, floor_ = 0, deadline_ = 0;
     quint32 value_ = 0;
-    bool current_ = false, revoked_ = false;
+    bool current_ = false;
 };
 
 }  // namespace ivx

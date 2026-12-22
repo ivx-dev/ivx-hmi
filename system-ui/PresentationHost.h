@@ -31,7 +31,8 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QString policy READ policy CONSTANT FINAL)
 
 public:
-    // Supplies the host-side binding (dependencies, projection) of a feature.
+    // Supplies the host-side binding (dependencies, projection) of a fixture feature.
+    // A plugin needs none: Core links it to its host.
     using Binding = std::function<std::unique_ptr<SnapshotModel>(const QJsonObject& manifest,
                                                                  QStringList& dependencies)>;
 

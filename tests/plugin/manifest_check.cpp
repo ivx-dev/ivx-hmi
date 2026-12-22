@@ -1,0 +1,176 @@
+// The rules of plugin.yaml and of the platform's table (IVX-HMI §19). Each bad
+// manifest differs from the good one in one place, and must be refused for it.
+#include "Plugin.h"
+#include "Yaml.h"
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <cstdio>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    qCritical() << "Failed at" << __LINE__ << #condition; return 1; \
+} } while (false)
+
+using ivx::PluginRead;
+
+static QString root;
+
+static void write(const QString& path, const QByteArray& text) {
+    QDir().mkpath(QFileInfo(path).path());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size()) qFatal("cannot write");
+}
+
+static const QByteArray good = R"(# a comment
+name: test-radio
+kind: full
+category: skills/media
+targets: [host, ivx]
+version: 0.1.0
+line: "a radio: for tests"
+needs: [ivx-view/1]
+brings: []
+module:
+  wasm: radio.wasm
+  limits: {call_ms: 300, memory_mb: 32}
+  tools:
+    - {name: radio_play, input_schema: {type: object, required: [station]}}
+  routes: [/ui/state, {path: /ui/play, answer: {type: object}}, /ui/stop]
+view:
+  title: Test radio
+  library: libtest-view.so
+  qml: TestRadio.View
+  icon: radio
+  order: 31
+  launcher: true
+  presentations:
+    - {id: full, kind: full}
+    - {id: card, kind: card, region: media}
+  ui: [/ui/play, /ui/stop]
+system:
+  services:
+    - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
+)";
+
+static PluginRead read(const QByteArray& manifest) {
+    write(root + "/test-radio/plugin.yaml", manifest);
+    return ivx::readPlugin(root + "/test-radio");
+}
+
+int main() {
+    root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
+    for (const auto* machine : {"x86_64", "aarch64"})
+        write(root + "/test-radio/view/" + machine + "/libtest-view.so", "");
+
+    const auto ok = read(good);
+    if (!ok.reason.isEmpty()) qCritical() << ok.reason;
+    CHECK(ok.outcome == PluginRead::Loaded);
+    const auto& m = ok.manifest;
+    CHECK(m.name == "test-radio" && m.qml == "TestRadio.View" && m.callMs == 300);
+    CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
+    CHECK(m.needs == QStringList{"ivx-view/1"} && (m.routes == QStringList{"/ui/play", "/ui/stop"}));
+    CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music");
+    CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
+    const auto card = m.ui["presentations"].toArray()[1].toObject();
+    CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
+    std::puts("PASS a good manifest, with Nina's own keys left alone");
+
+    struct Case { const char *from, *to, *why; };
+    const Case refused[] = {
+        {"kind: full\n", "kind: full\nkind: full\n", "duplicate key kind"},
+        {"targets: [host, ivx]", "targets: &t [host, ivx]", "anchor"},
+        {"brings: []", "brings: *t", "alias"},
+        {"version: 0.1.0", "version: !!str 0.1.0", "tag"},
+        {"# a comment\n", "--- \na: 1\n---\n", "a second document"},
+        {"name: test-radio", "name: other", "not the directory's"},
+        {"name: test-radio", "name: Test_Radio", "name is not valid"},
+        {"name: test-radio\n", "", "name is missing"},
+        {"targets: [host, ivx]", "targets: ivx", "targets must be a list"},
+        {"needs: [ivx-view/1]", "needs: [ivx-view]", "needs: not valid: ivx-view"},
+        {"  title: Test radio\n", "", "view.title is missing"},
+        {"  title: Test radio\n", "  title: Test radio\n  colour: red\n", "unknown key view.colour"},
+        {"  icon: radio", "  icon: ../radio", "view.icon"},
+        {"  order: 31", "  order: 31.5", "view.order"},
+        {"  order: 31", "  order: \"31\"", "view.order"},
+        {"  launcher: true", "  launcher: yes", "view.launcher"},
+        {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
+        {"{id: full, kind: full}", "{id: full, kind: full, region: media}", "only a card"},
+        {"{id: full, kind: full}", "{id: full, kind: full, size: 3}", "unknown key view.presentations[].size"},
+        {"id: card, kind: card", "id: full, kind: card", "twice: full"},
+        {"id: card, kind: card, region: media", "id: other, kind: full", "more than one full"},
+        {"region: media", "region: ceiling", "region is not valid"},
+        {", region: media", "", "region is missing"},
+        {"library: libtest-view.so", "library: ../x86_64/libtest-view.so", "view.library is not valid"},
+        {"library: libtest-view.so", "library: libnone.so", "/libnone.so"},
+        {"qml: TestRadio.View", "qml: ../../Main", "view.qml"},
+        {"ui: [/ui/play, /ui/stop]", "ui: [/ui/play, /ui/volume]", "not in module.routes: /ui/volume"},
+        {"ui: [/ui/play, /ui/stop]", "ui: [/tools/play]", "view.ui: not valid"},
+        {"ui: [/ui/play, /ui/stop]", "ui: [/ui/state]", "the host's to read"},
+        {"routes: [/ui/state, ", "routes: [", "no /ui/state"},
+        {"call_ms: 300", "call_ms: 0", "call_ms"},
+        {"provided_by: image", "provided_by: plugin", "provided_by"},
+        {"provided_by: image", "provided_by: image, unit: mpd.service", "unknown key system.services[].unit"},
+        {"system:\n", "system:\n  packages: [mpd]\n", "unknown key system.packages"},
+        {"{role: Music}", "{role: Music, volume: 1}", "unknown key system.services[].audio.volume"},
+        {"{role: Music}", "{role: 7}", "role is not valid"},
+        {"module:\n", "module: [\n", "line"},
+    };
+    for (const auto& c : refused) {
+        if (good.count(c.from) != 1) { qCritical() << "bad case" << c.from; return 1; }
+        const auto got = read(QByteArray(good).replace(c.from, c.to));
+        if (got.outcome != PluginRead::Refused || !got.reason.contains(c.why)) {
+            qCritical() << "Failed at" << __LINE__ << c.to << "->" << got.outcome << got.reason;
+            return 1;
+        }
+    }
+    CHECK(read(good + QByteArray(66000, '#')).reason.contains("64 KiB"));
+    CHECK(read(good + "deep: " + QByteArray(40, '[') + QByteArray(40, ']') + "\n").reason.contains("deeply"));
+    CHECK(read("name: \xff\n").outcome == PluginRead::Refused && read("").reason.contains("empty"));
+    CHECK(read("- a\n").reason.contains("must be a mapping"));
+    CHECK(ivx::readPlugin(root + "/nothing").reason.contains("cannot read"));
+    std::printf("PASS %zu broken manifests and 6 broken files, each refused for its own reason\n", std::size(refused));
+
+    // Not for this device's target: skipped, whatever its IVX sections say.
+    CHECK(read(QByteArray(good).replace("[host, ivx]", "[host]").replace("order: 31", "colour: 1")).outcome == PluginRead::Skipped);
+    CHECK(read(good.left(good.indexOf("view:"))).reason == "no view");
+
+    // A library reached through a link out of the plugin's directory.
+    for (const auto* machine : {"x86_64", "aarch64"}) {
+        write(root + "/../outside.so", "");
+        QFile::link(root + "/../outside.so", root + "/test-radio/view/" + machine + "/liblink.so");
+    }
+    CHECK(read(QByteArray(good).replace("libtest-view.so", "liblink.so")).reason.contains("outside the plugin"));
+    std::puts("PASS other targets and view-less plugins skipped, a library outside refused");
+
+    // Scalars.
+    QString error;
+    const auto s = ivx::parseYaml("{a: yes, b: 0.1.0, c: 007, d: -2, e: 1.5, f: ~, g: 'true', h: true, i: 1e3}", &error);
+    CHECK(s && (*s)["a"] == "yes" && (*s)["b"] == "0.1.0" && (*s)["c"] == 7 && (*s)["d"] == -2 && (*s)["e"] == 1.5);
+    CHECK((*s)["f"].isNull() && (*s)["g"] == "true" && (*s)["h"] == true && (*s)["i"] == 1000);
+
+    // The platform's table, and what it takes to run here.
+    const auto table = root + "/../services.d/";
+    write(table + "mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\naudio: {role: Music}\n");
+    write(table + "quiet.yaml", "name: quiet\nunit: quiet.service\nsocket: unix:///run/quiet\n");
+    write(table + "wrong.yaml", "name: mpd\nunit: x.service\nsocket: unix:///x\n");
+    write(table + "extra.yaml", "name: extra\nunit: x.service\nsocket: unix:///x\nuser: root\n");
+    write(table + "nounit.yaml", "name: nounit\nunit: /bin/sh\nsocket: unix:///x\n");
+    auto platform = ivx::readPlatform(table, {"ivx-view/1"});
+    CHECK(platform.services.size() == 2 && platform.services["mpd"].unit == "mpd.service" &&
+          platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].role == "Music");
+    CHECK(platform.refused.size() == 3);
+    CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&
+          platform.refused.join(' ').contains("unit is not valid"));
+    CHECK(ivx::unmet(m, platform).isEmpty());
+    auto without = platform;
+    without.facilities = {"ivx-view/2"};
+    CHECK(ivx::unmet(m, without).contains("ivx-view/1"));
+    without = platform;
+    without.services.erase("mpd");
+    CHECK(ivx::unmet(m, without).contains("mpd is not on this device"));
+    without = platform;
+    without.services["mpd"].role = "Navigation";
+    CHECK(ivx::unmet(m, without).contains("Music asked, the platform has Navigation"));
+    CHECK(ivx::readPlatform("/nonexistent", {}).services.empty());
+    std::puts("PASS the platform's table, and a missing facility, system part or role named");
+}

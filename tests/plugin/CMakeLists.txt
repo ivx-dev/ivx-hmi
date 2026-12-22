@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.25)
+project(ivx_plugin_tests LANGUAGES CXX)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
+qt_standard_project_setup(REQUIRES 6.12)
+
+qt_add_executable(fake_host fake_host.cpp)
+target_link_libraries(fake_host PRIVATE Qt6::Network)
+
+foreach(test manifest_check plugin_check)
+    qt_add_executable(${test} ${test}.cpp)
+    target_include_directories(${test} PRIVATE ../../ivi-core)
+    target_link_libraries(${test} PRIVATE Qt6::Quick Qt6::Network "${IVI_CORE}"
+        "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a")
+endforeach()
+
+# view(<target> <plugin> <QML module> <panel> <IID>): one view library.
+function(view target plugin module panel iid)
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/${target}")
+    file(WRITE "${dir}/view.json" "{\"plugin\": \"${plugin}\"}\n")
+    file(WRITE "${dir}/qmldir" "module ${module}\nPanel 1.0 Panel.qml\nCard 1.0 Card.qml\n")
+    configure_file(view/View.cpp "${dir}/View.cpp" COPYONLY)
+    configure_file("view/${panel}" "${dir}/Panel.qml" COPYONLY)
+    configure_file(view/Card.qml "${dir}/Card.qml" COPYONLY)
+    add_library(${target} MODULE "${dir}/View.cpp")
+    target_include_directories(${target} PRIVATE ../../ivi-core)
+    target_compile_definitions(${target} PRIVATE "VIEW_IID=\"${iid}\"")
+    target_link_libraries(${target} PRIVATE Qt6::Core)
+    foreach(file qmldir Panel.qml Card.qml)
+        set_source_files_properties("${dir}/${file}" PROPERTIES QT_RESOURCE_ALIAS "${file}")
+    endforeach()
+    string(REPLACE "." "/" path "${module}")
+    qt_add_resources(${target} "${target}-qml" PREFIX "/qt/qml/${path}"
+        FILES "${dir}/qmldir" "${dir}/Panel.qml" "${dir}/Card.qml")
+endfunction()
+view(test-view test-radio TestRadio.View Panel.qml org.ivx.hmi.View/1)
+view(broken-view broken Broken.View Broken.qml org.ivx.hmi.View/1)
+view(future-view future Future.View Panel.qml org.ivx.hmi.View/2)

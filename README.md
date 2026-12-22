@@ -17,7 +17,7 @@ for the lifetime of a single feature instance.
 | `radio-backend` | Child process with its own address space | Core via `QProcess` in SITL |
 | `radio-service` | Independent daemon owning tuner state and playback | Theia supervisor or systemd |
 
-The two SITL hosts link [IVI Core](ivi-core/Registry.h) and stand in for
+The two SITL hosts link [IVI Core](ivi-core/README.md) and stand in for
 the supervised host executable. They exercise real backend children.
 Platform units, automatic supervisor restart and the functional daemon
 remain deployment work. L8 decides foreground and attention. AGL owns

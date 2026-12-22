@@ -1,8 +1,10 @@
 #pragma once
 
+#include "Plugin.h"
 #include "SnapshotModel.h"
 #include <QJsonObject>
 #include <QStringList>
+#include <functional>
 #include <map>
 #include <memory>
 
@@ -11,6 +13,10 @@ class QQuickItem;
 namespace ivx {
 
 // One registry on the host's Qt thread. The shell owns presentation policy.
+// Two kinds of entry share its states, generations and notifications:
+// - a fixture feature: a generated package whose backend is Core's child process;
+// - a plugin (IVX-HMI §19): an installed plugin.yaml whose module runs in a plugin
+//   host the platform owns. Core connects to it and never starts or stops it.
 class Registry : public QObject {
     Q_OBJECT
 public:
@@ -21,6 +27,16 @@ public:
 
     // Explicit paths from the trusted SITL build. Discovery reads metadata only.
     bool discover(const QString& app, const QString& backend, const QJsonObject& expected);
+    // What this device offers, asked at each plugin's discovery and activation.
+    using PlatformSource = std::function<Platform()>;
+    // Read <root>/*/plugin.yaml in name order. Hosts listen at <sockets>/<name>/ui.sock.
+    struct Found {
+        QString name;
+        PluginRead::Outcome outcome;
+        QString reason;
+    };
+    QList<Found> discoverPlugins(const QString& root, const QString& sockets, PlatformSource platform);
+    bool isPlugin(const QString& id) const;
     QStringList ids() const;
     State state(const QString& id) const;
     QString error(const QString& id) const;
@@ -33,6 +49,9 @@ public:
     // Success admits an asynchronous start. Wait for Ready before activation.
     bool initialize(const QString& id, const QStringList& dependencies,
                     std::unique_ptr<SnapshotModel> model);
+    // A plugin brings its own model. Ready means that its view can be shown; whether
+    // its host answers is available().
+    bool initialize(const QString& id);
     QQuickItem* activate(const QString& id);  // Borrowed until Active ends.
     // From Ready or Active: create the feature's "full" (Panel.qml) or "card" (Card.qml)
     // item, replacing the one shown before. Borrowed until the next present or Active ends.
@@ -58,6 +77,7 @@ private:
     std::map<QString, std::unique_ptr<Entry>> entries_;
     quint64 generations_ = 0;
     QStringList withheld_;
+    PlatformSource platform_;
 };
 
 }  // namespace ivx

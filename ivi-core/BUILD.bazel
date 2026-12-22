@@ -2,19 +2,24 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["Registry.h", "SnapshotModel.h"],
+    srcs = ["HostModel.h", "Plugin.h", "PluginModel.h", "Registry.h", "SnapshotModel.h", "Yaml.h"],
     visibility = ["//visibility:public"],
 )
 
 qt_build(
     name = "ivi-core",
     srcs = [
+        "Plugin.cpp",
+        "PluginModel.cpp",
         "Registry.cpp",
+        "Yaml.cpp",
         ":headers",
         "//framework:headers",
         "@ivx//sitl:ivxapi_contract",
+        "@noble_yaml//:ROOT",
     ],
     outs = ["libivi-core.a"],
-    args = "-DCONTRACT=$$top/$(execpath @ivx//sitl:ivxapi_contract)/model.pb",
+    args = "-DCONTRACT=$$top/$(execpath @ivx//sitl:ivxapi_contract)/model.pb " +
+           "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
     visibility = ["//visibility:public"],
 )

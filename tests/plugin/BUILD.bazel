@@ -1,0 +1,58 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+exports_files(["Support.h", "ui.cpp"])
+
+VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
+
+UI = [
+    "//system-ui:plugin_ui_check",
+    ":fake_host",
+    ":libtest-view.so",
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+]
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["ui.cpp"]) + [
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["fake_host", "manifest_check", "plugin_check"] + VIEWS,
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+# The manifest's rules, one by one, and the platform's table.
+sh_test(
+    name = "manifest_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath :manifest_check)"],
+    data = [":manifest_check"],
+)
+
+# Discovery, the view's library, and the link against a fake host.
+sh_test(
+    name = "plugin_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in [":plugin_check", ":fake_host"] + VIEWS],
+    data = [":plugin_check", ":fake_host"] + VIEWS,
+)
+
+# A plugin in the System UI, through L8, beside the FM fixture.
+sh_test(
+    name = "plugin_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in UI],
+    data = UI,
+)

@@ -255,14 +255,19 @@ bool PresentationHost::present(const exp::Decision& d) {
     case State::Starting:
         return false;
     case State::Registered: {
-        QStringList dependencies;
-        auto model = binding_(registry_.manifest(feature), dependencies);
-        if (!live(d)) return true;
-        if (!model) {
-            acknowledge(d, exp::Outcome::Failed, feature + ": no host binding");
-            return true;
+        bool started = false;
+        if (registry_.isPlugin(feature)) {
+            started = registry_.initialize(feature);
+        } else {
+            QStringList dependencies;
+            auto model = binding_(registry_.manifest(feature), dependencies);
+            if (!live(d)) return true;
+            if (!model) {
+                acknowledge(d, exp::Outcome::Failed, feature + ": no host binding");
+                return true;
+            }
+            started = registry_.initialize(feature, dependencies, std::move(model));
         }
-        const bool started = registry_.initialize(feature, dependencies, std::move(model));
         if (!live(d)) return true;
         if (!started) acknowledge(d, exp::Outcome::Failed, feature + ": " + registry_.error(feature));
         return !started;
@@ -328,7 +333,9 @@ void PresentationHost::refreshCards() {
         if (!slot || app.id == shownFeature_) continue;
         if (presenting_ && presenting_->feature == app.id.toStdString()) continue;
         const auto state = registry_.state(app.id);
-        if (state == State::Registered) {
+        if (state == State::Registered && registry_.isPlugin(app.id)) {
+            registry_.initialize(app.id);
+        } else if (state == State::Registered) {
             QStringList dependencies;
             auto model = binding_(registry_.manifest(app.id), dependencies);
             if (model && registry_.generation(app.id) == app.generation &&

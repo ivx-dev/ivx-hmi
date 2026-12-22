@@ -109,6 +109,21 @@ exports_files(["ROOT"])
 
 noble_pipewire = repository_rule(implementation = _pipewire_impl)
 
+# libyaml (MIT) for Core's plugin manifests, from the same snapshot. The hash of
+# the package was checked against apt's signed index. Linked statically here; the
+# image has its own.
+def _yaml_impl(rctx):
+    _extract_debs(rctx, [(
+        "https://snapshot.ubuntu.com/ubuntu/20261215T000000Z/pool/main/liby/libyaml/libyaml-dev_0.2.5-1build1_amd64.deb",
+        "3df9f1cb482eb008460fb8950bb86df1f0d691230dc9174483ca313f80d424c8",
+    )])
+    if not rctx.path("root/usr/lib/x86_64-linux-gnu/libyaml.a").exists:
+        fail("libyaml.a missing")
+    rctx.file("BUILD.bazel", 'exports_files(["ROOT"], visibility = ["//visibility:public"])\n')
+    rctx.file("ROOT", "noble@20261215T000000Z {}\n".format(rctx.path("root")))
+
+noble_yaml = repository_rule(implementation = _yaml_impl)
+
 def _sysroot_impl(rctx):
     _extract_debs(rctx, PACKAGES)
     for lib in ["libOpenGL.so", "libGLX.so", "libX11.so.6", "libglib-2.0.so.0", "libfontconfig.so.1"]:
@@ -127,6 +142,7 @@ def _hmi_deps_impl(mctx):
     qt_sdk(name = "qt")
     ubuntu_sysroot(name = "noble_sysroot")
     noble_pipewire(name = "noble_pipewire")
+    noble_yaml(name = "noble_yaml")
     return mctx.extension_metadata(reproducible = True)
 
 hmi_deps = module_extension(implementation = _hmi_deps_impl)

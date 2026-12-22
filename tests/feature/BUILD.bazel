@@ -13,11 +13,13 @@ qt_build(
         "//framework:wire",
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
+        "@noble_yaml//:ROOT",
     ],
     outs = ["feature_host"],
     args = " ".join([
         "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold)",
         "-DWIRE=$$top/$(execpath //framework:wire)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DRADIO_SITL=$$top/$(execpath :radio_sitl)",
     ]),

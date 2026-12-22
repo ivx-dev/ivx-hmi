@@ -1,0 +1,51 @@
+#pragma once
+
+#include <QObject>
+#include <QScopeGuard>
+#include <functional>
+#include <utility>
+
+namespace ivx {
+
+// What the host gives a feature's QML as `model`, on the Qt thread: a snapshot
+// projection (SnapshotModel, the FM fixture) or a plugin's link (PluginModel).
+// Core owns it and revokes it before the feature's code is unloaded.
+class HostModel : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool available READ available NOTIFY changed FINAL)
+
+public:
+    virtual bool available() const = 0;
+    virtual void revoke() = 0;
+
+signals:
+    void changed();
+
+protected:
+    // A queued callback alone can run inside a nested Qt event loop. Post
+    // teardown only after the outermost protected call has returned.
+    auto dispatch() {
+        ++dispatchDepth_;
+        return qScopeGuard([this] {
+            if (--dispatchDepth_ == 0 && onIdle_) std::exchange(onIdle_, {})();
+        });
+    }
+
+    virtual void halt() = 0;  // Stop timers and input. No signals.
+
+    bool revoked_ = false;
+
+private:
+    void retire(std::function<void()> schedule) {
+        revoked_ = true;
+        halt();  // Registry already notified Stopping. No teardown signals.
+        if (dispatchDepth_) onIdle_ = std::move(schedule);
+        else schedule();
+    }
+
+    friend class Registry;
+    int dispatchDepth_ = 0;
+    std::function<void()> onIdle_;
+};
+
+}  // namespace ivx
