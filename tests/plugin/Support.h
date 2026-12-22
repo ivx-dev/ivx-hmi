@@ -50,10 +50,15 @@ struct Host {
         QObject::connect(process.get(), &QProcess::readyReadStandardOutput, process.get(),
                          [this] { seen += process->readAllStandardOutput(); });
         process->start(program, {socket});
+        if (!QTest::qWaitFor([this] { return seen.contains("listening"); }, 10000)) return false;
         tell("state " + state);
-        return QTest::qWaitFor([this] { return seen.contains("listening"); }, 4000);
+        return true;
     }
-    void tell(const QByteArray& command) { process->write(command + "\n"); }
+    void tell(const QByteArray& command) {  // returns when it is carried out
+        const int before = count("done\n");
+        process->write(command + "\n");
+        if (!QTest::qWaitFor([&] { return count("done\n") > before; }, 5000)) qFatal("fake host: %s", command.constData());
+    }
     void kill() {
         process->kill();
         process->waitForFinished();

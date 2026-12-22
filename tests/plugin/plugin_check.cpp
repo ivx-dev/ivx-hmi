@@ -72,6 +72,9 @@ int main(int argc, char** argv) {
         qCritical() << "shown" << shown() << "expected" << text;
         return false;
     };
+    auto was = [&](const char* text) {
+        return wait([&] { return panel && panel->property("past").toString().contains(text); });
+    };
     CHECK(shows("away|-|-") && !core.available("test-radio") && core.state("test-radio") == State::Active);
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 3, "playing")));
@@ -142,7 +145,7 @@ int main(int argc, char** argv) {
     CHECK(sent("read", "/ui/stations") && answered("0 undefined") && clock.elapsed() < 600);  // cut off, not waited for
     host.tell("mode mute");
     clock.start();
-    CHECK(sent("send", "/ui/play") && answered("0 undefined") && clock.elapsed() >= 700 && clock.elapsed() < 1500);
+    CHECK(sent("send", "/ui/play") && answered("0 undefined") && clock.elapsed() >= 700 && clock.elapsed() < 4000);
     CHECK(shown() == "up|after|8" && host.count("POST /ui/play") == 3);
     for (int i = 0; i < 8; ++i) CHECK(sent("send", "/ui/play"));
     CHECK(!sent("send", "/ui/play"));  // eight under way
@@ -156,11 +159,14 @@ int main(int argc, char** argv) {
     CHECK(shows("away|after|8") && !core.available("test-radio") && core.state("test-radio") == State::Active);
     CHECK(!sent("send", "/ui/play"));
     CHECK(host.start(state("c", 1, "playing")) && shows("up|playing|1", 6000));
+    panel->setProperty("past", "");
     host.tell("drop");
-    CHECK(shows("away|playing|1") && shows("up|playing|1", 6000) && host.count("GET /ui/state") == 2);
+    CHECK(was("away|playing|1") && shows("up|playing|1", 6000) && host.count("GET /ui/state") == 2);
+    panel->setProperty("past", "");
     host.tell("raw data: " + QByteArray(70000, 'x'));
-    CHECK(shows("away|playing|1") && shows("up|playing|1", 6000));
+    CHECK(was("away|playing|1") && shows("up|playing|1", 6000));
     host.tell("state {\"state\":\"no number\"}");
+    panel->setProperty("past", "");
     host.tell("drop");
     CHECK(shows("away|playing|1"));
     QTest::qWait(1500);

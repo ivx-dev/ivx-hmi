@@ -4,6 +4,8 @@ import QtQuick
 Item {
     required property QtObject model
     readonly property string shown: model.link + "|" + (model.state.state ?? "-") + "|" + (model.state.revision ?? "-")
+    property string past: ""  // every value shown, for what lasts only a moment
+    onShownChanged: past += shown + " "
     property string answered: ""
     property int answers: 0
     function answer(status, body) { answers++; answered = status + " " + JSON.stringify(body) }

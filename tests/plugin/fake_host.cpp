@@ -9,7 +9,7 @@
 //   hold, release   keep back the answers to GET /ui/state
 //   deaf            from now on a new stream gets no answer
 //   drop            close the open streams
-// Each request is printed as "METHOD PATH BODY".
+// Each request is printed as "METHOD PATH BODY", each order carried out as "done".
 #include <QCoreApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -95,6 +95,8 @@ int main(int argc, char** argv) {
             } else if (word == "drop") {
                 for (const auto& s : std::exchange(streams, {})) if (s) s->abort();
             } else qFatal("unknown command %s", line.constData());
+            std::puts("done");  // the test waits for it: a request must not overtake its order
+            std::fflush(stdout);
         }
     });
     std::puts("listening");
