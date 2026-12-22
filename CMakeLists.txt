@@ -12,6 +12,10 @@ cmake_minimum_required(VERSION 3.25)
 project(ivx_hmi LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# No library search path in anything installed: the loader's own is the target's.
+# CMake would write one with the build machine's folders and an empty element,
+# which means the current directory.
+set(CMAKE_SKIP_RPATH ON)
 
 add_subdirectory(experience)
 add_subdirectory(audio)      # ivx-plugin's

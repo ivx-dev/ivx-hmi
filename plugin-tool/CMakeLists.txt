@@ -6,6 +6,9 @@ cmake_minimum_required(VERSION 3.25)
 project(ivx_plugin_tool LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Network)
 qt_standard_project_setup(REQUIRES 6.12)
+if(NOT CMAKE_BUILD_RPATH)  # Bazel's tests need theirs; nothing that is installed has one
+    set(CMAKE_SKIP_RPATH ON)
+endif()
 
 qt_add_executable(ivx-plugin main.cpp Listing.cpp Listing.h Store.cpp Store.h)
 target_include_directories(ivx-plugin PRIVATE ../ivi-core)

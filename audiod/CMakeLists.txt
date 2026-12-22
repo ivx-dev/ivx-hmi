@@ -6,6 +6,9 @@ cmake_minimum_required(VERSION 3.25)
 project(ivx_audiod LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.12)
+if(NOT CMAKE_BUILD_RPATH)  # Bazel's tests need theirs; nothing that is installed has one
+    set(CMAKE_SKIP_RPATH ON)
+endif()
 
 add_library(audiod STATIC AudioService.cpp AudioService.h Port.cpp Port.h Wire.cpp Wire.h)
 target_include_directories(audiod PUBLIC . ../audio ../ivi-core)
