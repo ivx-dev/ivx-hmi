@@ -42,10 +42,13 @@ struct Shell {
     QQuickWindow* window = nullptr;
 
     // The persona component's manifest (contract ivx.persona/1). Optional only
-    // for tests of the System UI alone; the product always has one.
+    // for tests of the System UI alone; the product always has one. A refused
+    // manifest still configures the component, in its "invalid" state: the
+    // System UI runs on without Nina and her region says she is unavailable.
     bool usePersona(const QString& manifestPath, QString* error = nullptr) {
-        hasPersona = persona.load(manifestPath, error);
-        return hasPersona;
+        core.withholdEnvironment({"NINA_"});  // her credentials never reach a feature backend
+        hasPersona = true;
+        return persona.load(manifestPath, error);
     }
 
     static QJsonObject manifest(const QString& path) {

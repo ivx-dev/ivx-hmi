@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
         args.remove(at, 2);
     }
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
     ivx::ui::Shell shell;
@@ -28,7 +28,8 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "refused feature %s\n", qPrintable(args[i + 2]));
     if (!personaManifest.isEmpty()) {
         QString error;
-        if (!shell.usePersona(personaManifest, &error)) std::fprintf(stderr, "persona: %s\n", qPrintable(error));
+        if (!shell.usePersona(personaManifest, &error))  // degraded, not the shell-only mode
+            std::fprintf(stderr, "persona component invalid, running without it: %s\n", qPrintable(error));
     }
     if (!shell.load()) return 1;
     QTimer fixture;

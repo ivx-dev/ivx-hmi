@@ -65,6 +65,7 @@ Rectangle {
                 text: !panel.persona ? qsTr("No persona component")
                     : panel.persona.state === "ready" ? ""
                     : panel.persona.state === "restarting" ? qsTr("Nina is restarting…")
+                    : panel.persona.state === "invalid" ? qsTr("Nina is unavailable")
                     : qsTr("Nina is starting…")
                 color: Theme.muted
                 font.pixelSize: 13

@@ -26,6 +26,9 @@ public:
     QString error(const QString& id) const;
     bool available(const QString& id) const;
     qint64 backendPid(const QString& id) const;
+    // Environment variables (by prefix) no feature backend may inherit, e.g. a
+    // persona component's credentials. Applied at each backend start.
+    void withholdEnvironment(const QStringList& prefixes) { withheld_ = prefixes; }
 
     // Success admits an asynchronous start. Wait for Ready before activation.
     bool initialize(const QString& id, const QStringList& dependencies,
@@ -54,6 +57,7 @@ private:
     Entry* find(const QString& id) const;
     std::map<QString, std::unique_ptr<Entry>> entries_;
     quint64 generations_ = 0;
+    QStringList withheld_;
 };
 
 }  // namespace ivx

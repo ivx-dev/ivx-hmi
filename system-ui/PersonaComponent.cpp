@@ -4,61 +4,111 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QProcessEnvironment>
 #include <QRegularExpression>
+#include <QtGlobal>
 #include <algorithm>
 
 namespace ivx::ui {
 
+namespace {
+constexpr qint64 MaxLine = 256;      // bytes, without the newline
+constexpr qint64 MaxBacklog = 4096;  // unwritten bytes to the component
+
+// The component's environment: the session and display, and NINA_*; never the
+// System UI's library, plugin or QML paths (they would load another Qt). NINA_*
+// is taken out of the System UI's own environment into this store at each load:
+// the credential is scoped to the component, no other child inherits it.
+QProcessEnvironment componentEnvironment() {
+    static QProcessEnvironment credentials;
+    static const QStringList pass{"PATH", "HOME", "USER", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
+                                  "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "QT_QPA_PLATFORM",
+                                  "QT_QUICK_BACKEND", "QT_QPA_FONTDIR", "QT_SCALE_FACTOR"};
+    const auto system = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment env;
+    for (const auto& key : system.keys()) {
+        if (pass.contains(key)) env.insert(key, system.value(key));
+        if (key.startsWith("NINA_")) {
+            credentials.insert(key, system.value(key));
+            qunsetenv(key.toLocal8Bit().constData());
+        }
+    }
+    for (const auto& key : credentials.keys()) env.insert(key, credentials.value(key));
+    return env;
+}
+}  // namespace
+
 PersonaComponent::PersonaComponent(QObject* parent) : QObject(parent) {
     process_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-    backoff_.setSingleShot(true);
-    readyTimeout_.setSingleShot(true);
+    for (auto* timer : {&backoff_, &readyTimeout_, &placeTimeout_, &healthy_}) timer->setSingleShot(true);
     connect(&backoff_, &QTimer::timeout, this, &PersonaComponent::start);
     connect(&readyTimeout_, &QTimer::timeout, this, [this] {
-        if (launching()) process_.kill();  // exited() restarts it
+        if (launching()) violation(QString("no ready line in %1 ms").arg(timing_.ready));
     });
+    connect(&placeTimeout_, &QTimer::timeout, this, [this] {
+        if (placement() == Placement::Pending)
+            violation(QString("placement %1 not answered in %2 ms").arg(revision_).arg(timing_.place));
+    });
+    connect(&healthy_, &QTimer::timeout, this, [this] { failures_ = 0; });  // stayed up: backoff resets
     connect(&process_, &QProcess::readyReadStandardOutput, this, &PersonaComponent::readLines);
     connect(&process_, &QProcess::finished, this, &PersonaComponent::exited);
     connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) exited();
+        else if (e == QProcess::WriteError || e == QProcess::ReadError) violation(process_.errorString());
     });
 }
 
 PersonaComponent::~PersonaComponent() { stop(); }
 
 bool PersonaComponent::load(const QString& path, QString* error) {
-    auto fail = [error](const QString& why) { if (error) *error = why; return false; };
+    const auto base = componentEnvironment();  // first: NINA_* leaves the System UI even if this fails
+    auto fail = [&](const QString& why) {
+        manifest_ = {};
+        program_.clear();
+        error_ = why;
+        if (error) *error = why;
+        set("invalid");
+        emit changed();
+        return false;
+    };
+    if (process_.state() != QProcess::NotRunning) return fail("load while running");
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return fail("cannot read " + path);
-    const auto m = QJsonDocument::fromJson(file.readAll()).object();
+    QJsonParseError parse;
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &parse);
+    if (parse.error != QJsonParseError::NoError || !doc.isObject()) return fail("not a JSON object: " + path);
+    const auto m = doc.object();
+    static const QStringList keys{"id", "kind", "contract", "mandatory", "version", "appId", "exec", "env"};
+    for (auto it = m.begin(); it != m.end(); ++it)
+        if (!keys.contains(it.key())) return fail("unknown manifest key " + it.key());
     static const QRegularExpression id("\\A[a-z][a-z0-9_-]*\\z");
+    if (m["contract"] != Contract || m["kind"] != "persona") return fail("not an " + QString(Contract) + " persona manifest");
+    if (!id.match(m["id"].toString()).hasMatch()) return fail("id must match [a-z][a-z0-9_-]*");
+    if (!id.match(m["appId"].toString()).hasMatch()) return fail("appId must match [a-z][a-z0-9_-]*");
+    if (m["mandatory"] != QJsonValue(true)) return fail("a persona component is mandatory: \"mandatory\": true");
+    if (!m["version"].isString() || m["version"].toString().trimmed().isEmpty()) return fail("version must be a non-empty string");
+    if (!m["exec"].isArray() || m["exec"].toArray().isEmpty()) return fail("exec must be a non-empty array");
     const auto exec = m["exec"].toArray();
-    if (m["contract"] != Contract || m["kind"] != "persona" || !id.match(m["id"].toString()).hasMatch() ||
-        !id.match(m["appId"].toString()).hasMatch() || exec.isEmpty() || !exec[0].isString())
-        return fail("not an " + QString(Contract) + " persona manifest");
+    for (const auto& part : exec)
+        if (!part.isString()) return fail("every exec entry must be a string");
     const QString program = exec[0].toString();
     if (QFileInfo(program).isRelative()) return fail("exec must be an absolute path: " + program);
     if (!QFileInfo(program).isExecutable()) return fail(program + " is not executable");
+    if (m.contains("env") && !m["env"].isObject()) return fail("env must be an object");
     const auto extra = m["env"].toObject();
     for (auto it = extra.begin(); it != extra.end(); ++it)
         if (!it.key().startsWith("NINA_") || !it.value().isString())
             return fail("env may set NINA_* strings only, not " + it.key());
     manifest_ = m;
     program_ = program;
+    error_.clear();
     arguments_.clear();
     for (int i = 1; i < exec.size(); ++i) arguments_ << exec[i].toString();
-    // A minimal environment: the session and display, and NINA_*; never the
-    // System UI's library, plugin or QML paths (they would load another Qt).
-    static const QStringList pass{"PATH", "HOME", "USER", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
-                                  "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "QT_QPA_PLATFORM",
-                                  "QT_QUICK_BACKEND", "QT_QPA_FONTDIR", "QT_SCALE_FACTOR"};
-    const auto system = QProcessEnvironment::systemEnvironment();
-    QProcessEnvironment env;
-    for (const auto& key : system.keys())
-        if (pass.contains(key) || key.startsWith("NINA_")) env.insert(key, system.value(key));
-    for (auto it = extra.begin(); it != extra.end(); ++it) env.insert(it.key(), it.value().toString());
-    process_.setProcessEnvironment(env);
+    environment_ = base;
+    for (auto it = extra.begin(); it != extra.end(); ++it) environment_.insert(it.key(), it.value().toString());
+    process_.setProcessEnvironment(environment_);
+    restarts_ = failures_ = backoffDelay_ = 0;
+    set("none");
+    emit changed();
     return true;
 }
 
@@ -90,18 +140,20 @@ void PersonaComponent::set(const QString& state) {
 void PersonaComponent::start() {
     if (program_.isEmpty() || process_.state() != QProcess::NotRunning) return;
     stopping_ = false;
-    sent_ = false;
+    // Nothing a previous process answered counts for this one.
+    sent_ = killing_ = false;
+    confirmed_ = failed_ = 0;
     appliedVisible_ = false;
+    appliedRect_ = {};
     set(restarts_ ? "restarting" : "starting");
-    readyTimeout_.start(10000);
+    readyTimeout_.start(timing_.ready);
     process_.start(program_, arguments_);
 }
 
 void PersonaComponent::stop() {
     stopping_ = true;
-    backoff_.stop();
-    readyTimeout_.stop();
-    if (process_.state() == QProcess::NotRunning) return;
+    for (auto* timer : {&backoff_, &readyTimeout_, &placeTimeout_, &healthy_}) timer->stop();
+    if (process_.state() == QProcess::NotRunning) return set(program_.isEmpty() ? state_ : "none");
     process_.closeWriteChannel();
     if (!process_.waitForFinished(1000)) {
         process_.kill();
@@ -109,39 +161,80 @@ void PersonaComponent::stop() {
     }
 }
 
+void PersonaComponent::violation(const QString& why) {
+    if (process_.state() == QProcess::NotRunning || killing_) return;
+    killing_ = true;
+    error_ = why;
+    qWarning("persona %s: %s; restarting it", qPrintable(name()), qPrintable(why));
+    process_.kill();  // exited() restarts it
+}
+
 void PersonaComponent::exited() {
-    readyTimeout_.stop();
+    for (auto* timer : {&readyTimeout_, &placeTimeout_, &healthy_}) timer->stop();
+    confirmed_ = failed_ = 0;
     appliedVisible_ = false;
+    appliedRect_ = {};
     if (stopping_) return set("none");
     // Mandatory: always restart, with a bounded backoff (0.25 s doubling to 4 s).
+    // It resets only after the component stayed ready for timing_.healthy.
     ++restarts_;
-    const int delay = std::min(250 << std::min(failures_++, 4), 4000);
+    backoffDelay_ = std::min(250 << std::min(failures_++, 4), 4000);
     set("restarting");
-    backoff_.start(delay);
+    emit changed();
+    backoff_.start(backoffDelay_);
+}
+
+PersonaComponent::Placement PersonaComponent::placement() const {
+    if (!ready() || !revision_ || !sent_) return Placement::Down;
+    if (failed_ == revision_) return Placement::Failed;
+    if (confirmed_ == revision_) return Placement::Applied;
+    return Placement::Pending;
 }
 
 void PersonaComponent::readLines() {
     while (process_.canReadLine()) {
-        const auto line = QString::fromUtf8(process_.readLine(257)).trimmed();
-        const auto parts = line.split(' ', Qt::SkipEmptyParts);
-        if (parts.size() == 3 && parts[0] == Contract && parts[1] == "ready" && launching()) {
-            if (parts[2] != appId()) { process_.kill(); return; }
+        const auto raw = process_.readLine();
+        if (raw.size() > MaxLine + 1) return violation(QString("line of %1 bytes").arg(raw.size()));
+        const auto parts = QString::fromUtf8(raw).trimmed().split(' ', Qt::SkipEmptyParts);
+        if (parts.size() == 3 && parts[0] == Contract && parts[1] == "ready") {
+            if (!launching()) return violation("ready twice");
+            if (parts[2] != appId()) return violation("ready for app id " + parts[2]);
             readyTimeout_.stop();
-            failures_ = 0;
+            healthy_.start(timing_.healthy);
             set("ready");
             sync();
-        } else if (parts.size() == 7 && parts[0] == "applied" && ready()) {
-            bool ok = true;
-            QList<qlonglong> v;
-            for (int i = 1; i < 7 && ok; ++i) v << parts[i].toLongLong(&ok);
-            if (!ok || quint64(v[0]) > revision_ || quint64(v[0]) < appliedRevision_) continue;  // foreign or stale
-            appliedRevision_ = quint64(v[0]);
-            appliedRect_ = QRect(int(v[1]), int(v[2]), int(v[3]), int(v[4]));
-            appliedVisible_ = v[5] != 0;
-            emit changed();
-            emit applied(appliedRevision_);
+            continue;
         }
+        if (parts.size() != 7 || parts[0] != "applied" || !ready())
+            return violation("unexpected line: " + QString::fromUtf8(raw.left(64)).trimmed());
+        bool ok = false;
+        const quint64 revision = parts[1].toULongLong(&ok);
+        int v[4] = {};
+        for (int i = 0; i < 4 && ok; ++i) v[i] = parts[i + 2].toInt(&ok);
+        if (!ok || !revision || (parts[6] != "0" && parts[6] != "1")) return violation("malformed applied line");
+        if (revision > revision_) return violation(QString("applied %1, only %2 was sent").arg(revision).arg(revision_));
+        if (revision <= confirmed_ || revision == failed_) continue;  // duplicate or stale
+        placeTimeout_.start(timing_.place);                         // alive: superseded replies count for that
+        if (revision < revision_) continue;                         // superseded: wait for the latest
+        // The latest placement: it must be what was asked.
+        const QRect rect(v[0], v[1], v[2], v[3]);
+        const bool visible = parts[6] == "1";
+        placeTimeout_.stop();
+        appliedVisible_ = visible;
+        appliedRect_ = rect;
+        if (visible != sentVisible_ || (visible && rect != sentRect_)) {
+            failed_ = revision;
+            error_ = QString("placement %1: reported %2 %3,%4 %5x%6, asked %7 %8,%9 %10x%11").arg(revision)
+                         .arg(visible ? "shown" : "hidden").arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height())
+                         .arg(sentVisible_ ? "shown" : "hidden").arg(sentRect_.x()).arg(sentRect_.y())
+                         .arg(sentRect_.width()).arg(sentRect_.height());
+        } else {
+            confirmed_ = revision;
+        }
+        emit changed();
+        emit applied(revision);
     }
+    if (process_.bytesAvailable() > MaxLine) violation("unterminated line over 256 bytes");
 }
 
 quint64 PersonaComponent::sync() {
@@ -160,7 +253,10 @@ quint64 PersonaComponent::sync() {
     ++revision_;
     const auto line = QString("place %1 %2 %3 %4 %5 %6\n").arg(revision_).arg(rect.x()).arg(rect.y())
                           .arg(rect.width()).arg(rect.height()).arg(visible ? 1 : 0);
-    process_.write(line.toUtf8());
+    if (process_.write(line.toUtf8()) < 0) violation("cannot write place: " + process_.errorString());
+    else if (process_.bytesToWrite() > MaxBacklog) violation("not reading its input");
+    else if (!placeTimeout_.isActive()) placeTimeout_.start(timing_.place);
+    emit changed();
     return revision_;
 }
 

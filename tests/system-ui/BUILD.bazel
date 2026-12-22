@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-exports_files(["main.cpp", "PersonaFixture.qml"])
+exports_files(["main.cpp", "PersonaFixture.qml", "scripted-persona.sh"])
 
 FEATURES = [
     "//features/radio:libradio-app.so",
@@ -19,6 +19,6 @@ sh_test(
     size = "small",
     srcs = ["run.sh"],
     args = ["$(rootpath //system-ui:system_ui_test)"] + ["$(rootpath %s)" % target for target in FEATURES] +
-           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)"],
-    data = ["//system-ui:system_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml"] + FEATURES,
+           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath scripted-persona.sh)"],
+    data = ["//system-ui:system_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "scripted-persona.sh"] + FEATURES,
 )

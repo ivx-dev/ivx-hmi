@@ -56,7 +56,8 @@ public:
     Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher");
     Q_INVOKABLE void home(const QString& origin = "launcher");
     // The persona component, if any: persona decisions are acknowledged once its
-    // window reports the placement applied (or at once, degraded, while it is down).
+    // window confirms the latest placement, failed (and the layout reverted) when
+    // it reports another one, and on the layout alone (degraded) while it is down.
     void setPersona(PersonaComponent* component);
 
     Q_INVOKABLE void minimize() { persona(false, "persona"); }
@@ -91,8 +92,9 @@ private:
     uint64_t requests_ = 0;
     std::optional<exp::Decision> presenting_, persona_;  // decisions being executed
     QPointer<PersonaComponent> component_;
-    std::optional<std::pair<exp::Decision, quint64>> awaitingPersona_;  // decision, placement revision
+    std::optional<exp::Decision> awaitingPersona_;  // waits for the component's placement
     void personaPlaced();
+    void settlePersona(const exp::Decision& decision);
     bool executing_ = false, queued_ = false, again_ = false;
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_;
