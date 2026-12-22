@@ -43,7 +43,9 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
     options.addOptions({{"socket", "The port.", "path", ivx::audio::wire::Socket},
-                        {"plugins", "Installed plugins.", "dir", "/usr/share/ivx/plugins"},
+                        {"plugins", "The image's plugins.", "dir", ivx::ImagePlugins},
+                        {"installed", "Installed plugins, where the image allows them.", "dir", ivx::InstalledPlugins},
+                        {"platform", "What the image says of itself.", "file", ivx::DeviceFile},
                         {"services", "The platform's table.", "dir", "/etc/ivx/services.d"}});
     options.process(app);
 
@@ -54,7 +56,8 @@ int main(int argc, char** argv) {
     sigaddset(&stop, SIGINT);
     sigprocmask(SIG_BLOCK, &stop, nullptr);
 
-    const auto installed = ivx::audio::readInstalled(options.value("plugins"), options.value("services"));
+    const auto installed = ivx::audio::readInstalled(
+        ivx::pluginRoots(options.value("plugins"), options.value("installed"), ivx::readDevice(options.value("platform"))), options.value("services"));
     for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
     ivx::audio::AudioService service("pipewire", installed.config, 0,
                                      [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });

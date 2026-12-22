@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "the fixture does not serve %s\n", qPrintable(path));
         return 2;
     }
-    const auto installed = readInstalled(options.value("plugins"), options.value("services"));
+    const auto installed = readInstalled({options.value("plugins")}, options.value("services"));
     for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
     AudioService service("simulated", installed.config, 0,
                          [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });

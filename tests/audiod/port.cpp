@@ -22,12 +22,18 @@ int main(int argc, char** argv) {
                                  "nina-plugin@web-radio.service.d", "xnina-plugin@web-radio.service",
                                  "ivx-system-ui.service\n", "ivx-system-ui@1.service"})
             CHECK(!who(unit));
-        const auto installed = ivx::audio::readInstalled(root + "/plugins", root + "/services");
+        // The second root: a plugin of its own, and one whose name is the image's.
+        const QByteArray asks = "\ntargets: [ivx]\nneeds: [audio-focus/1]\n"
+                                "system: {services: [{name: mpd, provided_by: image, audio: {role: Music}}]}\n";
+        CHECK(write(root + "/installed/added/plugin.yaml", "name: added" + asks));
+        CHECK(write(root + "/installed/silent/plugin.yaml", "name: silent" + asks));
+        const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
         CHECK(installed.config.validate().empty());
-        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "headless"}));
+        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "headless", "added"}));
         CHECK(installed.config.services.size() == 2);
-        CHECK(installed.config.services.at("mpd").clients == std::set<std::string>({"web-radio", "jukebox"}));
-        CHECK(installed.problems.size() == 3);  // odd's role, twin's unit, wrong's role
+        CHECK(installed.config.services.at("mpd").clients == std::set<std::string>({"web-radio", "jukebox", "added"}));
+        CHECK(installed.problems.size() == 4);  // odd's role, twin's unit, wrong's role, silent's name
+        CHECK(installed.problems.last() == QString("plugin silent: ") + ivx::Shadowed);
     }
     std::puts("PASS a caller is its unit; the installed plugins and the table decide who may ask");
 

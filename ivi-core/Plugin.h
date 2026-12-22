@@ -26,8 +26,34 @@ struct Platform {
 };
 Platform readPlatform(const QString& servicesDir, const QStringList& facilities);
 
+// What the image says of itself (/etc/ivx/platform.yaml): its build, the machine
+// and Qt a view must be built for, what it offers, and whether plugins may be
+// installed on it (development images only, IVX-HMI §19.1) and from which listing.
+struct Device {
+    bool install = false;
+    QString build, machine, qt, repo, commit;
+    QStringList facilities;
+    QString problem;  // the file is missing or not valid: then nothing is allowed
+};
+Device readDevice(const QString& file);
+constexpr auto DeviceFile = "/etc/ivx/platform.yaml";
+constexpr auto ImagePlugins = "/usr/share/ivx/plugins";
+constexpr auto InstalledPlugins = "/var/lib/ivx/plugins";
+
+// The plugins' directories, one root after the other: the image's, then the
+// installed ones. A name of an earlier root is that root's, whatever is in it.
+struct PluginDir {
+    QString path, name;
+    bool shadowed = false;  // the image has this name: not to be read
+};
+constexpr auto Shadowed = "the image has a plugin of this name";
+QList<PluginDir> pluginDirs(const QStringList& roots);
+// Both roots, the second only on an image that allows installing.
+QStringList pluginRoots(const QString& image, const QString& installed, const Device& device);
+
 struct PluginManifest {
-    QString name;
+    QString name, version, category;
+    bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources
     QStringList needs;
@@ -44,6 +70,9 @@ struct PluginRead {
     PluginManifest manifest;
 };
 PluginRead readPlugin(const QString& directory);
+
+// Why the file is not this plugin's view library; empty: it is. Read, not run.
+QString viewProblem(const PluginManifest& plugin);
 
 // Why this device cannot run the plugin, naming the missing part; empty: it can.
 QString unmet(const PluginManifest& plugin, const Platform& platform);

@@ -25,8 +25,8 @@ M = [
  (P, "no standard for call_ms", '.toObject().value("call_ms")', '.toObject()["call_ms"]'),
  (P, "the audio role not compared", "if (s->second.role != role)", "if (false)"),
  (R, "the device not checked at activation", "!missing.isEmpty()) return entry->fail(missing);", "false) return entry->fail(missing);"),
- (R, "another plugin's library accepted", 'metadata["MetaData"].toObject()["plugin"] != plugin.name', "false"),
- (R, "another view interface accepted", 'metadata["IID"] != IVX_VIEW_IID', "false"),
+ (P, "another plugin's library accepted", 'metadata["MetaData"].toObject()["plugin"] != plugin.name', "false", "plugin"),
+ (P, "another view interface accepted", 'metadata["IID"] != IVX_VIEW_IID', "false", "plugin"),
  (R, "one QML module for two plugins", "std::any_of(entries_.begin(), entries_.end(), taken)", "false"),
  (L, "the state read before the events are open", "if (status(events_) == 200 && !reading_) snapshot();\n    });", "});\n    snapshot();"),
  (L, "a gap applied", "if (revision(next) > revision(state_) + 1) return snapshot();", ""),
@@ -42,6 +42,9 @@ M = [
  (L, "no bound on an answer's size", "if (reply->bytesAvailable() > MaxBody) reply->abort();", ""),
  (L, "no bound on an event's size", "if (line_.size() + data_.size() > MaxBody) return lost();", ""),
  (L, "a silent host not noticed", "    handshake_.start(Handshake);\n    connect(events_", "    connect(events_"),
+ (P, "an installed plugin takes the image's name", "earlier.contains(dir.fileName())", "false"),
+ (P, "installed plugins read on every image", "return device.install ? ", "return true ? "),
+ (P, "platform.yaml of another machine", "if (d.machine != Machine)", "if (false)"),
  (L, "a call cut off when the events end", "if (!calls_) network_.clearConnectionCache();", "network_.clearConnectionCache();"),
  (L, "failed connections kept", "    if (!calls_) network_.clearConnectionCache();\n", ""),
  (L, "no reconnection", "    retry_.start(backoff_);\n", ""),
@@ -52,10 +55,10 @@ M = [
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ""
     bad = run = 0
-    for path, name, old, new in M:
+    for path, name, old, new, *by in M:
         if only not in name:
             continue
-        source, test = root / path, "manifest" if path in (Y, P) else "plugin"
+        source, test = root / path, by[0] if by else "manifest" if path in (Y, P) else "plugin"
         text = source.read_text()
         if text.count(old) != 1:
             print(f"BAD       {name}: pattern found {text.count(old)} times", flush=True)

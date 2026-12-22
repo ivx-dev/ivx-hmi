@@ -53,6 +53,25 @@ socket: unix:///run/mpd/socket
 audio: {role: Music}
 ```
 
+## Two roots, and what the image says of itself
+
+The image's plugins are in `/usr/share/ivx/plugins`. A development image may also
+have installed ones, in `/var/lib/ivx/plugins`; they are read only where
+`/etc/ivx/platform.yaml`, a file of the image, says so. Without that file, or with
+one that breaks a rule, only the image's are read, and stderr says why. A name the
+image has is the image's: an installed plugin cannot stand in for it, even when the
+image's own is refused. ivx-audiod reads the same two roots by the same code.
+
+```yaml
+build: agl-ivi-demo-qt-1        # the image's build
+machine: x86_64                 # must be this one's
+qt: 6.12.0                      # a view is built for exactly this version
+facilities: [ivx-view/1, audio-focus/1]
+plugins:                        # absent: nothing is installed here
+  install: true
+  listing: {repo: owner/name, commit: 0123456789abcdef0123456789abcdef01234567}
+```
+
 A refusal names its reason on stderr, and holds back only that plugin. `needs`
 and `system.services` are checked at discovery and again at each activation.
 

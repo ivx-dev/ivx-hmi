@@ -1,9 +1,11 @@
 // IVX System UI, host SITL:
-//   ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--services DIR] [--sockets DIR]
+//   ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR]
+//                 [--platform FILE] [--services DIR] [--sockets DIR]
 //                 (<app.so> <backend> <manifest.json>)...
 // --sitl feeds each radio-provider feature a fixed sample (a labelled provider fixture).
-// Installed plugins (IVX-HMI 19) are read from the image's directory; the three
-// options move it, the platform's table and the plugin hosts' sockets.
+// Plugins (IVX-HMI 19) are read from the image's directory and, where the image's
+// platform.yaml allows installing, from the installed ones. The options move these,
+// the platform's table and the plugin hosts' sockets.
 #include "AglShell.h"
 #include "Shell.h"
 #include <QGuiApplication>
@@ -29,13 +31,17 @@ int main(int argc, char** argv) {
         args.remove(at, 2);
         return value;
     };
-    const auto plugins = directory("--plugins", "/usr/share/ivx/plugins");
+    const auto plugins = directory("--plugins", ivx::ImagePlugins);
+    const auto installed = directory("--installed", ivx::InstalledPlugins);
+    const auto device = ivx::readDevice(directory("--platform", ivx::DeviceFile));
     const auto services = directory("--services", "/etc/ivx/services.d");
     const auto sockets = directory("--sockets", "/run/nina-plugins");
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--services DIR] [--sockets DIR] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
+    if (!device.problem.isEmpty())
+        std::fprintf(stderr, "platform: %s: only the image's plugins are read\n", qPrintable(device.problem));
     ivx::ui::Shell shell;
     for (int i = 0; i < args.size(); i += 3)
         if (!shell.discover(args[i], args[i + 1], args[i + 2]))
@@ -46,7 +52,7 @@ int main(int argc, char** argv) {
     const auto platform = [&] { return ivx::readPlatform(services, facilities); };
     for (const auto& refused : platform().refused)
         std::fprintf(stderr, "platform table: not used: %s\n", qPrintable(refused));
-    for (const auto& found : shell.core.discoverPlugins(plugins, sockets, platform))
+    for (const auto& found : shell.core.discoverPlugins(ivx::pluginRoots(plugins, installed, device), sockets, platform))
         if (found.outcome != ivx::PluginRead::Loaded)
             std::fprintf(stderr, "plugin %s %s: %s\n", qPrintable(found.name),
                          found.outcome == ivx::PluginRead::Skipped ? "skipped" : "refused", qPrintable(found.reason));

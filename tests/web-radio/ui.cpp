@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     ivx::ui::Shell shell;
     CHECK(shell.discover(argv[5], argv[6], QString(argv[7]) + "/manifest.json"));
     const auto platform = [&] { return ivx::readPlatform(run + "/services", {"ivx-view/1", "audio-focus/1"}); };
-    for (const auto& found : shell.core.discoverPlugins(plugins, run, platform)) {
+    for (const auto& found : shell.core.discoverPlugins({plugins}, run, platform)) {
         if (!found.reason.isEmpty()) qCritical() << found.name << found.reason;
         CHECK(found.outcome == ivx::PluginRead::Loaded);
     }

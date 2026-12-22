@@ -52,7 +52,7 @@ std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins
     return Caller{name, false};
 }
 
-Installed readInstalled(const QString& pluginsDir, const QString& servicesDir) {
+Installed readInstalled(const QStringList& pluginRoots, const QString& servicesDir) {
     Installed out;
     out.config = Config::reference();
     const auto platform = readPlatform(servicesDir, {"ivx-view/1", "audio-focus/1"});
@@ -71,12 +71,16 @@ Installed readInstalled(const QString& pluginsDir, const QString& servicesDir) {
             out.config.services[name.toStdString()] = {service.unit.toStdString(), role, {}};
         }
     }
-    for (const auto& entry : QDir(pluginsDir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        const auto plugin = readPlugin(entry.filePath());
+    for (const auto& entry : pluginDirs(pluginRoots)) {
+        if (entry.shadowed) {
+            out.problems << "plugin " + entry.name + ": " + Shadowed;
+            continue;
+        }
+        const auto plugin = readPlugin(entry.path);
         // Skipped is for having no view, and that is no reason here.
         const auto why = plugin.outcome == PluginRead::Refused ? plugin.reason : unmet(plugin.manifest, platform);
         if (!why.isEmpty()) {
-            out.problems << "plugin " + entry.fileName() + ": " + why;
+            out.problems << "plugin " + entry.name + ": " + why;
             continue;
         }
         if (plugin.manifest.services.empty()) continue;  // it has nothing to ask for

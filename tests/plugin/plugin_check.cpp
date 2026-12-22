@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
     int changes = 0;
     QObject::connect(&core, &ivx::Registry::changed, [&] { ++changes; });
     QMap<QString, ivx::Registry::Found> found;
-    for (const auto& f : core.discoverPlugins(root, run, [&] { return platform; })) {
+    for (const auto& f : core.discoverPlugins({root}, run, [&] { return platform; })) {
         std::printf("  %s: %s %s\n", qPrintable(f.name),
                     f.outcome == Outcome::Loaded ? "loaded" : f.outcome == Outcome::Skipped ? "skipped" : "refused",
                     qPrintable(f.reason));
@@ -47,7 +47,20 @@ int main(int argc, char** argv) {
     CHECK(found["empty"].outcome == Outcome::Refused);
     CHECK(core.isPlugin("test-radio") && !core.isPlugin("nothing") && core.state("test-radio") == State::Registered);
     CHECK(core.manifest("test-radio")["ui"].toObject()["name"] == "Test radio");
-    for (const auto& f : core.discoverPlugins(root, run, [&] { return platform; })) CHECK(f.outcome != Outcome::Loaded);
+    for (const auto& f : core.discoverPlugins({root}, run, [&] { return platform; })) CHECK(f.outcome != Outcome::Loaded);
+    {
+        // Two roots: what the image has stays the image's, though its own is refused.
+        const auto added = root + "-installed";
+        CHECK(install(added, "borrowed", view, manifest("borrowed", "Other.View")));
+        CHECK(install(added, "test-radio", view, manifest("test-radio", "TestRadio.View")));
+        ivx::Registry two;
+        QMap<QString, QString> last;
+        for (const auto& f : two.discoverPlugins({root + "/none", added}, run, [&] { return platform; })) last[f.name] = f.reason;
+        CHECK(two.ids() == QStringList{"test-radio"} && last["test-radio"].isEmpty());
+        ivx::Registry both;
+        for (const auto& f : both.discoverPlugins({root, added}, run, [&] { return platform; })) last[f.name] = f.reason;
+        CHECK(last["borrowed"] == ivx::Shadowed && last["test-radio"] == ivx::Shadowed && both.ids() == core.ids());
+    }
     std::puts("PASS PL-01 discovery: one bad plugin does not hold back another");
 
     // PL-02: activation. Checked again against the device as it is now; a view that

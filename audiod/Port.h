@@ -30,7 +30,7 @@ struct Installed {
     QSet<QString> plugins;
     QStringList problems;
 };
-Installed readInstalled(const QString& pluginsDir, const QString& servicesDir);
+Installed readInstalled(const QStringList& pluginRoots, const QString& servicesDir);
 
 // ivx-audiod's port (README.md): a SOCK_SEQPACKET socket, one JSON object per
 // packet. The connection is the client's identity; when it closes, its leases end.

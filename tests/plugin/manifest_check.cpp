@@ -177,4 +177,40 @@ int main() {
     CHECK(ivx::unmet(m, without).contains("Music asked, the platform has Navigation"));
     CHECK(ivx::readPlatform("/nonexistent", {}).services.empty());
     std::puts("PASS the platform's table, and a missing facility, system part or role named");
+
+    // What the image says of itself: installing is allowed only by a valid file that says so.
+#if defined(__x86_64__)
+    const QByteArray here = "x86_64", other = "aarch64";
+#else
+    const QByteArray here = "aarch64", other = "x86_64";
+#endif
+    const auto file = root + "/../platform.yaml";
+    const auto device = [&](const QByteArray& text) { write(file, text); return ivx::readDevice(file); };
+    const QByteArray image = "build: agl-1\nmachine: " + here + "\nqt: 6.12.0\nfacilities: [ivx-view/1]\n"
+                             "plugins: {install: true, listing: {repo: a/b, commit: " + QByteArray(40, 'a') + "}}\n";
+    const auto d = device(image);
+    CHECK(d.problem.isEmpty() && d.install && d.build == "agl-1" && d.machine == here && d.qt == "6.12.0");
+    CHECK(d.facilities == QStringList{"ivx-view/1"} && d.repo == "a/b" && d.commit == QString(40, 'a'));
+    CHECK(!device(image.left(image.indexOf("plugins:"))).install && ivx::readDevice(file).problem.isEmpty());
+    const struct { QByteArray from, to; const char* why; } bad[] = {
+        {"install: true", "install: yes", "true or false"}, {"install: true, ", "", "true or false"},
+        {"machine: " + here, "machine: " + other, "not this one's"}, {"qt: 6.12.0", "qt: 6.12", "qt is not valid"},
+        {"build: agl-1\n", "", "build is missing"}, {QByteArray(40, 'a'), "main", "commit is not valid"},
+        {"a/b", "https://a/b", "repo is not valid"}, {"build:", "extra: 1\nbuild:", "unknown key platform.extra"}};
+    for (const auto& c : bad) {
+        const auto got = device(QByteArray(image).replace(c.from, c.to));
+        if (got.install || !got.problem.contains(c.why)) { qCritical() << c.to << got.install << got.problem; return 1; }
+    }
+    CHECK(!ivx::readDevice(root + "/nothing.yaml").install && !ivx::readDevice(root + "/nothing.yaml").problem.isEmpty());
+    CHECK(ivx::pluginRoots("i", "v", d) == QStringList({"i", "v"}) && ivx::pluginRoots("i", "v", {}) == QStringList{"i"});
+    std::puts("PASS platform.yaml: installed plugins are read only where a valid file allows it");
+
+    // Two roots: the image's name wins, even over nothing readable; hidden folders are the installer's.
+    for (const auto* dir : {"/r/image/one", "/r/image/both", "/r/var/both", "/r/var/two", "/r/var/.new"})
+        QDir().mkpath(root + dir);
+    QStringList seen;
+    for (const auto& p : ivx::pluginDirs({root + "/r/image", root + "/r/var"}))
+        seen << QFileInfo(p.path).dir().dirName() + "/" + p.name + (p.shadowed ? "!" : "");
+    CHECK(seen == QStringList({"image/both", "image/one", "var/both!", "var/two"}));
+    std::puts("PASS two roots: a name of the image is the image's");
 }

@@ -35,7 +35,7 @@ public:
         PluginRead::Outcome outcome;
         QString reason;
     };
-    QList<Found> discoverPlugins(const QString& root, const QString& sockets, PlatformSource platform);
+    QList<Found> discoverPlugins(const QStringList& roots, const QString& sockets, PlatformSource platform);
     bool isPlugin(const QString& id) const;
     QStringList ids() const;
     State state(const QString& id) const;

@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QPluginLoader>
 #include <QRegularExpression>
 #include <QSet>
 #include <stdexcept>
@@ -130,6 +131,9 @@ PluginRead readPlugin(const QString& directory) {
                     throw Refusal("system.services: twice: " + name);
             }
         }
+        m.version = root["version"].toString();
+        m.category = root["category"].toString();
+        m.rules = root.contains("skill");
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
@@ -181,6 +185,58 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
         }
     }
     return out;
+}
+
+Device readDevice(const QString& file) {
+    Device out;
+    try {
+        const auto root = object(mapping(file), "platform", {"build", "machine", "qt", "facilities", "plugins"});
+        Device d;
+        d.build = string(root, "build", "", "[A-Za-z0-9._-]+");
+        d.machine = string(root, "machine", "", "x86_64|aarch64");
+        if (d.machine != Machine) throw Refusal("machine " + d.machine + " is not this one's, " + Machine);
+        d.qt = string(root, "qt", "", "[0-9]+\\.[0-9]+\\.[0-9]+");
+        d.facilities = strings(root["facilities"], "facilities", "[a-z][a-z0-9-]*/[0-9]+");
+        if (root.contains("plugins")) {
+            const auto plugins = object(root["plugins"], "plugins", {"install", "listing"});
+            if (!plugins["install"].isBool()) throw Refusal("plugins.install must be true or false");
+            d.install = plugins["install"].toBool();
+            if (plugins.contains("listing")) {
+                const auto listing = object(plugins["listing"], "plugins.listing", {"repo", "commit"});
+                d.repo = string(listing, "repo", "plugins.listing.", "[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
+                d.commit = string(listing, "commit", "plugins.listing.", "[0-9a-f]{40}");
+            }
+        }
+        return d;
+    } catch (const Refusal& refusal) {
+        out.problem = refusal.what();
+    }
+    return out;
+}
+
+QStringList pluginRoots(const QString& image, const QString& installed, const Device& device) {
+    return device.install ? QStringList{image, installed} : QStringList{image};
+}
+
+QList<PluginDir> pluginDirs(const QStringList& roots) {
+    QList<PluginDir> out;
+    QSet<QString> earlier;
+    for (const auto& root : roots) {
+        QStringList names;  // a name with a leading dot is hidden: the installer's
+        for (const auto& dir : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            out.append({dir.filePath(), dir.fileName(), earlier.contains(dir.fileName())});
+            names.append(dir.fileName());
+        }
+        earlier.unite(QSet<QString>(names.begin(), names.end()));
+    }
+    return out;
+}
+
+QString viewProblem(const PluginManifest& plugin) {
+    const auto metadata = QPluginLoader(plugin.library).metaData();
+    if (metadata["IID"] != IVX_VIEW_IID) return "view.library is not an " IVX_VIEW_IID;
+    if (metadata["MetaData"].toObject()["plugin"] != plugin.name) return "view.library belongs to another plugin";
+    return {};
 }
 
 QString unmet(const PluginManifest& plugin, const Platform& platform) {

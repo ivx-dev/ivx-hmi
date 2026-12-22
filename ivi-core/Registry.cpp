@@ -284,13 +284,17 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
     return true;
 }
 
-QList<Registry::Found> Registry::discoverPlugins(const QString& root, const QString& sockets,
+QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const QString& sockets,
                                                  PlatformSource platform) {
     platform_ = std::move(platform);
     const auto offered = platform_();
     QList<Found> found;
-    for (const auto& dir : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        auto read = readPlugin(dir.filePath());
+    for (const auto& dir : pluginDirs(roots)) {
+        if (dir.shadowed) {
+            found.append({dir.name, PluginRead::Refused, Shadowed});
+            continue;
+        }
+        auto read = readPlugin(dir.path);
         const auto& plugin = read.manifest;
         const auto refuse = [&](const QString& reason) {
             read.outcome = PluginRead::Refused;
@@ -307,13 +311,10 @@ QList<Registry::Found> Registry::discoverPlugins(const QString& root, const QStr
         }
         if (read.outcome == PluginRead::Loaded) {
             auto entry = std::make_unique<Entry>(*this, plugin, sockets + "/" + plugin.name + "/ui.sock");
-            const auto metadata = entry->loader.metaData();  // read from the file, not run
-            if (metadata["IID"] != IVX_VIEW_IID) refuse("view.library is not an " IVX_VIEW_IID);
-            else if (metadata["MetaData"].toObject()["plugin"] != plugin.name)
-                refuse("view.library belongs to another plugin");
+            if (const auto problem = viewProblem(plugin); !problem.isEmpty()) refuse(problem);
             else entries_.emplace(plugin.name, std::move(entry));
         }
-        found.append({dir.fileName(), read.outcome, read.reason});
+        found.append({dir.name, read.outcome, read.reason});
     }
     notify();
     return found;

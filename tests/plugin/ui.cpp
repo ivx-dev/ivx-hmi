@@ -22,14 +22,14 @@ int main(int argc, char** argv) {
     ivx::ui::Shell shell;
     CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
     // The library says it is test-radio's: under another name it is refused, and the shell runs on.
-    auto found = shell.core.discoverPlugins(root, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
+    auto found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].reason.contains("another plugin") && shell.core.ids() == QStringList{"radio"});
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40").replace("region: media", "region: context");
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
-    found = shell.core.discoverPlugins(root, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
+    found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].outcome == ivx::PluginRead::Loaded);
 
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
