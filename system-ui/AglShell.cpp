@@ -57,12 +57,12 @@ const wl_registry_listener registry_listener = {global_add, global_remove};
 #endif
 
 namespace ivx::ui {
-bool AglShell::attach(QQuickWindow* home, std::function<void()> ready) {
+AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> ready) {
 #ifdef IVX_AGL_SHELL
-    if (!home || QGuiApplication::platformName() != "wayland") return false;
+    if (!home || QGuiApplication::platformName() != "wayland") return NotOffered;
     auto* native = QGuiApplication::platformNativeInterface();
     auto* display = static_cast<wl_display*>(native->nativeResourceForIntegration("display"));
-    if (!display) return false;
+    if (!display) return NotOffered;
     static State state;  // lives as long as the process: the listener holds it
     wl_registry* reg = wl_display_get_registry(display);
     wl_registry_add_listener(reg, &registry_listener, &state);
@@ -70,12 +70,12 @@ bool AglShell::attach(QQuickWindow* home, std::function<void()> ready) {
     wl_registry_destroy(reg);
     if (!state.shell) {
         std::fprintf(stderr, "ivx-system-ui: agl_shell (v3+) not advertised, an ordinary window\n");
-        return false;
+        return NotOffered;
     }
     while (state.waiting && wl_display_dispatch(display) != -1) {}
     if (!state.bound) {
         std::fprintf(stderr, "ivx-system-ui: agl_shell held by another shell client\n");
-        return false;
+        return Held;
     }
     QScreen* screen = home->screen() ? home->screen() : QGuiApplication::primaryScreen();
     state.output = static_cast<wl_output*>(native->nativeResourceForScreen("output", screen));
@@ -84,7 +84,7 @@ bool AglShell::attach(QQuickWindow* home, std::function<void()> ready) {
     auto* surface = static_cast<wl_surface*>(native->nativeResourceForWindow("surface", home));
     if (!state.output || !surface) {
         std::fprintf(stderr, "ivx-system-ui: no output or surface for the background\n");
-        return false;
+        return Held;
     }
     agl_shell_set_background(state.shell, surface, state.output);
     std::fprintf(stderr, "ivx-system-ui: background on %s (%dx%d)\n", qPrintable(screen->name()),
@@ -95,11 +95,11 @@ bool AglShell::attach(QQuickWindow* home, std::function<void()> ready) {
         wl_display_flush(display);
         if (ready) ready();
     });
-    return true;
+    return Attached;
 #else
     (void)home;
     (void)ready;
-    return false;
+    return NotOffered;
 #endif
 }
 }  // namespace ivx::ui

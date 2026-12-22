@@ -206,5 +206,11 @@ ivx-shell):
 - it activates an application by its app id when it starts.
 
 Without `agl_shell` (a desktop session, the host tests), Home is an ordinary
-window. Once Home has drawn a frame and the compositor has been told ready,
+window; with `IVX_REQUIRE_AGL_SHELL=1` it exits with status 3 instead (the
+image sets it, so a missing Home is a failed unit). When another client
+already holds `agl_shell` it always exits with status 3: agl-compositor
+(05cf370) keeps a refused bind as its own state and then refuses the next
+application's connection ("agl_shell has already been bound"), so no
+ordinary window could follow; one shell client per compositor is the
+unit's job. Once Home has drawn a frame and the compositor has been told ready,
 it writes one line to stdout: `ivx-system-ui: home shown`.

@@ -70,7 +70,23 @@ int main(int argc, char** argv) {
         framed = true;
         shown();
     });
-    if (!ivx::ui::AglShell::attach(shell.window, [&] { ready = true; shown(); })) ready = true;
+    // Another shell client has the role: exit 3, always (AglShell.h says why).
+    // No agl_shell at all: an ordinary window, unless IVX_REQUIRE_AGL_SHELL=1
+    // (the image's environment file), where it is also exit 3.
+    switch (ivx::ui::AglShell::attach(shell.window, [&] { ready = true; shown(); })) {
+    case ivx::ui::AglShell::Attached:
+        break;
+    case ivx::ui::AglShell::Held:
+        std::fprintf(stderr, "ivx-system-ui: not agl-compositor's shell client: exit 3\n");
+        return 3;
+    case ivx::ui::AglShell::NotOffered:
+        if (qEnvironmentVariable("IVX_REQUIRE_AGL_SHELL") == "1") {
+            std::fprintf(stderr, "ivx-system-ui: IVX_REQUIRE_AGL_SHELL=1 and no agl_shell: exit 3\n");
+            return 3;
+        }
+        ready = true;
+        break;
+    }
 #ifdef IVX_FEATURE_RADIO
     QTimer fixture;
     uint64_t sequence = 0;
