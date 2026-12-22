@@ -50,6 +50,7 @@ struct StreamInfo {
     double gain = 1.0;       // current StreamGain (Props.volume)
     bool muted = false;      // current StreamMute
     std::string unit;        // the service the process belongs to (Unit.h), or empty
+    double own = 1.0;        // the client's own volume, its loudest channel; never written by AUD
 };
 
 struct PropertyValue {
@@ -81,6 +82,8 @@ public:
     virtual void appeared(uint64_t epoch, const StreamInfo& stream) = 0;
     virtual void gone(uint64_t epoch, uint64_t node) = 0;
     virtual void running(uint64_t epoch, uint64_t node, bool running) = 0;
+    // The client's own volume changed. It multiplies with AUD's gain: above 1.0 it undoes it.
+    virtual void ownVolume(uint64_t, uint64_t /*node*/, double) {}
     // The backend (re)started with a new epoch; the snapshot is the whole graph.
     virtual void restarted(uint64_t epoch, const BackendSnapshot& snapshot) = 0;
 };

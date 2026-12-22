@@ -173,8 +173,27 @@ int main(int argc, char** argv) {
     shot("panel-failed");
     std::puts("PASS WR-05 full: the stations, one chosen, next, stop; names are never markup");
 
+    // ---- An answer that comes after the link was lost belongs to nobody any more.
+    const auto playing = radio(14, "playing", "groove-salad", "SomaFM Groove Salad");
+    host.tell("state " + playing);
+    host.tell("event " + playing);
+    CHECK(says("status", "Playing"));
+    host.tell("mode late");
+    CHECK(press("next") && wait([&] { return host.count("POST /ui/next") == 3; }));
+    host.tell("drop");
+    CHECK(wait([&] { return part("status")->property("text").toString().contains("not answering"); }));
+    CHECK(says("status", "Playing") && press("next") && wait([&] { return host.count("POST /ui/next") == 4; }));
+    host.tell("late 409 {\"error\":\"an old refusal\"}");
+    QTest::qWait(150);
+    CHECK(!host.seen.contains("nobody to answer"));  // it was still open: the answer did arrive
+    CHECK(says("status", "Playing") && !part("next")->isEnabled());  // the new press is still pending
+    host.tell("late 409 {\"error\":\"the new refusal\"}");
+    CHECK(says("status", "the new refusal") && part("next")->isEnabled());
+    host.tell("mode ok");
+    std::puts("PASS WR-08 the late answer to a press before the link was lost does not touch the new one");
+
     // ---- The plugin's host goes while it plays: old, not stopped. It comes back.
-    host.tell("event " + radio(14, "playing", "groove-salad", "SomaFM Groove Salad"));
+    host.tell("event " + radio(15, "playing", "groove-salad", "SomaFM Groove Salad"));
     CHECK(says("status", "Playing"));
     host.kill();
     CHECK(says("status", "The radio is not answering. This may be old.") && says("title", "SomaFM Groove Salad"));

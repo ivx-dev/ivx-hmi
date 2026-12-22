@@ -1,6 +1,7 @@
 #include "PipeWire.h"
 #include "Unit.h"
 
+#include <algorithm>
 #include <pipewire/extensions/metadata.h>
 #include <pipewire/pipewire.h>
 #include <spa/param/props.h>
@@ -460,6 +461,13 @@ struct PipeWireBackend::Impl {
                 float v[64];
                 const uint32_t count = spa_pod_copy_array(&prop->value, SPA_TYPE_Float, v, 64);
                 n.channelVolumes.assign(v, v + count);
+                const double own = count ? *std::max_element(v, v + count) : 1.0;
+                if (same(own, n.info.own)) break;
+                n.info.own = own;
+                if (n.stream() && !n.internal && n.announced && ready) {
+                    const uint64_t e = epoch, serial = n.serial;
+                    post([e, serial, own](BackendEvents& ev) { ev.ownVolume(e, serial, own); });
+                }
                 break;
             }
             default:

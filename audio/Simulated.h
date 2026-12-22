@@ -32,6 +32,7 @@ public:
     uint64_t addStream(StreamInfo info);  // serial assigned if 0; appeared()
     void removeStream(uint64_t node);
     void setRunning(uint64_t node, bool running);
+    void ownVolume(uint64_t node, double volume);  // the client's own
     void write(uint64_t node, Property p, double value);  // another writer: observed()
     double value(uint64_t node, Property p) const;
     void preset(uint64_t node, Property p, double v) { values_[{node, p}] = v; }  // no event

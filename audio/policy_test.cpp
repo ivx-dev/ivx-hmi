@@ -687,6 +687,34 @@ int secondWriter() {
         CHECK(!r.muted(radio) && r.sim.log.size() == sent + 1);
         CHECK(r.state(play.lease) == LeaseState::Active && !r.snap.degraded && r.events.size() == told);
     }
+    {   // A client raises its own volume while ducked: AUD's gain stands and is undone.
+        // Said while it lasts; nothing is written, and nobody is refused for it.
+        Rig r;
+        const App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+        const Response play = r.ask(radio, FocusMode::Gain), t = r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        r.sim.ownVolume(radio.node, 0.5);
+        CHECK(!r.snap.degraded);
+        r.sim.ownVolume(radio.node, 1.0);
+        CHECK(!r.snap.degraded);
+        const size_t sent = r.sim.log.size();
+        r.sim.ownVolume(radio.node, 4.0);
+        r.settle();
+        CHECK(r.snap.degraded && r.sim.log.size() == sent);
+        CHECK(r.state(play.lease) == LeaseState::Active && r.state(t.lease) == LeaseState::Active);
+        r.drop(nina, t);
+        const Response again = r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        CHECK(r.state(again.lease) == LeaseState::Active && r.snap.degraded);
+        r.sim.start();  // a restart's snapshot carries it
+        r.settle();
+        CHECK(r.snap.degraded);
+        r.sim.ownVolume(radio.node, 0.8);
+        CHECK(!r.snap.degraded);
+        r.sim.addStream({0, 900, "loud", "Music", "", true, 1.0, false, "", 4.0});  // not bound: muted, no matter
+        r.settle();
+        CHECK(!r.snap.degraded);
+    }
     std::puts("PASS second writer: a late hook mute is undone once, the lease stays active; a fight within 2000 ms degrades that property only; apart, re-applied; retried after 30000 ms quiet");
     return 0;
 }

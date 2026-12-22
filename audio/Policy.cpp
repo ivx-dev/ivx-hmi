@@ -326,6 +326,8 @@ void Policy::degrade(uint64_t node) {
 bool Policy::degraded() const {
     for (const auto& [key, p] : props_)
         if (p.degraded) return true;
+    for (const auto& [node, n] : nodes_)
+        if (n.stream && n.info.own > 1 + Eps) return true;
     return false;
 }
 
@@ -900,6 +902,13 @@ void Policy::running(uint64_t epoch, uint64_t node, bool running) {
     Scope scope(*this);
     if (!backendEvent(epoch)) return;
     if (const auto n = nodes_.find(node); n != nodes_.end()) n->second.info.running = running;
+    dirty_ = true;
+}
+
+void Policy::ownVolume(uint64_t epoch, uint64_t node, double volume) {
+    Scope scope(*this);
+    if (!backendEvent(epoch)) return;
+    if (const auto n = nodes_.find(node); n != nodes_.end()) n->second.info.own = volume;
     dirty_ = true;
 }
 

@@ -66,6 +66,11 @@ void SimulatedBackend::setRunning(uint64_t node, bool running) {
     if (events_) events_->running(epoch_, node, running);
 }
 
+void SimulatedBackend::ownVolume(uint64_t node, double volume) {
+    streams_.at(node).own = volume;
+    if (events_) events_->ownVolume(epoch_, node, volume);
+}
+
 void SimulatedBackend::write(uint64_t node, Property p, double v) {
     values_[{node, p}] = v;
     if (events_) events_->observed(epoch_, {node, p, v});

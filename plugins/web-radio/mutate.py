@@ -13,6 +13,8 @@ root = pathlib.Path(__file__).resolve().parent.parent.parent
 R, C, P = ("plugins/web-radio/" + f for f in ("Radio.qml", "Controls.qml", "Panel.qml"))
 T, UI = "system-ui/qml/TopBar.qml", "web-radio:web_radio_ui"
 M = [
+ (R, UI, "an old answer taken for the new call's", "                if (mine !== calls) return\n".replace("                ", "            "), ""),
+ (R, UI, "a paused station not active", '"playing", "paused"].includes', '"playing"].includes'),
  (C, UI, "a second call while one is pending", 'radio.available && radio.pending === ""', "radio.available"),
  (R, UI, "done at the answer, not at the event", "now.revision >= awaited.revision", "true"),
  (R, UI, "a refusal not said", '? (answer.error ?? qsTr("The radio could not do it."))', '? ""'),

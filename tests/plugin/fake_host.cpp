@@ -5,7 +5,8 @@
 //   answer N JSON   what any other route answers from now on
 //   on PATH N JSON  what this one answers, instead
 //   raw TEXT        write TEXT to the open streams; \n is a line end
-//   mode M          ok | mute (accept, never answer) | close (close unanswered)
+//   late N JSON     answer the oldest POST that `mode late` kept back
+//   mode M          ok | late | mute (accept, never answer) | close (close unanswered)
 //                   | big (70000 bytes of a longer answer, then nothing); of every route but state and events
 //   hold, release   keep back the answers to GET /ui/state
 //   deaf            from now on a new stream gets no answer
@@ -27,7 +28,7 @@ int main(int argc, char** argv) {
     int code = 200;
     QHash<QByteArray, std::pair<int, QByteArray>> own;
     bool held = false, deaf = false;
-    QList<QPointer<QLocalSocket>> streams, waiting;
+    QList<QPointer<QLocalSocket>> streams, waiting, kept;
 
     auto reply = [](QLocalSocket* to, int status, const QByteArray& body) {
         to->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: " +
@@ -48,7 +49,8 @@ int main(int argc, char** argv) {
             else reply(s, 200, state);
         } else if (mode == "close") s->abort();
         else if (mode == "big") s->write("HTTP/1.1 200 X\r\nContent-Length: 100000000\r\n\r\n" + QByteArray(70000, 'x'));
-        else if (mode == "ok" && own.contains(path)) reply(s, own[path].first, own[path].second);
+        else if (mode == "late" && method == "POST") kept.append(s);
+        else if ((mode == "ok" || mode == "late") && own.contains(path)) reply(s, own[path].first, own[path].second);
         else if (mode == "ok") reply(s, code, answer);
     };
 
@@ -94,6 +96,11 @@ int main(int argc, char** argv) {
                 const auto path = rest.split(' ').first(), what = rest.mid(path.size() + 1);
                 own[path] = {what.left(3).toInt(), what.mid(4)};
             } else if (word == "mode") mode = rest;
+            else if (word == "late") {
+                const auto s = kept.isEmpty() ? QPointer<QLocalSocket>() : kept.takeFirst();
+                if (s) reply(s, rest.left(3).toInt(), rest.mid(4));
+                else std::puts("nobody to answer");
+            }
             else if (word == "hold") held = true;
             else if (word == "deaf") deaf = true;
             else if (word == "release") {

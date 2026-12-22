@@ -92,6 +92,8 @@ struct Recorder : BackendEvents {
     void appeared(uint64_t, const StreamInfo& s) override { appearances.push_back(s); }
     void gone(uint64_t, uint64_t node) override { departures.push_back(node); }
     std::map<uint64_t, bool> runs;
+    std::map<uint64_t, double> own;
+    void ownVolume(uint64_t, uint64_t node, double v) override { own[node] = v; }
     void running(uint64_t, uint64_t node, bool on) override { runs[node] = on; }
     void restarted(uint64_t epoch, const BackendSnapshot& s) override { restarts.push_back({epoch, s}); }
 
@@ -263,6 +265,11 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         pw.pump();
         for (const auto& o : rec.observations) CHECK(!(o.node == s.node && o.property == Property::StreamGain));
+        CHECK(rec.own[s.node] == 0.5);
+        radio.ownVolume(4.0);
+        CHECK(waitFor(pw, [&] { return rec.own[s.node] == 4.0; }));
+        radio.ownVolume(0.5);
+        CHECK(waitFor(pw, [&] { return rec.own[s.node] == 0.5; }));
         std::printf("PASS PW-04 the client's channelVolumes 0.5 leaves AUD's Props.volume 0.25 alone\n");
 
         {   // The graph's plumbing is watched, though AUD never takes it for a stream.

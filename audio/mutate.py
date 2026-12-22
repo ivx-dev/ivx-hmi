@@ -33,6 +33,8 @@ else:
     test = root / ("tests/system-ui/audio.cpp" if UI else "audio/policy_test.cpp")
 
 M = [
+ ("a raised own volume not reported", "n.stream && n.info.own > 1 + Eps", "false"),
+ ("an unbound stream's own volume reported", "n.stream && n.info.own > 1 + Eps", "n.info.own > 1 + Eps"),
  ("an unmute sent before a duck", "quieter(key, p) != first", "first"),
  ("grant before confirmation", "    if (!othersReady(l)) return false;\n    const auto own", "    const auto own"),
  ("own stream unmuted before the others are confirmed", "mute = l->state == LeaseState::Pending && !othersReady(*l);", "mute = false;"),
@@ -92,6 +94,7 @@ M_UI = [
 
 # The PipeWire backend (PW-01..PW-11).
 M_PW = [
+ ("the client's own volume not reported", "post([e, serial, own](BackendEvents& ev) { ev.ownVolume(e, serial, own); });", ""),
  ("own commands taken for another writer", "auto it = pending.find({key, p});", "auto it = pending.end();"),
  ("a no-op waits for an event that never comes", "if (!pending.count(key) && known && same(current, value)) {", "if (false) {"),
  ("commands for an earlier epoch applied", "if (c.epoch != epoch || !core || !ready) {", "if (!core || !ready) {"),

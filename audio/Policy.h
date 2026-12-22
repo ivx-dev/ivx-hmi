@@ -29,6 +29,9 @@
 // are fighting: that property is degraded and AUD stops writing it (no write
 // loop). Changes further apart are separate incidents. After retryQuiet without
 // an outside change AUD writes it once more; if that holds it is no longer degraded.
+// A client whose own volume is above 1.0 undoes AUD's gain without touching it: the
+// snapshot says degraded while it lasts. AUD cannot repair that, and refuses nobody
+// for it: one loud application must not keep a prompt from being heard.
 
 #include "Audio.h"
 #include "Backend.h"
@@ -88,6 +91,7 @@ public:
     void appeared(uint64_t epoch, const StreamInfo& stream) override;
     void gone(uint64_t epoch, uint64_t node) override;
     void running(uint64_t epoch, uint64_t node, bool running) override;
+    void ownVolume(uint64_t epoch, uint64_t node, double volume) override;
     void restarted(uint64_t epoch, const BackendSnapshot& snapshot) override;
 
 private:
@@ -157,7 +161,7 @@ private:
     void lost(uint64_t node, Reason reason);
     void degrade(uint64_t node);
     bool blocked(const Lease& l) const;  // needs a degraded property
-    bool degraded() const;
+    bool degraded() const;               // fighting a writer, or a client above 1.0
     void bind(uint64_t node);
     void unbind(Stream& s);
     Registered add(const ClientId& client, const std::string& name, const std::string& role,
