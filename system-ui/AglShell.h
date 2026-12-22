@@ -1,0 +1,22 @@
+// The System UI as agl-compositor's shell client (agl_shell, IVX-HMI on AGL):
+// Home's window is the output's background, the compositor is told when the
+// shell is ready, and an application is activated by its app id when it
+// starts (agl-compositor runs with activate-by-default off: the shell decides).
+//
+// Built only when agl-compositor's protocol files are found (IVX_AGL_SHELL).
+// Without them, or at run time without agl_shell (a desktop session, the host
+// tests), attach() returns false and Home is an ordinary window.
+#pragma once
+#include <functional>
+
+class QQuickWindow;
+
+namespace ivx::ui {
+struct AglShell {
+    // Binds agl_shell (v3 or later) on the window's Wayland display, makes the
+    // window the background of its output and, once Qt has finished its own
+    // setup, sends ready and calls `ready`. False when there is no agl_shell
+    // to bind or another shell client holds it; the reason goes to stderr.
+    static bool attach(QQuickWindow* home, std::function<void()> ready);
+};
+}  // namespace ivx::ui

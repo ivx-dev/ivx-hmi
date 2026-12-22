@@ -7,7 +7,12 @@
 #include "PersonaComponent.h"
 #include "PresentationHost.h"
 #include "Registry.h"
+// The SITL radio feature (feature apps given on the command line) needs ivx's
+// generated wire library and the Radio scaffold; the shipped shell starts with
+// no feature apps and is built without it (IVX_FEATURE_RADIO off).
+#ifdef IVX_FEATURE_RADIO
 #include "radio-backend/Projection.h"
+#endif
 #include <QFile>
 #include <QJsonDocument>
 #include <QPointer>
@@ -19,23 +24,34 @@ namespace ivx::ui {
 // The host process: IVI Core, L8 (the deterministic reference, linked in for
 // now), the audio service's client, and the L7 System UI (registry model, layout, presentation host, QML).
 struct Shell {
+#ifdef IVX_FEATURE_RADIO
     // SITL scope of the Radio snapshot contract, shared by every radio-provider feature.
     static constexpr radio::Request scope{4, 7, 2, 1};
+#endif
 
     Registry core;
     FeatureModel features{core};
     LayoutManager layout;
     std::unique_ptr<experience::Reference> experience = std::make_unique<experience::Reference>();
+#ifdef IVX_FEATURE_RADIO
     QHash<QString, QPointer<radio::Projection>> radios;  // feature -> live projection
+#endif
     PresentationHost host{core, features, layout, *experience,
                           [this](const QJsonObject& manifest, QStringList& dependencies)
                               -> std::unique_ptr<SnapshotModel> {
+#ifdef IVX_FEATURE_RADIO
         // Bound by provider: every Radio-snapshot feature uses the same projection.
         if (manifest["provider"] != "radio") return nullptr;
         dependencies = {"Radio.Snapshot"};
         auto model = std::make_unique<radio::Projection>(scope);
         radios[manifest["id"].toString()] = model.get();
         return model;
+#else
+        (void)this;
+        (void)manifest;
+        (void)dependencies;
+        return nullptr;  // no provider feature in this build
+#endif
     }};
     // AUD, in its own service or (host tests) in this process: L7's master control
     // goes to it directly; L8 observes it and sends it context, both ways observations.
@@ -103,6 +119,7 @@ struct Shell {
         return window ? find(window->contentItem(), name) : nullptr;
     }
 
+#ifdef IVX_FEATURE_RADIO
     // SITL provider fixture: a sample for one feature's projection, valid for ttl.
     bool inject(const QString& feature, uint64_t sequence, uint32_t hz, uint64_t ttl = 10000000000) {
         auto model = radios.value(feature);
@@ -112,6 +129,7 @@ struct Shell {
                        scope.profile_session, scope.target, sequence, sequence, hz, now, now + ttl});
         return true;
     }
+#endif
 };
 
 }  // namespace ivx::ui

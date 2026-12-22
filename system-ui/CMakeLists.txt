@@ -1,21 +1,57 @@
-# IVX System UI (engineering prototype v0.1). Built through //system-ui:system-ui;
-# Bazel supplies the compiler, Qt, the sysroot, Core and the Radio scaffold.
+# IVX System UI (engineering prototype v0.1). Two ways in:
+# - Bazel (//system-ui:system-ui) gives the compiler, Qt, the pinned sysroot,
+#   the libraries it built (AUDIOD, IVI_CORE, EXPERIENCE, AUDIO, WIRE) and the
+#   Radio scaffold (RADIO), so the SITL radio feature is built in.
+# - ivx-hmi's top-level CMakeLists.txt (the image's recipe, the SDK) gives the
+#   sibling targets; libyaml, PipeWire and Wayland come from pkg-config, and
+#   the radio feature is off (the shipped shell starts with no feature apps).
 cmake_minimum_required(VERSION 3.25)
-project(ivx_system_ui LANGUAGES CXX)
+project(ivx_system_ui LANGUAGES C CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Shell.h)
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Shell.h
+    AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod"
-    "${RADIO}" "${RADIO}/radio-backend")
-# AUD's PipeWire backend needs the PipeWire client library (the pinned noble
-# one on the host; the image's own on the target).
-target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network "${AUDIOD}" "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${EXPERIENCE}" "${AUDIO}" "${WIRE}"
-    "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod")
+target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network)
+if(DEFINED WIRE)
+    # AUD's PipeWire backend needs the PipeWire client library (the pinned noble one).
+    target_include_directories(systemui PUBLIC "${RADIO}" "${RADIO}/radio-backend")
+    target_compile_definitions(systemui PUBLIC IVX_FEATURE_RADIO)
+    target_link_libraries(systemui PUBLIC "${AUDIOD}" "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${EXPERIENCE}" "${AUDIO}" "${WIRE}"
+        "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0")
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(IVX_YAML REQUIRED IMPORTED_TARGET yaml-0.1)
+    pkg_check_modules(IVX_PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+    target_link_libraries(systemui PUBLIC audiod ivi-core experience audio
+        PkgConfig::IVX_YAML PkgConfig::IVX_PIPEWIRE)
+    # agl_shell (AglShell.cpp) when agl-compositor's protocols are there.
+    pkg_search_module(IVX_AGL_PROTOCOLS IMPORTED_TARGET agl-compositor-0.0.24-protocols agl-compositor-protocols)
+    find_program(WAYLAND_SCANNER wayland-scanner)
+    if(IVX_AGL_PROTOCOLS_FOUND AND WAYLAND_SCANNER)
+        find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)
+        pkg_check_modules(IVX_WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
+        pkg_get_variable(agl_protocols "${IVX_AGL_PROTOCOLS_MODULE_NAME}" pkgdatadir)
+        set(xml "${agl_protocols}/agl-shell.xml")
+        add_custom_command(OUTPUT agl-shell-client-protocol.h
+            COMMAND "${WAYLAND_SCANNER}" client-header "${xml}" agl-shell-client-protocol.h DEPENDS "${xml}")
+        add_custom_command(OUTPUT agl-shell-protocol.c
+            COMMAND "${WAYLAND_SCANNER}" private-code "${xml}" agl-shell-protocol.c DEPENDS "${xml}")
+        target_sources(systemui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/agl-shell-client-protocol.h"
+            "${CMAKE_CURRENT_BINARY_DIR}/agl-shell-protocol.c")
+        target_include_directories(systemui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+        target_compile_definitions(systemui PRIVATE IVX_AGL_SHELL)
+        target_link_libraries(systemui PUBLIC Qt6::GuiPrivate PkgConfig::IVX_WAYLAND)
+        message(STATUS "System UI: agl_shell client built (${xml})")
+    else()
+        message(STATUS "System UI: no agl-compositor protocols; Home runs as an ordinary window")
+    endif()
+endif()
 
 set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")
@@ -30,6 +66,8 @@ qt_add_executable(ivx-system-ui main.cpp)
 qt_add_executable(ivx-persona persona/main.cpp)
 target_link_libraries(ivx-persona PRIVATE Qt6::Quick)
 target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
+include(GNUInstallDirs)
+install(TARGETS ivx-system-ui ivx-persona RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(TEST_MAIN)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

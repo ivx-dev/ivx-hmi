@@ -4,6 +4,7 @@
 // --sitl feeds each radio-provider feature a fixed sample (a labelled provider fixture).
 // Installed plugins (IVX-HMI 19) are read from the image's directory; the three
 // options move it, the platform's table and the plugin hosts' sockets.
+#include "AglShell.h"
 #include "Shell.h"
 #include <QGuiApplication>
 #include <QTimer>
@@ -55,6 +56,22 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "persona component invalid, running without it: %s\n", qPrintable(error));
     }
     if (!shell.load()) return 1;
+    // One line on stdout when Home is on the screen: its first frame drawn and,
+    // under agl-compositor, the compositor told the shell is ready (the rig and
+    // the unit read it). Without agl_shell Home is an ordinary window.
+    bool framed = false, ready = false, said = false;
+    auto shown = [&] {
+        if (!framed || !ready || said) return;
+        said = true;
+        std::printf("ivx-system-ui: home shown\n");
+        std::fflush(stdout);
+    };
+    QObject::connect(shell.window, &QQuickWindow::frameSwapped, shell.window, [&] {
+        framed = true;
+        shown();
+    });
+    if (!ivx::ui::AglShell::attach(shell.window, [&] { ready = true; shown(); })) ready = true;
+#ifdef IVX_FEATURE_RADIO
     QTimer fixture;
     uint64_t sequence = 0;
     if (sitl) {
@@ -66,5 +83,8 @@ int main(int argc, char** argv) {
         });
         fixture.start(1000);
     }
+#else
+    if (sitl) std::fprintf(stderr, "--sitl: this build has no radio feature\n");
+#endif
     return app.exec();
 }

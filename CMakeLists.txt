@@ -1,0 +1,20 @@
+# ivx-hmi's CMake entry point: the image's recipe and the SDK build the System
+# UI and what it links with the target's own compiler and libraries (Qt,
+# PipeWire, libyaml, Wayland by pkg-config). No network. Bazel keeps its own
+# path (MODULE.bazel), which also builds each directory's CMakeLists.txt alone.
+#
+#   cmake -S . -B build && cmake --build build && cmake --install build
+#
+# Installs /usr/bin/ivx-system-ui (and ivx-audiod, from audiod/). The SITL
+# radio feature (ivx's generated wire library and the Radio scaffold) is not
+# part of this build: the shipped shell starts with no feature apps.
+cmake_minimum_required(VERSION 3.25)
+project(ivx_hmi LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_subdirectory(experience)
+add_subdirectory(audio)      # ivx-plugin's
+add_subdirectory(audiod)     # ivx-plugin's
+add_subdirectory(ivi-core)   # ivx-plugin's
+add_subdirectory(system-ui)

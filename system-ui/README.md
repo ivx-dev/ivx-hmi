@@ -188,3 +188,23 @@ The new scenarios exercise foreign epochs and feedback, stale registries,
 delayed or failed Home, selection and disablement during QML replacement,
 and a hidden full panel. Resizing the offscreen window to 1280×440 reports
 a 376-pixel application height independently of the 336-pixel fixture request.
+
+## In the image: CMake, agl_shell, the ready line
+
+The image builds the System UI through ivx-hmi's top-level `CMakeLists.txt`
+with its own compiler and libraries (Qt, PipeWire, libyaml and Wayland by
+pkg-config, no network), and installs `/usr/bin/ivx-system-ui`. That build
+has no SITL radio feature, which needs ivx's generated wire library and the
+Radio scaffold. The shipped shell starts with no feature apps; `--sitl` says
+so on stderr. Bazel builds it with the feature, as before.
+
+When agl-compositor's protocol files are found, the System UI is the
+compositor's shell client (`AglShell.cpp`, taken over from meta-ivx-emu's
+ivx-shell):
+- it binds `agl_shell`, makes Home's window the output's background, and
+  sends ready after Qt's setup;
+- it activates an application by its app id when it starts.
+
+Without `agl_shell` (a desktop session, the host tests), Home is an ordinary
+window. Once Home has drawn a frame and the compositor has been told ready,
+it writes one line to stdout: `ivx-system-ui: home shown`.
