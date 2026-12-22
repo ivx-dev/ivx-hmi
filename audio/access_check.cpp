@@ -31,13 +31,14 @@ struct Node {
     std::string serial, name, kind;
     const char* state = "?";
     float volume = 1, own = 1;
-    bool muted = false, known = false;
+    bool muted = false, known = false, device = false;
+    int flips = 0;  // changes of the mute seen: another writer may put it back at once
     pw_proxy* proxy = nullptr;
     spa_hook listener{};
 
     bool stream() const { return kind == "Stream/Output/Audio" && name.find("loopback") == std::string::npos; }
     bool loopback() const { return name.find("loopback.sink.role.") != std::string::npos; }
-    bool sink() const { return kind == "Audio/Sink" && name.find("loopback") == std::string::npos; }
+    bool sink() const { return kind == "Audio/Sink" && device; }
 };
 
 struct Graph {
@@ -83,6 +84,7 @@ struct Graph {
         n->serial = text(PW_KEY_OBJECT_SERIAL);
         n->name = text(PW_KEY_NODE_NAME);
         n->kind = text(PW_KEY_MEDIA_CLASS);
+        n->device = !text(PW_KEY_DEVICE_ID).empty();
         n->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
         if (!n->proxy) return;
         static const pw_node_events events = [] {
@@ -98,7 +100,12 @@ struct Graph {
                 const spa_pod_prop* p;
                 SPA_POD_OBJECT_FOREACH(object, p) {
                     float v[64];
-                    if (p->key == SPA_PROP_mute && spa_pod_get_bool(&p->value, &node->muted) == 0) node->known = true;
+                    bool on;
+                    if (p->key == SPA_PROP_mute && spa_pod_get_bool(&p->value, &on) == 0) {
+                        node->flips += node->known && on != node->muted;
+                        node->muted = on;
+                        node->known = true;
+                    }
                     if (p->key == SPA_PROP_volume) spa_pod_get_float(&p->value, &node->volume);
                     if (p->key == SPA_PROP_channelVolumes)
                         if (const auto n = spa_pod_copy_array(&p->value, SPA_TYPE_Float, v, 64)) node->own = *std::max_element(v, v + n);
@@ -131,19 +138,19 @@ struct Graph {
     }
 };
 
-// 0 refused, 1 done, 2 not measured. No change without a refusal is not measured:
-// somebody else may have written it back.
+// 0 refused, 1 done, 2 not measured: no change, and no refusal either.
 int attempt(Graph& graph, const char* what, const Node* n) {
     if (!n || !n->known) {
         std::printf("NOT MEASURED %s: none seen\n", what);
         return 2;
     }
     const bool before = n->muted;
+    const int flips = n->flips;
     refusal.clear();
     graph.mute(*n, !before);
-    const bool changed = n->muted != before;
-    const std::string why = refusal;
-    if (changed) graph.mute(*n, before);
+    const bool changed = n->flips != flips;
+    const std::string why = n->muted == before && changed ? "and somebody put it back" : refusal;
+    if (n->muted != before) graph.mute(*n, before);
     std::printf("%s mute of %s (%s) %s\n", changed ? "DONE" : why.empty() ? "NOT MEASURED" : "REFUSED", what, n->name.c_str(), why.c_str());
     return changed ? 1 : why.empty() ? 2 : 0;
 }
