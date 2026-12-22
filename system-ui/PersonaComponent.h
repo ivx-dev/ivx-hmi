@@ -32,12 +32,18 @@ namespace ivx::ui {
 //              (her token comes this way, from L8's environment). NINA_* leaves
 //              the System UI's own environment when the manifest is loaded, so
 //              no other child (feature backends) inherits it.
-//   component -> System UI, once its window exists:  ivx.persona/1 ready <appId>
+//   component -> System UI, once its window exists:  ivx.persona/1 ready <appId> [nopos]
+//              nopos: it cannot see its own global position (a Wayland client);
+//              its applied lines then carry "-" for x and y, never numbers.
 //   System UI -> component:  place <rev> <x> <y> <w> <h> <visible 0|1>
 //                            (global coordinates of the persona region)
 //   component -> System UI, once the window shows it: applied <rev> <x> <y> <w> <h> <visible 0|1>
 //              Only the latest place counts. A visible reply must report the
-//              rectangle that was sent; a hidden one may keep any geometry.
+//              rectangle that was sent (with nopos: its size); a hidden one may
+//              keep any geometry. With nopos the position is the requested one,
+//              not observed (positionObserved false): under AGL the System UI
+//              asks agl-shell for it (set_app_float before the start, moves only
+//              after app_state started) until the compositor reports geometry.
 //              Older revisions only show liveness; a newer one, a malformed or
 //              over-long line, or a reply that is not given in time (placement
 //              watchdog) is a protocol failure: the component is killed and
@@ -52,6 +58,7 @@ class PersonaComponent : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY changed FINAL)  // why the manifest or the last placement failed
     Q_PROPERTY(bool shown READ shown NOTIFY changed FINAL)     // the component reports its window shown
     Q_PROPERTY(int restarts READ restarts NOTIFY changed FINAL)
+    Q_PROPERTY(bool positionObserved READ positionObserved NOTIFY changed FINAL)  // false: requested only (nopos)
 
 public:
     static constexpr auto Contract = "ivx.persona/1";
@@ -79,7 +86,8 @@ public:
     int restarts() const { return restarts_; }
     int backoff() const { return backoffDelay_; }  // the last restart delay, ms
     qint64 pid() const { return process_.processId(); }
-    QRect appliedRect() const { return appliedRect_; }
+    QRect appliedRect() const { return appliedRect_; }  // with nopos: the requested position, the reported size
+    bool positionObserved() const { return positionObserved_; }
     quint64 revision() const { return revision_; }            // the latest place sent
     quint64 appliedRevision() const { return confirmed_; }    // confirmed by this process (0: none)
     Placement placement() const;
@@ -109,7 +117,7 @@ private:
     QPointer<QQuickWindow> window_;
     QPointer<QQuickItem> region_;
     QString state_ = "none";
-    bool stopping_ = false, killing_ = false;
+    bool stopping_ = false, killing_ = false, positionObserved_ = true;
     int restarts_ = 0, failures_ = 0, backoffDelay_ = 0;
     quint64 revision_ = 0, confirmed_ = 0, failed_ = 0;
     QRect sentRect_, appliedRect_;

@@ -81,7 +81,13 @@ A persona decision from L8 is acknowledged only when her current process
 answers the latest `place` with exactly what was asked: the same visibility
 and, when shown, the same rectangle (a hidden window may keep any geometry).
 Answers to older revisions only show that she is alive; duplicates change
-nothing. A wrong answer fails the decision and reverts the layout, so the
+nothing. A Wayland client cannot see its own global position: it says
+`ready <appId> nopos` and answers `-` for x and y. Then only size and
+visibility are checked, and the position is the requested one, recorded as
+not observed (`positionObserved` false). Under AGL the System UI will ask
+agl-shell for it: `set_app_float(app_id, x, y)` before she starts, moves only
+after `app_state` started. A compositor geometry event (agl_shell v12
+`app_geometry`, proposed upstream) would make it observed. A wrong answer fails the decision and reverts the layout, so the
 shell, L8 and the screen agree. While she is down, the layout alone is
 acknowledged and her region says so ("Nina is restarting…").
 

@@ -10,7 +10,10 @@ if [ "$mode" = noready ]; then
     while read line; do :; done
     exit 0
 fi
-echo "ivx.persona/1 ready ivx-nina"
+case $mode in
+    nopos*) echo "ivx.persona/1 ready ivx-nina nopos" ;;
+    *) echo "ivx.persona/1 ready ivx-nina" ;;
+esac
 while read cmd rev x y w h v; do
     read mode < "$d/mode"
     case $mode in
@@ -19,6 +22,10 @@ while read cmd rev x y w h v; do
         dup) echo "applied $rev $x $y $w $h $v"; echo "applied $rev $x $y $w $h $v" ;;
         stale) echo "applied $((rev - 1)) $x $y $w $h $v" ;;
         future) echo "applied $((rev + 5)) $x $y $w $h $v" ;;
+        nopos) echo "applied $rev - - $w $h $v" ;;
+        noposwrong) if [ "$v" = 1 ]; then echo "applied $rev - - 20 20 1"; else echo "applied $rev - - $w $h $v"; fi ;;
+        noposnumbers) echo "applied $rev $x $y $w $h $v" ;;
+        dash) echo "applied $rev - - $w $h $v" ;;
         silent) ;;
         crash) exit 3 ;;
         long) printf 'applied %s %0300d\n' "$rev" 0 ;;

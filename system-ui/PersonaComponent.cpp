@@ -142,6 +142,7 @@ void PersonaComponent::start() {
     stopping_ = false;
     // Nothing a previous process answered counts for this one.
     sent_ = killing_ = false;
+    positionObserved_ = true;
     confirmed_ = failed_ = 0;
     appliedVisible_ = false;
     appliedRect_ = {};
@@ -196,9 +197,11 @@ void PersonaComponent::readLines() {
         const auto raw = process_.readLine();
         if (raw.size() > MaxLine + 1) return violation(QString("line of %1 bytes").arg(raw.size()));
         const auto parts = QString::fromUtf8(raw).trimmed().split(' ', Qt::SkipEmptyParts);
-        if (parts.size() == 3 && parts[0] == Contract && parts[1] == "ready") {
+        if ((parts.size() == 3 || parts.size() == 4) && parts[0] == Contract && parts[1] == "ready") {
             if (!launching()) return violation("ready twice");
             if (parts[2] != appId()) return violation("ready for app id " + parts[2]);
+            if (parts.size() == 4 && parts[3] != "nopos") return violation("unknown ready flag " + parts[3]);
+            positionObserved_ = parts.size() == 3;  // nopos: a Wayland client cannot see its own position
             readyTimeout_.stop();
             healthy_.start(timing_.healthy);
             set("ready");
@@ -210,22 +213,29 @@ void PersonaComponent::readLines() {
         bool ok = false;
         const quint64 revision = parts[1].toULongLong(&ok);
         int v[4] = {};
-        for (int i = 0; i < 4 && ok; ++i) v[i] = parts[i + 2].toInt(&ok);
+        for (int i = 0; i < 4 && ok; ++i) {
+            if (i < 2 && !positionObserved_) ok = parts[i + 2] == "-";  // nopos: "-" for x and y, nothing else
+            else v[i] = parts[i + 2].toInt(&ok);
+        }
         if (!ok || !revision || (parts[6] != "0" && parts[6] != "1")) return violation("malformed applied line");
         if (revision > revision_) return violation(QString("applied %1, only %2 was sent").arg(revision).arg(revision_));
         if (revision <= confirmed_ || revision == failed_) continue;  // duplicate or stale
         placeTimeout_.start(timing_.place);                         // alive: superseded replies count for that
         if (revision < revision_) continue;                         // superseded: wait for the latest
-        // The latest placement: it must be what was asked.
-        const QRect rect(v[0], v[1], v[2], v[3]);
+        // The latest placement: it must be what was asked. Without an observed
+        // position only its size and visibility are checked; the position stays
+        // the requested one (under AGL: what the System UI asked agl-shell for).
+        const QRect rect = positionObserved_ ? QRect(v[0], v[1], v[2], v[3])
+                                             : QRect(sentRect_.topLeft(), QSize(v[2], v[3]));
         const bool visible = parts[6] == "1";
         placeTimeout_.stop();
         appliedVisible_ = visible;
         appliedRect_ = rect;
         if (visible != sentVisible_ || (visible && rect != sentRect_)) {
             failed_ = revision;
-            error_ = QString("placement %1: reported %2 %3,%4 %5x%6, asked %7 %8,%9 %10x%11").arg(revision)
-                         .arg(visible ? "shown" : "hidden").arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height())
+            const auto where = positionObserved_ ? QString("%1,%2").arg(rect.x()).arg(rect.y()) : QString("-,-");
+            error_ = QString("placement %1: reported %2 %3 %4x%5, asked %6 %7,%8 %9x%10").arg(revision)
+                         .arg(visible ? "shown" : "hidden").arg(where).arg(rect.width()).arg(rect.height())
                          .arg(sentVisible_ ? "shown" : "hidden").arg(sentRect_.x()).arg(sentRect_.y())
                          .arg(sentRect_.width()).arg(sentRect_.height());
         } else {

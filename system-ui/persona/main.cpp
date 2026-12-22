@@ -33,13 +33,17 @@ int main(int argc, char** argv) {
     else view.loadFromModule(cl.value("module"), cl.value("type"));
     if (view.status() != QQuickView::Ready) return 1;
 
-    // A place is applied once a frame shows it (or the window is hidden).
+    // A place is applied once a frame shows it (or the window is hidden). A
+    // Wayland client cannot see its global position: it says nopos and sends "-".
+    const bool nopos = QGuiApplication::platformName().startsWith("wayland");
     quint64 pending = 0;
     auto report = [&] {
         if (!pending) return;
         const auto g = view.geometry();
-        std::printf("applied %llu %d %d %d %d %d\n", static_cast<unsigned long long>(pending), g.x(), g.y(),
-                    g.width(), g.height(), view.isVisible() ? 1 : 0);
+        const auto x = nopos ? QByteArray("-") : QByteArray::number(g.x());
+        const auto y = nopos ? QByteArray("-") : QByteArray::number(g.y());
+        std::printf("applied %llu %s %s %d %d %d\n", static_cast<unsigned long long>(pending), x.constData(),
+                    y.constData(), g.width(), g.height(), view.isVisible() ? 1 : 0);
         std::fflush(stdout);
         pending = 0;
     };
@@ -72,7 +76,7 @@ int main(int argc, char** argv) {
         }
         if (buffer.size() > 4096) app.quit();
     });
-    std::printf("ivx.persona/1 ready %s\n", qPrintable(appId));
+    std::printf("ivx.persona/1 ready %s%s\n", qPrintable(appId), nopos ? " nopos" : "");
     std::fflush(stdout);
     return app.exec();
 }

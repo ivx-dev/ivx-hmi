@@ -527,6 +527,34 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return healthy() && nina.shown(); }));
     std::puts("PASS NINA-P08 over-long, unterminated and foreign frames are protocol failures");
 
+    // nopos (a Wayland client cannot see its own position): size and visibility
+    // are checked; the position is the requested one, never claimed as observed.
+    CHECK(nina.positionObserved());
+    QTest::qWait(900);  // healthy: the backoff starts again at 0.25 s
+    {
+        const auto before = nina.pid();
+        CHECK(mode("nopos") && ::kill(before, SIGKILL) == 0);
+        CHECK(wait([&] { return healthy() && nina.pid() != before && nina.shown(); }, 6000));
+    }
+    CHECK(!nina.positionObserved() && nina.appliedRect() == region());
+    CHECK(click("persona.minimize"));
+    CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
+    CHECK(mode("noposwrong") && click("mic"));  // a wrong size still fails the decision
+    CHECK(wait(settled) && !projection().appliedPersona && host.status().contains("-,- 20x20"));
+    CHECK(wait([&] { return healthy() && !nina.shown(); }));
+    CHECK(mode("nopos") && click("mic"));
+    CHECK(wait([&] { return settled() && projection().appliedPersona && nina.shown(); }));
+    // Numbers after nopos, and "-" without it, are protocol failures.
+    const int noposRestarts = nina.restarts();
+    CHECK(mode("noposnumbers"));
+    nudge();
+    CHECK(wait([&] { return nina.restarts() == noposRestarts + 1; }));
+    CHECK(mode("dash"));  // the next process: a plain ready, then "-"
+    CHECK(wait([&] { return nina.restarts() == noposRestarts + 2; }, 6000));
+    CHECK(mode("ok"));
+    CHECK(wait([&] { return healthy() && nina.shown() && nina.positionObserved(); }, 6000));
+    std::puts("PASS NINA-P10 nopos: size and visibility checked, position requested not observed");
+
     // An invalid manifest on the configured component: a state of its own, not
     // the shell-only mode; L8 still works on the layout alone.
     nina.stop();
