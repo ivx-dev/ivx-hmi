@@ -319,9 +319,12 @@ int main() {
         const uint64_t quiet = command(MasterNode, Property::MasterMute, 1);
         CHECK(waitFor(pw, [&] { return rec.applyOf(base) && rec.applyOf(quiet); }));
         CHECK(std::fabs(rec.applyOf(base)->value - 0.65) < 1e-4);
+        // This sink has a device.id: the mute must not end its use of softVolumes.
+        CHECK(waitFor(pw, [&] { return pw.masterSoftMute(); }));
         const uint64_t loud = command(MasterNode, Property::MasterMute, 0);
         CHECK(waitFor(pw, [&] { return rec.applyOf(loud); }));
-        std::printf("PASS PW-06 MasterGain 0.65 and MasterMute confirmed on the null sink\n");
+        CHECK(waitFor(pw, [&] { return !pw.masterSoftMute(); }));
+        std::printf("PASS PW-06 MasterGain 0.65 and MasterMute confirmed on the null sink; a device's sink is muted with softMute too\n");
 
         // Wrong targets fail; an earlier epoch is dropped.
         const uint64_t bad = command(424242, Property::StreamGain, 0.5);
@@ -416,10 +419,23 @@ int main() {
         const size_t stale = pw.stale();
         command(rec.stream("tok-nav")->node, Property::StreamGain, 0.5);
         CHECK(pw.stale() == stale + 1);
+        {   // This time its sink is no device's.
+            std::ifstream in(std::getenv("PW_CONF"));
+            std::string conf{std::istreambuf_iterator<char>(in), {}};
+            const std::string device = "device.id = 7";
+            CHECK(conf.find(device) != std::string::npos);
+            conf.erase(conf.find(device), device.size());
+            const std::string path = std::string(std::getenv("PIPEWIRE_RUNTIME_DIR")) + "/virtual.conf";
+            std::ofstream(path) << conf;
+            setenv("PW_CONF", path.c_str(), 1);
+        }
         startDaemon();
         CHECK(waitFor(pw, [&] { return rec.restarts.size() == 2; }, 5000));
         CHECK(rec.restarts[1].first == 2 && pw.epoch() == 2);
         CHECK(valueIn(rec.restarts[1].second, Property::MasterGain) == 1.0);  // a fresh daemon's sink
+        const uint64_t quiet = command(MasterNode, Property::MasterMute, 1);
+        CHECK(waitFor(pw, [&] { return rec.applyOf(quiet); }));
+        CHECK(!waitFor(pw, [&] { return pw.masterSoftMute(); }, 200));  // it has no softVolumes to go by
         std::printf("PASS PW-09 daemon restart: restarted(epoch 2) with a fresh snapshot; old-epoch command dropped\n");
     }
 

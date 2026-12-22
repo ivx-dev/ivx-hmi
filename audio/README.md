@@ -127,7 +127,8 @@ one at a time against that test.
 in the System UI). Streams are playback nodes (`Stream/Output/Audio`); the
 master is the default sink (`default.audio.sink` in the "default" metadata, else
 the Audio/Sink with the highest `priority.session`). Writes are `Props.volume`
-and `Props.mute`, never `channelVolumes`. A command is confirmed when the node
+and `Props.mute`, never `channelVolumes`; the mute of a sound device's sink goes with
+`Props.softMute`, or PipeWire applies the device's volume twice from then on. A command is confirmed when the node
 reports the value back; a change with nothing pending is another writer. The pid
 AUD binds on is `pipewire.sec.pid` (from the socket), never the
 `application.process.id` a client claims. A lost daemon is retried every 500 ms;

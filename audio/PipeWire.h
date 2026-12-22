@@ -9,7 +9,8 @@
 //   MasterGain / MasterMute  the same on the default sink: the metadata
 //                            "default" key default.audio.sink when a session
 //                            manager sets it, else the Audio/Sink with the
-//                            highest priority.session.
+//                            highest priority.session. On a sound device's
+//                            sink the mute is Props.mute with Props.softMute.
 // Props.channelVolumes is never written: it is the client's own volume.
 //
 // The graph's own plumbing is not an application: a node with node.link-group
@@ -79,6 +80,7 @@ public:
     // Props.channelVolumes of a node as last reported (the client's own volume;
     // AUD never writes it). Empty if unknown. For evidence and tests.
     std::vector<float> channelVolumes(uint64_t node) const;
+    bool masterSoftMute() const;     // Props.softMute there, for tests
     std::string masterName() const;  // node.name of the sink the master properties are on
 
     struct Impl;

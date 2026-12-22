@@ -67,6 +67,8 @@ struct PipeWireBackend::Impl {
         bool haveVolume = false, haveMute = false;
         double volume = 1;
         bool mute = false;
+        bool device = false;    // a sound device's: it splits the volume, see apply()
+        bool softMute = false;
         std::vector<float> channelVolumes;
         bool stream() const { return mediaClass == StreamClass && !internal; }
         bool sink() const { return mediaClass == SinkClass; }
@@ -281,6 +283,7 @@ struct PipeWireBackend::Impl {
         n->mediaClass = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
         n->name = text(spa_dict_lookup(props, PW_KEY_NODE_NAME));
         n->priority = int(number(spa_dict_lookup(props, PW_KEY_PRIORITY_SESSION)));
+        n->device = spa_dict_lookup(props, PW_KEY_DEVICE_ID) != nullptr;
         n->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
         if (!n->proxy) return;
         static const pw_proxy_events proxyEvents = [] {
@@ -457,6 +460,9 @@ struct PipeWireBackend::Impl {
                 }
                 break;
             }
+            case SPA_PROP_softMute:
+                spa_pod_get_bool(&prop->value, &n.softMute);
+                break;
             case SPA_PROP_channelVolumes: {
                 float v[64];
                 const uint32_t count = spa_pod_copy_array(&prop->value, SPA_TYPE_Float, v, 64);
@@ -548,6 +554,14 @@ struct PipeWireBackend::Impl {
         } else {
             spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
             spa_pod_builder_bool(&b, value > 0.5);
+            // A sound device gives its node the whole volume as channelVolumes, does
+            // what it can in hardware and leaves the rest as softVolumes. A mute alone
+            // makes the node apply channelVolumes instead: the volume twice, for good.
+            // Any other node has no softVolumes to go by, so there it is left out.
+            if (n->sink() && n->device) {
+                spa_pod_builder_prop(&b, SPA_PROP_softMute, 0);
+                spa_pod_builder_bool(&b, value > 0.5);
+            }
         }
         auto* pod = static_cast<spa_pod*>(spa_pod_builder_pop(&b, &f));
         const int seq = pw_node_set_param(reinterpret_cast<pw_node*>(n->proxy), SPA_PARAM_Props, 0, pod);
@@ -636,6 +650,15 @@ std::string PipeWireBackend::masterName() const {
     if (const auto* n = impl_->bySerial(impl_->master)) name = n->name;
     pw_thread_loop_unlock(impl_->loop);
     return name;
+}
+
+bool PipeWireBackend::masterSoftMute() const {
+    if (!impl_->loop) return false;
+    pw_thread_loop_lock(impl_->loop);
+    const auto* n = impl_->bySerial(impl_->master);
+    const bool on = n && n->softMute;
+    pw_thread_loop_unlock(impl_->loop);
+    return on;
 }
 
 std::vector<float> PipeWireBackend::channelVolumes(uint64_t node) const {

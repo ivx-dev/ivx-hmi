@@ -95,6 +95,8 @@ M_UI = [
 # The PipeWire backend (PW-01..PW-11).
 M_PW = [
  ("the client's own volume not reported", "post([e, serial, own](BackendEvents& ev) { ev.ownVolume(e, serial, own); });", ""),
+ ("a device's sink muted without softMute", "if (n->sink() && n->device) {", "if (false) {"),
+ ("softMute on a sink that is no device's", "if (n->sink() && n->device) {", "if (n->sink()) {"),
  ("own commands taken for another writer", "auto it = pending.find({key, p});", "auto it = pending.end();"),
  ("a no-op waits for an event that never comes", "if (!pending.count(key) && known && same(current, value)) {", "if (false) {"),
  ("commands for an earlier epoch applied", "if (c.epoch != epoch || !core || !ready) {", "if (!core || !ready) {"),
