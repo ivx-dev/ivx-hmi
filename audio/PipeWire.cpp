@@ -60,11 +60,12 @@ struct PipeWireBackend::Impl {
         uint32_t client = 0;
         StreamInfo info;
         bool announced = false;
+        bool internal = false;  // node.link-group: part of the graph's plumbing
         bool haveVolume = false, haveMute = false;
         double volume = 1;
         bool mute = false;
         std::vector<float> channelVolumes;
-        bool stream() const { return mediaClass == StreamClass; }
+        bool stream() const { return mediaClass == StreamClass && !internal; }
         bool sink() const { return mediaClass == SinkClass; }
     };
     std::map<uint32_t, std::unique_ptr<Node>> nodes;  // by global id (ids are reused: never exposed)
@@ -357,10 +358,11 @@ struct PipeWireBackend::Impl {
         const Node* best = nullptr;
         for (auto& [id, n] : nodes) {
             if (!n->sink() || !n->announced) continue;
-            if (!defaultSink.empty() && n->name == defaultSink) {
+            if (!defaultSink.empty() && n->name == defaultSink) {  // the session manager's choice
                 best = n.get();
                 break;
             }
+            if (n->internal) continue;
             if (!best || n->priority > best->priority || (n->priority == best->priority && n->serial < best->serial))
                 best = n.get();
         }
@@ -407,6 +409,7 @@ struct PipeWireBackend::Impl {
             n.info.token = text(spa_dict_lookup(p, TokenKey));
             n.client = uint32_t(number(spa_dict_lookup(p, PW_KEY_CLIENT_ID)));
             if (const char* s = spa_dict_lookup(p, PW_KEY_OBJECT_SERIAL)) n.serial = number(s);
+            n.internal = spa_dict_lookup(p, PW_KEY_NODE_LINK_GROUP) != nullptr;
         }
         if (info->change_mask & PW_NODE_CHANGE_MASK_STATE) {
             const bool running = info->state == PW_NODE_STATE_RUNNING;
@@ -464,6 +467,7 @@ struct PipeWireBackend::Impl {
 
     // A reported value: the confirmation of AUD's command, or another writer.
     void changed(Node& n, Property p, double value) {
+        if (n.mediaClass == StreamClass && n.internal) return;  // not an application's stream
         const bool isMaster = n.sink();
         if (isMaster && n.serial != master) return;
         const uint64_t key = isMaster ? MasterNode : n.serial;
@@ -606,6 +610,15 @@ std::string PipeWireBackend::error() const {
     std::string e = impl_->lastError;
     pw_thread_loop_unlock(impl_->loop);
     return e;
+}
+
+std::string PipeWireBackend::masterName() const {
+    if (!impl_->loop) return {};
+    pw_thread_loop_lock(impl_->loop);
+    std::string name;
+    if (const auto* n = impl_->bySerial(impl_->master)) name = n->name;
+    pw_thread_loop_unlock(impl_->loop);
+    return name;
 }
 
 std::vector<float> PipeWireBackend::channelVolumes(uint64_t node) const {

@@ -127,7 +127,8 @@ struct Client {
     pw_thread_loop* loop = nullptr;
     pw_stream* stream = nullptr;
 
-    Client(const char* app, const char* role, const char* token, const char* claimedPid = nullptr) {
+    Client(const char* app, const char* role, const char* token, const char* claimedPid = nullptr,
+           const char* linkGroup = nullptr) {
         loop = pw_thread_loop_new("test-client", nullptr);
         pw_thread_loop_start(loop);
         pw_thread_loop_lock(loop);
@@ -135,6 +136,7 @@ struct Client {
                                                  PW_KEY_MEDIA_ROLE, role, PW_KEY_APP_NAME, app, nullptr);
         if (token) pw_properties_set(props, "ivx.aud.stream", token);
         if (claimedPid) pw_properties_set(props, PW_KEY_APP_PROCESS_ID, claimedPid);
+        if (linkGroup) pw_properties_set(props, PW_KEY_NODE_LINK_GROUP, linkGroup);
         static const pw_stream_events events = [] {
             pw_stream_events e{};
             e.version = PW_VERSION_STREAM_EVENTS;
@@ -191,18 +193,23 @@ int main() {
         const auto& [epoch, snap] = rec.restarts[0];
         CHECK(epoch == 1 && pw.connected() && snap.streams.empty());
         CHECK(valueIn(snap, Property::MasterGain) == 1.0 && valueIn(snap, Property::MasterMute) == 0.0);
-        std::printf("PASS PW-01 connects when the daemon comes; restarted(epoch 1) with the graph: null sink as master\n");
+        CHECK(pw.masterName() == "ivx-null");  // not the higher-priority plumbing sink
+        std::printf("PASS PW-01 connects when the daemon comes; restarted(epoch 1) with the graph: null sink as master, not the plumbing sink\n");
     }
 
     uint64_t radioNode = 0;
     {   // A stream appears with its token and the pid PipeWire saw, not the one it claims.
+        Client plumbing("loopback-out", "Loopback", "tok-plumbing", nullptr, "test-loopback");
         Client radio("radio", "Music", "tok-radio", "1");
         CHECK(waitFor(pw, [&] { return rec.stream("tok-radio"); }));
         const StreamInfo s = *rec.stream("tok-radio");
         radioNode = s.node;
         CHECK(s.node > 0 && s.app == "radio" && s.mediaRole == "Music" && s.pid == uint64_t(getpid()));
         CHECK(s.gain == 1.0 && !s.muted);
-        std::printf("PASS PW-02 stream appeared: serial %llu, token, role, pid from the socket (claimed 1)\n",
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        pw.pump();
+        CHECK(!rec.stream("tok-plumbing"));  // a link-group stream is the graph's, not an application
+        std::printf("PASS PW-02 stream appeared: serial %llu, token, role, pid from the socket (claimed 1); link-group stream ignored\n",
                     (unsigned long long)s.node);
 
         // Commands are confirmed from what the node reports back.

@@ -63,6 +63,14 @@ sh_test(
     ],
 )
 
+# AUD-EXP-P07 on a target: AUD drives the target's own graph (see the file).
+# Built here so CI compiles it; the target binary is built with the AGL SDK.
+cc_binary(
+    name = "graph_check",
+    srcs = ["graph_check.cpp"],
+    deps = [":audio", ":pipewire", "@noble_pipewire//:pipewire"],
+)
+
 # For the System UI's CMake build: the policy core and both backends, linked
 # into the host process (IVX-AUD §19.3). The PipeWire client library itself is
 # linked by CMake (-DPIPEWIRE_ROOT).

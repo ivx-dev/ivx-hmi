@@ -91,6 +91,8 @@ M_PW = [
  ("another writer's change not reported", "        post([e, v](BackendEvents& ev) { ev.observed(e, v); });", ""),
  ("a stream's end not reported", "            if (n->announced && ready) post([e, serial](BackendEvents& ev) { ev.gone(e, serial); });", ""),
  ("no reconnection after a lost daemon", "                if (!self->core) self->connect();", ""),
+ ("the graph's plumbing taken for streams", "n.internal = spa_dict_lookup(p, PW_KEY_NODE_LINK_GROUP) != nullptr;", "n.internal = false;"),
+ ("a plumbing sink chosen as the master", "            if (n->internal) continue;\n", ""),
  ("an AUD write confirmed without the node's read-back", "        pending[key] = {request, value, seq};", "        (void)seq;\n        post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });"),
 ]
 

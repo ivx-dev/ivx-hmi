@@ -12,6 +12,10 @@
 //                            highest priority.session.
 // Props.channelVolumes is never written: it is the client's own volume.
 //
+// The graph's own plumbing is not an application: a node with node.link-group
+// (AGL's role loopbacks, filter chains) is never a stream AUD sees, and never
+// the master unless the session manager names it the default sink.
+//
 // A command is confirmed when the node reports the value back in a Props param
 // event (or at once, if it already holds it); a node that answers with an error
 // fails it. A changed value with nothing pending is another writer: observed().
@@ -62,6 +66,7 @@ public:
     // Props.channelVolumes of a node as last reported (the client's own volume;
     // AUD never writes it). Empty if unknown. For evidence and tests.
     std::vector<float> channelVolumes(uint64_t node) const;
+    std::string masterName() const;  // node.name of the sink the master properties are on
 
     struct Impl;
 
