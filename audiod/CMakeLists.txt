@@ -8,18 +8,16 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(audiod STATIC AudioService.cpp AudioService.h Port.cpp Port.h Wire.cpp Wire.h)
-target_include_directories(audiod PUBLIC ../audio ../ivi-core)
+target_include_directories(audiod PUBLIC . ../audio ../ivi-core)
 if(AUDIO)
     target_link_libraries(audiod PUBLIC "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${AUDIO}"
         "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0" Qt6::Core)
 else()
-    if(NOT TARGET ivx-audio)
+    if(PROJECT_IS_TOP_LEVEL)  # else whoever includes this brings both
         add_subdirectory(../audio audio)
-    endif()
-    if(NOT TARGET ivi-core)
         add_subdirectory(../ivi-core ivi-core)
     endif()
-    target_link_libraries(audiod PUBLIC ivi-core ivx-audio Qt6::Core)
+    target_link_libraries(audiod PUBLIC ivi-core audio Qt6::Core)
 endif()
 
 qt_add_executable(ivx-audiod main.cpp)
