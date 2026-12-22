@@ -59,8 +59,13 @@ lives in one place (IMP §2).
 - `scripts/bazel test //experience/attention/...` runs `policy_test` (every
   delivery order of a four-claim cut, expiry, incumbent, rejects) and
   `fuzz_test` (order independence on 10000 seeded random cuts). The pinned GCC
-  toolchain has no sanitizer runtimes, so the old ASan/UBSan/libFuzzer stress
-  job has no counterpart here.
+  toolchain has no sanitizer runtimes, so these run without them.
+- [`fuzz-sanitizers.sh`](attention/fuzz-sanitizers.sh) builds `fuzz.cpp` with
+  clang's libFuzzer under ASan and UBSan and runs the old stress bounds
+  (`-runs=10000 -max_len=400 -seed=42`). It is outside the pinned toolchain and
+  not part of `scripts/ci host`. The hosted job
+  [`fuzz.yml`](../.github/workflows/fuzz.yml) runs it nightly and on changes
+  under `experience/attention/`.
 - [`replay.py`](attention/replay.py) is the M0 host simulator. The
   [ivx](https://github.com/ivx-dev/ivx) workspace runs it with its scenarios,
   fixtures and expected traces and the IVX-API oracle. It loads the reducer

@@ -1,0 +1,26 @@
+# L8 attention selection under clang's libFuzzer, ASan and UBSan, with the old
+# ivx-experience stress bounds. OUTSIDE the pinned toolchain (GCC 15.3 has no
+# sanitizer runtimes) and not part of scripts/ci host: this job uses the
+# runner's clang. Nightly and on changes under experience/attention/.
+name: IVX L8 fuzz (outside the pinned toolchain)
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  push:
+    branches: [main]
+    paths: ['experience/attention/**', '.github/workflows/fuzz.yml']
+  pull_request:
+    paths: ['experience/attention/**', '.github/workflows/fuzz.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # as ivx-dev/.github host.yml
+      - name: clang with libFuzzer and sanitizer runtimes
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang-18 libclang-rt-18-dev
+      - name: fuzz.cpp, 10000 runs, max_len 400, seed 42
+        run: experience/attention/fuzz-sanitizers.sh clang++-18
