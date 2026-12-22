@@ -148,11 +148,16 @@ to the `noble_pipewire` repository (as `tests/system-ui/run-audio.sh` does).
 `aud-graph-check` (`graph_check.cpp`) is AUD-EXP-P07 on a target: the policy
 core drives the target's own PipeWire and WirePlumber, two tone streams of its
 own play through WirePlumber's routing, and the default sink's monitor is
-measured per tone. Build it with the AGL SDK:
+measured per tone. Build it with the AGL SDK from a clean commit:
 
-    . <sdk>/environment-setup-corei7-64-agl-linux
-    $CXX -std=c++17 -O2 audio/Policy.cpp audio/PipeWire.cpp audio/graph_check.cpp \
-        $(pkg-config --cflags --libs libpipewire-0.3) -lm -o aud-graph-check
+    audio/build-graph-check.sh <sdk-dir> <artifacts-dir>
+
+This writes `<artifacts-dir>/ivx-hmi/<commit>/aud-graph-check` with
+`aud-graph-check.sha256` and `BUILDINFO` (commit, SDK version, compiler,
+libpipewire). The build is reproducible: the same commit and SDK give the
+same sha256. On the emulator workstation the artifacts directory is
+`/bigdata/work/ivx-emu/artifacts`. Then:
+
     # on the target:
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --out DIR
     PIPEWIRE_RUNTIME_DIR=/run/pipewire ./aud-graph-check --hook-check
