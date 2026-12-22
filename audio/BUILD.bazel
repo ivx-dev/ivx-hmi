@@ -7,7 +7,7 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 cc_library(
     name = "audio",
     srcs = ["Policy.cpp"],
-    hdrs = ["Audio.h", "Backend.h", "Policy.h", "Random.h"],
+    hdrs = ["Audio.h", "Backend.h", "Policy.h", "Random.h", "Unit.h"],
     visibility = ["//visibility:public"],
 )
 

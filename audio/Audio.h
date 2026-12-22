@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -67,6 +68,7 @@ enum class Reason {
     Superseded,        // the same stream requested again
     StaleBinding,      // a control intent under a binding AUD did not install
     InvalidValue,
+    InUse,             // another client speaks for this service
 };
 // User playback intent, reported by the functional service (§7: separate from
 // policy suspension; a lease release never undoes a manual pause or stop).
@@ -174,11 +176,20 @@ struct Rule {
     double gain = 1.0;               // Duck: policy gain applied to `existing`
 };
 
+// A system part that plays for somebody else (mpd for the radio's plugin): the
+// client asks, the unit's process makes the sound. From the platform's table and
+// the installed manifests, never from a caller.
+struct Service {
+    std::string unit, role;
+    std::set<std::string> clients;  // applications that may speak for it
+};
+
 enum class UnboundPolicy { Mute, Allow };
 
 struct Config {
     std::vector<std::string> roles;
     std::map<std::string, std::string> registrations;  // application -> role (trusted)
+    std::map<std::string, Service> services;           // name -> whose sound it is (trusted)
     std::map<std::string, double> trims;               // role -> trim (default 1.0)
     std::vector<Rule> rules;                            // every ordered pair of roles
     Millis confirmTimeout = 500;   // a command not confirmed within this fails

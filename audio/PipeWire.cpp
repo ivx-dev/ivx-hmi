@@ -1,4 +1,5 @@
 #include "PipeWire.h"
+#include "Unit.h"
 
 #include <pipewire/extensions/metadata.h>
 #include <pipewire/pipewire.h>
@@ -390,6 +391,7 @@ struct PipeWireBackend::Impl {
         s.node = n.serial;
         auto pid = clientPid.find(n.client);
         s.pid = pid == clientPid.end() ? 0 : pid->second;
+        s.unit = unitOfProcess(s.pid);
         s.gain = n.volume;
         s.muted = n.mute;
         return s;

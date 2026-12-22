@@ -71,6 +71,7 @@ const char* name(Reason r) {
     case Reason::Superseded: return "superseded";
     case Reason::StaleBinding: return "stale binding";
     case Reason::InvalidValue: return "invalid value";
+    case Reason::InUse: return "in use";
     }
     return "?";
 }
@@ -124,6 +125,12 @@ std::string Config::validate() const {
     if (known.size() != roles.size()) return "duplicate role";
     for (const auto& [app, role] : registrations)
         if (!known.count(role)) return "registration " + app + " names unknown role " + role;
+    std::set<std::string> units;
+    for (const auto& [service, s] : services) {
+        if (!known.count(s.role)) return "service " + service + " names unknown role " + s.role;
+        if (s.unit.empty()) return "service " + service + " has no unit";
+        if (!units.insert(s.unit).second) return "two services of unit " + s.unit;
+    }
     for (const auto& [role, t] : trims) {
         if (!known.count(role)) return "trim for unknown role " + role;
         if (!(t >= 0 && t <= 1)) return "trim out of range for " + role;
@@ -544,11 +551,36 @@ Registered Policy::registerStream(const ClientId& client, const std::string& nam
         r.reason = Reason::UnknownApp;
         return r;
     }
+    return add(client, name, role->second, {});
+}
+
+Registered Policy::registerService(const ClientId& client, const std::string& service) {
+    Scope scope(*this);
+    Registered r;
+    r.epoch = epoch_;
+    const auto s = config_.services.find(service);
+    if (s == config_.services.end() || !s->second.clients.count(client.app)) {
+        r.reason = Reason::UnknownStream;  // the same for both: a caller learns nothing
+        return r;
+    }
+    for (const auto& [id, other] : streams_)
+        if (other.unit == s->second.unit) {
+            r.reason = Reason::InUse;
+            return r;
+        }
+    return add(client, service, s->second.role, s->second.unit);
+}
+
+Registered Policy::add(const ClientId& client, const std::string& name, const std::string& role,
+                       const std::string& unit) {
+    Registered r;
+    r.epoch = epoch_;
     Stream s;
     s.id = ++nextStream_;
     s.owner = client;
     s.name = name;
-    s.role = role->second;
+    s.role = role;
+    s.unit = unit;
     s.token = hex(entropy_.next()) + hex(entropy_.next());
     streams_[s.id] = s;
     r.stream = s.id;
@@ -746,7 +778,14 @@ void Policy::bind(uint64_t node) {
     Stream* match = nullptr;
     int candidates = 0;
     for (auto& [id, s] : streams_) {
-        if (s.node || s.owner.pid != n.info.pid) continue;
+        if (s.node) continue;
+        if (!s.unit.empty()) {
+            if (s.unit != n.info.unit) continue;
+            match = &s;  // one registration per unit
+            candidates = 1;
+            break;
+        }
+        if (s.owner.pid != n.info.pid) continue;
         if (!n.info.token.empty()) {
             if (s.token == n.info.token) match = &s;
         } else {
@@ -836,6 +875,7 @@ void Policy::gone(uint64_t epoch, uint64_t node) {
     const auto n = nodes_.find(node);
     if (n == nodes_.end()) return;
     if (n->second.stream) streams_.at(n->second.stream).node = 0;
+    const bool bound = n->second.stream;
     nodes_.erase(n);
     for (const Property p : {Property::StreamGain, Property::StreamMute}) {
         const auto it = props_.find({node, p});
@@ -843,6 +883,9 @@ void Policy::gone(uint64_t epoch, uint64_t node) {
         if (it->second.request) requests_.erase(it->second.request);
         props_.erase(it);
     }
+    if (bound)  // a player may open its next stream before it closes the last
+        for (auto& [other, info] : nodes_)
+            if (!info.stream) bind(other);
     dirty_ = true;
 }
 

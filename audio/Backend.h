@@ -49,6 +49,7 @@ struct StreamInfo {
     bool running = false;    // the node is processing (not idle, paused or suspended)
     double gain = 1.0;       // current StreamGain (Props.volume)
     bool muted = false;      // current StreamMute
+    std::string unit;        // the service the process belongs to (Unit.h), or empty
 };
 
 struct PropertyValue {

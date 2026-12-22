@@ -4,6 +4,7 @@
 // step-1 review (bounds, second writer, backend restart, binding, unbound streams).
 #include "Policy.h"
 #include "Simulated.h"
+#include "Unit.h"
 
 #include <cmath>
 #include <cstdio>
@@ -803,6 +804,78 @@ int tokens() {
     return 0;
 }
 
+int units() {
+    CHECK(unitOf("0::/system.slice/mpd.service\n") == "mpd.service");
+    CHECK(unitOf("0::/system.slice/system-nina\\x2dplugin.slice/nina-plugin@web-radio.service\n") ==
+          "nina-plugin@web-radio.service");
+    CHECK(unitOf("0::/system.slice/evil.service/mpd.service\n") == "evil.service");  // a group it made itself
+    CHECK(unitOf("0::/system.slice/evil.scope/mpd.service\n").empty());
+    CHECK(unitOf("0::/user.slice/user-1001.slice/user@1001.service/app.slice/mpd.service\n").empty());
+    CHECK(unitOf("1:name=x:/system.slice/mpd.service\n").empty() && unitOf("0::/\n").empty() && unitOf("").empty());
+    CHECK(unitOfProcess(0).empty());
+    std::puts("PASS a process's unit is the outermost system service of its control group");
+    return 0;
+}
+
+// Who asks (the plugin's host) and whose stream it is (the player) are two processes.
+int systemPart() {
+    Config c = Config::reference();
+    c.services["mpd"] = {"mpd.service", "media", {"web-radio", "podcasts"}};
+    CHECK(c.validate().empty());
+    auto wrong = c;
+    wrong.services["other"] = {"mpd.service", "media", {}};
+    CHECK(wrong.validate().find("two services") == 0);
+    wrong = c;
+    wrong.services["mpd"].role = "loudest";
+    CHECK(wrong.validate().find("unknown role") != std::string::npos);
+
+    Rig r(c);
+    const ClientId host{100, "web-radio"}, second{200, "podcasts"}, stranger{300, "radio"};
+    CHECK(r.aud.registerService(stranger, "mpd").reason == Reason::UnknownStream);
+    CHECK(r.aud.registerService(host, "navigation-voice").reason == Reason::UnknownStream);
+    App a;
+    a.id = host;
+    a.reg = r.aud.registerService(host, "mpd");
+    CHECK(a.reg.reason == Reason::None && a.reg.role == "media");
+    CHECK(r.aud.registerService(second, "mpd").reason == Reason::InUse);
+
+    // Streams that are not mpd's: the host's own, one that claims mpd's name and
+    // token, and one in another unit. None of them is the plugin's.
+    r.sim.addStream({0, 100, "mpd", "Music", "", true, 1.0, false, "nina-plugin@web-radio.service"});
+    r.sim.addStream({0, 666, "mpd", "Music", a.reg.token, true, 1.0, false, ""});
+    r.sim.addStream({0, 667, "mpd", "Music", a.reg.token, true, 1.0, false, "evil.service"});
+    r.settle();
+    const Response lease = r.ask(a, FocusMode::Gain);
+    r.settle();
+    CHECK(r.state(lease.lease) == LeaseState::Active && r.view(a)->node == 0 && r.snap.unbound.size() == 3);
+    for (const auto& u : r.snap.unbound) CHECK(u.muted);
+
+    // The player, in a process nobody announced; then a restart in another one.
+    const auto first = r.sim.addStream({0, 929, "Music Player Daemon", "Music", "", true, 1.0, false, "mpd.service"});
+    r.settle();
+    CHECK(r.view(a)->node == first && r.eff(a) > 0);
+    const auto next = r.sim.addStream({0, 1040, "Music Player Daemon", "Music", "", true, 1.0, false, "mpd.service"});
+    r.settle();
+    CHECK(r.view(a)->node == first);  // one stream at a time
+    r.sim.removeStream(first);
+    r.settle();
+    CHECK(r.view(a)->node == next && r.eff(a) > 0 && r.state(lease.lease) == LeaseState::Active);
+
+    // The host dies: its lease ends, the player is silent, and another may take over.
+    r.aud.clientGone(100);
+    r.settle();
+    CHECK(r.state(lease.lease) == LeaseState::Revoked && r.last(lease.lease)->reason == Reason::OwnerGone);
+    CHECK(r.snap.unbound.size() == 4);
+    for (const auto& u : r.snap.unbound) CHECK(u.muted);
+    App b;
+    b.id = second;
+    b.reg = r.aud.registerService(second, "mpd");
+    r.settle();
+    CHECK(b.reg.reason == Reason::None && r.view(b)->node == next && near(r.eff(b), 0));
+    std::puts("PASS a system part's stream is known by its unit; one client speaks for it; a claim binds nothing");
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -810,7 +883,8 @@ int main() {
     for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
                       t04TwoDucks, t05VolumeWhileDucked, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
-                      backendRestart, bindingAndUnbound, controlAndContext, tokens})
+                      backendRestart, bindingAndUnbound, controlAndContext, tokens,
+                      units, systemPart})
         failed += test();
     if (failed) {
         std::fprintf(stderr, "%d test group(s) failed\n", failed);

@@ -53,6 +53,9 @@ public:
 
     // ---- Clients (registered functional adapters).
     Registered registerStream(const ClientId& client, const std::string& name);
+    // The stream of a system part (Config::services), bound by its unit, never by the
+    // caller's pid. One client at a time speaks for a service.
+    Registered registerService(const ClientId& client, const std::string& service);
     Response request(const ClientId& client, StreamId stream, const std::string& token, uint64_t epoch,
                      FocusMode mode, Millis duration = 0, uint64_t correlation = 0);
     Reason renew(const ClientId& client, LeaseId lease, const std::string& token, uint64_t epoch);
@@ -92,6 +95,7 @@ private:
         StreamId id = 0;
         ClientId owner;
         std::string name, role, token;
+        std::string unit;  // of a system part; empty: the stream is the owner's own
         uint64_t node = 0;
         Intent intent = Intent::Playing;
     };
@@ -156,6 +160,8 @@ private:
     bool degraded() const;
     void bind(uint64_t node);
     void unbind(Stream& s);
+    Registered add(const ClientId& client, const std::string& name, const std::string& role,
+                   const std::string& unit);
     Lease* leaseOf(StreamId stream);
     const Stream* streamAt(uint64_t node) const;
     Reason check(const ClientId& client, uint64_t epoch, const Lease& l, const std::string& token) const;
