@@ -99,8 +99,9 @@ python3 audio/mutate.py   # by hand; about a minute
 
 ## In the System UI
 
-`system-ui/AudioHost` runs this core in the host process, on the simulated
-backend. `//tests/system-ui:audio_ui_test` covers AUD-EXP-P01 to P06; see
+`audiod/` runs this core as the audio service, and the System UI is its client.
+In host tests `system-ui/AudioHost` runs it in the System UI's process, on the
+simulated backend. `//tests/system-ui:audio_ui_test` covers AUD-EXP-P01 to P06; see
 `system-ui/README.md`. `python3 audio/mutate.py --ui` reverts the wiring rules
 one at a time against that test.
 

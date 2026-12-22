@@ -31,7 +31,7 @@ M = [
  (P, PORT, "one unit for two services", "else if (units.contains(service.unit))", "else if (false)"),
  (P, PORT, "an unknown role taken", "if (role.empty())", "if (false)"),
  (P, UI, "the state not published to the System UI", '        event(c, packet);\n', ""),
- (H, UI, "the lost service's sounds still heard", "    s.streams.clear();\n", ""),
+ (H, UI, "the lost service's sounds still heard", "    s.streams.clear();\n    s.leases.clear();\n", ""),
  (H, UI, "the lost service not said", '    error_ = "no audio service";\n    auto s', "    auto s"),
  (H, UI, "the binding taken anew from every state", "            binding_ = s.binding;  // the preapproved local control\n        }", "        }\n        binding_ = s.binding;"),
  (L, UI, "no reconnection", "    retry_.start(backoff_);\n", ""),
@@ -63,7 +63,7 @@ def main():
             bad += 1
             continue
         log = (root / f"bazel-testlogs/tests/{test.replace(':', '/')}_test/test.log").read_text(errors="replace")
-        print(f"killed    {name}: line {', '.join(re.findall(r'Failed at (?:line )?([0-9]+)', log)) or 'none, crashed or timed out'}", flush=True)
+        print(f"killed    {name}: line {', '.join(re.findall(r'Failed at (?:line )?([0-9]+)', log)) or 'NONE: look at the log, it may be a crash of the test itself'}", flush=True)
     print(f"{run} mutations run, {bad} not killed")
     return 1 if bad else 0
 

@@ -22,6 +22,7 @@ M = [
  (P, "view.ui not compared with module.routes", "if (!served.contains(route)) throw", "if (false) throw"),
  (P, "a library outside the plugin", 'if (!m.library.startsWith(dir.canonicalFilePath() + "/"))', "if (false)"),
  (P, "a missing need accepted", "if (!platform.facilities.contains(need))", "if (false)"),
+ (P, "no standard for call_ms", '.toObject().value("call_ms")', '.toObject()["call_ms"]'),
  (P, "the audio role not compared", "if (s->second.role != role)", "if (false)"),
  (R, "the device not checked at activation", "!missing.isEmpty()) return entry->fail(missing);", "false) return entry->fail(missing);"),
  (R, "another plugin's library accepted", 'metadata["MetaData"].toObject()["plugin"] != plugin.name', "false"),

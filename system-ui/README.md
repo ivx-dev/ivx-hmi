@@ -111,19 +111,24 @@ is a scripted peer that the tests make wrong, late, silent or broken
 bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json ...
 ```
 
-## Audio: AUD in the host (IVX-AUD §19, step 3)
+## Audio
 
-`AudioHost` is the typed in-process adapter for the AUD policy core (`//audio`).
-The backend is chosen at start with `IVX_AUDIO_BACKEND`: `pipewire` (the live
-graph, see `audio/README.md`) or `simulated`, the default on the host, which the
-top bar labels "sim" and the trace labels SIMULATED. An unknown name leaves AUD without a backend: nothing
-is granted, the top bar says "no audio", and `audio.error` says why. Each start
-gets a fresh random service epoch, so tokens from an earlier System UI are
-stale.
+`AudioHost` is the System UI's side of AUD, chosen at start with `IVX_AUDIO_BACKEND`:
+
+| Value | AUD is |
+|---|---|
+| `service` | `ivx-audiod`, reached on its port (`audiod/README.md`; `IVX_AUDIO_SOCKET` moves it). The product: the sound goes on when the System UI restarts |
+| `simulated` | in this process, with no audio at all. The default, for host tests; the top bar says "sim" and the trace SIMULATED |
+| `pipewire` | in this process, on the live graph, until every image has the service. Never beside `ivx-audiod`: two would write the same properties |
+
+Without the service, or with an unknown name, nothing is granted, the top bar says
+"no audio" and `audio.error` says why; the service is tried again until it answers.
+Plugins that need `audio-focus/1` are accepted only with `service`. Each start of
+AUD has a fresh random epoch, so what an earlier one granted is stale.
 
 | Path | Direction | What |
 |---|---|---|
-| Functional adapters → AUD | requests | Register, request, renew and release focus, and report playback intent, directly (`audio.policy()`). In this increment they are test fixtures (Radio, a Navigation prompt, a Nina TTS prompt) |
+| Functional adapters → AUD | requests | Register, request, renew and release focus, and report playback intent, directly: a plugin host on the port, test fixtures through `audio.policy()` |
 | AUD → L8 | observation | `Experience::audio()` gets the confirmed audio state on every change, and a full snapshot when L8 (re)connects. L8 projects `audible` activities, independent of `applied` |
 | L8 → AUD | observation | The activity context (activity and applied presentation), sent from L8's projection only when it changes. AUD records it and decides nothing on it |
 | L7 → AUD | intent | The master volume and mute (`volume.down`, `volume.up`, `volume.mute`) under the applied control binding. The buttons send relative steps, so quick presses all count. L8 is not on this path |

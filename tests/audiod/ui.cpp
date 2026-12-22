@@ -52,6 +52,10 @@ int main(int argc, char** argv) {
     click("volume.mute");
     CHECK(shows("60%"));
     shell->audio.applyBinding({"systemui.master", 9});  // one the service did not install
+    const auto before = shell->audio.snapshot().revision;
+    service.tell("prompt");  // a new state does not put it right
+    service.tell("end");
+    CHECK(QTest::qWaitFor([&] { return shell->audio.snapshot().revision > before; }, 3000));
     click("volume.up");
     CHECK(QTest::qWaitFor([&] { return shell->audio.trace().last().contains("StaleBinding"); }, 3000));
     CHECK(shows("60%"));
@@ -79,6 +83,7 @@ int main(int argc, char** argv) {
     // ---- The service goes: nothing is said to be heard. A new one is found.
     service.kill();
     CHECK(audible(false) && item("audio.backend")->property("text") == "no audio" && shows("60%"));
+    CHECK(shell->audio.error() == "no audio service" && shell->audio.snapshot().streams.empty());
     CHECK(service.start());
     CHECK(shows("50%") && item("audio.backend")->property("text") == "sim");  // the simulated graph starts afresh
     click("volume.down");

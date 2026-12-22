@@ -41,8 +41,8 @@ inline bool installAudio(const QString& root) {
 
 struct Service {
     const QString program, root, socket;
-    std::unique_ptr<QProcess> process;
     QByteArray seen, errors;
+    std::unique_ptr<QProcess> process;  // after what it writes to: it may still do so as it ends
 
     Service(const QString& program, const QString& root) : program(program), root(root), socket(root + "/audio.sock") {}
     void launch() {

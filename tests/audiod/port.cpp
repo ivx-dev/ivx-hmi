@@ -175,6 +175,7 @@ int main(int argc, char** argv) {
         CHECK(large.next()["event"] == "Hello");
         large.raw("{\"op\": \"" + QByteArray(5000, 'x') + "\"}");
         CHECK(large.next().contains("closed"));
+        CHECK(QTest::qWaitFor([&] { return service.errors.contains("a packet too large"); }, 3000));
         CHECK(radio->quiet() && service.heard("mpd.service", 1));
     }
     {   // One that does not read is let go; the others and the sound go on.

@@ -73,6 +73,10 @@ int main() {
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
     CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
+    for (const char* limits : {"  limits: {call_ms: 300, memory_mb: 32}\n", "call_ms: 300, "}) {
+        const auto standard = read(QByteArray(good).replace(limits, ""));
+        CHECK(standard.outcome == PluginRead::Loaded && standard.manifest.callMs == 2000);
+    }
     std::puts("PASS a good manifest, with Nina's own keys left alone");
 
     struct Case { const char *from, *to, *why; };

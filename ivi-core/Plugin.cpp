@@ -148,7 +148,7 @@ PluginRead readPlugin(const QString& directory) {
         for (const auto* route : {"/ui/state", "/ui/events"})
             if (m.routes.contains(route)) throw Refusal(QString("view.ui: %1 is the host's to read").arg(route));
         if (!served.contains("/ui/state")) throw Refusal("module.routes has no /ui/state");
-        if (const auto ms = module["limits"].toObject()["call_ms"]; !ms.isUndefined()) {
+        if (const auto ms = module["limits"].toObject().value("call_ms"); !ms.isUndefined()) {
             if (!ms.isDouble() || ms.toInteger() < 1 || ms.toInteger() > 60000)
                 throw Refusal("module.limits.call_ms must be 1 to 60000");
             m.callMs = ms.toInt();

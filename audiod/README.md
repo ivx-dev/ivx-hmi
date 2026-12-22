@@ -1,0 +1,95 @@
+# ivx-audiod: the audio service and its port
+
+The AUD policy core (`//audio`) on the live graph, in a process of its own. A
+client that crashes or restarts, the System UI included, ends nothing but its own
+leases. If the service itself ends, every lease ends with it, and a playing stream
+stays muted until its client has registered and asked again.
+
+| File | What |
+|---|---|
+| `AudioService` | the policy core and its backend on one event loop |
+| `Port` | the socket: who a caller is, what it may ask, what it is told |
+| `Wire` | the names and values on the port |
+| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]`, on PipeWire |
+| `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
+
+## Who may ask
+
+A caller is known by its process's name with its supervisor, which the service
+looks up from the kernel's word on who connected. Nothing a client says counts.
+The lookup is `unitOfProcess` in `audio/Unit.h`, for callers and for the streams of
+system parts alike; `callerOf` in `Port.cpp` reads the name. Today that is the
+systemd unit; under Theia's supervisor (IVX-PLT-002 §4) these two change and
+nothing else does.
+
+| The process | is | may |
+|---|---|---|
+| `ivx-system-ui.service` | the System UI | read the whole state, move the master volume and mute, report the activity |
+| `nina-plugin@NAME.service` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
+| anything else | nobody | nothing: `Refused`, and the connection is closed |
+
+Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
+speak for it from the installed manifests. Both are read at start. An entry that
+does not fit (an unknown role, a unit named twice, a role the platform does not
+give) is left out and named on stderr; the rest works. The roles there are `Music`
+(the policy's `media`) and `Navigation`.
+
+## The port, version 1
+
+`/run/ivx/audio.sock`, `SOCK_SEQPACKET`, one JSON object per packet: at most 4 KB
+to the service, 64 KB from it. The first packet is the service's:
+
+    {"event": "Hello", "version": 1, "epoch": "4151182346071785", "client": "web-radio"}
+
+A request has an `id` of the client's choice and an `op`. Its answer has the same
+`id` and a `reason`, `"None"` when accepted, and comes before any event the
+request causes.
+
+| `op` | Fields | Answer |
+|---|---|---|
+| `RegisterStream` | `stream`: the system part, `mpd` | `role` |
+| `RequestFocus` | `stream`, `mode`: `GAIN`, `GAIN_TRANSIENT`, `GAIN_TRANSIENT_MAY_DUCK`; `durationMs`, at most 15000, for the transient ones | `lease`, `state`: `Pending`, `Delayed` or `Denied`, never `Active` |
+| `RenewFocus` | `lease` | only a `GAIN` lease can be renewed; it lives 30 s |
+| `ReleaseFocus` | `lease` | accepted also when already released |
+| `ReportPlaybackIntent` | `stream`, `intent`: `Playing`, `Paused`, `Stopped`, `SourceChanged` | |
+| `GetSnapshot` | | the client's own `streams` and `leases`, `revision` |
+
+    {"event": "FocusStateChanged", "revision": 41, "lease": 7, "stream": "mpd", "state": "Suspended",
+     "notice": "LossTransient", "reason": "None", "resume": false}
+
+| `state`, `notice` | The client |
+|---|---|
+| `Active`, `Granted` | may play |
+| `Active`, `LossTransientCanDuck` | is quieter; does nothing |
+| `Suspended`, `LossTransient` | pauses within 1 s, else it is muted |
+| `Active`, `Restored` | has its level back, after a duck or a pause; plays again if it paused and `resume` is true |
+| `Revoked`, `Loss` | stops; `Preempted` is another source, `Expired` a lease not renewed |
+
+`Pending` and `Delayed` are told as events too, with the notice `None`. A
+registration is refused with `UnknownStream` (not in the caller's manifest, or not
+in the table) or `InUse` (another plugin has it).
+
+The connection is the client. When it closes, its streams and leases are gone. A
+client has one: a newer one takes over from the older. A client that sends a
+packet that is no JSON object, or too large a one, or that does not read, is
+disconnected.
+
+Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
+`backend`, `error`) and `AudioStateChanged` brings it after each change;
+`AudioControlIntent` has the `binding` and one of `gain`, `steps`, `mute`;
+`ActivityContextChanged` has `activity`, `presentation`, `revision`.
+
+## Tests
+
+    scripts/bazel test --lockfile_mode=error //tests/audiod/...
+    python3 audiod/mutate.py      # by hand: each rule reverted must fail its test
+
+`audio_port_test` speaks the port packet by packet with the fixture, and checks
+that `ivx-audiod` itself refuses a caller that only claims a name.
+`audio_service_ui_test` runs the System UI on it, with either of the two restarted.
+
+The fixture runs outside a supervisor, so there a client says who it is, in its
+first packet: `{"op": "Hello", "client": "web-radio"}`. That code is in
+`fixture.cpp` alone, which is not packaged and does not serve `/run/ivx`. Its
+commands on stdin (a sound appears, a prompt, a call, another source) are listed at
+the top of the file.
