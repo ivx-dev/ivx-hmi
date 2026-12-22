@@ -1,0 +1,8 @@
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "view",
+    srcs = glob(["*.qml"]) + ["View.cpp", "qmldir", "view.json", "//ivi-core:headers"],
+    outs = ["libweb-radio-view.so"],
+    visibility = ["//visibility:public"],
+)

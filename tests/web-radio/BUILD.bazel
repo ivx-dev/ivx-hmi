@@ -1,0 +1,23 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+exports_files(["ui.cpp"])
+
+UI = [
+    "//system-ui:web_radio_ui_check",
+    "//tests/plugin:fake_host",
+    "//plugins/web-radio:libweb-radio-view.so",
+    "//tests/plugin:libbroken-view.so",
+    "//audiod:ivx-audiod-fixture",
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+]
+
+# The web radio's view in the System UI, beside the FM fixture.
+sh_test(
+    name = "web_radio_ui_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath %s)" % t for t in UI],
+    data = UI,
+)

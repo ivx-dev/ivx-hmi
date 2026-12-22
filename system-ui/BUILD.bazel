@@ -24,8 +24,9 @@ qt_build(
         "//tests/audiod:ui.cpp",
         "//tests/plugin:Support.h",
         "//tests/plugin:ui.cpp",
+        "//tests/web-radio:ui.cpp",
     ],
-    outs = ["ivx-system-ui", "ivx-persona", "system_ui_test", "audio_ui_test", "audio_service_ui_check", "plugin_ui_check"],
+    outs = ["ivx-system-ui", "ivx-persona", "system_ui_test", "audio_ui_test", "audio_service_ui_check", "plugin_ui_check", "web_radio_ui_check"],
     args = " ".join([
         "-DWIRE=$$top/$(execpath //framework:wire)",
         "-DEXPERIENCE=$$top/$(execpath //experience:libexperience)",
@@ -38,6 +39,7 @@ qt_build(
         "-DRADIO=$$top/$(execpath //features/radio:scaffold)",
         "-DTEST_MAIN=$$top/$(execpath //tests/system-ui:main.cpp)",
         "-DTEST_PLUGIN=$$top/$(execpath //tests/plugin:ui.cpp)",
+        "-DTEST_WEB_RADIO=$$top/$(execpath //tests/web-radio:ui.cpp)",
         "-DTEST_AUDIO=$$top/$(execpath //tests/system-ui:audio.cpp)",
     ]),
     visibility = ["//visibility:public"],

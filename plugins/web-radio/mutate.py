@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Mutation check for the web radio's view (run by hand, not by CI).
+
+Each entry reverts one rule by a single textual change and expects
+//tests/web-radio to fail. The source is restored afterwards. Never two at once in
+one checkout. Exit 0 when every one is killed.
+
+    python3 plugins/web-radio/mutate.py [NAME-PART]
+"""
+import pathlib, re, subprocess, sys
+
+root = pathlib.Path(__file__).resolve().parent.parent.parent
+R, C, P = ("plugins/web-radio/" + f for f in ("Radio.qml", "Controls.qml", "Panel.qml"))
+T, UI = "system-ui/qml/TopBar.qml", "web-radio:web_radio_ui"
+M = [
+ (R, UI, "a second call while one is pending", "if (pending || !available) return", "if (!available) return"),
+ (R, UI, "done at the answer, not at the event", "now.revision >= awaited.revision", "true"),
+ (R, UI, "a refusal not said", '? (answer.error ?? qsTr("The radio could not do it."))', '? ""'),
+ (R, UI, "a refusal hidden while it plays", 'refusal ? "failed" : active', "active"),
+ (R, UI, "a refusal that stays", "forget.restart()", ""),
+ (R, UI, "an old state shown as true", '!available ? (model.link === "connecting" ? "waiting" : "away")\n                                   :', ""),
+ (R, UI, "a failure shown as a stop", 'problem ? "failed" : ', ""),
+ (R, UI, "the last station forgotten", "if (station) last = station", ""),
+ (R, UI, "the list read once", "onListedChanged: read()", ""),
+ (R, UI, "an unknown state taken for a stop", 'what === "stopped" ? "stopped" : ""', '"stopped"'),
+ (C, UI, "controls that work with nobody there", "radio.available && radio.pending", "radio.pending"),
+ (C, UI, "the button always plays", "controls.radio.active ? controls.radio.stop()", "false ? controls.radio.stop()"),
+ (P, UI, "the station that plays can be chosen", ' && !cell.on\n', "\n"),
+ (T, UI, "a failed plugin not said in the launcher", 'model.state === "Failed"', "false"),
+]
+
+
+def main():
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
+    bad = run = 0
+    for path, test, name, old, new in M:
+        if only not in name:
+            continue
+        source = root / path
+        text = source.read_text()
+        if text.count(old) != 1:
+            print(f"BAD       {name}: pattern found {text.count(old)} times", flush=True)
+            bad += 1
+            continue
+        run += 1
+        try:
+            source.write_text(text.replace(old, new))
+            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8",
+                                f"//tests/{test}_test"], cwd=root, capture_output=True, text=True)
+        finally:
+            source.write_text(text)
+        said = p.stdout + p.stderr
+        if p.returncode == 0 or "FAILED TO BUILD" in said or "did NOT complete" in said:
+            print(f"{'SURVIVED' if p.returncode == 0 else 'NOBUILD '}  {name}", flush=True)
+            bad += 1
+            continue
+        log = (root / f"bazel-testlogs/tests/{test.replace(':', '/')}_test/test.log").read_text(errors="replace")
+        print(f"killed    {name}: line {', '.join(re.findall(r'Failed at (?:line )?([0-9]+)', log)) or 'NONE: look at the log, it may be a crash of the test itself'}", flush=True)
+    print(f"{run} mutations run, {bad} not killed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

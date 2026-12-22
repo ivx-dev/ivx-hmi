@@ -53,9 +53,11 @@ Rectangle {
                 required property string name
                 required property bool launcher
                 required property string fullPresentation
+                required property var model  // its `state` role: an Item has a `state` of its own
                 objectName: "launcher." + featureId
                 visible: launcher && fullPresentation !== ""
-                text: name
+                // The reason is Core's, for the log; a press tries again.
+                text: model.state === "Failed" ? qsTr("%1: failed").arg(name) : name
                 // Highlight only what L8 confirms as applied; a pending selection is dimmed.
                 current: bar.host.active === fullPresentation
                 opacity: bar.host.pending === fullPresentation ? 0.5 : 1

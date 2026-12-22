@@ -3,6 +3,7 @@
 //   state JSON      what GET /ui/state answers
 //   event JSON      tell it to the open streams (the state stays as it was)
 //   answer N JSON   what any other route answers from now on
+//   on PATH N JSON  what this one answers, instead
 //   raw TEXT        write TEXT to the open streams; \n is a line end
 //   mode M          ok | mute (accept, never answer) | close (close unanswered)
 //                   | big (70000 bytes of a longer answer, then nothing); of every route but state and events
@@ -13,6 +14,7 @@
 #include <QCoreApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QHash>
 #include <QPointer>
 #include <QSocketNotifier>
 #include <cstdio>
@@ -23,6 +25,7 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     QByteArray state = "{}", answer = "{}", mode = "ok", input;
     int code = 200;
+    QHash<QByteArray, std::pair<int, QByteArray>> own;
     bool held = false, deaf = false;
     QList<QPointer<QLocalSocket>> streams, waiting;
 
@@ -45,6 +48,7 @@ int main(int argc, char** argv) {
             else reply(s, 200, state);
         } else if (mode == "close") s->abort();
         else if (mode == "big") s->write("HTTP/1.1 200 X\r\nContent-Length: 100000000\r\n\r\n" + QByteArray(70000, 'x'));
+        else if (mode == "ok" && own.contains(path)) reply(s, own[path].first, own[path].second);
         else if (mode == "ok") reply(s, code, answer);
     };
 
@@ -86,7 +90,10 @@ int main(int argc, char** argv) {
             else if (word == "event") tell("event: radio_state\nid: x\ndata: " + rest + "\n\n");
             else if (word == "raw") tell(QByteArray(rest).replace("\\n", "\n"));
             else if (word == "answer") code = rest.left(3).toInt(), answer = rest.mid(4);
-            else if (word == "mode") mode = rest;
+            else if (word == "on") {
+                const auto path = rest.split(' ').first(), what = rest.mid(path.size() + 1);
+                own[path] = {what.left(3).toInt(), what.mid(4)};
+            } else if (word == "mode") mode = rest;
             else if (word == "hold") held = true;
             else if (word == "deaf") deaf = true;
             else if (word == "release") {
