@@ -66,6 +66,10 @@ request causes.
 | `Active`, `Restored` | has its level back, after a duck or a pause; plays again if it paused and `resume` is true |
 | `Revoked`, `Loss` | stops; `Preempted` is another source, `Expired` a lease not renewed |
 
+The intent is what the person wants, not what the service did: a client that pauses
+because it was `Suspended` does not report `Paused`. If it does, it says that the
+person paused, and `Restored` comes with `resume` false.
+
 `Pending` and `Delayed` are told as events too, with the notice `None`. A
 registration is refused with `UnknownStream` (not in the caller's manifest, or not
 in the table) or `InUse` (another plugin has it).
