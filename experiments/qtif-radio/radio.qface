@@ -1,0 +1,10 @@
+// Probe-only QFace. NOT the IVX Radio normative contract.
+// Typed feature properties are projections of authoritative service state;
+// tune() is a request, never proof that the tuner changed frequency.
+module IVX.Radio 1.0;
+
+interface Tuner {
+    readonly bool available;
+    readonly int frequencyHz;
+    void tune(int requestedFrequencyHz);
+}

@@ -1,0 +1,4 @@
+# Discovery-only target. Intentionally NOT a runnable Bazel Qt IF build:
+# qtinterfaceframework 6.12 and host ifcodegen are not yet provisioned.
+# Do not count this target as a PASS for M0-AC02 or Qt IF compatibility.
+exports_files(["README.md", "CMakeLists.txt", "radio.qface"])
