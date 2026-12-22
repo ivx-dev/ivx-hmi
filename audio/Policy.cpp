@@ -14,13 +14,6 @@ constexpr size_t Tombstones = 256;  // ended leases kept for idempotent release 
 
 bool same(const std::optional<double>& a, double b) { return a && std::fabs(*a - b) < Eps; }
 
-uint64_t mix(uint64_t x) {  // splitmix64: opaque, not a secret (tokens are not authentication)
-    x += 0x9e3779b97f4a7c15ull;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-    return x ^ (x >> 31);
-}
-
 std::string hex(uint64_t v) {
     char b[17];
     std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(v));
@@ -152,8 +145,9 @@ std::string Config::validate() const {
 
 // ---- Policy.
 
-Policy::Policy(Config config, Backend& backend, const Clock& clock, uint64_t epoch)
-    : config_(std::move(config)), backend_(backend), clock_(clock), epoch_(epoch) {}
+Policy::Policy(Config config, Backend& backend, const Clock& clock, Entropy& entropy, uint64_t epoch)
+    : config_(std::move(config)), backend_(backend), clock_(clock), entropy_(entropy), epoch_(epoch),
+      binding_(config_.localControl) {}
 
 void Policy::connect(FocusSink focus, StateSink state) {
     focus_ = std::move(focus);
@@ -177,10 +171,6 @@ Action Policy::action(const Lease& by, const std::string& existingRole, double* 
 }
 
 Policy::Admission Policy::admission(const Lease& l, Reason* why) const {
-    if (degraded_) {
-        *why = Reason::BackendDegraded;
-        return Admission::Deny;
-    }
     bool delay = false;
     for (const auto& [id, b] : leases_) {
         if (id == l.id || b.stream == l.stream || !admitted(b.state)) continue;
@@ -277,7 +267,7 @@ bool Policy::affects(const Lease& l, const Stream& s) const {
 }
 
 bool Policy::ready(const Lease& l) const {
-    if (reconciling_ || degraded_) return false;
+    if (reconciling_ || blocked(l)) return false;
     const auto own = streams_.find(l.stream);
     if (own == streams_.end()) return false;
     if (own->second.node && (!settled(own->second.node, Property::StreamMute) ||
@@ -307,11 +297,24 @@ void Policy::lost(uint64_t node, Reason reason) {
         if (l.state == LeaseState::Pending && affects(l, *s)) end(l, LeaseState::Revoked, reason);
 }
 
-void Policy::degrade() {
-    degraded_ = true;
+void Policy::degrade(uint64_t node) {
     dirty_ = true;
-    for (auto& [id, l] : leases_)
-        if (l.state == LeaseState::Pending) end(l, LeaseState::Revoked, Reason::BackendDegraded);
+    lost(node, Reason::BackendDegraded);
+}
+
+bool Policy::degraded() const {
+    for (const auto& [key, p] : props_)
+        if (p.degraded) return true;
+    return false;
+}
+
+bool Policy::blocked(const Lease& l) const {
+    for (const auto& [key, p] : props_) {
+        if (!p.degraded) continue;
+        const Stream* s = streamAt(key.first);
+        if (s && affects(l, *s)) return true;
+    }
+    return false;
 }
 
 bool Policy::step() {
@@ -341,7 +344,7 @@ bool Policy::step() {
             end(l, LeaseState::Revoked, Reason::Expired);
             changed = true;
         } else if (l.state == LeaseState::Pending && now > l.deadline) {
-            end(l, LeaseState::Revoked, Reason::BackendTimeout);
+            end(l, LeaseState::Revoked, blocked(l) ? Reason::BackendDegraded : Reason::BackendTimeout);
             changed = true;
         }
     }
@@ -426,9 +429,17 @@ bool Policy::step() {
             dirty_ = true;
         }
     }
-    if (!degraded_ && backendEpoch_) {
+    for (auto& [key, p] : props_) {  // a quiet degraded property is tried once more
+        if (p.degraded && p.outside && now - *p.outside >= config_.retryQuiet) {
+            p.degraded = false;
+            p.failed.reset();
+            p.outside = now;  // an outside change right after this write is a fight again
+            dirty_ = true;
+        }
+    }
+    if (backendEpoch_) {
         for (auto& [key, p] : props_) {
-            if (!p.desired) continue;
+            if (!p.desired || p.degraded) continue;
             const double v = *p.desired;
             if (p.request ? std::fabs(p.requested - v) < Eps : same(p.confirmed, v)) continue;
             if (same(p.failed, v)) continue;
@@ -523,7 +534,7 @@ Registered Policy::registerStream(const ClientId& client, const std::string& nam
     s.owner = client;
     s.name = name;
     s.role = role->second;
-    s.token = hex(mix((epoch_ << 32) ^ s.id ^ 0x5157ull));
+    s.token = hex(entropy_.next()) + hex(entropy_.next());
     streams_[s.id] = s;
     r.stream = s.id;
     r.role = s.role;
@@ -552,7 +563,7 @@ Response Policy::request(const ClientId& client, StreamId stream, const std::str
     l.stream = stream;
     l.pid = client.pid;
     l.role = s->second.role;
-    l.token = hex(mix((epoch_ << 40) ^ (l.id << 8) ^ 0x1ea5eull));
+    l.token = hex(entropy_.next()) + hex(entropy_.next());
     l.mode = mode;
     l.duration = mode == FocusMode::Gain ? 0
                  : (duration == 0 || duration > config_.maxTransient ? config_.maxTransient : duration);
@@ -650,7 +661,16 @@ void Policy::clientGone(uint64_t pid) {
 
 // ---- Master control and L8.
 
-Reason Policy::setUserVolume(const std::string& binding, uint64_t epoch, double gain) {
+Reason Policy::installBinding(const Binding& binding) {
+    Scope scope(*this);
+    if (binding.revision < binding_.revision || (binding.revision == binding_.revision && binding.id != binding_.id))
+        return Reason::StaleBinding;
+    binding_ = binding;
+    dirty_ = true;
+    return Reason::None;
+}
+
+Reason Policy::setUserVolume(const Binding& binding, uint64_t epoch, double gain) {
     Scope scope(*this);
     if (epoch != epoch_) return Reason::StaleEpoch;
     if (binding != binding_) return Reason::StaleBinding;
@@ -660,7 +680,7 @@ Reason Policy::setUserVolume(const std::string& binding, uint64_t epoch, double 
     return Reason::None;
 }
 
-Reason Policy::setUserMute(const std::string& binding, uint64_t epoch, bool mute) {
+Reason Policy::setUserMute(const Binding& binding, uint64_t epoch, bool mute) {
     Scope scope(*this);
     if (epoch != epoch_) return Reason::StaleEpoch;
     if (binding != binding_) return Reason::StaleBinding;
@@ -751,11 +771,21 @@ void Policy::observed(uint64_t epoch, const PropertyValue& value) {
     const bool ours = p.request && std::fabs(p.requested - value.value) < Eps;
     p.confirmed = value.value;
     dirty_ = true;
-    if (!p.desired || ours || degraded_ || same(p.desired, value.value)) return;
-    // Another writer moved a property AUD owns: publish it (done: confirmed), re-apply
-    // once (evaluate() sends the command), and on a second change stop writing.
-    if (++p.strikes >= 2) degrade();
-    else p.failed.reset();
+    if (!p.desired || ours || same(p.desired, value.value)) return;
+    // Another writer moved a property AUD owns: publish it (done: confirmed). A second
+    // change within the window is a fight: stop writing it. Otherwise re-apply once
+    // (evaluate() sends the command).
+    const Millis now = clock_.now();
+    const bool fight = p.degraded || (p.outside && now - *p.outside <= config_.fightWindow);
+    p.outside = now;
+    if (fight) {
+        if (!p.degraded) {
+            p.degraded = true;
+            degrade(value.node);
+        }
+    } else {
+        p.failed.reset();
+    }
 }
 
 void Policy::appeared(uint64_t epoch, const StreamInfo& stream) {
@@ -796,7 +826,6 @@ void Policy::restarted(uint64_t epoch, const BackendSnapshot& snapshot) {
     // A new backend incarnation: everything known about the graph is replaced by its
     // snapshot; leases stay but are suspended until the snapshot is reconciled.
     backendEpoch_ = epoch;
-    degraded_ = false;
     reconciling_ = true;
     requests_.clear();
     props_.clear();
@@ -824,7 +853,8 @@ Snapshot Policy::snapshot() const {
     s.epoch = epoch_;
     s.revision = revision_;
     s.backendEpoch = backendEpoch_;
-    s.degraded = degraded_;
+    s.degraded = degraded();
+    s.binding = binding_;
     s.activity = activity_;
     s.ignored = ignored_;
     auto confirmed = [&](uint64_t node, Property p) -> std::optional<double> {

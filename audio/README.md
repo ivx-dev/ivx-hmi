@@ -10,11 +10,14 @@ backend (step 4) come later.
 | `Audio.h` | The contract values: modes, lease states, notices, reasons, the snapshot, and `Config` with the reference policy and its validation |
 | `Backend.h` | The backend adapter: four properties, commands, confirmations, outside changes, stream events, restart with snapshot |
 | `Policy.h/.cpp` | The policy core (`ivx::audio::Policy`) |
+| `Random.h` | The product's token source (the OS random generator) |
 | `Simulated.h/.cpp` | The simulated backend, driven by tests |
 | `policy_test.cpp` | `//audio:policy_test` |
+| `mutate.py` | The mutation check, run by hand: each rule reverted must fail the test |
 
 ```sh
 scripts/bazel test --lockfile_mode=error //audio/...
+python3 audio/mutate.py   # by hand; about a minute
 ```
 
 ## What the core guarantees
@@ -52,16 +55,30 @@ scripts/bazel test --lockfile_mode=error //audio/...
 - **Unbound streams** are audible in PipeWire unless AUD acts. The backend
   reports them, AUD mutes them by node serial when `unbound = Mute` (the
   default), and the snapshot lists them.
-- **Binding:** a stream node binds to a registration when both the token
+- **Tokens:** 128 bits from an injected `Entropy`, like the clock: `Random.h` in
+  the product, a fixed sequence in tests. A token cannot be derived from the
+  epoch and a count of streams.
+- **Control binding (§19.2):** a control intent carries the binding's identity
+  and revision. AUD admits it only under the binding trusted policy last
+  installed. `installBinding` refuses an older revision. At start the binding is
+  `Config::localControl`, the preapproved `systemui.master`, so the master
+  control works before L8 has installed anything (AUD-EXP-P06).
+- **Stream binding:** a stream node binds to a registration when both the token
   (`ivx.aud.stream`) and the pid match. With no token, it binds only when the
   pid has exactly one unbound registration.
   - A token is not authentication. Every application runs as `agl-driver`, so
     pid and application name identify a client only as far as the launcher that
     started it vouches for them.
-- **Second writer:** an outside change to a property AUD owns is published.
-  - On the first change, AUD re-applies its value once.
-  - On a second change, AUD reports degraded and stops writing until the backend
-    restarts. New requests are denied while it is degraded.
+- **Second writer (§8):** an outside change to a property AUD owns is published
+  and re-applied once.
+  - A second change to the same property within `fightWindow` (2000 ms) means
+    two writers are fighting. That property is degraded and AUD stops writing it,
+    so there is no write loop. A request that needs it is not granted and ends at
+    its bound (reason: backend degraded). Everything else keeps working.
+  - Changes further apart are separate incidents, each re-applied once.
+  - After `retryQuiet` (30000 ms) with no outside change, AUD writes the property
+    once more. If that holds, it is no longer degraded. A change right after
+    that write counts as a fight again. A backend restart also clears it.
 - **Backend restart (new epoch):**
   - The backend's snapshot replaces everything AUD knew about the graph.
   - Every lease is suspended until the snapshot is reconciled. Their ducks hold
@@ -83,9 +100,8 @@ scripts/bazel test --lockfile_mode=error //audio/...
 - **Unmuted window:** a new stream node is audible from its appearance until
   AUD's mute is confirmed. Step 4 should create nodes muted, with a WirePlumber
   hook.
-- **Master owner:** MasterGain and MasterMute stay in the interface. Who owns the
-  master is an open decision; agl-service-audiomixer writes it today from VSS,
-  and under the second-writer rule that write would make AUD degraded.
+- **Master owner (decided 22 December 2026, IVX-AUD §14.1):** AUD writes master
+  volume and mute, and `agl-service-audiomixer` is not started in the IVX image.
 - **Reference policy:** `Config::reference()` takes the illustrative values of
   §6. Navigation suspends Nina there, so the §7 example, in which both duck
   media at once, runs on a variant in which they mix.

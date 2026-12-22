@@ -23,8 +23,10 @@
 // pauseTimeout when it suspends someone) is revoked; the winner never waits on
 // a loser's cooperation beyond pauseTimeout: then the loser is muted.
 // A second writer: an outside change to a property AUD owns is published and
-// re-applied once; a second one marks the backend degraded and AUD stops
-// writing (no write loop) until the backend restarts.
+// re-applied once. A second change to it within fightWindow means two writers
+// are fighting: that property is degraded and AUD stops writing it (no write
+// loop). Changes further apart are separate incidents. After retryQuiet without
+// an outside change AUD writes it once more; if that holds it is no longer degraded.
 
 #include "Audio.h"
 #include "Backend.h"
@@ -42,7 +44,7 @@ public:
     using StateSink = std::function<void(const Snapshot&)>;
 
     // `epoch`: this service incarnation (a restarted AUD gets a new one).
-    Policy(Config config, Backend& backend, const Clock& clock, uint64_t epoch);
+    Policy(Config config, Backend& backend, const Clock& clock, Entropy& entropy, uint64_t epoch);
 
     void connect(FocusSink focus, StateSink state);
     uint64_t epoch() const { return epoch_; }
@@ -57,10 +59,12 @@ public:
     void clientGone(uint64_t pid);  // owner death: its leases are revoked, its streams unbound
 
     // ---- The System UI's master control (AudioControlIntent, L7 -> AUD).
-    // Admitted only under the binding AUD installed, in this service epoch.
-    void installBinding(const std::string& binding) { binding_ = binding; }
-    Reason setUserVolume(const std::string& binding, uint64_t epoch, double gain);
-    Reason setUserMute(const std::string& binding, uint64_t epoch, bool mute);
+    // Admitted only under the binding trusted policy last installed (at start the
+    // preapproved local control), in this service epoch. An older revision is refused.
+    Reason installBinding(const Binding& binding);
+    const Binding& binding() const { return binding_; }
+    Reason setUserVolume(const Binding& binding, uint64_t epoch, double gain);
+    Reason setUserMute(const Binding& binding, uint64_t epoch, bool mute);
 
     // ---- L8 (ActivityContextChanged): recorded for correlation, never acted on.
     void observeActivity(const ActivityContext& context);
@@ -113,7 +117,8 @@ private:
         uint64_t request = 0;          // in flight, 0: none
         double requested = 0;
         Millis deadline = 0;
-        int strikes = 0;               // outside changes seen in this backend epoch
+        std::optional<Millis> outside; // last outside change (or retry write)
+        bool degraded = false;         // fighting another writer: not written
         std::optional<double> failed;  // a value the backend could not apply: not retried
     };
     enum class Admission { Yes, Delay, Deny };
@@ -140,7 +145,9 @@ private:
     bool ready(const Lease& l) const;
     bool affects(const Lease& l, const Stream& s) const;
     void lost(uint64_t node, Reason reason);
-    void degrade();
+    void degrade(uint64_t node);
+    bool blocked(const Lease& l) const;  // needs a degraded property
+    bool degraded() const;
     void bind(uint64_t node);
     void unbind(Stream& s);
     Lease* leaseOf(StreamId stream);
@@ -153,6 +160,7 @@ private:
     Config config_;
     Backend& backend_;
     const Clock& clock_;
+    Entropy& entropy_;
     const uint64_t epoch_;
     FocusSink focus_;
     StateSink state_;
@@ -163,12 +171,11 @@ private:
     std::map<Key, Prop> props_;
     std::map<uint64_t, std::pair<Key, double>> requests_;  // in flight: request -> property, value
     std::vector<FocusEvent> outbox_;   // delivered when a call has finished
-    std::string binding_ = "systemui.master";
+    Binding binding_;
     std::optional<double> base_;       // the user's master gain, once AUD owns it
     std::optional<bool> mute_;         // the user's master mute, once AUD owns it
     uint64_t backendEpoch_ = 0;
     bool reconciling_ = true;          // until the backend's snapshot is reconciled
-    bool degraded_ = false;
     bool dirty_ = true;
     int depth_ = 0;
     uint64_t nextStream_ = 0, nextLease_ = 0, nextRequest_ = 0, seq_ = 0, revision_ = 0;

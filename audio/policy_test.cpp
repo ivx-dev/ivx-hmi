@@ -21,6 +21,19 @@ struct FakeClock : Clock {
     Millis now() const override { return t; }
 };
 
+struct SeqEntropy : Entropy {  // deterministic, but not derived from epoch or ids
+    uint64_t state;
+    explicit SeqEntropy(uint64_t seed = 0x1234) : state(seed) {}
+    uint64_t next() override {
+        uint64_t x = (state += 0x9e3779b97f4a7c15ull);
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+        return x ^ (x >> 31);
+    }
+};
+
+const Binding Master = Config().localControl;
+
 struct App {
     ClientId id;
     Registered reg;
@@ -41,12 +54,13 @@ Config mixing() {  // §7's example has Nina and navigation sounding together
 struct Rig {
     FakeClock clock;
     SimulatedBackend sim;
+    SeqEntropy entropy;
     Policy aud;
     std::vector<FocusEvent> events;
     Snapshot snap;
 
     explicit Rig(Config c = Config::reference(), double master = 0.65, uint64_t epoch = 7)
-        : aud(std::move(c), sim, clock, epoch) {
+        : aud(std::move(c), sim, clock, entropy, epoch) {
         sim.preset(MasterNode, Property::MasterGain, master);
         sim.attach(aud);
         aud.connect([this](const FocusEvent& e) { events.push_back(e); }, [this](const Snapshot& s) { snap = s; });
@@ -181,7 +195,7 @@ int t02NinaTts() {
 int section7Example() {
     Rig r(mixing(), 0.5);
     CHECK(mixing().validate().empty());
-    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.65) == Reason::None);
+    CHECK(r.aud.setUserVolume(Master, 7, 0.65) == Reason::None);
     App radio = r.app(100, "radio"), nina = r.app(200, "nina"), nav = r.app(300, "navigation");
     r.ask(radio, FocusMode::Gain);
     r.settle();
@@ -195,7 +209,7 @@ int section7Example() {
     r.drop(nina, t);
     r.settle();
     const double navOnly = r.eff(radio);
-    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.40) == Reason::None);
+    CHECK(r.aud.setUserVolume(Master, 7, 0.40) == Reason::None);
     r.settle();
     const double newBase = r.eff(radio);
     r.drop(nav, n);
@@ -243,7 +257,7 @@ int t05VolumeWhileDucked() {
     const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
     r.settle();
     CHECK(near(r.eff(radio), 0.0975));
-    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.40) == Reason::None);
+    CHECK(r.aud.setUserVolume(Master, 7, 0.40) == Reason::None);
     r.settle();
     CHECK(near(r.eff(radio), 0.06) && near(r.snap.baseGain, 0.40));  // the dial shows the base, not the duck
     r.drop(nina, t);
@@ -372,7 +386,8 @@ int t15StaleAfterRestart() {
     CHECK(r.state(m.lease) == LeaseState::Active);
 
     // AUD restarts (epoch 8): nothing of epoch 7 is accepted, no grant survives.
-    Policy aud(Config::reference(), r.sim, r.clock, 8);
+    SeqEntropy other(0x9876);
+    Policy aud(Config::reference(), r.sim, r.clock, other, 8);
     Snapshot snap;
     aud.connect(nullptr, [&](const Snapshot& s) { snap = s; });
     r.sim.attach(aud);
@@ -489,7 +504,7 @@ int failureAndTimeout() {
         App radio = r.app(100, "radio");
         const Response m = r.ask(radio, FocusMode::Gain);
         r.settle();
-        r.aud.setUserVolume("systemui.master", 7, 0.5);
+        r.aud.setUserVolume(Master, 7, 0.5);
         r.sim.hold(true);
         r.sim.start();  // the master command was queued in the old epoch: lost with it
         r.sim.dropNext(MasterNode, Property::MasterGain);
@@ -541,25 +556,89 @@ int pauseBound() {
 }
 
 int secondWriter() {
-    Rig r;
-    App radio = r.app(100, "radio"), nina = r.app(200, "nina");
-    r.ask(radio, FocusMode::Gain);
-    r.ask(nina, FocusMode::GainTransientMayDuck);
-    r.settle();
-    r.sim.write(radio.node, Property::StreamGain, 0.9);  // someone else moves the duck
-    CHECK(near(r.eff(radio), 0.585) && !r.snap.degraded);  // the actual state is published
-    r.settle();
-    CHECK(near(r.sim.value(radio.node, Property::StreamGain), 0.15) && near(r.eff(radio), 0.0975));  // re-applied
-    const size_t sent = r.sim.log.size();
-    r.sim.write(radio.node, Property::StreamGain, 0.8);
-    r.settle();
-    CHECK(r.snap.degraded && r.sim.log.size() == sent && near(r.eff(radio), 0.52));  // no write loop
-    App nav = r.app(300, "navigation");
-    CHECK(r.ask(nav, FocusMode::GainTransientMayDuck).reason == Reason::BackendDegraded);
-    r.sim.start();  // a backend restart clears it
-    r.settle();
-    CHECK(!r.snap.degraded && near(r.eff(radio), 0.0975));
-    std::puts("PASS second writer: published, re-applied once, then degraded with no write loop");
+    {   // Two changes within the window: a fight. Published, re-applied once, then
+        // degraded with no write loop; the rest of AUD keeps working.
+        Rig r;
+        App radio = r.app(100, "radio"), nina = r.app(200, "nina");
+        r.ask(radio, FocusMode::Gain);
+        r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        r.sim.write(radio.node, Property::StreamGain, 0.9);  // someone else moves the duck
+        CHECK(near(r.eff(radio), 0.585) && !r.snap.degraded);  // the actual state is published
+        r.settle();
+        CHECK(near(r.sim.value(radio.node, Property::StreamGain), 0.15));  // re-applied
+        r.advance(1000);
+        const size_t sent = r.sim.log.size();
+        r.sim.write(radio.node, Property::StreamGain, 0.8);
+        r.settle();
+        CHECK(r.snap.degraded && r.sim.log.size() == sent && near(r.eff(radio), 0.52));
+        // A request that needs the degraded property is not granted; it ends at its bound.
+        App nav = r.app(300, "navigation");
+        const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
+        CHECK(n.state == LeaseState::Pending);
+        r.settle();
+        r.advance(1500);  // it also pauses Nina: confirm + pause bound
+        CHECK(r.state(n.lease) == LeaseState::Pending);
+        r.advance(1);
+        CHECK(r.state(n.lease) == LeaseState::Revoked && r.last(n.lease)->reason == Reason::BackendDegraded);
+        // The master control still works.
+        CHECK(r.aud.setUserVolume(Master, 7, 0.4) == Reason::None);
+        r.settle();
+        CHECK(near(r.snap.baseGain, 0.4));
+    }
+    {   // Changes further apart than the window are separate incidents: each re-applied.
+        Rig r;
+        App radio = r.app(100, "radio");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        for (int i = 0; i < 3; ++i) {
+            r.sim.write(radio.node, Property::StreamGain, 0.7);
+            r.settle();
+            CHECK(!r.snap.degraded && near(r.sim.value(radio.node, Property::StreamGain), 1.0));
+            r.advance(2001);
+        }
+    }
+    {   // A degraded property is tried again after the quiet period; if it holds, it is
+        // no longer degraded. A change right after the retry is a fight again.
+        Config c = Config::reference();
+        c.leaseTtl = 600000;  // the radio's lease outlives the quiet periods
+        Rig r(c);
+        App radio = r.app(100, "radio");
+        r.ask(radio, FocusMode::Gain);
+        r.settle();
+        r.sim.write(radio.node, Property::StreamGain, 0.7);
+        r.settle();
+        r.sim.write(radio.node, Property::StreamGain, 0.6);
+        r.settle();
+        CHECK(r.snap.degraded);
+        r.advance(29999);
+        r.settle();
+        CHECK(r.snap.degraded && near(r.sim.value(radio.node, Property::StreamGain), 0.6));
+        const size_t sent = r.sim.log.size();
+        r.advance(1);
+        r.settle();
+        CHECK(!r.snap.degraded && r.sim.log.size() == sent + 1);  // one write
+        CHECK(near(r.sim.value(radio.node, Property::StreamGain), 1.0));
+        App nina = r.app(200, "nina");
+        const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+        r.settle();
+        CHECK(r.state(t.lease) == LeaseState::Active);  // focus management is back
+        r.drop(nina, t);
+        r.settle();
+        r.sim.write(radio.node, Property::StreamGain, 0.5);
+        r.settle();
+        r.advance(30000);  // quiet again, retried
+        r.settle();
+        CHECK(!r.snap.degraded);
+        r.advance(500);
+        r.sim.write(radio.node, Property::StreamGain, 0.5);  // right after the retry
+        r.settle();
+        CHECK(r.snap.degraded);
+        r.sim.start();  // a backend restart clears it too
+        r.settle();
+        CHECK(!r.snap.degraded);
+    }
+    std::puts("PASS second writer: a fight within 2000 ms degrades that property only; apart, re-applied; retried after 30000 ms quiet");
     return 0;
 }
 
@@ -571,7 +650,7 @@ int backendRestart() {
     r.settle();
     const uint64_t old = r.sim.epoch();
     r.sim.hold(true);
-    r.aud.setUserVolume("systemui.master", 7, 0.5);  // a command in flight in the old epoch
+    r.aud.setUserVolume(Master, 7, 0.5);  // a command in flight in the old epoch
     const uint64_t inflight = r.sim.log.back().request;
     r.sim.start();
     r.sim.hold(false);
@@ -593,7 +672,7 @@ int backendRestart() {
         const Response first = q.ask(a, FocusMode::Gain);
         q.settle();
         q.sim.hold(true);
-        q.aud.setUserVolume("systemui.master", 7, 0.5);  // lost with the old epoch:
+        q.aud.setUserVolume(Master, 7, 0.5);  // lost with the old epoch:
         q.sim.start();                                    // reconciliation has work to do
         const Response second = q.ask(b, FocusMode::Gain);
         CHECK(second.state == LeaseState::Pending && q.state(first.lease) == LeaseState::Revoked);
@@ -645,21 +724,43 @@ int controlAndContext() {
     App radio = r.app(100, "radio");
     r.ask(radio, FocusMode::Gain);
     r.settle();
-    CHECK(r.aud.setUserVolume("knob.left.call", 7, 0.3) == Reason::StaleBinding);
-    CHECK(r.aud.setUserVolume("systemui.master", 6, 0.3) == Reason::StaleEpoch);
-    CHECK(r.aud.setUserVolume("systemui.master", 7, 1.5) == Reason::InvalidValue);
+    // The preapproved local control works before L8 installs anything.
+    CHECK(r.snap.binding == (Binding{"systemui.master", 1}));
+    CHECK(r.aud.setUserVolume({"knob.left.call", 1}, 7, 0.3) == Reason::StaleBinding);
+    CHECK(r.aud.setUserVolume({"systemui.master", 0}, 7, 0.3) == Reason::StaleBinding);  // older revision
+    CHECK(r.aud.setUserVolume(Master, 6, 0.3) == Reason::StaleEpoch);
+    CHECK(r.aud.setUserVolume(Master, 7, 1.5) == Reason::InvalidValue);
     r.settle();
     CHECK(near(r.snap.baseGain, 0.65));
-    r.aud.installBinding("knob.left.media");
-    CHECK(r.aud.setUserVolume("systemui.master", 7, 0.3) == Reason::StaleBinding);
-    CHECK(r.aud.setUserMute("knob.left.media", 7, true) == Reason::None);
+    // A new binding with a newer revision replaces it; an older one is refused.
+    CHECK(r.aud.installBinding({"knob.left.media", 2}) == Reason::None);
+    CHECK(r.aud.installBinding({"systemui.master", 1}) == Reason::StaleBinding);
+    CHECK(r.aud.installBinding({"knob.left.call", 2}) == Reason::StaleBinding);
+    CHECK(r.aud.setUserVolume(Master, 7, 0.3) == Reason::StaleBinding);
+    CHECK(r.aud.setUserVolume({"knob.left.media", 1}, 7, 0.3) == Reason::StaleBinding);
+    CHECK(r.aud.setUserMute({"knob.left.media", 2}, 7, true) == Reason::None);
     r.settle();
     CHECK(r.snap.userMute && r.eff(radio) == 0 && near(r.snap.baseGain, 0.65));
+    CHECK(r.snap.binding == (Binding{"knob.left.media", 2}));
     // L8 activity is recorded for correlation only: no command, no focus event.
     const size_t sent = r.sim.log.size(), events = r.events.size();
     r.aud.observeActivity({"activity:radio", 3, "radio.full", 41});
     CHECK(r.snap.activity.revision == 41 && r.sim.log.size() == sent && r.events.size() == events);
-    std::puts("PASS master control under the installed binding only; L8 context observed, not acted on");
+    std::puts("PASS master control under the installed binding (identity and revision); L8 context observed, not acted on");
+    return 0;
+}
+
+int tokens() {
+    // Tokens come from the injected source: the same epoch and the same count of
+    // streams give unrelated tokens under different sources.
+    FakeClock clock;
+    SimulatedBackend a, b;
+    SeqEntropy ea(1), eb(2);
+    Policy pa(Config::reference(), a, clock, ea, 7), pb(Config::reference(), b, clock, eb, 7);
+    const Registered ra = pa.registerStream({100, "radio"}, "radio");
+    const Registered rb = pb.registerStream({100, "radio"}, "radio");
+    CHECK(ra.stream == rb.stream && ra.token != rb.token && ra.token.size() == 32);
+    std::puts("PASS tokens are 128 bits from the injected source, not derived from epoch and count");
     return 0;
 }
 
@@ -670,7 +771,7 @@ int main() {
     for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
                       t04TwoDucks, t05VolumeWhileDucked, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
-                      backendRestart, bindingAndUnbound, controlAndContext})
+                      backendRestart, bindingAndUnbound, controlAndContext, tokens})
         failed += test();
     if (failed) {
         std::fprintf(stderr, "%d test group(s) failed\n", failed);

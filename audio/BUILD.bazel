@@ -5,7 +5,7 @@ load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 cc_library(
     name = "audio",
     srcs = ["Policy.cpp"],
-    hdrs = ["Audio.h", "Backend.h", "Policy.h"],
+    hdrs = ["Audio.h", "Backend.h", "Policy.h", "Random.h"],
     visibility = ["//visibility:public"],
 )
 

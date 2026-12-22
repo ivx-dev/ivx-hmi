@@ -23,6 +23,22 @@ struct Clock {
     virtual Millis now() const = 0;
 };
 
+// Token bytes, injected like the clock: random in the product (Random.h),
+// deterministic in tests. A token must not be derivable from the epoch and a count.
+struct Entropy {
+    virtual ~Entropy() = default;
+    virtual uint64_t next() = 0;
+};
+
+// A control binding (§19.2 AudioControlIntent): identity and revision. AUD admits
+// a control intent only under the binding trusted policy last installed.
+struct Binding {
+    std::string id;
+    uint64_t revision = 0;
+    bool operator==(const Binding& o) const { return id == o.id && revision == o.revision; }
+    bool operator!=(const Binding& o) const { return !(*this == o); }
+};
+
 // ---- Requests and lease lifecycle (§5, §8).
 enum class FocusMode { Gain, GainTransient, GainTransientMayDuck };
 enum class LeaseState { Requested, Delayed, Pending, Active, Suspended, Released, Revoked, Denied };
@@ -140,7 +156,8 @@ struct Snapshot {
     uint64_t backendEpoch = 0;
     double baseGain = 0;         // the user's master volume as confirmed (shown on the control)
     bool userMute = false;       // confirmed
-    bool degraded = false;
+    bool degraded = false;       // some property is degraded (two writers fighting)
+    Binding binding;             // the installed control binding
     std::vector<LeaseView> leases;  // live leases (delayed, pending, active, suspended)
     std::vector<StreamView> streams;
     std::vector<UnboundView> unbound;
@@ -169,6 +186,11 @@ struct Config {
     Millis maxTransient = 15000;   // longest transient lease
     Millis leaseTtl = 30000;       // a long-lived lease lives this long per renewal
     Millis delayValidity = 5000;   // a delayed request is dropped after this
+    Millis fightWindow = 2000;     // two outside changes to one property this close: degraded
+    Millis retryQuiet = 30000;     // a degraded property is written once more after this quiet
+    // The preapproved local control: the System UI's master volume and mute work
+    // before L8 has installed anything (AUD-EXP-P06).
+    Binding localControl{"systemui.master", 1};
     size_t queueLimit = 4;         // delayed requests, over all clients
     UnboundPolicy unbound = UnboundPolicy::Mute;  // a stream nobody registered
     bool muteWithoutLease = true;  // a registered stream is audible only under a lease
