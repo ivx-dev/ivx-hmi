@@ -14,7 +14,7 @@ namespace ivx::weather {
 struct Area {
     int latitude = 0;   // tenths of a degree
     int longitude = 0;
-    bool operator==(const Area&) const = default;
+    bool operator==(const Area& o) const { return latitude == o.latitude && longitude == o.longitude; }
 };
 bool valid(Area area);
 

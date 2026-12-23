@@ -1,0 +1,11 @@
+name: weather
+id: 5                  # ivx manifests/addresses.yaml
+version: 0.1.0
+targets: [ivx]
+hosts: [api.met.no]
+needs: [ivx-view/2]
+view:
+  title: Weather
+  library: libWeatherView.so
+  qml: Weather.View
+  presentations: [{id: full, kind: full}]

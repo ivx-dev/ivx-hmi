@@ -1,0 +1,15 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/weather.json", "plugin.yaml"])
+
+# weather.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+plugin_folder(
+    name = "weather",
+    package = "weather",
+    plugin = "weather",
+    protos = [
+        "//proto/system/weather:weather.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/WeatherView/library:WeatherView",
+)

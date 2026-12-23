@@ -1,6 +1,22 @@
 # The weather (plugin 5, `system.weather`)
 
-In work (s-c79583d8). There is no process, view or `nina/` yet: this is what they will call.
+In work (s-c79583d8). The process runs, attaches to IVI Core and shows its state; it asks for no forecast yet.
+
+| Written by hand | What |
+|---|---|
+| `forecast/` | what the weather does: plain C++ |
+| `system/weather/package.art` | the model. After a change: `plugins/generate plugins/weather` |
+| `apps/WeatherPlugin/impl/` | the process |
+| `apps/WeatherView/impl/`, `qml/` | the view |
+| `tests/node-plugin/own/weather.cpp` | its own test, beside the check that every plugin has |
+
+Not there yet, and what each waits for:
+
+- the car's place: the Vehicle Observer (s-e069938d) is a design; until then the phase is `WEATHER_NO_PLACE`
+- the request itself: `plugins/common/net`
+- the person's yes kept over a restart: the settings that all plugins share. Until then every start begins with a no
+- a card for Home and the days: the common frame and controls
+- `nina/`
 
 `forecast/` is plain C++ with its tests and a mutation check (`forecast/mutate.py`):
 

@@ -1,0 +1,87 @@
+// The weather: a process of its own (WeatherPlugin) and a node that IVI Core loads from a library while it runs
+// (WeatherView). After a change here: plugins/generate plugins/weather (README.md).
+package system.weather
+
+import system.ivx_plugin.*
+
+enum WeatherPhase {
+    WEATHER_PHASE_UNKNOWN = 0
+    WEATHER_OFF = 1             // the person has not said that the car's area may be sent
+    WEATHER_NO_PLACE = 2        // nobody knows where the car is
+    WEATHER_LOADING = 3
+    WEATHER_READY = 4
+    WEATHER_UNREACHABLE = 5     // no forecast, and the service does not answer
+}
+// A number that the service did not give is in no element: absent, never 0.
+message WeatherStep {
+    uint64 at                       // Unix seconds
+    uint32 hours                    // that words and rain are for, from `at` on; 0: there are neither
+    float celsius
+    string words [max_size:24]      // "light rain"; empty: not known
+    repeated float rain [max_count:1]   // mm over these hours
+    repeated float wind [max_count:1]   // m/s
+}
+message WeatherDay {
+    uint32 year                     // of the car's time zone
+    uint32 month
+    uint32 day
+    float low
+    float high
+    float rain                      // mm; today's from now on
+    string words [max_size:24]
+}
+message WeatherState {
+    PluginStamp stamp
+    WeatherPhase phase
+    repeated WeatherStep now [max_count:1]      // only with WEATHER_READY, and only if the forecast reaches now
+    repeated WeatherDay today [max_count:1]
+}
+message WeatherForecast {
+    PluginStamp stamp
+    WeatherPhase phase
+    uint32 age_minutes              // since the service last stood by it
+    repeated WeatherStep steps [max_count:12]
+    repeated WeatherDay days [max_count:8]
+}
+message WeatherSettings {
+    bool send_area                  // the car's area, about 11 km wide, may go to the weather service
+}
+message WeatherSettingsAnswer {
+    PluginReason reason
+    WeatherSettings settings
+    WeatherState state
+}
+message WeatherNow { }
+message WeatherAhead { }
+message WeatherSettingsGet { }
+message WeatherSettingsSet { WeatherSettings settings }
+
+// Nina reads the first two. The settings are the person's.
+interface clientServer WeatherControl {
+    operation Now(in request: WeatherNow) returns WeatherState
+    operation Ahead(in request: WeatherAhead) returns WeatherForecast
+    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsAnswer
+    operation SettingsSet(in request: WeatherSettingsSet) returns WeatherSettingsAnswer
+}
+interface senderReceiver WeatherEvents {
+    data WeatherState weather_state
+}
+
+node atomic WeatherPlugin {
+    tipc type=0xd0495301 instance=5
+    requires_timers
+    reporting = true
+    ports {
+        server control provides WeatherControl
+        sender events provides WeatherEvents
+    }
+}
+
+node atomic WeatherView {
+    tipc type=0xd0495302 instance=5
+    reporting = true
+    ports {
+        client control requires WeatherControl
+        receiver events requires WeatherEvents
+    }
+}

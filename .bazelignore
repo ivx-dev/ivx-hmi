@@ -1,2 +1,3 @@
 plugins/web_radio
 tests/plugins/counter
+plugins/weather

@@ -28,3 +28,5 @@ qt_build(
 node_plugin("counter", "Counter")
 
 node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})
+
+node_plugin("weather", "Weather")

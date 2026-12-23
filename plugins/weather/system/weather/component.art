@@ -1,0 +1,16 @@
+package system.weather
+
+import system.ivx_plugin.*
+
+composition WeatherPlugin { prototype WeatherPlugin weather_plugin }    // a process
+composition WeatherView   { prototype WeatherView   weather_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition WeatherWiring {
+    prototype WeatherPlugin process
+    prototype WeatherView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition WeatherPlugin weather }
