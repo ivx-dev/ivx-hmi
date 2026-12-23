@@ -65,14 +65,21 @@ int secondWriter() {
     auto replay = [](const std::vector<Event>& events) {
         Writers w;
         for (const auto& e : events)
-            e.kind == '<' ? w.command(e.t, e.node, e.p, e.value) : w.change(e.t, e.node, e.p, e.value);
+            e.kind == '<' ? w.command(e.node, e.p, e.value) : w.change(e.t, e.node, e.p, e.value);
         return w;
     };
-    // The tool alone: the hook's mute came after AUD's unmute, which AUD repaired.
+    // The tool alone, before AUD waited for the hook: its mute came after AUD's unmute.
     const Writers alone = replay({{'<', .113, 178, Mute, 1}, {'<', .113, 183, Mute, 1}, {'<', .113, 178, Mute, 0},
                                   {'>', .118, 178, Mute, 1}, {'>', .118, 183, Mute, 1}, {'>', .118, 178, Mute, 0},
                                   {'<', .123, 178, Mute, 0}, {'>', .123, 178, Mute, 1}, {'>', .128, 178, Mute, 0}});
-    CHECK(alone.others().empty() && alone.hook().size() == 1);
+    CHECK(alone.others().size() == 1 && alone.others()[0].find("0.123 node=178") == 0 && alone.hook().empty());
+    // The hook first, however late: that is how a stream is born.
+    const Writers born = replay({{'>', 1.7, 178, Mute, 1}, {'<', 1.7, 178, Mute, 0}, {'>', 1.71, 178, Mute, 0}});
+    CHECK(born.others().empty() && born.hook().size() == 1);
+    // AUD's command may be noted before the watcher tells of the hook's mute.
+    CHECK(replay({{'<', .1, 178, Mute, 0}, {'>', .1, 178, Mute, 1}, {'>', .11, 178, Mute, 0}}).others().empty());
+    // A stream seen already muted: AUD unmutes it, then somebody mutes it.
+    CHECK(replay({{'<', .1, 178, Mute, 0}, {'>', .1, 178, Mute, 0}, {'>', .2, 178, Mute, 1}}).others().size() == 1);
     // ivx-audiod beside it, everything audible in the end: it muted the prompt again.
     const Writers quiet = replay({{'<', .010, 185, Mute, 1}, {'<', .015, 187, Mute, 1}, {'>', .015, 185, Mute, 1},
                                   {'>', .015, 187, Mute, 1}, {'<', .015, 185, Mute, 0}, {'<', .020, 185, Mute, 0},
@@ -81,17 +88,18 @@ int secondWriter() {
                                   {'<', 2.067, 187, Mute, 0}, {'>', 2.067, 187, Mute, 0}, {'>', 2.067, 187, Mute, 1},
                                   {'>', 2.073, 187, Mute, 0}, {'<', 3.098, 185, Gain, 1}, {'<', 3.098, 187, Mute, 1},
                                   {'>', 3.103, 185, Gain, 1}, {'>', 3.103, 187, Mute, 1}});
-    CHECK(quiet.others().size() == 1 && quiet.others()[0].find("2.067 node=187") == 0);
+    CHECK(quiet.others().size() == 2 && quiet.others()[0].find("0.020 node=185") == 0 && quiet.others()[1].find("2.067 node=187") == 0);
     // The same, and the radio stays muted: a second mute just after the first.
     const Writers silent = replay({{'<', .009, 185, Mute, 1}, {'>', .014, 185, Mute, 1}, {'<', .014, 185, Mute, 0},
                                    {'<', .020, 185, Mute, 0}, {'>', .020, 185, Mute, 0}, {'>', .020, 185, Mute, 1},
                                    {'>', .025, 185, Mute, 0}, {'>', .035, 185, Mute, 1}});
-    CHECK(silent.others().size() == 1 && silent.others()[0].find("0.035 node=185") == 0);
-    CHECK(silent.others({178}).empty() && silent.hook({185}).size() == 1);  // a stream not judged
+    CHECK(silent.others().size() == 2 && silent.others()[1].find("0.035 node=185") == 0);
+    CHECK(silent.others({178}).empty() && silent.hook().empty());  // a stream not judged
+    CHECK(replay({{'>', .1, 9, Mute, 0}}).others().size() == 1);  // the hook never unmutes
     // A gain is never the hook's; a command that changed nothing excuses nothing later.
-    CHECK(replay({{'>', .1, 9, Gain, .5}}).others().size() == 1);
+    CHECK(replay({{'>', .1, 9, Gain, .5}}).others().size() == 1 && replay({{'>', .1, 9, Gain, .7}}).others().size() == 1);
     CHECK(replay({{'<', .1, 9, Gain, .5}, {'<', .2, 9, Gain, 1}, {'>', .3, 9, Gain, 1}, {'>', .4, 9, Gain, .5}}).others().size() == 1);
-    std::printf("PASS another writer is seen though it writes the values AUD writes; the hook's one mute is not one\n");
+    std::printf("PASS another writer is seen though it writes the values AUD writes; the hook's mute is one too, unless it is the stream's first\n");
     return 0;
 }
 

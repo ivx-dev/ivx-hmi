@@ -10,6 +10,7 @@
 #include <spa/utils/result.h>
 
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -63,6 +64,7 @@ struct PipeWireBackend::Impl {
         uint32_t client = 0;
         StreamInfo info;
         bool announced = false;
+        std::chrono::steady_clock::time_point unmutedUntil{};  // set: waits for its first mute
         bool internal = false;  // node.link-group: part of the graph's plumbing
         bool haveVolume = false, haveMute = false;
         double volume = 1;
@@ -85,6 +87,10 @@ struct PipeWireBackend::Impl {
     std::unique_ptr<Metadata> metadata;
     std::string defaultSink;  // node.name from default.audio.sink
     uint64_t master = 0;      // serial of the default sink, 0 if none
+
+    int birthMs = 1000;
+    std::atomic<size_t> unmuted{0};
+    spa_source* birth = nullptr;  // timer
 
     int listSync = -1, graphSync = -1;
     std::map<int, uint32_t> nodeSync;  // core sync seq -> node waiting to be announced
@@ -227,15 +233,45 @@ struct PipeWireBackend::Impl {
             nodeSync.erase(it);
             auto n = nodes.find(nid);
             if (n == nodes.end() || !ready) return;
-            n->second->announced = true;
-            if (n->second->stream()) {
-                const uint64_t e = epoch;
-                const StreamInfo info = streamInfo(*n->second);
-                post([e, info](BackendEvents& ev) { ev.appeared(e, info); });
+            Node& node = *n->second;
+            if (node.stream() && !node.mute && birthMs > 0) {
+                node.unmutedUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(birthMs);
+                watchBirths();
             } else {
-                chooseMaster(true);
+                announce(node);
             }
         }
+    }
+
+    void announce(Node& n) {
+        n.announced = true;
+        n.unmutedUntil = {};
+        if (!n.stream()) return chooseMaster(true);
+        const uint64_t e = epoch;
+        const StreamInfo info = streamInfo(n);
+        post([e, info](BackendEvents& ev) { ev.appeared(e, info); });
+    }
+
+    // Nobody muted it in time: AUD has to know of it all the same, and mutes it itself.
+    void watchBirths() {
+        pw_loop* l = pw_thread_loop_get_loop(loop);
+        if (!birth)
+            birth = pw_loop_add_timer(l, [](void* data, uint64_t) {
+                auto* self = static_cast<Impl*>(data);
+                bool more = false;
+                for (auto& [id, n] : self->nodes) {
+                    if (n->unmutedUntil == std::chrono::steady_clock::time_point{}) continue;
+                    if (n->unmutedUntil > std::chrono::steady_clock::now()) {
+                        more = true;
+                        continue;
+                    }
+                    ++self->unmuted;
+                    self->announce(*n);
+                }
+                if (more) self->watchBirths();
+            }, this);
+        timespec t{0, 20 * 1000 * 1000};
+        pw_loop_update_timer(l, birth, &t, nullptr, false);
     }
 
     // --- registry -----------------------------------------------------------
@@ -455,6 +491,10 @@ struct PipeWireBackend::Impl {
                     n.haveMute = true;
                     if (first || b != n.mute) {
                         n.mute = b;
+                        if (b && n.unmutedUntil != std::chrono::steady_clock::time_point{}) {
+                            announce(n);  // born: from here on every write is AUD's
+                            break;
+                        }
                         changed(n, n.sink() ? Property::MasterMute : Property::StreamMute, b ? 1.0 : 0.0);
                     }
                 }
@@ -577,6 +617,7 @@ PipeWireBackend::~PipeWireBackend() {
     if (impl_->loop) {
         pw_thread_loop_stop(impl_->loop);
         impl_->disconnect();
+        if (impl_->birth) pw_loop_destroy_source(pw_thread_loop_get_loop(impl_->loop), impl_->birth);
         if (impl_->retry) pw_loop_destroy_source(pw_thread_loop_get_loop(impl_->loop), impl_->retry);
         if (impl_->context) pw_context_destroy(impl_->context);
         pw_thread_loop_destroy(impl_->loop);
@@ -585,6 +626,10 @@ PipeWireBackend::~PipeWireBackend() {
 }
 
 void PipeWireBackend::onWake(std::function<void()> wake) { impl_->wake = std::move(wake); }
+
+void PipeWireBackend::birthMute(int ms) { impl_->birthMs = ms; }
+
+size_t PipeWireBackend::unmutedBirths() const { return impl_->unmuted; }
 
 void PipeWireBackend::onPlumbing(std::function<void(const PlumbingNode&)> plumbing) { impl_->plumbing = std::move(plumbing); }
 

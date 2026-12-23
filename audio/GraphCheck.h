@@ -80,17 +80,15 @@ private:
 // writes the same mutes and gains (ivx-audiod beside this tool did, unnoticed).
 //
 // One change is expected from outside: the session manager's hook mutes each new
-// stream once, and may come after AUD's unmute. Only near the stream's beginning.
+// stream, before AUD writes to it. So it is the first change of that stream's mute;
+// a mute that comes after any other is a second writer's, the hook's own included.
 class Writers {
 public:
-    static constexpr double HookWindow = 1.0;  // seconds from the node's first event
-
-    void command(double t, uint64_t node, Property p, double value) {
-        first_.emplace(node, t);
+    void command(uint64_t node, Property p, double value) {
         asked_[{node, p}].push_back(value);
     }
     void change(double t, uint64_t node, Property p, double value) {
-        const double since = t - first_.emplace(node, t).first->second;
+        const bool first = p == Property::StreamMute && muted_.insert(node).second;
         auto& asked = asked_[{node, p}];
         for (size_t i = 0; i < asked.size(); ++i)
             if (std::fabs(asked[i] - value) < 1e-3) {
@@ -99,7 +97,7 @@ public:
             }
         char line[160];
         std::snprintf(line, sizeof line, "%.3f node=%llu %s=%.4f", t, (unsigned long long)node, name(p), value);
-        if (p == Property::StreamMute && value > 0.5 && since <= HookWindow && hooked_.insert(node).second)
+        if (first && value > 0.5)
             hook_.push_back({node, line});
         else
             others_.push_back({node, line});
@@ -109,9 +107,8 @@ public:
     std::vector<std::string> hook(const std::set<uint64_t>& nodes = {}) const { return of(hook_, nodes); }
 
 private:
-    std::map<uint64_t, double> first_;
     std::map<std::pair<uint64_t, Property>, std::vector<double>> asked_;  // not yet seen on the graph
-    std::set<uint64_t> hooked_;
+    std::set<uint64_t> muted_;  // nodes whose mute has changed
     using Lines = std::vector<std::pair<uint64_t, std::string>>;
     Lines others_, hook_;
 

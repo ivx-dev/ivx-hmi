@@ -25,6 +25,11 @@
 // socket's peer credentials, not the application.process.id the client claims.
 // A client whose pid PipeWire does not know gets pid 0, so it never binds.
 //
+// A new stream is muted by the session manager's hook (meta-ivx), some time after it
+// appears. That mute is the stream's birth, not a value AUD answers: the stream is
+// announced once the mute is on the graph, so AUD's own writes come after it and the
+// hook never undoes one. A stream nobody mutes is announced after birthMute().
+//
 // Threads: PipeWire runs on its own thread loop. apply() may be called from any
 // thread and never calls back. Events are queued and delivered by pump(), on
 // the caller's thread; the wake callback (from the PipeWire thread) says when
@@ -63,6 +68,11 @@ public:
     // Every plumbing node's volume and mute, as first reported and on each change.
     // Called from pump(). For evidence (aud-graph-check); set before start().
     void onPlumbing(std::function<void(const PlumbingNode&)> plumbing);
+
+    // How long a new stream may wait for the session manager's mute; 0: announced as it
+    // is, for a graph without the hook and for a watcher. Set before start().
+    void birthMute(int ms);
+    size_t unmutedBirths() const;  // streams announced though nobody had muted them
 
     // Starts the thread loop and connects. False if PipeWire could not be set
     // up at all (error() says why); a daemon that is not there yet is not an

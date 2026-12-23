@@ -209,6 +209,7 @@ int main() {
     Recorder rec;
     PipeWireBackend pw;
     pw.attach(rec);
+    pw.birthMute(0);  // no session manager here; PW-12 plays its hook
     std::vector<PlumbingNode> plumbing;
     pw.onPlumbing([&](const PlumbingNode& n) { plumbing.push_back(n); });
     uint64_t request = 0;
@@ -295,6 +296,7 @@ int main() {
             Recorder other;
             PipeWireBackend second;
             second.attach(other);
+            second.birthMute(0);
             CHECK(second.start());
             CHECK(waitFor(second, [&] { return !other.restarts.empty(); }));
             // An independent reader sees AUD's writes on the node itself.
@@ -409,6 +411,36 @@ int main() {
         CHECK(aud.release(navApp, prompt.lease, prompt.token, aud.epoch()) == Reason::None);
         CHECK(drive([&] { return seen(radioNode, Property::StreamGain, config.trim("media"), size_t(unmute)) >= 0; }));
         std::printf("PASS PW-10 AUD over the graph: radio node at %.2f before the prompt's unmute; restored on release\n", ducked);
+
+        // A stream under a lease that is already active, as a player's next one: the session
+        // manager's hook (played by the recorder's connection) mutes it late. AUD writes
+        // after the hook, once, and nothing mutes the stream again.
+        const Registered lateReg = aud.registerStream(radioApp, "radio");
+        const Response late = aud.request(radioApp, lateReg.stream, lateReg.token, aud.epoch(), FocusMode::Gain);
+        CHECK(drive([&] { return aud.state(late.lease) == LeaseState::Active; }));
+        Client next("late", "Music", lateReg.token.c_str());
+        CHECK(drive([&] { return rec.stream(lateReg.token); }));
+        const uint64_t node = rec.stream(lateReg.token)->node;
+        auto told = [&] {
+            for (const auto& s : known.streams)
+                if (s.node == node) return true;
+            return false;
+        };
+        const size_t births = graph.unmutedBirths(), before = rec.observations.size();
+        CHECK(!drive(told, 300));  // not told of a stream that is not born yet
+        const uint64_t hook = command(node, Property::StreamMute, 1);
+        CHECK(drive([&] { return rec.applyOf(hook) && seen(node, Property::StreamMute, 0, before) >= 0; }));
+        CHECK(told() && graph.unmutedBirths() == births);
+        CHECK(!drive([&] { return rec.mute(node) != 0; }, 300));
+        size_t writes = 0;
+        for (size_t i = before; i < rec.observations.size(); ++i)
+            writes += rec.observations[i].node == node && rec.observations[i].property == Property::StreamMute;
+        CHECK(writes == 1);
+        // One that nobody mutes: AUD is told in the end, and mutes it itself when it has no lease.
+        Client lone("lone", "Music", nullptr);
+        CHECK(drive([&] { return graph.unmutedBirths() == births + 1; }));
+        CHECK(drive([&] { return rec.mute(rec.appearances.back().node) == 1; }));
+        std::printf("PASS PW-12 a new stream is AUD's once the session manager's mute is on it: one unmute after a hook 300 ms late; without a hook it is told after 1 s\n");
     }
 
     {   // The daemon restarts: a new epoch, the whole graph again; commands for the old one are dropped.

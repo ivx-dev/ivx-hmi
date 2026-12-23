@@ -92,7 +92,7 @@ M_UI = [
  ("audible without confirmed focus", "o.streams.push_back({v.app, v.role, active && !v.muted && v.effectiveGain > 0, v.effectiveGain});", "o.streams.push_back({v.app, v.role, !v.muted && v.effectiveGain > 0, v.effectiveGain});"),
 ]
 
-# The PipeWire backend (PW-01..PW-11).
+# The PipeWire backend (PW-01..PW-12).
 M_PW = [
  ("the client's own volume not reported", "post([e, serial, own](BackendEvents& ev) { ev.ownVolume(e, serial, own); });", ""),
  ("a device's sink muted without softMute", "if (n->sink() && n->device) {", "if (false) {"),
@@ -110,16 +110,20 @@ M_PW = [
  ("a plumbing sink chosen as the master", "            if (n->internal) continue;\n", ""),
  ("an AUD write confirmed without the node's read-back", "        pending[key] = {request, value, seq};", "        (void)seq;\n        post([e, request, value](BackendEvents& ev) { ev.applied(e, request, value); });"),
  ("plumbing changes not reported", "        if (n.internal && plumbing) {", "        if (false) {"),
+ ("a new stream told before the hook's mute", "if (node.stream() && !node.mute && birthMs > 0) {", "if (false) {"),
+ ("a stream without the hook's mute never told", "                    self->announce(*n);\n", ""),
+ ("the hook's mute does not end the wait", "                            announce(n);  // born: from here on every write is AUD's\n                            break;\n", ""),
+ ("a birth without the hook not counted", "                    ++self->unmuted;\n", ""),
  ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
 ]
 
 # aud-graph-check's own judgement.
 M_GC = [
  ("any earlier write explains a change", "asked.erase(asked.begin(), asked.begin() + long(i) + 1);", ""),
- ("the hook excuses every early mute", " && hooked_.insert(node).second", ""),
- ("the hook excuses a mute at any time", "since <= HookWindow", "true"),
- ("the hook's mute taken for a writer", "since <= HookWindow", "false"),
- ("a gain taken for the hook's", "p == Property::StreamMute && value > 0.5 &&", ""),
+ ("the hook excuses a mute at any time", "if (first && value > 0.5)", "if (p == Property::StreamMute && value > 0.5)"),
+ ("the hook's mute taken for a writer", "if (first && value > 0.5)", "if (false)"),
+ ("a gain taken for the hook's", "p == Property::StreamMute && muted_", "muted_"),
+ ("an outside unmute taken for the hook's", "if (first && value > 0.5)", "if (first)"),
  ("a block of 20 ms", "BlockFrames = Rate / 20;", "BlockFrames = Rate / 50;"),
  ("role loopbacks' volume not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "n.muted;"),
  ("role loopbacks' mute not judged", "std::fabs(n.volume - 1.0) > 1e-3 || n.muted;", "std::fabs(n.volume - 1.0) > 1e-3;"),

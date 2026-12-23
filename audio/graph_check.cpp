@@ -258,7 +258,7 @@ struct Commands : Backend {
     Writers* writers = nullptr;
     explicit Commands(Backend& b) : inner(b) {}
     void apply(const Command& c) override {
-        if (writers) writers->command(seconds(), c.node, c.property, c.value);
+        if (writers) writers->command(c.node, c.property, c.value);
         char line[160];
         std::snprintf(line, sizeof line, "aud.command req=%llu node=%llu %s=%.4f", (unsigned long long)c.request,
                       (unsigned long long)c.node, name(c.property), c.value);
@@ -404,6 +404,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) hookCheck = hookCheck || std::string(argv[i]) == "--hook-check";
     if (hookCheck) {
         PipeWireBackend watch;
+        watch.birthMute(0);
         Watcher watcher;
         watch.attach(watcher);
         if (!watch.start()) return 2;
@@ -432,6 +433,7 @@ int main(int argc, char** argv) {
     Steady clock;
     RandomEntropy entropy;
     PipeWireBackend graph, watch;
+    watch.birthMute(0);  // it sees a stream as it is born, the policy only then
     Commands commands(graph);
     const Config config = Config::reference();
     Policy aud(config, commands, clock, entropy, (entropy.next() >> 12) | 1);
@@ -477,7 +479,11 @@ int main(int argc, char** argv) {
             if (s.app == app) return s.node;
         return 0;
     };
-    drive([&] { return nodeOf("aud-check-radio") && nodeOf("aud-check-navigation"); }, 5);
+    drive([&] {
+        size_t bound = 0;
+        for (const auto& s : aud.snapshot().streams) bound += s.node != 0;
+        return bound == 2 && nodeOf("aud-check-radio") && nodeOf("aud-check-navigation");
+    }, 5);
     const uint64_t radioNode = nodeOf("aud-check-radio"), navNode = nodeOf("aud-check-navigation");
     event("streams radio=" + std::to_string(radioNode) + " navigation=" + std::to_string(navNode));
 
@@ -570,7 +576,8 @@ int main(int argc, char** argv) {
     summary << "radio node while ducked: Props.volume 0.25 by AUD, channelVolumes [";
     for (size_t i = 0; i < ownDuring.size(); ++i) summary << (i ? " " : "") << ownDuring[i];
     summary << "] by the client\n";
-    for (const auto& h : writers.hook(judged)) summary << "  the hook's mute, once per new stream: " << h << "\n";
+    for (const auto& h : writers.hook(judged)) summary << "  the hook's mute, before AUD's first write: " << h << "\n";
+    if (graph.unmutedBirths()) summary << "streams nobody had muted after 1 s: " << graph.unmutedBirths() << "\n";
     for (const auto& o : others) summary << "  other writer: " << o << "\n";
     bool all = true;
     for (const auto& c : checks) {
