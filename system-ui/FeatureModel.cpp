@@ -79,6 +79,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case Launcher: return app.launcher;
     case State: return app.state;
     case Available: return app.available;
+    case Error: return app.error;
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
     }
@@ -88,7 +89,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> FeatureModel::roleNames() const {
     return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Launcher, "launcher"},
             {State, "state"}, {Available, "available"}, {Full, "fullPresentation"},
-            {Card, "cardPresentation"}};
+            {Card, "cardPresentation"}, {Error, "error"}};
 }
 
 }  // namespace ivx::ui

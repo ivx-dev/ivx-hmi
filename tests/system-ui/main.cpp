@@ -441,7 +441,9 @@ int main(int argc, char** argv) {
         host.next();
         CHECK(wait([&] { return host.active() == "radio.full"; }));
         host.settings();
-        CHECK(wait([&] { return !projection().pending; }) && host.active() == "radio.full");  // no page yet: said, and nothing hangs
+        CHECK(wait([&] { return host.mode() == "settings" && !projection().pending; }) && item("plugins.radio")->isVisible());
+        host.close();  // out of settings: what was there before
+        CHECK(wait([&] { return host.active() == "radio.full"; }) && host.stack().size() == 1);
         host.close();
         CHECK(home() && host.stack().isEmpty() && core.state("radio") == State::Active);
         // Whether the car stands reaches Experience, also one that comes later.
@@ -657,10 +659,10 @@ int main(int argc, char** argv) {
     CHECK(rect("persona").isNull() && swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona; }));
     const int twoRestarts = nina.restarts();
-    CHECK(mode("ask-settings"));  // taken, though the page is not there yet
+    CHECK(mode("ask-settings"));
     nudge();
-    QTest::qWait(300);
-    CHECK(healthy() && nina.restarts() == twoRestarts);
+    CHECK(wait([&] { return host.mode() == "settings"; }) && healthy() && nina.restarts() == twoRestarts);
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && host.card("radio"); }));
     CHECK(mode("state-drunk"));  // no such word: a protocol failure, and what she said before is forgotten
     nudge();
     CHECK(wait([&] { return nina.restarts() == twoRestarts + 1 && nina.mood().isEmpty(); }));

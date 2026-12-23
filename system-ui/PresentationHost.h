@@ -26,7 +26,7 @@ namespace exp = ivx::experience;
 // acknowledged with the decision's identity. Nothing here chooses what to show.
 class PresentationHost : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)        // applied: home | full | unavailable
+    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)        // applied: home | full | settings | unavailable
     Q_PROPERTY(QString active READ active NOTIFY changed FINAL)    // applied presentation (confirmed)
     Q_PROPERTY(QString pending READ pending NOTIFY changed FINAL)  // decided, not yet applied
     Q_PROPERTY(QString status READ status NOTIFY changed FINAL)
@@ -34,6 +34,7 @@ class PresentationHost : public QObject {
     // The open cards, the newest first: [{feature, presentation, nina, up}].
     Q_PROPERTY(QVariantList stack READ stack NOTIFY changed FINAL)
     Q_PROPERTY(QQuickItem* marked READ marked NOTIFY markedChanged FINAL)  // Home's card that the right dial stands on
+    Q_PROPERTY(QStringList configurable READ configurable NOTIFY changed FINAL)  // whose settings are on the settings page
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
 public:
@@ -45,17 +46,18 @@ public:
     PresentationHost(Registry& registry, FeatureModel& features, LayoutManager& layout,
                      exp::Experience& experience, Binding binding);
 
-    void attach(QQuickItem* root);  // finds fullSlot, home and home.cards
+    void attach(QQuickItem* root);  // finds fullSlot, home, settings and their .cards
 
     QString mode() const {
         if (!projection_.appliedValid) return "unavailable";
-        return projection_.applied.empty() ? "home" : "full";
+        return projection_.applied.empty() ? "home" : projection_.applied == "settings" ? "settings" : "full";
     }
     QString active() const { return projection_.appliedValid ? QString::fromStdString(projection_.applied) : QString(); }
     QString pending() const { return QString::fromStdString(projection_.pendingTarget); }
     QString status() const { return QString::fromStdString(projection_.status); }
     QString policy() const { return QString::fromStdString(experience_->name()); }
     QVariantList stack() const;
+    QStringList configurable() const { return settings_.keys(); }
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -118,7 +120,10 @@ private:
     void sync();
     void refreshCards();
     void place(QQuickItem* item, QQuickItem* slot);
-    void arrange();  // Home's cards, each in its place
+    void showSettings(const exp::Decision& decision);
+    void refreshSettings();
+    void front(const QQuickItem* slot);  // it is seen, the other two are not
+    void arrange();  // the cards of the page that is seen, each in its place
     void project(const exp::Projection& projection);
 
     Registry& registry_;
@@ -137,8 +142,9 @@ private:
     bool executing_ = false, queued_ = false, again_ = false;
     QString marked_;
     QString shownFeature_;  // feature whose full item is attached
-    QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_;
-    QHash<QString, QPointer<QQuickItem>> cards_;           // feature -> card item
+    QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
+    QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
+    QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen
 };
 
 }  // namespace ivx::ui

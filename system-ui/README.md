@@ -9,7 +9,7 @@ It runs at 1280×400.
 | [`FeatureModel`](FeatureModel.h) | Core's registry as a QML list model, with a revision. It updates in place while the set of features is unchanged. |
 | [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, tabs 62. Minimized: main area 1280. |
 | [`PresentationHost`](PresentationHost.h) | L7's side of the L8 boundary. It turns gestures into intents and executes L8's decisions (Core readiness, then QML attachment and layout). It acknowledges each result with the decision ID. It decides nothing itself. |
-| [`qml/`](qml) | The window as a port of Nina Live's page (nina-kiosk `ha-ui/www/nina/side.html`): the tabs (Home, one per plugin, the time, her orb while she is small), Home as a column that scrolls ([`HomeColumn.h`](HomeColumn.h)), and Nina's panel. `Theme.px` is the one scale. No volume, mute or microphone: the owner's order. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
+| [`qml/`](qml) | The window as a port of Nina Live's page (nina-kiosk `ha-ui/www/nina/side.html`): the tabs (Home, one per plugin, the time, her orb while she is small), Home as a column that scrolls ([`HomeColumn.h`](HomeColumn.h)), the settings (the Plugins card, then one card per plugin that declares `settings:`; Core keeps one panel of a plugin, so its card comes back with Home), and Nina's panel. `Theme.px` is the one scale. No volume, mute or microphone: the owner's order. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
 | [`Shell.h`](Shell.h) | The process wiring: Core, L8, the L7 parts, and the QML engine. |
 
 A feature joins the System UI through the `ui` block of its manifest. See the
@@ -66,7 +66,7 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
   `applied <rev> x y w h visible` from her window.
 - **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by her orb among the tabs while she is
-  small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings` (its page is not built yet) from the buttons on her picture: requests to L8
+  small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings` from the buttons on her picture: requests to L8
   with the origin `persona`. Until her view has those buttons nothing on the screen makes her small.
 
 The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
@@ -139,8 +139,8 @@ one has the keyboard, they do nothing here.
 | `simulated` | in this process, with no audio at all. The default, for host tests; the trace says SIMULATED |
 | `pipewire` | in this process, on the live graph, until every image has the service. Never beside `ivx-audiod`: two would write the same properties |
 
-Without the service, or with an unknown name, nothing is granted, the top bar says
-"no audio" and `audio.error` says why; the service is tried again until it answers.
+Without the service, or with an unknown name, nothing is granted and
+`audio.error` says why; the service is tried again until it answers.
 Plugins that need `audio-focus/1` are accepted only with `service`. Each start of
 AUD has a fresh random epoch, so what an earlier one granted is stale.
 

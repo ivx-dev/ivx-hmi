@@ -42,14 +42,26 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Home {
+                Page {
                     objectName: "home"
-                    host: window.host
+                    marked: window.host.marked
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
                     anchors.bottomMargin: Theme.px(12)
                     visible: true  // PresentationHost switches the two slots and verifies the result.
+                }
+                Page {
+                    objectName: "settings"
+                    anchors.fill: parent
+                    anchors.margins: Theme.gap
+                    anchors.topMargin: 0
+                    anchors.bottomMargin: Theme.px(12)
+                    visible: false
+                    PluginsCard {
+                        features: window.features
+                        host: window.host
+                    }
                 }
                 Item {
                     objectName: "fullSlot"

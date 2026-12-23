@@ -41,7 +41,14 @@ void PresentationHost::attach(QQuickItem* root) {
     homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
     homeCards_ = find(root, "home.cards");
-    if (homeCards_) connect(homeCards_, &QQuickItem::widthChanged, this, &PresentationHost::arrange);
+    settingsSlot_ = find(root, "settings");
+    settingsCards_ = find(root, "settings.cards");
+    for (QQuickItem* cards : {homeCards_.data(), settingsCards_.data()}) {
+        if (!cards) continue;
+        connect(cards, &QQuickItem::widthChanged, this, &PresentationHost::arrange);
+        for (auto* own : cards->childItems())
+            connect(own, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
+    }
     schedule();
 }
 
@@ -181,7 +188,7 @@ void PresentationHost::setPersona(PersonaComponent* component) {
     connect(component, &PersonaComponent::asked, this, [this](const QString& what) {
         if (what == "home") home("persona");
         else if (what == "small") minimize();
-        else qInfo("ivx-system-ui: she asks for the settings page, which is not built yet");
+        else settings({}, "persona");
     });
 }
 
@@ -244,8 +251,7 @@ void PresentationHost::execute() {
         bool done = true;
         if (current(d)) {
             if (d.mode == exp::Mode::Home) show(d, nullptr);
-            else if (d.mode == exp::Mode::Settings)
-                acknowledge(d, exp::Outcome::Failed, "the settings page is not there yet");
+            else if (d.mode == exp::Mode::Settings) showSettings(d);
             else if (d.mode == exp::Mode::External)
                 acknowledge(d, exp::Outcome::Failed, "external surfaces need the AGL compositor (UI-P07)");
             else done = present(d);
@@ -262,7 +268,9 @@ void PresentationHost::execute() {
 // Read the actual slot and the descriptor for the hosted kind. No attachment
 // (or a hidden/misplaced panel) cannot stand for a confirmed Home.
 std::optional<std::string> PresentationHost::visiblePresentation() const {
-    if (!homeSlot_ || !fullSlot_) return {};
+    if (!homeSlot_ || !fullSlot_ || !settingsSlot_) return {};
+    if (settingsSlot_->isVisible())
+        return homeSlot_->isVisible() || fullSlot_->isVisible() ? std::nullopt : std::optional<std::string>("settings");
     if (homeSlot_->isVisible() && !fullSlot_->isVisible() && !homeSlot_->size().isEmpty())
         return std::string();
     if (homeSlot_->isVisible() || !fullItem_ || !fullItem_->isVisible() ||
@@ -292,13 +300,59 @@ bool PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome,
     return outcome == exp::Outcome::Applied;
 }
 
+void PresentationHost::front(const QQuickItem* slot) {
+    for (QQuickItem* each : {homeSlot_.data(), fullSlot_.data(), settingsSlot_.data()}) each->setVisible(each == slot);
+    if (slot != settingsSlot_) settings_.clear();
+}
+
+// Core keeps one panel of a plugin: while this page is seen it is the plugin's settings, and its card
+// again when Home is.
+void PresentationHost::showSettings(const exp::Decision& d) {
+    if (!homeSlot_ || !fullSlot_ || !settingsSlot_) {
+        acknowledge(d, exp::Outcome::Failed, "missing shell slot");
+        return;
+    }
+    if (fullItem_) fullItem_->setVisible(false);
+    fullItem_ = nullptr;
+    shownFeature_.clear();
+    const bool there = settingsSlot_->isVisible();
+    front(settingsSlot_);
+    refreshSettings();
+    if (!acknowledge(d, exp::Outcome::Applied)) {
+        if (current(d) || !projection_.pending) home("system");  // what was there before is gone from its place
+        return;
+    }
+    const auto section = settings_.value(QString::fromStdString(d.section));
+    if (section) QMetaObject::invokeMethod(settingsSlot_, "point", Q_ARG(QQuickItem*, section.data()));
+    else if (!there) QMetaObject::invokeMethod(settingsSlot_, "toTop");
+}
+
+void PresentationHost::refreshSettings() {
+    const auto before = configurable();
+    settings_.removeIf([](auto it) { return !it.value(); });  // Core stopped it
+    for (const auto& app : features_.snapshot().applications) {
+        const auto state = registry_.state(app.id);
+        if (app.generation != registry_.generation(app.id) || !registry_.isPlugin(app.id)) continue;
+        if (state == State::Registered) registry_.initialize(app.id);
+        if ((state != State::Ready && state != State::Active) || settings_.value(app.id)) continue;
+        auto* item = registry_.present(app.id, "settings");
+        if (!item) continue;  // it has none
+        cards_.remove(app.id);
+        settings_[app.id] = item;
+        item->setParentItem(settingsCards_);
+        connect(item, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
+    }
+    arrange();
+    if (configurable() != before) emit changed();
+}
+
 // Stage only the approved item. If attachment itself supersedes the decision,
 // detach the candidate and keep the last confirmed surface until the next turn.
 bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
-    if (!fullSlot_ || !homeSlot_) return acknowledge(d, exp::Outcome::Failed, "missing shell slot");
+    if (!fullSlot_ || !homeSlot_ || !settingsSlot_) return acknowledge(d, exp::Outcome::Failed, "missing shell slot");
     const auto previous = fullItem_;
     const auto previousFeature = shownFeature_;
-    const bool wasHome = homeSlot_->isVisible();
+    const QPointer<QQuickItem> was = homeSlot_->isVisible() ? homeSlot_ : settingsSlot_->isVisible() ? settingsSlot_ : fullSlot_;
     QPointer<QQuickItem> candidate = item;
     if (candidate && candidate != previous) {
         cards_.remove(QString::fromStdString(d.feature));
@@ -308,8 +362,7 @@ bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
     if (live(d)) {
         fullItem_ = candidate;
         shownFeature_ = QString::fromStdString(d.feature);
-        homeSlot_->setVisible(d.mode == exp::Mode::Home);
-        fullSlot_->setVisible(d.mode == exp::Mode::Full);
+        front(d.mode == exp::Mode::Home ? homeSlot_ : fullSlot_);
         if (live(d) && acknowledge(d, exp::Outcome::Applied)) return true;
     }
     if (candidate && candidate != previous) {
@@ -319,8 +372,7 @@ bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
     fullItem_ = previous;
     shownFeature_ = previousFeature;
     if (previous) previous->setVisible(true);
-    homeSlot_->setVisible(wasHome);
-    fullSlot_->setVisible(!wasHome);
+    front(was);
     return false;
 }
 
@@ -361,7 +413,6 @@ bool PresentationHost::present(const exp::Decision& d) {
         item = registry_.present(feature, "full");
         if (item && item->metaObject()->indexOfProperty("closable") >= 0) {
             item->setProperty("closable", true);
-            item->setProperty("expandable", true);  // else the head is off, and its cross with it
             connect(item, SIGNAL(close()), this, SLOT(closeCard()), Qt::QueuedConnection);  // it may be deleted by this
         }
     }
@@ -406,7 +457,8 @@ void PresentationHost::sync() {
 // Home content (shell-owned): each feature with a card presentation is started for it and stands
 // in the column in descriptor order. A failed or disabled feature is not there and not restarted here.
 void PresentationHost::refreshCards() {
-    if (!homeCards_) return;
+    if (!homeCards_ || !settingsSlot_) return;
+    if (settingsSlot_->isVisible()) return refreshSettings();
     const auto snapshot = features_.snapshot();
     for (const auto& app : snapshot.applications) {
         if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_) continue;
@@ -441,25 +493,34 @@ void PresentationHost::refreshCards() {
 // Hidden, Home keeps its places: the card that is up is away from it, and where the person was
 // in the column must not move.
 void PresentationHost::arrange() {
-    if (!homeCards_ || !homeSlot_ || !homeSlot_->isVisible()) return;
+    if (!homeSlot_ || !settingsSlot_) return;
+    const bool settings = settingsSlot_->isVisible();
+    if (!settings && !homeSlot_->isVisible()) return;
+    QQuickItem* page = settings ? settingsCards_ : homeCards_;
     constexpr qreal Least = 80, Unsaid = 158;  // Live's 64 at the car's scale; a card that does not say its height
     QList<QQuickItem*> items;
     QList<HomeCard> cards;
+    if (settings)  // the page's own first
+        for (auto* own : page->childItems())
+            if (!settings_.values().contains(own) && own->implicitHeight() > 0) {
+                items << own;
+                cards << HomeCard{own->implicitHeight()};
+            }
     for (const auto& app : features_.snapshot().applications) {
         const auto* card = app.first("card");
-        auto* item = cards_.value(app.id).data();
-        if (!card || !item || item->parentItem() != homeCards_) continue;
+        auto* item = (settings ? settings_ : cards_).value(app.id).data();
+        if (!item || item->parentItem() != page) continue;
         items << item;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, card->half};
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, !settings && card && card->half};
     }
-    const auto places = homeColumn(cards, homeCards_->width(), 10);
+    const auto places = homeColumn(cards, page->width(), 10);
     qreal bottom = 0;
     for (qsizetype i = 0; i < places.size(); ++i) {
         items[i]->setPosition(places[i].topLeft());
         items[i]->setSize(places[i].size());
         bottom = std::max(bottom, places[i].bottom());
     }
-    homeCards_->setHeight(bottom);
+    page->setHeight(bottom);
     if (!marked_.isEmpty()) emit markedChanged();  // its card is another item after it was up
 }
 

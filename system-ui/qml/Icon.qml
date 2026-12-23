@@ -29,6 +29,7 @@ Canvas {
         case "radio": c.strokeRect(2, 8, 18, 11); line(6, 8, 16, 2); ring(7.5, 13.5, 2.5); line(13, 12, 17, 12); line(13, 15.5, 17, 15.5); break
         case "weather": ring(11, 11, 4); for (let a = 0; a < 8; ++a) { const x = Math.cos(a * Math.PI / 4), y = Math.sin(a * Math.PI / 4); line(11 + 7 * x, 11 + 7 * y, 11 + 9 * x, 11 + 9 * y) } break
         case "news": case "feeds": c.strokeRect(3, 3, 16, 16); line(7, 8, 15, 8); line(7, 11.5, 15, 11.5); line(7, 15, 12, 15); break
+        case "thermometer": c.beginPath(); c.arc(11, 16, 4, -Math.PI / 4, 5 * Math.PI / 4); c.lineTo(8.2, 5); c.arc(11, 5, 2.8, Math.PI, 0); c.closePath(); c.stroke(); line(11, 9, 11, 15); dot(11, 16, 1.6); break
         default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
         }
     }
