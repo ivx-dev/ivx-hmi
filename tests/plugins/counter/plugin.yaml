@@ -5,9 +5,11 @@ targets: [ivx]
 needs: [ivx-view/2]
 system:
   folders: [state]         # where its settings are kept
-settings:                  # one line each; what they may be is in the model
+settings:                  # what they may be is in the model
   - {key: step, label: "Count by"}
-  - {key: down, label: "Count down"}
+  - label: Count down      # over several lines, and the key not first: as good
+    key: "down"
+    note: "Below 0, too; key: down"
 view:
   title: Counter
   library: libCounterView.so

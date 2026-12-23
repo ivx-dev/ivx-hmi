@@ -61,7 +61,8 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
         outs = [name + ".tar"],
         cmd = """
             set -eu
-            told=$$(sed -n '/^settings:/,/^[a-z]/s/^  - {{key: \\([a-z0-9_]*\\),.*/\\1/p' $(execpath plugin.yaml) | LC_ALL=C sort | xargs)
+            told=$$(sed -n '/^settings:/,/^[a-z]/{{s/["'\\'']\\([a-z0-9_]*\\)["'\\'']/\\1/g; s/"[^"]*"//g; s/ #.*//; p}}' $(execpath plugin.yaml) |
+                {{ grep -oE '(^|[ {{,])key: *[a-z0-9_]+' || :; }} | sed 's/.*key: *//' | LC_ALL=C sort | xargs)
             has=$$(cat /dev/null {settings} | sed -n 's|^// keys: ||p' | xargs -n1 | LC_ALL=C sort | xargs)
             [ "$$told" = "$$has" ] || {{ echo "{plugin}: plugin.yaml declares the settings [$$told], the model has [$$has]" >&2; exit 1; }}
             dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to

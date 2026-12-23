@@ -6,7 +6,7 @@ hosts: [api.met.no]
 needs: [ivx-view/2]
 system:
   folders: [state]         # where its settings are kept
-settings:                  # one line each; what they may be is in the model
+settings:                  # what they may be is in the model
   - {key: send_area, label: "Send this car's area to MET Norway"}
 view:
   title: Weather
