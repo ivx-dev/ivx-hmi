@@ -5,6 +5,7 @@
 // the failure paths (stale selection, backend crash, QML failure, removal while
 // active). Gestures are mouse clicks on the real items. Screenshots go to $OUT.
 #include "Shell.h"
+#include "PluginNodes.h"
 #include <QGuiApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -423,11 +424,23 @@ int main(int argc, char** argv) {
         CHECK(wait([&] { return !projection().pending; }) && host.active() == "radio.full");  // no page yet: said, and nothing hangs
         host.close();
         CHECK(home() && host.stack().isEmpty() && core.state("radio") == State::Active);
+        // Whether the car stands reaches Experience, also one that comes later.
+        struct Nodes final : ivx::PluginNodes {
+            QString problem(const ivx::PluginManifest&) const override { return "none here"; }
+            void know(const ivx::PluginManifest&) override {}
+            bool serve(QString*) override { return true; }
+            std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
+        };
+        auto made = std::make_unique<Nodes>();
+        auto* nodes = made.get();
+        core.useNodes(std::move(made));
         CHECK(!host.textAllowed());
-        timed.car(ivx::experience::Car::Parked);
-        CHECK(host.textAllowed());
+        nodes->car(ivx::CarState::Parked);
+        CHECK(wait([&] { return host.textAllowed(); }));
         shell.replaceExperience();
-        CHECK(home() && !host.textAllowed());
+        CHECK(home() && host.textAllowed());
+        nodes->car(ivx::CarState::Unknown);
+        CHECK(wait([&] { return !host.textAllowed(); }));
     }
     std::puts("PASS the open cards on the screen: a touch keeps a card up, its time brings Home, closing stops nothing");
 

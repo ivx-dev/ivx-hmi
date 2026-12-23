@@ -40,5 +40,5 @@ cc_test(
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     data = [":vehicle-standin", "@pero_theia//services/sm/main:sm"],
     tags = ["block-network", "resources:tipc:1"],
-    deps = [":node", "@pero_theia//platform/proto:platform_protos"],
+    deps = [":node", "//ivi-core/node:car_watch", "@pero_theia//platform/proto:platform_protos"],
 )

@@ -67,10 +67,14 @@ public:
     bool setEnabled(const QString& id, bool enabled);
     bool remove(const QString& id);  // Only after teardown completes.
 
+    // Whether the car stands, from Theia's State Management; Unknown without a node of Core's.
+    CarState car() const { return car_; }
+
 signals:
     // Queued, coalesced invalidation for membership, lifecycle and model
     // changes. Re-read ids(), state() and available() on delivery.
     void changed();
+    void carChanged();
 
 private:
     void notify();
@@ -84,6 +88,7 @@ private:
     quint64 generations_ = 0;
     QStringList withheld_;
     PlatformSource platform_;
+    CarState car_ = CarState::Unknown;
 };
 
 }  // namespace ivx

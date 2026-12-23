@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Car.h"
 #include "Plugin.h"
 #include "../plugins/common/ViewLink.h"
 
@@ -29,6 +30,8 @@ public:
 
     // On the node's thread: this plugin's process says that it is there.
     std::function<void(uint32_t id, const QString& start)> attached;
+    // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.
+    std::function<void(CarState)> car;
 };
 
 // Null in a build without Theia.

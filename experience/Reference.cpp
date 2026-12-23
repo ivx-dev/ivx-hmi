@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <random>
 #include <utility>
 
 namespace ivx::experience {
@@ -12,8 +13,8 @@ Reference::Reference(Clock clock) : clock_(std::move(clock)) {
             using namespace std::chrono;
             return uint64_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
         };
-    // All M0 peers are in this process. A replacement writer starts a new session.
-    static std::atomic<uint64_t> sessions{0};
+    // A replacement writer starts a new session, in this process or after its restart: Nina's claims outlive it.
+    static std::atomic<uint64_t> sessions{uint64_t(std::random_device{}()) << 20};
     state_.epoch = ++sessions;
 }
 

@@ -15,7 +15,7 @@ car parked          or ready, or driving. Anything else, or no such line: nobody
 ```
 
 The area is asked of it. Whether the car is parked it tells Theia's State Management, twice a second,
-and whoever needs that reads it there (IVX-EXP §9). When nobody knows it says nothing: after 3 s State
+and whoever needs that reads it there (IVX-EXP §9): IVI Core does (`ivi-core/node/CarWatch.h`), for IVI Experience. When nobody knows it says nothing: after 3 s State
 Management is back at `RUNNING`, which counts as driving. That message has no word for a stand-in; only the log has it.
 
 `lib/` and `proto/` are made by `vehicle/generate` from ivx's `manifests/vehicle_observer.art`, with State Management's messages from Theia, and committed; the workflow

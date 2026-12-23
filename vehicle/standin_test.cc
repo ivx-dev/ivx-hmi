@@ -1,9 +1,11 @@
-// The stand-in with Theia's real State Management: what the file says is the car's state there.
+// The stand-in with Theia's real State Management: what the file says is the car's state there, and IVI Core reads it.
 //   standin_test SM VEHICLE-STANDIN
+#include "CarWatch.h"
 #include "NodeRef.hh"
 #include "TipcMux.hh"
 #include "system/services/sm/sm.pb.h"
 
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -51,7 +53,15 @@ static bool becomes(int wanted, int ms) {
     return false;
 }
 
+static std::atomic<ivx::CarState> core{ivx::CarState::Unknown};
+static bool coreHas(ivx::CarState wanted) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (core != wanted && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    return core == wanted;
+}
+
 int main(int, char** argv) {
+    using ivx::CarState;
     enum { Running = 2, Parked = 6, Ready = 7, Driving = 8 };
     const std::string file = std::string(std::getenv("TEST_TMPDIR")) + "/vehicle";
     const auto say = [&](const char* words) { std::ofstream(file) << words; };
@@ -60,6 +70,7 @@ int main(int, char** argv) {
     rt::set_process_mux(&mux);
     mux.start();
 
+    ivx::CarWatch watch([](CarState now) { core = now; });  // before there is a State Management
     const int sm = start(argv[1]);
     CHECK(becomes(0, 10000));
     const rt::TipcAddr gate{0x8001001Du, 0u};
@@ -69,27 +80,33 @@ int main(int, char** argv) {
 
     const int car = start(argv[2]);
     std::this_thread::sleep_for(std::chrono::seconds(2));
-    CHECK(state() == Running);
+    CHECK(state() == Running && core == CarState::Unknown);
     say("area none\ncar parked\n");
     CHECK(becomes(Parked, 2000));
     std::this_thread::sleep_for(std::chrono::seconds(4));  // longer than State Management waits
-    CHECK(state() == Parked);
+    CHECK(state() == Parked && core == CarState::Parked);
     std::puts("PASS nobody knows at first; parked, and it stays so");
 
     say("car ready\n");
-    CHECK(becomes(Ready, 2000));
+    CHECK(becomes(Ready, 2000) && coreHas(CarState::Ready));
     say("car driving\n");
-    CHECK(becomes(Driving, 2000));
+    CHECK(becomes(Driving, 2000) && coreHas(CarState::Driving));
     say("car flying\n");
-    CHECK(becomes(Running, 6000));
+    CHECK(becomes(Running, 6000) && coreHas(CarState::Unknown));
     std::puts("PASS ready, driving, and a word that is none: nobody knows");
 
     say("car parked\n");
     CHECK(becomes(Parked, 2000));
+    CHECK(coreHas(CarState::Parked));
     kill(car, SIGKILL);
-    CHECK(becomes(Running, 6000));
+    CHECK(becomes(Running, 6000) && coreHas(CarState::Unknown));
     std::puts("PASS its end is no parked car");
+    const int again = start(argv[2]);
+    CHECK(coreHas(CarState::Parked));
     kill(sm, SIGKILL);
+    CHECK(coreHas(CarState::Unknown));
+    std::puts("PASS State Management's end is none either");
+    kill(again, SIGKILL);
     while (wait(nullptr) > 0) {}
     std::fflush(stdout);
     std::_Exit(0);

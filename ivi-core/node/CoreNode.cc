@@ -1,4 +1,5 @@
 #include "PluginNodes.h"
+#include "CarWatch.h"
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
 #include "lib/CorePort.hh"
@@ -50,6 +51,7 @@ public:
         };
     }
     ~CoreNode() override {
+        watch_.reset();
         beat_.reset();
         mux_.stop();
         if (serving_) node_.stop("end");
@@ -88,6 +90,7 @@ public:
         mux_.start();
         node_.start();
         serving_ = true;
+        watch_ = std::make_unique<CarWatch>([this](CarState now) { if (car) car(now); });
         // The process's own: a view node's ends with it, and a process that has joined a
         // group and says nothing is stopped by the supervisor.
         beat_ = std::make_unique<rt::HeartbeatPublisher>(CorePort::kNodeName);
@@ -119,6 +122,7 @@ private:
     rt::TipcMux mux_;
     CorePort node_;
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
+    std::unique_ptr<CarWatch> watch_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
     bool serving_ = false;

@@ -3,8 +3,15 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["HostModel.h", "NodeModel.h", "Plugin.h", "PluginModel.h", "PluginNodes.h", "Registry.h", "SnapshotModel.h", "Yaml.h", "//plugins/common:link"],
+    srcs = ["Car.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginModel.h", "PluginNodes.h", "Registry.h", "SnapshotModel.h", "Yaml.h", "//plugins/common:link"],
     visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "car",
+    hdrs = ["Car.h"],
+    includes = ["."],
+    visibility = ["//ivi-core/node:__pkg__"],
 )
 
 # What Core asks of its node (node/): no Theia in it.
@@ -13,7 +20,7 @@ cc_library(
     hdrs = ["Plugin.h", "PluginNodes.h"],
     includes = ["."],
     visibility = ["//ivi-core/node:__pkg__"],
-    deps = ["//plugins/common:view_link"],
+    deps = [":car", "//plugins/common:view_link"],
 )
 
 qt_build(

@@ -16,6 +16,7 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
                          [this](const exp::Projection& p) { projection_ = p; emit changed(); });
     // After the model (connected to Core first), so the snapshot is current here.
     connect(&features_, &FeatureModel::revisionChanged, this, &PresentationHost::sync);
+    connect(&registry_, &Registry::carChanged, this, &PresentationHost::sync);
     connect(&clock_, &QTimer::timeout, this, [this] { experience_->tick(); });
     clock_.start(1000);
     sync();
@@ -363,6 +364,8 @@ void PresentationHost::sync() {
         input.features.push_back(std::move(f));
     }
     experience_->registry(input);
+    static_assert(int(CarState::Parked) == int(exp::Car::Parked) && int(CarState::Driving) == int(exp::Car::Driving));
+    experience_->car(static_cast<exp::Car>(registry_.car()));
     if (!shownFeature_.isEmpty() && !fullItem_) shownFeature_.clear();  // Core stopped it
     schedule();
 }

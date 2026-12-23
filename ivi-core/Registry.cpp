@@ -355,6 +355,9 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     nodes_->attached = [this](uint32_t id, const QString& start) {
         QMetaObject::invokeMethod(this, [this, id, start] { attached(id, start); }, Qt::QueuedConnection);
     };
+    nodes_->car = [this](CarState now) {
+        QMetaObject::invokeMethod(this, [this, now] { car_ = now; emit carChanged(); }, Qt::QueuedConnection);
+    };
 }
 
 void Registry::attached(uint32_t id, const QString& start) {
