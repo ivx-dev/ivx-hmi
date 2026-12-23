@@ -29,6 +29,8 @@ M = [
  (P, PORT, "a packet too large read in part", 'if (size > qsizetype(sizeof buffer)) return drop(id, "a packet too large");', ""),
  (P, PORT, "any number taken for a duration", "if (!(d >= 0 && d <= most) || d != double(uint64_t(d))) return std::nullopt;", ""),
  (P, PORT, "a plugin whose role differs may ask", "plugin.reason : unmet(plugin.manifest, platform);", "plugin.reason : QString();"),
+ (P, PORT, "a plugin with Nina's voice", "why.isEmpty() && role == Assistant", "false"),
+ (P, PORT, "Nina may not ask", "entry.clients.insert(Nina);", "(void)entry;"),
  (P, PORT, "one unit for two services", "else if (units.contains(service.unit))", "else if (false)"),
  (P, PORT, "an unknown role taken", "if (role.empty())", "if (false)"),
  # the port for plugins that are nodes

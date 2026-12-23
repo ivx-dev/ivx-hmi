@@ -18,7 +18,8 @@ int main(int argc, char** argv) {
         CHECK(who("ivx-system-ui.service") == (Caller{"system-ui", true}));
         CHECK(who("nina-plugin@web-radio.service") == (Caller{"web-radio", false}));
         CHECK(who("nina-plugin@system-ui.service") == (Caller{"system-ui", false}));  // a name gives no rights
-        for (const char* unit : {"", "mpd.service", "nina-plugin@other.service", "nina-plugin@.service",
+        CHECK(who("nina-car-core.service") == (Caller{"Nina", false}));
+        for (const char* unit : {"nina-car-core@1.service", "nina-plugin@Nina.service", "", "mpd.service", "nina-plugin@other.service", "nina-plugin@.service",
                                  "nina-plugin@web-radio.service.d", "xnina-plugin@web-radio.service",
                                  "ivx-system-ui.service\n", "ivx-system-ui@1.service"})
             CHECK(!who(unit));
@@ -30,9 +31,10 @@ int main(int argc, char** argv) {
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
         CHECK(installed.config.validate().empty());
         CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "headless", "added"}));
-        CHECK(installed.config.services.size() == 2);
+        CHECK(installed.config.services.size() == 3);
+        CHECK(installed.config.services.at("nina").clients == std::set<std::string>({"Nina"}));
         CHECK(installed.config.services.at("mpd").clients == std::set<std::string>({"web-radio", "jukebox", "added"}));
-        CHECK(installed.problems.size() == 4);  // odd's role, twin's unit, wrong's role, silent's name
+        CHECK(installed.problems.size() == 5);  // mimic, that would be Nina, odd's role, twin's unit, wrong's role, silent's name
         CHECK(installed.problems.last() == QString("plugin silent: ") + ivx::Shadowed);
     }
     std::puts("PASS a caller is its unit; the installed plugins and the table decide who may ask");
@@ -63,7 +65,7 @@ int main(int argc, char** argv) {
 
     Service service(argv[1], root);
     CHECK(service.start());
-    CHECK(QTest::qWaitFor([&] { return service.errors.count("not used:") == 3; }, 3000));
+    CHECK(QTest::qWaitFor([&] { return service.errors.count("not used:") == 4; }, 3000));
     service.tell("play mpd.service");
     CHECK(service.heard("mpd.service", 0));  // nobody has asked for it
 
@@ -145,6 +147,30 @@ int main(int argc, char** argv) {
     }
     CHECK(service.heard("mpd.service", 0));
     std::puts("PASS two clients: neither touches the other's; one that dies loses its leases and its service");
+
+    // ---- Nina speaks over the radio, and only she does.
+    {
+        radio = std::make_unique<Client>(service.socket, "web-radio");
+        CHECK(radio->next()["event"] == "Hello" && radio->ask({{"op", "RegisterStream"}, {"stream", "mpd"}})["role"] == "Music");
+        CHECK(radio->ask(gain)["state"] == "Pending" && radio->told("Pending", "None", "None") && radio->told("Active", "Granted", "None"));
+        Client mimic(service.socket, "mimic"), jukebox(service.socket, "jukebox"), nina(service.socket, "Nina");
+        CHECK(mimic.next()["event"] == "Refused" && jukebox.next()["event"] == "Hello" && nina.next()["client"] == "Nina");
+        CHECK(jukebox.reason({{"op", "RegisterStream"}, {"stream", "nina"}}) == "UnknownStream");
+        CHECK(nina.reason({{"op", "RegisterStream"}, {"stream", "mpd"}}) == "UnknownStream");
+        CHECK(nina.reason({{"op", "ActivityContextChanged"}, {"activity", "x"}}) == "Denied");
+        service.tell("play nina-car-core.service");
+        CHECK(service.heard("nina-car-core.service", 0));  // not before she asks
+        CHECK(nina.ask({{"op", "RegisterStream"}, {"stream", "nina"}})["role"] == "Assistant");
+        const auto turn = nina.ask({{"op", "RequestFocus"}, {"stream", "nina"}, {"mode", "GAIN_TRANSIENT_MAY_DUCK"}, {"durationMs", 15000}});
+        CHECK(turn["state"] == "Pending" && nina.told("Pending", "None", "None") && nina.told("Active", "Granted", "None"));
+        CHECK(radio->told("Active", "LossTransientCanDuck", "None"));
+        CHECK(service.heard("mpd.service", 0.15) && service.heard("nina-car-core.service", 1));
+        CHECK(nina.reason({{"op", "ReleaseFocus"}, {"lease", turn["lease"]}}) == "None");
+        CHECK(radio->told("Active", "Restored", "None", true) && service.heard("mpd.service", 1));
+        radio->close();
+        CHECK(service.heard("mpd.service", 0));
+    }
+    std::puts("PASS Nina speaks over the radio, which goes down and comes back; no plugin has her voice");
 
     // ---- A client that starts again takes over from its own old connection.
     {

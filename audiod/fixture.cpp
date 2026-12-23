@@ -1,6 +1,6 @@
 // ivx-audiod-fixture: the same port on the simulated backend, for tests that run
 // outside systemd. NOT the product: a client says who it is, in its first packet
-//   {"op": "Hello", "client": "web-radio"}
+//   {"op": "Hello", "client": "web-radio"}    ("Nina" is Nina herself)
 // and one whose first packet is anything else is the System UI. It refuses the
 // product's directory, and it is never packaged.
 //
@@ -48,6 +48,7 @@ std::optional<Caller> introduced(int fd, const QSet<QString>& plugins) {
     const auto first = QJsonDocument::fromJson(QByteArray(buffer, size)).object();
     if (first["op"].toString() != "Hello") return callerOf("ivx-system-ui.service", plugins);
     (void)::recv(fd, buffer, sizeof buffer, 0);
+    if (first["client"].toString() == "Nina") return callerOf("nina-car-core.service", plugins);
     return callerOf("nina-plugin@" + first["client"].toString() + ".service", plugins);
 }
 

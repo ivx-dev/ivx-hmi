@@ -27,6 +27,7 @@ nothing else does.
 | The process | is | may |
 |---|---|---|
 | `ivx-system-ui.service` | the System UI | read the whole state, move the master volume and mute, report the activity |
+| `nina-car-core.service` | Nina herself, `"client": "Nina"` | ask for the system part whose role is `Assistant` |
 | `nina-plugin@NAME.service` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
 | anything else | nobody | nothing: `Refused`, and the connection is closed |
 
@@ -42,7 +43,12 @@ Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
 speak for it from the installed manifests. Both are read at start. An entry that
 does not fit (an unknown role, a unit named twice, a role the platform does not
 give) is left out and named on stderr; the rest works. The roles there are `Music`
-(the policy's `media`) and `Navigation`.
+(the policy's `media`), `Navigation` and `Assistant`: Nina's own voice, which only she
+may ask for. A plugin that names a system part of that role is left out. Her entry:
+
+    name: nina
+    unit: nina-car-core.service
+    audio: {role: Assistant}
 
 ## The port, version 1
 

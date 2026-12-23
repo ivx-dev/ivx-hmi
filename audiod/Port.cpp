@@ -19,7 +19,10 @@ namespace {
 constexpr size_t LeasesKept = 32;  // more than a client can have live
 
 // The roles as plugins and the platform's table write them, and the policy's own names.
-constexpr std::pair<const char*, const char*> Roles[] = {{"Music", "media"}, {"Navigation", "navigation"}};
+constexpr std::pair<const char*, const char*> Roles[] = {
+    {"Music", "media"}, {"Navigation", "navigation"}, {"Assistant", "nina_tts"}};
+constexpr auto Assistant = "Assistant";  // Nina's own voice: no plugin gets it
+constexpr auto Nina = "Nina";            // no plugin's name: those have no capitals
 
 std::string policyRole(const QString& role) {
     for (const auto& [theirs, ours] : Roles)
@@ -46,6 +49,7 @@ std::optional<uint64_t> number(const QJsonValue& v, double most) {
 
 std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins) {
     if (unit == "ivx-system-ui.service") return Caller{"system-ui", true};
+    if (unit == "nina-car-core.service") return Caller{Nina, false};
     static const QRegularExpression host("\\Anina-plugin@(.+)\\.service\\z");
     const auto name = host.match(unit).captured(1);
     if (name.isEmpty() || !plugins.contains(name)) return std::nullopt;
@@ -68,7 +72,8 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
             out.problems << QString("platform table: %1: %2 is already another service's").arg(name, service.unit);
         else {
             units.insert(service.unit);
-            out.config.services[name.toStdString()] = {service.unit.toStdString(), role, {}};
+            auto& entry = out.config.services[name.toStdString()] = {service.unit.toStdString(), role, {}};
+            if (service.role == Assistant) entry.clients.insert(Nina);
         }
     }
     for (const auto& entry : pluginDirs(pluginRoots)) {
@@ -78,7 +83,9 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
         }
         const auto plugin = readPlugin(entry.path);
         // Skipped is for having no view, and that is no reason here.
-        const auto why = plugin.outcome == PluginRead::Refused ? plugin.reason : unmet(plugin.manifest, platform);
+        auto why = plugin.outcome == PluginRead::Refused ? plugin.reason : unmet(plugin.manifest, platform);
+        for (const auto& [name, role] : plugin.manifest.services)
+            if (why.isEmpty() && role == Assistant) why = "system part " + name + ": audio role Assistant is Nina's alone";
         if (!why.isEmpty()) {
             out.problems << "plugin " + entry.name + ": " + why;
             continue;
