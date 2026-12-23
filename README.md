@@ -153,10 +153,9 @@ the generated graph and protobuf descriptor. Domain validation stays with
 the service. The host must revoke the old model on a scope change.
 
 [MODULE.bazel](MODULE.bazel) pins the integration workspace. Its source lock
-selects the IVX-API model, Artheia and the native test fixture. A
-[local Bazel patch](bazel/feature_inputs.patch) exposes those build inputs
-and qualifies the nanopb overlay's protoc label for use from a dependent
-module. The build reuses the integration contract checks and the generated
+selects the IVX-API model, Artheia and the native test fixture, and exports
+those build inputs for this repository. [tests/dial](tests/dial/README.md)
+drives the same composition from a Qt window (M0-AC05). The build reuses the integration contract checks and the generated
 C types. Python runs only as host tooling and generator tests.
 
 The [UX draft](https://github.com/ivx-dev/ivx-docs/pull/12) supplies the

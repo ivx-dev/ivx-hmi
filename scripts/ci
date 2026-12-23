@@ -8,6 +8,8 @@ case "${1:-host}" in
     scripts/bazel test --lockfile_mode=error //...
     install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
+    install -m 0644 bazel-testlogs/tests/dial/dial_test/test.log reports/dial.log
+    install -m 0644 bazel-testlogs/tests/dial/shortcut_test/test.log reports/dial-shortcut.log
     install -m 0644 bazel-testlogs/tests/lifecycle/lifecycle_test/test.log reports/lifecycle.log
     install -m 0644 bazel-testlogs/tools/feature/generator_test/test.log reports/generator.log
     install -m 0644 bazel-testlogs/experience/reference_test/test.log reports/experience.log

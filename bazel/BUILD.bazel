@@ -1,3 +1,2 @@
 exports_files(glob(["*.bzl"]))
 
-exports_files(["feature_inputs.patch"])

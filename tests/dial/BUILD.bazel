@@ -1,0 +1,73 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+# M0-AC05 (README.md says which targets here are production and which are not).
+cc_library(
+    name = "bridge",
+    testonly = True,
+    srcs = ["bridge.cc"],
+    hdrs = ["bridge.hh"],
+    deps = ["@ivx//sitl/native:rig"],
+)
+
+cc_static_library(
+    name = "dial_sitl",
+    testonly = True,
+    deps = [":bridge"],
+)
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "bridge.hh",
+        "main.cpp",
+        ":dial_sitl",
+        "//features/radio:scaffold",
+        "//framework:wire",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["dial_host"],
+    args = " ".join([
+        "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold)",
+        "-DWIRE=$$top/$(execpath //framework:wire)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DDIAL_SITL=$$top/$(execpath :dial_sitl)",
+    ]),
+)
+
+DATA = [
+    ":dial_host",
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+]
+
+ARGS = [
+    "$(rootpath :dial_host)",
+    "$(rootpath //features/radio:libradio-app.so)",
+    "$(rootpath //features/radio:scaffold)",
+    "$(rootpath //features/radio:radio-backend)",
+]
+
+sh_test(
+    name = "dial_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ARGS,
+    data = DATA,
+)
+
+# The control: the presenter takes the shortcut and the same checks catch it.
+sh_test(
+    name = "shortcut_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ARGS + ["--shortcut"],
+    data = DATA,
+)
