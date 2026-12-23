@@ -15,7 +15,7 @@ namespace ivx::ui {
 struct PresentationDescriptor {
     QString id;      // qualified, "<feature>.<name>"
     QString kind;    // card | full | persona | external
-    QString region;  // card only: navigation | media | vehicle | context
+    QString region;  // card only: media | vehicle | context
 };
 
 // application descriptor: a registered feature as the System UI sees it.

@@ -53,7 +53,7 @@ else()
     endif()
 endif()
 
-set(qml Main.qml TopBar.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
+set(qml Main.qml TopBar.qml Icon.qml HomeGrid.qml Slot.qml PersonaPanel.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")
 foreach(file IN LISTS qml)
     get_filename_component(alias "${file}" NAME)

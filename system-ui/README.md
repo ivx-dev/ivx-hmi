@@ -18,7 +18,7 @@ A feature joins the System UI through the `ui` block of its manifest. See the
 - the name, icon and order;
 - whether the feature appears in the launcher;
 - its presentations, each with a kind: `full` (Panel.qml) or `card`
-  (Card.qml, placed in a Home region: navigation, media, vehicle or context).
+  (Card.qml, placed in a Home region: media, vehicle or context).
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.
@@ -55,8 +55,7 @@ remain open.
 Nina is mandatory and is started with L8 when the System UI starts. Core does
 not discover her. She runs as a separate process with her own window, so she
 can be updated (Mender) and restarted independently of the System UI, and the
-System UI places that window over its persona region (370×336 under the
-header, at (910,64) when expanded). The contract is `ivx.persona/1`; its text
+System UI places that window over its persona region (370×400, hers from edge to edge, at (910,0) when expanded). The contract is `ivx.persona/1`; its text
 is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Manifest:** exactly id, kind `persona`, contract, `"mandatory": true`, a
   non-empty version, appId, exec (all strings) and an optional env object.
@@ -164,7 +163,7 @@ Commands:
 | UI-P01 | The surface is 1280×400. Measured item geometry: application (0,64,910,336), top bar (0,0,910,64), Nina (910,0,370,400). Screenshot `p03-home-cards`. | PASS (host) |
 | UI-P02 | Launcher buttons for two independently generated features (radio, receiver) appear in descriptor order. A third feature is added and removed at run time with no shell edit. A duplicate identity is refused. | PASS (host) |
 | UI-P03 | The Radio card sits in the media slot. Selecting Radio goes through L8 and shows the full presentation, confirmed after attachment and measurement (`p03-full-radio`, state C). Home brings the card back. Unknown and disabled targets are denied and their reason is shown. | PASS (host) |
-| UI-P04 | Minimize gives application (0,64,1280,336) and shows the mic (`p04-home-minimized`, mockup B). This holds while a presentation is shown. The mic restores the panel and `captureGranted` stays false. | PASS (host) |
+| UI-P04 | The top bar's mic hides Nina: application (0,64,1280,336), four columns on Home (`p04-home-minimized`). This holds while a presentation is shown. The mic restores the panel and `captureGranted` stays false. | PASS (host) |
 | UI-P05 | Delayed readiness: the receiver stays pending while its backend starts. Home or a newer selection fences it and it is never attached. A backend crash, a QML failure after readiness, and removal while active all reconcile to Home with the reason shown; the other feature is unharmed. | PASS (host) |
 | L8-P01 | `//experience:reference_test`, without Qt. | PASS |
 | L8-P02 | The launcher reaches presentations only through L8 intents. No QML path calls the loader. | PASS (host) |
@@ -177,7 +176,7 @@ Commands:
 
 Not claimed:
 - real Metis execution, projection, or board qualification;
-- mockup parity for Navigation, Vehicle and the contextual cards. Their slots
+- mockup parity for Vehicle and the contextual cards. Their slots
   are labelled "no feature" because Radio is the only Snapshot route in the
   contract.
 

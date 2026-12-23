@@ -91,7 +91,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         ids.insert(id);
         kinds.insert(kind);
         QJsonObject out{{"id", name + "." + id}, {"kind", kind}};
-        if (kind == "card") out["region"] = string(p, "region", "view.presentations[].", "navigation|media|vehicle|context");
+        if (kind == "card") out["region"] = string(p, "region", "view.presentations[].", "media|vehicle|context");
         else if (p.contains("region")) throw Refusal("view.presentations: only a card has a region");
         presentations.append(out);
     }

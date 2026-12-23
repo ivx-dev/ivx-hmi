@@ -45,6 +45,7 @@ Window {
 
                 HomeGrid {
                     objectName: "home"
+                    layout: window.layout
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
@@ -64,7 +65,6 @@ Window {
         }
         PersonaPanel {
             objectName: "persona"
-            host: window.host
             persona: window.persona
             visible: window.layout.personaExpanded
             Layout.fillHeight: true

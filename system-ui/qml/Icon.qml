@@ -1,0 +1,35 @@
+import QtQuick
+
+// The top bar's signs by a plugin's `view.icon`, drawn: no font or picture on the target
+// needs to have them. A name that is not here gets the general one.
+Canvas {
+    property string name
+    property color color: Theme.text
+    implicitWidth: 22
+    implicitHeight: 22
+    onNameChanged: requestPaint()
+    onColorChanged: requestPaint()
+    onPaint: {
+        const c = getContext("2d")
+        c.reset()
+        c.scale(width / 22, height / 22)
+        c.strokeStyle = c.fillStyle = color
+        c.lineWidth = 2
+        c.lineJoin = c.lineCap = "round"
+        const line = (...p) => {
+            c.beginPath()
+            c.moveTo(p[0], p[1])
+            for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1])
+            c.stroke()
+        }
+        const ring = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.stroke() }
+        const dot = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fill() }
+        switch (name) {
+        case "home": line(2, 11, 11, 3, 20, 11); line(5, 10, 5, 19, 17, 19, 17, 10); break
+        case "radio": c.strokeRect(2, 8, 18, 11); line(6, 8, 16, 2); ring(7.5, 13.5, 2.5); line(13, 12, 17, 12); line(13, 15.5, 17, 15.5); break
+        case "weather": ring(11, 11, 4); for (let a = 0; a < 8; ++a) { const x = Math.cos(a * Math.PI / 4), y = Math.sin(a * Math.PI / 4); line(11 + 7 * x, 11 + 7 * y, 11 + 9 * x, 11 + 9 * y) } break
+        case "news": case "feeds": c.strokeRect(3, 3, 16, 16); line(7, 8, 15, 8); line(7, 11.5, 15, 11.5); line(7, 15, 12, 15); break
+        default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
+        }
+    }
+}

@@ -14,7 +14,7 @@ Rectangle {
         visible: !parent.occupied
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
-        text: parent.label + "\n" + qsTr("no feature")
+        text: parent.label ? parent.label + "\n" + qsTr("no feature") : ""
         color: Theme.muted
         opacity: 0.6
         font.pixelSize: 13
