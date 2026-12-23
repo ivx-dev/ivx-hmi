@@ -9,6 +9,7 @@
 #include "AglShell.h"
 #include "Shell.h"
 #include <QGuiApplication>
+#include <QSurfaceFormat>
 #include <QTimer>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cstdio>
@@ -16,6 +17,13 @@
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 int main(int argc, char** argv) {
+    // Eight bits a colour: without this Qt takes the first that EGL offers, on a virtual or
+    // embedded GPU 5-6-5, and the dark tiles turn green.
+    QSurfaceFormat format;
+    format.setRedBufferSize(8);
+    format.setGreenBufferSize(8);
+    format.setBlueBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
     QGuiApplication app(argc, argv);
     auto args = app.arguments().mid(1);
     const bool sitl = args.removeAll("--sitl") > 0;
