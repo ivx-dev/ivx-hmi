@@ -2,6 +2,7 @@
 
 #include "Reference.h"
 #include "AudioHost.h"
+#include "Dials.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
 #include "PersonaComponent.h"
@@ -60,6 +61,7 @@ struct Shell {
     QMetaObject::Connection audioContext = QObject::connect(&host, &PresentationHost::changed, &audio,
         [this] { audio.observe(host.projection()); });
     bool audioLinked = (audio.setExperience(experience.get()), true);
+    Dials dials{host, audio};
     PersonaComponent persona;  // Nina: mandatory, started with L8, not discovered by Core
     bool hasPersona = false;
     QQmlApplicationEngine engine;
@@ -96,6 +98,7 @@ struct Shell {
         window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         if (!window) return false;
         host.attach(window->contentItem());
+        if (qEnvironmentVariable("IVX_DIALS") == "keys") dials.standInKeys(window);
         if (hasPersona) {
             persona.bind(window, find(window->contentItem(), "persona.region"));
             host.setPersona(&persona);

@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-exports_files(["main.cpp", "audio.cpp", "PersonaFixture.qml", "scripted-persona.sh"])
+exports_files(["main.cpp", "dials.cpp", "audio.cpp", "PersonaFixture.qml", "scripted-persona.sh"])
 
 FEATURES = [
     "//features/radio:libradio-app.so",
@@ -21,6 +21,22 @@ sh_test(
     args = ["$(rootpath //system-ui:system_ui_test)"] + ["$(rootpath %s)" % target for target in FEATURES] +
            ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath scripted-persona.sh)"],
     data = ["//system-ui:system_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "scripted-persona.sh"] + FEATURES,
+)
+
+CARDS = [
+    "//tests/system-ui/cards/%s:%s" % (name, part % name if "%s" in part else part)
+    for name in ["one", "two", "three"]
+    for part in ["lib%s-app.so", "%s-backend", "scaffold"]
+]
+
+# The two dials, by their stand-in keys.
+sh_test(
+    name = "dials_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath //system-ui:dials_ui_test)"] + ["$(rootpath %s)" % target for target in CARDS] +
+           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath scripted-persona.sh)"],
+    data = ["//system-ui:dials_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "scripted-persona.sh"] + CARDS,
 )
 
 # AUD-EXP-P01..P06: AUD on the simulated backend in the System UI host, with L8.

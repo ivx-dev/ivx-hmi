@@ -114,6 +114,21 @@ is a scripted peer that the tests make wrong, late, silent or broken
 bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json ...
 ```
 
+## The dials
+
+[`Dials.h`](Dials.h) has the table: what a turn and a press do on Home, on a card, in settings and in a call. The
+record says which of these it is (`Projection::dials`); the mark on Home is the System UI's own, like where Home is
+scrolled to. There are no dials yet. In the emulator, with `IVX_DIALS=keys` in the unit's environment, six keys of the
+System UI's window stand in for them, and only with it:
+
+| | turned back | pressed | turned forward |
+|---|---|---|---|
+| Left: the volume | F1 | F2 expands the marked card, docks the one that is up | F3 |
+| Right: the cards | F5 | F6 closes the card, or takes the mark away | F7 |
+
+In settings only the right one pressed does something yet: out of them. The keys reach this window only: while another
+one has the keyboard, they do nothing here.
+
 ## Audio
 
 `AudioHost` is the System UI's side of AUD, chosen at start with `IVX_AUDIO_BACKEND`:

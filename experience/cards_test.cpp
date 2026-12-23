@@ -114,6 +114,24 @@ static void turned() {
     std::puts("PASS turned: card by card, then Home; two quick turns are two steps");
 }
 
+static void dials() {
+    Rig r;
+    CHECK(r.p.dials == Dials::Home);
+    r.open("radio");
+    CHECK(r.p.dials == Dials::Card);
+    r.l8.call(true);
+    CHECK(r.p.dials == Dials::None);
+    r.l8.call(false);
+    CHECK(r.p.dials == Dials::Card);
+    r.ask(IntentKind::Settings);
+    CHECK(r.p.dials == Dials::Settings);
+    r.ask(IntentKind::Close);
+    CHECK(r.p.dials == Dials::Card && r.up() == "radio");
+    r.ask(IntentKind::Dock);
+    CHECK(r.p.dials == Dials::Home);
+    std::puts("PASS dials: what they are for follows what is up; in a call they are for nothing");
+}
+
 static void timed() {
     Rig r;
     r.open("weather");
@@ -326,6 +344,7 @@ static void any() {  // any order of anything
 int main() {
     opened();
     turned();
+    dials();
     timed();
     claimed();
     refused();

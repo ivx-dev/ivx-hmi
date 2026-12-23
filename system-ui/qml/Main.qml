@@ -44,6 +44,7 @@ Window {
 
                 Home {
                     objectName: "home"
+                    host: window.host
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0

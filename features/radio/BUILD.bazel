@@ -8,4 +8,4 @@ ivx_feature(
     ui = "ui.json",
 )
 
-exports_files(["feature.json", "ui.json"], visibility = ["//visibility:public"])
+exports_files(["RadioCard.qml", "feature.json", "ui.json"], visibility = ["//visibility:public"])

@@ -56,6 +56,7 @@ void Reference::changed() {
         state_.settings = settings;
         ++state_.record;
     }
+    state_.dials = state_.call ? Dials::None : settings ? Dials::Settings : up_.empty() ? Dials::Home : Dials::Card;
     if (projections_) {
         const auto snapshot = state_;
         projections_(snapshot);

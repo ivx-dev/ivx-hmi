@@ -12,7 +12,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Shell.h
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp Shell.h
     AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
@@ -84,6 +84,11 @@ if(TEST_MAIN)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     qt_add_executable(system_ui_test "${TEST_MAIN}")
     target_link_libraries(system_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
+endif()
+if(TEST_DIALS)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(dials_ui_test "${TEST_DIALS}")
+    target_link_libraries(dials_ui_test PRIVATE systemui systemuiplugin Qt6::Test)
 endif()
 if(TEST_AUDIO)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

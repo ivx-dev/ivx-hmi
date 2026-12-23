@@ -131,6 +131,9 @@ struct OpenCard {
     }
 };
 
+// What the car's two dials are for now (IVX-HMI 20.8): L7 reads them by it and sends the request. None: not taken.
+enum class Dials { None, Home, Card, Settings };
+
 // ---- Experience projection: the current state, for L7 and observers.
 struct Projection {
     uint64_t epoch = 0;
@@ -157,6 +160,7 @@ struct Projection {
     std::vector<OpenCard> stack;  // the newest first; coming up again moves no card
     bool settings = false;        // they are up; no card is
     bool call = false;            // a call has the screen
+    Dials dials = Dials::Home;
     Car car = Car::Unknown;
     bool text = false;            // text may be typed: the car is known to be parked
 };

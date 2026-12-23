@@ -97,11 +97,36 @@ QVariantList PresentationHost::stack() const {
     return cards;
 }
 
+void PresentationHost::use() {
+    if (fullSlot_ && fullSlot_->isVisible()) experience_->use(shownFeature_.toStdString());
+}
+
+void PresentationHost::mark(int by) {
+    QStringList cards;
+    for (const auto& app : features_.snapshot().applications)
+        if (app.first("full") && cards_.value(app.id)) cards << app.id;
+    if (cards.isEmpty()) return unmark();
+    const auto at = cards.indexOf(marked_);
+    marked_ = cards[at < 0 ? 0 : std::clamp<qsizetype>(at + by, 0, cards.size() - 1)];
+    emit markedChanged();
+}
+
+void PresentationHost::unmark() {
+    marked_.clear();
+    emit markedChanged();
+}
+
+void PresentationHost::expandMarked() {
+    const auto* app = features_.snapshot().find(marked_);
+    if (const auto* full = app && marked() ? app->first("full") : nullptr) select(full->id, "card");
+}
+
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
+    if (event->isPointerEvent() && !marked_.isEmpty()) unmark();
     if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible())
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
             if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
-                experience_->use(shownFeature_.toStdString());
+                use();
                 break;
             }
     return false;
@@ -435,6 +460,7 @@ void PresentationHost::arrange() {
         bottom = std::max(bottom, places[i].bottom());
     }
     homeCards_->setHeight(bottom);
+    if (!marked_.isEmpty()) emit markedChanged();  // its card is another item after it was up
 }
 
 void PresentationHost::expandCard() {

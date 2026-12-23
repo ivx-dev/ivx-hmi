@@ -1,0 +1,6 @@
+{
+  "name": "One",
+  "icon": "radio",
+  "order": 20,
+  "presentations": [{"id": "full", "kind": "full"}, {"id": "card", "kind": "card"}]
+}

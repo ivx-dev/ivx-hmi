@@ -1,0 +1,11 @@
+load("//tools/feature:feature.bzl", "ivx_feature")
+
+package(default_testonly = True)
+
+ivx_feature(
+    name = "two",
+    card = "//features/radio:RadioCard.qml",
+    descriptor = "//features/radio:feature.json",
+    testonly = True,
+    ui = "ui.json",
+)

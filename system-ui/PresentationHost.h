@@ -33,6 +33,7 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QString policy READ policy CONSTANT FINAL)
     // The open cards, the newest first: [{feature, presentation, nina, up}].
     Q_PROPERTY(QVariantList stack READ stack NOTIFY changed FINAL)
+    Q_PROPERTY(QQuickItem* marked READ marked NOTIFY markedChanged FINAL)  // Home's card that the right dial stands on
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
 public:
@@ -69,6 +70,14 @@ public:
     Q_INVOKABLE void dock(const QString& origin = "encoder");
     Q_INVOKABLE void close(const QString& presentation = {}, const QString& origin = "card");  // empty: what is up
     Q_INVOKABLE void settings(const QString& feature = {}, const QString& origin = "gear");
+    // The mark on Home, the dial's place among the cards that can be expanded. It stays while a card is up; a touch,
+    // like the right dial pressed, takes it away.
+    QQuickItem* marked() const { return cards_.value(marked_); }
+    void mark(int by);
+    void unmark();
+    void expandMarked();
+    void use();  // the card that is up was used, if one is
+
     // The persona component, if any: persona decisions are acknowledged once its
     // window confirms the latest placement, failed (and the layout reverted) when
     // it reports another one, and on the layout alone (degraded) while it is down.
@@ -83,6 +92,7 @@ public:
 
 signals:
     void changed();
+    void markedChanged();
     void decided(const ivx::experience::Decision& decision);
 
 protected:
@@ -125,6 +135,7 @@ private:
     void personaPlaced();
     void settlePersona(const exp::Decision& decision);
     bool executing_ = false, queued_ = false, again_ = false;
+    QString marked_;
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_;
     QHash<QString, QPointer<QQuickItem>> cards_;           // feature -> card item
