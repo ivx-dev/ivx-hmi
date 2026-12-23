@@ -299,6 +299,10 @@ int main(int argc, char** argv) {
     std::puts("PASS PT-04 killed: the old one or none, never a half; one installer at a time");
 
     // PT-05: an update, what it brings, removing, and a changed disk.
+    auto reads = parts;  // one that only reads: no rules, none of the three
+    for (const char* part : {"readings.yaml", "rules/domain.yaml", "rules/build/sha256"}) reads.erase("nina/" + QString(part));
+    update(reads);
+    CHECK(run(install).code == 0 && QFile::exists(home + "/nina/tools.yaml") && !QFile::exists(home + "/nina/rules"));
     one("extra", {});
     update(parts, {{"brings", QJsonArray{"extra", "nina"}}});  // nina: the image's, nothing to do
     r = run(install);

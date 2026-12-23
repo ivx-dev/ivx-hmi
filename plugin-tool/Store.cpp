@@ -104,7 +104,11 @@ void Store::begin() {
 // What Nina reads of a plugin is all there, or there is none of it. What it says is hers to judge.
 static QString ninaProblem(const QString& nina) {
     if (!QFileInfo::exists(nina)) return {};
-    for (const char* part : {"messages.binpb", "bounds.options", "tools.yaml", "readings.yaml", "prompt.md", "rules/domain.yaml", "rules/build/sha256"})
+    QStringList parts{"messages.binpb", "bounds.options", "tools.yaml", "prompt.md"};
+    // A plugin that only reads has no rules: nothing of it is judged. Nina refuses a deed in such a folder.
+    if (QFileInfo::exists(nina + "/rules") || QFileInfo::exists(nina + "/readings.yaml"))
+        parts << "readings.yaml" << "rules/domain.yaml" << "rules/build/sha256";
+    for (const auto& part : parts)
         if (!QFileInfo(nina + "/" + part).isFile()) return QString("nina/%1 is missing").arg(part);
     const auto size = QFileInfo(nina + "/prompt.md").size();
     return size > 2048 ? QString("nina/prompt.md has %1 bytes; Nina takes 2048").arg(size) : QString();

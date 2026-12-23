@@ -30,7 +30,7 @@ not know.
 |---|---|
 | the image does not allow installing | a file missing, short, long, or with another SHA-256; a redirect |
 | the image has a plugin of that name | a manifest IVI Core would refuse (its own code reads it) |
-| | a `nina/` that lacks a part, or whose `prompt.md` has more than 2048 bytes |
+| | a `nina/` that lacks a part (one that only reads has no rules), or whose `prompt.md` has more than 2048 bytes |
 | not for `ivx`; withdrawn; not in the listing | another version than listed; targets without `ivx` |
 | a facility or a system part is missing | a facility or a system part missing that the listing did not name |
 | no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken |
