@@ -1,0 +1,76 @@
+# A plugin from Theia's scaffold for a build with the target's own SDK (IVX_THEIA); Bazel
+# has the scaffold's own BUILD files and bazel/plugin.bzl, and this makes the same:
+#
+#   ivx_plugin(web-radio PACKAGE web_radio NODE WebRadio QML WebRadio.View
+#              SOURCES radio/Mpd.cpp ... IMPORTS ivxaudio ivx_plugin)
+#
+#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/lib<Node>View.so, nina/
+#   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
+#
+# The process and nina/messages.binpb are of one build: the process says the file's hash
+# when it attaches, and Nina refuses another (bazel/plugin.bzl).
+function(ivx_plugin name)
+    cmake_parse_arguments(P "" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS" ${ARGN})
+    set(here ${CMAKE_CURRENT_SOURCE_DIR})
+    set(out ${CMAKE_CURRENT_BINARY_DIR})
+    set(message system/${P_PACKAGE}/${P_PACKAGE})
+
+    # Its messages, and those of the packages it imports.
+    set(roots)
+    set(protos ${here}/proto/${message})
+    set(libraries)
+    foreach(import IN LISTS P_IMPORTS)
+        get_target_property(root ${import}_pb IVX_PROTO_ROOT)
+        list(APPEND roots ${root})
+        list(APPEND protos ${root}/system/${import}/${import})
+        list(APPEND libraries ${import}_pb)
+    endforeach()
+    theia_nanopb(${here}/proto ${message} ${out} ${roots})
+    add_library(${P_PACKAGE}_pb STATIC ${message}.pb.c)
+    target_include_directories(${P_PACKAGE}_pb PUBLIC ${out})
+    target_link_libraries(${P_PACKAGE}_pb PUBLIC ${libraries} theia::view_node)
+    set_target_properties(${P_PACKAGE}_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    # What Nina makes her calls from.
+    set(include -I ${here}/proto)
+    foreach(root IN LISTS roots)
+        list(APPEND include -I ${root})
+    endforeach()
+    list(TRANSFORM protos APPEND .options OUTPUT_VARIABLE options)
+    list(TRANSFORM protos APPEND .proto)
+    add_custom_command(OUTPUT ${out}/messages.binpb ${out}/bounds.options ${out}/model/model.h
+        COMMAND ${THEIA_PROTOC} ${include} --include_imports --descriptor_set_out=${out}/messages.binpb ${message}.proto
+        COMMAND sh -euc "cat \"$@\" | sed '/^#/d;/^ *$/d' | LC_ALL=C sort > '${out}/bounds.options'" sh ${options}
+        COMMAND sh -euc "mkdir -p '${out}/model'; printf '#pragma once\\nnamespace ivx::plugin {\\ninline constexpr const char* Model = \"%s\";\\n}\\n' $(sha256sum '${out}/messages.binpb' | cut -c1-16) > '${out}/model/model.h'"
+        DEPENDS ${protos} ${options} ${libraries} VERBATIM)
+
+    # The process.
+    set(app ${here}/apps/${P_NODE}Plugin)
+    file(GLOB handlers ${app}/impl/*.cc)
+    add_executable(${P_PACKAGE} ${app}/main/main.cc ${handlers} ${P_SOURCES} ${out}/model/model.h)
+    target_include_directories(${P_PACKAGE} PRIVATE ${app} ${out}/model ${P_INCLUDES})
+    target_link_libraries(${P_PACKAGE} PRIVATE ${P_PACKAGE}_pb plugin_process theia::runtime theia::tombstone)
+
+    # The view: it brings no runtime of its own, and nothing that keeps it in the process
+    # after an unload. The same two checks as Theia's node_library.bzl.
+    set(app ${here}/apps/${P_NODE}View)
+    file(GLOB handlers ${app}/impl/*.cc)
+    set(view ${P_NODE}View)
+    add_library(${view} MODULE ${app}/library/library.cc ${handlers})
+    target_include_directories(${view} PRIVATE ${app})
+    target_link_libraries(${view} PRIVATE ${P_PACKAGE}_pb plugin_view theia::view_node Qt6::Core)
+    string(REPLACE . / prefix ${P_QML})
+    file(GLOB qml ${here}/qml/*.qml ${here}/qml/qmldir)
+    qt_add_resources(${view} ${P_PACKAGE}_qml PREFIX /qt/qml/${prefix} BASE ${here}/qml FILES ${qml})
+    add_custom_command(TARGET ${view} POST_BUILD VERBATIM COMMAND sh -euc
+        "syms=$('${CMAKE_READELF}' -W --dyn-syms \"$1\"); bad=$(echo \"$syms\" | awk '($5 == \"GLOBAL\" && $7 != \"UND\" && $8 ~ /^_ZN5theia7runtime/) || $5 == \"UNIQUE\" {print $8}' | head -n 3); [ -z \"$bad\" ] || { echo \"$1 has a runtime of its own or could never be unloaded: $bad\" >&2; exit 1; }"
+        sh $<TARGET_FILE:${view}>)
+
+    set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
+    install(FILES ${here}/plugin.yaml DESTINATION ${folder})
+    install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR})
+    install(DIRECTORY ${here}/nina/ DESTINATION ${folder}/nina)
+    install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)
+    install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+    install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+endfunction()

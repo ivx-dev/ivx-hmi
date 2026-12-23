@@ -6,3 +6,12 @@ foreach(name ivx_plugin ivi_core)
     target_link_libraries(${name}_pb PUBLIC theia::view_node)
     set_target_properties(${name}_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endforeach()
+set_target_properties(ivx_plugin_pb PROPERTIES IVX_PROTO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/proto)
+
+# For a plugin's process, and for its view: the view gets headers only, no runtime.
+add_library(plugin_process STATIC Attach.cc)
+target_include_directories(plugin_process PUBLIC .)
+target_link_libraries(plugin_process PUBLIC ivx_plugin_pb theia::runtime)
+add_library(plugin_view INTERFACE)
+target_include_directories(plugin_view INTERFACE .)
+target_link_libraries(plugin_view INTERFACE ivx_plugin_pb theia::view_node Qt6::Core)
