@@ -46,7 +46,9 @@ int main(int argc, char** argv) {
     CHECK(audio.start());
     audio.tell("play mpd.service");
     auto manifest = tree("root", {
-        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(5)}, {"IVX_MPD_SOCKET", root + "/mpd"}}),
+        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(5)}, {"IVX_MPD_SOCKET", root + "/mpd"}},
+               {{"mem_limit_bytes", 1 << 30}, {"nodes", QJsonArray{QJsonObject{{"name", "web_radio_plugin"}, {"reporting", true},
+                                                                               {"tipc_type", "0xD0495301"}, {"tipc_instance", "1"}}}}}),
         worker("nina_car_core", {nina, "-home", home, "-grpc", "unix:" + sock, "-rules", argv[9], "-plugins", root + "/plugins",
                                  "-platform", root + "/platform.yaml"},
                {{"LD_LIBRARY_PATH", ""}, {"HOME", home}},

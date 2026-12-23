@@ -28,8 +28,11 @@ The process is a child of Theia's supervisor:
 
 ```json
 {"name": "web_radio", "type": "worker", "restart": "permanent", "shutdown": 1000, "mem_limit_bytes": 1073741824,
- "start_cmd": ["/usr/libexec/ivx/web-radio/web_radio"], "env": {"THEIA_CONFIG": "/usr/libexec/ivx/web-radio/web_radio.json"}}
+ "start_cmd": ["/usr/libexec/ivx/web-radio/web_radio"], "env": {"THEIA_CONFIG": "/usr/libexec/ivx/web-radio/web_radio.json"},
+ "nodes": [{"name": "web_radio_plugin", "reporting": true, "tipc_type": "0xD0495301", "tipc_instance": "1"}]}
 ```
+
+`nodes` is for Theia's trace tools (`tdb`, `rtdb`): without it they do not find the radio.
 
 It starts in any order with mpd, `ivx-audiod`, the System UI and Nina, and each of them may leave and come back.
 Its folder and its process are one build's: the process says the SHA-256 of its messages when it attaches, and Nina does
