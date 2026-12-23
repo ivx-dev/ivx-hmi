@@ -24,6 +24,8 @@ set(WAMR_ROOT_DIR ${WAMR})
 include(${WAMR}/build-scripts/runtime_lib.cmake)
 add_library(vmlib STATIC ${WAMR_RUNTIME_LIB_SOURCE})
 target_compile_options(vmlib PRIVATE -w)
+# WAMR's invokeNative_*.s does not say that it needs no executable stack; one such object gives the whole program one.
+target_compile_options(vmlib PRIVATE $<$<COMPILE_LANGUAGE:ASM>:-Wa,--noexecstack>)
 add_library(module-host STATIC module.cpp json.cpp)
 target_compile_options(module-host PRIVATE -Wall -Wextra)
 target_include_directories(module-host PUBLIC . PRIVATE ${WAMR}/core/iwasm/include)
