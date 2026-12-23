@@ -1,0 +1,16 @@
+package system.@NAME@
+
+import system.ivx_plugin.*
+
+composition @CLS@Plugin { prototype @CLS@Plugin @NAME@_plugin }    // a process
+composition @CLS@View   { prototype @CLS@View   @NAME@_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition @CLS@Wiring {
+    prototype @CLS@Plugin process
+    prototype @CLS@View   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition @CLS@Plugin @NAME@ }

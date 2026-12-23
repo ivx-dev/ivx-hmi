@@ -1,5 +1,4 @@
-// The smallest plugin with a view, from Theia's scaffold: a number, and a button that adds to it. For the test of
-// two plugins side by side (//tests/web-radio:node_test). After a change: plugins/generate tests/plugins/counter.
+// A number, and a button that adds to it. After a change: plugins/generate (README.md).
 package system.counter
 
 import system.ivx_plugin.*

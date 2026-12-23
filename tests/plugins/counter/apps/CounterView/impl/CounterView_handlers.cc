@@ -4,18 +4,18 @@ namespace system_counter {
 
 namespace rt = ::theia::runtime;
 
-std::optional<CounterState> CounterInView::read(Ref& counter) {
-    const auto r = rt::call<CounterState>(counter, CounterNow{}, 0, 1000);
+std::optional<CounterState> CounterInView::read(Ref& plugin) {
+    const auto r = rt::call<CounterState>(plugin, CounterNow{}, 0, 1000);
     if (r.tag != rt::CallTag::Reply) return std::nullopt;
     return r.reply;
 }
 
 QVariantMap CounterInView::map(const State& s) { return {{"count", s.count}}; }
 
-std::optional<QVariantMap> CounterInView::act(Ref& counter, const ivx::ViewCall& call, const Tell& tell) {
+std::optional<QVariantMap> CounterInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell& tell) {
     CounterAdd m{};
     m.more = call.arguments["more"].toUInt();
-    const auto r = rt::call<CounterAnswer>(counter, m, 0, 1000);
+    const auto r = rt::call<CounterAnswer>(plugin, m, 0, 1000);
     if (r.tag != rt::CallTag::Reply) return std::nullopt;
     tell(r.reply.state);
     return QVariantMap{{"done", true}};

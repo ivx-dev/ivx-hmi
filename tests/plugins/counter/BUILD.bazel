@@ -2,7 +2,7 @@ load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
 exports_files(["config/counter.json", "plugin.yaml"])
 
-# The smallest one: Nina does not know it.
+# counter.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
 plugin_folder(
     name = "counter",
     package = "counter",

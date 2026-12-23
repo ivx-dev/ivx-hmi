@@ -62,25 +62,27 @@ down until `held()`: if that is what kills the process, the next one begins with
 ## A new plugin
 
 ```sh
-mkdir plugins/NAME && cd plugins/NAME
-theia init --kind plugin --name NAME --id ID --node-type 0xd0495301 --view-type 0xd0495302 --shared <ivx>/manifests/ivx_plugin.art
+export THEIA_ROOT=<checkout of Theia at MODULE.bazel's commit>      # its artheia on PATH
+plugins/generate plugins/my_radio --id ID                           # ID from ivx's manifests/addresses.yaml
+scripts/bazel mod deps --lockfile_mode=update
+scripts/bazel test --lockfile_mode=error //tests/node-plugin:my_radio_test
 ```
 
-ID is from ivx's `manifests/addresses.yaml`. Then, as `tests/plugins/counter`, the smallest example, has it:
+That is a whole plugin: a number and a button, tested with all its processes, killed and frozen, with no edit. It comes
+from `plugins/template`; `tests/plugins/counter` is the template filled in, and the workflow `Generated files` holds the
+two together, so change both. The folder's `README.md` says which files are yours. Then:
 
-1. The model: `system.ivi_core` imported, `client core requires PluginCore`, `PluginStamp stamp` first in the state.
-2. The process: `Attach` in `init()`, the state broadcast at each change and to who begins to listen.
-3. The view: `loaded()`, `init()`, `info()`, `event()` handed to `ivx::View<Plugin>`; `Plugin` says how a state
-   becomes a `QVariantMap` and how an operation becomes a call.
-4. `qml/` with `Panel.qml`, `Card.qml` and `qmldir`; `plugin.yaml` with the id and no `module` (`ivi-core/README.md`).
-5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, `plugin_folder` in the plugin's `BUILD.bazel`,
-   `client nina requires PluginCore` in the model, and a second `Attach` with `ivx::plugin::Model`, as the web radio has it.
+1. The model: your state, with `PluginStamp stamp` first, and your operations. `plugins/generate plugins/my_radio` after it.
+2. The process: the state broadcast at each change and to who begins to listen. Nothing in a handler waits.
+3. The view: how a state becomes a `QVariantMap`, and an operation a call; `qml/` with `Panel.qml` and, for Home,
+   `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`.
+4. What only your plugin does: `tests/node-plugin/own/my_radio.cpp` (`tests/node-plugin/README.md`).
+5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, in `plugin_folder` of the `BUILD.bazel`; a second
+   `Attach`, for `Peer::Nina`, with `ivx::plugin::Model`, and `changed()` at each change, as the web radio has them;
+   `nina = True` in its line in `tests/node-plugin/BUILD.bazel`, and `scripts/with-nina my_radio`.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
-6. The module in this repository's `MODULE.bazel` and `.bazelignore`.
-7. Its line in `tests/node-plugin/BUILD.bazel`: `node_plugin("NAME", "Node")`. That is the general check of all its
-   processes, killed and frozen; `nina = True` and `scripts/with-nina NAME` are the same with the real Nina.
-8. For an image: a `CMakeLists.txt` with `ivx_plugin(...)` (`plugins/plugin.cmake`, as `plugins/web_radio`), and its
-   folder in the top-level `CMakeLists.txt`.
+6. For an image: `add_subdirectory(plugins/my_radio)` in the top-level `CMakeLists.txt`, at the same time as its package
+   in the image's recipe (meta-ivx), which refuses files that no package has.
 
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
 the workflow `Generated files` makes them again and compares.

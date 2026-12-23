@@ -11,9 +11,9 @@ struct CounterInView {
     using State = system_counter_CounterState;
     using Tell = std::function<void(const State&)>;
 
-    static std::optional<State> read(Ref& counter);
+    static std::optional<State> read(Ref& plugin);
     static QVariantMap map(const State& s);
-    static std::optional<QVariantMap> act(Ref& counter, const ivx::ViewCall& call, const Tell& tell);
+    static std::optional<QVariantMap> act(Ref& plugin, const ivx::ViewCall& call, const Tell& tell);
 };
 
 struct CounterViewState {

@@ -1,0 +1,34 @@
+// A number, and a button that adds to it. After a change: plugins/generate (README.md).
+package system.@NAME@
+
+import system.ivx_plugin.*
+
+message @CLS@State  { PluginStamp stamp  uint32 count }
+message @CLS@Now    { }
+message @CLS@Add    { uint32 more }
+message @CLS@Answer { PluginReason reason  @CLS@State state }
+
+interface senderReceiver @CLS@Events  { data @CLS@State @NAME@_state }
+interface clientServer   @CLS@Control {
+    operation Now(in request: @CLS@Now) returns @CLS@State
+    operation Add(in request: @CLS@Add) returns @CLS@Answer
+}
+
+node atomic @CLS@Plugin {
+    tipc type=0xd0495301 instance=@ID@
+    requires_timers
+    reporting = true
+    ports {
+        server control provides @CLS@Control
+        sender events  provides @CLS@Events
+    }
+}
+
+node atomic @CLS@View {
+    tipc type=0xd0495302 instance=@ID@
+    reporting = true
+    ports {
+        client   control requires @CLS@Control
+        receiver events  requires @CLS@Events
+    }
+}

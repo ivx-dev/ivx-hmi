@@ -79,8 +79,10 @@ function(ivx_plugin name)
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})
     install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR})
-    install(DIRECTORY ${here}/nina/ DESTINATION ${folder}/nina)
-    install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)
+    if(EXISTS ${here}/nina)  # else Nina does not take it
+        install(DIRECTORY ${here}/nina/ DESTINATION ${folder}/nina)
+        install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)
+    endif()
     install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
     install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
 

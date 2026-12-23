@@ -4,6 +4,10 @@ system/<package>/*.art. What a person writes (impl/, the model) is left alone.
 
     THEIA_ROOT=<checkout> plugins/generate plugins/web_radio
     THEIA_ROOT=<checkout> plugins/generate plugins/common      # IVI Core's port, the shared messages
+    THEIA_ROOT=<checkout> plugins/generate plugins/my_radio --id 12
+
+The last makes a new plugin from plugins/template, id 12 (ivx's manifests/addresses.yaml), and enters it in this
+repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet.
 
 THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
 on PATH is the one that belongs to it. The files are committed: a build needs neither.
@@ -18,6 +22,7 @@ import tempfile
 import urllib.request
 
 where = pathlib.Path(sys.argv[1])  # in this repository
+new = sys.argv[3] if sys.argv[2:3] == ["--id"] else None
 top = pathlib.Path(__file__).resolve().parent.parent
 here = top / where
 name = here.name
@@ -56,10 +61,31 @@ if name == "common":
                 shutil.copyfile(f, to)
     sys.exit()
 
+Node = "".join(w.capitalize() for w in name.split("_"))
+template = top / "plugins/template"
+fresh = []
+if new:
+    if not re.fullmatch("[a-z][a-z0-9]*(_[a-z0-9]+)*", name):
+        sys.exit(f"{name}: small letters, digits and single _ : its installed name has - for each _")
+    if here.exists():
+        sys.exit(f"{where} is there already")
+    shared = here / "system/ivx_plugin"
+    shared.parent.mkdir(parents=True)
+    shared.symlink_to(os.path.relpath(top / "plugins/common/system/ivx_plugin", shared.parent))
+    fresh = ["--id", new, "--node-type", "0xd0495301", "--view-type", "0xd0495302", "--template", str(template)]
+
 # The scaffold's own, but changed by hand.
 hand = [here / f for f in ("MODULE.bazel", "README.md", ".gitignore", "proto/BUILD.bazel", f"proto/system/{name}/BUILD.bazel")]
-kept = {f: f.read_bytes() for f in hand}
-subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name],
+fill = {"@NAME@": name, "@PACKAGE@": name.replace("_", "-"), "@CLS@": Node, "@ID@": new or ""}
+def written(f):
+    if not new:
+        return f.read_bytes()
+    text = (template / (str(f.relative_to(here)).replace(name, "@NAME@") + ("" if f.suffix == ".md" else ".tmpl"))).read_text()
+    for k, v in fill.items():
+        text = text.replace(k, v)
+    return text.encode()
+kept = {f: written(f) for f in hand}
+subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name, *fresh],
                cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)
 for f, data in kept.items():
     f.write_bytes(data)
@@ -73,3 +99,19 @@ for f in here.glob("apps/*/*/BUILD.bazel"):
 
 (here / "config").mkdir(exist_ok=True)
 subprocess.run(["artheia", "gen-params", f"system/{name}/component.art", "--out", f"config/{name}.json"], cwd=here, check=True)
+
+if new:
+    def enter(file, has, line):
+        f = top / file
+        if has not in f.read_text():
+            f.write_text(f.read_text().rstrip("\n") + "\n" + line)
+
+    enter(".bazelignore", f"{where}\n", f"{where}\n")
+    enter("MODULE.bazel", f'module_name = "{name}"',
+          f'\nbazel_dep(name = "{name}", version = "0.1.0")\nlocal_path_override(\n    module_name = "{name}",\n    path = "{where}",\n)\n')
+    enter("tests/node-plugin/BUILD.bazel", f'node_plugin("{name}"', f'\nnode_plugin("{name}", "{Node}")\n')
+    print(f"""
+{where} is there. Now:
+    scripts/bazel mod deps --lockfile_mode=update
+    scripts/bazel test --lockfile_mode=error //tests/node-plugin:{name}_test
+then its README.md, and plugins/common/README.md for Nina and for an image.""")

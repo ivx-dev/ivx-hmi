@@ -1,0 +1,15 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/@NAME@.json", "plugin.yaml"])
+
+# @PACKAGE@.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+plugin_folder(
+    name = "@PACKAGE@",
+    package = "@NAME@",
+    plugin = "@PACKAGE@",
+    protos = [
+        "//proto/system/@NAME@:@NAME@.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/@CLS@View/library:@CLS@View",
+)
