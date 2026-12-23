@@ -1,0 +1,2 @@
+# What the radio's rules read of its state before a deed (rules/host.yaml names the atoms).
+RADIO_STOP: {field: phase, atoms: {RadioPhase_RADIO_STOPPED: [quiet], "*": [sounding]}}

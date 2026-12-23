@@ -2,6 +2,7 @@ package system.web_radio
 
 import system.ivx_plugin.*
 import system.ivi_core.*
+import system.nina_port.*
 import system.ivxaudio.*
 
 composition WebRadioPlugin { prototype WebRadioPlugin web_radio_plugin }    // a process
@@ -13,8 +14,11 @@ composition WebRadioWiring {
     prototype WebRadioView   view
     prototype CorePort       ivi_core
     prototype AudioPort      ivx_audiod
+    prototype NinaAgent      nina
     connect view.control to process.control
     connect process.core to ivi_core.core
+    connect process.nina to nina.core
+    connect process.changes to nina.changes
     connect process.audio to ivx_audiod.focus
 }
 

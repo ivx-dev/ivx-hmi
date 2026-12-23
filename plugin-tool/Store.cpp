@@ -101,6 +101,15 @@ void Store::begin() {
     clear(staging());
 }
 
+// What Nina reads of a plugin is all there, or there is none of it. What it says is hers to judge.
+static QString ninaProblem(const QString& nina) {
+    if (!QFileInfo::exists(nina)) return {};
+    for (const char* part : {"messages.binpb", "bounds.options", "tools.yaml", "readings.yaml", "prompt.md", "rules/domain.yaml", "rules/build/sha256"})
+        if (!QFileInfo(nina + "/" + part).isFile()) return QString("nina/%1 is missing").arg(part);
+    const auto size = QFileInfo(nina + "/prompt.md").size();
+    return size > 2048 ? QString("nina/prompt.md has %1 bytes; Nina takes 2048").arg(size) : QString();
+}
+
 // What has to be installed for `name`, those it brings before it.
 void Store::collect(const Listing& listing, const QString& name, const QString& version, QStringList& path,
                     QList<Listed>& out) const {
@@ -140,6 +149,7 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
     if (m.version != plugin.version) throw fault("its plugin.yaml says version " + m.version);
     if (m.rules) throw fault("it brings rules for Nina (skill), which this version does not install");
     if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);
+    if (const auto why = ninaProblem(dir + "/nina"); !why.isEmpty()) throw fault(why);
     if (read.outcome == PluginRead::Loaded) {
         if (!plugin.views.contains(device_.machine + " " + device_.qt)) throw fault("the listing does not name its view");
         if (const auto why = viewProblem(m); !why.isEmpty()) throw fault(why);

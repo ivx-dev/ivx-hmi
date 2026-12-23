@@ -12,7 +12,8 @@ binary=$PWD/$1
 shift
 for file; do
     shift
-    set -- "$@" "$PWD/$file"
+    case $file in /*) ;; *) file=$PWD/$file ;; esac
+    set -- "$@" "$file"
 done
 timeout 170 env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" \
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="${libs##*:}/../../share/fonts/truetype/dejavu" \

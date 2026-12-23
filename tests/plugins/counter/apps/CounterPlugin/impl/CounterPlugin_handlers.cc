@@ -19,7 +19,7 @@ CounterState whole(const CounterPluginState& s) {
 void CounterPlugin::init(CounterPluginState& s) {
     s.start = ivx::plugin::newStart();
     pg_watch<CounterState>([this] { ::theia::runtime::post_info(*this, "listeners"); });
-    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Identity{tipc_instance(), "counter", s.start, "0.1.0", ""});
+    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "counter", s.start, "0.1.0", ""});
 }
 
 void CounterPlugin::handle_info(const char* info, CounterPluginState& s) {

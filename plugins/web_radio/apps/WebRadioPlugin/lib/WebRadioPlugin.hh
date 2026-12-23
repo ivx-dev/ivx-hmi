@@ -52,6 +52,7 @@ using RadioNext = system_web_radio_RadioNext;
 using RadioStop = system_web_radio_RadioStop;
 using PluginAttach = system_ivx_plugin_PluginAttach;
 using PluginAttached = system_ivx_plugin_PluginAttached;
+using PluginChanged = system_ivx_plugin_PluginChanged;
 using FocusRequest = system_ivxaudio_FocusRequest;
 using FocusAnswer = system_ivxaudio_FocusAnswer;
 using FocusRenew = system_ivxaudio_FocusRenew;
@@ -225,6 +226,8 @@ public:
 
     void broadcast_events_radio_state(const RadioState& msg);
 
+    void broadcast_changes_changed(const PluginChanged& msg);
+
 
 private:
     // The node's process-group client: owns the recv thread for joined groups, the
@@ -253,6 +256,23 @@ inline void WebRadioPlugin::broadcast_events_radio_state(const RadioState& msg) 
                   "bound its repeated fields / strings smaller, or send it over RDS");
 #endif
     pg_.encode_broadcast_members<RadioState>(msg);
+}
+
+inline void WebRadioPlugin::broadcast_changes_changed(const PluginChanged& msg) {
+    // Ensure we're monitoring the group (OTP pg:monitor — idempotent), then cast
+    // `msg` to EACH watched member. group identity = msg_type_name<PluginChanged>().
+    // The impl can call pg_members<PluginChanged>() first to skip work when the list
+    // is empty (e.g. logcat stop-tailing) — this default just fans out to all.
+    pg_watch<PluginChanged>();
+    // encode into the thread's pg buffer + cast to each member; a drop is counted,
+    // never silent, and a type too big for the wire does not build (PgClient.hh)
+#ifdef system_ivx_plugin_PluginChanged_size
+    // nanopb's max encoded size: a type the wire cannot carry does not build
+    static_assert(system_ivx_plugin_PluginChanged_size <= ::theia::runtime::kMaxPgPayload,
+                  "pg: PluginChanged: nanopb max encoded size > kMaxPgPayload (65000 B): "
+                  "bound its repeated fields / strings smaller, or send it over RDS");
+#endif
+    pg_.encode_broadcast_members<PluginChanged>(msg);
 }
 
 

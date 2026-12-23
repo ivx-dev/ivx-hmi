@@ -74,6 +74,25 @@ using CorePortRef =
     ::theia::runtime::RemoteRef<CorePort_peer, 0xD0495302u, 0u>;
 
 
+// Peer NinaAgent (reached from WebRadioPlugin's outbound connects).
+//
+// Cast (fire-and-forget): cast(*this, msg, netgraph::ninaagent).
+inline constexpr ::theia::runtime::TipcAddr ninaagent = {
+    0xd0495305u, 0u, "nina"
+};
+// Call (sync request/reply): a RemoteRef the caller declares + connect()s,
+//   netgraph::NinaAgentRef ref; ref.connect();
+//   auto r = ::theia::runtime::call<Reply>(ref, req, act, timeout_ms);
+// RemoteRef tags its trace with the peer's kNodeName only, so a tiny
+// local peer-tag suffices — no need to pull in the peer node's full lib
+// header (which, cross-process, isn't even in this app's tree).
+struct NinaAgent_peer {
+    static constexpr const char* kNodeName = "nina";
+};
+using NinaAgentRef =
+    ::theia::runtime::RemoteRef<NinaAgent_peer, 0xd0495305u, 0u>;
+
+
 // Peer AudioPort (reached from WebRadioPlugin's outbound connects).
 //
 // Cast (fire-and-forget): cast(*this, msg, netgraph::audioport).

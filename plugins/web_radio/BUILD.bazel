@@ -1,1 +1,17 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
 exports_files(["config/web_radio.json", "plugin.yaml"])
+
+# web-radio.tar: what is installed below /usr/share/ivx/plugins. The process is not in it:
+# //apps/WebRadioPlugin/main:web_radio, with config/web_radio.json.
+plugin_folder(
+    name = "web-radio",
+    nina = glob(["nina/**"]),
+    package = "web_radio",
+    plugin = "web-radio",
+    protos = [
+        "//proto/system/web_radio:web_radio.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/WebRadioView/library:WebRadioView",
+)

@@ -2,6 +2,7 @@
 #include "lib/WebRadioPlugin.hh"
 
 #include "TimerService.hh"
+#include "model.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -192,10 +193,15 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         rt::post_info(*this, "heard");
     });
     s.turn = std::make_unique<Turn>(*this, s.start);
-    s.radio = std::make_unique<Radio>(*s.mpd, *s.turn, now, [this, &s](const ivx::radio::State&) { broadcast_events_radio_state(whole(s)); });
+    s.radio = std::make_unique<Radio>(*s.mpd, *s.turn, now, [this, &s](const ivx::radio::State& now) {
+        broadcast_events_radio_state(whole(s));
+        if (s.nina) s.nina->changed(now.revision);
+    });
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
-    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Identity{tipc_instance(), Name, s.start, "0.1.0", ""});
+    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.1.0", ivx::plugin::Model};
+    s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
+    s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     rt::post_info(*this, "tick");
 }
 

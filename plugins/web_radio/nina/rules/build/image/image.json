@@ -1,0 +1,38 @@
+{
+  "format": "metis-image/1",
+  "name": "web_radio",
+  "composition_key": null,
+  "toolchain": {
+    "metisc": "metisc",
+    "spec": [15, 16, 17]
+  },
+  "one_member": true,
+  "planner": null,
+  "director": null,
+  "members": [
+    {
+      "name": "web_radio",
+      "role": "package",
+      "bundle": "members/web_radio",
+      "bundle_key": "89af5370b82c",
+      "wire_key": "944caeb84a46d81fedc50886fbe23e8f8981c03732b791cad97ba7c0eb908f70",
+      "source_key": "6fcbfbcaa5fd15ff5675628361569cddb2b5f83b4014055ae7933879555c5912",
+      "program": "web_radio.llp",
+      "extensions": [],
+      "host": null,
+      "clock": {
+        "beats": "1"
+      },
+      "display": "the radio",
+      "line": "radio: the car's internet radio",
+      "voice": "line"
+    }
+  ],
+  "ports": [],
+  "world": {
+    "out": [],
+    "in": []
+  },
+  "response": null,
+  "priority": []
+}

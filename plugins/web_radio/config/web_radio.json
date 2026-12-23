@@ -12,6 +12,7 @@
     "process": "web_radio_plugin",
     "view": "web_radio_view",
     "ivi_core": "core_port",
-    "ivx_audiod": "audio_port"
+    "ivx_audiod": "audio_port",
+    "nina": "nina_agent"
   }
 }

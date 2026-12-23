@@ -1,0 +1,40 @@
+#!/bin/sh
+# The web radio with the real Nina, on this host: builds both and runs
+# tests/node-plugin/nina_check.cpp, in a network namespace of its own (no root).
+#   scripts/nina-radio            nina-car's main; NINA_CAR=<checkout> for another state of it
+# Her sources and programs stay in $NINA_CACHE (~/.cache/ivx/nina-radio), and are brought up to date.
+# Needs: go (it fetches the version she asks for), cmake, a C++ compiler, git, python3.
+set -eu
+cd "$(dirname "$0")/.."
+cache=${NINA_CACHE:-$HOME/.cache/ivx/nina-radio}
+mkdir -p "$cache/bin"
+get() {  # REPOSITORY COMMIT-OR-BRANCH
+    at=$cache/${1#*/}
+    [ -d "$at" ] || git clone -q "https://github.com/$1.git" "$at"
+    git -C "$at" fetch -q origin "$2"
+    git -C "$at" -c advice.detachedHead=false checkout -q FETCH_HEAD
+}
+car=${NINA_CAR:-}
+[ -n "$car" ] || { get nina-ai-dev/nina-car main; car=$cache/nina-car; }
+echo "nina-car $(git -C "$car" rev-parse HEAD), ivx-hmi $(git rev-parse HEAD)"
+# What she is built with, as her own CI has it.
+pin() { sed -n "s/^ *$1: *//p" "$car/.github/workflows/ci.yml"; }
+get metis-lang-dev/metis-lang "$(pin PIN_METIS_LANG)"
+get nina-ai-dev/nina-car-personality-plugin "$(pin PIN_CAR_PERSONALITY)"
+get nina-ai-dev/nina-narratives "$(pin PIN_NARRATIVES)"  # the rules have links into it
+runtime=$cache/metis-lang/runtime
+cmake -S "$runtime" -B "$runtime/build" >/dev/null
+cmake --build "$runtime/build" -j4 >/dev/null
+(
+    export GOWORK=off GOFLAGS=-p=4 CGO_CFLAGS="-I$runtime/c" CGO_LDFLAGS="-L$runtime/build -Wl,-rpath,$runtime/build"
+    cd "$car/core"
+    go build -tags grpc -o "$cache/bin/" ./cmd/nina-car-core ./cmd/nina-plugin-check
+    CGO_ENABLED=0 go build -tags grpc -o "$cache/bin/" ./cmd/nina-car-try
+)
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+scripts/bazel run --script_path="$tmp/run" //tests/node-plugin:nina_radio
+tar -C "$tmp" -xf "$(scripts/bazel cquery --output=files @web_radio//:web-radio.tar 2>/dev/null)"
+"$cache/bin/nina-plugin-check" "$tmp/web-radio"  # her own reader, on what is installed
+TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
+    "$tmp/run" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$cache/nina-car-personality-plugin"

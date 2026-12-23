@@ -41,5 +41,6 @@ cc_library(
     ],
     deps = [
         "//apps/WebRadioPlugin/lib:web_radio_lib",
+        "//:model",
     ],
 )

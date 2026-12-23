@@ -5,12 +5,13 @@ the QML, which IVI Core loads. Theia's scaffold writes both; this is IVX's part 
 
 | | For | What |
 |---|---|---|
-| `Attach` | the process | says to IVI Core "I am here", with the name of this start, each time Core appears |
+| `Attach` | the process | one for IVI Core, one for Nina: says "I am here", with the name of this start, each time that one appears; tells Nina of every new state |
+| `//bazel:plugin.bzl` | the build | `NAME.tar`, the folder as it is installed, and `Model`, what the process says of its messages |
 | `ViewLink.h` | view and Core | all that crosses between them: states, calls, answers, as Qt's own types |
 | `View.h` | the view's node | takes the plugin's events, reads the state on a new connection, makes the person's calls |
 | `lib/`, `proto/` | the build | made by Theia from the models |
 
-The messages (`system.ivx_plugin`) and IVI Core's node (`system.ivi_core`) are declared in ivx, in `manifests/*.art` on its
+The messages (`system.ivx_plugin`), IVI Core's node (`system.ivi_core`) and Nina's (`system.nina_port`) are declared in ivx, in `manifests/*.art` on its
 main, and changed there. `plugins/generate` fetches them into `system/`, which Git ignores.
 
 ## The rules
@@ -20,6 +21,9 @@ main, and changed there. `plugins/generate` fetches them into `system/`, which G
 - **Core shows nothing of a start that has not attached.** Until then the view has the last state, and `available` is false.
 - **A call has one answer.** The state that it led to is there before it. No answer within 5 s: nobody knows whether
   it was done, and the view says so.
+- **Core and Nina know nothing of each other here.** Each has its own `Attach`, on its own thread: one that is away or
+  hangs changes nothing for the other, nor for what the plugin does.
+- **Nina is told that the state changed, not what it is.** She asks. Only the newest revision is told when several come at once.
 - **Nothing of the library stays with Core after an unload.** So no `QStringLiteral` in what is handed over.
 
 ## A new plugin
@@ -36,7 +40,10 @@ ID is from ivx's `manifests/addresses.yaml`. Then, as `tests/plugins/counter`, t
 3. The view: `loaded()`, `init()`, `info()`, `event()` handed to `ivx::View<Plugin>`; `Plugin` says how a state
    becomes a `QVariantMap` and how an operation becomes a call.
 4. `qml/` with `Panel.qml`, `Card.qml` and `qmldir`; `plugin.yaml` with the id and no `module` (`ivi-core/README.md`).
-5. The module in this repository's `MODULE.bazel` and `.bazelignore`.
+5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, `plugin_folder` in the plugin's `BUILD.bazel`,
+   `client nina requires PluginCore` in the model, and a second `Attach` with `ivx::plugin::Model`, as the web radio has it.
+   `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
+6. The module in this repository's `MODULE.bazel` and `.bazelignore`.
 
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
 the workflow `Generated files` makes them again and compares.

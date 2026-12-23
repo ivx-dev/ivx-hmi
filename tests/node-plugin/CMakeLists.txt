@@ -3,9 +3,12 @@ project(ivx_node_plugin_tests LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Quick Test)
 qt_standard_project_setup(REQUIRES 6.12)
 
-qt_add_executable(node_plugin_check check.cpp)
-target_include_directories(node_plugin_check PRIVATE "${FAKE_MPD}")
-target_link_libraries(node_plugin_check PRIVATE Qt6::Core)
+foreach(program IN ITEMS check nina_check)
+    qt_add_executable(${program} ${program}.cpp)
+    target_include_directories(${program} PRIVATE "${FAKE_MPD}")
+    target_link_libraries(${program} PRIVATE Qt6::Core)
+endforeach()
+set_target_properties(check PROPERTIES OUTPUT_NAME node_plugin_check)
 
 # A host of node libraries exports Theia's runtime to them (ivi-core/node).
 qt_add_executable(core_host core_host.cpp)

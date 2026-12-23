@@ -39,7 +39,7 @@ struct WebRadioPluginState {
     std::string start;
     std::unique_ptr<Turn> turn;
     std::unique_ptr<ivx::radio::Radio> radio;
-    std::unique_ptr<ivx::plugin::Attach> attach;
+    std::unique_ptr<ivx::plugin::Attach> core, nina;
 
     // What mpd says, from its thread to the node's.
     std::mutex mutex;

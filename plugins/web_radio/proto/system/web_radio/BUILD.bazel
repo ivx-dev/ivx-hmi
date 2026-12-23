@@ -1,6 +1,6 @@
 load("@ivx_hmi//bazel:node.bzl", "node_messages")
 
-exports_files(["web_radio.proto"])
+exports_files(["web_radio.options", "web_radio.proto"])
 
 node_messages(
     name = "web_radio",

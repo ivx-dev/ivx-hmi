@@ -84,6 +84,8 @@ node atomic WebRadioPlugin {
         server control provides RadioControl
         sender events provides RadioEvents
         client core requires PluginCore
+        client nina requires PluginCore
+        sender changes provides PluginChanges
         client audio requires AudioFocus
         receiver decisions requires AudioDecisions
     }

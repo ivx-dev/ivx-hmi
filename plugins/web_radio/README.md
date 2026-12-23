@@ -10,8 +10,28 @@ mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state
 | `apps/WebRadioPlugin/` | the process: messages in, messages out |
 | `apps/WebRadioView/` | the library that IVI Core loads |
 | `qml/` | what the person sees |
+| `nina/` | what Nina reads: her tools, the rules her Director loads, and what she must know of the radio |
 
 Only `impl/` in `apps/` is written by hand; the rest is `plugins/generate plugins/web_radio`.
+
+## What is installed
+
+| What | Where | Built by |
+|---|---|---|
+| the folder: `plugin.yaml`, `view/<machine>/libWebRadioView.so`, `nina/` | `/usr/share/ivx/plugins/web-radio/` | `@web_radio//:web-radio.tar` |
+| the process | the image's choice | `@web_radio//apps/WebRadioPlugin/main:web_radio` |
+| its parameters | beside it, named by `THEIA_CONFIG` | `config/web_radio.json` |
+
+The process is a child of Theia's supervisor:
+
+```json
+{"name": "web_radio", "type": "worker", "restart": "permanent", "shutdown": 1000, "mem_limit_bytes": 1073741824,
+ "start_cmd": ["<the process>"], "env": {"THEIA_CONFIG": "<its parameters>"}}
+```
+
+It starts in any order with mpd, `ivx-audiod`, the System UI and Nina, and each of them may leave and come back.
+Its folder and its process are one build's: the process says the SHA-256 of its messages when it attaches, and Nina does
+not take one whose `nina/messages.binpb` is another.
 
 ## `radio/`
 
@@ -72,6 +92,7 @@ the last one seen by this view, else the first that gave sound. Names come from 
 scripts/bazel test --lockfile_mode=error @web_radio//radio:all       # what it does, and mpd
 scripts/bazel test --lockfile_mode=error //tests/web-radio/...       # the view in the System UI
 scripts/bazel test --lockfile_mode=error //tests/node-plugin/...     # all its processes, killed and frozen
+scripts/nina-radio                                                   # the same with the real Nina, whom it builds
 ```
 
 By hand, each rule taken out must fail a test: `radio/mutate.py`, `qml/mutate.py`, `tests/node-plugin/mutate.py`.

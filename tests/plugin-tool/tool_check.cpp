@@ -240,6 +240,21 @@ int main(int argc, char** argv) {
         update(c.files, c.edit);
         CHECK(refuse(install, c.why, -1));
     }
+    // What it brings for Nina: every part of it, and a prompt that she takes.
+    auto told = radio("2.0.0");
+    for (const char* part : {"messages.binpb", "bounds.options", "tools.yaml", "readings.yaml", "prompt.md", "rules/domain.yaml", "rules/build/sha256"})
+        told["nina/" + QString(part)] = QByteArray(2048, 'n');
+    const auto parts = told;
+    for (const auto& [path, bytes] : parts) {
+        if (!path.startsWith("nina/")) continue;
+        told.erase(path);
+        update(told);
+        CHECK(refuse(install, (path + " is missing").toUtf8(), -1));
+        told[path] = bytes;
+    }
+    told["nina/prompt.md"] += 'n';
+    update(told);
+    CHECK(refuse(install, "nina/prompt.md has 2049 bytes", -1));
     const auto lent = [&](const QByteArray& qml) {
         return Shop::Files{{"plugin.yaml", manifest("lent", qml, "version: 1.0.0\n")}, {"view/" + here + "/view.so", view}};
     };
@@ -281,8 +296,9 @@ int main(int argc, char** argv) {
 
     // PT-05: an update, what it brings, removing, and a changed disk.
     one("extra", {});
-    update(radio("2.0.0"), {{"brings", QJsonArray{"extra", "nina"}}});  // nina: the image's, nothing to do
+    update(parts, {{"brings", QJsonArray{"extra", "nina"}}});  // nina: the image's, nothing to do
     r = run(install);
+    CHECK(read(home + "/nina/prompt.md").size() == 2048 && QFile::exists(home + "/nina/rules/build/sha256"));
     CHECK(r.code == 0 && r.said.indexOf("extra 1.0.0") >= 0 && r.said.indexOf("extra 1.0.0") < r.said.indexOf("test-radio 2.0.0"));
     CHECK(ivx::readPlugin(home).manifest.version == "2.0.0" && !QFile::exists(root + "/var/.new") && run({"verify"}).code == 0);
     CHECK(refuse({"remove", "extra"}, "test-radio needs it", -1) && refuse({"remove", "nina"}, "the image's", -1) &&

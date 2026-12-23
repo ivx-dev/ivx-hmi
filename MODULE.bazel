@@ -62,7 +62,7 @@ git_override(
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "944ad3690e4c77fc41505b148d8252c648e90c79",
+    commit = "3f8031d4d3a0c9eb0429ec69fd32cdd72c5e784d",
     # Theia's own messages are made by the nanopb_generator on the host's PATH, and its
     # supervisor links the host's nanopb. Here with the pinned generator, and with the
     # nanopb that is in the runtime. To go when Theia builds so itself.

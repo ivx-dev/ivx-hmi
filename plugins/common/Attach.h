@@ -4,6 +4,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -15,26 +16,39 @@ std::string newStart();
 
 struct Identity {
     uint32_t id;  // the plugin's, and its node's instance (ivx manifests/addresses.yaml)
-    std::string name, start, version, model;
+    std::string name, start, version;
+    std::string model;  // of nina/messages.binpb (bazel/plugin.bzl); Nina refuses another one's
 };
 
-// Says to IVI Core that this plugin is there, each time IVI Core's address appears,
-// until it is answered. On a thread of its own: an IVI Core that hangs holds up
-// nothing of the plugin's.
+enum class Peer { Core, Nina };  // the ledger's roles ivi-core and nina-port
+
+// Says to a peer that this plugin is there, each time the peer's address appears, until
+// it is answered. On a thread of its own, one for each peer: one that hangs holds up
+// nothing of the plugin's, and nothing of the other's.
 class Attach {
 public:
-    explicit Attach(Identity me);
+    Attach(Peer peer, Identity me);
     ~Attach();
 
-private:
-    void run();
-    int once();  // ms until the next try; 0: attached
+    // The state has this revision now. For Nina, who is told that it changed and asks
+    // what it is; the views have the plugin's own event. Never waits.
+    void changed(uint64_t revision);
 
+private:
+    struct Nina;  // the connection to her
+
+    void run();
+    int attach();  // ms until the next try; 0: attached
+    bool tell(uint64_t revision);
+
+    const Peer peer_;
     const Identity me_;
-    ::theia::runtime::TipcTopology core_;
+    std::unique_ptr<Nina> nina_;  // the thread's
+    ::theia::runtime::TipcTopology there_;
     std::mutex mutex_;
     std::condition_variable changed_;
-    bool present_ = false, due_ = false, closing_ = false;
+    bool present_ = false, due_ = false, closing_ = false, attached_ = false;
+    uint64_t revision_ = 0, told_ = 0;
     bool refused_ = false;  // said once
     std::thread thread_;
 };

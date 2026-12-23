@@ -29,7 +29,7 @@ if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
 # What all plugins share is ivx's, on its main; a build has the files made from it.
-for package in ("ivx_plugin", "ivi_core"):
+for package in ("ivx_plugin", "ivi_core", "nina_port"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:

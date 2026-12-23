@@ -1,0 +1,62 @@
+"""An installed plugin's folder (IVX-HMI §19), with what Nina reads of it in nina/."""
+
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+def plugin_folder(name, plugin, package, view, protos, nina):
+    """<name>.tar with <plugin>/, as it is installed; and :model, what the process says of its messages.
+
+    Nina makes its calls from nina/messages.binpb. The process has the first 16 digits of that file's
+    SHA-256 compiled in and says them when it attaches: after an update she sees whether both are one build's.
+
+    Args:
+      name: of the archive.
+      plugin: its name, as in plugin.yaml.
+      package: the last word of its Artheia package.
+      view: the library of its view.
+      protos: the package's own .proto first, then those that it imports.
+      nina: the files of nina/ that are written, or built from the rules, all below nina/.
+    """
+    protoc = str(Label("@protobuf//:protoc"))
+    options = [p.replace(".proto", ".options") if p.endswith(".proto") else p for p in protos]
+    native.genrule(
+        name = "messages",
+        srcs = protos + options,
+        outs = ["messages.binpb", "bounds.options", "model.h"],
+        cmd = """
+            set -eu
+            include=
+            for f in {protos}; do include="$$include -I $$(dirname $$f)/../.."; done
+            $(execpath {protoc}) $$include --include_imports --descriptor_set_out=$(execpath messages.binpb) system/{package}/{package}.proto
+            cat {options} | sed '/^#/d;/^ *$$/d' | LC_ALL=C sort > $(execpath bounds.options)
+            printf '#pragma once\\nnamespace ivx::plugin {{\\ninline constexpr const char* Model = "%s";\\n}}\\n' \\
+                $$(sha256sum $(execpath messages.binpb) | cut -c1-16) > $(execpath model.h)
+        """.format(
+            protoc = protoc,
+            package = package,
+            protos = " ".join(["$(execpath %s)" % p for p in protos]),
+            options = " ".join(["$(execpath %s)" % p for p in options]),
+        ),
+        tools = [protoc],
+    )
+    cc_library(
+        name = "model",
+        hdrs = ["model.h"],
+        includes = ["."],
+        visibility = ["//visibility:public"],
+    )
+    native.genrule(
+        name = name,
+        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options"] + nina,
+        outs = [name + ".tar"],
+        cmd = """
+            set -eu
+            dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to/nina
+            for f in {nina}; do t=$$to/nina/$${{f##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
+            cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
+            install -m 0644 $(execpath plugin.yaml) $$to/plugin.yaml
+            install -D -m 0644 $(execpath {view}) $$to/view/$$(uname -m)/$$(basename $(execpath {view}))
+            tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
+            rm -r $$dir
+        """.format(plugin = plugin, view = view, nina = " ".join(["$(execpath %s)" % f for f in nina])),
+        visibility = ["//visibility:public"],
+    )
