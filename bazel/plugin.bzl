@@ -55,14 +55,14 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
         includes = ["."],
         visibility = ["//visibility:public"],
     )
+    keys = str(Label("//bazel:settings_keys.sh"))
     native.genrule(
         name = name,
-        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options"] + settings + nina,
+        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options", keys] + settings + nina,
         outs = [name + ".tar"],
         cmd = """
             set -eu
-            told=$$(sed -n '/^settings:/,/^[a-z]/{{s/["'\\'']\\([a-z0-9_]*\\)["'\\'']/\\1/g; s/"[^"]*"//g; s/ #.*//; p}}' $(execpath plugin.yaml) |
-                {{ grep -oE '(^|[ {{,])key: *[a-z0-9_]+' || :; }} | sed 's/.*key: *//' | LC_ALL=C sort | xargs)
+            told=$$(sh $(execpath {keys}) $(execpath plugin.yaml))
             has=$$(cat /dev/null {settings} | sed -n 's|^// keys: ||p' | xargs -n1 | LC_ALL=C sort | xargs)
             [ "$$told" = "$$has" ] || {{ echo "{plugin}: plugin.yaml declares the settings [$$told], the model has [$$has]" >&2; exit 1; }}
             dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to
@@ -72,6 +72,6 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
             install -D -m 0644 $(execpath {view}) $$to/view/$$(uname -m)/$$(basename $(execpath {view}))
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
             rm -r $$dir
-        """.format(plugin = plugin, view = view, settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina])),
+        """.format(keys = keys, plugin = plugin, view = view, settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina])),
         visibility = ["//visibility:public"],
     )

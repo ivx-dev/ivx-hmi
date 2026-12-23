@@ -22,16 +22,5 @@ jobs:
           artheia=$(git -C "$RUNNER_TEMP/theia" rev-parse HEAD:artheia)
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q "git+https://github.com/perotheia/artheia.git@$artheia"
-      - name: Make them again
-        run: |
-          export THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH"
-          for plugin in plugins/common plugins/web_radio plugins/weather plugins/feeds plugins/hvac tests/plugins/counter; do plugins/generate "$plugin" > /dev/null; done
-          vehicle/generate > /dev/null
-          git add -A && git diff --cached --stat --exit-code
-      - name: The counter is plugins/template, filled in
-        run: |
-          export THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH"
-          rm -r tests/plugins/counter
-          plugins/generate tests/plugins/counter --id 32001 > /dev/null   # Theia takes none above 32766
-          grep -rlI 32001 tests/plugins/counter | xargs sed -i 's/32001/65001/g'
-          git add -A && git diff --cached --stat --exit-code
+      - name: Make them again, and the counter from plugins/template
+        run: THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH" scripts/generated

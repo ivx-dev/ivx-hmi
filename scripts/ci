@@ -12,6 +12,12 @@ case "${1:-host}" in
     scripts/bazel test --lockfile_mode=error //... $plugins
     # Her own check of the plugins; on GitHub it is a job beside this one (nina.yml), which has 20 minutes.
     [ -n "${GITHUB_ACTIONS:-}" ] || scripts/nina-check
+    # So is this (generated.yml). It needs Theia's generator: without it, that is said and not passed over.
+    if [ -n "${THEIA_ROOT:-}" ]; then
+        scripts/generated
+    elif [ -z "${GITHUB_ACTIONS:-}" ]; then
+        echo "NOT RUN: scripts/generated, a job of its own on GitHub: set THEIA_ROOT" >&2
+    fi
     install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
     install -m 0644 bazel-testlogs/tests/dial/dial_test/test.log reports/dial.log

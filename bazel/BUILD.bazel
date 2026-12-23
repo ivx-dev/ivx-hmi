@@ -1,2 +1,11 @@
-exports_files(glob(["*.bzl"]))
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
+exports_files(glob(["*.bzl"]) + ["settings_keys.sh"])
+
+sh_test(
+    name = "settings_keys_test",
+    size = "small",
+    srcs = ["settings_keys_test.sh"],
+    args = ["$(rootpath settings_keys.sh)"],
+    data = ["settings_keys.sh"],
+)

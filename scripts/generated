@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""The files that Theia makes from the plugins' models are committed. Here they are made again, in a copy, with
+ivx's shared packages as they are on ivx's main today, and compared; and the counter is plugins/template, filled in.
+
+    THEIA_ROOT=<checkout> scripts/generated      # and `artheia` on PATH, as for plugins/generate
+
+Exit 1 with the difference. The copy stays in the temporary folder, for a look.
+"""
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+top = pathlib.Path(__file__).resolve().parent.parent
+copy = pathlib.Path(tempfile.mkdtemp(prefix="ivx-generated."))
+COUNTER = "tests/plugins/counter/"
+listed = subprocess.run(["git", "ls-files", "-z", "-co", "--exclude-standard"], cwd=top, check=True, capture_output=True, text=True).stdout
+files = [f for f in listed.split("\0") if f and (top / f).is_symlink() or f and (top / f).is_file()]
+
+
+def put(tree, wanted):
+    for f in wanted:
+        to = copy / tree / f
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(top / f, to, follow_symlinks=False)
+
+
+def make(tree, *command):
+    did = subprocess.run([copy / tree / command[0], *command[1:]], cwd=copy / tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if did.returncode:
+        sys.exit(f"{did.stdout}{' '.join(map(str, command))}: exit {did.returncode}")
+
+
+def differ(new, part=""):
+    """The files under part that are not as committed; those that Git ignores are not looked at."""
+    trees = [copy / "committed", copy / new]
+    here = {str(f.relative_to(tree)) for tree in trees for f in (tree / part).rglob("*") if f.is_symlink() or f.is_file()}
+    ignored = subprocess.run(["git", "check-ignore", "--stdin", "-z"], cwd=top, capture_output=True, text=True, input="\0".join(here)).stdout.split("\0")
+    return [f for f in sorted(here - set(ignored)) if subprocess.run(["diff", "-N", "--no-dereference", "-u", *(tree / f for tree in trees)]).returncode]
+
+
+put("committed", files)
+put("made", files)
+for system in sorted([*(copy / "made/plugins").glob("*/system"), copy / "made" / COUNTER / "system"]):
+    plugin = system.parent.relative_to(copy / "made")
+    if plugin.name != "template":
+        make("made", "plugins/generate", plugin)
+make("made", "vehicle/generate")
+
+# The counter from nothing: a tree that never had it.
+put("template", [f for f in files if not f.startswith(COUNTER)])
+make("template", "plugins/generate", COUNTER.rstrip("/"), "--id", "32001")  # Theia takes none above 32766
+for f in (copy / "template" / COUNTER).rglob("*"):
+    if f.is_file() and not f.is_symlink() and b"32001" in f.read_bytes():
+        f.write_bytes(f.read_bytes().replace(b"32001", b"65001"))
+
+wrong = differ("made") + differ("template", COUNTER)
+if wrong:
+    sys.exit(f"not what is generated: {', '.join(wrong)}\n- is committed, + is made now; both are in {copy}")

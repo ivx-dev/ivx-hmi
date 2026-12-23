@@ -7,9 +7,7 @@ system:
   folders: [state]         # where its settings are kept
 settings:                  # what they may be is in the model
   - {key: step, label: "Count by"}
-  - label: Count down      # over several lines, and the key not first: as good
-    key: "down"
-    note: "Below 0, too; key: down"
+  - {key: down, label: "Count down"}
 view:
   title: Counter
   library: libCounterView.so
