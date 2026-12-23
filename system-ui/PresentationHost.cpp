@@ -1,6 +1,7 @@
 #include "PresentationHost.h"
 #include <QJsonObject>
-#include <QTimer>
+#include <QPointerEvent>
+#include <QQuickWindow>
 #include <utility>
 
 namespace ivx::ui {
@@ -15,6 +16,8 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
                          [this](const exp::Projection& p) { projection_ = p; emit changed(); });
     // After the model (connected to Core first), so the snapshot is current here.
     connect(&features_, &FeatureModel::revisionChanged, this, &PresentationHost::sync);
+    connect(&clock_, &QTimer::timeout, this, [this] { experience_->tick(); });
+    clock_.start(1000);
     sync();
 }
 
@@ -31,6 +34,7 @@ void PresentationHost::rebind(exp::Experience& experience) {
 
 void PresentationHost::attach(QQuickItem* root) {
     layout_.attach(root);
+    if (root->window()) root->window()->installEventFilter(this);
     layout_.measure();
     homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
@@ -51,6 +55,7 @@ void PresentationHost::attach(QQuickItem* root) {
 void PresentationHost::submit(exp::Intent intent) {
     intent.request = ++requests_;
     intent.epoch = projection_.epoch;
+    intent.record = projection_.record;
     experience_->submit(intent);
 }
 
@@ -60,6 +65,44 @@ void PresentationHost::select(const QString& presentation, const QString& origin
 
 void PresentationHost::home(const QString& origin) {
     submit({0, origin.toStdString(), exp::IntentKind::Home, {}, true, 0});
+}
+
+void PresentationHost::next(const QString& origin) {
+    submit({0, origin.toStdString(), exp::IntentKind::Next, {}, true, 0});
+}
+
+void PresentationHost::previous(const QString& origin) {
+    submit({0, origin.toStdString(), exp::IntentKind::Previous, {}, true, 0});
+}
+
+void PresentationHost::dock(const QString& origin) {
+    submit({0, origin.toStdString(), exp::IntentKind::Dock, {}, true, 0});
+}
+
+void PresentationHost::close(const QString& presentation, const QString& origin) {
+    submit({0, origin.toStdString(), exp::IntentKind::Close, presentation.toStdString(), true, 0});
+}
+
+void PresentationHost::settings(const QString& feature, const QString& origin) {
+    submit({0, origin.toStdString(), exp::IntentKind::Settings, feature.toStdString(), true, 0});
+}
+
+QVariantList PresentationHost::stack() const {
+    QVariantList cards;
+    for (const auto& c : projection_.stack)
+        cards.append(QVariantMap{{"feature", QString::fromStdString(c.feature)},
+                                 {"presentation", QString::fromStdString(c.presentation)}, {"nina", c.nina}, {"up", c.up}});
+    return cards;
+}
+
+bool PresentationHost::eventFilter(QObject*, QEvent* event) {
+    if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible())
+        for (const auto& point : static_cast<QPointerEvent*>(event)->points())
+            if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
+                experience_->use(shownFeature_.toStdString());
+                break;
+            }
+    return false;
 }
 
 void PresentationHost::persona(bool visible, const QString& origin) {
@@ -169,6 +212,8 @@ void PresentationHost::execute() {
         bool done = true;
         if (current(d)) {
             if (d.mode == exp::Mode::Home) show(d, nullptr);
+            else if (d.mode == exp::Mode::Settings)
+                acknowledge(d, exp::Outcome::Failed, "the settings page is not there yet");
             else if (d.mode == exp::Mode::External)
                 acknowledge(d, exp::Outcome::Failed, "external surfaces need the AGL compositor (UI-P07)");
             else done = present(d);

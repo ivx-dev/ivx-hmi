@@ -37,20 +37,40 @@ struct RegistryInput {
 };
 
 // ---- Experience intent: a request from L7 (or later, another origin).
-enum class IntentKind { Select, Home, Persona };
+enum class IntentKind {
+    Select, Home, Persona,
+    Next, Previous,  // of the open cards; after the last comes Home
+    Dock,            // the card that is up: Home shows, its glyph stays
+    Close,           // `target`, or what is up: the card leaves the stack. In settings: out of them, to what was there
+    Settings,        // `target`: the plugin whose card there is meant, or empty
+};
 
 struct Intent {
     uint64_t request = 0;  // unique per origin
-    std::string origin;    // launcher | card | system | projection fixture
+    std::string origin;    // launcher | card | system | projection fixture; glyph and encoder: switching, not opening
     IntentKind kind = IntentKind::Home;
     std::string target;    // Select: presentation identity
     bool personaVisible = true;  // Persona: desired visibility
     uint64_t epoch = 0;    // stable session identity from the observed projection
+    std::optional<uint64_t> record = {};  // Projection::record it was made against; another one now: refused
 };
 
+// Nina's attention claim (IVX-HMI 20.6): a tool that shows its plugin's card was called and succeeded.
+struct Claim {
+    std::string id;
+    uint64_t number = 0;   // rises within an id; one that is not higher changes nothing
+    uint64_t epoch = 0;    // of the record that she was told: a claim made before a restart is not taken after it
+    std::string feature;
+    std::string tool, cause;  // for the log
+    bool ended = false;    // the id is done and does not come back. No card moves for it
+};
+
+// Whether the car stands, from State Management. Not known is not parked.
+enum class Car { Unknown, Parked, Ready, Driving };
+
 // ---- Experience decision: correlated, fenced by decision identity.
-enum class DecisionStatus { Pending, Denied };
-enum class Mode { Home, Full, External };
+enum class DecisionStatus { Pending, Denied, Done };  // Done: the record alone changed, L7 has nothing to apply
+enum class Mode { Home, Full, External, Settings };
 
 struct Decision {
     uint64_t decision = 0;
@@ -58,12 +78,13 @@ struct Decision {
     uint64_t epoch = 0;
     DecisionStatus status = DecisionStatus::Pending;
     IntentKind kind = IntentKind::Home;
-    std::string target;    // presentation identity; empty = Home (shell-owned)
+    std::string target;    // presentation identity; empty = Home (shell-owned); "settings"
     std::string feature;
     uint64_t generation = 0;
     Mode mode = Mode::Home;
     bool personaVisible = true;
     std::string reason;    // denial reason
+    std::string section = {};  // Settings: the plugin whose card is meant
 };
 
 // ---- Application feedback: what L7 actually did with a decision.
@@ -100,6 +121,16 @@ struct AudioObservation {
     std::vector<AudioStream> streams;
 };
 
+// A plugin whose expanded card is open: up, or docked to its glyph.
+struct OpenCard {
+    std::string feature, presentation;
+    bool nina = false;  // who opened it: she, or the person
+    bool up = false;    // at most one; it keeps its glyph
+    bool operator==(const OpenCard& o) const {
+        return feature == o.feature && presentation == o.presentation && nina == o.nina && up == o.up;
+    }
+};
+
 // ---- Experience projection: the current state, for L7 and observers.
 struct Projection {
     uint64_t epoch = 0;
@@ -121,6 +152,13 @@ struct Projection {
     // and visual attention are independent: audible need not be applied.
     std::vector<std::string> audible;
     uint64_t audioEpoch = 0, audioRevision = 0;  // AUD's, for correlation only
+    // The record of the open cards (IVX-HMI 20.1), of what L7 has confirmed. `record` rises when one of these changes.
+    uint64_t record = 0;
+    std::vector<OpenCard> stack;  // the newest first; coming up again moves no card
+    bool settings = false;        // they are up; no card is
+    bool call = false;            // a call has the screen
+    Car car = Car::Unknown;
+    bool text = false;            // text may be typed: the car is known to be parked
 };
 
 class Experience {
@@ -138,6 +176,13 @@ public:
     // Confirmed audio state from AUD. Optional for an implementation: the default
     // ignores it, and nothing in L8 waits for it.
     virtual void audio(const AudioObservation& observation) { (void)observation; }
+    // Something of the plugin goes on, or not; nothing: not known, its process is away.
+    virtual void active(const std::string& feature, std::optional<bool> goesOn) = 0;
+    virtual Decision claim(const Claim& claim) = 0;
+    virtual void use(const std::string& feature) = 0;  // the person uses its card: its time starts anew
+    virtual void call(bool hasScreen) = 0;
+    virtual void car(Car state) = 0;
+    virtual void tick() = 0;  // about each second: cards go home, glyphs go
 };
 
 }  // namespace ivx::experience

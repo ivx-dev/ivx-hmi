@@ -10,6 +10,8 @@
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>
+#include <QTimer>
+#include <QVariantList>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -29,6 +31,9 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QString pending READ pending NOTIFY changed FINAL)  // decided, not yet applied
     Q_PROPERTY(QString status READ status NOTIFY changed FINAL)
     Q_PROPERTY(QString policy READ policy CONSTANT FINAL)
+    // The open cards, the newest first: [{feature, presentation, nina, up}].
+    Q_PROPERTY(QVariantList stack READ stack NOTIFY changed FINAL)
+    Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
 public:
     // Supplies the host-side binding (dependencies, projection) of a fixture feature.
@@ -49,6 +54,8 @@ public:
     QString pending() const { return QString::fromStdString(projection_.pendingTarget); }
     QString status() const { return QString::fromStdString(projection_.status); }
     QString policy() const { return QString::fromStdString(experience_->name()); }
+    QVariantList stack() const;
+    bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
     QQuickItem* full() const { return fullItem_; }
@@ -56,6 +63,12 @@ public:
     // Intents. Asynchronous: the decision is executed from the event loop.
     Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher");
     Q_INVOKABLE void home(const QString& origin = "launcher");
+    // As a select, but `glyph` and `encoder` switch between open cards: whose card it is stays as it was.
+    Q_INVOKABLE void next(const QString& origin = "encoder");
+    Q_INVOKABLE void previous(const QString& origin = "encoder");
+    Q_INVOKABLE void dock(const QString& origin = "encoder");
+    Q_INVOKABLE void close(const QString& presentation = {}, const QString& origin = "card");  // empty: what is up
+    Q_INVOKABLE void settings(const QString& feature = {}, const QString& origin = "gear");
     // The persona component, if any: persona decisions are acknowledged once its
     // window confirms the latest placement, failed (and the layout reverted) when
     // it reports another one, and on the layout alone (degraded) while it is down.
@@ -71,6 +84,9 @@ public:
 signals:
     void changed();
     void decided(const ivx::experience::Decision& decision);
+
+protected:
+    bool eventFilter(QObject* window, QEvent* event) override;  // a touch on the card that is up is its use
 
 private:
     void persona(bool visible, const QString& origin);
@@ -95,6 +111,7 @@ private:
     Binding binding_;
     exp::Projection projection_;
     uint64_t requests_ = 0;
+    QTimer clock_;  // L8's times
     std::optional<exp::Decision> presenting_, persona_;  // decisions being executed
     QPointer<PersonaComponent> component_;
     std::optional<exp::Decision> awaitingPersona_;  // waits for the component's placement

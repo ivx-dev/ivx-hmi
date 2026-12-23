@@ -28,3 +28,11 @@ cc_test(
     srcs = ["reference_test.cpp"],
     deps = [":experience"],
 )
+
+# The record of the open cards (IVX-HMI 20.5, 20.12).
+cc_test(
+    name = "cards_test",
+    size = "small",
+    srcs = ["cards_test.cpp"],
+    deps = [":experience"],
+)

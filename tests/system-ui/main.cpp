@@ -393,6 +393,44 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return core.state("receiver") == State::Disabled; }) && core.remove("receiver"));
     std::puts("PASS reentrant selection and disable during Core::present reconcile stale candidates");
 
+    // The open cards, with a clock of the test's: a touch on the card that is up is its use, one beside it is not.
+    {
+        uint64_t now = 1000;
+        ivx::experience::Reference timed([&] { return now; });
+        host.rebind(timed);
+        CHECK(wait([&] { return host.mode() == "home" && !projection().pending && host.card("radio"); }));
+        const auto open = [&] {
+            host.select("radio.full");
+            return wait([&] { return host.active() == "radio.full"; });
+        };
+        const auto home = [&] { return wait([&] { return host.mode() == "home" && !projection().pending; }, 1500); };
+        const auto touch = [&](const QString& name) {
+            QTest::mouseClick(shell.window, Qt::LeftButton, {}, rect(name).bottomRight() - QPoint(3, 3));
+        };
+        CHECK(open());
+        CHECK(host.stack().size() == 1 && host.stack()[0].toMap()["feature"] == "radio" && host.stack()[0].toMap()["up"].toBool());
+        now += ivx::experience::PersonsCardMs - 1;
+        touch("fullSlot");
+        now += ivx::experience::PersonsCardMs - 1;
+        CHECK(!home() && host.active() == "radio.full");
+        touch("persona.region");
+        now += 1;
+        CHECK(home());
+        CHECK(host.stack().size() == 1 && !host.stack()[0].toMap()["up"].toBool());
+        host.next();
+        CHECK(wait([&] { return host.active() == "radio.full"; }));
+        host.settings();
+        CHECK(wait([&] { return !projection().pending; }) && host.active() == "radio.full");  // no page yet: said, and nothing hangs
+        host.close();
+        CHECK(home() && host.stack().isEmpty() && core.state("radio") == State::Active);
+        CHECK(!host.textAllowed());
+        timed.car(ivx::experience::Car::Parked);
+        CHECK(host.textAllowed());
+        shell.replaceExperience();
+        CHECK(home() && !host.textAllowed());
+    }
+    std::puts("PASS the open cards on the screen: a touch keeps a card up, its time brings Home, closing stops nothing");
+
     // A non-fixture height distinguishes the real layout from requested
     // constants. Only the Qt scene is measured here, without a compositor.
     shell.window->resize(1280, 440);

@@ -35,6 +35,19 @@ What the reference implementation does:
 - Nina visibility has its own pending decision. Its feedback checks the
   observed visibility independently of foreground selection. It grants no capture.
 
+The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_test.cpp)):
+- `Projection::stack` is the record: the plugins whose expanded card is open, the newest first, at most four, with who
+  opened each and which one is up. It says what L7 has confirmed. `record` rises when it changes, and a request that
+  names an older one is refused.
+- The card that is up goes back to Home 90 s after its last use, 180 s when the person opened it. It keeps its glyph.
+  A docked card goes when its thing ends (`active`), or ten minutes after it was last up when nothing of it went on.
+  Not known (its process is away) ends nothing.
+- `claim` is Nina's: her tool's card comes up. While a call has the screen, or settings are up, it is a glyph only. A
+  number that is not higher, an ended id and a claim for another epoch change nothing.
+- `Next` and `Previous` go along the stack with Home between its ends; `Close` stops nothing.
+- Whether the car is parked (`car`) decides one thing here: `text`, whether text may be typed.
+- It has no timer of its own: L7 calls `tick` each second and `use` at a touch.
+
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this
 implementation behind the same interface. When it does, run the same contract
