@@ -104,8 +104,8 @@ int main(int argc, char** argv) {
     CHECK(herself && ::kill(herself, SIGKILL) == 0);
     CHECK(wait([&] { return pidOf(nina) && pidOf(nina) != herself; }, 20000) && attached(3));
     CHECK(mpd.playing && pidOf(radio) == playing && core.see("web-radio") == before && mpd.heard().find("stop") == std::string::npos);
-    std::tie(right, said) = ask("what is on", "radio_now", "{}", "refused");  // a read is not judged, and no deed: "refused" is its word for it
-    CHECK(said.contains("RADIO_PLAYING") && said.contains("SomaFM Groove Salad"));
+    std::tie(right, said) = ask("what is on", "radio_now", "{}", "ok");
+    CHECK(right && said.contains("RADIO_PLAYING") && said.contains("SomaFM Groove Salad"));
     std::puts("PASS NR-05 Nina is killed while it plays: the sound goes on, she attaches again and knows what plays");
 
     CHECK(supervisor.end());
