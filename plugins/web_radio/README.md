@@ -16,17 +16,19 @@ Only `impl/` in `apps/` is written by hand; the rest is `plugins/generate plugin
 
 ## What is installed
 
-| What | Where | Built by |
+| What | Where | Built on the host by |
 |---|---|---|
 | the folder: `plugin.yaml`, `view/<machine>/libWebRadioView.so`, `nina/` | `/usr/share/ivx/plugins/web-radio/` | `@web_radio//:web-radio.tar` |
-| the process | the image's choice | `@web_radio//apps/WebRadioPlugin/main:web_radio` |
-| its parameters | beside it, named by `THEIA_CONFIG` | `config/web_radio.json` |
+| the process | `/usr/libexec/ivx/web-radio/web_radio` | `@web_radio//apps/WebRadioPlugin/main:web_radio` |
+| its parameters | `/usr/libexec/ivx/web-radio/web_radio.json` | `config/web_radio.json` |
+
+For the image `cmake --install` puts all of it there (`-DIVX_THEIA=ON`, `plugins/plugin.cmake`).
 
 The process is a child of Theia's supervisor:
 
 ```json
 {"name": "web_radio", "type": "worker", "restart": "permanent", "shutdown": 1000, "mem_limit_bytes": 1073741824,
- "start_cmd": ["<the process>"], "env": {"THEIA_CONFIG": "<its parameters>"}}
+ "start_cmd": ["/usr/libexec/ivx/web-radio/web_radio"], "env": {"THEIA_CONFIG": "/usr/libexec/ivx/web-radio/web_radio.json"}}
 ```
 
 It starts in any order with mpd, `ivx-audiod`, the System UI and Nina, and each of them may leave and come back.

@@ -2,7 +2,10 @@
 # has the scaffold's own BUILD files and bazel/plugin.bzl, and this makes the same:
 #
 #   ivx_plugin(web-radio PACKAGE web_radio NODE WebRadio QML WebRadio.View
-#              SOURCES radio/Mpd.cpp ... IMPORTS ivxaudio ivx_plugin)
+#              SOURCES radio/Mpd.cpp ... IMPORTS ivx_plugin USES ivxaudio)
+#
+# IMPORTS: the packages that its .proto imports. USES: those of others whom its process calls;
+# Nina does not have them, and refuses a bounds.options that names their fields.
 #
 #   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/lib<Node>View.so, nina/
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
@@ -10,7 +13,7 @@
 # The process and nina/messages.binpb are of one build: the process says the file's hash
 # when it attaches, and Nina refuses another (bazel/plugin.bzl).
 function(ivx_plugin name)
-    cmake_parse_arguments(P "" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS" ${ARGN})
+    cmake_parse_arguments(P "" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
     set(out ${CMAKE_CURRENT_BINARY_DIR})
     set(message system/${P_PACKAGE}/${P_PACKAGE})
@@ -24,6 +27,9 @@ function(ivx_plugin name)
         list(APPEND roots ${root})
         list(APPEND protos ${root}/system/${import}/${import})
         list(APPEND libraries ${import}_pb)
+    endforeach()
+    foreach(other IN LISTS P_USES)
+        list(APPEND libraries ${other}_pb)
     endforeach()
     theia_nanopb(${here}/proto ${message} ${out} ${roots})
     add_library(${P_PACKAGE}_pb STATIC ${message}.pb.c)

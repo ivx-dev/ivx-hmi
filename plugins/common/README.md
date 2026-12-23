@@ -44,6 +44,8 @@ ID is from ivx's `manifests/addresses.yaml`. Then, as `tests/plugins/counter`, t
    `client nina requires PluginCore` in the model, and a second `Attach` with `ivx::plugin::Model`, as the web radio has it.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
 6. The module in this repository's `MODULE.bazel` and `.bazelignore`.
+7. For an image: a `CMakeLists.txt` with `ivx_plugin(...)` (`plugins/plugin.cmake`, as `plugins/web_radio`), and its
+   folder in the top-level `CMakeLists.txt`.
 
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
 the workflow `Generated files` makes them again and compares.

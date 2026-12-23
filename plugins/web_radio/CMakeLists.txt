@@ -2,4 +2,4 @@
 include(${CMAKE_CURRENT_SOURCE_DIR}/../plugin.cmake)
 ivx_plugin(web-radio PACKAGE web_radio NODE WebRadio QML WebRadio.View
     SOURCES radio/Mpd.cpp radio/Radio.cpp radio/Stations.cpp INCLUDES radio
-    IMPORTS ivxaudio ivx_plugin)
+    IMPORTS ivx_plugin USES ivxaudio)
