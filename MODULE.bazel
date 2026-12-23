@@ -58,10 +58,11 @@ git_override(
     commit = "e76d60b0f1e4a48990f7248e6317884017e8c174",
     remote = "https://github.com/ivx-dev/ivx.git",
 )
+
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "9f76ff12bb51d74d064203d1d8159ad605f3f0e4",
+    commit = "7b160e820482607aa6856c610219d454d67e2c5d",
     remote = "https://github.com/perotheia/theia.git",
 )
 
@@ -77,9 +78,21 @@ http_archive(
     urls = ["https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.1.tar.gz"],
 )
 
+# A plugin is a module of its own, as Theia's scaffold writes it: its labels are its
+# own, and its MODULE.bazel's overrides do not count here.
+bazel_dep(name = "web_radio", version = "0.1.0")
+local_path_override(
+    module_name = "web_radio",
+    path = "plugins/web_radio",
+)
+
 bazel_dep(name = "rules_python", version = "1.7.0")
+
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
-python.toolchain(is_default = True, python_version = "3.10")
+python.toolchain(
+    is_default = True,
+    python_version = "3.10",
+)
 
 # Read model.pb with the same protobuf wheel used by IVX's contract checker.
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")

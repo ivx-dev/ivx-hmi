@@ -1,0 +1,10 @@
+# Generated: `theia init --kind plugin --name web_radio` makes it anew.
+/apps/*/lib/
+/apps/*/main/
+/apps/*/library/
+/proto/system/web_radio/*
+!/proto/system/web_radio/BUILD.bazel
+/bazel-*
+MODULE.bazel.lock
+__pycache__/
+/.theia

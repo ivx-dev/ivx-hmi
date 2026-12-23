@@ -1,0 +1,33 @@
+// web_radio — a plugin: a process of its own (WebRadioPlugin) and a node that another process loads
+// from a library while it runs (WebRadioView). They reach each other by address alone: one TIPC
+// type for all plugins, one for all views, and the instance is the plugin's id in both.
+//
+// After a change here run `theia init --kind plugin --name web_radio` again (README.md).
+
+package system.web_radio
+
+message WebRadioEvent     { uint32 seq }                       // the plugin tells
+message WebRadioStatusReq { }                                  // the view asks
+message WebRadioStatus    { uint32 sent  uint32 listeners }
+
+interface senderReceiver WebRadioEvents { data WebRadioEvent event }
+interface clientServer   WebRadioCalls  { operation Status(in r: WebRadioStatusReq) returns WebRadioStatus }
+
+node atomic WebRadioPlugin {
+    tipc type=0xd0495301 instance=1
+    requires_timers
+    reporting = true
+    ports {
+        sender events provides WebRadioEvents
+        server calls  provides WebRadioCalls
+    }
+}
+
+node atomic WebRadioView {
+    tipc type=0xd0495302 instance=1
+    reporting = true
+    ports {
+        receiver events requires WebRadioEvents
+        client   plugin requires WebRadioCalls
+    }
+}

@@ -4,3 +4,7 @@ build --incompatible_strict_action_env
 build --repo_env=PYTHONDONTWRITEBYTECODE=1
 test --test_output=errors
 test --test_env=PYTHONDONTWRITEBYTECODE=1
+# The toolchain links libstdc++ into every binary. Hidden there: a program that
+# exports its symbols (a host of node libraries) must not put its copy before the
+# one Qt uses, and a library that exports unique symbols is never unloaded.
+build --linkopt=-Wl,--exclude-libs,libstdc++.a

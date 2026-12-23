@@ -1,0 +1,14 @@
+package system.web_radio
+
+composition WebRadioPlugin { prototype WebRadioPlugin web_radio_plugin }    // a process
+composition WebRadioView   { prototype WebRadioView   web_radio_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition WebRadioWiring {
+    prototype WebRadioPlugin process
+    prototype WebRadioView   view
+    connect view.plugin to process.calls
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition WebRadioPlugin web_radio }
