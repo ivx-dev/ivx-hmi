@@ -5,9 +5,11 @@
 #include "Fixture.h"
 #include "Port.h"
 #include <QCoreApplication>
+#include <atomic>
 #include <csignal>
 #include <cstdio>
 #include <linux/tipc.h>
+#include <thread>
 
 namespace {
 
@@ -85,15 +87,48 @@ struct Plugin {
     }
 };
 
-// A socket that comes to a plugin's address, on top of whoever has it, and goes.
-void visit(uint32_t plugin) {
-    sockaddr_tipc at{};
-    at.family = AF_TIPC;
-    at.addrtype = TIPC_SERVICE_ADDR;
-    at.scope = TIPC_NODE_SCOPE;
-    at.addr.name.name = {0xd0495301, plugin};
+// Another holder of a plugin's address, on top of whoever has it: it takes every
+// connection that TIPC gives it, and says nothing.
+class Guest {
+public:
+    explicit Guest(uint32_t plugin) : fd_(::socket(AF_TIPC, SOCK_SEQPACKET | SOCK_CLOEXEC, 0)) {
+        const auto at = address(plugin);
+        if (::bind(fd_, reinterpret_cast<const sockaddr*>(&at), sizeof at) != 0 || ::listen(fd_, 4) != 0) qFatal("no address");
+        thread_ = std::thread([this] {
+            std::vector<int> taken;
+            while (!leaving_) {
+                pollfd p{fd_, POLLIN, 0};
+                if (::poll(&p, 1, 10) == 1) taken.push_back(::accept4(fd_, nullptr, nullptr, SOCK_CLOEXEC));
+            }
+            for (const int fd : taken) ::close(fd);
+        });
+    }
+    ~Guest() {
+        leaving_ = true;
+        thread_.join();
+        ::close(fd_);
+    }
+    static sockaddr_tipc address(uint32_t plugin) {
+        sockaddr_tipc at{};
+        at.family = AF_TIPC;
+        at.addrtype = TIPC_SERVICE_ADDR;
+        at.scope = TIPC_NODE_SCOPE;
+        at.addr.name.name = {0xd0495301, plugin};
+        return at;
+    }
+
+private:
+    const int fd_;
+    std::atomic<bool> leaving_ = false;
+    std::thread thread_;
+};
+
+// One connection to a plugin's address, and away again.
+void knock(uint32_t plugin) {
+    auto to = Guest::address(plugin);
+    to.scope = 0;
     const int fd = ::socket(AF_TIPC, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-    if (::bind(fd, reinterpret_cast<const sockaddr*>(&at), sizeof at) != 0) qFatal("no address");
+    if (::connect(fd, reinterpret_cast<const sockaddr*>(&to), sizeof to) != 0) qFatal("nobody there");
     ::close(fd);
 }
 
@@ -220,19 +255,28 @@ int main(int argc, char** argv) {
             radio->kill();
             CHECK(service.heard("mpd.service", 0));
         }
-        // Its next process may ask before the end of this one is known: this one has no address, so that the other
-        // can ask at once, and its end is another socket's, which comes to the address and goes.
-        {
+        // Its next process may ask before the end of this one is known. Theia lets no two have the address, so the old
+        // one has none here, and a guest is there in its place. TIPC gives connections to the two in turn: with one
+        // more or less, the service meets the guest once, and what it tells is lost.
+        int lost = 0;
+        for (const bool more : {false, true}) {
             Plugin old(1, "old", {"--no-address"});
-            const auto lost = old.request("mpd", Gain).lease;
-            CHECK(lost);
+            const auto before = old.request("mpd", Gain).lease;
+            CHECK(before);
             radio = std::make_unique<Plugin>(1, "new");
-            CHECK(radio->reason(QString("renew %1").arg(lost)) == UnknownLease && service.heard("mpd.service", 0));
-            const auto again = radio->request("mpd", Gain).lease;
-            CHECK(again && radio->granted() && service.heard("mpd.service", 1));
-            visit(1);
+            CHECK(radio->reason(QString("renew %1").arg(before)) == UnknownLease && service.heard("mpd.service", 0));
+            uint64_t again = 0;
+            {
+                Guest guest(1);
+                if (more) knock(1);
+                again = radio->request("mpd", Gain).lease;
+                CHECK(again && service.heard("mpd.service", 1));
+                QTest::qWait(300);
+                lost += radio->told.isEmpty();
+                radio->told.clear();
+            }
             const auto lease = " " + QByteArray::number(again);
-            // What it was told may have gone to the other one: so it hears the last word once more.
+            // The guest has gone: a new connection, and the last word once more.
             CHECK(QTest::qWaitFor([&] { return !radio->told.isEmpty(); }, 3000) && radio->told.takeFirst().contains(lease + " 3 1 0 0"));
             CHECK(radio->reason("renew" + lease) == Ok && service.heard("mpd.service", 1));
             service.tell("call");
@@ -243,6 +287,7 @@ int main(int argc, char** argv) {
             radio->kill();
             CHECK(service.heard("mpd.service", 0));
         }
+        CHECK(lost == 1);
         // The one after that finds nothing in its way.
         radio = std::make_unique<Plugin>(1, "s4");
         CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && service.heard("mpd.service", 1));
