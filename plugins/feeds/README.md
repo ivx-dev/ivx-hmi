@@ -37,5 +37,4 @@ a car that is sold (their terms). The person switches each one on and off in the
 
 ## Not there yet
 
-- In an image: no guest has run it.
 - `nina/` tried with her real model.

@@ -16,6 +16,12 @@ case $mode in
 esac
 while read cmd rev x y w h v; do
     read mode < "$d/mode"
+    if [ "$cmd" = speaks ]; then
+        case $mode in
+            state-*) echo "state ${mode#state-}" ;;
+        esac
+        continue
+    fi
     case $mode in
         ok) echo "applied $rev $x $y $w $h $v" ;;
         wrong) if [ "$v" = 1 ]; then echo "applied $rev 5 6 20 20 1"; else echo "applied $rev $x $y $w $h $v"; fi ;;
@@ -27,6 +33,8 @@ while read cmd rev x y w h v; do
         noposnumbers) echo "applied $rev $x $y $w $h $v" ;;
         dash) echo "applied $rev - - $w $h $v" ;;
         silent) ;;
+        state-*) echo "applied $rev $x $y $w $h $v"; echo "state ${mode#state-}" ;;
+        ask-*) echo "applied $rev $x $y $w $h $v"; echo ok > "$d/mode"; echo "ask ${mode#ask-}" ;;
         crash) exit 3 ;;
         long) printf 'applied %s %0300d\n' "$rev" 0 ;;
         flood) while :; do printf 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; done ;;

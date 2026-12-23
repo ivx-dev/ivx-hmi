@@ -35,6 +35,7 @@ Window {
                 features: window.features
                 layout: window.layout
                 audio: window.audio
+                persona: window.persona
                 Layout.fillWidth: true
                 Layout.preferredHeight: window.layout.topBarHeight
             }

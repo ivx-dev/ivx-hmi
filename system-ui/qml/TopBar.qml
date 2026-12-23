@@ -11,6 +11,7 @@ Rectangle {
     required property QtObject features
     required property QtObject layout
     required property QtObject audio
+    required property QtObject persona  // PersonaComponent, or null without one
 
     color: Theme.background
 
@@ -155,18 +156,35 @@ Rectangle {
                 onTriggered: clock.text = Qt.formatTime(new Date(), "hh:mm")
             }
         }
+        Text {
+            objectName: "nina.away"
+            visible: mic.mood === "away" && !mic.open  // on her picture she says it herself
+            text: qsTr("Nina is away")
+            color: Theme.muted
+            font.pixelSize: 13
+        }
         Rectangle {
             id: mic
+            readonly property string mood: bar.persona?.mood ?? ""
+            readonly property color tone: mood === "asleep" || mood === "away" ? Theme.muted : Theme.accent
             objectName: "mic"
             readonly property bool open: bar.layout.personaExpanded
-            readonly property color ink: open ? "#101010" : Theme.accent
+            readonly property color ink: open ? "#101010" : tone
             Layout.leftMargin: 8
             implicitWidth: 40
             implicitHeight: 40
             radius: 20
-            color: micArea.pressed ? Theme.raised : open ? Theme.accent : Theme.surface
-            border.color: Theme.accent
+            color: micArea.pressed ? Theme.raised : open ? tone : Theme.surface
+            border.color: tone
             // A drawn microphone, filled while Nina is there: it shows and hides her and grants nothing.
+            // Grey: she sleeps or is away. It pulses while she hears someone.
+            SequentialAnimation on opacity {
+                running: mic.mood === "hearing"
+                loops: Animation.Infinite
+                onStopped: mic.opacity = 1
+                NumberAnimation { to: 0.4; duration: 500 }
+                NumberAnimation { to: 1; duration: 500 }
+            }
             Rectangle { x: 15; y: 9; width: 10; height: 15; radius: 5; color: mic.ink }
             Rectangle { x: 19; y: 26; width: 2; height: 5; color: mic.ink }
             Rectangle { x: 14; y: 31; width: 12; height: 2; color: mic.ink }

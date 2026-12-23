@@ -603,6 +603,38 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return healthy() && nina.shown() && nina.positionObserved(); }, 6000));
     std::puts("PASS NINA-P10 nopos: size and visibility checked, position requested not observed");
 
+    // Contract 2: her state is what the top bar shows, her asks are requests like our own buttons.
+    CHECK(nina.mood().isEmpty() && !item("nina.away")->isVisible());
+    CHECK(mode("state-hearing"));
+    nudge();
+    CHECK(wait([&] { return nina.mood() == "hearing" && item("mic")->opacity() < 0.9; }));
+    CHECK(mode("state-away"));
+    nudge();
+    CHECK(wait([&] { return nina.mood() == "away" && item("mic")->opacity() == 1; }));
+    CHECK(!item("nina.away")->isVisible());  // she is on the screen and says it herself
+    CHECK(click("mic") && wait([&] { return settled() && item("nina.away")->isVisible(); }));
+    CHECK(click("mic") && wait([&] { return settled() && projection().appliedPersona; }));
+    CHECK((host.select("radio.full", "test"), wait([&] { return host.active() == "radio.full"; })));
+    CHECK(mode("ask-home"));
+    nudge();
+    CHECK(wait([&] { return host.mode() == "home"; }) && projection().appliedPersona);
+    CHECK(mode("ask-small"));
+    nudge();
+    CHECK(wait([&] { return settled() && !projection().appliedPersona && !nina.shown(); }));
+    CHECK(rect("persona").isNull() && click("mic"));
+    CHECK(wait([&] { return settled() && projection().appliedPersona; }));
+    const int twoRestarts = nina.restarts();
+    CHECK(mode("ask-settings"));  // taken, though the page is not there yet
+    nudge();
+    QTest::qWait(300);
+    CHECK(healthy() && nina.restarts() == twoRestarts);
+    CHECK(mode("state-drunk"));  // no such word: a protocol failure, and what she said before is forgotten
+    nudge();
+    CHECK(wait([&] { return nina.restarts() == twoRestarts + 1 && nina.mood().isEmpty(); }));
+    CHECK(mode("ok"));
+    CHECK(wait([&] { return healthy() && nina.shown(); }, 6000));
+    std::puts("PASS NINA-P11 contract 2: her state in the top bar, home and small on her asking");
+
     // An invalid manifest on the configured component: a state of its own, not
     // the shell-only mode; L8 still works on the layout alone.
     nina.stop();

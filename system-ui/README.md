@@ -65,6 +65,9 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
   `--persona`, which only the System UI tests do.
 - **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
   `applied <rev> x y w h visible` from her window.
+- **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by the top bar's mic (grey,
+  pulsing while she hears; "Nina is away" while she is small), and `ask home`, `ask small`, `ask settings` (its page is not built yet) from the buttons on her picture: requests to L8
+  with the origin `persona`. Until her view has those buttons the mic hides and shows her both ways.
 
 The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
 variables only. Her process does not inherit the System UI's environment, only

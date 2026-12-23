@@ -175,6 +175,7 @@ void PersonaComponent::exited() {
     confirmed_ = failed_ = 0;
     appliedVisible_ = false;
     appliedRect_ = {};
+    mood_.clear();
     if (stopping_) return set("none");
     // Mandatory: always restart, with a bounded backoff (0.25 s doubling to 4 s).
     // It resets only after the component stayed ready for timing_.healthy.
@@ -205,7 +206,20 @@ void PersonaComponent::readLines() {
             readyTimeout_.stop();
             healthy_.start(timing_.healthy);
             set("ready");
+            process_.write("speaks 2\n");
             sync();
+            continue;
+        }
+        static const QStringList moods{"asleep", "awake", "hearing", "speaking", "away"}, asks{"home", "small", "settings"};
+        if (parts.size() == 2 && parts[0] == "state" && ready() && moods.contains(parts[1])) {
+            if (mood_ != parts[1]) {
+                mood_ = parts[1];
+                emit changed();
+            }
+            continue;
+        }
+        if (parts.size() == 2 && parts[0] == "ask" && ready() && asks.contains(parts[1])) {
+            emit asked(parts[1]);
             continue;
         }
         if (parts.size() != 7 || parts[0] != "applied" || !ready())

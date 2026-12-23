@@ -48,6 +48,12 @@ namespace ivx::ui {
 //              over-long line, or a reply that is not given in time (placement
 //              watchdog) is a protocol failure: the component is killed and
 //              restarted, with a backoff that resets only after it stays healthy.
+//   Contract 2, additions that a component may leave out:
+//   System UI -> component, after its ready line:  speaks 2
+//              A component of contract 1 ignores it, and says none of these:
+//   component -> System UI:  state asleep|awake|hearing|speaking|away   what stands for her in the top bar shows it
+//   component -> System UI:  ask home | ask small | ask settings    her buttons were tapped: a request like the System UI's own
+//              buttons; she is hidden by place, never by herself. Another word is a protocol failure.
 //   The System UI closes stdin to stop the component, and kills it after 1 s.
 //   Under AGL the compositor positions the window by appId (agl-shell); the
 //   component still applies size and visibility and reports them.
@@ -57,6 +63,7 @@ class PersonaComponent : public QObject {
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
     Q_PROPERTY(QString error READ error NOTIFY changed FINAL)  // why the manifest or the last placement failed
     Q_PROPERTY(bool shown READ shown NOTIFY changed FINAL)     // the component reports its window shown
+    Q_PROPERTY(QString mood READ mood NOTIFY changed FINAL)    // her state line; empty: she has not said
     Q_PROPERTY(int restarts READ restarts NOTIFY changed FINAL)
     Q_PROPERTY(bool positionObserved READ positionObserved NOTIFY changed FINAL)  // false: requested only (nopos)
 
@@ -83,6 +90,7 @@ public:
     QString error() const { return error_; }
     bool ready() const { return state_ == "ready"; }
     bool shown() const { return ready() && appliedVisible_; }
+    QString mood() const { return mood_; }
     int restarts() const { return restarts_; }
     int backoff() const { return backoffDelay_; }  // the last restart delay, ms
     qint64 pid() const { return process_.processId(); }
@@ -101,6 +109,7 @@ public:
 
 signals:
     void changed();
+    void asked(const QString& what);  // home | small | settings
     void applied(quint64 revision);  // the latest placement was answered (validly or not)
 
 private:
@@ -119,7 +128,7 @@ private:
     Timing timing_;
     QPointer<QQuickWindow> window_;
     QPointer<QQuickItem> region_;
-    QString state_ = "none";
+    QString state_ = "none", mood_;
     bool stopping_ = false, killing_ = false, positionObserved_ = true;
     int restarts_ = 0, failures_ = 0, backoffDelay_ = 0;
     quint64 revision_ = 0, confirmed_ = 0, failed_ = 0;

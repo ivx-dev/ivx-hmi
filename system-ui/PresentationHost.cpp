@@ -151,6 +151,11 @@ void PresentationHost::setPersona(PersonaComponent* component) {
     component_ = component;
     connect(component, &PersonaComponent::applied, this, &PresentationHost::personaPlaced);
     connect(component, &PersonaComponent::changed, this, &PresentationHost::personaPlaced);
+    connect(component, &PersonaComponent::asked, this, [this](const QString& what) {
+        if (what == "home") home("persona");
+        else if (what == "small") minimize();
+        else qInfo("ivx-system-ui: she asks for the settings page, which is not built yet");
+    });
 }
 
 // The component answered a placement, or its state changed: settle a waiting
