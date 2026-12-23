@@ -5,11 +5,13 @@
     <file>Choice.qml</file>
     <file>Code.qml</file>
     <file>Content.qml</file>
+    <file>Controls.qml</file>
     <file>Empty.qml</file>
     <file>Field.qml</file>
     <file>Frame.qml</file>
     <file>Heading.qml</file>
     <file>Image.qml</file>
+    <file>Line.qml</file>
     <file>List.qml</file>
     <file>Look.qml</file>
     <file>Note.qml</file>
@@ -21,6 +23,8 @@
     <file>Symbol.qml</file>
     <file>Text.qml</file>
     <file>Toggle.qml</file>
+    <file>Trouble.qml</file>
     <file>Warn.qml</file>
+    <file>Words.qml</file>
   </qresource>
 </RCC>

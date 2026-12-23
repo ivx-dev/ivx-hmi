@@ -18,7 +18,10 @@
 #include <optional>
 
 // The QML module IVX.Catalog (catalog/) in this static library. Outside of any namespace, says Qt.
-static void catalog() { Q_INIT_RESOURCE(catalog); }
+static void catalog() {
+    Q_INIT_RESOURCE(catalog);
+    Q_INIT_RESOURCE(scenes);
+}
 
 namespace ivx {
 
@@ -471,9 +474,15 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         QQmlComponent around(entry->engine.get());
         around.loadFromModule("IVX.Catalog", "Frame");
         const auto ui = entry->meta["ui"].toObject();
+        QStringList scene;  // its pictures, one after the other
+        for (int n = 1; !ui["scene"].isUndefined(); ++n) {
+            const auto file = QString("/qt/qml/IVX/Catalog/scenes/%1/%2.webp").arg(ui["scene"].toString()).arg(n);
+            if (!QFile::exists(":" + file)) break;
+            scene << "qrc:" + file;
+        }
         std::unique_ptr<QObject> made(around.createWithInitialProperties(
             {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
-             {"content", QVariant::fromValue(item)}}));
+             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}}));
         auto* frame = qobject_cast<QQuickItem*>(made.get());
         if (!frame) {
             object.reset();

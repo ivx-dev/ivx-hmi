@@ -55,7 +55,7 @@ module:
   routes: [/ui/state, /ui/play] # or {path: ..., ...}
   limits: {call_ms: 2000}       # 1 to 60000, default 2000
 view:
-  title: Internet radio         # shown in the launcher
+  title: Radio                  # in the launcher and on the card, at most 12 characters
   library: libtuner-view.so
   qml: Tuner.View            # the module in the library's resources
   icon: radio
@@ -63,7 +63,7 @@ view:
   launcher: true                # default; needs a full presentation
   presentations:                # at most one of each kind
     - {id: full, kind: full}                    # Panel.qml
-    - {id: card, kind: card, region: media}     # Card.qml
+    - {id: card, kind: card, size: half}        # Card.qml; size, scene and focus: catalog/README.md
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)

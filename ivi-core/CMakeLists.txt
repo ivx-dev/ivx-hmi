@@ -13,7 +13,8 @@ else()
 endif()
 # In the library itself, for who has only libivi-core.a; Registry.cpp names it.
 qt_add_resources(catalog catalog/catalog.qrc)
-add_library(ivi-core STATIC ${catalog} Car.h HostModel.h NodeModel.cpp NodeModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h PluginNodes.h
+qt_add_big_resources(scenes catalog/scenes.qrc)
+add_library(ivi-core STATIC ${catalog} ${scenes} Car.h HostModel.h NodeModel.cpp NodeModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h PluginNodes.h
     Registry.cpp Registry.h SnapshotModel.h Yaml.cpp Yaml.h)
 target_compile_definitions(ivi-core PRIVATE IVX_CONTRACT_HASH="${contract_hash}")
 target_include_directories(ivi-core PUBLIC . PRIVATE ../framework)

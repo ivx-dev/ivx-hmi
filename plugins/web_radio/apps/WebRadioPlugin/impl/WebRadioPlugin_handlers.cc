@@ -94,6 +94,7 @@ RadioState whole(const WebRadioPluginState& s) {
     m.wanted = r.wanted;
     m.problem = wire(r.problem);
     put(m.problem_station, r.about);
+    put(m.before, r.before);
     return m;
 }
 

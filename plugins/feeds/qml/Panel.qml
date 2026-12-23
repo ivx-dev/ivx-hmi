@@ -9,7 +9,6 @@ Content {
     // By its key: when the publisher takes it back or is switched off, it is gone here too.
     readonly property var story: news.stories.find(s => s.key === chosen) ?? null
     line: news.line
-    tone: news.tone
     onChosenChanged: contentY = 0
 
     Button {

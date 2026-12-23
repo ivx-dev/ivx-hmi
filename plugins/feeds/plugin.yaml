@@ -15,6 +15,7 @@ settings:                  # which are read; all are the demonstration's own cho
   - {key: npr, label: "NPR"}
 view:
   title: News
+  scene: news
   library: libFeedsView.so
   qml: Feeds.View
   icon: feeds

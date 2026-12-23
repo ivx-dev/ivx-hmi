@@ -84,6 +84,9 @@ int main() {
         const auto standard = read(QByteArray(good).replace(limits, ""));
         CHECK(standard.outcome == PluginRead::Loaded && standard.manifest.callMs == 2000);
     }
+    const auto look = read(QByteArray(good).replace("region: media", "size: half").replace("  icon: radio", "  icon: radio\n  scene: music\n  focus: 92% 100%")).manifest.ui;
+    CHECK(look["scene"] == "music" && look["focus"] == "92% 100%" && look["presentations"].toArray()[1].toObject()["size"] == "half");
+    CHECK(!m.ui.contains("scene") && !card.contains("size"));
     std::puts("PASS a good manifest, with Nina's own keys left alone");
 
     struct Case { const char *from, *to, *why; };
@@ -106,11 +109,15 @@ int main() {
         {"  launcher: true", "  launcher: yes", "view.launcher"},
         {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
         {"{id: full, kind: full}", "{id: full, kind: full, region: media}", "only a card"},
-        {"{id: full, kind: full}", "{id: full, kind: full, size: 3}", "unknown key view.presentations[].size"},
+        {"{id: full, kind: full}", "{id: full, kind: full, size: half}", "only a card has a size"},
         {"id: card, kind: card", "id: full, kind: card", "twice: full"},
         {"id: card, kind: card, region: media", "id: other, kind: full", "more than one full"},
         {"region: media", "region: ceiling", "region is not valid"},
-        {", region: media", "", "region is missing"},
+        {", region: media", ", size: small", "size is not valid"},
+        {"  title: Test radio\n", "  title: Thirteen long\n", "view.title is not valid"},
+        {"  icon: radio", "  icon: radio\n  scene: ../music", "view.scene is not valid"},
+        {"  icon: radio", "  icon: radio\n  scene: music\n  focus: 101% 5%", "view.focus is not valid"},
+        {"  icon: radio", "  icon: radio\n  focus: 92% 55%", "view.focus needs a scene"},
         {"library: libtest-view.so", "library: ../x86_64/libtest-view.so", "view.library is not valid"},
         {"library: libtest-view.so", "library: libnone.so", "/libnone.so"},
         {"qml: TestRadio.View", "qml: ../../Main", "view.qml"},

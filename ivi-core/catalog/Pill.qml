@@ -5,16 +5,15 @@ Q.Rectangle {
     id: pill
     property string text
     property string tone
-    implicitWidth: word.implicitWidth + 18
-    implicitHeight: 24
-    radius: 12
+    implicitWidth: word.implicitWidth + Look.px(16)
+    implicitHeight: word.implicitHeight + Look.px(2)
+    radius: height / 2
     color: tone === "good" ? Look.good : Look.pill
-    Q.Text {
+    Words {
         id: word
         anchors.centerIn: parent
         text: pill.text
-        textFormat: Q.Text.PlainText
         color: pill.tone === "warn" ? Look.warn : Look.text
-        font.pixelSize: 13
+        font.pixelSize: Look.px(11.5)
     }
 }

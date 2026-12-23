@@ -1,45 +1,48 @@
 import QtQuick
 
-// The signs, drawn: no font on the target needs to have them. An unknown word is `app`.
+// The signs of Nina Live, as she has them (nina-shim.js by their mdi names, nina-domain-card.js for the player's):
+// lines of 2 on a field of 24, round ends. No font on the target needs to have them. An unknown word is `app`.
 Canvas {
     property string kind
     property color color: Look.text
-    implicitWidth: 24
-    implicitHeight: 24
+    implicitWidth: Look.px(20)
+    implicitHeight: implicitWidth
     onKindChanged: requestPaint()
     onColorChanged: requestPaint()
+
+    function round(x, y, r) { return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z` }
+    function box(x, y, w, h, r) {
+        const c = `a${r} ${r} 0 0 1 `
+        return `M${x + r} ${y}h${w - 2 * r}${c}${r} ${r}v${h - 2 * r}${c}${-r} ${r}h${2 * r - w}${c}${-r} ${-r}v${2 * r - h}${c}${r} ${-r}z`
+    }
+    // [the lines, what is filled as well]
+    readonly property var signs: ({
+        play: ["", "M7 5l12 7-12 7z"],
+        pause: ["", box(6, 5, 4, 14, 1) + box(14, 5, 4, 14, 1)],
+        stop: ["", box(6, 6, 12, 12, 1)],
+        previous: ["M6 5v14", "M19 5l-10 7 10 7z"],
+        next: ["M18 5v14", "M5 5l10 7-10 7z"],
+        waiting: ["", round(5, 12, 1) + round(12, 12, 1) + round(19, 12, 1)],
+        close: ["M6 6l12 12M18 6l-12 12", ""],
+        check: ["M5 12.5l4.5 4.5L19 7.5", ""],
+        settings: ["M4 7h9M17 7h3M4 17h3M11 17h9" + round(15, 7, 2) + round(9, 17, 2), ""],
+        radio: [box(3, 8, 18, 12, 2) + "M7 8l10-4" + round(8, 14, 2.5) + "M14 12h4M14 16h4", ""],
+        weather: [round(9, 8, 3) + "M9 2v1.5M3 8h1.5M4.8 3.8l1 1M13.2 3.8l-1 1M7 19h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 7 19z", ""],
+        feeds: [box(3, 4, 18, 16, 2) + "M7 8.5h10M7 12h10M7 15.5h6", ""],
+        app: [round(12, 12, 1.6), ""]
+    })
     onPaint: {
-        const c = getContext("2d"), w = width, h = height
+        const c = getContext("2d"), [lines, solid] = signs[kind] ?? signs.app
         c.reset()
-        c.fillStyle = color
-        c.strokeStyle = color
-        c.lineWidth = 0.09 * w
-        c.lineCap = "round"
-        const box = (x, y, bw, bh) => c.fillRect(x * w, y * h, bw * w, bh * h)
-        const path = (points, close) => {
-            c.beginPath()
-            points.forEach(([x, y], i) => i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))
-            if (close) c.fill()
-            else c.stroke()
+        c.scale(width / 24, height / 24)
+        c.strokeStyle = c.fillStyle = color
+        c.lineWidth = 2
+        c.lineCap = c.lineJoin = "round"
+        for (const [path, full] of [[lines, false], [solid, true]]) {
+            if (!path) continue
+            c.path = path
+            if (full) c.fill()
+            c.stroke()
         }
-        const disc = (x, y, r, from, to) => {
-            c.beginPath()
-            c.arc(x * w, y * h, r * w, from ?? 0, to ?? 2 * Math.PI)
-        }
-        const signs = {
-            play: () => path([[0.25, 0.15], [0.85, 0.5], [0.25, 0.85]], true),
-            stop: () => box(0.22, 0.22, 0.56, 0.56),
-            next: () => { path([[0.12, 0.15], [0.72, 0.5], [0.12, 0.85]], true); box(0.74, 0.15, 0.12, 0.7) },
-            pause: () => { box(0.24, 0.18, 0.18, 0.64); box(0.58, 0.18, 0.18, 0.64) },
-            waiting: () => [0.2, 0.5, 0.8].forEach(x => { disc(x, 0.5, 0.1); c.fill() }),
-            close: () => { path([[0.22, 0.22], [0.78, 0.78]]); path([[0.78, 0.22], [0.22, 0.78]]) },
-            check: () => path([[0.18, 0.52], [0.42, 0.76], [0.84, 0.26]]),
-            settings: () => [0.25, 0.5, 0.75].forEach((y, i) => { path([[0.12, y], [0.88, y]]); disc([0.34, 0.66, 0.42][i], y, 0.11); c.fill() }),
-            radio: () => { c.strokeRect(0.12 * w, 0.38 * h, 0.76 * w, 0.48 * h); path([[0.2, 0.38], [0.74, 0.1]]); disc(0.34, 0.62, 0.11); c.fill(); path([[0.58, 0.54], [0.76, 0.54]]); path([[0.58, 0.7], [0.76, 0.7]]) },
-            weather: () => { disc(0.36, 0.6, 0.2); c.fill(); disc(0.56, 0.48, 0.24); c.fill(); disc(0.74, 0.62, 0.18); c.fill(); box(0.36, 0.6, 0.38, 0.2) },
-            feeds: () => { box(0.16, 0.18, 0.68, 0.13); box(0.16, 0.44, 0.68, 0.09); box(0.16, 0.61, 0.68, 0.09); box(0.16, 0.78, 0.44, 0.09) },
-            app: () => [0.18, 0.56].forEach(x => [0.18, 0.56].forEach(y => box(x, y, 0.27, 0.27)))
-        };
-        (signs[kind] ?? signs.app)()
     }
 }

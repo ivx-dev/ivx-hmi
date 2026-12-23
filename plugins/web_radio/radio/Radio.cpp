@@ -12,6 +12,7 @@ Radio::Radio(Player& player, Audio& audio, Clock clock, std::function<void(const
 }
 
 void Radio::changed() {
+    state_.before = state_.station.empty() || state_.station == heard_ ? prior_ : heard_;
     ++state_.revision;
     told_(state_);
 }
@@ -160,6 +161,7 @@ void Radio::heard(const Reading& r) {
             state_.phase = Phase::Playing;
             since_ = now;
             aside_.erase(state_.station);
+            if (state_.station != heard_) prior_ = std::exchange(heard_, state_.station);
             changed();
         } else if (r.failed) {
             silent(Problem::DidNotPlay);

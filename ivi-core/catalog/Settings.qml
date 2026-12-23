@@ -64,7 +64,7 @@ Content {
             readonly property var is: panel.now[key] ?? null
             readonly property string name: panel.plugin + ".set." + key
             width: parent?.width ?? 0
-            spacing: 2
+            spacing: Look.px(2)
             Row {
                 label: one.modelData.label
                 enabled: panel.here && !panel.sending

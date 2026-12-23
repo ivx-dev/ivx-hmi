@@ -20,7 +20,6 @@ QtObject {
         ready: now.low === undefined ? "" : qsTr("Today %1 to %2").arg(Math.round(now.low)).arg(degrees(now.high)),
         unreachable: qsTr("The weather service does not answer")
     })[phase] ?? ""
-    readonly property string tone: phase === "unreachable" || phase === "noPlace" ? "warn" : ""
     readonly property string caution: ready && invented ? qsTr("Stand-in: not a real forecast")
         : now.standIn === true ? qsTr("Stand-in: not the car's place") : ""
 

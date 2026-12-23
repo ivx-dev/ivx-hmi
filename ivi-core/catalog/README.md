@@ -1,7 +1,9 @@
 # The catalog: what plugin panels are made of
 
-`import IVX.Catalog` in a plugin's `Card.qml` and `Panel.qml`. With it every plugin looks the same, and the look is
-changed in one place, `Look.qml`. The module is inside `libivi-core.a`; a plugin ships none of it.
+`import IVX.Catalog` in a plugin's `Card.qml` and `Panel.qml`. It is a port of Nina
+Live's cards (nina-kiosk, `ha-ui/www/nina`: `nina-ui.js`, `nina-domain-card.js`), with her numbers; a size is hers
+times `Look.scale`, the one place for it. Nobody designs here: an element that is missing is looked for there first.
+The module is inside `libivi-core.a`; a plugin ships none of it.
 
 ```qml
 import IVX.Catalog
@@ -9,15 +11,18 @@ import IVX.Catalog
 Content {
     id: panel
     line: qsTr("Playing")       // under the title, in the head that IVI Core draws
-    tone: "good"                // good, warn, or nothing
-    Heading { text: panel.model.state.name ?? "" }
-    Button { objectName: "my-radio.stop"; icon: "stop"; enabled: panel.model.available; onPressed: panel.model.call("stop") }
+    Controls {
+        Button { objectName: "my-radio.stop"; icon: "stop"; enabled: panel.model.available; onPressed: panel.model.call("stop") }
+    }
 }
 ```
 
 | Element | For | Says |
 |---|---|---|
-| `Content` | the root: `model`, `line`, `tone`; its elements stand under each other and scroll | |
+| `Content` | the root: `model`, `line`, `compact`; its elements stand under each other and scroll | |
+| `Controls` | the row of round buttons under the head | |
+| `Trouble` | `text`: one short line, what went wrong with what was asked | |
+| `Line` | `name`, `words`: "**weather:** fog, 4 °C" | |
 | `Row` | a `label` and elements beside each other; they do not wrap | |
 | `Heading`, `Text`, `Note`, `Warn`, `Empty` | `text`: what it is about, words, an explanation, a caution, nothing yet | |
 | `Button` | `text`, `icon`, `ghost` (the second one), `busy` | `pressed()` |
@@ -33,9 +38,25 @@ Content {
 An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup.
 The words for `icon` are in `Symbol.qml`; an unknown one gives the sign of any app.
 
-`Look`, `Symbol` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
+`Look`, `Symbol`, `Words` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
 import but `IVX.Catalog` and `QtQml`, and a colour, font or radius of a plugin's own. Its `NOT_YET` names the panels
 from before the catalog; it only gets shorter.
+
+## The card
+
+It is as high as its content (`Frame.implicitHeight`), at least 64 of Live's pixels; a card with a `line` and no element
+is only its head, as Live's Timers. With `compact` it is Live's smallest: no head, its icon in the corner.
+In `plugin.yaml`, under `view`:
+
+```yaml
+title: Radio                    # at most 12 characters
+scene: music                    # its ground, one of scenes/; without it plain
+focus: 92% 55%                  # where a card cuts that picture; the open panel shows its middle
+presentations:
+  - {id: card, kind: card, size: half}      # two such stand side by side; without it the whole width
+```
+
+The scenes are Nina's (NOTICE). Only their edges are darkened: put no ground of your own over them.
 
 ## What IVI Core adds
 

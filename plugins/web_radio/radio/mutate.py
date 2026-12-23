@@ -50,6 +50,8 @@ M = [
  (R, "a player's no blamed on the station", "    if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));\n", ""),
  (R, "a bad address played as if sent", "if (taken == Player::BadAddress) return end(Problem::DidNotPlay, s.name);", ""),
  (R, "a player not there taken for one that is", "if (taken == Player::NotReachable) return end(Problem::PlayerNotReachable);", ""),
+ (R, "the station before is one that gave no sound", "state_.station.empty() || state_.station == heard_ ? prior_ : heard_", "prior_"),
+ (R, "the same station again counts as another", "if (state_.station != heard_) prior_", "prior_"),
  (R, "the revision stands still", "    ++state_.revision;\n", ""),
  (S, "general words count", ' || word == "radio" || word == "the" || word == "fm" || word == "station"', ""),
  (S, "marks count", 'trim(s.substr(0, end), ".,!?\'\\"")', "s.substr(0, end)"),

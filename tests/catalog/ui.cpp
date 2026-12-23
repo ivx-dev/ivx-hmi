@@ -74,8 +74,9 @@ int main(int argc, char** argv) {
     auto* content = qobject_cast<QQuickItem*>(made.get());
     if (!content) qCritical() << sheet.errorString();
     CHECK(content);
+    const QStringList scene{"qrc:/qt/qml/IVX/Catalog/scenes/music/1.webp", "qrc:/qt/qml/IVX/Catalog/scenes/music/2.webp"};
     std::unique_ptr<QObject> framed(around.createWithInitialProperties({{"plugin", "x"}, {"title", "Every <i>element</i>"}, {"icon", "none such"}, {"kind", "full"},
-                                                                      {"model", given}, {"content", QVariant::fromValue(content)}}));
+                                                                      {"model", given}, {"content", QVariant::fromValue(content)}, {"scene", scene}}));
     auto* frame = qobject_cast<QQuickItem*>(framed.get());
     if (!frame) qCritical() << around.errorString();
     CHECK(frame);
@@ -162,6 +163,48 @@ int main(int argc, char** argv) {
     frame->setHeight(980);
     shot("narrow");
     CHECK(warnings.isEmpty());
+    // ---- Cards, at Live's own size: what is hers in pixels is ours.
+    auto* look = engine.singletonInstance<QObject*>("IVX.Catalog", "Look");
+    CHECK(look && look->property("scale").toReal() > 1);
+    const auto scale = look->property("scale");
+    look->setProperty("scale", 1);
+    std::vector<std::unique_ptr<QObject>> keep;
+    qreal at = 0;
+    frame->setVisible(false);
+    const auto card = [&](const char* title, const char* icon, const char* body, const char* focus, qreal width) {
+        const auto own = QString("qrc:/qt/qml/IVX/Catalog/scenes/%1/%2.webp").arg(QString(title) == "Radio" ? "music" : QString(title).toLower());
+        QQmlComponent source(&engine);
+        source.setData(QByteArray("import IVX.Catalog\nContent {") + body + "}", QUrl());
+        auto* inside = qobject_cast<QQuickItem*>(source.createWithInitialProperties({{"model", given}}));
+        if (!inside) qFatal("%s", qPrintable(source.errorString()));
+        keep.emplace_back(around.createWithInitialProperties({{"plugin", title}, {"title", title}, {"icon", icon}, {"kind", "card"}, {"model", given},
+                                                              {"content", QVariant::fromValue(inside)}, {"scene", QStringList{own.arg(1), own.arg(2)}}, {"cutAt", focus}}));
+        auto* made = qobject_cast<QQuickItem*>(keep.back().get());
+        inside->QObject::setParent(made);
+        made->setParentItem(window.contentItem());
+        QTest::qWait(50);
+        made->setSize({width, made->implicitHeight()});
+        made->setPosition({0, at});
+        at += made->height() + 8;
+        return made;
+    };
+    const auto* small = card("Timers", "app", "line: 'none running'", "45% 78%", 312);
+    const auto* controls = card("Radio", "radio", "line: 'SomaFM Groove Salad'\nControls { Button { icon: 'previous'; ghost: true; enabled: false } Button { icon: 'play' } Button { icon: 'next'; ghost: true } }", "92% 55%", 632);
+    const auto* least = card("Weather", "weather", "compact: true\nLine { name: 'weather'; words: 'fog, 4 °C' }", "12% 18%", 632);
+    CHECK(small->height() == 70);           // 12 + 38 + 8 + 12, as Live's
+    CHECK(controls->height() == 126);       // 12 + 38 + 8 + 12 + 44 + 12
+    CHECK(least->height() == 64);
+    auto* ground = [&](const QQuickItem* in) { for (auto* i : in->childItems()) if (i->objectName() == "Radio.scene.0") return i; return static_cast<QQuickItem*>(nullptr); }(controls);
+    CHECK(ground && ground->width() == 632 && qRound(ground->height()) == qRound(632 * 1402. / 1122));
+    CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));
+    shot("cards");
+    CHECK(QTest::qWaitFor([&] { return ground->opacity() == 0; }, 8000));  // the second picture, and held there
+    shot("cards-later");
+    keep.clear();
+    look->setProperty("scale", scale);
+    CHECK(warnings.isEmpty());
+    std::puts("PASS CA-07 a card is as high as its content, on its scene cut where it says; small ones are only a head");
+    frame->setVisible(true);
     std::puts("PASS CA-05 it scrolls when it must, and no element complains");
 
     // ---- The settings panel, the same for every plugin.

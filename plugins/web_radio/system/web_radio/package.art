@@ -40,6 +40,7 @@ message RadioState {
     bool wanted                     // what the person asked last: true playing, false stopped
     RadioProblem problem
     string problem_station [max_size:96]    // the name of the station the problem is about
+    string before [max_size:48]     // the id of the station heard before this one; empty: none yet
 }
 message RadioStation {
     string station [max_size:48]

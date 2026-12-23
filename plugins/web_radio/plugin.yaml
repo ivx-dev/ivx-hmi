@@ -11,10 +11,12 @@ system:
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
 view:
-  title: Internet radio
+  title: Radio
   library: libWebRadioView.so
   qml: WebRadio.View
   icon: radio
+  scene: music
+  focus: 92% 55%             # where a card cuts the picture
   order: 20
   presentations:
     - {id: full, kind: full}

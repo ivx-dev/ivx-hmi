@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     audio.tell("play mpd.service");
     CHECK(rig.start());
     auto& core = *rig.core;
-    CHECK(rig.show(radio, "full") && core.says("web-radio", "web-radio.line", "Stopped", 10000) && rig.attached(1));
+    CHECK(rig.show(radio, "full") && core.says("web-radio", "web-radio.line", "ask for a station", 10000) && rig.attached(1));
 
     // The first sentence of all is about nothing that plays: its rules say no, and the radio is not asked.
     const QJsonValue revision = core.see("web-radio")["revision"];
@@ -40,12 +40,12 @@ int main(int argc, char** argv) {
     const auto settled = QRegularExpression("(\\d+) ms  package-carry-later").match(said);
     CHECK(settled.hasMatch() && settled.captured(1).toInt() < 6000);
     CHECK(mpd.playing && mpd.heard().find("radioparadise") != std::string::npos && audio.heard("mpd.service", 1));
-    CHECK(core.says("web-radio", "web-radio.title", "Radio Paradise") && core.says("web-radio", "web-radio.line", "Playing"));
+    CHECK(core.says("web-radio", "web-radio.line", "Radio Paradise"));
     // The turn is the radio's own: so the radio is what the car takes the sound from.
     audio.tell("call 60000");
-    CHECK(core.says("web-radio", "web-radio.line", "Paused by the car. It goes on by itself.") && !mpd.playing);
+    CHECK(core.says("web-radio", "web-radio.line", "Paused by the car · Radio Paradise") && !mpd.playing);
     audio.tell("end");
-    CHECK(core.says("web-radio", "web-radio.line", "Playing") && mpd.playing);
+    CHECK(core.says("web-radio", "web-radio.line", "Radio Paradise") && mpd.playing);
     std::puts("PASS NR-03 play: Director, rules, call, sent, confirmed by the radio's event; the view has the same station, the radio has the turn");
 
     // The supervisor is held while she is asked: a radio that is away for good, and not for the 0.2 s it takes.
@@ -58,11 +58,11 @@ int main(int argc, char** argv) {
     mpd.forget();
     CHECK(::kill(rig.supervisor->process.processId(), SIGCONT) == 0);
     CHECK(wait([&] { return Rig::pid(radio) && Rig::pid(radio) != old; }) && rig.attached(2));
-    CHECK(wait([&] { return mpd.heard().find("radioparadise") != std::string::npos; }) && core.says("web-radio", "web-radio.line", "Playing") && mpd.playing);
+    CHECK(wait([&] { return mpd.heard().find("radioparadise") != std::string::npos; }) && core.says("web-radio", "web-radio.line", "Radio Paradise") && mpd.playing);
     std::tie(right, said) = ask("what plays now", "radio_now", "{}", "ok");
     CHECK(right && said.contains("RADIO_PLAYING") && said.contains("Radio Paradise"));
     std::tie(right, said) = ask("now Groove Salad please", "radio_play", R"({"station":"SomaFM Groove Salad"})", "confirmed");
-    CHECK(right && core.says("web-radio", "web-radio.title", "SomaFM Groove Salad") && core.says("web-radio", "web-radio.line", "Playing"));
+    CHECK(right && core.says("web-radio", "web-radio.line", "SomaFM Groove Salad"));
     std::puts("PASS NR-04 the radio is killed while it plays: she says it is not running; it comes back, attaches to both, plays again by itself, and she uses it");
 
     const int playing = Rig::pid(radio), herself = rig.herPid();

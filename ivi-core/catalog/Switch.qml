@@ -5,23 +5,24 @@ Q.Item {
     id: control
     property bool on: false
     signal toggled(bool on)
-    implicitWidth: 64
-    implicitHeight: Look.touch
-    opacity: enabled ? 1 : 0.35
+    implicitWidth: Look.px(38)
+    implicitHeight: Look.px(35)     // what a finger meets; the switch itself is 22
+    opacity: enabled ? 1 : Look.off
 
     Q.Rectangle {
-        anchors.centerIn: parent
-        width: 56
-        height: 32
-        radius: 16
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: Look.px(22)
+        radius: height / 2
         color: control.on ? Look.accent : Look.line
         Q.Rectangle {
-            x: control.on ? parent.width - width - 5 : 5
+            x: (control.on ? Look.px(27) : Look.px(11)) - radius
             anchors.verticalCenter: parent.verticalCenter
-            width: 22
-            height: 22
-            radius: 11
+            width: Look.px(15)
+            height: width
+            radius: width / 2
             color: Look.text
+            Q.Behavior on x { Q.NumberAnimation { duration: 300 } }
         }
     }
     Q.MouseArea {

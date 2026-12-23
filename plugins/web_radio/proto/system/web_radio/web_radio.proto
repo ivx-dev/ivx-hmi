@@ -42,6 +42,7 @@ message RadioState {
     bool wanted = 5;
     RadioProblem problem = 6;
     string problem_station = 7;
+    string before = 8;
 }
 
 message RadioStation {

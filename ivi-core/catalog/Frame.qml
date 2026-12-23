@@ -1,7 +1,8 @@
 import QtQuick as Q
 
-// What IVI Core puts around a plugin's Content: the same for every plugin. Whoever places it
-// says what its head can do; where that leads is not the frame's.
+// Live's card (nina-ui.js ha-card, .head; nina-domain-card.js), as IVI Core puts it around a plugin's Content.
+// `implicitHeight` is what its content needs: a card on Home is that high. Whoever places it says what its head
+// can do; where that leads is not the frame's.
 Q.Rectangle {
     id: frame
     required property string plugin     // its name; begins the objectNames of the head
@@ -10,76 +11,131 @@ Q.Rectangle {
     required property string kind       // card, full, settings
     required property Q.QtObject model
     required property Q.Item content
-    property bool expandable: false     // a tap on the head
+    property list<string> scene         // the pictures of its ground, one after the other; none: plain
+    property string cutAt               // of a card: where the picture is cut, "92% 55%" (CSS object-position)
+    property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
     property bool configurable: false
     signal expand()
     signal close()
     signal configure()
 
+    readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool here: model.available
+    readonly property bool compact: kind === "card" && content.compact
+    readonly property string said: here ? content.line : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
+    readonly property real sides: Look.px(compact ? 6 : 14)
+    readonly property real ends: Look.px(compact ? 4 : 12)
+    readonly property real needed: content.contentHeight
+    implicitHeight: Math.max(Look.px(64), 2 * ends + (compact ? here ? 0 : away.height : head.height) + Look.px(8) + needed)
     color: Look.ground
-    radius: kind === "card" ? 14 : 18
     clip: true
+
+    // Its ground: one of Nina's scenes, the first picture and after a pause the next, held on the last.
+    Q.Repeater {
+        id: pictures
+        property int shown: 0
+        model: frame.scene
+        Q.Image {
+            required property int index
+            required property string modelData
+            readonly property real cover: Math.max(frame.width / 1122, frame.height / 1402) * (index === pictures.shown ? 1 : 1.06)
+            objectName: frame.plugin + ".scene." + index
+            source: modelData
+            asynchronous: true
+            width: 1122 * cover
+            height: 1402 * cover
+            x: (frame.width - width) * frame.cut[0]
+            y: (frame.height - height) * frame.cut[1]
+            opacity: index === pictures.shown ? 1 : 0
+            Q.Behavior on opacity { Q.NumberAnimation { duration: 1600; easing.type: Q.Easing.InOutQuad } }
+        }
+    }
+    Q.Timer {
+        running: pictures.shown + 1 < frame.scene.length
+        interval: 4000
+        repeat: true
+        onTriggered: ++pictures.shown
+    }
+    Q.Rectangle {   // only the edges are darkened, the picture stays whole in the middle; a form is read all over
+        anchors.fill: parent
+        visible: frame.scene.length > 0
+        gradient: frame.kind === "settings" ? form : edges
+        Q.Gradient {
+            id: edges
+            Q.GradientStop { position: 0; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.72) }
+            Q.GradientStop { position: 0.28; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.18) }
+            Q.GradientStop { position: 0.6; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.12) }
+            Q.GradientStop { position: 1; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.7) }
+        }
+        Q.Gradient {
+            id: form
+            Q.GradientStop { position: 0; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.86) }
+            Q.GradientStop { position: 0.45; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.55) }
+            Q.GradientStop { position: 1; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.35) }
+        }
+    }
 
     Q.Item {
         id: head
         objectName: frame.plugin + ".head"
-        x: 10
-        y: 10
-        width: parent.width - 20
-        height: 34
+        x: frame.compact ? 0 : frame.sides
+        y: frame.compact ? 0 : frame.ends
+        z: 1
+        width: parent.width - 2 * x
+        height: frame.compact ? parent.height : Look.px(38)
         enabled: frame.expandable
         Q.Rectangle {
             id: round
-            width: 34
-            height: 34
-            radius: 17
-            color: "#61000000"
+            x: frame.compact ? parent.width - width - Look.px(8) : 0
+            y: frame.compact ? Look.px(6) : 0
+            width: Look.px(frame.compact ? 26 : 38)
+            height: width
+            radius: width / 2
+            color: touch.pressed ? Look.accent : Look.disc
             Symbol {
                 anchors.centerIn: parent
-                width: 20
-                height: 20
+                width: Look.px(frame.compact ? 16 : 24)
                 kind: frame.icon
             }
         }
         Q.Column {
-            anchors { left: round.right; leftMargin: 10; right: buttons.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            Q.Text {
+            visible: !frame.compact
+            anchors { left: round.right; leftMargin: Look.px(10); right: buttons.left; rightMargin: Look.px(6); verticalCenter: parent.verticalCenter }
+            Words {
                 objectName: frame.plugin + ".name"
                 width: parent.width
                 text: frame.title
-                textFormat: Q.Text.PlainText
-                color: Look.text
-                font.pixelSize: Look.normal
+                font.pixelSize: Look.px(17.6)
                 font.weight: Q.Font.DemiBold
+                font.letterSpacing: 0.01 * Look.px(17.6)
                 elide: Q.Text.ElideRight
             }
-            Q.Text {
+            Words {
                 objectName: frame.plugin + ".line"
                 width: parent.width
-                text: frame.here ? frame.content.line
-                    : frame.model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
-                textFormat: Q.Text.PlainText
-                color: !frame.here && frame.model.link !== "connecting" || frame.here && frame.content.tone === "warn" ? Look.warn
-                     : frame.here && frame.content.tone === "good" ? Look.accent : Look.second
-                font.pixelSize: 13
+                visible: text !== ""
+                text: frame.said
+                color: Look.second
+                font.pixelSize: Look.px(13.6)
                 elide: Q.Text.ElideRight
             }
         }
         Q.MouseArea {
+            id: touch
             anchors.fill: parent
             onClicked: frame.expand()
         }
         Q.Row {
             id: buttons
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 6
+            visible: !frame.compact
+            spacing: Look.px(6)
             Button {
                 objectName: frame.plugin + ".configure"
                 visible: frame.configurable
-                width: 44
-                height: 44
+                width: Look.px(34)
+                height: width
                 ghost: true
                 icon: "settings"
                 onPressed: frame.configure()
@@ -87,8 +143,8 @@ Q.Rectangle {
             Button {
                 objectName: frame.plugin + ".close"
                 visible: frame.closable
-                width: 44
-                height: 44
+                width: Look.px(34)
+                height: width
                 ghost: true
                 icon: "close"
                 onPressed: frame.close()
@@ -97,11 +153,23 @@ Q.Rectangle {
     }
     Q.Item {
         id: place
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; margins: 10; topMargin: frame.kind === "card" ? 6 : 14 }
-        opacity: frame.here ? 1 : 0.5
+        anchors {
+            fill: parent
+            leftMargin: frame.sides
+            rightMargin: frame.compact ? Look.px(40) : frame.sides
+            topMargin: frame.ends + (frame.compact ? 0 : head.height) + Look.px(8)
+            bottomMargin: frame.ends + (away.visible ? away.height : 0)
+        }
+        opacity: frame.here ? 1 : Look.off
         Q.Component.onCompleted: {
             frame.content.parent = place
             frame.content.anchors.fill = place
         }
+    }
+    Note {  // a compact card has no head to say it in
+        id: away
+        anchors { left: parent.left; leftMargin: frame.sides; bottom: parent.bottom; bottomMargin: frame.ends }
+        visible: frame.compact && !frame.here
+        text: frame.said
     }
 }

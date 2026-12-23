@@ -83,7 +83,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "region"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "region", "size"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -91,8 +91,13 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         ids.insert(id);
         kinds.insert(kind);
         QJsonObject out{{"id", name + "." + id}, {"kind", kind}};
-        if (kind == "card") out["region"] = string(p, "region", "view.presentations[].", "media|vehicle|context");
-        else if (p.contains("region")) throw Refusal("view.presentations: only a card has a region");
+        if (kind == "card") {
+            out["region"] = p.contains("region") ? string(p, "region", "view.presentations[].", "media|vehicle|context") : QString("context");
+            if (p.contains("size")) out["size"] = string(p, "size", "view.presentations[].", "half");
+        } else {
+            for (const auto* key : {"region", "size"})
+                if (p.contains(key)) throw Refusal(QString("view.presentations: only a card has a %1").arg(key));
+        }
         presentations.append(out);
     }
     if (presentations.isEmpty()) throw Refusal("view.presentations is missing");
@@ -102,9 +107,14 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     const auto order = view["order"];
     if (!order.isUndefined() && (!order.isDouble() || order.toInteger(-1) < 0 || order.toInteger(-1) > 1000))
         throw Refusal("view.order must be a whole number from 0 to 1000");
-    return {{"name", string(view, "title", "view.", "[^\\x00-\\x1f]{1,40}")},
+    if (view.contains("focus") && !view.contains("scene")) throw Refusal("view.focus needs a scene");
+    QJsonObject out{{"name", string(view, "title", "view.", "[^\\x00-\\x1f]{1,12}")},
             {"icon", view.contains("icon") ? string(view, "icon", "view.", "[a-z][a-z0-9_-]*") : QString("app")},
             {"order", order.toInt(100)}, {"launcher", launcher.toBool(true)}, {"presentations", presentations}};
+    if (view.contains("scene"))
+        out["scene"] = string(view, "scene", "view.", "agenda|air|asks|explain|fortune|glow|habits|music|news|routines|surprise|timers|weather");
+    if (view.contains("focus")) out["focus"] = string(view, "focus", "view.", "(\\d{1,2}|100)% (\\d{1,2}|100)%");
+    return out;
 }
 
 }  // namespace
@@ -170,7 +180,7 @@ PluginRead readPlugin(const QString& directory) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "order", "launcher", "ui"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui"});
         m.ui = descriptor(m.name, view);
         m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
 

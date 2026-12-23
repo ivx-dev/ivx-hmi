@@ -6,5 +6,4 @@ Content {
     id: card
     readonly property News news: News { model: card.model }
     line: news.newest || news.line
-    tone: news.tone
 }

@@ -3,8 +3,8 @@ import QtQuick as Q
 // A code to scan. `rows`: its squares, a text of 0 and 1 for each row, without the margin.
 Q.Canvas {
     property var rows: []
-    implicitWidth: 180
-    implicitHeight: 180
+    implicitWidth: Look.px(144)
+    implicitHeight: Look.px(144)
     visible: rows.length > 0
     onRowsChanged: requestPaint()
     onPaint: {

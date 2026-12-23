@@ -18,7 +18,6 @@ QtObject {
     })[phase] ?? ""
     // In one line; the publisher first, since the end of a long line is cut.
     readonly property string newest: phase === "ready" && stories.length ? qsTr("%1: %2").arg(stories[0].publisher).arg(stories[0].title) : ""
-    readonly property string tone: phase === "offline" ? "warn" : ""
     // In place of a list that has nothing.
     readonly property string empty: stories.length || phase === "loading" || !phase ? "" : ({
         offline: qsTr("The news comes back by itself when a publisher can be reached."),

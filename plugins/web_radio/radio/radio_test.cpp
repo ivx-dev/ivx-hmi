@@ -474,6 +474,26 @@ void more() {
     std::puts("PASS a player that began anew: its fault, not the station's");
 
     {
+        Rig r({"ok", "ok", "dead", "ok"});
+        r.playing("a");
+        CHECK(r.state().before.empty());
+        r.radio.play("b");
+        CHECK(r.state().before == "a");
+        r.ticks(1);
+        CHECK(r.phase() == Phase::Playing && r.state().before == "a");
+        r.radio.play("b");  // the same again is no other station
+        r.ticks(1);
+        CHECK(r.state().before == "a");
+        r.radio.next();     // "c" gives no sound, so "d"
+        r.ticks(2);
+        CHECK(r.state().station == "d" && r.state().before == "b");
+        r.radio.stop();
+        CHECK(r.state().before == "b");
+        CHECK(r.radio.play(r.state().before).reason == Reason::Ok && r.state().before == "d");
+    }
+    std::puts("PASS the station before is the last other one that was heard");
+
+    {
         Rig r({"ok"});
         r.radio.play("a");
         r.ticks(25);  // it renews while it waits, too

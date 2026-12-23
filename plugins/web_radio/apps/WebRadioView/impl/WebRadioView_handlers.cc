@@ -62,7 +62,8 @@ QVariantMap RadioInView::map(const State& s) {
             {"station", QString::fromUtf8(s.station)},
             {"name", QString::fromUtf8(s.name)},
             {"problem", word(s.problem)},
-            {"about", QString::fromUtf8(s.problem_station)}};
+            {"about", QString::fromUtf8(s.problem_station)},
+            {"before", QString::fromUtf8(s.before)}};
 }
 
 std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& call, const Tell& tell) {

@@ -15,8 +15,8 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 namespace {
 
-QVariantMap radio(const char* what, const char* station = "", const char* name = "", const char* problem = "", const char* about = "") {
-    return {{"state", what}, {"station", station}, {"name", name}, {"problem", problem}, {"about", about}};
+QVariantMap radio(const char* what, const char* station = "", const char* name = "", const char* problem = "", const char* about = "", const char* before = "") {
+    return {{"state", what}, {"station", station}, {"name", name}, {"problem", problem}, {"about", about}, {"before", before}};
 }
 
 QVariantMap done(const char* problem = "") { return {{"done", !*problem}, {"problem", problem}}; }
@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     CHECK(view);
     CHECK(view->parentItem() == shell.item("slot.media.0") && !shell.host.card("radio"));
     CHECK(shell.item("launcher.radio")->isVisible() && shell.item("launcher.web-radio")->isVisible());
-    CHECK(says("line", "Stopped") && says("title", "SomaFM Groove Salad"));  // what play will start
+    CHECK(says("line", "ask for a station") && !part("previous")->isEnabled());
     CHECK(!part("next")->isEnabled());
     shot("card-stopped");
     std::puts("PASS WR-01 the card has Home's media slot; it names what play will start");
@@ -129,37 +129,37 @@ int main(int argc, char** argv) {
     // ---- A call: pending until its answer, and only the state changes what is shown.
     CHECK(press("play") && host.seen.contains("play groove-salad"));
     QTest::qWait(200);
-    CHECK(says("line", "Stopped") && !part("play")->isEnabled());
+    CHECK(says("line", "ask for a station") && !part("play")->isEnabled());
     clickAt(part("play"));
     QTest::qWait(100);
     CHECK(host.seen.count("play groove-salad") == 1);
     host.tell(2, radio("starting", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Starting…") && !part("play")->isEnabled());
+    CHECK(says("line", "… SomaFM Groove Salad") && !part("play")->isEnabled());
     host.answer("play", done());
     CHECK(wait([&] { return part("play")->isEnabled(); }));
     shot("card-starting");
     host.tell(3, radio("playing", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Playing") && says("title", "SomaFM Groove Salad"));
+    CHECK(says("line", "SomaFM Groove Salad"));
     host.tell(2, radio("stopped"));  // an older one, late
     QTest::qWait(50);
-    CHECK(says("line", "Playing"));
+    CHECK(says("line", "SomaFM Groove Salad"));
     shot("card-playing");
     std::puts("PASS WR-02 a press is pending until the radio's answer, sent once, never shown as done before it");
 
     // ---- What the person can tell apart.
-    QSet<QString> lines{"Stopped", "Starting…", "Playing"};
+    QSet<QString> lines{"ask for a station", "… SomaFM Groove Salad", "SomaFM Groove Salad"};
     host.tell(4, radio("paused", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Paused by the car. It goes on by itself."));
-    CHECK(part("play")->property("icon") == "stop");  // it still has its turn: the button gives it up
+    CHECK(says("line", "Paused by the car · SomaFM Groove Salad"));
+    CHECK(part("play")->property("icon") == "pause");  // it still has its turn: the button gives it up
     lines << part("line")->property("text").toString();
     shot("card-paused");
     host.tell(5, radio("waiting", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Waiting for another sound to end…"));
+    CHECK(says("line", "Waiting for another sound · SomaFM Groove Salad"));
     lines << part("line")->property("text").toString();
     host.list = stations(true);
-    const char* silent = "SomaFM Secret Agent: the station gave no sound in 8 seconds. Choose another station.";
+    const char* silent = "No sound from SomaFM Secret Agent · choose another";
     host.tell(6, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
-    CHECK(says("problem", silent) && says("line", "Stopped") && says("title", "SomaFM Groove Salad"));  // the last one heard, to go on with
+    CHECK(says("problem", silent) && says("line", "ask for a station"));
     lines << part("problem")->property("text").toString();
     shot("card-failed");
     int revision = 6;
@@ -177,68 +177,79 @@ int main(int argc, char** argv) {
 
     // ---- A refusal and a silence come from the answer; then the state has the word again.
     host.tell(31, radio("stopped"));
-    CHECK(says("line", "Stopped") && press("play"));
+    CHECK(says("line", "ask for a station") && press("play"));
     host.answer("play", done("playerNotReachable"));
-    CHECK(says("problem", "The player is not there.") && wait([&] { return part("play")->isEnabled(); }));
+    CHECK(says("problem", "The player is not there") && wait([&] { return part("play")->isEnabled(); }));
     host.tell(32, radio("playing", "drone-zone", "SomaFM Drone Zone"));
-    CHECK(says("line", "Playing") && says("title", "SomaFM Drone Zone"));
+    CHECK(says("line", "SomaFM Drone Zone"));
     CHECK(wait([&] { return part("problem")->property("text") == ""; }, 500));  // the refusal ends with the state it was about
     CHECK(press("next"));
     host.link->answered(host.open.at("next"), false, {});
-    CHECK(says("problem", "The radio did not answer.") && says("line", "Playing"));  // it still does
-    CHECK(part("play")->isEnabled() && says("title", "SomaFM Drone Zone"));
+    CHECK(says("problem", "The radio did not answer") && says("line", "SomaFM Drone Zone"));  // it still does
+    CHECK(part("play")->isEnabled());
     CHECK(wait([&] { return part("problem")->property("text") == ""; }, 6000));  // said for a while
-    CHECK(press("next") && says("line", "Playing"));  // nobody answers at all: Core's own bound
-    CHECK(wait([&] { return part("problem")->property("text") == "The radio did not answer."; }, 7000) && part("next")->isEnabled());
+    CHECK(press("next") && says("line", "SomaFM Drone Zone"));  // nobody answers at all: Core's own bound
+    CHECK(wait([&] { return part("problem")->property("text") == "The radio did not answer"; }, 7000) && part("next")->isEnabled());
     std::puts("PASS WR-04 a refused call says why; an unanswered one gives the buttons back");
+
+    // ---- The station before, once there was one.
+    CHECK(!part("previous")->isEnabled());
+    host.tell(33, radio("playing", "drone-zone", "SomaFM Drone Zone", "", "", "groove-salad"));
+    const auto plays = host.seen.count("play groove-salad");
+    CHECK(press("previous") && host.seen.count("play groove-salad") == plays + 1);
+    QTest::qWait(50);
+    CHECK(part("previous")->property("busy").toBool() && !part("play")->property("busy").toBool() && !part("next")->isEnabled());
+    host.answer("play", done());
+    CHECK(wait([&] { return part("previous")->isEnabled(); }));
+    std::puts("PASS WR-09 previous plays the station heard before, and is off while there is none");
 
     // ---- Full: the stations.
     CHECK(clickAt(shell.item("launcher.web-radio")) && wait([&] { return shell.host.active() == "web-radio.full"; }));
     view = shell.host.full();
-    CHECK(says("title", "SomaFM Drone Zone") && says("line", "Playing"));
+    CHECK(says("line", "SomaFM Drone Zone"));
     CHECK(wait([&] { return part("station.swiss-jazz") != nullptr; }));
     CHECK(!part("station.drone-zone")->isEnabled());  // it plays already
     shot("panel-playing");
     CHECK(press("station.swiss-jazz") && host.seen.contains("play swiss-jazz"));
-    host.tell(33, radio("starting", "swiss-jazz", "Radio <b>Swiss</b> Jazz"));
+    host.tell(34, radio("starting", "swiss-jazz", "Radio <b>Swiss</b> Jazz"));
     host.answer("play", done());
-    CHECK(says("title", "Radio <b>Swiss</b> Jazz"));
-    CHECK(part("title")->property("textFormat").toInt() == 0);  // Text.PlainText
+    CHECK(says("line", "… Radio <b>Swiss</b> Jazz"));
+    CHECK(part("line")->property("textFormat").toInt() == 0);  // Text.PlainText
     const auto nexts = host.seen.count("next");
     CHECK(press("next") && host.seen.count("next") == nexts + 1);
-    host.tell(34, radio("starting", "radio-paradise", "Radio Paradise"));
+    host.tell(35, radio("starting", "radio-paradise", "Radio Paradise"));
     host.answer("next", done());
     CHECK(press("play") && host.seen.count("stop") == 1);  // it plays: the button stops
-    host.tell(35, radio("stopped"));
+    host.tell(36, radio("stopped"));
     host.answer("stop", done());
-    CHECK(says("line", "Stopped") && says("title", "Radio Paradise"));  // the last one, not the list's first
+    CHECK(says("line", "ask for a station"));
     // The next failure brings the list again, with the station that gave no sound.
     const auto reads = host.seen.count("list");
-    host.tell(36, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
+    host.tell(37, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
     CHECK(wait([&] { return host.seen.count("list") > reads; }) && says("problem", silent));
     shot("panel-failed");
     std::puts("PASS WR-05 full: the stations, one chosen, next, stop; names are never markup");
 
     // ---- An answer that comes after the link was lost belongs to nobody any more.
-    host.tell(37, radio("playing", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Playing") && press("next"));
+    host.tell(38, radio("playing", "groove-salad", "SomaFM Groove Salad"));
+    CHECK(says("line", "SomaFM Groove Salad") && press("next"));
     const auto old = host.open.at("next");
     host.link->reached(false);
     CHECK(says("line", "Not answering. This may be old."));
     host.link->reached(true);
-    CHECK(says("line", "Playing") && press("next") && host.open.at("next") != old);
+    CHECK(says("line", "SomaFM Groove Salad") && press("next") && host.open.at("next") != old);
     host.link->answered(old, true, done("otherSource"));
     QTest::qWait(150);
-    CHECK(says("line", "Playing") && !part("next")->isEnabled());  // the new press is still pending
+    CHECK(says("line", "SomaFM Groove Salad") && !part("next")->isEnabled());  // the new press is still pending
     host.answer("next", done("noOtherStation"));
-    CHECK(says("problem", "There is no other station that plays.") && part("next")->isEnabled());
+    CHECK(says("problem", "There is no other station that plays") && part("next")->isEnabled());
     std::puts("PASS WR-08 the late answer to a press before the link was lost does not touch the new one");
 
     // ---- The radio's process goes while it plays: old, not stopped. It comes back.
-    host.tell(38, radio("playing", "groove-salad", "SomaFM Groove Salad"));
-    CHECK(says("line", "Playing"));
+    host.tell(39, radio("playing", "groove-salad", "SomaFM Groove Salad"));
+    CHECK(says("line", "SomaFM Groove Salad"));
     host.link->reached(false);
-    CHECK(says("line", "Not answering. This may be old.") && says("title", "SomaFM Groove Salad"));
+    CHECK(says("line", "Not answering. This may be old."));
     CHECK(!part("play")->isEnabled() && !part("next")->isEnabled() && !part("station.swiss-jazz")->isEnabled());
     shot("panel-away");
     // Another start: shown when it was read, and has attached.
@@ -246,12 +257,12 @@ int main(int argc, char** argv) {
     host.link->told("b", 1, again, true);
     host.link->reached(true);
     QTest::qWait(150);
-    CHECK(says("title", "SomaFM Groove Salad") && !part("play")->isEnabled());
+    CHECK(says("line", "Not answering. This may be old.") && !part("play")->isEnabled());
     host.attached(1, "b");
-    CHECK(says("title", "Radio Paradise") && says("line", "Playing") && wait([&] { return part("play")->isEnabled(); }));
+    CHECK(says("line", "Radio Paradise") && wait([&] { return part("play")->isEnabled(); }));
     host.link->told("a", 99, radio("stopped"), false);  // the last word of the one that is gone
     QTest::qWait(100);
-    CHECK(says("line", "Playing") && part("play")->isEnabled());
+    CHECK(says("line", "Radio Paradise") && part("play")->isEnabled());
     std::puts("PASS WR-06 its process away: the last state, said to be old; back with a new start, once it has attached");
 
     // ---- A plugin plays and its view is broken: what the person can still do.
@@ -264,7 +275,7 @@ int main(int argc, char** argv) {
     CHECK(shell.item("launcher.broken")->isVisible() && clickAt(shell.item("launcher.broken")));
     CHECK(wait([&] { return status().contains("broken"); }));
     CHECK(wait([&] { return shell.item("launcher.broken")->property("text") == "Broken: failed"; }));
-    CHECK(shell.item("launcher.web-radio")->property("text") == "Internet radio");
+    CHECK(shell.item("launcher.web-radio")->property("text") == "Radio");
     CHECK(shell.core.state("broken") == ivx::Registry::State::Failed && shell.host.active() != "broken.full");
     shot("broken-view");
     CHECK(audio.heard("mpd.service", 1));  // the view's failure is not the sound's

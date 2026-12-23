@@ -12,55 +12,59 @@ QtObject {
     readonly property string what: now.state ?? ""  // stopped, waiting, starting, playing, paused
     readonly property bool active: ["waiting", "starting", "playing", "paused"].includes(what)
     readonly property string station: now.station ?? ""
+    readonly property string before: now.before ?? ""   // the station heard before this one
 
     property var stations: []
     property string last: ""     // the last station seen here: the radio forgets it on stop
-    property string pending: ""  // play, next, stop, or nothing
+    property string pending: ""  // previous, play, next, stop, or nothing
     property string refusal: ""
     property int calls: 0
 
-    // The station that `play` starts: the title names it before it is pressed.
+    // The station that `play` starts.
     readonly property var chosen: stations.find(s => s.id === last) ?? stations.find(s => !s.aside) ?? stations[0] ?? null
 
-    readonly property string title: active ? (now.name ?? "") : (chosen?.name ?? qsTr("Internet radio"))
     // A refusal is said while it goes on playing; what stopped it, only while it is stopped.
     readonly property string problem: refusal || (active ? "" : said(now.problem, now.about))
 
-    // Why it does not play, or would not do it.
+    // Why it does not play, or would not do it: Live's one short line (nina-domain-card.js, radioWarning).
     function said(problem, about) {
-        const name = about || qsTr("The station")
-        const other = " " + qsTr("Choose another station.")
+        const whole = about || qsTr("The station")
+        const name = whole.length > 26 ? whole.slice(0, 25).trimEnd() + "…" : whole
+        const other = " · " + qsTr("choose another")
         return problem ? ({
-            didNotPlay: qsTr("%1: the station does not play.").arg(name) + other,
-            stoppedAtOnce: qsTr("%1: the station stopped at once.").arg(name) + other,
-            noSound: qsTr("%1: the station gave no sound in 8 seconds.").arg(name) + other,
-            stoppedPlaying: qsTr("%1: the station stopped playing.").arg(name) + other,
-            wentQuiet: qsTr("%1: the station went quiet.").arg(name) + other,
-            noOtherStation: qsTr("There is no other station that plays."),
-            playerNotReachable: qsTr("The player is not there."),
-            playerNoAnswer: qsTr("The player does not answer."),
-            playerRefused: qsTr("The player does not let the radio in."),
-            otherSource: qsTr("Another source has the sound."),
-            audioNoAnswer: qsTr("The car's sound does not answer."),
-            audioGone: qsTr("The car's sound went away."),
-            turnRanOut: qsTr("The radio's turn ran out."),
-            noSuchStation: qsTr("There is no such station."),
-            nothingPlays: qsTr("Nothing plays.")
-        })[problem] ?? qsTr("The radio stopped.") : ""
+            didNotPlay: qsTr("%1 does not play").arg(name) + other,
+            stoppedAtOnce: qsTr("%1 stopped at once").arg(name) + other,
+            noSound: qsTr("No sound from %1").arg(name) + other,
+            stoppedPlaying: qsTr("%1 stopped").arg(name) + other,
+            wentQuiet: qsTr("%1 went silent").arg(name) + other,
+            noOtherStation: qsTr("There is no other station that plays"),
+            playerNotReachable: qsTr("The player is not there"),
+            playerNoAnswer: qsTr("The player is not answering"),
+            playerRefused: qsTr("The player does not let the radio in"),
+            otherSource: qsTr("Another source has the sound"),
+            audioNoAnswer: qsTr("The car's sound does not answer"),
+            audioGone: qsTr("The car's sound went away"),
+            turnRanOut: qsTr("The radio's turn ran out"),
+            noSuchStation: qsTr("There is no such station"),
+            nothingPlays: qsTr("Nothing plays")
+        })[problem] ?? qsTr("The radio stopped") : ""
     }
 
-    // What it does, in a line. What went wrong is `problem`; that it is not there is said by the frame.
+    // Under the title, as Live's: what plays, or what to do.
     readonly property string line: ({
-        waiting: qsTr("Waiting for another sound to end…"),
-        starting: qsTr("Starting…"),
-        playing: qsTr("Playing"),
-        paused: qsTr("Paused by the car. It goes on by itself."),
-        stopped: qsTr("Stopped")
-    })[what] ?? ""
-    readonly property string tone: problem ? "warn" : what === "playing" ? "good" : ""
+        waiting: qsTr("Waiting for another sound · %1"),
+        starting: "… %1",
+        playing: "%1",
+        paused: qsTr("Paused by the car · %1"),
+        stopped: qsTr("ask for a station")
+    }[what] ?? "").replace("%1", () => now.name ?? "")
 
     function play(id) {
         if (id) call("play", {station: id})
+    }
+    function previous() {
+        call("play", {station: before})
+        if (pending) pending = "previous"
     }
     function next() { call("next") }
     function stop() { call("stop") }
@@ -75,7 +79,7 @@ QtObject {
             pending = ""
             if (came && answer.done) return
             forget.restart()
-            refusal = came ? said(answer.problem, "") || qsTr("The radio could not do it.") : qsTr("The radio did not answer.")
+            refusal = came ? said(answer.problem, "") || qsTr("The radio could not do it") : qsTr("The radio did not answer")
         })
         if (!sent) pending = ""
     }

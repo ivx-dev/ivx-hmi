@@ -37,6 +37,7 @@ struct State {
     bool wanted = false;  // what the person asked last: true is playing
     Problem problem = Problem::None;
     std::string about;  // the name of the station the problem is about
+    std::string before;  // the station heard before this one, its id
 };
 
 enum class Reason { Ok, Refused, Invalid, NoSuch };
@@ -139,6 +140,7 @@ private:
     State state_;
 
     std::set<std::string> aside_;  // gave no sound: `next` passes them by
+    std::string heard_, prior_;    // the last two that gave sound
     std::string left_;             // the station `next` left: it never brings it back
     bool pick_ = false;            // the person's own choice: warned about, not swapped
     size_t tried_ = 0;             // stations tried by this `next`

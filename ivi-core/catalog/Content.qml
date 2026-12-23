@@ -5,29 +5,29 @@ import QtQuick as Q
 Q.Flickable {
     id: content
     required property Q.QtObject model
-    property string line    // what is so now, in a few words: it stands under the title
-    property string tone    // of the line: plain, good or warn
+    property string line            // what is so now, in a few words: it stands under the title
+    property bool compact: false    // of a card: Live's smallest, its lines alone and its icon in the corner
     default property alias elements: column.data
 
     clip: true
     contentWidth: width
     contentHeight: column.height
     boundsBehavior: Q.Flickable.StopAtBounds
-    interactive: contentHeight > height
+    interactive: contentHeight > height + 1
 
     Q.Column {
         id: column
-        width: content.width - (content.interactive ? 14 : 0)
-        spacing: Look.gap
+        width: content.width - (content.interactive ? Look.px(12) : 0)
+        spacing: Look.px(8)
     }
     Q.Rectangle {
         parent: content
         anchors.right: parent.right
         visible: content.interactive
-        width: 6
-        radius: 3
+        width: Look.px(6)
+        radius: Look.px(3)
         color: Look.pill
-        height: Math.max(24, content.height * content.visibleArea.heightRatio)
+        height: Math.max(Look.px(24), content.height * content.visibleArea.heightRatio)
         y: content.height * content.visibleArea.yPosition
     }
 }

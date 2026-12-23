@@ -1,17 +1,17 @@
 import QtQuick as Q
 
 // Things: {key, name, words, time, mark, on, warn}, all but key and name as wanted. `on`: the one
-// that is, now. A thing is a row; with `tiles` as many beside each other as fit. The item of a
-// thing has the list's objectName, a dot and its key.
+// that is, now. A thing is a line of Live's list; with `tiles` a tile, as her stations: as many beside
+// each other as fit. The item of a thing has the list's objectName, a dot and its key.
 Q.Flow {
     id: list
     property var items: []
     property bool tiles: false
     property bool choosable: true
     signal chosen(string key)
-    readonly property int columns: tiles ? Math.max(1, Math.floor((width + spacing) / 248)) : 1
+    readonly property int columns: tiles ? Math.max(1, Math.floor((width + spacing) / (Look.px(118) + spacing))) : 1
     width: parent?.width ?? 0
-    spacing: tiles ? 8 : 0
+    spacing: tiles ? Look.px(6) : 0
 
     Q.Repeater {
         model: list.items
@@ -21,11 +21,12 @@ Q.Flow {
             readonly property bool on: modelData.on ?? false
             objectName: list.objectName + "." + modelData.key
             enabled: list.choosable && list.enabled && !on
-            opacity: list.enabled ? 1 : 0.5
+            opacity: list.enabled ? 1 : Look.off
             width: Math.floor((list.width - (list.columns - 1) * list.spacing) / list.columns)
-            height: list.tiles ? 68 : 54
-            radius: list.tiles ? 10 : 0
-            color: on ? Look.accent : touch.pressed ? Look.pill : list.tiles ? Look.faint : "transparent"
+            height: what.height + Look.px(14)
+            radius: list.tiles ? Look.px(10) : 0
+            color: on ? Look.tileOn : touch.pressed ? Look.pill : list.tiles ? Look.tile : "transparent"
+            border { width: list.tiles && !on ? 1 : 0; color: Look.tileLine }
 
             Q.Rectangle {
                 visible: !list.tiles
@@ -33,41 +34,46 @@ Q.Flow {
                 height: 1
                 color: Look.faint
             }
-            Q.Text {
-                id: time
-                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                width: visible ? 62 : 0
-                visible: text !== ""
+            Words {
+                id: when
+                anchors { left: parent.left; top: what.top; topMargin: Look.px(2) }
+                width: visible ? Look.px(56) : 0
+                visible: !list.tiles && text !== ""
                 text: thing.modelData.time ?? ""
-                textFormat: Q.Text.PlainText
                 color: Look.note
-                font.pixelSize: Look.small
+                font.pixelSize: Look.px(13.1)
+                elide: Q.Text.ElideRight
             }
             Q.Column {
-                anchors { left: time.right; right: mark.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                spacing: 2
-                Q.Text {
+                id: what
+                anchors { left: when.right; leftMargin: list.tiles ? Look.px(9) : 0; right: mark.left; rightMargin: Look.px(9); verticalCenter: parent.verticalCenter }
+                spacing: Look.px(2)
+                Words {    // on a tile the time is a line of its own
+                    width: parent.width
+                    visible: list.tiles && text !== ""
+                    text: thing.modelData.time ?? ""
+                    color: Look.second
+                    font.pixelSize: Look.px(11.3)
+                }
+                Words {
                     width: parent.width
                     text: thing.modelData.name
-                    textFormat: Q.Text.PlainText
-                    color: Look.text
-                    font.pixelSize: Look.normal
+                    font.pixelSize: Look.px(list.tiles ? 13.8 : 16)
                     font.weight: Q.Font.DemiBold
                     elide: Q.Text.ElideRight
                 }
-                Q.Text {
+                Words {
                     width: parent.width
                     visible: text !== ""
                     text: thing.modelData.words ?? ""
-                    textFormat: Q.Text.PlainText
-                    color: thing.on ? Look.text : thing.modelData.warn ? Look.warn : Look.note
-                    font.pixelSize: Look.small
+                    color: thing.on ? Look.text : thing.modelData.warn ? Look.warn : Look.second
+                    font.pixelSize: Look.px(list.tiles ? 11.3 : 14.1)
                     elide: Q.Text.ElideRight
                 }
             }
             Pill {
                 id: mark
-                anchors { right: parent.right; rightMargin: visible ? 12 : 0; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: visible ? Look.px(9) : 0; verticalCenter: parent.verticalCenter }
                 visible: text !== ""
                 width: visible ? implicitWidth : 0
                 text: thing.modelData.mark ?? ""

@@ -10,6 +10,8 @@ settings:                  # one line each; what they may be is in the model
   - {key: send_area, label: "Send this car's area to MET Norway"}
 view:
   title: Weather
+  scene: weather
+  focus: 12% 18%
   library: libWeatherView.so
   qml: Weather.View
   icon: weather

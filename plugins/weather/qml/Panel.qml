@@ -6,7 +6,6 @@ Content {
     id: panel
     readonly property Weather weather: Weather { model: panel.model }
     line: weather.line
-    tone: weather.tone
 
     Heading {
         objectName: "weather.title"

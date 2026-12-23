@@ -1,0 +1,30 @@
+<RCC>
+  <qresource prefix="/qt/qml/IVX/Catalog">
+    <file>scenes/agenda/1.webp</file>
+    <file>scenes/agenda/2.webp</file>
+    <file>scenes/air/1.webp</file>
+    <file>scenes/air/2.webp</file>
+    <file>scenes/asks/1.webp</file>
+    <file>scenes/explain/1.webp</file>
+    <file>scenes/explain/2.webp</file>
+    <file>scenes/fortune/1.webp</file>
+    <file>scenes/fortune/2.webp</file>
+    <file>scenes/fortune/3.webp</file>
+    <file>scenes/glow/1.webp</file>
+    <file>scenes/glow/2.webp</file>
+    <file>scenes/glow/3.webp</file>
+    <file>scenes/habits/1.webp</file>
+    <file>scenes/habits/2.webp</file>
+    <file>scenes/music/1.webp</file>
+    <file>scenes/music/2.webp</file>
+    <file>scenes/news/1.webp</file>
+    <file>scenes/news/2.webp</file>
+    <file>scenes/routines/1.webp</file>
+    <file>scenes/routines/2.webp</file>
+    <file>scenes/surprise/1.webp</file>
+    <file>scenes/timers/1.webp</file>
+    <file>scenes/timers/2.webp</file>
+    <file>scenes/weather/1.webp</file>
+    <file>scenes/weather/2.webp</file>
+  </qresource>
+</RCC>

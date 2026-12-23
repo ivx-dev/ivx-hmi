@@ -10,6 +10,7 @@
 system_web_radio.RadioState.station   max_size:48
 system_web_radio.RadioState.name   max_size:96
 system_web_radio.RadioState.problem_station   max_size:96
+system_web_radio.RadioState.before   max_size:48
 system_web_radio.RadioStation.station   max_size:48
 system_web_radio.RadioStation.name   max_size:96
 system_web_radio.RadioStation.genre   max_size:48

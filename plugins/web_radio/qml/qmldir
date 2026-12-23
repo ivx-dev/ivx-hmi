@@ -2,4 +2,4 @@ module WebRadio.View
 Card 1.0 Card.qml
 Panel 1.0 Panel.qml
 Radio 1.0 Radio.qml
-Controls 1.0 Controls.qml
+Buttons 1.0 Buttons.qml

@@ -1,6 +1,6 @@
 import QtQuick as Q
 
-// A line: a label, if it has one, then its elements beside each other.
+// A line of a form: its label, then its controls beside each other.
 Q.Item {
     id: row
     property string label
@@ -11,17 +11,18 @@ Q.Item {
     Text {
         id: name
         visible: row.label !== ""
-        width: Math.min(190, row.width * 0.35)
+        width: Math.min(Look.px(110), row.width * 0.35)
         text: row.label
+        color: Look.second
         anchors.verticalCenter: parent.verticalCenter
     }
     Q.Row {
         id: held
         // What is left for a text beside the controls.
         readonly property real room: width
-        x: name.visible ? name.width + 10 : 0
+        x: name.visible ? name.width + Look.px(10) : 0
         width: row.width - x
-        spacing: 10
+        spacing: Look.px(10)
         onPositioningComplete: children.forEach(c => c.y = (height - c.height) / 2)
     }
 }

@@ -1,7 +1,7 @@
 import QtQuick as Q
 
-// An action: a word, a sign, or both. `ghost` for a second one. `busy` while its call is
-// under way: it says so and cannot be pressed.
+// An action. With a word: Live's pill. With a sign alone: her round one, as in the radio's controls. `ghost` for all
+// but the main one. `busy` while its call is under way: it says so and cannot be pressed.
 Q.Rectangle {
     id: button
     property string text
@@ -11,30 +11,26 @@ Q.Rectangle {
     signal pressed()
 
     enabled: !busy
-    implicitWidth: text ? inside.width + 36 : Look.touch
-    implicitHeight: Look.touch
+    implicitWidth: text ? inside.width + Look.px(32) : Look.px(44)
+    implicitHeight: text ? Look.px(35) : Look.px(44)
     radius: height / 2
-    color: ghost ? touch.pressed ? Look.pill : Look.quiet : touch.pressed ? Look.pressed : Look.accent
-    border.color: ghost ? Look.line : "transparent"
-    opacity: enabled || busy ? 1 : 0.35
+    color: ghost ? touch.pressed ? Look.accent : Look.quiet : touch.pressed ? Look.pressed : text ? Look.accent : Look.play
+    opacity: enabled || busy ? 1 : Look.off
 
     Q.Row {
         id: inside
         anchors.centerIn: parent
-        spacing: 8
+        spacing: Look.px(6)
         Symbol {
             visible: button.icon !== "" || button.busy
             anchors.verticalCenter: parent.verticalCenter
             kind: button.busy ? "waiting" : button.icon
         }
-        Q.Text {
+        Words {
             visible: button.text !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
-            textFormat: Q.Text.PlainText
-            color: Look.text
-            font.pixelSize: Look.normal
-            font.weight: Q.Font.DemiBold
+            font.pixelSize: Look.px(16)
         }
     }
     Q.MouseArea {
