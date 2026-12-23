@@ -440,6 +440,10 @@ int main(int argc, char** argv) {
     Watcher watcher;
     graph.attach(aud);
     watch.attach(watcher);
+    std::vector<std::string> unmarked;
+    graph.onUnmarked([&](const StreamInfo& s) {
+        if (s.app.rfind("aud-check-", 0) == 0) unmarked.push_back(s.app);
+    });
     Writers writers;
     commands.writers = watcher.writers = &writers;
     RoleLoopbacks roles;
@@ -577,7 +581,7 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < ownDuring.size(); ++i) summary << (i ? " " : "") << ownDuring[i];
     summary << "] by the client\n";
     for (const auto& h : writers.hook(judged)) summary << "  the hook's mute, before AUD's first write: " << h << "\n";
-    if (graph.unmutedBirths()) summary << "streams nobody had muted after 1 s: " << graph.unmutedBirths() << "\n";
+    for (const auto& u : unmarked) summary << "  not marked by the hook after 1 s: " << u << "\n";
     for (const auto& o : others) summary << "  other writer: " << o << "\n";
     bool all = true;
     for (const auto& c : checks) {

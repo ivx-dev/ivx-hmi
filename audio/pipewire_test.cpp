@@ -11,14 +11,18 @@
 #include "Policy.h"
 #include "Random.h"
 
+#include <pipewire/extensions/metadata.h>
+#include <pipewire/impl.h>
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/props.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -178,6 +182,12 @@ struct Client {
         pw_thread_loop_stop(loop);
         pw_thread_loop_destroy(loop);
     }
+    uint32_t id() {  // the node's, which the daemon gives anew when the node is gone
+        pw_thread_loop_lock(loop);
+        const uint32_t v = pw_stream_get_node_id(stream);
+        pw_thread_loop_unlock(loop);
+        return v;
+    }
     // The node's scalar volume and mute, as a session manager's role policy writes
     // them (pw_stream_set_control would send the volume as an array, which is ignored).
     void nodeVolume(float volume, bool muted) {
@@ -199,6 +209,49 @@ struct Client {
         float values[2] = {v, v};
         pw_stream_set_control(stream, SPA_PROP_channelVolumes, 2, values, 0);
         pw_thread_loop_unlock(loop);
+    }
+};
+
+// The session manager's hook as meta-ivx has it: a mute, then the mark, in a metadata
+// object this side implements and exports, as WirePlumber's ImplMetadata does.
+struct Hook {
+    pw_thread_loop* loop = pw_thread_loop_new("test-hook", nullptr);
+    pw_context* context = nullptr;
+    pw_core* core = nullptr;
+    pw_impl_metadata* marks = nullptr;
+    pw_proxy* exported = nullptr;
+    Hook() {
+        context = pw_context_new(pw_thread_loop_get_loop(loop), nullptr, 0);
+        CHECK(context);
+        pw_context_load_module(context, "libpipewire-module-metadata", nullptr, nullptr);  // makes metadata exportable
+        pw_thread_loop_start(loop);
+        pw_thread_loop_lock(loop);
+        core = pw_context_connect(context, nullptr, 0);
+        CHECK(core);
+        marks = pw_context_create_metadata(context, "ivx-aud", nullptr, 0);
+        CHECK(marks);
+        pw_impl_metadata_register(marks, nullptr);
+        const spa_dict_item name[] = {{PW_KEY_METADATA_NAME, "ivx-aud"}};  // the global carries only what is given here
+        const spa_dict called{0, 1, name};
+        exported = pw_core_export(core, PW_TYPE_INTERFACE_Metadata, &called, pw_impl_metadata_get_implementation(marks), 0);
+        CHECK(exported);
+        pw_thread_loop_unlock(loop);
+    }
+    // The subject is the node's id: the daemon passes on only what is about an object the
+    // reader may see. The value is its serial.
+    void mark(Client& client, uint64_t serial, const char* key = "muted") {
+        const uint32_t id = client.id();
+        pw_thread_loop_lock(loop);
+        pw_impl_metadata_set_property(marks, id, key, "Spa:String", std::to_string(serial).c_str());
+        pw_thread_loop_unlock(loop);
+    }
+    ~Hook() {
+        pw_thread_loop_stop(loop);
+        pw_proxy_destroy(exported);
+        pw_core_disconnect(core);
+        pw_impl_metadata_destroy(marks);
+        pw_context_destroy(context);
+        pw_thread_loop_destroy(loop);
     }
 };
 
@@ -351,6 +404,10 @@ int main() {
         } clock;
         RandomEntropy entropy;
         PipeWireBackend graph;
+        std::vector<uint64_t> unmarked;
+        graph.onUnmarked([&](const StreamInfo& s) { unmarked.push_back(s.node); });
+        std::vector<bool> marksThere;
+        graph.onMarks([&](bool there) { marksThere.push_back(there); });
         const Config config = Config::reference();
         Policy aud(config, graph, clock, entropy, 77);
         graph.attach(aud);
@@ -426,21 +483,58 @@ int main() {
                 if (s.node == node) return true;
             return false;
         };
-        const size_t births = graph.unmutedBirths(), before = rec.observations.size();
-        CHECK(!drive(told, 300));  // not told of a stream that is not born yet
+        auto session = std::make_unique<Hook>();
+        const size_t before = rec.observations.size();
+        auto unmarkedNow = [&](uint64_t n) { return std::find(unmarked.begin(), unmarked.end(), n) != unmarked.end(); };
         const uint64_t hook = command(node, Property::StreamMute, 1);
-        CHECK(drive([&] { return rec.applyOf(hook) && seen(node, Property::StreamMute, 0, before) >= 0; }));
-        CHECK(told() && graph.unmutedBirths() == births);
-        CHECK(!drive([&] { return rec.mute(node) != 0; }, 300));
+        CHECK(drive([&] { return rec.applyOf(hook) != nullptr; }));
+        session->mark(next, node, "other");
+        CHECK(!drive(told, 300));  // muted, but by whom: not told of it before the mark
+        session->mark(next, node);
+        CHECK(drive([&] { return told() && seen(node, Property::StreamMute, 0, before) >= 0; }));
+        CHECK(!drive([&] { return rec.mute(node) != 0; }, 300) && !unmarkedNow(node));
         size_t writes = 0;
         for (size_t i = before; i < rec.observations.size(); ++i)
             writes += rec.observations[i].node == node && rec.observations[i].property == Property::StreamMute;
         CHECK(writes == 1);
-        // One that nobody mutes: AUD is told in the end, and mutes it itself when it has no lease.
+        // One without a mark: AUD is told in the end, says so, and mutes it itself.
         Client lone("lone", "Music", nullptr);
-        CHECK(drive([&] { return graph.unmutedBirths() == births + 1; }));
-        CHECK(drive([&] { return rec.mute(rec.appearances.back().node) == 1; }));
-        std::printf("PASS PW-12 a new stream is AUD's once the session manager's mute is on it: one unmute after a hook 300 ms late; without a hook it is told after 1 s\n");
+        CHECK(drive([&] { return rec.appearances.back().app == "lone"; }));
+        const uint64_t loneNode = rec.appearances.back().node;
+        CHECK(drive([&] { return unmarkedNow(loneNode) && rec.mute(loneNode) == 1; }));
+        // A connection made now: the marked stream is in its snapshot, though it is not
+        // muted any more; the other comes when nobody has marked it, or when somebody does.
+        for (const bool marks : {false, true}) {
+            Recorder other;
+            PipeWireBackend second;
+            second.attach(other);
+            std::vector<uint64_t> without;
+            second.onUnmarked([&](const StreamInfo& s) { without.push_back(s.node); });
+            CHECK(second.start() && waitFor(second, [&] { return !other.restarts.empty(); }));
+            auto in = [](const std::vector<StreamInfo>& streams, uint64_t n) {
+                return std::any_of(streams.begin(), streams.end(), [&](const StreamInfo& s) { return s.node == n; });
+            };
+            const auto& first = other.restarts[0].second.streams;
+            CHECK(in(first, node) && !in(first, loneNode));
+            if (marks) session->mark(lone, loneNode);
+            CHECK(waitFor(second, [&] { return in(other.appearances, loneNode); }));
+            CHECK((std::find(without.begin(), without.end(), loneNode) != without.end()) == !marks);
+        }
+        std::printf("PASS PW-12 a stream is AUD's once the session manager's hook has marked it: not when it is only muted, one unmute after it, in a snapshot too; without the mark it is told after 1 s, and reported\n");
+
+        // The session manager restarts: its marks go and come back, each said once; the
+        // streams that are known stay as they are, and nobody writes a mute.
+        CHECK(marksThere.empty());
+        const size_t quiet = rec.observations.size(), reported = unmarked.size();
+        session.reset();
+        CHECK(drive([&] { return marksThere == std::vector<bool>{false}; }));
+        session = std::make_unique<Hook>();
+        CHECK(drive([&] { return marksThere == std::vector<bool>{false, true}; }));
+        CHECK(!drive([&] { return marksThere.size() != 2 || unmarked.size() != reported; }, 1200));
+        for (size_t i = quiet; i < rec.observations.size(); ++i)
+            CHECK(rec.observations[i].property != Property::StreamMute);
+        CHECK(told() && rec.mute(node) == 0 && rec.mute(loneNode) == 1);
+        std::printf("PASS PW-13 the session manager restarts: the marks' loss and return are reported once each, no stream is muted or reported again\n");
     }
 
     {   // The daemon restarts: a new epoch, the whole graph again; commands for the old one are dropped.

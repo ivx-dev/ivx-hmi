@@ -16,6 +16,16 @@ AudioService::AudioService(const QString& backend, Config config, uint64_t epoch
              .arg(sim_ ? " (SIMULATED: no audio graph)" : pw_ ? "" : " (" + error_ + ")"));
     if (pw_) {
         pw_->attach(tracing_);
+        pw_->onUnmarked([](const StreamInfo& s) {  // a fault of the image: a stream may have been heard
+            qWarning("ivx-audiod: stream %llu (%s) came without the session manager's mark (hook ivx/mute-new-streams)",
+                     static_cast<unsigned long long>(s.node), s.app.c_str());
+        });
+        pw_->onMarks([](bool there) {
+            if (there)
+                qWarning("ivx-audiod: the session manager's marks (ivx-aud) are back; streams from before have none");
+            else
+                qWarning("ivx-audiod: the session manager's marks (ivx-aud) are gone: it stopped or restarts");
+        });
         // From PipeWire's thread: only post; events are delivered on this one.
         pw_->onWake([this] { QMetaObject::invokeMethod(this, [this] { schedulePump(); }, Qt::QueuedConnection); });
         if (!pw_->start()) error_ = QString::fromStdString(pw_->error());

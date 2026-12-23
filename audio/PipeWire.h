@@ -26,9 +26,12 @@
 // A client whose pid PipeWire does not know gets pid 0, so it never binds.
 //
 // A new stream is muted by the session manager's hook (meta-ivx), some time after it
-// appears. That mute is the stream's birth, not a value AUD answers: the stream is
-// announced once the mute is on the graph, so AUD's own writes come after it and the
-// hook never undoes one. A stream nobody mutes is announced after birthMute().
+// appears, and then marked by it: metadata "ivx-aud", key "muted", the value the
+// node's serial. That mute is the stream's birth, not a value AUD answers: the
+// stream is announced, or is in the snapshot, once it is marked, so AUD's own
+// writes come after the hook's and the hook never undoes one. What the stream's
+// mute is says nothing: its client may have started it muted. A stream without the
+// mark is announced after birthMute(), and reported: the hook is not at work.
 //
 // Threads: PipeWire runs on its own thread loop. apply() may be called from any
 // thread and never calls back. Events are queued and delivered by pump(), on
@@ -69,10 +72,15 @@ public:
     // Called from pump(). For evidence (aud-graph-check); set before start().
     void onPlumbing(std::function<void(const PlumbingNode&)> plumbing);
 
-    // How long a new stream may wait for the session manager's mute; 0: announced as it
-    // is, for a graph without the hook and for a watcher. Set before start().
+    // How long a stream may wait for the hook's mark; 0: announced as it is, for a
+    // graph without the hook and for a watcher. Set before start().
     void birthMute(int ms);
-    size_t unmutedBirths() const;  // streams announced though nobody had muted them
+    // A stream announced without the mark. Called from pump(); set before start().
+    void onUnmarked(std::function<void(const StreamInfo&)> unmarked);
+    // The hook's metadata object went away (false: the session manager stopped) or is
+    // back after that (true). Not called for the first one. Called from pump(); set
+    // before start().
+    void onMarks(std::function<void(bool there)> changed);
 
     // Starts the thread loop and connects. False if PipeWire could not be set
     // up at all (error() says why); a daemon that is not there yet is not an

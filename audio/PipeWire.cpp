@@ -17,6 +17,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 
 namespace ivx::audio {
 
@@ -64,7 +65,7 @@ struct PipeWireBackend::Impl {
         uint32_t client = 0;
         StreamInfo info;
         bool announced = false;
-        std::chrono::steady_clock::time_point unmutedUntil{};  // set: waits for its first mute
+        std::chrono::steady_clock::time_point unmarkedUntil{};  // set: waits for the hook's mark
         bool internal = false;  // node.link-group: part of the graph's plumbing
         bool haveVolume = false, haveMute = false;
         double volume = 1;
@@ -81,15 +82,19 @@ struct PipeWireBackend::Impl {
     struct Metadata {
         Impl* impl = nullptr;
         uint32_t id = 0;
+        bool marks = false;
         pw_proxy* proxy = nullptr;
         spa_hook listener{};
     };
-    std::unique_ptr<Metadata> metadata;
+    std::unique_ptr<Metadata> metadata, marks;  // "default", and the hook's "ivx-aud"
+    std::set<uint64_t> marked;                  // serials (never used again) the hook has muted
     std::string defaultSink;  // node.name from default.audio.sink
     uint64_t master = 0;      // serial of the default sink, 0 if none
 
     int birthMs = 1000;
-    std::atomic<size_t> unmuted{0};
+    std::function<void(const StreamInfo&)> unmarked;
+    std::function<void(bool)> marksChanged;
+    bool marksLost = false;
     spa_source* birth = nullptr;  // timer
 
     int listSync = -1, graphSync = -1;
@@ -157,11 +162,8 @@ struct PipeWireBackend::Impl {
         for (auto& [id, n] : nodes) destroy(*n);
         nodes.clear();
         clientPid.clear();
-        if (metadata) {
-            spa_hook_remove(&metadata->listener);
-            pw_proxy_destroy(metadata->proxy);
-            metadata.reset();
-        }
+        for (auto* m : {&metadata, &marks}) drop(*m);
+        marked.clear();
         defaultSink.clear();
         master = 0;
         pending.clear();  // lost with the epoch, as AUD expects
@@ -215,11 +217,14 @@ struct PipeWireBackend::Impl {
         } else if (seq == graphSync) {
             graphSync = -1;
             nodeSync.clear();
-            for (auto& [nid, n] : nodes) n->announced = true;
+            for (auto& [nid, n] : nodes) {
+                if (waits(*n)) wait(*n);
+                else n->announced = true;
+            }
             chooseMaster(false);
             BackendSnapshot snap;
             for (auto& [nid, n] : nodes)
-                if (n->stream()) snap.streams.push_back(streamInfo(*n));
+                if (n->stream() && n->announced) snap.streams.push_back(streamInfo(*n));
             if (const Node* m = bySerial(master)) {
                 snap.values.push_back({MasterNode, Property::MasterGain, m->volume});
                 snap.values.push_back({MasterNode, Property::MasterMute, m->mute ? 1.0 : 0.0});
@@ -234,25 +239,35 @@ struct PipeWireBackend::Impl {
             auto n = nodes.find(nid);
             if (n == nodes.end() || !ready) return;
             Node& node = *n->second;
-            if (node.stream() && !node.mute && birthMs > 0) {
-                node.unmutedUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(birthMs);
-                watchBirths();
-            } else {
-                announce(node);
-            }
+            if (waits(node)) wait(node);
+            else announce(node);
         }
+    }
+
+    bool waits(const Node& n) const { return n.stream() && birthMs > 0 && !marked.count(n.serial); }
+
+    void wait(Node& n) {
+        n.unmarkedUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(birthMs);
+        watchBirths();
+    }
+
+    // The hook has muted this one: from here on every write is AUD's.
+    void mark(uint64_t serial) {
+        marked.insert(serial);
+        Node* n = bySerial(serial);
+        if (n && n->unmarkedUntil != std::chrono::steady_clock::time_point{}) announce(*n);
     }
 
     void announce(Node& n) {
         n.announced = true;
-        n.unmutedUntil = {};
+        n.unmarkedUntil = {};
         if (!n.stream()) return chooseMaster(true);
         const uint64_t e = epoch;
         const StreamInfo info = streamInfo(n);
         post([e, info](BackendEvents& ev) { ev.appeared(e, info); });
     }
 
-    // Nobody muted it in time: AUD has to know of it all the same, and mutes it itself.
+    // Nobody marked it in time: AUD has to know of it all the same, and mutes it itself.
     void watchBirths() {
         pw_loop* l = pw_thread_loop_get_loop(loop);
         if (!birth)
@@ -260,12 +275,13 @@ struct PipeWireBackend::Impl {
                 auto* self = static_cast<Impl*>(data);
                 bool more = false;
                 for (auto& [id, n] : self->nodes) {
-                    if (n->unmutedUntil == std::chrono::steady_clock::time_point{}) continue;
-                    if (n->unmutedUntil > std::chrono::steady_clock::now()) {
+                    if (n->unmarkedUntil == std::chrono::steady_clock::time_point{}) continue;
+                    if (n->unmarkedUntil > std::chrono::steady_clock::now()) {
                         more = true;
                         continue;
                     }
-                    ++self->unmuted;
+                    if (self->unmarked)
+                        self->post([report = self->unmarked, info = self->streamInfo(*n)](BackendEvents&) { report(info); });
                     self->announce(*n);
                 }
                 if (more) self->watchBirths();
@@ -280,7 +296,12 @@ struct PipeWireBackend::Impl {
         if (std::strcmp(type, PW_TYPE_INTERFACE_Client) == 0) {
             clientPid[id] = number(spa_dict_lookup(props, PW_KEY_SEC_PID));
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0) {
-            if (text(spa_dict_lookup(props, PW_KEY_METADATA_NAME)) == "default" && !metadata) bindMetadata(id);
+            const std::string called = text(spa_dict_lookup(props, PW_KEY_METADATA_NAME));
+            if (called == "default" && !metadata) bindMetadata(id, metadata);
+            if (called == "ivx-aud" && !marks) {
+                bindMetadata(id, marks);
+                if (marks && marksLost) reportMarks(true);
+            }
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
             const std::string cls = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
             if (cls != StreamClass && cls != SinkClass) return;
@@ -288,17 +309,25 @@ struct PipeWireBackend::Impl {
         }
     }
 
+    void reportMarks(bool there) {
+        marksLost = !there;
+        if (marksChanged) post([report = marksChanged, there](BackendEvents&) { report(there); });
+    }
+
     void globalRemove(uint32_t id) {
         clientPid.erase(id);
         if (metadata && metadata->id == id) {
-            spa_hook_remove(&metadata->listener);
-            pw_proxy_destroy(metadata->proxy);
-            metadata.reset();
+            drop(metadata);
             defaultSink.clear();
             chooseMaster(true);
         }
+        if (marks && marks->id == id) {  // the session manager is gone; its next one marks new streams only
+            drop(marks);
+            reportMarks(false);
+        }
         auto it = nodes.find(id);
         if (it == nodes.end()) return;
+        marked.erase(it->second->serial);
         std::unique_ptr<Node> n = std::move(it->second);
         nodes.erase(it);
         const uint64_t e = epoch, serial = n->serial;
@@ -361,10 +390,18 @@ struct PipeWireBackend::Impl {
         n.proxy = nullptr;
     }
 
-    void bindMetadata(uint32_t id) {
+    static void drop(std::unique_ptr<Metadata>& m) {
+        if (!m) return;
+        spa_hook_remove(&m->listener);
+        pw_proxy_destroy(m->proxy);
+        m.reset();
+    }
+
+    void bindMetadata(uint32_t id, std::unique_ptr<Metadata>& into) {
         auto m = std::make_unique<Metadata>();
         m->impl = this;
         m->id = id;
+        m->marks = &into == &marks;
         m->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Metadata, PW_VERSION_METADATA, 0));
         if (!m->proxy) return;
         static const pw_metadata_events events = [] {
@@ -372,14 +409,16 @@ struct PipeWireBackend::Impl {
             e.version = PW_VERSION_METADATA_EVENTS;
             e.property = [](void* data, uint32_t subject, const char* key, const char*, const char* value) -> int {
                 auto* meta = static_cast<Metadata*>(data);
-                if (subject == PW_ID_CORE && (!key || std::strcmp(key, "default.audio.sink") == 0))
+                if (meta->marks) {
+                    if (key && value && std::strcmp(key, "muted") == 0) meta->impl->mark(number(value));
+                } else if (subject == PW_ID_CORE && (!key || std::strcmp(key, "default.audio.sink") == 0))
                     meta->impl->setDefaultSink(value);
                 return 0;
             };
             return e;
         }();
         pw_metadata_add_listener(reinterpret_cast<pw_metadata*>(m->proxy), &m->listener, &events, m.get());
-        metadata = std::move(m);
+        into = std::move(m);
     }
 
     // value: JSON such as {"name":"alsa_output.pci..."}; null clears.
@@ -491,10 +530,6 @@ struct PipeWireBackend::Impl {
                     n.haveMute = true;
                     if (first || b != n.mute) {
                         n.mute = b;
-                        if (b && n.unmutedUntil != std::chrono::steady_clock::time_point{}) {
-                            announce(n);  // born: from here on every write is AUD's
-                            break;
-                        }
                         changed(n, n.sink() ? Property::MasterMute : Property::StreamMute, b ? 1.0 : 0.0);
                     }
                 }
@@ -629,7 +664,9 @@ void PipeWireBackend::onWake(std::function<void()> wake) { impl_->wake = std::mo
 
 void PipeWireBackend::birthMute(int ms) { impl_->birthMs = ms; }
 
-size_t PipeWireBackend::unmutedBirths() const { return impl_->unmuted; }
+void PipeWireBackend::onUnmarked(std::function<void(const StreamInfo&)> unmarked) { impl_->unmarked = std::move(unmarked); }
+
+void PipeWireBackend::onMarks(std::function<void(bool)> changed) { impl_->marksChanged = std::move(changed); }
 
 void PipeWireBackend::onPlumbing(std::function<void(const PlumbingNode&)> plumbing) { impl_->plumbing = std::move(plumbing); }
 
