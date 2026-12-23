@@ -102,8 +102,10 @@ struct Rig {
         return true;
     }
 
-    // Where the car is from now on: vehicle/README.md.
-    bool area(const char* words) const { return write(root + "/vehicle", QByteArray("area ") + words + "\n"); }
+    // What the vehicle's stand-in says from now on: vehicle/README.md.
+    bool vehicle(const QByteArray& lines) const { return write(root + "/vehicle", lines); }
+    bool area(const char* words) const { return vehicle(QByteArray("area ") + words + "\n"); }
+    int vehiclePid() const { return pidOf(vehicle_); }
 
     // ---- One plugin.
     static int pid(const Plugin& p) { return pidOf(p.program); }

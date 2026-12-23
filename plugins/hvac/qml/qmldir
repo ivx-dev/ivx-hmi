@@ -1,0 +1,4 @@
+module Hvac.View
+Air 1.0 Air.qml
+Card 1.0 Card.qml
+Panel 1.0 Panel.qml

@@ -1,0 +1,19 @@
+package system.hvac
+
+import system.ivx_plugin.*
+import system.vehicle_observer.*
+
+composition HvacPlugin { prototype HvacPlugin hvac_plugin }    // a process
+composition HvacView   { prototype HvacView   hvac_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition HvacWiring {
+    prototype HvacPlugin process
+    prototype HvacView   view
+    prototype VehicleObserver vehicle
+    connect view.control to process.control
+    connect process.air to vehicle.air
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition HvacPlugin hvac }

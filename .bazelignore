@@ -2,3 +2,4 @@ plugins/web_radio
 tests/plugins/counter
 plugins/weather
 plugins/feeds
+plugins/hvac

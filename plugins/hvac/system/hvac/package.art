@@ -1,0 +1,48 @@
+// The cabin's air: what the Vehicle Observer reads of it, for the screen and for Nina. It sets nothing: a deed on the
+// air waits for her rules and the vehicle's gateway (s-c79583d8 steps/cabin-deeds.md). After a change here:
+// plugins/generate plugins/hvac (README.md).
+package system.hvac
+
+import system.ivx_plugin.*
+import system.vehicle_observer.*
+
+// A number that is not known is in no element: absent, never 0.
+message HvacZone {
+    string name [max_size:16]                   // the car's own word: "driver", "passenger", "rear"
+    repeated float celsius [max_count:1]        // measured
+    repeated float set_celsius [max_count:1]    // what the car says is set. Not what the air is
+    repeated uint32 fan_percent [max_count:1]   // 0: it is off
+}
+message HvacState {
+    PluginStamp stamp
+    bool stand_in                               // no car's: a test's, or the emulator's
+    repeated HvacZone zones [max_count:8]       // none: the car tells nothing of its air
+}
+message HvacNow { }
+
+interface clientServer HvacControl {
+    operation Now(in request: HvacNow) returns HvacState
+}
+interface senderReceiver HvacEvents {
+    data HvacState hvac_state
+}
+
+node atomic HvacPlugin {
+    tipc type=0xd0495301 instance=3
+    requires_timers
+    reporting = true
+    ports {
+        server control provides HvacControl
+        sender events provides HvacEvents
+        client air requires CabinClimate
+    }
+}
+
+node atomic HvacView {
+    tipc type=0xd0495302 instance=3
+    reporting = true
+    ports {
+        client control requires HvacControl
+        receiver events requires HvacEvents
+    }
+}

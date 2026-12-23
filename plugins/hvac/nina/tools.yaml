@@ -1,0 +1,12 @@
+# Nina's tool of the cabin's air: one operation of system.hvac.HvacControl, named by its two messages. It only reads.
+# There is no deed here yet, so no nina/rules and no readings.yaml: they come with revisor's rules (s-c79583d8).
+state: {request: HvacNow, reply: HvacState}   # what she reads after Attach and after PluginChanged
+tools:
+  - name: hvac_now
+    request: HvacNow
+    reply: HvacState
+    description: >-
+      The air in the car's cabin now, by zone: the temperature measured there, the temperature that is set, and the
+      fan in percent. What a zone does not have in the answer is not known.
+    read: true
+    deadline_ms: 1000
