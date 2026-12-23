@@ -8,5 +8,7 @@ artist or an album.
 - "It starts" is not "it plays". Do not say that it plays before the radio says so.
 - Paused means that the car took the sound for a moment, for a call or a warning. The radio goes on by itself: do not
   start it again, and do not call it a fault.
-- Waiting means that something else has the sound. It starts when its turn comes.
+- The first answer is nearly always "waiting", for less than a second. Say only that the station is starting, and
+  nothing of waiting or of a turn. If it still waits when you are asked later, something else has the sound: it starts
+  after that.
 - When a station gave no sound, say which one, and offer another. Do not change the station yourself.
