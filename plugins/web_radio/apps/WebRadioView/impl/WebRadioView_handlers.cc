@@ -1,35 +1,94 @@
-// The node that another process loads. WRITE-ONCE, yours: the declarations are in
-// lib/WebRadioView.hh, what happens at the load and the unload in WebRadioView_library.hh.
+// The radio's node in IVI Core: the messages of the radio, as what its QML reads (qml/Radio.qml).
 #include "lib/WebRadioView.hh"
 
-#include <cstring>
-#include <string>
-
 namespace system_web_radio {
+namespace {
 
 namespace rt = ::theia::runtime;
+constexpr int Read = 1000, Act = 2500;  // an act: the audio service's time in it, too
 
-void WebRadioView::init(WebRadioViewState&) {
-    pg_join<WebRadioEvent>();
-}
-
-void WebRadioView::handle_cast(const WebRadioEvent& e, WebRadioViewState& s) {
-    if (!s.plugin) {
-        s.plugin = std::make_unique<netgraph::WebRadioPluginRef>();
-        if (!s.plugin->connect_instance(tipc_instance(), 1000)) { s.plugin.reset(); return; }
-        s.plugin->monitor(*this);
-    }
-    auto r = rt::call<WebRadioStatus>(*s.plugin, WebRadioStatusReq{}, 0, 1000);
-    if (r.tag != rt::CallTag::Reply) return;
-    log().info("event " + std::to_string(e.seq) + "; the plugin says: sent " +
-               std::to_string(r.reply.sent) + ", listeners " + std::to_string(r.reply.listeners));
-}
-
-void WebRadioView::handle_info(const char* info, WebRadioViewState& s) {
-    if (std::strncmp(info, "down:", 5) == 0) {      // the plugin's process went away
-        log().info("the plugin is gone");
-        s.plugin.reset();
+QString word(RadioPhase p) {
+    switch (p) {
+    case RADIO_STOPPED: return "stopped";
+    case RADIO_WAITING: return "waiting";
+    case RADIO_STARTING: return "starting";
+    case RADIO_PLAYING: return "playing";
+    case RADIO_PAUSED: return "paused";
+    default: return {};
     }
 }
+
+QString word(RadioProblem p) {
+    switch (p) {
+    case RADIO_PROBLEM_NONE: return {};
+    case RADIO_STATION_DID_NOT_PLAY: return "didNotPlay";
+    case RADIO_STATION_STOPPED_AT_ONCE: return "stoppedAtOnce";
+    case RADIO_STATION_NO_SOUND: return "noSound";
+    case RADIO_STATION_STOPPED: return "stoppedPlaying";
+    case RADIO_STATION_WENT_QUIET: return "wentQuiet";
+    case RADIO_NO_OTHER_STATION: return "noOtherStation";
+    case RADIO_PLAYER_NOT_REACHABLE: return "playerNotReachable";
+    case RADIO_PLAYER_NO_ANSWER: return "playerNoAnswer";
+    case RADIO_PLAYER_REFUSED: return "playerRefused";
+    case RADIO_OTHER_SOURCE: return "otherSource";
+    case RADIO_AUDIO_NO_ANSWER: return "audioNoAnswer";
+    case RADIO_AUDIO_GONE: return "audioGone";
+    case RADIO_TURN_RAN_OUT: return "turnRanOut";
+    case RADIO_NO_SUCH_STATION: return "noSuchStation";
+    case RADIO_NOTHING_PLAYS: return "nothingPlays";
+    default: return "unknown";  // of a later radio
+    }
+}
+
+template <class M> std::optional<QVariantMap> asked(RadioInView::Ref& radio, const M& m, const RadioInView::Tell& tell) {
+    const auto r = rt::call<RadioAnswer>(radio, m, 0, Act);
+    if (r.tag != rt::CallTag::Reply) return std::nullopt;
+    tell(r.reply.state);
+    return QVariantMap{{"done", r.reply.reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK}, {"problem", word(r.reply.problem)}};
+}
+
+}  // namespace
+
+std::optional<RadioState> RadioInView::read(Ref& radio) {
+    const auto r = rt::call<RadioState>(radio, RadioNow{}, 0, Read);
+    if (r.tag != rt::CallTag::Reply) return std::nullopt;
+    return r.reply;
+}
+
+QVariantMap RadioInView::map(const State& s) {
+    return {{"state", word(s.phase)},
+            {"station", QString::fromUtf8(s.station)},
+            {"name", QString::fromUtf8(s.name)},
+            {"problem", word(s.problem)},
+            {"about", QString::fromUtf8(s.problem_station)}};
+}
+
+std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& call, const Tell& tell) {
+    if (call.operation == QLatin1String("play")) {
+        RadioPlay m{};
+        const auto station = call.arguments["station"].toString().toUtf8();
+        if (station.size() >= qsizetype(sizeof m.station)) return QVariantMap{{"done", false}, {"problem", word(RADIO_NO_SUCH_STATION)}};
+        std::copy(station.begin(), station.end(), m.station);
+        return asked(radio, m, tell);
+    }
+    if (call.operation == QLatin1String("next")) return asked(radio, RadioNext{}, tell);
+    if (call.operation == QLatin1String("stop")) return asked(radio, RadioStop{}, tell);
+    if (call.operation == QLatin1String("list")) {
+        const auto r = rt::call<RadioStations>(radio, RadioList{}, 0, Read);
+        if (r.tag != rt::CallTag::Reply) return std::nullopt;
+        QVariantList stations;
+        for (size_t i = 0; i < r.reply.stations_count; ++i) {
+            const auto& s = r.reply.stations[i];
+            stations.append(QVariantMap{{"id", QString::fromUtf8(s.station)}, {"name", QString::fromUtf8(s.name)},
+                                        {"genre", QString::fromUtf8(s.genre)}, {"aside", s.aside}});
+        }
+        return QVariantMap{{"done", true}, {"stations", stations}};
+    }
+    return QVariantMap{{"done", false}, {"problem", word(RADIO_PROBLEM_NONE)}};
+}
+
+void WebRadioView::init(WebRadioViewState& s) { s.view.init(*this); }
+void WebRadioView::handle_cast(const RadioState& m, WebRadioViewState& s) { s.view.event(m); }
+void WebRadioView::handle_info(const char* info, WebRadioViewState& s) { s.view.info(*this, info); }
 
 }  // namespace system_web_radio

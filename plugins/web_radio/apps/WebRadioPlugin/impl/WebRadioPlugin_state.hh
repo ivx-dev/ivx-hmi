@@ -1,11 +1,50 @@
-// State of WebRadioPlugin. WRITE-ONCE, yours.
+// What the radio's node holds. The radio itself is //radio, which knows no Theia.
 #pragma once
-#include <cstdint>
+
+#include "lib/WebRadioPlugin_netgraph.hh"
+
+#include "Attach.h"
+#include "Mpd.h"
+#include "Radio.h"
+
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
 
 namespace system_web_radio {
 
+class WebRadioPlugin;
+
+// The radio's turn, asked of the audio service at its node (ivx-hmi audiod/README.md).
+class Turn : public ivx::radio::Audio {
+public:
+    Turn(WebRadioPlugin& node, std::string start) : node_(node), start_(std::move(start)) {}
+    ivx::radio::Asked request() override;
+    bool renew(uint64_t lease) override;
+    void release(uint64_t lease) override;
+    void intent(ivx::radio::Intent intent) override;
+    void gone() { audio_.reset(); }
+
+private:
+    template <class M> M mine() const;
+
+    WebRadioPlugin& node_;
+    const std::string start_;
+    std::unique_ptr<netgraph::AudioPortRef> audio_;
+};
+
 struct WebRadioPluginState {
-    uint32_t sent = 0;
+    std::string start;
+    std::unique_ptr<Turn> turn;
+    std::unique_ptr<ivx::radio::Radio> radio;
+    std::unique_ptr<ivx::plugin::Attach> attach;
+
+    // What mpd says, from its thread to the node's.
+    std::mutex mutex;
+    std::deque<ivx::radio::Reading> heard;
+    std::unique_ptr<ivx::radio::Mpd> mpd;  // last: its thread ends before what it writes to
 };
 
 }  // namespace system_web_radio

@@ -54,6 +54,7 @@ QStringList pluginRoots(const QString& image, const QString& installed, const De
 struct PluginManifest {
     QString name, version, category;
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
+    bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
     bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources
@@ -72,7 +73,8 @@ struct PluginRead {
 };
 PluginRead readPlugin(const QString& directory);
 
-// Why the file is not this plugin's view library; empty: it is. Read, not run.
+// Why the file is not this plugin's view library; empty: it is. Read, not run. Not for
+// a `node` plugin: PluginNodes::problem().
 QString viewProblem(const PluginManifest& plugin);
 
 // Why this device cannot run the plugin, naming the missing part; empty: it can.

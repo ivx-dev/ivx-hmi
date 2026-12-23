@@ -1,0 +1,60 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:node.bzl", "node_messages")
+
+package(default_visibility = ["//visibility:public"])
+
+# What every plugin and IVI Core share (README.md). The generated files are committed:
+# plugins/generate plugins/common.
+exports_files(["proto/system/ivx_plugin/ivx_plugin.proto"])
+
+node_messages(
+    name = "messages",
+    options = "proto/system/ivx_plugin/ivx_plugin.options",
+    package = "ivx_plugin",
+    proto = "proto/system/ivx_plugin/ivx_plugin.proto",
+)
+
+# IVI Core's own node, as generated; its handlers are in //ivi-core/node.
+node_messages(
+    name = "core_messages",
+    options = "proto/system/ivi_core/ivi_core.options",
+    package = "ivi_core",
+    proto = "proto/system/ivi_core/ivi_core.proto",
+)
+
+cc_library(
+    name = "core_port",
+    hdrs = ["lib/CorePort.hh", "lib/Log.hh", "lib/ivi_core_codecs.hh"],
+    includes = ["."],
+    deps = [":core_messages", ":messages", "//ivi-core/node:state", "@pero_theia//platform/runtime"],
+)
+
+# For a plugin's process.
+cc_library(
+    name = "plugin",
+    srcs = ["Attach.cc"],
+    hdrs = ["Attach.h"],
+    copts = ["-Wall", "-Wextra"],
+    includes = ["."],
+    deps = [":messages", "@pero_theia//platform/runtime"],
+)
+
+# For a plugin's view, which IVI Core loads: headers only, and no runtime.
+filegroup(
+    name = "link",
+    srcs = ["ViewLink.h"],
+)
+
+cc_library(
+    name = "view_link",
+    hdrs = ["ViewLink.h"],
+    includes = ["."],
+    deps = ["@qt//:core"],
+)
+
+cc_library(
+    name = "view",
+    hdrs = ["View.h"],
+    includes = ["."],
+    deps = [":messages", ":view_link", "@pero_theia//platform/runtime:node_library_headers", "@qt//:core"],
+)

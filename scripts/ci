@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 case "${1:-host}" in
   host)
     mkdir -p reports
-    scripts/bazel test --lockfile_mode=error //...
+    # A plugin is a module of its own: //... does not reach into it.
+    scripts/bazel test --lockfile_mode=error //... @web_radio//radio:all
     install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
     install -m 0644 bazel-testlogs/tests/dial/dial_test/test.log reports/dial.log
@@ -27,6 +28,7 @@ case "${1:-host}" in
     for test in audio_port audio_node audio_service_ui; do
         install -m 0644 "bazel-testlogs/tests/audiod/${test}_test/test.log" "reports/$test.log"
     done
+    install -m 0644 bazel-testlogs/tests/node-plugin/node_plugin_test/test.log reports/node-plugin.log
     install -m 0644 bazel-testlogs/tests/plugin-tool/tool_test/test.log reports/plugin-tool.log
     install -m 0644 bazel-testlogs/tests/plugin/plugin_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.log reports/web-radio.log
@@ -40,7 +42,7 @@ case "${1:-host}" in
         bazel-bin/tests/lifecycle/receiver/receiver-backend \
         bazel-bin/tests/lifecycle/broken/broken-backend \
         bazel-bin/features/radio/libradio-app.so \
-        bazel-bin/plugins/web-radio/libweb-radio-view.so \
+        bazel-bin/external/web_radio+/apps/WebRadioView/library/libWebRadioView.so \
         bazel-bin/audiod/ivx-audiod bazel-bin/audiod/ivx-audiod-fixture \
         bazel-bin/plugin-tool/ivx-plugin \
         bazel-bin/system-ui/ivx-system-ui bazel-bin/system-ui/system_ui_test \

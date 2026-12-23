@@ -11,7 +11,7 @@ if(CONTRACT)
 else()
     set(contract_hash "none")
 endif()
-add_library(ivi-core STATIC HostModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h
+add_library(ivi-core STATIC HostModel.h NodeModel.cpp NodeModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h PluginNodes.h
     Registry.cpp Registry.h SnapshotModel.h Yaml.cpp Yaml.h)
 target_compile_definitions(ivi-core PRIVATE IVX_CONTRACT_HASH="${contract_hash}")
 target_include_directories(ivi-core PUBLIC . PRIVATE ../framework)

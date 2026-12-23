@@ -1,36 +1,248 @@
-// The plugin's process. WRITE-ONCE, yours: the declarations are in lib/WebRadioPlugin.hh.
+// The radio's process: messages in, messages out. What the radio does is //radio.
 #include "lib/WebRadioPlugin.hh"
+
 #include "TimerService.hh"
 
-#include <cstring>
-#include <string>
+#include <chrono>
+#include <cstdlib>
+#include <string_view>
+
+// An imported package's words have no short names.
+#define FOCUS(kind, word) system_ivxaudio_Focus##kind##_Focus##kind##_FOCUS_##word
+#define INTENT(word) system_ivxaudio_PlaybackIntent_PlaybackIntent_INTENT_##word
+#define PLUGIN(word) system_ivx_plugin_PluginReason_PluginReason_PLUGIN_##word
 
 namespace system_web_radio {
+namespace {
 
-void WebRadioPlugin::init(WebRadioPluginState&) {
-    // Who listens. A view that is loaded joins, one that is unloaded leaves, a process that
-    // dies is taken out by the supervisor.
-    pg_watch<WebRadioEvent>([this] {
-        log().info("listeners: " + std::to_string(pg_members<WebRadioEvent>().size()));
+namespace rt = ::theia::runtime;
+using namespace ivx::radio;
+
+constexpr const char* Name = "web-radio";  // as in plugin.yaml
+constexpr const char* Player = "mpd";      // the system part that makes the sound
+constexpr int Reach = 300, Answer_ = 500;  // ms the audio service has
+
+Millis now() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+template <size_t N> void put(char (&to)[N], const std::string& from) {
+    size_t n = std::min(from.size(), N - 1);
+    while (n && n < from.size() && (from[n] & 0xC0) == 0x80) --n;  // never half a character
+    to[from.copy(to, n)] = '\0';
+}
+
+RadioPhase wire(Phase p) {
+    switch (p) {
+    case Phase::Stopped: return RADIO_STOPPED;
+    case Phase::Waiting: return RADIO_WAITING;
+    case Phase::Starting: return RADIO_STARTING;
+    case Phase::Playing: return RADIO_PLAYING;
+    case Phase::Paused: return RADIO_PAUSED;
+    }
+    return RADIO_PHASE_UNKNOWN;
+}
+
+RadioProblem wire(Problem p) {
+    switch (p) {
+    case Problem::None: return RADIO_PROBLEM_NONE;
+    case Problem::DidNotPlay: return RADIO_STATION_DID_NOT_PLAY;
+    case Problem::StoppedAtOnce: return RADIO_STATION_STOPPED_AT_ONCE;
+    case Problem::NoSound: return RADIO_STATION_NO_SOUND;
+    case Problem::StoppedPlaying: return RADIO_STATION_STOPPED;
+    case Problem::WentQuiet: return RADIO_STATION_WENT_QUIET;
+    case Problem::NoOtherStation: return RADIO_NO_OTHER_STATION;
+    case Problem::PlayerNotReachable: return RADIO_PLAYER_NOT_REACHABLE;
+    case Problem::PlayerNoAnswer: return RADIO_PLAYER_NO_ANSWER;
+    case Problem::PlayerRefused: return RADIO_PLAYER_REFUSED;
+    case Problem::OtherSource: return RADIO_OTHER_SOURCE;
+    case Problem::AudioNoAnswer: return RADIO_AUDIO_NO_ANSWER;
+    case Problem::AudioGone: return RADIO_AUDIO_GONE;
+    case Problem::TurnRanOut: return RADIO_TURN_RAN_OUT;
+    case Problem::NoSuchStation: return RADIO_NO_SUCH_STATION;
+    case Problem::NothingPlays: return RADIO_NOTHING_PLAYS;
+    }
+    return RADIO_PROBLEM_NONE;
+}
+
+system_ivx_plugin_PluginReason wire(Reason r) {
+    switch (r) {
+    case Reason::Ok: return PLUGIN(OK);
+    case Reason::Refused: return PLUGIN(REFUSED);
+    case Reason::Invalid: return PLUGIN(INVALID);
+    case Reason::NoSuch: return PLUGIN(NO_SUCH);
+    }
+    return PLUGIN(REASON_UNKNOWN);
+}
+
+template <class M> void stamp(M& m, const WebRadioPluginState& s) {
+    m.has_stamp = true;
+    put(m.stamp.start, s.start);
+    m.stamp.revision = s.radio->state().revision;
+}
+
+RadioState whole(const WebRadioPluginState& s) {
+    const auto& r = s.radio->state();
+    RadioState m{};
+    stamp(m, s);
+    m.phase = wire(r.phase);
+    put(m.station, r.station);
+    put(m.name, r.name);
+    m.wanted = r.wanted;
+    m.problem = wire(r.problem);
+    put(m.problem_station, r.about);
+    return m;
+}
+
+RadioAnswer answer(const Answer& a, const WebRadioPluginState& s) {
+    RadioAnswer m{};
+    m.reason = wire(a.reason);
+    m.problem = wire(a.problem);
+    m.has_state = true;
+    m.state = whole(s);
+    return m;
+}
+
+Lease lease(system_ivxaudio_FocusState s) {
+    switch (s) {
+    case FOCUS(State, DELAYED): return Lease::Delayed;
+    case FOCUS(State, ACTIVE): return Lease::Active;
+    case FOCUS(State, SUSPENDED): return Lease::Suspended;
+    case FOCUS(State, RELEASED):
+    case FOCUS(State, REVOKED): return Lease::Revoked;
+    case FOCUS(State, DENIED): return Lease::Denied;
+    default: return Lease::Pending;
+    }
+}
+
+Notice notice(system_ivxaudio_FocusNotice n) {
+    switch (n) {
+    case FOCUS(Notice, GRANTED): return Notice::Granted;
+    case FOCUS(Notice, RESTORED): return Notice::Restored;
+    case FOCUS(Notice, LOSS): return Notice::Loss;
+    case FOCUS(Notice, LOSS_TRANSIENT): return Notice::LossTransient;
+    case FOCUS(Notice, LOSS_CAN_DUCK): return Notice::LossCanDuck;
+    default: return Notice::None;
+    }
+}
+
+}  // namespace
+
+// ---- The audio service. Each call is bounded, and a handler makes three at most:
+// 300 + 3 x 500 ms, well under this node's handler_limit_ms.
+
+template <class M> M Turn::mine() const {
+    M m{};
+    m.plugin = WebRadioPlugin::kTipcInstance;
+    put(m.start, start_);
+    return m;
+}
+
+Asked Turn::request() {
+    if (!audio_) {
+        auto audio = std::make_unique<netgraph::AudioPortRef>();
+        if (!audio->connect(Reach)) return {};
+        audio_ = std::move(audio);
+        audio_->monitor(node_);
+    }
+    auto m = mine<FocusRequest>();
+    put(m.service, Player);
+    m.mode = FOCUS(Mode, GAIN);
+    const auto r = rt::call<FocusAnswer>(*audio_, m, 0, Answer_);
+    if (r.tag != rt::CallTag::Reply || r.reply.reason == FOCUS(Reason, NO_ANSWER)) return {};
+    if (r.reply.reason != FOCUS(Reason, OK)) return {true, 0, Lease::Denied};
+    return {true, r.reply.lease, lease(r.reply.state)};
+}
+
+bool Turn::renew(uint64_t lease) {
+    if (!audio_) return true;  // "down" says the rest
+    auto m = mine<FocusRenew>();
+    m.lease = lease;
+    const auto r = rt::call<FocusAnswer>(*audio_, m, 0, Answer_);
+    // A service that is busy has not said no. It ends the lease itself if it must.
+    return r.tag != rt::CallTag::Reply || r.reply.reason != FOCUS(Reason, UNKNOWN_LEASE);
+}
+
+void Turn::release(uint64_t lease) {
+    if (!audio_) return;
+    auto m = mine<FocusRelease>();
+    m.lease = lease;
+    rt::call<FocusAnswer>(*audio_, m, 0, Answer_);
+}
+
+void Turn::intent(Intent intent) {
+    if (!audio_) return;
+    auto m = mine<FocusIntent>();
+    put(m.service, Player);
+    m.intent = intent == Intent::Playing ? INTENT(PLAYING) : intent == Intent::Stopped ? INTENT(STOPPED) : INTENT(SOURCE_CHANGED);
+    rt::call<FocusAnswer>(*audio_, m, 0, Answer_);
+}
+
+// ---- The node.
+
+void WebRadioPlugin::init(WebRadioPluginState& s) {
+    s.start = ivx::plugin::newStart();
+    const char* socket = std::getenv("IVX_MPD_SOCKET");
+    s.mpd = std::make_unique<Mpd>(socket ? socket : "/run/mpd/socket", [this, &s](const Reading& r) {
+        {
+            const std::lock_guard lock(s.mutex);
+            s.heard.push_back(r);
+        }
+        rt::post_info(*this, "heard");
     });
-    ::theia::runtime::post_info(*this, "tick");
+    s.turn = std::make_unique<Turn>(*this, s.start);
+    s.radio = std::make_unique<Radio>(*s.mpd, *s.turn, now, [this, &s](const ivx::radio::State&) { broadcast_events_radio_state(whole(s)); });
+    // Whoever begins to listen is told what is: a change while it joined was told to nobody.
+    pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
+    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Identity{tipc_instance(), Name, s.start, "0.1.0", ""});
+    rt::post_info(*this, "tick");
 }
 
 void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
-    if (std::strcmp(info, "tick") != 0) return;
-    if (!pg_members<WebRadioEvent>().empty()) {
-        WebRadioEvent e{};
-        e.seq = ++s.sent;
-        broadcast_events_event(e);
+    const std::string_view what = info;
+    if (what == "tick") {
+        s.radio->tick();
+        rt::process_timers().send_after(1000, *this, "tick");
+    } else if (what == "heard") {
+        Reading r;
+        {
+            const std::lock_guard lock(s.mutex);
+            if (s.heard.empty()) return;
+            r = s.heard.front();
+            s.heard.pop_front();
+        }
+        s.radio->heard(r);
+    } else if (what == "listeners") {
+        broadcast_events_radio_state(whole(s));
+    } else if (what.substr(0, 5) == "down:") {  // the audio service: whoever comes next knows no lease of ours
+        s.turn->gone();
+        s.radio->audioGone();
     }
-    ::theia::runtime::process_timers().send_after(500, *this, "tick");
 }
 
-WebRadioStatus WebRadioPlugin::handle_call(const WebRadioStatusReq&, WebRadioPluginState& s) {
-    WebRadioStatus r{};
-    r.sent = s.sent;
-    r.listeners = static_cast<uint32_t>(pg_members<WebRadioEvent>().size());
-    return r;
+void WebRadioPlugin::handle_cast(const FocusDecision& m, WebRadioPluginState& s) {
+    s.radio->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume});
 }
+
+RadioState WebRadioPlugin::handle_call(const RadioNow&, WebRadioPluginState& s) { return whole(s); }
+
+RadioStations WebRadioPlugin::handle_call(const RadioList&, WebRadioPluginState& s) {
+    RadioStations m{};
+    stamp(m, s);
+    for (const auto& station : s.radio->list()) {
+        if (m.stations_count == std::size(m.stations)) break;
+        auto& to = m.stations[m.stations_count++];
+        put(to.station, station.id);
+        put(to.name, station.name);
+        put(to.genre, station.genre);
+        to.aside = s.radio->aside(station);
+    }
+    return m;
+}
+
+RadioAnswer WebRadioPlugin::handle_call(const RadioPlay& m, WebRadioPluginState& s) { return answer(s.radio->play(m.station), s); }
+RadioAnswer WebRadioPlugin::handle_call(const RadioNext&, WebRadioPluginState& s) { return answer(s.radio->next(), s); }
+RadioAnswer WebRadioPlugin::handle_call(const RadioStop&, WebRadioPluginState& s) { return answer(s.radio->stop(), s); }
 
 }  // namespace system_web_radio

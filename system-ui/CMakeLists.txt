@@ -1,6 +1,6 @@
 # IVX System UI (engineering prototype v0.1). Two ways in:
 # - Bazel (//system-ui:system-ui) gives the compiler, Qt, the pinned sysroot,
-#   the libraries it built (AUDIOD, IVI_CORE, EXPERIENCE, AUDIO, WIRE) and the
+#   the libraries it built (AUDIOD, IVI_CORE, CORE_NODE, EXPERIENCE, AUDIO, WIRE) and the
 #   Radio scaffold (RADIO), so the SITL radio feature is built in.
 # - ivx-hmi's top-level CMakeLists.txt (the image's recipe, the SDK) gives the
 #   sibling targets; libyaml, PipeWire and Wayland come from pkg-config, and
@@ -66,6 +66,14 @@ qt_add_executable(ivx-system-ui main.cpp)
 qt_add_executable(ivx-persona persona/main.cpp)
 target_link_libraries(ivx-persona PRIVATE Qt6::Quick)
 target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
+# Plugins that are nodes (ivi-core/node): with Theia's runtime (CORE_NODE, from Bazel),
+# which this program exports to their views. The target's SDK has none yet, and there
+# such a plugin is refused.
+if(CORE_NODE)
+    target_link_libraries(ivx-system-ui PRIVATE "${CORE_NODE}" systemui)
+    target_link_options(ivx-system-ui PRIVATE -rdynamic "-Wl,--exclude-libs,libstdc++.a")
+    target_compile_definitions(ivx-system-ui PRIVATE IVX_PLUGIN_NODES)
+endif()
 include(GNUInstallDirs)
 install(TARGETS ivx-system-ui ivx-persona RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 

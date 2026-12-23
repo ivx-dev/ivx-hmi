@@ -4,8 +4,8 @@ exports_files(["ui.cpp"])
 
 UI = [
     "//system-ui:web_radio_ui_check",
-    "//tests/plugin:fake_host",
-    "//plugins/web-radio:libweb-radio-view.so",
+    "@web_radio//:plugin.yaml",
+    "@web_radio//qml:resources.rcc",
     "//tests/plugin:libbroken-view.so",
     "//audiod:ivx-audiod-fixture",
     "//features/radio:libradio-app.so",

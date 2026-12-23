@@ -1,0 +1,17 @@
+{
+  "package": "system.web_radio",
+  "nodes": {
+    "web_radio_plugin": {
+      "handler_limit_ms": 3000
+    },
+    "process": {
+      "handler_limit_ms": 3000
+    }
+  },
+  "aliases": {
+    "process": "web_radio_plugin",
+    "view": "web_radio_view",
+    "ivi_core": "core_port",
+    "ivx_audiod": "audio_port"
+  }
+}

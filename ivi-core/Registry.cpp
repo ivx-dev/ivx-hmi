@@ -1,5 +1,6 @@
 #include "Registry.h"
 #include "Feature.h"
+#include "NodeModel.h"
 #include "PluginModel.h"
 #include <QDir>
 #include <QFileInfo>
@@ -36,6 +37,8 @@ struct Registry::Entry : QObject {
     QString error;
     std::unique_ptr<HostModel> model;
     SnapshotModel* projection = nullptr;  // model, of a fixture feature
+    NodeModel* node = nullptr;            // model, of a plugin that is a node
+    std::unique_ptr<PluginNodes::View> view;
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
     std::unique_ptr<QQmlComponent> card;
@@ -99,6 +102,8 @@ struct Registry::Entry : QObject {
         engine.reset();
         if (model) model->revoke();
         projection = nullptr;
+        node = nullptr;
+        view.reset();  // it writes to the model until here
         model.reset();
         if (loader.isLoaded()) loader.unload();
     }
@@ -157,7 +162,22 @@ struct Registry::Entry : QObject {
         transition(State::Starting);
     }
 
+    void startNode() {
+        const auto at = owner.starts_.find(plugin->id);
+        auto next = std::make_unique<NodeModel>(at == owner.starts_.end() ? QString() : at->second);
+        node = next.get();
+        begin(std::move(next));
+        QTimer::singleShot(0, node, [this] {
+            if (state != State::Starting) return;
+            QString why;
+            view = owner.nodes_->load(*plugin, node, &why);
+            if (view) loadView();
+            else fail(why);
+        });
+    }
+
     void startPlugin() {
+        if (plugin->node) return startNode();
         auto link = std::make_unique<PluginModel>(socket, plugin->routes, plugin->callMs);
         auto* opening = link.get();
         begin(std::move(link));
@@ -210,7 +230,7 @@ struct Registry::Entry : QObject {
     // The view: code from the plugin's own directory, vouched for by who installed it.
     bool loadView() {
         const auto guard = model->dispatch();
-        if (!loader.load()) return fail(loader.errorString());
+        if (!view && !loader.load()) return fail(loader.errorString());
         engine = std::make_unique<QQmlEngine>();
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
             const bool full = value.toObject()["kind"] == "full";
@@ -303,21 +323,41 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
         if (read.outcome == PluginRead::Loaded) {
             // The module's name is its place in the process's resources: one owner each.
             const auto taken = [&](const auto& entry) { return entry.second->plugin && entry.second->plugin->qml == plugin.qml; };
+            const auto same = [&](const auto& entry) { return plugin.id && entry.second->plugin && entry.second->plugin->id == plugin.id; };
             if (const auto missing = unmet(plugin, offered); !missing.isEmpty()) refuse(missing);
             else if (find(plugin.name)) refuse("another feature has this name");
             else if (std::any_of(entries_.begin(), entries_.end(), taken) ||
                      QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/')))
                 refuse("view.qml " + plugin.qml + " is taken");
+            else if (const auto other = std::find_if(entries_.begin(), entries_.end(), same); other != entries_.end())
+                refuse(QString("id %1 is already %2's").arg(plugin.id).arg(other->first));
+            else if (plugin.node && !nodes_) refuse("this build has no node of IVI Core's");
         }
         if (read.outcome == PluginRead::Loaded) {
             auto entry = std::make_unique<Entry>(*this, plugin, sockets + "/" + plugin.name + "/ui.sock");
-            if (const auto problem = viewProblem(plugin); !problem.isEmpty()) refuse(problem);
+            if (const auto problem = plugin.node ? nodes_->problem(plugin) : viewProblem(plugin); !problem.isEmpty()) refuse(problem);
             else entries_.emplace(plugin.name, std::move(entry));
+            if (plugin.node && read.outcome == PluginRead::Loaded) nodes_->know(plugin);
         }
         found.append({dir.name, read.outcome, read.reason});
     }
+    // All of them are known when the first can attach.
+    if (QString why; nodes_ && !nodes_->serve(&why)) qCritical("plugins' nodes: %s", qPrintable(why));
     notify();
     return found;
+}
+
+void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
+    nodes_ = std::move(nodes);
+    nodes_->attached = [this](uint32_t id, const QString& start) {
+        QMetaObject::invokeMethod(this, [this, id, start] { attached(id, start); }, Qt::QueuedConnection);
+    };
+}
+
+void Registry::attached(uint32_t id, const QString& start) {
+    starts_[id] = start;
+    for (const auto& [name, entry] : entries_)
+        if (entry->node && entry->plugin->id == id) return entry->node->attached(start);
 }
 
 bool Registry::isPlugin(const QString& id) const {

@@ -1,0 +1,90 @@
+// IVI Core with its node, as the System UI has it, in a process that a test can kill:
+//   core_host PLUGINS SERVICES
+// On stdin, each answered with one line:
+//   show NAME KIND       ok, or why not
+//   see NAME             {available, link, revision, state} of what its view is given
+//   text NAME ITEM       the item's `text`
+//   press NAME ITEM      a finger on it
+//   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
+#include "NodeModel.h"
+#include "Registry.h"
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSocketNotifier>
+#include <QTest>
+#include <cstdio>
+#include <unistd.h>
+
+using State = ivx::Registry::State;
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (argc != 3) return 2;
+    ivx::Registry core;
+    core.useNodes(ivx::makePluginNodes());
+    for (const auto& f : core.discoverPlugins({argv[1]}, {}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", "audio-focus/1"}); }))
+        std::printf("%s: %s\n", qPrintable(f.name), f.outcome == ivx::PluginRead::Loaded ? "loaded" : qPrintable(f.reason));
+    QQuickWindow window;
+    window.resize(1600, 600);
+    window.show();
+    std::map<QString, QPointer<QQuickItem>> views;
+    const auto item = [&](const QString& name, const QString& part) -> QQuickItem* {
+        auto* view = views[name].data();
+        return view ? view->findChild<QQuickItem*>(part) : nullptr;
+    };
+    const auto carryOut = [&](const QStringList& w) -> QString {
+        const auto name = w.value(1), part = w.value(2);
+        if (w[0] == "show") {
+            if (core.state(name) == State::Registered && !core.initialize(name)) return core.error(name);
+            if (!QTest::qWaitFor([&] { return core.state(name) != State::Starting; }, 5000)) return "slow";
+            auto* view = core.present(name, part);
+            if (!view) return "no view: " + core.error(name);
+            view->setParentItem(window.contentItem());
+            view->setX(name == "counter" ? 900 : 0);
+            view->setSize({800, 500});
+            views[name] = view;
+            return "ok";
+        }
+        if (w[0] == "see") {
+            auto* model = views[name] ? qobject_cast<ivx::NodeModel*>(views[name]->property("model").value<QObject*>()) : nullptr;
+            if (!model) return "{}";
+            return QJsonDocument(QJsonObject{{"available", model->available()}, {"link", model->link()},
+                                             {"revision", qint64(model->revision())}, {"state", QJsonObject::fromVariantMap(model->state())}})
+                .toJson(QJsonDocument::Compact);
+        }
+        if (w[0] == "text") return item(name, part) ? item(name, part)->property("text").toString() : "nothing";
+        if (w[0] == "press") {
+            auto* at = item(name, part);
+            if (!at || !at->isEnabled()) return "not to be pressed";
+            QTest::mouseClick(&window, Qt::LeftButton, {}, at->mapToScene(QPointF(at->width() / 2, at->height() / 2)).toPoint());
+            return "ok";
+        }
+        if (w[0] == "close") {
+            if (!core.deactivate(name)) return "not open";
+            if (!QTest::qWaitFor([&] { return core.state(name) == State::Registered; }, 5000)) return "slow";
+            QFile maps("/proc/self/maps");
+            return maps.open(QIODevice::ReadOnly) && maps.readAll().contains(("/" + name + "/view/").toUtf8()) ? "mapped" : "gone";
+        }
+        return "what?";
+    };
+    QByteArray buffered;
+    QSocketNotifier input(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&input, &QSocketNotifier::activated, &app, [&] {
+        char chunk[512];
+        const auto size = ::read(STDIN_FILENO, chunk, sizeof chunk);
+        if (size <= 0) return app.quit();
+        buffered.append(chunk, size);
+        for (qsizetype end; (end = buffered.indexOf('\n')) >= 0;) {
+            const auto line = buffered.left(end);
+            buffered.remove(0, end + 1);
+            std::printf("= %s\n", qPrintable(carryOut(QString::fromUtf8(line).split(' '))));
+            std::fflush(stdout);
+        }
+    });
+    std::printf("listening\n");
+    std::fflush(stdout);
+    return app.exec();
+}

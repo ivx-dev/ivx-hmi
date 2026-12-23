@@ -1,0 +1,8 @@
+{
+  "package": "system.counter",
+  "nodes": {},
+  "aliases": {
+    "process": "counter_plugin",
+    "view": "counter_view"
+  }
+}

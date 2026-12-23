@@ -85,14 +85,15 @@ struct Plugin {
     }
 };
 
-// One connection to a plugin's address, and away again.
-void knock(uint32_t plugin) {
-    sockaddr_tipc to{};
-    to.family = AF_TIPC;
-    to.addrtype = TIPC_SERVICE_ADDR;
-    to.addr.name.name = {0xd0495301, plugin};
+// A socket that comes to a plugin's address, on top of whoever has it, and goes.
+void visit(uint32_t plugin) {
+    sockaddr_tipc at{};
+    at.family = AF_TIPC;
+    at.addrtype = TIPC_SERVICE_ADDR;
+    at.scope = TIPC_NODE_SCOPE;
+    at.addr.name.name = {0xd0495301, plugin};
     const int fd = ::socket(AF_TIPC, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-    if (::connect(fd, reinterpret_cast<const sockaddr*>(&to), sizeof to) != 0) qFatal("nobody there");
+    if (::bind(fd, reinterpret_cast<const sockaddr*>(&at), sizeof at) != 0) qFatal("no address");
     ::close(fd);
 }
 
@@ -206,36 +207,41 @@ int main(int argc, char** argv) {
 
     // ---- A plugin that starts again.
     {
-        // Its next process asks before the end of this one is known. While both have the address TIPC takes them in
-        // turn: an odd number of connections more, and the service meets the other one.
-        int swallowed = 0;
-        for (const int more : {0, 1}) {
-            radio = std::make_unique<Plugin>(1, QString("old%1").arg(more));
-            const auto old = radio->request("mpd", Gain).lease;
-            CHECK(old && radio->granted());
-            Plugin next(1, QString("new%1").arg(more));
-            CHECK(next.reason(QString("renew %1").arg(old)) == UnknownLease && service.heard("mpd.service", 0));
-            if (more) knock(1);
-            const auto again = next.request("mpd", Gain).lease;
-            CHECK(again && service.heard("mpd.service", 1));
-            QTest::qWait(200);
-            swallowed += !radio->told.isEmpty();
+        // While it lives, another process does not get its address: Theia looks who is there.
+        {
+            radio = std::make_unique<Plugin>(1, "s2");
+            const auto lease = radio->request("mpd", Gain).lease;
+            CHECK(lease && radio->granted());
+            QProcess second;
+            second.start(Program, {"1", "s3"});
+            CHECK(second.waitForFinished(5000) && second.exitCode() == 3);
+            CHECK(radio->reason(QString("renew %1").arg(lease)) == Ok && service.heard("mpd.service", 1));
             radio->kill();
-            // Whichever of them was told, this one knows in the end.
-            const auto knows = [&](const QByteArray& what) {
-                return QTest::qWaitFor([&] { return !next.told.isEmpty() && next.told.last().contains(what); }, 3000);
-            };
-            const auto lease = " " + QByteArray::number(again);
-            CHECK(knows(lease + " 3 1 0 0"));
-            CHECK(next.reason("renew" + lease) == Ok && service.heard("mpd.service", 1));
-            service.tell("call");
-            CHECK(knows(lease + " 4 4 0 0"));
-            service.tell("end");
-            CHECK(knows(lease + " 3 2 0 1") && service.heard("mpd.service", 1));
-            next.kill();
             CHECK(service.heard("mpd.service", 0));
         }
-        CHECK(swallowed == 1);  // else this has shown only the easy half
+        // Its next process may ask before the end of this one is known: this one has no address, so that the other
+        // can ask at once, and its end is another socket's, which comes to the address and goes.
+        {
+            Plugin old(1, "old", {"--no-address"});
+            const auto lost = old.request("mpd", Gain).lease;
+            CHECK(lost);
+            radio = std::make_unique<Plugin>(1, "new");
+            CHECK(radio->reason(QString("renew %1").arg(lost)) == UnknownLease && service.heard("mpd.service", 0));
+            const auto again = radio->request("mpd", Gain).lease;
+            CHECK(again && radio->granted() && service.heard("mpd.service", 1));
+            visit(1);
+            const auto lease = " " + QByteArray::number(again);
+            // What it was told may have gone to the other one: so it hears the last word once more.
+            CHECK(QTest::qWaitFor([&] { return !radio->told.isEmpty(); }, 3000) && radio->told.takeFirst().contains(lease + " 3 1 0 0"));
+            CHECK(radio->reason("renew" + lease) == Ok && service.heard("mpd.service", 1));
+            service.tell("call");
+            CHECK(radio->hears(Suspended, LossTransient, Ok));
+            service.tell("end");
+            CHECK(QTest::qWaitFor([&] { return !radio->told.isEmpty() && radio->told.last().contains(lease + " 3 2 0 1"); }, 3000));
+            CHECK(service.heard("mpd.service", 1));
+            radio->kill();
+            CHECK(service.heard("mpd.service", 0));
+        }
         // The one after that finds nothing in its way.
         radio = std::make_unique<Plugin>(1, "s4");
         CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && service.heard("mpd.service", 1));

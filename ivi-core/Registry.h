@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Plugin.h"
+#include "PluginNodes.h"
 #include "SnapshotModel.h"
 #include <QJsonObject>
 #include <QStringList>
@@ -29,6 +30,8 @@ public:
     bool discover(const QString& app, const QString& backend, const QJsonObject& expected);
     // What this device offers, asked at each plugin's discovery and activation.
     using PlatformSource = std::function<Platform()>;
+    // For the plugins that are nodes, before they are discovered. Without it they are refused.
+    void useNodes(std::unique_ptr<PluginNodes> nodes);
     // Read <root>/*/plugin.yaml in name order. Hosts listen at <sockets>/<name>/ui.sock.
     struct Found {
         QString name;
@@ -72,6 +75,9 @@ signals:
 private:
     void notify();
     bool notificationPending_ = false;
+    void attached(uint32_t id, const QString& start);
+    std::unique_ptr<PluginNodes> nodes_;  // outlives the views in the entries
+    std::map<uint32_t, QString> starts_;  // the plugins that attached, by id
     struct Entry;
     Entry* find(const QString& id) const;
     std::map<QString, std::unique_ptr<Entry>> entries_;

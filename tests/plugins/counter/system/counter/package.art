@@ -1,0 +1,35 @@
+// The smallest plugin with a view, from Theia's scaffold: a number, and a button that adds to it. For the test of
+// two plugins side by side (//tests/web-radio:node_test). After a change: plugins/generate tests/plugins/counter.
+package system.counter
+
+import system.ivx_plugin.*
+
+message CounterState  { PluginStamp stamp  uint32 count }
+message CounterNow    { }
+message CounterAdd    { uint32 more }
+message CounterAnswer { PluginReason reason  CounterState state }
+
+interface senderReceiver CounterEvents  { data CounterState counter_state }
+interface clientServer   CounterControl {
+    operation Now(in request: CounterNow) returns CounterState
+    operation Add(in request: CounterAdd) returns CounterAnswer
+}
+
+node atomic CounterPlugin {
+    tipc type=0xd0495301 instance=2
+    requires_timers
+    reporting = true
+    ports {
+        server control provides CounterControl
+        sender events  provides CounterEvents
+    }
+}
+
+node atomic CounterView {
+    tipc type=0xd0495302 instance=2
+    reporting = true
+    ports {
+        client   control requires CounterControl
+        receiver events  requires CounterEvents
+    }
+}

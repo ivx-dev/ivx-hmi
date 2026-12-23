@@ -146,8 +146,11 @@ PluginRead readPlugin(const QString& directory) {
         m.ui = descriptor(m.name, view);
         m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
 
-        // The module's own part is Nina's; only what the view leans on is read.
+        // The module's own part is Nina's; only what the view leans on is read. A plugin
+        // with an id and no module is a node: its operations are typed messages.
         const auto module = root["module"].toObject();
+        m.node = m.id && !root.contains("module");
+        if (m.node && view.contains("ui")) throw Refusal("view.ui: a node has no routes");
         QStringList served;
         for (const auto& route : module["routes"].toArray())
             served.append(route.isObject() ? route.toObject()["path"].toString() : route.toString());
@@ -156,7 +159,7 @@ PluginRead readPlugin(const QString& directory) {
             if (!served.contains(route)) throw Refusal("view.ui: not in module.routes: " + route);
         for (const auto* route : {"/ui/state", "/ui/events"})
             if (m.routes.contains(route)) throw Refusal(QString("view.ui: %1 is the host's to read").arg(route));
-        if (!served.contains("/ui/state")) throw Refusal("module.routes has no /ui/state");
+        if (!m.node && !served.contains("/ui/state")) throw Refusal("module.routes has no /ui/state");
         if (const auto ms = module["limits"].toObject().value("call_ms"); !ms.isUndefined()) {
             if (!ms.isDouble() || ms.toInteger() < 1 || ms.toInteger() > 60000)
                 throw Refusal("module.limits.call_ms must be 1 to 60000");
@@ -238,6 +241,7 @@ QList<PluginDir> pluginDirs(const QStringList& roots) {
 }
 
 QString viewProblem(const PluginManifest& plugin) {
+    if (plugin.node) return "a plugin that is a node comes with the image";
     const auto metadata = QPluginLoader(plugin.library).metaData();
     if (metadata["IID"] != IVX_VIEW_IID) return "view.library is not an " IVX_VIEW_IID;
     if (metadata["MetaData"].toObject()["plugin"] != plugin.name) return "view.library belongs to another plugin";

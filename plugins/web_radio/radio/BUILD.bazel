@@ -1,0 +1,34 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+exports_files(["FakeMpd.h"])
+
+# What the radio does: plain C++, no Theia and no Qt. The plugin's node calls it.
+cc_library(
+    name = "radio",
+    srcs = ["Mpd.cpp", "Radio.cpp", "Stations.cpp"],
+    hdrs = ["Mpd.h", "Radio.h", "Stations.h"],
+    includes = ["."],
+    linkopts = ["-pthread"],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "fake_mpd",
+    testonly = True,
+    hdrs = ["FakeMpd.h"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "radio_test",
+    size = "small",
+    srcs = ["radio_test.cpp"],
+    deps = [":radio"],
+)
+
+cc_test(
+    name = "mpd_test",
+    size = "small",
+    srcs = ["mpd_test.cpp"],
+    deps = [":fake_mpd", ":radio"],
+)

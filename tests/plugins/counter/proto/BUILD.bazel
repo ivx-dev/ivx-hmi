@@ -1,0 +1,10 @@
+# //proto:platform_protos: this plugin's messages, for its process and for its library, with those of the packages
+# it imports.
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "platform_protos",
+    deps = ["//proto/system/counter"],
+)

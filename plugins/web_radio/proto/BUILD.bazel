@@ -1,14 +1,10 @@
-# //proto:platform_protos — this plugin's messages, for its process and for its library. Only
-# the runtime's headers: a library must not hold a runtime of its own.
+# //proto:platform_protos: this plugin's messages, for its process and for its library, with those of the packages
+# it imports.
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
 cc_library(
     name = "platform_protos",
-    srcs = ["//proto/system/web_radio:web_radio_pb_c"],
-    hdrs = ["//proto/system/web_radio:web_radio_pb_h"],
-    includes = ["."],
-    copts = ["-fPIC"],
-    deps = ["@pero_theia//platform/runtime:node_library_headers"],
+    deps = ["//proto/system/web_radio"],
 )

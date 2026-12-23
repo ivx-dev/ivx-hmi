@@ -1,5 +1,9 @@
 package system.web_radio
 
+import system.ivx_plugin.*
+import system.ivi_core.*
+import system.ivxaudio.*
+
 composition WebRadioPlugin { prototype WebRadioPlugin web_radio_plugin }    // a process
 composition WebRadioView   { prototype WebRadioView   web_radio_view }      // a library (gen-fc --library)
 
@@ -7,8 +11,12 @@ composition WebRadioView   { prototype WebRadioView   web_radio_view }      // a
 composition WebRadioWiring {
     prototype WebRadioPlugin process
     prototype WebRadioView   view
-    connect view.plugin to process.calls
+    prototype CorePort       ivi_core
+    prototype AudioPort      ivx_audiod
+    connect view.control to process.control
+    connect process.core to ivi_core.core
+    connect process.audio to ivx_audiod.focus
 }
 
-// What is deployed. The view is not: the process that loads it is another system's.
+// What is deployed. The view is not: IVI Core loads it.
 cluster Applications { composition WebRadioPlugin web_radio }

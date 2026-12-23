@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Theia's generated files of one plugin, made anew from its model: after a change of
+system/<package>/*.art. What a person writes (impl/, the model) is left alone.
+
+    THEIA_ROOT=<checkout> plugins/generate plugins/web_radio
+    THEIA_ROOT=<checkout> plugins/generate plugins/common      # IVI Core's port, the shared messages
+
+THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
+on PATH is the one that belongs to it. The files are committed: a build needs neither.
+"""
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+where = pathlib.Path(sys.argv[1])  # in this repository
+top = pathlib.Path(__file__).resolve().parent.parent
+here = top / where
+name = here.name
+theia = pathlib.Path(os.environ["THEIA_ROOT"]).resolve()
+
+pin = re.search(r'module_name = "pero_theia",\s*commit = "(\w+)"', (top / "MODULE.bazel").read_text())[1]
+have = subprocess.run(["git", "-C", theia, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+if pin != have:
+    sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
+
+if name == "common":
+    with tempfile.TemporaryDirectory() as tmp:
+        out = pathlib.Path(tmp)
+        subprocess.run(["artheia", "gen-fc", "system/ivi_core/component.art", "--composition", "IviCore",
+                        "--out", out / "apps", "--proto-out", out / "proto"], cwd=here, check=True)
+        # gen-fc names the proto of an imported package and does not write it.
+        python = pathlib.Path(shutil.which("artheia")).resolve().parent / "python"
+        subprocess.run([python, "-c", "import sys; from artheia.generators.proto_package import generate_package_proto as g; g(*sys.argv[1:])",
+                        "system/ivx_plugin/package.art", out / "proto"], cwd=here, check=True)
+        for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*")]:
+            to = here / ("lib" if f.suffix == ".hh" else f.parent.relative_to(out)) / f.name
+            if f.name != "CorePort_netgraph.hh":  # it calls nobody
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(f, to)
+    sys.exit()
+
+# The scaffold's own, but changed by hand.
+hand = [here / f for f in ("MODULE.bazel", "README.md", ".gitignore", "proto/BUILD.bazel", f"proto/system/{name}/BUILD.bazel")]
+kept = {f: f.read_bytes() for f in hand}
+subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name],
+               cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)
+for f, data in kept.items():
+    f.write_bytes(data)
+
+# The generator takes the host's nanopb, which this build does not have (Theia's runtime
+# brings it), and names targets for the imported models that nobody makes:
+# //proto:platform_protos has their messages.
+odd = re.compile(r'-l:libprotobuf-nanopb\.a|# imported package.s proto|"@ivx_hmi//\S+_(proto|impl)",')
+for f in here.glob("apps/*/*/BUILD.bazel"):
+    if f.parent.name != "impl":
+        f.write_text("".join(line for line in f.read_text().splitlines(True) if not odd.search(line)))
+
+(here / "config").mkdir(exist_ok=True)
+subprocess.run(["artheia", "gen-params", f"system/{name}/component.art", "--out", f"config/{name}.json"], cwd=here, check=True)

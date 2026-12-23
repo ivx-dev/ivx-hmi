@@ -1,0 +1,16 @@
+package system.counter
+
+import system.ivx_plugin.*
+
+composition CounterPlugin { prototype CounterPlugin counter_plugin }    // a process
+composition CounterView   { prototype CounterView   counter_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition CounterWiring {
+    prototype CounterPlugin process
+    prototype CounterView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition CounterPlugin counter }

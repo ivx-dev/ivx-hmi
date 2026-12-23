@@ -1,22 +1,16 @@
-// The two hooks of WebRadioView as a loadable node. WRITE-ONCE, yours.
-//
-// Both run on the thread that opens and destroys the NodeLibrary, not on the node's own. `host`
-// is what the process gave to NodeLibrary::open(); it gets node_loaded()'s result from user().
+// What happens when IVI Core loads the radio's view and when it unloads it.
 #pragma once
 
-// The id of what this library shares with the process beside Theia's runtime (its Qt, a common
-// library ...). The process compares it before it loads. Empty: nothing to compare.
-#define THEIA_CONSUMER_ID ""
+#include "ViewLink.h"
+
+#define THEIA_CONSUMER_ID IVX_VIEW_NODE("web-radio")
 
 namespace system_web_radio {
 
-// The node has its address and has not started: no handler has run.
-inline void* node_loaded(WebRadioView& /*node*/, void* host) {
-    return host;
-}
+// `host` is Core's ViewLink. The node has its address and has not started.
+inline void* node_loaded(WebRadioView& node, void* host) { return node.state().view.loaded(node, host); }
 
-// The node has stopped: no handler runs any more, and the node is still there.
-inline void node_unloading(WebRadioView& /*node*/, void* /*user*/) {
-}
+// The node has stopped: no handler runs any more.
+inline void node_unloading(WebRadioView& node, void* /*user*/) { node.state().view.unloading(); }
 
 }  // namespace system_web_radio

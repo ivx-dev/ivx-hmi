@@ -1,0 +1,10 @@
+name: counter
+id: 2
+version: 0.1.0
+targets: [ivx]
+needs: [ivx-view/2]
+view:
+  title: Counter
+  library: libCounterView.so
+  qml: Counter.View
+  presentations: [{id: full, kind: full}]

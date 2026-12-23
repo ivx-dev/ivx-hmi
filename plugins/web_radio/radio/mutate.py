@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Mutation check for what the radio does (run by hand, not by CI): each entry takes
+one rule out and expects its test to fail. The source is restored afterwards. Never
+two at once in one checkout. Exit 0 when every one is killed.
+
+    python3 plugins/web_radio/radio/mutate.py [NAME-PART]
+"""
+import pathlib, re, subprocess, sys
+
+root = pathlib.Path(__file__).resolve().parents[3]
+R, S, D = "radio", "stations", "mpd"
+FILE = {R: "Radio.cpp", S: "Stations.cpp", D: "Mpd.cpp"}
+M = [
+ # the module's behaviour
+ (R, "it plays before its turn", "        turn_ = Turn::Asked;\n    }", "        turn_ = Turn::Mine;\n    }"),
+ (R, "no answer from the audio service taken for a yes", "if (!asked.answered) return end(Problem::AudioNoAnswer);", ""),
+ (R, "a denied turn taken for a wait", "if (asked.state == Lease::Denied) return end(Problem::OtherSource);", ""),
+ (R, "it plays without being heard", "const bool sound = !r.failed && r.playing && r.decoding;", "const bool sound = !r.failed && r.playing;"),
+ (R, "a player's error not seen", "        } else if (r.failed) {\n            silent(Problem::DidNotPlay);\n", ""),
+ (R, "stopped at once not seen", "        } else if (!r.playing) {\n            silent(Problem::StoppedAtOnce);\n", ""),
+ (R, "it waits for sound for ever", "} else if (now - since_ >= Settle) {", "} else if (false) {"),
+ (R, "it does not wait for sound", "} else if (now - since_ >= Settle) {", "} else {"),
+ (R, "a player that never answers is waited for", "if (asked_ && now - since_ >= Settle) {", "if (false) {"),
+ (R, "a late answer taken for a failure", "if (asked_ && now - since_ >= Settle) {", "if (asked_) {"),
+ (R, "a player lost while it plays is not seen", "if (asked_) {  // not one word since the last look", "if (false) {"),
+ (R, "one that plays is looked at every second", "&& now - since_ >= Watch", ""),
+ (R, "one quiet look is enough", "++quiet_ >= 2", "++quiet_ >= 1"),
+ (R, "quiet looks counted over sound between", "if (sound && !stalled) quiet_ = 0;", "if (sound && !stalled) {}"),
+ (R, "a stream that stands still not seen", "if (sound && !stalled)", "if (sound)"),
+ (R, "stopped while it plays taken for quiet", "else if (r.failed || !r.playing) silent(Problem::StoppedPlaying);", ""),
+ (R, "a silent station not set aside", "    aside_.insert(state_.station);\n", ""),
+ (R, "the person's pick swapped for another", "if (pick_ || tried_ >= list_.size())", "if (tried_ >= list_.size())"),
+ (R, "next says every station that fails", "if (pick_ || tried_ >= list_.size())", "if (true)"),
+ (R, "next takes a station set aside", "if (!aside(s) && s.id != left_)", "if (s.id != left_)"),
+ (R, "next brings back the one it left", "if (!aside(s) && s.id != left_)", "if (!aside(s))"),
+ (R, "next always from the list's start", "if (list_[i].id == state_.station) at = i + 1;", ""),
+ (R, "next with nothing playing", "    if (state_.phase == Phase::Stopped) return {Reason::Refused, Problem::NothingPlays};\n", ""),
+ (R, "a change of station not told", "audio_.intent(Intent::SourceChanged);", "{}"),
+ (R, "F6 the wish to play told only when it is heard", "    audio_.intent(Intent::Playing);\n    changed();\n    return {};", "    changed();\n    return {};"),
+ (R, "the end not told", "        audio_.intent(Intent::Stopped);\n", ""),
+ (R, "the turn kept after the end", "        audio_.release(lease_);\n", ""),
+ (R, "a lost turn given back", "        turn_ = Turn::None;  // gone already: nothing to give back\n", ""),
+ (R, "a pause ignored", "        turn_ = Turn::Suspended;\n        player_.stop();", "        return;"),
+ (R, "a paused stream runs on", "        turn_ = Turn::Suspended;\n        player_.stop();", "        turn_ = Turn::Suspended;"),
+ (R, "resumed against the person's wish", "if (d.resume) granted();\n            else end(Problem::None);", "granted();"),
+ (R, "a duck taken for a grant", "else if (turn_ == Turn::Suspended && d.notice == Notice::Restored)", "else"),
+ (R, "a turn that ran out not told apart", "d.expired ? Problem::TurnRanOut : Problem::OtherSource", "Problem::OtherSource"),
+ (R, "the audio service gone, and it plays on", "    turn_ = Turn::None;\n    end(Problem::AudioGone);\n", ""),
+ (R, "a player gone sets no word", "if (r.what == Reading::NotReachable) return void(end(Problem::PlayerNotReachable));", ""),
+ (R, "a player's no blamed on the station", "    if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));\n", ""),
+ (R, "a bad address played as if sent", "if (taken == Player::BadAddress) return end(Problem::DidNotPlay, s.name);", ""),
+ (R, "a player not there taken for one that is", "if (taken == Player::NotReachable) return end(Problem::PlayerNotReachable);", ""),
+ (R, "the revision stands still", "    ++state_.revision;\n", ""),
+ (S, "general words count", ' || word == "radio" || word == "the" || word == "fm" || word == "station"', ""),
+ (S, "marks count", 'trim(s.substr(0, end), ".,!?\'\\"")', "s.substr(0, end)"),
+ (S, "capitals count", "if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');", "{}"),
+ (S, "a station with no name of its own matches nothing said", "    if (name.empty()) return nullptr;\n", '    if (name.empty()) return &list[0];\n'),
+ # F1 to F6: the module's faults
+ (R, "F1 play starts a stream while the car has paused it", "if (turn_ == Turn::Mine) return begin(*s);\n    // Not", "if (turn_ != Turn::Asked) return begin(*s);\n    // Not"),
+ (R, "F1 next starts a stream while the car has paused it", "if (turn_ == Turn::Mine) return begin(*s);\n    choose", "if (turn_ != Turn::Asked) return begin(*s);\n    choose"),
+ (R, "F2 the player plays on over a new start", "    player_.stop();\n}\n\nvoid Radio::changed", "}\n\nvoid Radio::changed"),
+ (R, "F3 the player plays on after the end", "Answer Radio::end(Problem why, std::string about) {\n    player_.stop();", "Answer Radio::end(Problem why, std::string about) {"),
+ (R, "F4 the wish outlives a failure", "    state_.wanted = false;\n", ""),
+ (R, "F4 an old problem stays after a stop", "    state_.problem = why;\n", "    if (why != Problem::None) state_.problem = why;\n"),
+ (R, "F5 a station heard stays aside", "            aside_.erase(state_.station);\n", ""),
+ # and more than the module did
+ (R, "a second turn asked while it waits", "    if (turn_ == Turn::None) {\n        const auto asked", "    if (turn_ != Turn::Mine) {\n        const auto asked"),
+ (R, "an old decision obeyed", " || d.revision < revision_", ""),
+ (R, "another lease's decision obeyed", " || d.lease != lease_", ""),
+ (R, "a new lease judged by the old one's count", "        revision_ = 0;\n", ""),
+ (R, "an earlier station's answer taken for this one's", "r.start != start_ || ", ""),
+ (R, "a player begun anew blamed on the station", "    if (r.fresh && !r.playing) return void(end(Problem::PlayerNotReachable));\n", ""),
+ (R, "a lease not renewed", "now - renewed_ >= Renew", "false"),
+ (R, "a lease renewed every second", "        renewed_ = now;\n", ""),
+ (R, "a lease the service does not know kept", "if (!audio_.renew(lease_))", "if (audio_.renew(lease_), false)"),
+ # the connection
+ (D, "a control character sent", "if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) return std::nullopt;", ""),
+ (D, "a quote not escaped", """if (c == '"' || c == '\\\\') out += '\\\\';""", ""),
+ (D, "no word that mpd is not there", "if (link_ == Link::Down) return NotReachable;", ""),
+ (D, "who waits is not told", "        if (start) heard_({Reading::NotReachable, start});\n", ""),
+ (D, "a stop forgotten while mpd is away", "            if (stopped || start) orders_.push_back", "            if (false) orders_.push_back"),
+ (D, "a stopped start still waited for", "if (o.kind != Kind::Ping) start = o.start;", "if (o.start) start = o.start;"),
+ (D, "any program taken for mpd", 'greeted_ = l.rfind("OK MPD", 0) == 0;', "greeted_ = true;"),
+ (D, "the queue of answers without an end", "if (owed_.size() > MostOwed) return;", ""),
+ (D, "every unanswered stop said again", "if (said && !std::exchange(*said, true))", "if (said)"),
+ (D, "a start said again on a new connection", "kind == Kind::Status ? &status : nullptr", "&status"),
+ (D, "a question lost with its connection", "kind == Kind::Status ? &status : nullptr", "nullptr"),
+ (D, "a new connection not told", "        r.fresh = begun_ != o.start;\n", ""),
+ (D, "a refused start not told", "        if (!refused) return;\n", "        return;\n"),
+ (D, "a client not allowed blamed on the station", 'if (l.rfind("ACK [4@", 0) == 0) r.what = Reading::Refused;', ""),
+ (D, "a station refused blamed on the player", 'if (l.rfind("ACK [4@", 0) == 0) r.what', "r.what"),
+ (D, "an answer mixed with the next", "auto r = std::exchange(reading_, {});", "auto r = reading_;"),
+ (D, "the last stop not sent", "(greeted_ && owed_.empty())", "true"),
+ (D, "a stuck mpd keeps the end", "Steady::now() >= *farewell || ", ""),
+ (D, "a broken connection taken for mpd gone", "if (was && Steady::now() - from > Again) continue;", ""),
+]
+
+
+def main():
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
+    bad = run = 0
+    for part, name, old, new in M:
+        if only not in name:
+            continue
+        source = root / "plugins/web_radio/radio" / FILE[part]
+        text = source.read_text()
+        if text.count(old) != 1:
+            print(f"BAD       {name}: pattern found {text.count(old)} times", flush=True)
+            bad += 1
+            continue
+        run += 1
+        test = "mpd_test" if part == D else "radio_test"
+        try:
+            source.write_text(text.replace(old, new))
+            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8", "--test_timeout=30",
+                                f"@web_radio//radio:{test}"], cwd=root, capture_output=True, text=True)
+        finally:
+            source.write_text(text)
+        said = p.stdout + p.stderr
+        if p.returncode == 0 or "FAILED TO BUILD" in said:
+            print(f"{'SURVIVED' if p.returncode == 0 else 'NOBUILD '}  {name}", flush=True)
+            bad += 1
+            continue
+        log = (root / f"bazel-testlogs/external/web_radio+/radio/{test}/test.log").read_text(errors="replace")
+        where = re.findall(r"Failed at ([0-9]+)", log)
+        print(f"killed    {name}: {'line ' + where[0] if where else 'TIMEOUT' if 'TIMEOUT' in said else 'NONE: look at the log'}", flush=True)
+    print(f"{run} mutations run, {bad} not killed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

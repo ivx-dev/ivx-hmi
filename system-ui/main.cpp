@@ -48,6 +48,10 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "refused feature %s\n", qPrintable(args[i + 2]));
     // A plugin that plays gets its focus from ivx-audiod; without it there is none to offer.
     QStringList facilities{"ivx-view/1"};
+#ifdef IVX_PLUGIN_NODES
+    shell.core.useNodes(ivx::makePluginNodes());
+    facilities << "ivx-view/2";
+#endif
     if (qEnvironmentVariable("IVX_AUDIO_BACKEND") == "service") facilities << "audio-focus/1";
     const auto platform = [&] { return ivx::readPlatform(services, facilities); };
     for (const auto& refused : platform().refused)

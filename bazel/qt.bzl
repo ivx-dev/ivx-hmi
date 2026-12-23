@@ -31,10 +31,10 @@ def qt_build(name, srcs, outs, args = "", project = "CMakeLists.txt", visibility
         toolchains = ["@bazel_tools//tools/cpp:current_cc_toolchain"],
         tools = [
             "@bazel_tools//tools/cpp:current_cc_toolchain",
-            "@cmake//:all",
-            "@cmake//:bin/cmake",
-            "@ninja",
-            "@noble_sysroot//:ROOT",
-            "@qt//:PREFIX",
+            Label("@cmake//:all"),
+            Label("@cmake//:bin/cmake"),
+            Label("@ninja"),
+            Label("@noble_sysroot//:ROOT"),
+            Label("@qt//:PREFIX"),
         ],
     )

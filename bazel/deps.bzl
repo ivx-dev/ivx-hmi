@@ -44,7 +44,22 @@ def _qt_impl(rctx):
     if not rctx.path("qt/lib/libQt6Quick.so.6").exists:
         fail("Qt {}: libQt6Quick missing after extraction".format(QT_VERSION))
     rctx.file("BUILD.bazel", """\
+load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
+
 package(default_visibility = ["//visibility:public"])
+
+# Qt Core for what Bazel compiles itself: a plugin's view node. No moc here.
+cc_import(
+    name = "libQt6Core",
+    shared_library = "qt/lib/libQt6Core.so.6",
+)
+
+cc_library(
+    name = "core",
+    hdrs = glob(["qt/include/QtCore/**"]),
+    includes = ["qt/include", "qt/include/QtCore"],
+    deps = [":libQt6Core"],
+)
 
 # The prefix is passed to CMake by absolute path (see //bazel:cmake.bzl); this
 # marker makes the repository a build input.

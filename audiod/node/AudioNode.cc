@@ -3,11 +3,13 @@
 #include "lib/AudioPort.hh"
 
 #include "TipcMux.hh"
+#include "TipcTopology.hh"
 
 #include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <linux/tipc.h>
+#include <map>
 #include <mutex>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -235,50 +237,11 @@ private:
     std::thread thread_;
 };
 
-// Every node that leaves the plugins' address. Not the TipcTopology of the pinned
-// Theia (9f76ff12): it keeps one entry for an address, and while a restarted plugin's
-// two processes have the same one, only the first of them is seen to go.
-// To go when the pin has theia 7b160e82 (feat/late-nodes), which counts by port.
-class Departures {
-public:
-    ~Departures() { stop(); }
-    bool start(std::function<void(uint32_t)> gone) {
-        fd_ = ::socket(AF_TIPC, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-        sockaddr_tipc server{};
-        server.family = AF_TIPC;
-        server.addrtype = TIPC_SERVICE_ADDR;
-        server.addr.name.name = {TIPC_TOP_SRV, TIPC_TOP_SRV};
-        tipc_subscr all{};
-        all.seq = {PluginType, 1, ~0u};
-        all.timeout = TIPC_WAIT_FOREVER;
-        all.filter = TIPC_SUB_PORTS;
-        if (fd_ < 0 || ::connect(fd_, reinterpret_cast<const sockaddr*>(&server), sizeof server) != 0 ||
-            ::send(fd_, &all, sizeof all, MSG_NOSIGNAL) != ssize_t(sizeof all)) return false;
-        thread_ = std::thread([this, gone = std::move(gone)] {
-            tipc_event e{};
-            for (ssize_t n; (n = ::recv(fd_, &e, sizeof e, 0)) > 0 || (n < 0 && errno == EINTR);)
-                if (n == ssize_t(sizeof e) && e.event == TIPC_WITHDRAWN) gone(e.found_lower);
-        });
-        return true;
-    }
-    void stop() {
-        if (thread_.joinable()) {
-            ::shutdown(fd_, SHUT_RDWR);
-            thread_.join();
-        }
-        if (fd_ >= 0) ::close(std::exchange(fd_, -1));
-    }
-
-private:
-    int fd_ = -1;
-    std::thread thread_;
-};
-
 class TheiaNode : public AudioNode {
 public:
     explicit TheiaNode(Host& host) { node_.state().host = &host; }
     ~TheiaNode() override {
-        departures_.stop();
+        plugins_.stop();
         mux_.stop();
         node_.stop();
     }
@@ -299,7 +262,11 @@ public:
         mux_.register_call<FocusRenew, FocusAnswer>(bound, node_);
         mux_.register_call<FocusRelease, FocusAnswer>(bound, node_);
         mux_.register_call<FocusIntent, FocusAnswer>(bound, node_);
-        if (!departures_.start([host = node_.state().host](uint32_t plugin) { host->gone(plugin); })) {
+        plugins_.subscribe(PluginType, 1, ~0u);
+        // One that leaves, also while another process has the same address.
+        if (!plugins_.start([host = node_.state().host, there = std::map<uint32_t, uint32_t>()](const auto& e) mutable {
+                if (e.publications < std::exchange(there[e.instance], e.publications)) host->gone(e.instance);
+            })) {
             *error = "TIPC's name table cannot be watched";
             return false;
         }
@@ -314,7 +281,7 @@ public:
 private:
     ::theia::runtime::TipcMux mux_;
     AudioPort node_;
-    Departures departures_;
+    ::theia::runtime::TipcTopology plugins_;
 };
 
 }  // namespace

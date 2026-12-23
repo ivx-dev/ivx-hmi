@@ -1,21 +1,12 @@
-# nanopb sources for the system.web_radio package. gen-fc
-# --kind fc (--proto-out proto) writes web_radio.proto AND web_radio.options
-# here (auto-pins every string/bytes field to a fixed char[]; override per field
-# with an .art `[max_size:N]`). Both feed this genrule (.options auto-loaded by
-# nanopb). .pb.{c,h} are BUILT, not committed. fc-mode emits no proto BUILD, so
-# this scaffold shim supplies it (the aggregate //proto:platform_protos links it).
-package(default_visibility = ["//visibility:public"])
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
 
-genrule(
-    name = "web_radio_pb",
-    srcs = ["web_radio.proto"] + glob(["web_radio.options"], allow_empty = True),
-    outs = ["web_radio.pb.c", "web_radio.pb.h"],
-    cmd = "set -e;"
-        + " in_dir=$$(dirname $(location web_radio.proto));"
-        + " out_dir=$$(dirname $(location web_radio.pb.c));"
-        + " nanopb_generator -I $$in_dir -D $$out_dir web_radio.proto;",
-    local = True,
+exports_files(["web_radio.proto"])
+
+node_messages(
+    name = "web_radio",
+    package = "web_radio",
+    options = "web_radio.options",
+    proto = "web_radio.proto",
+    imports = ["@ivx_hmi//audiod/node:fc", "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//audiod/node:pb", "@ivx_hmi//plugins/common:messages"],
 )
-filegroup(name = "web_radio_pb_c", srcs = ["web_radio.pb.c"])
-filegroup(name = "web_radio_pb_h", srcs = ["web_radio.pb.h"])
-filegroup(name = "web_radio_proto", srcs = ["web_radio.proto"])
