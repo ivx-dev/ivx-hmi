@@ -16,8 +16,9 @@ Not there yet, and what each waits for:
 
 - the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `stand_in` in the
   state says so to the screen and to Nina
-- the build for an image (`CMakeLists.txt`), and a word from MET Norway's terms: they want a way to reach who asks in
-  the User-Agent, which is `ivx-weather/0.1` now
+- an image: `add_subdirectory(plugins/weather)` in the top `CMakeLists.txt` comes with its package. It needs libcurl,
+  nlohmann-json, the certificates, and in the emulator `-DIVX_VEHICLE_STANDIN=ON` with an entry for `vehicle-standin`
+- a way to reach us in the User-Agent, which MET Norway's terms ask for: it is `ivx-weather/0.1` now
 - a card for Home and the days: the common frame and controls
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.
