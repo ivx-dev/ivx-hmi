@@ -267,6 +267,41 @@ int main(int argc, char** argv) {
     CHECK(refuse({"install", "test-other"}, "TestRadio.View is test-radio's", -1));
     std::puts("PASS PT-03 refused by the bytes, and nothing of them left");
 
+    // PT-06: a persona: files that Nina reads, these and no others.
+    Shop::Files elio{{"plugin.yaml", "name: persona-elio\nid: 7\nkind: persona\nversion: 1.0.0\ntargets: [ivx]\nprovides: {persona: elio}\n"}};
+    for (const char* file : {"persona.yaml", "persona.md", "temperament.yaml", "ontology.yaml", "CREDIT.md", "face/neutral.webp", "face/blink.webp",
+                             "face-work/neutral.webp"}) elio[file] = "x";
+    const auto stands = [&](const Shop::Files& files) { shop.list("persona-elio", {shop.version("persona-elio", "1.0.0", files, {})}); };
+    const QStringList his{"install", "persona-elio"};
+    const auto without = [&](std::initializer_list<const char*> gone) {
+        auto files = elio;
+        for (const char* file : gone) files.erase(file);
+        stands(files);
+    };
+    const auto with = [&](const char* file, const QByteArray& bytes = "x") {
+        auto files = elio;
+        files[file] = bytes;
+        stands(files);
+    };
+    without({"CREDIT.md"});
+    CHECK(refuse(his, "CREDIT.md is missing", -1));
+    without({"face/neutral.webp"});
+    CHECK(refuse(his, "face/neutral.webp is missing", -1));
+    without({"face/neutral.webp", "face/blink.webp", "face-work/neutral.webp"});
+    CHECK(refuse(his, "no face", -1));
+    for (const char* file : {"wake/model.onnx", "run.sh", "nina/tools.yaml", "view/x86_64/view.so", "face/other.webp", "face/deep/neutral.webp"}) {
+        with(file);
+        CHECK(refuse(his, QString(file) + " is nothing that a persona has", -1));
+    }
+    with("persona.md", QByteArray(8 << 20, 'x'));
+    CHECK(refuse(his, "at most 8 MiB", -1));
+    with("plugin.yaml", elio["plugin.yaml"] + "view: {title: x}\n");
+    CHECK(refuse(his, "no view", -1));
+    stands(elio);
+    CHECK(run(his).code == 0 && QFile::exists(root + "/var/persona-elio/face/blink.webp") && run({"verify"}).code == 0);
+    CHECK(run({"remove", "persona-elio"}).code == 0 && !QFile::exists(root + "/var/persona-elio"));
+    std::puts("PASS PT-06 a persona: its files and no others");
+
     // PT-04: killed while a file arrives, at a first install and at an update; two at once.
     update(radio("2.0.0"));
     one("first", {});

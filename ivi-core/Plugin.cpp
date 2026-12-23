@@ -125,6 +125,16 @@ PluginRead readPlugin(const QString& directory) {
                 throw Refusal("id must be a whole number, 1 to 65535");
             m.id = uint32_t(id.toInteger());
         }
+        if (root["kind"] == "persona") {
+            m.persona = string(object(root["provides"], "provides", {"persona"}), "persona", "provides.", Name);
+            if (m.name != "persona-" + m.persona) throw Refusal("a persona's name is persona- and provides.persona");
+            if (!m.id) throw Refusal("id is missing");
+            for (const auto* part : {"module", "view", "system", "process", "hosts", "settings", "skill"})
+                if (root.contains(part)) throw Refusal(QString("a persona has files only, and no ") + part);
+            m.version = root["version"].toString();
+            m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
+            return {PluginRead::Skipped, "a persona: Nina reads it", m};
+        }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
             const auto system = object(root["system"], "system", {"services", "folders", "memory_mb"});

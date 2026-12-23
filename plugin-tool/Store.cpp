@@ -5,6 +5,8 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStorageInfo>
 #include <algorithm>
 #include <cerrno>
@@ -114,6 +116,25 @@ static QString ninaProblem(const QString& nina) {
     return size > 2048 ? QString("nina/prompt.md has %1 bytes; Nina takes 2048").arg(size) : QString();
 }
 
+// A persona is these files and no others (nina-car core/carcore/personapack, whose packer has the same rule).
+static QString personaProblem(const QString& dir) {
+    static const QRegularExpression frame("\\A[a-z][a-z0-9-]*/(neutral|talk-a|talk-b|blink|smile|depth)\\.webp\\z");
+    QStringList must{"plugin.yaml", "persona.yaml", "persona.md", "temperament.yaml", "ontology.yaml", "CREDIT.md"};
+    QSet<QString> faces;
+    qint64 size = 0;
+    for (const auto& file : below(dir)) {
+        size += QFileInfo(dir + "/" + file).size();
+        if (must.removeAll(file)) continue;
+        if (!frame.match(file).hasMatch()) return file + " is nothing that a persona has";
+        faces.insert(file.section('/', 0, 0));
+    }
+    if (!must.isEmpty()) return must.first() + " is missing";
+    if (faces.isEmpty()) return "it has no face";
+    for (const auto& face : faces)
+        if (!QFileInfo::exists(dir + "/" + face + "/neutral.webp")) return face + "/neutral.webp is missing";
+    return size > 8 << 20 ? QString("it has %1 bytes; a persona has at most 8 MiB").arg(size) : QString();
+}
+
 // What has to be installed for `name`, those it brings before it.
 void Store::collect(const Listing& listing, const QString& name, const QString& version, QStringList& path,
                     QList<Listed>& out) const {
@@ -153,6 +174,7 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
     if (m.version != plugin.version) throw fault("its plugin.yaml says version " + m.version);
     if (m.rules) throw fault("it brings rules for Nina (skill), which this version does not install");
     if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);
+    if (const auto why = m.persona.isEmpty() ? QString() : personaProblem(dir); !why.isEmpty()) throw fault(why);
     if (const auto why = ninaProblem(dir + "/nina"); !why.isEmpty()) throw fault(why);
     if (read.outcome == PluginRead::Loaded) {
         if (!plugin.views.contains(device_.machine + " " + device_.qt)) throw fault("the listing does not name its view");

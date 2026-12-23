@@ -168,6 +168,25 @@ int main() {
     // Not for this device's target: skipped, whatever its IVX sections say.
     CHECK(read(QByteArray(good).replace("[host, ivx]", "[host]").replace("order: 31", "colour: 1")).outcome == PluginRead::Skipped);
     CHECK(read(good.left(good.indexOf("view:"))).reason == "no view");
+    // A persona: files for Nina, and nothing that runs or shows.
+    const auto persona = [&](const QByteArray& text) {
+        write(root + "/persona-elio/plugin.yaml", text);
+        return ivx::readPlugin(root + "/persona-elio");
+    };
+    const QByteArray elio = "name: persona-elio\nid: 7\nkind: persona\nversion: 0.2.2\ntargets: [ivx]\nneeds: []\nprovides: {persona: elio}\n";
+    const auto its = persona(elio);
+    CHECK(its.outcome == PluginRead::Skipped && its.reason == "a persona: Nina reads it" && its.manifest.persona == "elio" &&
+          its.manifest.id == 7 && its.manifest.version == "0.2.2" && !its.manifest.node && read(good).manifest.persona.isEmpty());
+    for (const char* part : {"module: {wasm: x.wasm}", "view: {title: x}", "system: {memory_mb: 8}", "process: x", "hosts: [a.example]",
+                             "settings: [{key: a, label: A}]", "skill: {composition: x}"}) {
+        const auto refused = persona(elio + part + "\n");
+        CHECK(refused.outcome == PluginRead::Refused && refused.reason == "a persona has files only, and no " + QString(part).section(':', 0, 0));
+    }
+    CHECK(persona(QByteArray(elio).replace("{persona: elio}", "{persona: silas}")).reason.contains("provides.persona"));
+    CHECK(persona(QByteArray(elio).replace("provides: {persona: elio}\n", "")).outcome == PluginRead::Refused);
+    CHECK(persona(QByteArray(elio).replace("id: 7\n", "")).reason == "id is missing");
+    CHECK(QDir(root + "/persona-elio").removeRecursively());
+    std::puts("PASS a persona: files for Nina, nothing that runs or shows");
 
     // A library reached through a link out of the plugin's directory.
     for (const auto* machine : {"x86_64", "aarch64"}) {

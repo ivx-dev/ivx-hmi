@@ -57,6 +57,7 @@ struct PluginManifest {
     QString name, version, category;
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
     bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
+    QString persona;     // `kind: persona`: whom it lets stand in for Nina. Files only; Nina reads them, Core shows nothing
     bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources

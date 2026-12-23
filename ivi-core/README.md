@@ -103,6 +103,9 @@ plugins:                        # absent: nothing is installed here
   listing: {repo: owner/name, commit: 0123456789abcdef0123456789abcdef01234567}
 ```
 
+`kind: persona` is somebody who may stand in for Nina: files that she reads, with an `id` and
+`provides: {persona: NAME}`, named `persona-NAME`. It has no module, view, system part, host or setting; Core skips it.
+
 A refusal names its reason on stderr, and holds back only that plugin. `needs`
 and `system.services` are checked at discovery and again at each activation.
 
