@@ -26,7 +26,35 @@ QtObject {
 
     function degrees(value) { return Math.round(value) + " °C" }
     function sky(step) {  // what is not known is not said
-        const rain = step.rain > 0 ? qsTr("%1 mm").arg(Number(step.rain).toFixed(1)) : ""
-        return [step.words, rain].filter(s => s).join(", ")
+        return [step.words, wet(step)].filter(s => s).join(", ")
     }
+
+    // Nina Live's one line: now, today and the next two days (nina-live services/weather, side.html's weather card).
+    readonly property string sentence: {
+        if (!ready) return phase === "off" ? qsTr("Off. Open it to allow the car's area to be sent.") : line
+        const days = (ahead.days ?? []).slice(0, 3).map((d, i) =>
+            [dayName(d, i), d.words, qsTr("%1/%2 °C").arg(Math.round(d.low)).arg(Math.round(d.high)), wet(d)].filter(s => s).join(" "))
+        return (invented ? qsTr("Stand-in: ") : "") + [title, days.join(", ")].filter(s => s).join("; ")
+    }
+    function dayName(day, at) {
+        return at ? new Date(day.year, day.month - 1, day.day).toLocaleDateString(Qt.locale(), "ddd") : qsTr("today")
+    }
+    function wet(step) { return step.rain > 0 ? qsTr("%1 mm").arg(Number(step.rain).toFixed(1)) : "" }
+
+    property var ahead: ({})
+    // The forecast is asked for, and again at each change of the state.
+    readonly property string wanted: model.available && ready ? String(model.revision) : ""
+    onWantedChanged: read()
+    Component.onCompleted: read()
+    function read() {
+        if (!wanted) return
+        const mine = wanted
+        const sent = model.call("ahead", {}, (came, answer) => {
+            if (mine !== wanted) return
+            if (came) ahead = answer
+            else again.restart()
+        })
+        if (!sent) again.restart()
+    }
+    property Timer again: Timer { interval: 2000; onTriggered: weather.read() }
 }

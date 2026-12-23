@@ -5,7 +5,6 @@ import IVX.Catalog
 Content {
     id: panel
     readonly property Weather weather: Weather { model: panel.model }
-    property var ahead: ({})
     line: weather.line
     tone: weather.tone
 
@@ -42,15 +41,15 @@ Content {
         visible: panel.weather.ready
         tiles: true
         choosable: false
-        items: (panel.ahead.steps ?? []).map((s, i) => ({key: String(i), time: s.time, name: panel.weather.degrees(s.celsius), words: panel.weather.sky(s)}))
+        items: (panel.weather.ahead.steps ?? []).map((s, i) => ({key: String(i), time: s.time, name: panel.weather.degrees(s.celsius), words: panel.weather.sky(s)}))
     }
     List {
         objectName: "weather.days"
         visible: panel.weather.ready
         tiles: true
         choosable: false
-        items: (panel.ahead.days ?? []).map((d, i) => ({
-            key: String(i), time: i ? new Date(d.year, d.month - 1, d.day).toLocaleDateString(Qt.locale(), "ddd") : qsTr("Today"),
+        items: (panel.weather.ahead.days ?? []).map((d, i) => ({
+            key: String(i), time: panel.weather.dayName(d, i),
             name: qsTr("%1 to %2").arg(Math.round(d.low)).arg(panel.weather.degrees(d.high)), words: panel.weather.sky(d)
         }))
     }
@@ -79,20 +78,4 @@ Content {
             if (!came || !answer.done) trouble = came ? qsTr("It could not be kept.") : qsTr("No answer: nobody knows whether it was set.")
         })
     }
-
-    // The forecast is asked for, and again at each change of the state.
-    readonly property string wanted: model.available && weather.ready ? String(model.revision) : ""
-    onWantedChanged: read()
-    Component.onCompleted: read()
-    function read() {
-        if (!wanted) return
-        const mine = wanted
-        const sent = model.call("ahead", {}, (came, answer) => {
-            if (mine !== wanted) return
-            if (came) ahead = answer
-            else again.restart()
-        })
-        if (!sent) again.restart()
-    }
-    property Timer again: Timer { interval: 2000; onTriggered: panel.read() }
 }

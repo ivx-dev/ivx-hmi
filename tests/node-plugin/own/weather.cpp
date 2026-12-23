@@ -1,6 +1,8 @@
 // The weather with a service of the test's own: nothing before the person's yes, and what the view says of it
 // (../plugin_check.cpp has the rest).
 #include "Rig.h"
+
+#include <QRegularExpression>
 #include "FakeMet.h"
 
 int main(int argc, char** argv) {
@@ -34,7 +36,12 @@ int main(int argc, char** argv) {
     // The hours and the days are there, and the days are three from today on.
     const auto there = [&](const char* item) { return Rig::wait([&] { return core->ask(QString("text weather ") + item) != "nothing"; }, 3000); };
     CHECK(there("weather.hours.0") && there("weather.hours.11") && there("weather.days.1") && core->ask("grab weather full") == "ok");
-    CHECK(rig.show(weather, "card") && core->says("weather", "weather.title", "21 °C, light rain") && core->ask("grab weather card") == "ok");
+    CHECK(rig.show(weather, "card") && Rig::wait([&] {  // Nina Live's line: now; today and the next two days, each with what is known of it
+        static const QRegularExpression line("^Stand-in: 21 °C, light rain; today light rain 21/\\d+ °C \\S+ mm, \\S+ light rain \\d+/36 °C \\S+ mm");
+        return line.match(core->ask("text weather weather.line")).hasMatch();
+    }, 5000));
+    std::printf("the card: %s\n", qPrintable(core->ask("text weather weather.line")));
+    CHECK(core->ask("grab weather card") == "ok");
     CHECK(rig.show(weather, "full"));
     const auto request = QString::fromStdString(met.last());
     CHECK(met.server.calls == 1 && request.startsWith("GET /weatherapi/locationforecast/2.0/compact?lat=48.5&lon=-2.3 HTTP/1.1\r\n"));

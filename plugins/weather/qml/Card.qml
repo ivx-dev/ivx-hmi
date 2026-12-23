@@ -1,26 +1,10 @@
 import QtQml
 import IVX.Catalog
 
-// Home: the weather now, or why there is none.
+// Home: a small card, only its head, with the line of Nina Live's weather card.
 Content {
     id: card
     readonly property Weather weather: Weather { model: card.model }
-    line: weather.line
+    line: weather.sentence
     tone: weather.tone
-
-    Heading {
-        objectName: "weather.title"
-        visible: text !== ""
-        text: card.weather.title
-    }
-    Warn {
-        objectName: "weather.place"
-        visible: text !== ""
-        text: card.weather.caution
-    }
-    Note {
-        objectName: "weather.how"
-        visible: card.weather.phase === "off"
-        text: qsTr("Open it to allow the car's area to be sent.")
-    }
 }
