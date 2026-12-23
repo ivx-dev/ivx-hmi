@@ -7,7 +7,8 @@ system/<package>/*.art. What a person writes (impl/, the model) is left alone.
     THEIA_ROOT=<checkout> plugins/generate plugins/my_radio --id 12
 
 The last makes a new plugin from plugins/template, id 12 (ivx's manifests/addresses.yaml), and enters it in this
-repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet.
+repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
+may have files already: they stay as they are.
 
 THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
 on PATH is the one that belongs to it. The files are committed: a build needs neither.
@@ -67,8 +68,8 @@ fresh = []
 if new:
     if not re.fullmatch("[a-z][a-z0-9]*(_[a-z0-9]+)*", name):
         sys.exit(f"{name}: small letters, digits and single _ : its installed name has - for each _")
-    if here.exists():
-        sys.exit(f"{where} is there already")
+    if (here / "system").exists():
+        sys.exit(f"{where} is a plugin already")
     shared = here / "system/ivx_plugin"
     shared.parent.mkdir(parents=True)
     shared.symlink_to(os.path.relpath(top / "plugins/common/system/ivx_plugin", shared.parent))
@@ -78,7 +79,7 @@ if new:
 hand = [here / f for f in ("MODULE.bazel", "README.md", ".gitignore", "proto/BUILD.bazel", f"proto/system/{name}/BUILD.bazel")]
 fill = {"@NAME@": name, "@PACKAGE@": name.replace("_", "-"), "@CLS@": Node, "@ID@": new or ""}
 def written(f):
-    if not new:
+    if not new or f.exists():
         return f.read_bytes()
     text = (template / (str(f.relative_to(here)).replace(name, "@NAME@") + ("" if f.suffix == ".md" else ".tmpl"))).read_text()
     for k, v in fill.items():

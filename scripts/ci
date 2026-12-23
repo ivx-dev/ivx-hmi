@@ -6,7 +6,9 @@ case "${1:-host}" in
   host)
     mkdir -p reports
     # A plugin is a module of its own: //... does not reach into it.
-    scripts/bazel test --lockfile_mode=error //... @web_radio//radio:all
+    plugins=$(sed -n 's|^    path = ".*plugins/\(.*\)",$|@\1//...|p' MODULE.bazel)
+    # shellcheck disable=SC2086
+    scripts/bazel test --lockfile_mode=error //... $plugins
     install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
     install -m 0644 bazel-testlogs/tests/dial/dial_test/test.log reports/dial.log
