@@ -83,7 +83,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "region", "size", "compact"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -92,14 +92,13 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         kinds.insert(kind);
         QJsonObject out{{"id", name + "." + id}, {"kind", kind}};
         if (kind == "card") {
-            out["region"] = p.contains("region") ? string(p, "region", "view.presentations[].", "media|vehicle|context") : QString("context");
             if (p.contains("compact")) {
                 if (!p["compact"].isBool()) throw Refusal("view.presentations: compact must be true or false");
                 out["compact"] = p["compact"];
             }
             if (p.contains("size")) out["size"] = string(p, "size", "view.presentations[].", "half");
         } else {
-            for (const auto* key : {"region", "size", "compact"})
+            for (const auto* key : {"size", "compact"})
                 if (p.contains(key)) throw Refusal(QString("view.presentations: only a card has a %1").arg(key));
         }
         presentations.append(out);

@@ -21,7 +21,7 @@ inline QByteArray manifest(const QByteArray& name, const QByteArray& qml, const 
     return "name: " + name + "\ntargets: [ivx]\n" + more +
            "module: {routes: [/ui/state, /ui/play, /ui/stations], limits: {call_ms: 300}}\n"
            "view:\n  title: Test radio\n  library: view.so\n  qml: " + qml + "\n  icon: radio\n  order: 20\n"
-           "  presentations: [{id: full, kind: full}, {id: card, kind: card, region: media}]\n"
+           "  presentations: [{id: full, kind: full}, {id: card, kind: card}]\n"
            "  ui: [/ui/play, /ui/stations]\n";
 }
 

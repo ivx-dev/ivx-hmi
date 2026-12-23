@@ -87,7 +87,6 @@ Q.Rectangle {
         z: 1
         width: parent.width - 2 * x
         height: frame.compact ? parent.height : Look.px(38)
-        enabled: frame.expandable
         Q.Rectangle {
             id: round
             x: frame.compact ? parent.width - width - Look.px(8) : 0
@@ -127,6 +126,7 @@ Q.Rectangle {
         Q.MouseArea {
             id: touch
             anchors.fill: parent
+            enabled: frame.expandable
             onClicked: frame.expand()
         }
         Q.Row {

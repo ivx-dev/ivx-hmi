@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
     CHECK(yaml.open(QIODevice::ReadOnly) && install(plugins, "web-radio", argv[2], yaml.readAll().replace("libWebRadioView.so", "view.so")));
     CHECK(install(plugins, "broken", argv[3], manifest("broken", "Broken.View", system).replace("order: 20", "order: 60")
                                                   .replace("title: Test radio", "title: Broken")
-                                                  .replace(", {id: card, kind: card, region: media}", "")));
+                                                  .replace(", {id: card, kind: card}", "")));
     Service audio(argv[4], run);
     CHECK(audio.start());
     qputenv("IVX_AUDIO_BACKEND", "service");

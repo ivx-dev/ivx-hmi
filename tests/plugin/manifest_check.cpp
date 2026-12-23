@@ -46,7 +46,7 @@ view:
   launcher: true
   presentations:
     - {id: full, kind: full}
-    - {id: card, kind: card, region: media}
+    - {id: card, kind: card}
   ui: [/ui/play, /ui/stop]
 system:
   folders: [run, state]
@@ -79,12 +79,12 @@ int main() {
     CHECK(m.memoryMb == 48 && m.hosts.size() == 2 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[0].toObject()["note"] == "At each press." && m.settings[1].toObject()["note"] == "" && m.settings[1].toObject()["label"] == "Loud");
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
-    CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
+    CHECK(card["id"] == "test-radio.card");
     for (const char* limits : {"  limits: {call_ms: 300, memory_mb: 32}\n", "call_ms: 300, "}) {
         const auto standard = read(QByteArray(good).replace(limits, ""));
         CHECK(standard.outcome == PluginRead::Loaded && standard.manifest.callMs == 2000);
     }
-    const auto look = read(QByteArray(good).replace("region: media", "size: half").replace("  icon: radio", "  icon: radio\n  scene: music\n  focus: 92% 100%")).manifest.ui;
+    const auto look = read(QByteArray(good).replace("kind: card", "kind: card, size: half").replace("  icon: radio", "  icon: radio\n  scene: music\n  focus: 92% 100%")).manifest.ui;
     CHECK(look["scene"] == "music" && look["focus"] == "92% 100%" && look["presentations"].toArray()[1].toObject()["size"] == "half");
     CHECK(!m.ui.contains("scene") && !card.contains("size"));
     std::puts("PASS a good manifest, with Nina's own keys left alone");
@@ -109,13 +109,12 @@ int main() {
         {"  order: 31", "  order: \"31\"", "view.order"},
         {"  launcher: true", "  launcher: yes", "view.launcher"},
         {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
-        {"{id: full, kind: full}", "{id: full, kind: full, region: media}", "only a card"},
         {"{id: full, kind: full}", "{id: full, kind: full, size: half}", "only a card has a size"},
         {"id: card, kind: card", "id: full, kind: card", "twice: full"},
-        {"id: card, kind: card, region: media", "id: other, kind: full", "more than one full"},
-        {"region: media", "region: ceiling", "region is not valid"},
-        {", region: media", ", size: small", "size is not valid"},
-        {", region: media", ", compact: 1", "compact must be"},
+        {"id: card, kind: card", "id: other, kind: full", "more than one full"},
+        {"kind: card", "kind: card, region: media", "unknown key view.presentations[].region"},
+        {"kind: card", "kind: card, size: small", "size is not valid"},
+        {"kind: card", "kind: card, compact: 1", "compact must be"},
         {"  title: Test radio\n", "  title: Thirteen long\n", "view.title is not valid"},
         {"  icon: radio", "  icon: radio\n  scene: ../music", "view.scene is not valid"},
         {"  icon: radio", "  icon: radio\n  scene: music\n  focus: 101% 5%", "view.focus is not valid"},

@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     auto found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].reason.contains("another plugin") && shell.core.ids() == QStringList{"radio"});
     CHECK(QDir(root + "/web-radio").removeRecursively());
-    auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40").replace("region: media", "region: context");
+    auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
         if (!out.isEmpty()) shell.window->grabWindow().save(out + "/" + name + ".png");
     };
 
-    // Home: both cards, each in its region.
+    // Home: both cards.
     CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|1"; }));
     CHECK(shell.host.card("test-radio")->parentItem() == shell.item("home.cards"));
     CHECK(wait([&] { return shell.inject("radio", 1, 100900000) && shown(shell.host.card("radio")) == "100.9 MHz"; }));

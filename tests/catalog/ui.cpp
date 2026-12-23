@@ -149,10 +149,13 @@ int main(int argc, char** argv) {
     QSignalSpy expands(frame, SIGNAL(expand())), closes(frame, SIGNAL(close())), configures(frame, SIGNAL(configure()));
     click("x.head");
     CHECK(expands.isEmpty());
-    for (const char* can : {"expandable", "closable", "configurable"}) frame->setProperty(can, true);
+    for (const char* can : {"closable", "configurable"}) frame->setProperty(can, true);
     QTest::qWait(50);
     click("x.head"), click("x.close"), click("x.configure");
-    CHECK(expands.size() == 1 && closes.size() == 1 && configures.size() == 1);
+    CHECK(expands.isEmpty() && closes.size() == 1 && configures.size() == 1);  // each for itself
+    frame->setProperty("expandable", true);
+    click("x.head"), click("x.close"), click("x.configure");
+    CHECK(expands.size() == 1 && closes.size() == 2 && configures.size() == 2);
     std::puts("PASS CA-04 the frame says what is so with the plugin, and its head works only where it leads somewhere");
 
     frame->setHeight(300);
