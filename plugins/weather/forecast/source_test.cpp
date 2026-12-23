@@ -1,0 +1,199 @@
+// When it asks, for where, and when it must not.
+#include "Source.h"
+
+#include <cstdio>
+#include <cstdlib>
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); std::exit(1); } } while (0)
+
+using namespace ivx::weather;
+
+static const Area kOslo{599, 108};
+
+static Answer good(const char* expires = "Wed, 23 Dec 2026 13:00:00 GMT") {
+    return {.status = 200,
+            .body = R"({"properties":{"timeseries":[{"time":"2026-12-23T12:00:00Z","data":{"instant":{"details":)"
+                    R"({"air_temperature":3}}}}]}})",
+            .date = "Wed, 23 Dec 2026 12:00:00 GMT", .expires = expires, .lastModified = "M1"};
+}
+static Answer status(int s) { return {.status = s, .body = "", .date = "", .expires = "", .lastModified = ""}; }
+// One that has its first forecast, taken at 1000.
+static Source ready() {
+    Source s;
+    s.allow(true, 1000);
+    s.place(kOslo, 1000);
+    const auto r = s.due(1000);
+    CHECK(r);
+    s.take(r->number, good(), 1000);
+    CHECK(s.state(1000) == State::Ready && s.steps(1000).size() == 1);
+    return s;
+}
+
+int main() {
+    // The person's yes.
+    {
+        Source s;
+        s.place(kOslo, 0);
+        CHECK(!s.due(0) && s.state(0) == State::Off);
+        s.allow(true, 0);
+        CHECK(!s.due(0) && s.state(0) == State::NoPlace);  // a place from before the yes was not kept
+        s.place(kOslo, 0);
+        const auto r = s.due(0);
+        CHECK(r && s.state(0) == State::Loading);
+        CHECK(r->url == "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=59.9&lon=10.8");
+        CHECK(r->modifiedSince.empty());
+        CHECK(!s.due(0));  // one at a time
+    }
+    {
+        Source s = ready();
+        s.allow(true, 1001);  // yes again changes nothing
+        CHECK(s.state(1001) == State::Ready);
+        s.allow(false, 1002);
+        CHECK(s.state(1002) == State::Off && s.steps(1002).empty() && !s.due(99999));
+        s.allow(true, 1003);
+        CHECK(s.state(1003) == State::NoPlace && s.steps(1003).empty());
+    }
+    // An answer that comes after the no.
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        const auto r = s.due(0);
+        s.allow(false, 1);
+        s.take(r->number, good(), 2);
+        s.allow(true, 3);
+        CHECK(s.steps(3).empty() && s.state(3) == State::NoPlace);
+    }
+    // The address.
+    for (const auto& [area, words] : {std::pair{Area{-5, -1791}, "lat=-0.5&lon=-179.1"}, std::pair{Area{0, 0}, "lat=0.0&lon=0.0"}}) {
+        Source s;
+        s.allow(true, 0);
+        s.place(area, 0);
+        CHECK(s.due(0)->url.ends_with(words));
+    }
+    CHECK(valid({900, -1800}) && !valid({901, 0}) && !valid({0, 1801}) && !valid({-901, 0}));
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(Area{2000, 0}, 0);
+        CHECK(s.state(0) == State::NoPlace);
+    }
+
+    // How long an answer is fresh.
+    CHECK(freshFor("Wed, 23 Dec 2026 12:00:00 GMT", "Wed, 23 Dec 2026 12:34:00 GMT") == 34 * 60);
+    CHECK(freshFor("Wed, 23 Dec 2026 12:00:00 GMT", "Wed, 23 Dec 2026 11:00:00 GMT") == 0);
+    CHECK(freshFor("", "Wed, 23 Dec 2026 11:00:00 GMT") == 0 && freshFor("x", "y") == 0);
+    {
+        Source s = ready();
+        CHECK(!s.due(1000 + 3599));
+        const auto r = s.due(1000 + 3600);
+        CHECK(r && r->modifiedSince == "M1");
+        CHECK(s.state(4600) == State::Ready);  // the old one is shown meanwhile
+        s.take(r->number, status(304), 4600);
+        CHECK(s.age(4600) == 0 && s.steps(4600).size() == 1);
+        CHECK(!s.due(4600 + Source::kLeast - 1) && s.due(4600 + Source::kLeast));
+    }
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        s.take(s.due(0)->number, good("Wed, 23 Dec 2037 12:00:00 GMT"), 0);
+        CHECK(!s.due(Source::kMost - 1) && s.due(Source::kMost));
+    }
+
+    // Failures: again after 1, 2, 4 ... 30 minutes, and what we have stays for six hours.
+    {
+        Source s = ready();
+        int64_t now = 4600;
+        for (int64_t wait : {60, 120, 240, 480, 960, 1800, 1800}) {
+            const auto r = s.due(now);
+            CHECK(r);
+            s.take(r->number, status(500), now);
+            CHECK(s.why().find("500") != std::string::npos && s.state(now) == State::Ready);
+            CHECK(!s.due(now + wait - 1));
+            now += wait;
+        }
+        CHECK(s.state(1000 + Source::kKept - 1) == State::Ready);
+        CHECK(s.state(1000 + Source::kKept) == State::Unreachable && s.steps(1000 + Source::kKept).empty());
+        now = 1000 + Source::kKept;
+        const auto r = s.due(now);
+        CHECK(r && r->modifiedSince.empty());  // too old to be stood by
+        s.take(r->number, status(304), now);   // "not changed", and we have nothing
+        CHECK(s.state(now) == State::Unreachable && s.why().find("304") != std::string::npos);
+    }
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        s.take(s.due(0)->number, status(429), 0);
+        CHECK(s.state(0) == State::Unreachable && !s.due(Source::kLeast - 1) && s.due(Source::kLeast));
+    }
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        auto answer = good();
+        answer.body = "<html>";
+        s.take(s.due(0)->number, answer, 0);
+        CHECK(s.state(0) == State::Unreachable && s.why().find("no forecast") != std::string::npos);
+        // It went well once: the next failure waits a minute again.
+        s.take(s.due(60)->number, good(), 60);
+        CHECK(s.why().empty());
+        s.take(s.due(3660)->number, status(0), 3660);
+        CHECK(!s.due(3719) && s.due(3720));
+    }
+    // No answer at all, and one that comes too late.
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        const auto r = s.due(0);
+        CHECK(!s.due(Source::kTimeout - 1) && s.state(59) == State::Loading);
+        CHECK(!s.due(Source::kTimeout) && s.state(60) == State::Unreachable);
+        s.take(r->number, good(), 61);
+        CHECK(s.state(61) == State::Unreachable);
+        const auto again = s.due(120);
+        CHECK(again && again->number != r->number);
+        s.take(r->number, good(), 121);
+        CHECK(s.steps(121).empty());
+        s.take(again->number, good(), 122);
+        CHECK(s.state(122) == State::Ready);
+    }
+
+    // The car drives.
+    {
+        Source s = ready();
+        for (Area beside : {Area{600, 109}, Area{598, 107}, kOslo}) {
+            s.place(beside, 1001);
+            CHECK(s.state(1001) == State::Ready && !s.due(1001));
+        }
+        s.place(Area{600, 109}, 1001);
+        const auto there = s.due(4600);
+        CHECK(there && there->url.ends_with("lat=60.0&lon=10.9") && there->modifiedSince.empty());
+        s.take(there->number, good(), 4600);
+        s.place(Area{602, 109}, 4601);  // two on: another forecast, and at once
+        CHECK(s.state(4601) == State::Loading && s.steps(4601).empty() && s.due(4601));
+    }
+    {
+        Source s = ready();
+        const auto r = s.due(4600);
+        s.place(Area{500, 0}, 4601);  // while the answer is on its way
+        s.take(r->number, good(), 4602);
+        CHECK(s.steps(4602).empty());
+    }
+    {
+        Source s = ready();
+        s.place({}, 2000);  // a tunnel
+        CHECK(s.state(2000) == State::Ready && !s.due(9000));
+        CHECK(s.state(1000 + Source::kKept) == State::NoPlace);
+    }
+    {
+        Source s;  // the date line
+        s.allow(true, 0);
+        s.place(Area{-170, 1800}, 0);
+        s.take(s.due(0)->number, good(), 0);
+        s.place(Area{-170, -1799}, 1);
+        CHECK(s.state(1) == State::Ready);
+    }
+    std::puts("source: ok");
+}

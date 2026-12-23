@@ -1,0 +1,30 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+COPTS = ["-std=c++20", "-Wall", "-Wextra", "-Wno-missing-field-initializers"]
+
+# What the weather plugin does: plain C++, no Theia, no Qt, no network.
+cc_library(
+    name = "forecast",
+    copts = COPTS,
+    srcs = ["Forecast.cpp", "Source.cpp"],
+    hdrs = ["Forecast.h", "Source.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = ["@nlohmann_json//:json"],
+)
+
+cc_test(
+    name = "forecast_test",
+    copts = COPTS,
+    size = "small",
+    srcs = ["forecast_test.cpp"],
+    deps = [":forecast"],
+)
+
+cc_test(
+    name = "source_test",
+    copts = COPTS,
+    size = "small",
+    srcs = ["source_test.cpp"],
+    deps = [":forecast"],
+)
