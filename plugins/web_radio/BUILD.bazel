@@ -1,6 +1,6 @@
 load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
-exports_files(["config/web_radio.json", "plugin.yaml"])
+exports_files(["config/web_radio.json", "nina/prompt.md", "plugin.yaml"])
 
 # web-radio.tar: what is installed below /usr/share/ivx/plugins. The process is not in it:
 # //apps/WebRadioPlugin/main:web_radio, with config/web_radio.json.

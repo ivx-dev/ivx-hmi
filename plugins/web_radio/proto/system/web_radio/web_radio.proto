@@ -60,6 +60,7 @@ message RadioAnswer {
     system_ivx_plugin.PluginReason reason = 1;
     RadioProblem problem = 2;
     RadioState state = 3;
+    repeated RadioStation stations = 4;
 }
 
 message RadioNow {

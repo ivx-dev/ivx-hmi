@@ -55,6 +55,7 @@ message RadioAnswer {
     PluginReason reason
     RadioProblem problem            // with a refusal
     RadioState state                // after the action, also with a refusal
+    repeated RadioStation stations [max_count:16]   // with RADIO_NO_SUCH_STATION: those that there are
 }
 message RadioNow { }
 message RadioList { }

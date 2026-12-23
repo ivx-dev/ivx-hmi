@@ -14,4 +14,5 @@ system_web_radio.RadioStation.station   max_size:48
 system_web_radio.RadioStation.name   max_size:96
 system_web_radio.RadioStation.genre   max_size:48
 system_web_radio.RadioStations.stations   max_count:16
+system_web_radio.RadioAnswer.stations   max_count:16
 system_web_radio.RadioPlay.station   max_size:96

@@ -28,6 +28,12 @@ int main(int argc, char** argv) {
     CHECK(right && log("plugin_call").isEmpty() && core.see("web-radio")["revision"] == revision);
     std::puts("PASS NR-02 stop while quiet: refused by the radio's rules, and no call reaches the radio");
 
+    // A name that she made up: she is told what there is, and nothing is started.
+    std::tie(right, said) = ask("play some rock", "radio_play", R"({"station":"Rock standard"})", "refused");
+    CHECK(said.contains("RADIO_NO_SUCH_STATION") && !mpd.playing);
+    for (const char* id : {"groove-salad", "drone-zone", "secret-agent", "radio-paradise", "swiss-jazz"}) CHECK(said.contains(id));
+    std::puts("PASS NR-06 a station that does not exist: the answer has those that do");
+
     std::tie(right, said) = ask("play Radio Paradise", "radio_play", R"({"station":"Radio Paradise"})", "confirmed");
     CHECK(right && said.contains(R"("status":"sent")"));
     // By the radio's word that it changed: without it she looks by herself, 12 s later.

@@ -26,6 +26,16 @@ cc_test(
     deps = [":radio"],
 )
 
+# What Nina is told of the stations is what there is.
+cc_test(
+    name = "prompt_test",
+    size = "small",
+    srcs = ["prompt_test.cpp"],
+    args = ["$(rootpath //:nina/prompt.md)"],
+    data = ["//:nina/prompt.md"],
+    deps = [":radio"],
+)
+
 cc_test(
     name = "mpd_test",
     size = "small",

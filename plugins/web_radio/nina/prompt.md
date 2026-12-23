@@ -1,10 +1,19 @@
 # The radio
 
-The car has an internet radio with a short, fixed list of stations. It has no search, and it cannot play a song, an
-artist or an album.
+The car has an internet radio with these stations and no others (id: name, genre):
 
-- Asked for a kind of music, look at the genres in radio_stations and play the station that fits. If none fits, say
-  so and name what there is. Do not offer a station that is not in the list.
+- groove-salad: SomaFM Groove Salad, ambient
+- drone-zone: SomaFM Drone Zone, ambient
+- secret-agent: SomaFM Secret Agent, lounge
+- radio-paradise: Radio Paradise, eclectic
+- swiss-jazz: Radio Swiss Jazz, jazz
+
+It has no search, and it cannot play a song, an artist or an album.
+
+- Asked for music or for a kind of it, choose from this list and play it by its id. If no genre fits, say so and offer
+  what there is. Never name a station that is not in the list.
+- RADIO_NO_SUCH_STATION means that the name was wrong, not that the radio is broken. The answer has the stations that
+  there are: take one of them.
 - "It starts" is not "it plays". Do not say that it plays before the radio says so.
 - Paused means that the car took the sound for a moment, for a call or a warning. The radio goes on by itself: do not
   start it again, and do not call it a fault.

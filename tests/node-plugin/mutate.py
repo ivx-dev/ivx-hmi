@@ -32,6 +32,7 @@ M = [
 ]
 ATTACH = "plugins/common/Attach.cc"
 NINA = [
+ (RADIO, "a wrong name is answered without the stations", "if (a.problem == Problem::NoSuchStation) list(m, *s.radio);", ""),
  (RADIO, "Nina is not told that the state changed", "if (s.nina) s.nina->changed(now.revision);", ""),
  (RADIO, "the messages are another build's", "ivx::plugin::Model}", '"0000000000000000"}'),
  (ATTACH, "it attaches to her once and never again", "present_ = due_ = e.present;", "present_ = e.present, due_ = e.present && !nina_;"),

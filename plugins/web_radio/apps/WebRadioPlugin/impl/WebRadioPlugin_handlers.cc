@@ -97,12 +97,24 @@ RadioState whole(const WebRadioPluginState& s) {
     return m;
 }
 
+template <class M> void list(M& m, const Radio& radio) {
+    for (const auto& station : radio.list()) {
+        if (m.stations_count == std::size(m.stations)) break;
+        auto& to = m.stations[m.stations_count++];
+        put(to.station, station.id);
+        put(to.name, station.name);
+        put(to.genre, station.genre);
+        to.aside = radio.aside(station);
+    }
+}
+
 RadioAnswer answer(const Answer& a, const WebRadioPluginState& s) {
     RadioAnswer m{};
     m.reason = wire(a.reason);
     m.problem = wire(a.problem);
     m.has_state = true;
     m.state = whole(s);
+    if (a.problem == Problem::NoSuchStation) list(m, *s.radio);  // so that who asked can correct itself
     return m;
 }
 
@@ -248,14 +260,7 @@ RadioState WebRadioPlugin::handle_call(const RadioNow&, WebRadioPluginState& s) 
 RadioStations WebRadioPlugin::handle_call(const RadioList&, WebRadioPluginState& s) {
     RadioStations m{};
     stamp(m, s);
-    for (const auto& station : s.radio->list()) {
-        if (m.stations_count == std::size(m.stations)) break;
-        auto& to = m.stations[m.stations_count++];
-        put(to.station, station.id);
-        put(to.name, station.name);
-        put(to.genre, station.genre);
-        to.aside = s.radio->aside(station);
-    }
+    list(m, *s.radio);
     return m;
 }
 
