@@ -23,8 +23,12 @@ else()
     target_link_libraries(audiod PUBLIC ivi-core audio Qt6::Core)
 endif()
 
-# The port for plugins that are Theia nodes: with Theia's runtime (AUDIO_NODE, from
-# Bazel). The target's SDK has none yet, and there the socket is the only port.
+# The port for plugins that are Theia nodes: with Theia's runtime, from Bazel as
+# AUDIO_NODE, or the target's own (IVX_THEIA). Else the socket is the only port.
+if(IVX_THEIA)
+    add_subdirectory(node)
+    set(AUDIO_NODE audio_node)
+endif()
 if(AUDIO_NODE)
     target_sources(audiod PRIVATE NodePort.cpp NodePort.h node/AudioNode.h)
     target_link_libraries(audiod PUBLIC "${AUDIO_NODE}")

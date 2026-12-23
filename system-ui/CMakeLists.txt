@@ -66,9 +66,12 @@ qt_add_executable(ivx-system-ui main.cpp)
 qt_add_executable(ivx-persona persona/main.cpp)
 target_link_libraries(ivx-persona PRIVATE Qt6::Quick)
 target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
-# Plugins that are nodes (ivi-core/node): with Theia's runtime (CORE_NODE, from Bazel),
-# which this program exports to their views. The target's SDK has none yet, and there
+# Plugins that are nodes (ivi-core/node): with Theia's runtime, from Bazel in CORE_NODE,
+# or the target's own (IVX_THEIA). This program exports it to their views. Without it
 # such a plugin is refused.
+if(IVX_THEIA)
+    set(CORE_NODE core_node)
+endif()
 if(CORE_NODE)
     target_link_libraries(ivx-system-ui PRIVATE "${CORE_NODE}" systemui)
     target_link_options(ivx-system-ui PRIVATE -rdynamic "-Wl,--exclude-libs,libstdc++.a")

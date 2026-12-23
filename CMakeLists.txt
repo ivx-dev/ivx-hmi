@@ -17,8 +17,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # which means the current directory.
 set(CMAKE_SKIP_RPATH ON)
 
+# Our programs as Theia nodes, for plugins that are nodes. Needs TheiaNode (meta-ivx's
+# recipe theia-node), Artheia and nanopb.
+option(IVX_THEIA "Build the ports for plugins that are Theia nodes" OFF)
+if(IVX_THEIA)
+    find_package(TheiaNode CONFIG REQUIRED)
+endif()
+
 add_subdirectory(experience)
 add_subdirectory(audio)      # ivx-plugin's
 add_subdirectory(audiod)     # ivx-plugin's
 add_subdirectory(ivi-core)   # ivx-plugin's
+if(IVX_THEIA)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
+    add_subdirectory(plugins/common)
+    add_subdirectory(ivi-core/node)
+endif()
 add_subdirectory(system-ui)
