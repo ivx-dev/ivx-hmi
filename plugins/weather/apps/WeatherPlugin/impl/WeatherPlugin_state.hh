@@ -16,7 +16,7 @@ struct WeatherPluginState {
     bool sendArea = false;       // after a start always no, until settings are kept (README.md)
     ivx::weather::Source source;
     std::string told;            // what the last state said, but for its stamp
-    std::unique_ptr<ivx::plugin::Attach> core;
+    std::unique_ptr<ivx::plugin::Attach> core, nina;
 };
 
 }  // namespace system_weather

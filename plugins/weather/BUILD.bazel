@@ -1,10 +1,11 @@
 load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
-exports_files(["config/weather.json", "plugin.yaml"])
+exports_files(["config/weather.json", "nina/prompt.md", "plugin.yaml"])
 
-# weather.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+# weather.tar: the folder as it is installed.
 plugin_folder(
     name = "weather",
+    nina = glob(["nina/**"]),
     package = "weather",
     plugin = "weather",
     protos = [

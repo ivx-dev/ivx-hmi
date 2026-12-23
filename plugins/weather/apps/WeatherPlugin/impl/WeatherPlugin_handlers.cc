@@ -3,6 +3,7 @@
 
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
+#include "model.h"
 
 #include <algorithm>
 #include <chrono>
@@ -87,7 +88,9 @@ void WeatherPlugin::init(WeatherPluginState& s) {
     s.start = ivx::plugin::newStart();
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
-    s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "weather", s.start, "0.1.0", ""});
+    const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.1.0", ivx::plugin::Model};
+    s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
+    s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     rt::post_info(*this, "tick");
 }
 
@@ -98,6 +101,7 @@ static void tell(WeatherPlugin& node, WeatherPluginState& s) {
     s.told = std::move(said);
     m.stamp.revision = ++s.revision;
     node.broadcast_events_weather_state(m);
+    if (s.nina) s.nina->changed(m.stamp.revision);
 }
 
 void WeatherPlugin::handle_info(const char* info, WeatherPluginState& s) {

@@ -16,7 +16,9 @@ Not there yet, and what each waits for:
 - the request itself: `plugins/common/net`
 - the person's yes kept over a restart: the settings that all plugins share. Until then every start begins with a no
 - a card for Home and the days: the common frame and controls
-- `nina/`
+
+Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.
+`scripts/with-nina weather` tries it with her.
 
 `forecast/` is plain C++ with its tests and a mutation check (`forecast/mutate.py`):
 

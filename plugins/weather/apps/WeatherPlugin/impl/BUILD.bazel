@@ -22,6 +22,7 @@ cc_library(
     includes = [".."],
     copts = ["-std=c++17", "-fPIC"],
     deps = [
+        "//:model",
         "//forecast",
         "@ivx_hmi//plugins/common:plugin",
         "@pero_theia//platform/runtime:runtime",
