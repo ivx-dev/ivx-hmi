@@ -54,7 +54,7 @@ system:
   services:
     - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
 settings:
-  - {key: step, label: "Count by", unit: km}
+  - {key: step, label: "Count by", unit: km, note: "At each press."}
   - {key: loud, label: Loud}
 )";
 
@@ -76,7 +76,7 @@ int main() {
     CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
     CHECK(m.needs == QStringList{"ivx-view/1"} && (m.routes == QStringList{"/ui/play", "/ui/stop"}));
     CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music" && m.folders == QStringList({"run", "state"}));
-    CHECK(m.memoryMb == 48 && m.hosts.size() == 2 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[1].toObject()["label"] == "Loud");
+    CHECK(m.memoryMb == 48 && m.hosts.size() == 2 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[0].toObject()["note"] == "At each press." && m.settings[1].toObject()["note"] == "" && m.settings[1].toObject()["label"] == "Loud");
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
     CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
@@ -104,6 +104,7 @@ int main() {
         {"  title: Test radio\n", "", "view.title is missing"},
         {"  title: Test radio\n", "  title: Test radio\n  colour: red\n", "unknown key view.colour"},
         {"  icon: radio", "  icon: ../radio", "view.icon"},
+        {"note: \"At each press.\"", "note: \"\"", "settings[].note is not valid"},
         {"  order: 31", "  order: 31.5", "view.order"},
         {"  order: 31", "  order: \"31\"", "view.order"},
         {"  launcher: true", "  launcher: yes", "view.launcher"},

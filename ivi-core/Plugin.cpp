@@ -169,12 +169,13 @@ PluginRead readPlugin(const QString& directory) {
         m.hosts = strings(root["hosts"], "hosts", "(?=.*[a-z])([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?");
         QSet<QString> keys;
         for (const auto& value : array(root["settings"], "settings")) {
-            const auto s = object(value, "settings[]", {"key", "label", "unit"});
+            const auto s = object(value, "settings[]", {"key", "label", "unit", "note"});
             const auto key = string(s, "key", "settings[].", "[a-z][a-z0-9_]{0,30}");
             if (keys.contains(key)) throw Refusal("settings: twice: " + key);
             keys.insert(key);
             m.settings.append(QJsonObject{{"key", key}, {"label", string(s, "label", "settings[].", "[^\\x00-\\x1f]{1,60}")},
-                                          {"unit", s.contains("unit") ? string(s, "unit", "settings[].", "[^\\x00-\\x1f]{1,16}") : QString()}});
+                                          {"unit", s.contains("unit") ? string(s, "unit", "settings[].", "[^\\x00-\\x1f]{1,16}") : QString()},
+                                          {"note", s.contains("note") ? string(s, "note", "settings[].", "[^\\x00-\\x1f]{1,160}") : QString()}});
         }
         if (!keys.isEmpty() && !m.folders.contains("state"))
             throw Refusal("settings are kept in the folder state, which system.folders does not name");

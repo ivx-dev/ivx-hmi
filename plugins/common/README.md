@@ -71,7 +71,8 @@ else. The counter shows all of it with one setting. Three places:
    their only source (`plugins/settings_table.py` says what a field may be; no lists, no secrets).
    `plugins/generate` makes `config/settings.hh` of it. `SettingsGet` and `SettingsSet` are operations like any other.
 2. **`plugin.yaml`** has the words, in the order to show them, one line each:
-   `  - {key: step, label: "Count by", unit: km}`. The build fails when the keys are not the message's fields.
+   `  - {key: step, label: "Count by", unit: km}`, and with `note: "…"` a sentence under it, at most 160
+   characters. The build fails when the keys are not the message's fields.
 3. **The process** has a `Settings<...>`, logs what it `said()` at the start, and raises its revision when they
    change, so that every panel reads them again. **The view** hands `isSettings(call)` on to `settings<...>()`.
 

@@ -1,6 +1,6 @@
 import QtQuick as Q
 
-// The settings of any plugin, from its plugin.yaml (`settings`: key, label, unit) and what its
+// The settings of any plugin, from its plugin.yaml (`settings`: key, label, unit, note) and what its
 // process says of each (plugins/common/SettingsView.h). A change is sent at once, alone; what
 // is shown is what the process answered.
 Content {
@@ -72,6 +72,11 @@ Content {
                     sourceComponent: !one.is ? null : ({toggle: toggle, number: number, choice: choice, text: typed, url: typed})[one.is.kind] ?? null
                     readonly property real room: parent.room
                 }
+            }
+            Note {
+                objectName: one.name + ".note"
+                visible: text !== ""
+                text: one.modelData.note ?? ""
             }
             Warn {
                 visible: panel.wrong === one.key

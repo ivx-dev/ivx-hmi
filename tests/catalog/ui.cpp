@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
     panel.loadFromModule("IVX.Catalog", "Settings");
     QVariantList declared;
     for (const auto& [key, label, unit] : {std::tuple("unit", "Distances in", ""), {"loud", "Say it aloud", ""}, {"far", "Warn at", "km"}, {"place", "Place", ""}, {"feed", "Address", ""}})
-        declared << QVariantMap{{"key", key}, {"label", label}, {"unit", unit}};
+        declared << QVariantMap{{"key", key}, {"label", label}, {"unit", unit}, {"note", QByteArray(key) == "far" ? "Only on the <b>motorway</b>." : ""}};
     framed.reset();
     made.release();  // it was the frame's to show; its own end is the program's
     std::unique_ptr<QObject> set(panel.createWithInitialProperties({{"model", given}, {"plugin", "x"}, {"settings", declared}}));
@@ -234,6 +234,7 @@ int main(int argc, char** argv) {
     const auto there = [&](const QString& name) { return QTest::qWaitFor([&] { return visual(name) != nullptr; }, 3000); };
     CHECK(there("x.set.feed"));
     shot("settings");
+    CHECK(visual("x.set.far.note")->property("text") == "Only on the <b>motorway</b>." && visual("x.set.far.note")->isVisible() && !visual("x.set.loud.note")->isVisible());
     const auto sent = [&](const char* key, const QVariant& value) {
         const bool right = QTest::qWaitFor([&] { return model.last == QVariantMap{{key, value}} && model.values[key] == value; }, 3000);
         if (!right) qCritical() << key << "sent" << model.last;
