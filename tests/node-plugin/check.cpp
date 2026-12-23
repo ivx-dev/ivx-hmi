@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
     CHECK(place(root, "thief", root + "/thief.yaml", argv[5]));
     CHECK(write(root + "/services/mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\naudio: {role: Music}\n"));
 
+    const QString played = root + "/run/played";
     FakeMpd mpd((root + "/mpd").toStdString());
     mpd.playing = true;  // from before: nobody is in charge of it
     Service audio(argv[2], root, {"--node"});
@@ -46,7 +47,7 @@ int main(int argc, char** argv) {
     audio.tell("play mpd.service");
 
     auto manifest = tree("root", {tree("plugins", {
-        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(6)}, {"IVX_MPD_SOCKET", root + "/mpd"}}),
+        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(6)}, {"IVX_MPD_SOCKET", root + "/mpd"}, {"IVX_RADIO_PLAYED", played}}),
         worker("counter", {counter}, {})})});
     manifest["machine"] = "m";
     CHECK(write(root + "/executor.json", QJsonDocument(manifest).toJson()));
@@ -84,12 +85,25 @@ int main(int argc, char** argv) {
 
     CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.status", "Playing"));
     const int old = pidOf(radio);
-    CHECK(old && ::kill(old, SIGKILL) == 0);
-    CHECK(core->says("web-radio", "web-radio.status", "Stopped", 10000) && !mpd.playing);
-    CHECK(wait([&] { return pidOf(radio) && pidOf(radio) != old; }) && core->see("web-radio")["revision"] == 1);
+    const auto anew = [&](int before) { return wait([&] { return pidOf(radio) && pidOf(radio) != before; }, 15000); };
+    // By another process than before: the player is told the station once more.
+    const auto again = [&] {
+        return wait([&] { return mpd.heard().find("drone") != std::string::npos; }) && wait([&] { return core->see("web-radio")["available"].toBool(); }) &&
+               core->says("web-radio", "web-radio.status", "Playing") && core->says("web-radio", "web-radio.title", "SomaFM Drone Zone") &&
+               mpd.playing && audio.heard("mpd.service", 1);
+    };
+    mpd.forget();
+    CHECK(old && ::kill(old, SIGKILL) == 0 && anew(old) && again());
     CHECK(core->see("counter")["available"].toBool());
-    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.status", "Playing") && mpd.playing);
-    std::puts("PASS NP-05 the radio is killed while it plays: the sound is off, it comes back stopped and attaches again");
+    // Stopped by the person: a crash changes nothing of that.
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.status", "Stopped") && !QFile::exists(played));
+    const int quiet = pidOf(radio);
+    CHECK(quiet && ::kill(quiet, SIGKILL) == 0 && anew(quiet));
+    CHECK(wait([&] { const auto s = core->see("web-radio"); return s["available"].toBool() && s["revision"] == 1; }));
+    QTest::qWait(1500);
+    CHECK(core->says("web-radio", "web-radio.status", "Stopped") && !mpd.playing && core->see("web-radio")["revision"] == 1);
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.status", "Playing"));
+    std::puts("PASS NP-05 the radio is killed: what played plays again by itself, and what was stopped stays so");
 
     const int playing = pidOf(radio);
     core->kill();
@@ -109,10 +123,12 @@ int main(int argc, char** argv) {
 
     // It hangs: a frozen radio beats no more, and the supervisor sets another in its place.
     CHECK(::kill(pidOf(radio), SIGSTOP) == 0);
+    mpd.forget();
     CHECK(core->press("web-radio", "web-radio.next"));
-    CHECK(core->says("web-radio", "web-radio.status", "Stopped", 15000) && !mpd.playing);
-    std::puts("PASS NP-08 the radio hangs: the supervisor starts it anew");
+    CHECK(anew(playing) && again());
+    std::puts("PASS NP-08 the radio hangs: the supervisor starts it anew, and it plays again");
 
-    CHECK(supervisor.end());
+    CHECK(QFile::exists(played) && supervisor.end() && !QFile::exists(played));
+    std::puts("PASS NP-09 an orderly end leaves nothing to play at the next start");
     return 0;
 }

@@ -5,6 +5,7 @@
 
 #include "Attach.h"
 #include "Mpd.h"
+#include "Played.h"
 #include "Radio.h"
 
 #include <deque>
@@ -38,6 +39,7 @@ private:
 struct WebRadioPluginState {
     std::string start;
     std::unique_ptr<Turn> turn;
+    std::unique_ptr<ivx::radio::Played> played;
     std::unique_ptr<ivx::radio::Radio> radio;
     std::unique_ptr<ivx::plugin::Attach> core, nina;
 

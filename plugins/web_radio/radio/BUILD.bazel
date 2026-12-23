@@ -5,8 +5,8 @@ exports_files(["FakeMpd.h"])
 # What the radio does: plain C++, no Theia and no Qt. The plugin's node calls it.
 cc_library(
     name = "radio",
-    srcs = ["Mpd.cpp", "Radio.cpp", "Stations.cpp"],
-    hdrs = ["Mpd.h", "Radio.h", "Stations.h"],
+    srcs = ["Mpd.cpp", "Played.cpp", "Radio.cpp", "Stations.cpp"],
+    hdrs = ["Mpd.h", "Played.h", "Radio.h", "Stations.h"],
     includes = ["."],
     linkopts = ["-pthread"],
     visibility = ["//visibility:public"],
@@ -23,6 +23,13 @@ cc_test(
     name = "radio_test",
     size = "small",
     srcs = ["radio_test.cpp"],
+    deps = [":radio"],
+)
+
+cc_test(
+    name = "played_test",
+    size = "small",
+    srcs = ["played_test.cpp"],
     deps = [":radio"],
 )
 

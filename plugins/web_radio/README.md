@@ -44,6 +44,7 @@ not take one whose `nina/messages.binpb` is another.
 |---|---|
 | `Radio` | the state machine: play, next, stop, the time, the player's and the audio service's word. Nothing in it waits |
 | `Mpd` | the player: mpd on its Unix socket, one connection on a thread of its own |
+| `Played` | what a crash leaves for the next process |
 | `Stations` | the five stations, and which one a person means |
 
 It behaves as Nina Live's module does (`nina-radio-plugin` 3c3c870), but for six
@@ -65,8 +66,19 @@ faults of the module that are not copied:
 | `handler_limit_ms` | 3000 | a handler asks the audio service three times at most: 300 + 3 x 500 ms. It never waits for mpd |
 | memory (`mem_limit_bytes`, in the supervisor's manifest) | 1 GiB | it is address space that Theia limits: 9 threads reserve 464 MB, of which 4 MB are used |
 
-`IVX_MPD_SOCKET` names mpd's socket for tests; without it, `/run/mpd/socket`. A process that starts again is stopped,
-whatever was played before: whether it should go on by itself is the owner's to say.
+`IVX_MPD_SOCKET` names mpd's socket for tests; without it, `/run/mpd/socket`.
+
+**After a crash it plays again by itself what it played; at the car's start it is quiet** (the owner's ruling). The station
+that is wanted stands in `/run/web-radio/played` (`IVX_RADIO_PLAYED` for tests), and `/run` is empty after a start.
+
+| Then | The next process |
+|---|---|
+| it died, was killed or replaced because it hung, while it played, waited or was paused by the car | plays that station, on a turn it asks for anew |
+| stopped by the person, by another source, or because the station gave no sound | is quiet |
+| ended in order (the supervisor stopped it) | is quiet |
+| died again before the sound was back | is quiet: what kills it is not tried for ever |
+
+Dying at each start is the supervisor's to end, as for every plugin.
 
 ## The view
 

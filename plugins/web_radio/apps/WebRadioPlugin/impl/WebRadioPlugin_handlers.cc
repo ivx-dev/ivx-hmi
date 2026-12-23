@@ -192,8 +192,11 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         }
         rt::post_info(*this, "heard");
     });
+    const char* played = std::getenv("IVX_RADIO_PLAYED");
+    s.played = std::make_unique<Played>(played ? played : "/run/web-radio/played");
     s.turn = std::make_unique<Turn>(*this, s.start);
     s.radio = std::make_unique<Radio>(*s.mpd, *s.turn, now, [this, &s](const ivx::radio::State& now) {
+        s.played->changed(now);
         broadcast_events_radio_state(whole(s));
         if (s.nina) s.nina->changed(now.revision);
     });
@@ -202,6 +205,7 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
     const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.1.0", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
+    if (!s.played->before().empty()) rt::post_info(*this, "again");
     rt::post_info(*this, "tick");
 }
 
@@ -219,6 +223,11 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
             s.heard.pop_front();
         }
         s.radio->heard(r);
+    } else if (what == "again") {  // the process before died while this played
+        if (s.radio->state().phase == Phase::Stopped) {
+            rt::process_logger().info("plays again after a crash: " + s.played->before());
+            s.radio->play(s.played->before());
+        }
     } else if (what == "listeners") {
         broadcast_events_radio_state(whole(s));
     } else if (what.substr(0, 5) == "down:") {  // the audio service: whoever comes next knows no lease of ours

@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
     CHECK(audio.start());
     audio.tell("play mpd.service");
     auto manifest = tree("root", {
-        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(5)}, {"IVX_MPD_SOCKET", root + "/mpd"}},
+        worker("web_radio", {radio}, {{"THEIA_CONFIG", real(5)}, {"IVX_MPD_SOCKET", root + "/mpd"}, {"IVX_RADIO_PLAYED", root + "/run/played"}},
                {{"mem_limit_bytes", 1 << 30}, {"nodes", QJsonArray{QJsonObject{{"name", "web_radio_plugin"}, {"reporting", true},
                                                                                {"tipc_type", "0xD0495301"}, {"tipc_instance", "1"}}}}}),
         worker("nina_car_core", {nina, "-home", home, "-grpc", "unix:" + sock, "-rules", argv[9], "-plugins", root + "/plugins",
@@ -93,12 +93,15 @@ int main(int argc, char** argv) {
     const auto calls = log("plugin_call").size();
     std::tie(right, said) = ask("put Groove Salad on", "radio_play", R"({"station":"SomaFM Groove Salad"})", "refused");
     CHECK(said.contains("is not running at the moment") && log("plugin_call").size() == calls);
+    mpd.forget();
     CHECK(::kill(supervisor.process.processId(), SIGCONT) == 0);
     CHECK(wait([&] { return pidOf(radio) && pidOf(radio) != old; }) && attached(2));
-    CHECK(core.says("web-radio", "web-radio.status", "Stopped", 10000) && !mpd.playing);
+    CHECK(wait([&] { return mpd.heard().find("radioparadise") != std::string::npos; }) && core.says("web-radio", "web-radio.status", "Playing") && mpd.playing);
+    std::tie(right, said) = ask("what plays now", "radio_now", "{}", "ok");
+    CHECK(right && said.contains("RADIO_PLAYING") && said.contains("Radio Paradise"));
     std::tie(right, said) = ask("now Groove Salad please", "radio_play", R"({"station":"SomaFM Groove Salad"})", "confirmed");
     CHECK(right && core.says("web-radio", "web-radio.title", "SomaFM Groove Salad") && core.says("web-radio", "web-radio.status", "Playing"));
-    std::puts("PASS NR-04 the radio is killed while it plays: she says it is not running; it comes back, attaches to both, and she uses it");
+    std::puts("PASS NR-04 the radio is killed while it plays: she says it is not running; it comes back, attaches to both, plays again by itself, and she uses it");
 
     const int playing = pidOf(radio), herself = pidOf(nina);
     const auto before = core.see("web-radio");
