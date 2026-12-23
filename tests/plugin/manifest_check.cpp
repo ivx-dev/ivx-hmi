@@ -30,6 +30,7 @@ version: 0.1.0
 line: "a radio: for tests"
 needs: [ivx-view/1]
 brings: []
+hosts: [api.example.org, 1a.example.org]
 module:
   wasm: radio.wasm
   limits: {call_ms: 300, memory_mb: 32}
@@ -49,8 +50,12 @@ view:
   ui: [/ui/play, /ui/stop]
 system:
   folders: [run, state]
+  memory_mb: 48
   services:
     - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
+settings:
+  - {key: step, label: "Count by", unit: km}
+  - {key: loud, label: Loud}
 )";
 
 static PluginRead read(const QByteArray& manifest) {
@@ -71,6 +76,7 @@ int main() {
     CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
     CHECK(m.needs == QStringList{"ivx-view/1"} && (m.routes == QStringList{"/ui/play", "/ui/stop"}));
     CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music" && m.folders == QStringList({"run", "state"}));
+    CHECK(m.memoryMb == 48 && m.hosts.size() == 2 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[1].toObject()["label"] == "Loud");
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
     CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
@@ -118,6 +124,14 @@ int main() {
         {"system:\n", "system:\n  packages: [mpd]\n", "unknown key system.packages"},
         {"[run, state]", "[run, /etc]", "system.folders: not valid: /etc"},
         {"[run, state]", "[run, run]", "system.folders: twice: run"},
+        {"[run, state]", "[run]", "settings are kept in the folder state"},
+        {"memory_mb: 48", "memory_mb: 2000", "system.memory_mb"},
+        {"api.example.org", "\"https://api.example.org\"", "hosts: not valid"},
+        {"api.example.org", "10.0.0.1", "hosts: not valid"},
+        {"api.example.org", "\"*.example.org\"", "hosts: not valid"},
+        {"key: loud", "key: step", "settings: twice: step"},
+        {", label: Loud", "", "settings[].label is missing"},
+        {"label: Loud", "label: Loud, default: true", "unknown key settings[].default"},
         {"{role: Music}", "{role: Music, volume: 1}", "unknown key system.services[].audio.volume"},
         {"{role: Music}", "{role: 7}", "role is not valid"},
         {"module:\n", "module: [\n", "line"},

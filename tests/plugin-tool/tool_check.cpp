@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
     CHECK(write(root + "/image/nina/plugin.yaml", "name: nina\ntargets: [ivx]\n"));
     const auto start = [&](QProcess& p, QStringList words, bool base = true) {
         words << "--platform" << root + "/platform.yaml" << "--image" << root + "/image" << "--installed" << root + "/var"
-              << "--services" << root + "/services";
+              << "--services" << root + "/services" << "--state" << root + "/state";
         if (base) words << "--base" << QString("http://127.0.0.1:%1").arg(server.serverPort());
         p.setProcessChannelMode(QProcess::MergedChannels);
         p.start(tool, words);
@@ -289,7 +289,11 @@ int main(int argc, char** argv) {
         return there && alone && part && now == before;
     };
     CHECK(killed(install, two + "radio.wasm") && ivx::readPlugin(home).manifest.version == "1.0.0" && run({"verify"}).code == 0);
+    const auto kept = root + "/state/test-radio", others = root + "/state/other/settings";
+    CHECK(write(kept + "/settings", "step=5\n") && write(kept + "/deep/er", "x") && write(others, "x"));
+    CHECK(run(install).code == 0 && QFile::exists(kept + "/settings"));
     CHECK(run({"remove", "test-radio"}).code == 0 && !QFile::exists(home) && !QFile::exists(root + "/var/.new"));
+    CHECK(!QFile::exists(kept) && QFile::exists(others));  // what it kept goes with it, and nobody else's
     CHECK(killed(install, two + "radio.wasm") && !QFile::exists(home));
     CHECK(run({"install", "test-radio@1.0.0"}).code == 0 && !QFile::exists(root + "/var/.new"));
     std::puts("PASS PT-04 killed: the old one or none, never a half; one installer at a time");

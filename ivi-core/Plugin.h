@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -63,6 +64,9 @@ struct PluginManifest {
     QStringList routes;  // the /ui routes the view may call
     std::map<QString, QString> services;  // name -> the role asked for, or empty
     QStringList folders;  // `run`, `state`: its own, made by the image (plugins/common/Kept.h)
+    int memoryMb = 64;    // of real memory, for its process. Declared: the image sets the limit
+    QStringList hosts;    // whom it calls in the network. Declared, not yet enforced
+    QJsonArray settings;  // {key, label, unit}: what a person can set, in the order to show it. The rest is in its model
     int callMs = 2000;
     QJsonObject ui;  // the System UI descriptor, as a feature's ui.json
 };

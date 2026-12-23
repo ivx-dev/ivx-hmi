@@ -1,0 +1,8 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+# Of plugins/generate, which runs by hand.
+py_test(
+    name = "settings_table_test",
+    size = "small",
+    srcs = ["settings_table.py", "settings_table_test.py"],
+)

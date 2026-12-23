@@ -9,7 +9,7 @@ endforeach()
 set_target_properties(ivx_plugin_pb PROPERTIES IVX_PROTO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/proto)
 
 # For a plugin's process, and for its view: the view gets headers only, no runtime.
-add_library(plugin_process STATIC Attach.cc Kept.cc)
+add_library(plugin_process STATIC Attach.cc Kept.cc Settings.cc)
 target_include_directories(plugin_process PUBLIC .)
 target_link_libraries(plugin_process PUBLIC ivx_plugin_pb theia::runtime)
 add_library(plugin_view INTERFACE)

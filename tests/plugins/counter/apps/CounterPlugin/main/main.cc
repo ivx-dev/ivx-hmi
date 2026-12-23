@@ -185,6 +185,10 @@ int main(int argc, char** argv) {
             counter_plugin_cfg, counter_plugin);
         config_mux.register_call<CounterAdd, CounterAnswer>(
             counter_plugin_cfg, counter_plugin);
+        config_mux.register_call<CounterSettingsGet, CounterSettingsNow>(
+            counter_plugin_cfg, counter_plugin);
+        config_mux.register_call<CounterSettingsSet, CounterSettingsAnswer>(
+            counter_plugin_cfg, counter_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its

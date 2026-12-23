@@ -8,10 +8,30 @@ message CounterNow    { }
 message CounterAdd    { uint32 more }
 message CounterAnswer { PluginReason reason  CounterState state }
 
+// What a person can set. The defaults and limits are here and nowhere else; the words for the person are in plugin.yaml.
+message CounterSettings {
+    uint32 step = 1 [min:1 max:100]
+    bool down = false
+}
+message CounterSettingsGet { }
+message CounterSettingsNow {
+    PluginStamp stamp
+    CounterSettings settings
+    repeated string set_back [max_size:32 max_count:16]     // whose stored value an update made invalid
+}
+message CounterSettingsSet { CounterSettings settings }
+message CounterSettingsAnswer {
+    PluginReason reason
+    string wrong [max_size:32]          // with PLUGIN_INVALID: which one
+    CounterSettingsNow now
+}
+
 interface senderReceiver CounterEvents  { data CounterState counter_state }
 interface clientServer   CounterControl {
     operation Now(in request: CounterNow) returns CounterState
     operation Add(in request: CounterAdd) returns CounterAnswer
+    operation SettingsGet(in request: CounterSettingsGet) returns CounterSettingsNow
+    operation SettingsSet(in request: CounterSettingsSet) returns CounterSettingsAnswer
 }
 
 node atomic CounterPlugin {

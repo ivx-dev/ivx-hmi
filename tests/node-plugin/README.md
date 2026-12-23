@@ -22,6 +22,7 @@ It needs in the plugin's module: `//:NAME.tar` (`plugin_folder`), `//apps/<Node>
 | PL-04 | it hangs: the supervisor sets another in its place |
 | PL-05 | IVI Core is killed: the plugin goes on, and the new Core shows it |
 | PL-06 | its view is unloaded, the library with it, and loaded again |
+| PL-08 | if it declares `settings`: each is set from the view and is there after a crash; a wrong value is refused by name; a broken file stops nothing |
 | PL-07 | an orderly end within 1 s, and nothing left to go on with (`Kept`) |
 | PN-01 | it attaches to Nina, and its `prompt.md` is in her prompt |
 | PN-02 | killed: she lets go of it and has the new one |

@@ -8,10 +8,30 @@ message @CLS@Now    { }
 message @CLS@Add    { uint32 more }
 message @CLS@Answer { PluginReason reason  @CLS@State state }
 
+// What a person can set. The defaults and limits are here and nowhere else; the words for the person are in plugin.yaml.
+message @CLS@Settings {
+    uint32 step = 1 [min:1 max:100]
+    bool down = false
+}
+message @CLS@SettingsGet { }
+message @CLS@SettingsNow {
+    PluginStamp stamp
+    @CLS@Settings settings
+    repeated string set_back [max_size:32 max_count:16]     // whose stored value an update made invalid
+}
+message @CLS@SettingsSet { @CLS@Settings settings }
+message @CLS@SettingsAnswer {
+    PluginReason reason
+    string wrong [max_size:32]          // with PLUGIN_INVALID: which one
+    @CLS@SettingsNow now
+}
+
 interface senderReceiver @CLS@Events  { data @CLS@State @NAME@_state }
 interface clientServer   @CLS@Control {
     operation Now(in request: @CLS@Now) returns @CLS@State
     operation Add(in request: @CLS@Add) returns @CLS@Answer
+    operation SettingsGet(in request: @CLS@SettingsGet) returns @CLS@SettingsNow
+    operation SettingsSet(in request: @CLS@SettingsSet) returns @CLS@SettingsAnswer
 }
 
 node atomic @CLS@Plugin {

@@ -46,6 +46,10 @@ using CounterNow = system_counter_CounterNow;
 using CounterState = system_counter_CounterState;
 using CounterAdd = system_counter_CounterAdd;
 using CounterAnswer = system_counter_CounterAnswer;
+using CounterSettingsGet = system_counter_CounterSettingsGet;
+using CounterSettingsNow = system_counter_CounterSettingsNow;
+using CounterSettingsSet = system_counter_CounterSettingsSet;
+using CounterSettingsAnswer = system_counter_CounterSettingsAnswer;
 
 
 
@@ -179,6 +183,12 @@ public:
                                             CounterPluginState& s);
 
     CounterAnswer handle_call(const CounterAdd& req,
+                                            CounterPluginState& s);
+
+    CounterSettingsNow handle_call(const CounterSettingsGet& req,
+                                            CounterPluginState& s);
+
+    CounterSettingsAnswer handle_call(const CounterSettingsSet& req,
                                             CounterPluginState& s);
 
 

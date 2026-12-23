@@ -12,6 +12,7 @@ RADIO = "plugins/web_radio/apps/WebRadioPlugin/impl/WebRadioPlugin_handlers.cc"
 VIEW, MODEL, CORE = "plugins/common/View.h", "ivi-core/NodeModel.cpp", "ivi-core/node/CoreNode.cc"
 LOGIC, CHECK, PROCESSES = "plugins/web_radio/radio/Radio.cpp", "tests/node-plugin/Rig.h", "tests/node-plugin/Processes.h"
 KEPT = "plugins/common/Kept.cc"
+SETTINGS, SETTINGS_VIEW = "plugins/common/Settings.h", "plugins/common/SettingsView.h"
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
 M = [
  (COUNTER, "a plugin that never attaches", "    s.attach = ", "    if (false) s.attach = "),
@@ -23,6 +24,11 @@ M = [
  (RADIO, "a stop is not remembered", "now.wanted ? now.station : std::string()", "now.wanted ? now.station : std::string(\"drone-zone\")"),
  (KEPT, "what plays is not written down", "return unproven_ || write(now_);", "return true;"),
  (KEPT, "an orderly end is taken for a crash", "Kept::~Kept() { write({}); }", "Kept::~Kept() {}"),
+ (SETTINGS, "a setting out of its limits is taken", "if (!wrong_.empty()) return Set::Wrong;", ""),
+ (SETTINGS, "a setting is not kept", "if (!file_.write(lines)) return Set::NotKept;", ""),
+ (SETTINGS, "one setting's bad value is not set back", "        settings::reset(value, kind);\n            if (was", "        if (was"),
+ (SETTINGS_VIEW, "what a panel does not name is set too", "    m.settings = now.reply.settings;\n", ""),
+ (COUNTER, "a new setting is not told to the panels", "        ++s.revision;  // so", "        // so"),
  ("plugins/web_radio/plugin.yaml", "a folder is forgotten in plugin.yaml", "  folders: [run] ", "  folders: [] "),
  (VIEW, "a view does not look for its plugin again", 'if (what == "there" || what == "retry") reach(node);', "if (what == \"retry\") reach(node);"),
  (MODEL, "a new start is never shown", "next.revision <= latest_.revision : !next.read", "next.revision <= latest_.revision : !latest_.start.isEmpty()"),

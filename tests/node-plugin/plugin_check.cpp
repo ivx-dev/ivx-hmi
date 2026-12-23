@@ -1,6 +1,65 @@
 // What holds for every plugin that is a node, whatever it does (Rig.h has the arguments).
 #include "Rig.h"
 
+// What plugin.yaml declares in `settings`, as a panel sets it. 0, or the line that failed.
+int settings(Rig& rig, const Plugin& p) {
+    if (p.manifest.settings.isEmpty()) return 0;
+    const auto call = [&](const char* operation, const QJsonObject& arguments = {}) {
+        const auto said = rig.core->ask("call " + p.name + " " + operation + " " + QJsonDocument(arguments).toJson(QJsonDocument::Compact));
+        const auto reply = QJsonDocument::fromJson(said.toUtf8()).object();
+        if (reply.isEmpty()) qCritical() << operation << arguments << said;
+        return reply;
+    };
+    const auto values = [&] {
+        QJsonObject out;
+        const auto all = call("settings")["settings"].toObject();
+        for (const auto& key : all.keys()) out[key] = all[key].toObject()["value"];
+        return out;
+    };
+#define HOLDS(condition) do { if (!(condition)) { qCritical() << #condition; return __LINE__; } } while (false)
+    const auto first = call("settings")["settings"].toObject();
+    QStringList declared;
+    for (const auto& one : p.manifest.settings) declared << one.toObject()["key"].toString();
+    declared.sort();
+    HOLDS(first.keys() == declared);
+
+    QJsonObject defaults, other;
+    for (const auto& key : first.keys()) defaults[key] = first[key].toObject()["default"];
+    for (const auto& key : first.keys()) {
+        const auto is = first[key].toObject();
+        const auto kind = is["kind"].toString();
+        if (kind == "number") other[key] = is["default"] == is["max"] ? is["min"] : is["max"];
+        if (kind == "toggle") other[key] = !is["default"].toBool();
+        if (kind == "choice")
+            for (const auto& option : is["options"].toArray())
+                if (option != is["default"]) other[key] = option;
+        if (kind == "text") other[key] = "x";
+        if (kind == "url") other[key] = "https://a.example/x";
+        // A value that it cannot take: the answer says whose, and nothing changes.
+        QJsonValue bad = kind == "url" ? QJsonValue("a.example") : kind == "text" ? QJsonValue("a\nb") : QJsonValue("none");
+        if (kind == "number") bad = is["max"].toDouble() + 1;
+        const auto refused = call("settings_set", {{key, bad}});
+        HOLDS(refused["done"] == false && refused["wrong"] == key && values() == defaults);
+    }
+    HOLDS(call("settings_set", {{"no_such_setting", 1}})["wrong"] == "no_such_setting" && values() == defaults);
+
+    const auto revision = rig.core->see(p.name)["revision"].toInteger();
+    HOLDS(call("settings_set", other)["done"] == true && values() == other);
+    HOLDS(rig.wait([&] { return rig.core->see(p.name)["revision"].toInteger() > revision; }));
+    HOLDS(rig.kill(p) && values() == other);
+    // One alone: the others stay as they were.
+    const auto one = declared.front();
+    other[one] = defaults[one];
+    HOLDS(call("settings_set", {{one, defaults[one]}})["done"] == true && values() == other);
+    const auto file = rig.root + "/state/" + p.name + "/settings";
+    HOLDS(QFile::exists(file) && write(file, "broken") && rig.kill(p) && values() == defaults);
+    HOLDS(QFile::exists(file + ".unreadable"));
+#undef HOLDS
+    std::printf("PASS PL-08 its settings (%s): set from the view, there after a crash, refused by name, and a broken file stops nothing\n",
+                qPrintable(declared.join(", ")));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
@@ -52,6 +111,11 @@ int main(int argc, char** argv) {
         CHECK(rig.wait([&] { return rig.herPid() && rig.herPid() != herself; }, 20000) && rig.attached(times + 1));
         CHECK(Rig::pid(p) == life.pid && rig.available(p));
         std::puts("PASS PN-03 Nina is killed: the plugin goes on and attaches to the new one");
+    }
+
+    if (const int line = settings(rig, p)) {
+        qCritical() << "Failed at" << line;
+        return 1;
     }
 
     // The supervisor kills after 1 s (`shutdown`) whom it has to: that would leave it.

@@ -17,6 +17,16 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
       nina: the files of nina/ that are written, or built from the rules, all below nina/.
         Without them the folder has no nina/, and Nina does not take the plugin.
     """
+    # What a person can set: plugins/generate makes config/settings.hh from the model.
+    settings = native.glob(["config/settings.hh"], allow_empty = True)
+    if settings:
+        cc_library(
+            name = "settings",
+            hdrs = settings,
+            includes = ["config"],
+            visibility = ["//visibility:public"],
+            deps = ["//proto:platform_protos", str(Label("//plugins/common:settings_fields"))],
+        )
     protoc = str(Label("@protobuf//:protoc"))
     options = [p.replace(".proto", ".options") if p.endswith(".proto") else p for p in protos]
     native.genrule(
@@ -47,10 +57,13 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
     )
     native.genrule(
         name = name,
-        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options"] + nina,
+        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options"] + settings + nina,
         outs = [name + ".tar"],
         cmd = """
             set -eu
+            told=$$(sed -n '/^settings:/,/^[a-z]/s/^  - {{key: \\([a-z0-9_]*\\),.*/\\1/p' $(execpath plugin.yaml) | LC_ALL=C sort | xargs)
+            has=$$(cat /dev/null {settings} | sed -n 's|^// keys: ||p' | xargs -n1 | LC_ALL=C sort | xargs)
+            [ "$$told" = "$$has" ] || {{ echo "{plugin}: plugin.yaml declares the settings [$$told], the model has [$$has]" >&2; exit 1; }}
             dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to
             for f in {nina}; do t=$$to/nina/$${{f##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
             [ ! -d $$to/nina ] || cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
@@ -58,6 +71,6 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
             install -D -m 0644 $(execpath {view}) $$to/view/$$(uname -m)/$$(basename $(execpath {view}))
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
             rm -r $$dir
-        """.format(plugin = plugin, view = view, nina = " ".join(["$(execpath %s)" % f for f in nina])),
+        """.format(plugin = plugin, view = view, settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina])),
         visibility = ["//visibility:public"],
     )

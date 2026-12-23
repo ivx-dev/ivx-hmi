@@ -7,7 +7,7 @@ does not carry it: it is a CMake project of its own, not part of the top-level b
 ```
 ivx-plugin list                     the image's, the installed, the listed; why one does not fit
 ivx-plugin install NAME[@VERSION]   with what it brings
-ivx-plugin remove NAME              the plugin; its data stays
+ivx-plugin remove NAME              the plugin, its settings and what else it kept (an update keeps them)
 ivx-plugin verify                   every installed file against its record; no network
 ```
 

@@ -3,6 +3,7 @@
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
 //   see NAME             {available, link, start, revision, state} of what its view is given
+//   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
 //   text NAME ITEM       the item's `text`
 //   press NAME ITEM      a finger on it
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -11,6 +12,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSocketNotifier>
@@ -54,6 +56,17 @@ int main(int argc, char** argv) {
             return QJsonDocument(QJsonObject{{"available", model->available()}, {"start", model->start()}, {"link", model->link()},
                                              {"revision", qint64(model->revision())}, {"state", QJsonObject::fromVariantMap(model->state())}})
                 .toJson(QJsonDocument::Compact);
+        }
+        if (w[0] == "call") {
+            auto* view = views[name].data();
+            auto* engine = view ? qmlEngine(view) : nullptr;
+            if (!engine) return "not shown";
+            const auto arguments = QJsonDocument::fromJson(w.mid(3).join(' ').toUtf8()).toVariant();
+            const auto held = engine->evaluate("(function(model, operation, arguments) { const held = {done: false}; held.made = model.call(operation, arguments,"
+                                               " (came, reply) => { held.reply = came ? JSON.stringify(reply) : 'no answer'; held.done = true }); return held })")
+                                  .call({engine->toScriptValue(view->property("model").value<QObject*>()), part, engine->toScriptValue(arguments)});
+            if (!held.property("made").toBool()) return "not made " + held.toString();
+            return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
         if (w[0] == "text") return item(name, part) ? item(name, part)->property("text").toString() : "nothing";
         if (w[0] == "press") {

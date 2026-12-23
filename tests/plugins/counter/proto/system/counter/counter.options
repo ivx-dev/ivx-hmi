@@ -6,3 +6,6 @@
 # Defaults: max_size 64, max_count 16;
 # override per field with an .art `[max_size:N]` / `[max_count:N]` option
 # (also: fixed_count, fixed_length, int_size, type:FT_*).
+
+system_counter.CounterSettingsNow.set_back   max_size:32 max_count:16
+system_counter.CounterSettingsAnswer.wrong   max_size:32

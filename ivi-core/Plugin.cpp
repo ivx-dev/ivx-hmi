@@ -127,7 +127,12 @@ PluginRead readPlugin(const QString& directory) {
         }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
-            const auto system = object(root["system"], "system", {"services", "folders"});
+            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb"});
+            if (const auto mb = system["memory_mb"]; !mb.isUndefined()) {
+                if (!mb.isDouble() || mb.toDouble() != mb.toInteger() || mb.toInteger() < 8 || mb.toInteger() > 1024)
+                    throw Refusal("system.memory_mb must be a whole number, 8 to 1024");
+                m.memoryMb = mb.toInt();
+            }
             m.folders = strings(system["folders"], "system.folders", "run|state");
             for (const auto& value : array(system["services"], "system.services")) {
                 const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
@@ -137,6 +142,18 @@ PluginRead readPlugin(const QString& directory) {
                     throw Refusal("system.services: twice: " + name);
             }
         }
+        m.hosts = strings(root["hosts"], "hosts", "(?=.*[a-z])([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?");
+        QSet<QString> keys;
+        for (const auto& value : array(root["settings"], "settings")) {
+            const auto s = object(value, "settings[]", {"key", "label", "unit"});
+            const auto key = string(s, "key", "settings[].", "[a-z][a-z0-9_]{0,30}");
+            if (keys.contains(key)) throw Refusal("settings: twice: " + key);
+            keys.insert(key);
+            m.settings.append(QJsonObject{{"key", key}, {"label", string(s, "label", "settings[].", "[^\\x00-\\x1f]{1,60}")},
+                                          {"unit", s.contains("unit") ? string(s, "unit", "settings[].", "[^\\x00-\\x1f]{1,16}") : QString()}});
+        }
+        if (!keys.isEmpty() && !m.folders.contains("state"))
+            throw Refusal("settings are kept in the folder state, which system.folders does not name");
         m.version = root["version"].toString();
         m.category = root["category"].toString();
         m.rules = root.contains("skill");

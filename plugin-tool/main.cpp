@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
     options.setApplicationDescription("Plugins on a development image.\n\n"
         "  list                    the image's, the installed and the listed ones\n"
         "  install NAME[@VERSION]  with what it brings\n"
-        "  remove NAME             the plugin; its data stays\n"
+        "  remove NAME             the plugin, its settings and what else it kept\n"
         "  verify                  the installed files against their record");
     options.addHelpOption();
     options.addOptions({{"commit", "Another commit of the image's listing (40 hex digits).", "commit"},
@@ -41,7 +41,8 @@ int main(int argc, char** argv) {
                         {"platform", "What the image says of itself.", "file", standard.platform},
                         {"image", "The image's plugins.", "dir", standard.image},
                         {"installed", "The installed plugins.", "dir", standard.installed},
-                        {"services", "The platform's table.", "dir", standard.services}});
+                        {"services", "The platform's table.", "dir", standard.services},
+                        {"state", "What the plugins keep.", "dir", standard.state}});
     options.addPositionalArgument("command", "list, install, remove or verify.");
     options.process(app);
     const auto words = options.positionalArguments();
@@ -53,7 +54,7 @@ int main(int argc, char** argv) {
     }
 
     try {
-        Store store({options.value("platform"), options.value("image"), options.value("installed"), options.value("services")});
+        Store store({options.value("platform"), options.value("image"), options.value("installed"), options.value("services"), options.value("state")});
         const auto& device = store.device();
         QString from;
         const auto listing = [&] {

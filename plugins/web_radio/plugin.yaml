@@ -5,6 +5,7 @@ version: 0.1.0
 category: media
 targets: [ivx]
 needs: [ivx-view/2, audio-focus/1]
+hosts: [ice2.somafm.com, stream.radioparadise.com, stream.srg-ssr.ch]   # the stations', in this order (radio/Stations.cpp)
 system:
   folders: [run]            # /run/ivx-plugins/web-radio: what plays on after a crash
   services:

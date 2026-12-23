@@ -8,7 +8,8 @@
 namespace ivx {
 
 struct Places {
-    QString platform = DeviceFile, image = ImagePlugins, installed = InstalledPlugins, services = "/etc/ivx/services.d";
+    QString platform = DeviceFile, image = ImagePlugins, installed = InstalledPlugins, services = "/etc/ivx/services.d",
+            state = "/var/lib/ivx-plugin-state";
 };
 
 class Store {

@@ -21,6 +21,7 @@ M = [
  (S, "a need looked at only after the download", "if (!device_.facilities.contains(need)) return", "if (false) return"),
  (S, "a system part looked at only after the download", "if (!platform_.services.count(service)) return", "if (false) return"),
  (S, "another Qt accepted", 'p.views.contains(device_.machine + " " + device_.qt))\n        return', "true)\n        return"),
+ (S, "what a removed plugin kept is left", "else if (kept.exists()) clear(", "else if (false) clear("),
  (S, "a circle followed", "if (path.contains(name)) throw", "if (false) throw"),
  (S, "the manifest's needs not checked", "if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);", ""),
  (S, "the manifest's version not compared", "if (m.version != plugin.version) throw", "if (false) throw"),

@@ -31,8 +31,8 @@ cc_test(
     name = "prompt_test",
     size = "small",
     srcs = ["prompt_test.cpp"],
-    args = ["$(rootpath //:nina/prompt.md)"],
-    data = ["//:nina/prompt.md"],
+    args = ["$(rootpath //:nina/prompt.md)", "$(rootpath //:plugin.yaml)"],
+    data = ["//:nina/prompt.md", "//:plugin.yaml"],
     deps = [":radio"],
 )
 

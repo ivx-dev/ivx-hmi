@@ -24,3 +24,28 @@ message CounterAnswer {
     CounterState state = 2;
 }
 
+message CounterSettings {
+    uint32 step = 1;
+    bool down = 2;
+}
+
+message CounterSettingsGet {
+    // empty body
+}
+
+message CounterSettingsNow {
+    system_ivx_plugin.PluginStamp stamp = 1;
+    CounterSettings settings = 2;
+    repeated string set_back = 3;
+}
+
+message CounterSettingsSet {
+    CounterSettings settings = 1;
+}
+
+message CounterSettingsAnswer {
+    system_ivx_plugin.PluginReason reason = 1;
+    string wrong = 2;
+    CounterSettingsNow now = 3;
+}
+

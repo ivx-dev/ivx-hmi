@@ -1,5 +1,8 @@
 #include "lib/CounterView.hh"
 
+#include "SettingsView.h"
+#include "settings.hh"
+
 namespace system_counter {
 
 namespace rt = ::theia::runtime;
@@ -13,6 +16,8 @@ std::optional<CounterState> CounterInView::read(Ref& plugin) {
 QVariantMap CounterInView::map(const State& s) { return {{"count", s.count}}; }
 
 std::optional<QVariantMap> CounterInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell& tell) {
+    if (ivx::isSettings(call))
+        return ivx::settings<CounterSettingsGet, CounterSettingsSet, CounterSettingsNow, CounterSettingsAnswer>(plugin, call);
     CounterAdd m{};
     m.more = call.arguments["more"].toUInt();
     const auto r = rt::call<CounterAnswer>(plugin, m, 0, 1000);

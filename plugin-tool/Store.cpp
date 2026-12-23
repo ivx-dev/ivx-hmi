@@ -212,6 +212,10 @@ void Store::remove(const QString& name) {
         } catch (const Refused&) {}  // without a record nothing is known to hang on it
         if (brings.contains(name)) throw Refused(other + " needs it; remove that first");
     }
+    // Its settings and what else it kept, first: if this is cut short, the plugin is still
+    // there to be removed again. An update keeps them.
+    if (const QFileInfo kept(places_.state + "/" + name); kept.isSymLink()) throw Refused(kept.filePath() + " is a link");
+    else if (kept.exists()) clear(kept.filePath());
     if (!QDir().mkpath(staging())) throw Refused(staging() + " cannot be made");
     rename(home(name), staging(name), RENAME_NOREPLACE);
     flush(places_.installed);

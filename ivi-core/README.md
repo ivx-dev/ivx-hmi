@@ -67,8 +67,12 @@ view:
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
+  memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. The image sets the limit
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
+hosts: [api.example.org]  # every host it calls. Declared only: nothing stops it yet from calling another
+settings:                 # needs the folder state; what they may be is in its model (plugins/common/README.md)
+  - {key: step, label: "Count by", unit: km}
 ```
 
 The platform's table, one file per service, `audio` only if it makes sound:

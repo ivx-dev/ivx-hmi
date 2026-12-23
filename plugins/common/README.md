@@ -7,6 +7,8 @@ the QML, which IVI Core loads. Theia's scaffold writes both; this is IVX's part 
 |---|---|---|
 | `Attach` | the process | one for IVI Core, one for Nina: says "I am here", with the name of this start, each time that one appears; tells Nina of every new state |
 | `Kept` | the process | what goes on after a crash; and where the folders are that `plugin.yaml` asks for |
+| `Settings` | the process | what a person set, kept through a restart and an update |
+| `SettingsView.h` | the view's node | the same for a panel: `settings` and `settings_set` |
 | `//bazel:plugin.bzl` | the build | `NAME.tar`, the folder as it is installed, and `Model`, what the process says of its messages |
 | `ViewLink.h` | view and Core | all that crosses between them: states, calls, answers, as Qt's own types |
 | `View.h` | the view's node | takes the plugin's events, reads the state on a new connection, makes the person's calls |
@@ -58,6 +60,26 @@ s.kept->held();                                                   // once it wor
 
 It is one text of the plugin's own form. It is gone after an orderly end, and what is taken up again is not written
 down until `held()`: if that is what kills the process, the next one begins with nothing.
+
+## Settings
+
+The plugin's process keeps them, in `settings` in its folder `state`; they are typed messages of its model like all
+else. The counter shows all of it with one setting. Three places:
+
+1. **The model** has the message `<Node>Settings`: each field is a setting, with its default and limits, and that is
+   their only source (`plugins/settings_table.py` says what a field may be; no lists, no secrets).
+   `plugins/generate` makes `config/settings.hh` of it. `SettingsGet` and `SettingsSet` are operations like any other.
+2. **`plugin.yaml`** has the words, in the order to show them, one line each:
+   `  - {key: step, label: "Count by", unit: km}`. The build fails when the keys are not the message's fields.
+3. **The process** has a `Settings<...>`, logs what it `said()` at the start, and raises its revision when they
+   change, so that every panel reads them again. **The view** hands `isSettings(call)` on to `settings<...>()`.
+
+A value outside its limits changes nothing, and the answer names the key. A stored value that an update made invalid goes
+back to its default, alone, and stays in `set_back` until the next set. A file that cannot be read is put aside as
+`settings.unreadable`. Without the folder nothing can be set, and the answer is PLUGIN_REFUSED. The installer
+removes them with the plugin. A person changes settings, not Nina: `SettingsSet` is not in `nina/tools.yaml`.
+
+Where a person finds them in the System UI is not there yet: it comes with the design of the cards.
 
 ## A new plugin
 

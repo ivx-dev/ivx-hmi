@@ -22,6 +22,8 @@ import sys
 import tempfile
 import urllib.request
 
+import settings_table
+
 where = pathlib.Path(sys.argv[1])  # in this repository
 new = sys.argv[3] if sys.argv[2:3] == ["--id"] else None
 top = pathlib.Path(__file__).resolve().parent.parent
@@ -35,7 +37,7 @@ if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
 # What all plugins share is ivx's, on its main; a build has the files made from it.
-for package in ("ivx_plugin", "ivi_core", "nina_port"):
+for package in ("ivx_plugin", "ivi_core", "nina_port", "vehicle_observer"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
@@ -100,6 +102,13 @@ for f in here.glob("apps/*/*/BUILD.bazel"):
 
 (here / "config").mkdir(exist_ok=True)
 subprocess.run(["artheia", "gen-params", f"system/{name}/component.art", "--out", f"config/{name}.json"], cwd=here, check=True)
+table = here / "config/settings.hh"
+declared = re.search(r"^settings:", (here / "plugin.yaml").read_text(), re.M)  # else the model's are its own affair
+limits = declared and settings_table.table((here / f"system/{name}/package.art").read_text(), name, Node)
+if limits:
+    table.write_text(limits)
+elif table.exists():
+    sys.exit(f"there are no settings any more: delete {table.relative_to(top)}")
 
 if new:
     def enter(file, has, line):
