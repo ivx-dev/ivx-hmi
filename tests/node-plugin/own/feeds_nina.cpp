@@ -27,8 +27,17 @@ int main(int argc, char** argv) {
     CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));
     std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
 
+    // It hangs, and so does the supervisor, or another process would answer.
+    const int hung = Rig::pid(feeds), over = rig.supervisor->process.processId();
+    CHECK(hung && ::kill(over, SIGSTOP) == 0 && ::kill(hung, SIGSTOP) == 0);
+    std::tie(right, said) = rig.ask("the news, while it hangs", "feeds_news", "{}", "failed");
+    // Her words, not `right`: nina-car-try takes "failed" for a deed's alone, and looks for a judgement.
+    CHECK(said.contains(R"("status":"failed","text":"News did not answer. Say so.")") && !said.contains("Bridge"));
+    CHECK(::kill(hung, SIGKILL) == 0 && ::kill(over, SIGCONT) == 0 && rig.attached(2));
+    std::puts("PASS NF-04 it does not answer: she is told that, and no old news");
+
     press.closed();
-    CHECK(rig.kill(feeds) && rig.attached(2) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
+    CHECK(rig.kill(feeds) && rig.attached(3) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge"));
     std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");

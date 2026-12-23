@@ -57,6 +57,12 @@ int main(int argc, char** argv) {
     CHECK(rig.core->ask(R"(call feeds settings_set {"bbc":true})").contains("true") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
     std::puts("PASS FE-04 a publisher that is switched off is gone at once and after a crash, and comes back when it is switched on");
 
+    // It hangs: the screen says so and keeps what it had, until the supervisor has set another in its place.
+    const int hung = Rig::pid(feeds);
+    CHECK(hung && ::kill(hung, SIGSTOP) == 0 && core->says("feeds", "feeds.line", "Not answering. This may be old.", 10000));
+    CHECK(!titles().isEmpty() && core->says("feeds", "feeds.line", "The newest stories", 20000) && Rig::pid(feeds) != hung);
+    std::puts("PASS FE-07 it hangs: the screen says that it does not answer, and the next process brings the news again");
+
     // An end of the car's net: what was read stays with the process, but a new one has nothing.
     press.closed();
     CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
