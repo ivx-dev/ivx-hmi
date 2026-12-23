@@ -64,7 +64,7 @@ int pidOf(const QString& program) {
     return found;
 }
 
-bool place(const QString& root, const QString& name, const QString& yaml, const QString& view) {
+bool place(const QString& root, const QString& name, const QString& yaml, const QString& view) {  // its view may be another's
 #if defined(__aarch64__)
     const QString dir = root + "/plugins/" + name + "/view/aarch64";
 #else
@@ -84,6 +84,13 @@ int main(int argc, char** argv) {
     const auto radio = real(4), counter = real(8);
     const auto wait = [](auto condition, int ms = 5000) { return QTest::qWaitFor(condition, ms); };
     CHECK(place(root, "web-radio", argv[7], argv[5]) && place(root, "counter", argv[10], argv[9]));
+    // Two that Core must not take: the radio's id once more, and the radio's library under another name.
+    CHECK(write(root + "/z-twin.yaml", "name: z-twin\nid: 1\ntargets: [ivx]\nneeds: [ivx-view/2]\nview:\n  title: Twin\n  library: libWebRadioView.so\n"
+                                       "  qml: Twin.View\n  presentations: [{id: full, kind: full}]\n"));
+    CHECK(place(root, "z-twin", root + "/z-twin.yaml", argv[5]));
+    CHECK(write(root + "/thief.yaml", "name: thief\nid: 9\ntargets: [ivx]\nneeds: [ivx-view/2]\nview:\n  title: Thief\n  library: libWebRadioView.so\n"
+                                      "  qml: Thief.View\n  presentations: [{id: full, kind: full}]\n"));
+    CHECK(place(root, "thief", root + "/thief.yaml", argv[5]));
     CHECK(write(root + "/services/mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\naudio: {role: Music}\n"));
 
     FakeMpd mpd((root + "/mpd").toStdString());
@@ -94,27 +101,30 @@ int main(int argc, char** argv) {
 
     const auto worker = [&](const char* name, const QString& program, const QJsonObject& env) {
         return QJsonObject{{"name", name}, {"type", "worker"}, {"restart", "permanent"}, {"shutdown", 1000},
-                           {"start_cmd", QJsonArray{program}}, {"env", env}, {"mem_limit_bytes", 512 << 20}};
+                           {"start_cmd", QJsonArray{program}}, {"env", env}, {"mem_limit_bytes", 1 << 30}};
     };
     const auto tree = [](const char* name, const QJsonArray& children) {
         return QJsonObject{{"name", name}, {"strategy", "one_for_one"}, {"max_restarts", 9}, {"max_seconds", 5}, {"children", children}};
     };
     auto manifest = tree("root", {tree("plugins", {
         worker("web_radio", radio, {{"THEIA_CONFIG", real(6)}, {"IVX_MPD_SOCKET", root + "/mpd"}}),
-        worker("counter", counter, qEnvironmentVariableIsSet("CONTROL_NEVER_ATTACHES") ? QJsonObject{{"COUNTER_NEVER_ATTACHES", "1"}} : QJsonObject{})})});
+        worker("counter", counter, {})})});
     manifest["machine"] = "m";
     CHECK(write(root + "/executor.json", QJsonDocument(manifest).toJson()));
     Child supervisor(argv[1], {}, {"THEIA_SUPERVISOR_MANIFEST=" + root + "/executor.json", "THEIA_INSTALL_DIR=" + root, "THEIA_ROOT_DIR=" + root});
     CHECK(wait([&] { return pidOf(radio) && pidOf(counter); }, 10000));
     CHECK(wait([&] { return !mpd.playing; }));
+    QFile limits(QString("/proc/%1/limits").arg(pidOf(radio)));
+    CHECK(limits.open(QIODevice::ReadOnly) && limits.readAll().simplified().contains("Max address space 1073741824"));
     std::puts("PASS NP-01 the supervisor starts both plugins; the radio's first act is to stop what still plays");
 
     auto core = std::make_unique<Core>(argv[3], root);
+    CHECK(core->seen.contains("z-twin: id 1 is already web-radio's\n") && core->seen.contains("thief: view.library belongs to another plugin\n"));
     CHECK(core->ask("show web-radio full") == "ok" && core->ask("show counter full") == "ok");
     CHECK(core->says("web-radio", "web-radio.status", "Stopped") && core->says("web-radio", "web-radio.title", "SomaFM Groove Salad"));
     CHECK(core->says("counter", "counter.title", "0"));
     CHECK(core->see("web-radio")["revision"] == 1);
-    std::puts("PASS NP-02 both attach, and each view shows its own plugin's state");
+    std::puts("PASS NP-02 both attach, and each view shows its own plugin's state; an id taken twice and another's library are refused");
 
     CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.status", "Playing"));
     CHECK(mpd.playing && audio.heard("mpd.service", 1));

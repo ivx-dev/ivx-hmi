@@ -1,5 +1,5 @@
 name: counter
-id: 2
+id: 65001                  # ivx manifests/addresses.yaml: for tests only
 version: 0.1.0
 targets: [ivx]
 needs: [ivx-view/2]

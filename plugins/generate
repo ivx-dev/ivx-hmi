@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 where = pathlib.Path(sys.argv[1])  # in this repository
 top = pathlib.Path(__file__).resolve().parent.parent
@@ -27,18 +28,26 @@ have = subprocess.run(["git", "-C", theia, "rev-parse", "HEAD"], check=True, cap
 if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
+# What all plugins share is ivx's, on its main; a build has the files made from it.
+for package in ("ivx_plugin", "ivi_core"):
+    art = top / "plugins/common/system" / package / "package.art"
+    art.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
+        art.write_bytes(r.read())
+
 if name == "common":
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(tmp)
+        # A process for gen-fc to make the node's class for. It is the System UI, which Theia
+        # does not build; and the package itself is one file, for everybody to import.
+        shutil.copytree(here / "system", out / "system")
+        (out / "system/ivi_core/component.art").write_text(
+            "package system.ivi_core\n\nimport system.ivx_plugin.*\n\ncomposition IviCore { prototype CorePort core_port }\n")
         subprocess.run(["artheia", "gen-fc", "system/ivi_core/component.art", "--composition", "IviCore",
-                        "--out", out / "apps", "--proto-out", out / "proto"], cwd=here, check=True)
-        # gen-fc names the proto of an imported package and does not write it.
-        python = pathlib.Path(shutil.which("artheia")).resolve().parent / "python"
-        subprocess.run([python, "-c", "import sys; from artheia.generators.proto_package import generate_package_proto as g; g(*sys.argv[1:])",
-                        "system/ivx_plugin/package.art", out / "proto"], cwd=here, check=True)
+                        "--out", "apps", "--proto-out", "proto"], cwd=out, check=True)
         for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*")]:
             to = here / ("lib" if f.suffix == ".hh" else f.parent.relative_to(out)) / f.name
-            if f.name != "CorePort_netgraph.hh":  # it calls nobody
+            if f.name not in ("CorePort_netgraph.hh", "BUILD.bazel"):  # it calls nobody; ours are in BUILD.bazel here
                 to.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, to)
     sys.exit()

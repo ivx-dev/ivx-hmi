@@ -1,0 +1,29 @@
+# The files that Theia makes from the plugins' models are committed. Here they are made
+# again, with ivx's shared package as it is on ivx's main today, and compared.
+name: Generated files
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # as ivx-dev/.github host.yml
+      - name: Theia at MODULE.bazel's commit, and its Artheia
+        run: |
+          commit=$(sed -n '/module_name = "pero_theia"/,/commit/s/.*commit = "\(.*\)".*/\1/p' MODULE.bazel | head -1)
+          git clone -q --filter=blob:none https://github.com/perotheia/theia.git "$RUNNER_TEMP/theia"
+          git -C "$RUNNER_TEMP/theia" checkout -q "$commit"
+          artheia=$(git -C "$RUNNER_TEMP/theia" rev-parse HEAD:artheia)
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "git+https://github.com/perotheia/artheia.git@$artheia"
+      - name: Make them again
+        run: |
+          export THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          for plugin in plugins/common plugins/web_radio tests/plugins/counter; do plugins/generate "$plugin" > /dev/null; done
+          git add -A && git diff --cached --stat --exit-code

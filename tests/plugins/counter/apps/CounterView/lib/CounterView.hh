@@ -58,7 +58,7 @@ class CounterView : public ::theia::runtime::GenServer<CounterView, CounterViewS
 public:
     static constexpr const char* kNodeName = "counter_view";
     static constexpr uint32_t kTipcType     = 0xd0495302u;
-    static constexpr uint32_t kTipcInstance = 2u;
+    static constexpr uint32_t kTipcInstance = 65001u;
 
     // AUTOSAR Reporting / Non-Reporting flag (per .art `reporting`
     // field). When true, this node sends HeartbeatReport, the

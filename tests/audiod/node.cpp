@@ -43,7 +43,7 @@ struct Plugin {
         });
         process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         process.start(Program, QStringList{QString::number(id), start} + more);
-        if (!QTest::qWaitFor([this] { return ready; }, 5000)) qFatal("no plugin");
+        if (!QTest::qWaitFor([this] { return ready; }, 5000)) qFatal("no plugin %d %s", id, qPrintable(start));
     }
     ~Plugin() { kill(); }
     void kill() {
@@ -101,6 +101,7 @@ void visit(uint32_t plugin) {
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     CHECK(argc == 4);
     Program = argv[3];
     const QString root = qEnvironmentVariable("RUN");

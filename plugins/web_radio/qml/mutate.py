@@ -5,23 +5,25 @@ Each entry reverts one rule by a single textual change and expects
 //tests/web-radio to fail. The source is restored afterwards. Never two at once in
 one checkout. Exit 0 when every one is killed.
 
-    python3 plugins/web-radio/mutate.py [NAME-PART]
+    python3 plugins/web_radio/qml/mutate.py [NAME-PART]
 """
 import pathlib, re, subprocess, sys
 
-root = pathlib.Path(__file__).resolve().parent.parent.parent
-R, C, P = ("plugins/web-radio/" + f for f in ("Radio.qml", "Controls.qml", "Panel.qml"))
-T, UI = "system-ui/qml/TopBar.qml", "web-radio:web_radio_ui"
+root = pathlib.Path(__file__).resolve().parents[3]
+R, C, P = ("plugins/web_radio/qml/" + f for f in ("Radio.qml", "Controls.qml", "Panel.qml"))
+T, N, UI = "system-ui/qml/TopBar.qml", "ivi-core/NodeModel.cpp", "web-radio:web_radio_ui"
 M = [
- (R, UI, "an old answer taken for the new call's", "                if (mine !== calls) return\n".replace("                ", "            "), ""),
+ (R, UI, "an answer of before taken for the new call's", "            if (mine !== calls) return\n", ""),
  (R, UI, "a paused station not active", '"playing", "paused"].includes', '"playing"].includes'),
  (C, UI, "a second call while one is pending", 'radio.available && radio.pending === ""', "radio.available"),
- (R, UI, "done at the answer, not at the event", "now.revision >= awaited.revision", "true"),
- (R, UI, "a refusal not said", '? (answer.error ?? qsTr("The radio could not do it."))', '? ""'),
+ (R, UI, "a refusal without its reason", 'said(answer.problem, "") || ', ""),
+ (R, UI, "no answer taken for done", "if (came && answer.done) return", "if (!came || answer.done) return"),
  (R, UI, "a refusal hidden while it plays", 'refusal ? "failed" : active', "active"),
  (R, UI, "a refusal that stays", "forget.restart()", ""),
+ (R, UI, "a refusal over the next state", '        refusal = ""  // the state', "        // the state"),
  (R, UI, "an old state shown as true", '!available ? (model.link === "connecting" ? "waiting" : "away")\n                                   :', ""),
  (R, UI, "a failure shown as a stop", 'problem ? "failed" : ', ""),
+ (R, UI, "a problem without its own words", 'turnRanOut: qsTr("The radio\'s turn ran out."),', ""),
  (R, UI, "the last station forgotten", "if (station) last = station", ""),
  (R, UI, "the list read once", "onListedChanged: read()", ""),
  (R, UI, "an unknown state taken for a stop", 'what === "stopped" ? "stopped" : ""', '"stopped"'),
@@ -29,6 +31,11 @@ M = [
  (C, UI, "the button always plays", "controls.radio.active ? controls.radio.stop()", "false ? controls.radio.stop()"),
  (P, UI, "the station that plays can be chosen", ' && !cell.on\n', "\n"),
  (T, UI, "a failed plugin not said in the launcher", 'model.state === "Failed"', "false"),
+ # what every view of a node is given
+ (N, UI, "an older state shown", "next.revision <= latest_.revision : ", "false : "),
+ (N, UI, "a start shown before it has attached", "if (!attached_.isEmpty() && latest_.start == attached_)", "if (true)"),
+ (N, UI, "the last word of a start that is gone", "next.revision <= latest_.revision : !next.read", "next.revision <= latest_.revision : false"),
+ (N, UI, "a call waited for without end", "    w.bound->start(Bound);\n", ""),
 ]
 
 

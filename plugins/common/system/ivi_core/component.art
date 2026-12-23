@@ -1,7 +1,0 @@
-package system.ivi_core
-
-import system.ivx_plugin.*
-
-composition IviCore { prototype CorePort core_port }
-
-cluster IvxCore { composition IviCore ivi_core }

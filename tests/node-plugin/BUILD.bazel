@@ -43,5 +43,5 @@ sh_test(
     srcs = ["//tests/plugin:run.sh"],
     args = ["$(rootpath %s)" % t for t in PARTS],
     data = PARTS + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
-    tags = ["block-network"],  # TIPC's names are the namespace's: nothing outside is met
+    tags = ["block-network", "resources:tipc:1"],  # TIPC's names are the namespace's: nothing outside is met
 )

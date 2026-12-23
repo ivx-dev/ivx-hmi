@@ -40,7 +40,7 @@ namespace system_counter::netgraph {
 //
 // Cast (fire-and-forget): cast(*this, msg, netgraph::counterview).
 inline constexpr ::theia::runtime::TipcAddr counterview = {
-    0xd0495302u, 2u, "counter_view"
+    0xd0495302u, 65001u, "counter_view"
 };
 // Call (sync request/reply): a RemoteRef the caller declares + connect()s,
 //   netgraph::CounterViewRef ref; ref.connect();
@@ -52,7 +52,7 @@ struct CounterView_peer {
     static constexpr const char* kNodeName = "counter_view";
 };
 using CounterViewRef =
-    ::theia::runtime::RemoteRef<CounterView_peer, 0xd0495302u, 2u>;
+    ::theia::runtime::RemoteRef<CounterView_peer, 0xd0495302u, 65001u>;
 
 
 

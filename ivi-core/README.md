@@ -1,29 +1,54 @@
 # IVI Core
 
-One registry, two kinds of entry. A fixture feature (`features/radio`) is a
-generated package whose backend is Core's child process. A plugin is an installed
-Nina plugin with a Qt view (IVX-HMI §19); its module runs in a plugin host that
-the platform owns. Core connects to that host and never starts or stops it.
+One registry, three kinds of entry. A fixture feature (`features/radio`) is a
+generated package whose backend is Core's child process. A plugin has a
+`plugin.yaml` and a Qt view (IVX-HMI §19), and is one of two: a node of the car's
+own (§19.2), or an installed Nina plugin, whose module runs in a plugin host that
+the platform owns. Core never starts or stops either.
 
 | File | What |
 |---|---|
 | `Yaml` | one YAML document as JSON, strictly |
 | `Plugin` | `plugin.yaml`, the platform's table, and whether this device can run a plugin |
-| `PluginModel` | the link to the plugin host, and what the view's QML gets as `model` |
+| `PluginNodes`, `node/` | Core's own Theia node, and the view nodes that it loads; `node/` alone knows Theia |
+| `NodeModel` | what the QML of a node's view gets as `model` |
+| `PluginModel` | the same for a module: the link to its plugin host |
 | `Registry` | discovery, states, generations, the view's library and its items |
+
+## A plugin that is a node
+
+```yaml
+name: web-radio
+id: 1                           # from ivx manifests/addresses.yaml: the instance of its nodes
+targets: [ivx]
+needs: [ivx-view/2, audio-focus/1]
+view: {...}                     # as below, without `ui`: its operations are typed messages
+system: {...}                   # as below
+```
+
+An `id` and no `module`. Its process is the supervisor's child; its view is a library with a node
+(`plugins/common/README.md`), which Core loads when the plugin is first shown, and unloads. Such a plugin
+comes with the image: nothing installs one. Core refuses a library that was built for another plugin, Qt, Theia
+runtime or interface, before any of its code runs, and an id that another plugin has.
+
+Core serves `0xd0495302`, instance 0, where the plugins attach; without TIPC, or beside another Core, it says so
+and goes on without them. It has one heartbeat, its own. A view node has no handler limit: it may wait for its
+plugin, and Core's window does not wait for it. The program that hosts such views must link `node/` whole and
+export it (`-rdynamic`), as `system-ui/CMakeLists.txt` does.
 
 ## An installed plugin
 
+A plugin with a module. This repository has none any more.
+
 ```
-/usr/share/ivx/plugins/web-radio/plugin.yaml
-/usr/share/ivx/plugins/web-radio/view/x86_64/libweb-radio-view.so     (or aarch64)
-/etc/ivx/services.d/mpd.yaml                                          the platform's
-/run/nina-plugins/web-radio/ui.sock                                   its host's
+/usr/share/ivx/plugins/tuner/plugin.yaml
+/usr/share/ivx/plugins/tuner/view/x86_64/libtuner-view.so     (or aarch64)
+/etc/ivx/services.d/mpd.yaml                                  the platform's
+/run/nina-plugins/tuner/ui.sock                               its host's
 ```
 
 ```yaml
-name: web-radio                 # the directory's name
-id: 1                           # of its Theia node, if it has one: 1 to 65535, from ivx manifests/addresses.yaml
+name: tuner                     # the directory's name
 targets: [ivx]                  # without ivx: skipped
 needs: [ivx-view/1]
 module:
@@ -31,8 +56,8 @@ module:
   limits: {call_ms: 2000}       # 1 to 60000, default 2000
 view:
   title: Internet radio         # shown in the launcher
-  library: libweb-radio-view.so
-  qml: WebRadio.View            # the module in the library's resources
+  library: libtuner-view.so
+  qml: Tuner.View            # the module in the library's resources
   icon: radio
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
@@ -79,7 +104,7 @@ and `system.services` are checked at discovery and again at each activation.
 ## The view's library
 
 A Qt plugin with the IID `org.ivx.hmi.View/1` and the metadata
-`{"plugin": "web-radio"}`, and in its resources `/qt/qml/WebRadio/View/` with a
+`{"plugin": "tuner"}`, and in its resources `/qt/qml/Tuner/View/` with a
 `qmldir`, `Panel.qml` and `Card.qml`. Each root is an `Item` with
 `required property QtObject model`. `tests/plugin/view` and the `view()` function
 in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its own
@@ -105,7 +130,7 @@ event is ignored.
 ## Tests
 
 ```sh
-scripts/bazel test --lockfile_mode=error //tests/plugin/... //tests/lifecycle/...
+scripts/bazel test --lockfile_mode=error //tests/plugin/... //tests/lifecycle/... //tests/node-plugin/...
 python3 ivi-core/mutate.py     # by hand: each rule reverted must fail its test
 ```
 

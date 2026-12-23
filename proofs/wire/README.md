@@ -5,7 +5,7 @@ the System UI. The plugin's node ran a WebAssembly module there. The owner decid
 lower part is an ordinary C++ node, so the interpreter, the node around it and the scripts that built and ran the whole
 are gone; commit `64c1066` is the last that has them.
 
-Kept to be read, until Theia's plugin scaffold replaces it. Nothing builds it as it stands.
+Kept to be read; Theia's plugin scaffold has replaced it. Nothing builds it as it stands.
 
 | folder | what it is |
 |---|---|
@@ -13,4 +13,4 @@ Kept to be read, until Theia's plugin scaffold replaces it. Nothing builds it as
 | `node/` | a stand-in for the audio service which grants everything, and the trace both sides write |
 | `model/` | the composition: three processes |
 
-The radio itself is `plugins/web-radio/radio`.
+The radio itself is `plugins/web_radio`.

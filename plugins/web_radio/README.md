@@ -1,11 +1,19 @@
 # The web radio
 
-Two parts, on their way to one plugin of IVX's own (IVX-HMI §19.2). The view still
-draws Nina's module; `radio/` is what will replace the module in the car.
+A plugin of IVX's own (IVX-HMI §19.2, `plugins/common/README.md`), id 1. Its process decides everything; the sound is
+mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state and sends the person's calls.
 
-## `radio/`: what the radio does
+| Folder | What |
+|---|---|
+| `radio/` | what the radio does: plain C++, no Theia, no Qt |
+| `system/web_radio/` | the model: five operations (`Now`, `List`, `Play`, `Next`, `Stop`) and one event, `RadioState` |
+| `apps/WebRadioPlugin/` | the process: messages in, messages out |
+| `apps/WebRadioView/` | the library that IVI Core loads |
+| `qml/` | what the person sees |
 
-Plain C++: no Theia, no Qt. The plugin's node will call it.
+Only `impl/` in `apps/` is written by hand; the rest is `plugins/generate plugins/web_radio`.
+
+## `radio/`
 
 | File | What |
 |---|---|
@@ -25,15 +33,17 @@ faults of the module that are not copied:
 | F5 | a station that is heard again stays set aside | it is not any more |
 | F6 | after `next`, or a stop and a new play: paused by the car before the station is heard, it never goes on | the wish to play is told at the start, not at the first sound |
 
-    scripts/bazel test --lockfile_mode=error //plugins/web-radio:all
-    python3 plugins/web-radio/radio/mutate.py     # by hand: each rule taken out must fail a test
+## The process
+
+| | Value | Why |
+|---|---|---|
+| `handler_limit_ms` | 3000 | a handler asks the audio service three times at most: 300 + 3 x 500 ms. It never waits for mpd |
+| memory (`mem_limit_bytes`, in the supervisor's manifest) | 1 GiB | it is address space that Theia limits: 9 threads reserve 464 MB, of which 4 MB are used |
+
+`IVX_MPD_SOCKET` names mpd's socket for tests; without it, `/run/mpd/socket`. A process that starts again is stopped,
+whatever was played before: whether it should go on by itself is the owner's to say.
 
 ## The view
-
-`libweb-radio-view.so`, loaded by IVI Core for the installed plugin `web-radio`
-(IVX-HMI §19, `ivi-core/README.md`). The module that decides everything is
-Nina's `nina-radio-plugin`; the sound is mpd's, under a focus that the plugin's
-host asks from `ivx-audiod`. This part draws the module's state and sends its calls.
 
 | File | What |
 |---|---|
@@ -42,25 +52,27 @@ host asks from `ivx-audiod`. This part draws the module's state and sends its ca
 | `Panel.qml` | full: the same, and the stations |
 | `Status`, `Controls`, `Control`, `Symbol`, `Look` | their parts; the signs are drawn, no font has to have them |
 
-Routes: `/ui/stations`, `/ui/play {station}`, `/ui/next`, `/ui/stop`; the state
-comes with `/ui/state` and `/ui/events`, which are Core's.
-
-| The module's `state` | The person reads |
+| `state` | The person reads |
 |---|---|
-| `stopped` | Stopped; with a `warning`, the warning |
+| `stopped` | Stopped; with a `problem`, what it was |
 | `waiting` | Waiting for another sound to end… |
 | `starting` | Starting… |
 | `playing` | Playing |
 | `paused` | Paused by the car. It goes on by itself. |
 | any other | the station, and no claim |
-| its host is away | the last state, and that it may be old |
+| nobody there | the last state, and that it may be old |
 
-`waiting` and `paused` are asked of the module, not in it yet.
+The process says a problem as a number; the words are the view's. A press is pending until its answer. A refusal is
+shown for four seconds, or until the next state. While nothing plays, the title is the station that play will start:
+the last one seen by this view, else the first that gave sound. Names come from outside and are drawn as plain text.
 
-A press is pending until the state it led to has come as an event. A refusal
-brings no event: it is shown from the answer for four seconds. While nothing plays, the title is the
-station that play will start: the last one seen by this view, else the first that
-gave sound. Names and warnings come from outside and are drawn as plain text.
+## Tests
 
-    scripts/bazel test --lockfile_mode=error //tests/web-radio/...
-    python3 plugins/web-radio/mutate.py      # by hand: each rule reverted must fail it
+```sh
+scripts/bazel test --lockfile_mode=error @web_radio//radio:all       # what it does, and mpd
+scripts/bazel test --lockfile_mode=error //tests/web-radio/...       # the view in the System UI
+scripts/bazel test --lockfile_mode=error //tests/node-plugin/...     # all its processes, killed and frozen
+```
+
+By hand, each rule taken out must fail a test: `radio/mutate.py`, `qml/mutate.py`, `tests/node-plugin/mutate.py`.
+`tests/node-plugin/tdb_check.py` reads its calls and events with Theia's `tdb`.

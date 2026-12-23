@@ -58,7 +58,7 @@ class CounterPlugin : public ::theia::runtime::GenServer<CounterPlugin, CounterP
 public:
     static constexpr const char* kNodeName = "counter_plugin";
     static constexpr uint32_t kTipcType     = 0xd0495301u;
-    static constexpr uint32_t kTipcInstance = 2u;
+    static constexpr uint32_t kTipcInstance = 65001u;
 
     // AUTOSAR Reporting / Non-Reporting flag (per .art `reporting`
     // field). When true, this node sends HeartbeatReport, the

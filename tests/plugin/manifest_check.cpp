@@ -134,6 +134,20 @@ int main() {
     CHECK(ivx::readPlugin(root + "/nothing").reason.contains("cannot read"));
     std::printf("PASS %zu broken manifests and 6 broken files, each refused for its own reason\n", std::size(refused));
 
+    // With an id and no module: a node, whose operations are typed messages.
+    const QByteArray node = QByteArray(good).replace("name: test-radio\n", "name: test-radio\nid: 7\n").replace("  ui: [/ui/play, /ui/stop]\n", "")
+                                .replace("[ivx-view/1]", "[ivx-view/2]");
+    const QByteArray module = node.mid(node.indexOf("module:"), node.indexOf("view:") - node.indexOf("module:"));
+    const auto asNode = read(QByteArray(node).replace(module, ""));
+    CHECK(asNode.outcome == PluginRead::Loaded && asNode.manifest.node && asNode.manifest.id == 7 && asNode.manifest.routes.isEmpty());
+    CHECK(ivx::viewProblem(asNode.manifest).contains("comes with the image"));  // so nothing installs it
+    CHECK(read(node).outcome == PluginRead::Loaded && !read(node).manifest.node && !m.node);  // it has a module as well
+    CHECK(read(QByteArray(good).replace(module, "")).outcome == PluginRead::Refused);  // neither
+    CHECK(read(QByteArray(node).replace(module, "").replace("  order: 31\n", "  order: 31\n  ui: []\n")).reason.contains("a node has no routes"));
+    for (const char* id : {"0", "65536", "1.5", "one"})
+        CHECK(read(QByteArray(node).replace("id: 7", QByteArray("id: ") + id)).reason.contains("1 to 65535"));
+    std::puts("PASS a plugin that is a node: an id, no module, no routes");
+
     // Not for this device's target: skipped, whatever its IVX sections say.
     CHECK(read(QByteArray(good).replace("[host, ivx]", "[host]").replace("order: 31", "colour: 1")).outcome == PluginRead::Skipped);
     CHECK(read(good.left(good.indexOf("view:"))).reason == "no view");
