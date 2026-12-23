@@ -49,13 +49,19 @@ message WeatherForecast {
     repeated WeatherStep steps [max_count:12]
     repeated WeatherDay days [max_count:8]
 }
+// What a person can set; the words for the person are in plugin.yaml. It is the car's yes, whoever sits in it.
 message WeatherSettings {
-    bool send_area                  // the car's area, about 11 km wide, may go to the weather service
+    bool send_area = false          // the car's area, about 11 km wide, may go to the weather service
+}
+message WeatherSettingsNow {
+    PluginStamp stamp
+    WeatherSettings settings
+    repeated string set_back [max_size:32 max_count:4]      // whose stored value an update made invalid
 }
 message WeatherSettingsAnswer {
     PluginReason reason
-    WeatherSettings settings
-    WeatherState state
+    string wrong [max_size:32]      // with PLUGIN_INVALID: which one
+    WeatherSettingsNow now
 }
 message WeatherNow { }
 message WeatherAhead { }
@@ -66,7 +72,7 @@ message WeatherSettingsSet { WeatherSettings settings }
 interface clientServer WeatherControl {
     operation Now(in request: WeatherNow) returns WeatherState
     operation Ahead(in request: WeatherAhead) returns WeatherForecast
-    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsAnswer
+    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsNow
     operation SettingsSet(in request: WeatherSettingsSet) returns WeatherSettingsAnswer
 }
 interface senderReceiver WeatherEvents {

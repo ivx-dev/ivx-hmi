@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <ctime>
 #include <string_view>
 
@@ -90,7 +91,7 @@ std::string words(const WeatherState& m) {
 // Where the car is, of the Vehicle Observer. Only after the person's yes: before it this process does not know either.
 void place(WeatherPluginState& s) {
     const auto now = running();
-    if (!s.sendArea || now < s.askPlace) return;
+    if (!s.settings->now().send_area || now < s.askPlace) return;
     std::optional<w::Area> area;
     if (!s.vehicle) {
         auto vehicle = std::make_unique<netgraph::VehicleObserverRef>();
@@ -109,10 +110,31 @@ void place(WeatherPluginState& s) {
     s.askPlace = now + (area ? 60 : 5);
 }
 
+constexpr std::string_view Service = "https://api.met.no";
+
+std::string header(const ivx::net::Answer& a, const char* name) {
+    const auto h = a.headers.find(name);
+    return h == a.headers.end() ? std::string() : h->second;
+}
+
+WeatherSettingsNow set(const WeatherPluginState& s) {
+    WeatherSettingsNow m{};
+    stamp(m, s);
+    s.settings->tell(m);
+    return m;
+}
+
 }  // namespace
 
 void WeatherPlugin::init(WeatherPluginState& s) {
     s.start = ivx::plugin::newStart();
+    s.settings = std::make_unique<ivx::plugin::Settings<WeatherSettings>>("weather");
+    for (const auto& line : s.settings->said()) rt::process_logger().warn(line);
+    s.source.allow(s.settings->now().send_area, running());
+    // For tests: their own server in place of the service, "http://127.0.0.1:PORT".
+    const char* standIn = std::getenv("IVX_WEATHER_FROM");
+    s.from = standIn ? standIn : std::string(Service);
+    s.get = std::make_unique<ivx::net::Get>("ivx-weather/0.1", std::vector{s.from.substr(s.from.find("://") + 3)}, standIn ? "http" : "https");
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.1.0", ivx::plugin::Model};
@@ -131,13 +153,45 @@ static void tell(WeatherPlugin& node, WeatherPluginState& s) {
     if (s.nina) s.nina->changed(m.stamp.revision);
 }
 
+static void ask(WeatherPlugin& node, WeatherPluginState& s) {
+    const auto request = s.source.due(running());
+    if (!request) return;
+    ivx::net::Headers headers;
+    if (!request->modifiedSince.empty()) headers["if-modified-since"] = request->modifiedSince;
+    s.get->ask(s.from + request->url.substr(Service.size()), headers, [&node, &s, number = request->number](ivx::net::Answer a) {
+        {
+            const std::lock_guard lock(s.mutex);
+            s.came.emplace_back(number, std::move(a));
+        }
+        rt::post_info(node, "came");
+    });
+}
+
+static void take(WeatherPluginState& s) {
+    std::deque<std::pair<uint64_t, ivx::net::Answer>> came;
+    {
+        const std::lock_guard lock(s.mutex);
+        came.swap(s.came);
+    }
+    for (auto& [number, a] : came) {
+        w::Answer answer;
+        if (a.what == ivx::net::Answer::Answered)
+            answer = {int(a.status), std::move(a.body), header(a, "date"), header(a, "expires"), header(a, "last-modified")};
+        s.source.take(number, answer, running());
+        if (!s.source.why().empty()) rt::process_logger().warn(s.source.why() + (a.problem.empty() ? "" : ": " + a.problem));
+    }
+}
+
 void WeatherPlugin::handle_info(const char* info, WeatherPluginState& s) {
     const std::string_view what = info;
     if (what == "tick") {
         place(s);
-        // Here the requests go out (README.md, "Not there yet").
+        ask(*this, s);
         tell(*this, s);
         rt::process_timers().send_after(1000, *this, "tick");
+    } else if (what == "came") {
+        take(s);
+        tell(*this, s);
     } else if (what == "listeners") {
         broadcast_events_weather_state(whole(s));
     }
@@ -161,26 +215,28 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     return m;
 }
 
-static WeatherSettingsAnswer settings(const WeatherPluginState& s, PluginReason reason) {
-    WeatherSettingsAnswer m{};
-    m.reason = reason;
-    m.has_settings = true;
-    m.settings.send_area = s.sendArea;
-    m.has_state = true;
-    m.state = whole(s);
-    return m;
-}
-
-WeatherSettingsAnswer WeatherPlugin::handle_call(const WeatherSettingsGet&, WeatherPluginState& s) { return settings(s, PLUGIN_OK); }
+WeatherSettingsNow WeatherPlugin::handle_call(const WeatherSettingsGet&, WeatherPluginState& s) { return set(s); }
 
 WeatherSettingsAnswer WeatherPlugin::handle_call(const WeatherSettingsSet& m, WeatherPluginState& s) {
-    if (!m.has_settings) return settings(s, PLUGIN_INVALID);  // a no that nobody said would forget the forecast
-    s.sendArea = m.settings.send_area;
-    s.source.allow(s.sendArea, running());
-    s.askPlace = 0;
-    if (!s.sendArea) s.standIn = false;
-    tell(*this, s);
-    return settings(s, PLUGIN_OK);
+    using Set = ivx::plugin::Settings<WeatherSettings>::Set;
+    WeatherSettingsAnswer out{};
+    const bool was = s.settings->now().send_area;
+    const auto done = m.has_settings ? s.settings->set(m.settings) : Set::Wrong;  // a no that nobody said would forget the forecast
+    out.reason = done == Set::Done ? PLUGIN_OK : done == Set::Wrong ? PLUGIN_INVALID : PLUGIN_REFUSED;
+    put(out.wrong, s.settings->wrong());
+    const bool yes = s.settings->now().send_area;
+    if (yes != was) {
+        s.source.allow(yes, running());
+        s.askPlace = 0;
+        s.standIn = false;
+    }
+    if (done == Set::Done) {
+        s.told.clear();  // so that every panel reads them again
+        tell(*this, s);
+    }
+    out.has_now = true;
+    out.now = set(s);
+    return out;
 }
 
 }  // namespace system_weather

@@ -1,10 +1,14 @@
-// The weather: nothing before the person's yes, and what the view says of it (../plugin_check.cpp has the rest).
+// The weather with a service of the test's own: nothing before the person's yes, and what the view says of it
+// (../plugin_check.cpp has the rest).
 #include "Rig.h"
+#include "FakeMet.h"
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
     auto& weather = rig.plugin("weather");
+    FakeMet met;
+    weather.env["IVX_WEATHER_FROM"] = QString::fromStdString(met.env());
     CHECK(rig.area("none") && rig.start() && rig.show(weather, "full"));
     auto& core = rig.core;
     const auto phase = [&](const char* word, int ms = 5000) {
@@ -14,22 +18,36 @@ int main(int argc, char** argv) {
     CHECK(phase("off") && core->says("weather", "weather.answer", "Yes, send the area"));
     const auto first = core->see("weather")["revision"].toInteger();
     QTest::qWait(6500);
-    CHECK(core->see("weather")["revision"].toInteger() == first && !asked());
-    std::puts("PASS WE-01 it starts with a no, says nothing while nothing changes, and does not ask where the car is");
+    CHECK(core->see("weather")["revision"].toInteger() == first && !asked() && met.server.calls == 0);
+    std::puts("PASS WE-01 it starts with a no: it does not ask where the car is, and no request goes out");
 
-    CHECK(core->press("weather", "weather.play") && phase("noPlace") && Rig::wait(asked));
+    CHECK(core->press("weather", "weather.play") && phase("noPlace") && Rig::wait(asked) && met.server.calls == 0);
     CHECK(core->says("weather", "weather.status", "The car does not know where it is.") && core->says("weather", "weather.place", ""));
-    std::puts("PASS WE-02 a yes, and nobody knows where the car is");
+    std::puts("PASS WE-02 a yes, and nobody knows where the car is: no request");
 
-    CHECK(rig.area("485 23") && phase("loading", 8000));
+    CHECK(rig.area("485 -23") && phase("ready", 9000) && core->says("weather", "weather.title", "21 °C, light rain"));
     CHECK(core->says("weather", "weather.place", "Not the car's place: a stand-in for tests"));
-    std::puts("PASS WE-03 the place is known, and the screen says that it is a stand-in's");
+    const auto request = QString::fromStdString(met.last());
+    CHECK(met.server.calls == 1 && request.startsWith("GET /weatherapi/locationforecast/2.0/compact?lat=48.5&lon=-2.3 HTTP/1.1\r\n"));
+    CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1\r\n") && !request.contains("ookie"));
+    std::puts("PASS WE-03 the forecast of the area, asked once and with nothing else in the question; the screen says stand-in");
 
-    CHECK(core->press("weather", "weather.play") && phase("off") && core->says("weather", "weather.place", ""));
-    std::puts("PASS WE-04 a no: the place is forgotten");
-
-    CHECK(core->press("weather", "weather.play") && phase("loading"));
+    CHECK(core->press("weather", "weather.play") && phase("off") && core->says("weather", "weather.title", "Weather"));
+    CHECK(core->says("weather", "weather.place", ""));
     CHECK(rig.kill(weather) && phase("off"));
-    std::puts("PASS WE-05 a yes does not outlive its process");
+    QTest::qWait(3000);
+    CHECK(met.server.calls == 1);
+    std::puts("PASS WE-04 a no: the forecast is gone at once, and after a crash it is still a no");
+
+    met.status = 500;
+    CHECK(core->press("weather", "weather.play") && phase("unreachable"));
+    CHECK(core->says("weather", "weather.status", "The weather service does not answer.") && core->says("weather", "weather.title", "Weather"));
+    QTest::qWait(3000);
+    CHECK(met.server.calls == 2);
+    std::puts("PASS WE-05 the service fails: it says so, shows no weather, and does not press");
+
+    met.status = 200;
+    CHECK(rig.kill(weather) && phase("ready"));
+    std::puts("PASS WE-06 a yes is kept through a crash");
     return 0;
 }

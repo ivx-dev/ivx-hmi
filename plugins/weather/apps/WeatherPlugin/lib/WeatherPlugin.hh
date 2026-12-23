@@ -47,8 +47,9 @@ using WeatherState = system_weather_WeatherState;
 using WeatherAhead = system_weather_WeatherAhead;
 using WeatherForecast = system_weather_WeatherForecast;
 using WeatherSettingsGet = system_weather_WeatherSettingsGet;
-using WeatherSettingsAnswer = system_weather_WeatherSettingsAnswer;
+using WeatherSettingsNow = system_weather_WeatherSettingsNow;
 using WeatherSettingsSet = system_weather_WeatherSettingsSet;
+using WeatherSettingsAnswer = system_weather_WeatherSettingsAnswer;
 using CarAreaGet = system_vehicle_observer_CarAreaGet;
 using CarArea = system_vehicle_observer_CarArea;
 
@@ -186,7 +187,7 @@ public:
     WeatherForecast handle_call(const WeatherAhead& req,
                                             WeatherPluginState& s);
 
-    WeatherSettingsAnswer handle_call(const WeatherSettingsGet& req,
+    WeatherSettingsNow handle_call(const WeatherSettingsGet& req,
                                             WeatherPluginState& s);
 
     WeatherSettingsAnswer handle_call(const WeatherSettingsSet& req,

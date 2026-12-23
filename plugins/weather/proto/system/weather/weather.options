@@ -15,3 +15,5 @@ system_weather.WeatherState.now   max_count:1
 system_weather.WeatherState.today   max_count:1
 system_weather.WeatherForecast.steps   max_count:12
 system_weather.WeatherForecast.days   max_count:8
+system_weather.WeatherSettingsNow.set_back   max_size:32 max_count:4
+system_weather.WeatherSettingsAnswer.wrong   max_size:32

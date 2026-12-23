@@ -58,10 +58,16 @@ message WeatherSettings {
     bool send_area = 1;
 }
 
+message WeatherSettingsNow {
+    system_ivx_plugin.PluginStamp stamp = 1;
+    WeatherSettings settings = 2;
+    repeated string set_back = 3;
+}
+
 message WeatherSettingsAnswer {
     system_ivx_plugin.PluginReason reason = 1;
-    WeatherSettings settings = 2;
-    WeatherState state = 3;
+    string wrong = 2;
+    WeatherSettingsNow now = 3;
 }
 
 message WeatherNow {

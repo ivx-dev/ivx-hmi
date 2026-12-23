@@ -24,7 +24,7 @@ Item {
             width: parent.width
             wrapMode: Text.WordWrap
             color: "white"
-            text: ({off: "For the forecast, the car's area (about 11 km wide, not the exact place) goes to the Norwegian Meteorological Institute. May it?",
+            text: ({off: "For the forecast, the car's area (about 11 km wide, not the exact place) goes to the Norwegian Meteorological Institute. May it? The answer is kept, for everyone in this car.",
                     noPlace: "The car does not know where it is.",
                     loading: "Asking for the forecast.",
                     ready: "Today " + Math.round(panel.weather.low) + " to " + Math.round(panel.weather.high) + " °C",
@@ -45,7 +45,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 enabled: panel.model.available
-                onClicked: panel.model.call("sendArea", {yes: panel.off})
+                onClicked: panel.model.call("settings_set", {send_area: panel.off})
             }
         }
         Text {

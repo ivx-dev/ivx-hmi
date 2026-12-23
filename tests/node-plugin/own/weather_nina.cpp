@@ -1,12 +1,15 @@
 // The weather with Nina, all real but her language model (scripts/with-nina weather): she reads it, and it is the
 // person who allows it.
 #include "Rig.h"
+#include "FakeMet.h"
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
     CHECK(rig.withNina());
     auto& weather = rig.plugin("weather");
+    FakeMet met;
+    weather.env["IVX_WEATHER_FROM"] = QString::fromStdString(met.env());
     CHECK(rig.area("none") && rig.start() && rig.show(weather, "full") && rig.attached(1));
     const auto says = [&](const char* line, const char* tool, const char* phase) {
         const auto [right, said] = rig.ask(line, tool, "{}", "ok");
@@ -26,9 +29,11 @@ int main(int argc, char** argv) {
     CHECK(says("still", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-03 the settings are no tool of hers");
 
-    CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "loading"; }));
-    const auto now = rig.ask("and now", "weather_now", "{}", "ok").second;
-    CHECK(now.contains("WEATHER_LOADING") && now.contains("stand_in\\\":true"));
-    std::puts("PASS WN-04 the place is a stand-in's, and she is told");
+    CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "ready"; }));
+    const auto now = rig.ask("and now", "weather_now", "{}", "ok").second.remove('\\');
+    CHECK(now.contains("WEATHER_READY") && now.contains("\"stand_in\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
+    const auto ahead = rig.ask("and later", "weather_ahead", "{}", "ok").second.remove('\\');
+    CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":32") && ahead.contains("\"days\""));
+    std::puts("PASS WN-04 she reads the forecast, and that the place is a stand-in's");
     return 0;
 }

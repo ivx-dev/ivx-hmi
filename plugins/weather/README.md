@@ -1,6 +1,8 @@
 # The weather (plugin 5, `system.weather`)
 
-In work (s-c79583d8). The process runs, attaches to IVI Core and shows its state; it asks for no forecast yet.
+The forecast of the car's area from MET Norway, after a person has allowed it in the settings. The answer is kept: it is
+the car's, whoever sits in it. Without it nothing goes out, and the process does not even ask where the car is.
+In work (s-c79583d8): not in an image yet.
 
 | Written by hand | What |
 |---|---|
@@ -14,8 +16,8 @@ Not there yet, and what each waits for:
 
 - the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `stand_in` in the
   state says so to the screen and to Nina
-- the request itself: `plugins/common/net`
-- the person's yes kept over a restart: the settings that all plugins share. Until then every start begins with a no
+- the build for an image (`CMakeLists.txt`), and a word from MET Norway's terms: they want a way to reach who asks in
+  the User-Agent, which is `ivx-weather/0.1` now
 - a card for Home and the days: the common frame and controls
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.

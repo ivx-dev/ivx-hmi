@@ -1,7 +1,8 @@
 // The weather's node in IVI Core: its messages, as what the QML reads.
 #include "lib/WeatherView.hh"
 
-#include "lib/ivx_plugin_codecs.hh"
+#include "SettingsView.h"
+#include "settings.hh"
 
 namespace system_weather {
 namespace {
@@ -41,15 +42,10 @@ QVariantMap WeatherInView::map(const State& s) {
     return out;
 }
 
-std::optional<QVariantMap> WeatherInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell& tell) {
-    if (call.operation != QLatin1String("sendArea") || !call.arguments.contains("yes")) return QVariantMap{{"done", false}};
-    WeatherSettingsSet m{};
-    m.has_settings = true;
-    m.settings.send_area = call.arguments["yes"].toBool();
-    const auto r = rt::call<WeatherSettingsAnswer>(plugin, m, 0, 1000);
-    if (r.tag != rt::CallTag::Reply) return std::nullopt;
-    tell(r.reply.state);
-    return QVariantMap{{"done", r.reply.reason == system_ivx_plugin::PLUGIN_OK}};
+std::optional<QVariantMap> WeatherInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell&) {
+    if (ivx::isSettings(call))
+        return ivx::settings<WeatherSettingsGet, WeatherSettingsSet, WeatherSettingsNow, WeatherSettingsAnswer>(plugin, call);
+    return QVariantMap{{"done", false}};
 }
 
 void WeatherView::init(WeatherViewState& s) { s.view.init(*this); }
