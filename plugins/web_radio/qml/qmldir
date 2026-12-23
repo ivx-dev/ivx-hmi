@@ -1,9 +1,5 @@
 module WebRadio.View
-singleton Look 1.0 Look.qml
 Card 1.0 Card.qml
 Panel 1.0 Panel.qml
 Radio 1.0 Radio.qml
 Controls 1.0 Controls.qml
-Control 1.0 Control.qml
-Status 1.0 Status.qml
-Symbol 1.0 Symbol.qml

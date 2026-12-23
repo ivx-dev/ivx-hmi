@@ -1,0 +1,26 @@
+<RCC>
+  <qresource prefix="/qt/qml/IVX/Catalog">
+    <file>qmldir</file>
+    <file>Button.qml</file>
+    <file>Choice.qml</file>
+    <file>Code.qml</file>
+    <file>Content.qml</file>
+    <file>Empty.qml</file>
+    <file>Field.qml</file>
+    <file>Frame.qml</file>
+    <file>Heading.qml</file>
+    <file>Image.qml</file>
+    <file>List.qml</file>
+    <file>Look.qml</file>
+    <file>Note.qml</file>
+    <file>Pill.qml</file>
+    <file>Row.qml</file>
+    <file>Settings.qml</file>
+    <file>Slider.qml</file>
+    <file>Switch.qml</file>
+    <file>Symbol.qml</file>
+    <file>Text.qml</file>
+    <file>Toggle.qml</file>
+    <file>Warn.qml</file>
+  </qresource>
+</RCC>

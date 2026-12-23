@@ -17,6 +17,9 @@
 #include <algorithm>
 #include <optional>
 
+// The QML module IVX.Catalog (catalog/) in this static library. Outside of any namespace, says Qt.
+static void catalog() { Q_INIT_RESOURCE(catalog); }
+
 namespace ivx {
 
 struct Registry::Entry : QObject {
@@ -264,7 +267,7 @@ struct Registry::Entry : QObject {
     }
 };
 
-Registry::Registry() = default;
+Registry::Registry() { catalog(); }
 Registry::~Registry() = default;
 
 void Registry::notify() {
@@ -436,13 +439,22 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
     if (!entry || (entry->state != State::Ready && entry->state != State::Active) || entry->creatingPanel)
         return nullptr;
     auto* component = kind == "full" ? entry->component.get() : kind == "card" ? entry->card.get() : nullptr;
+    // A plugin has a settings panel when it declares settings: one for all, from the catalog.
+    std::optional<QQmlComponent> settings;
+    const auto declared = entry->plugin ? entry->plugin->settings.toVariantList() : QVariantList();
+    if (kind == "settings" && !declared.isEmpty()) {
+        settings.emplace(entry->engine.get());
+        settings->loadFromModule("IVX.Catalog", "Settings");
+        component = &*settings;
+    }
     if (!component) return nullptr;
     const auto before = entry->state;
     const auto guard = entry->model->dispatch();
     QScopedValueRollback creating(entry->creatingPanel, true);
-    std::unique_ptr<QObject> object(component->createWithInitialProperties({
-        {"model", QVariant::fromValue(static_cast<QObject*>(entry->model.get()))}
-    }));
+    const auto model = QVariant::fromValue(static_cast<QObject*>(entry->model.get()));
+    QVariantMap given{{"model", model}};
+    if (settings) given.insert({{"plugin", id}, {"settings", declared}});
+    std::unique_ptr<QObject> object(component->createWithInitialProperties(given));
     if (entry->state != before) return nullptr;
     auto* item = qobject_cast<QQuickItem*>(object.get());
     if (!item) {
@@ -450,6 +462,24 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         object.reset();
         entry->fail(error);
         return nullptr;
+    }
+    // Made of the catalog: Core draws the ground and the head around it.
+    if (entry->plugin && item->inherits("QQuickFlickable") && item->property("line").isValid()) {
+        QQmlComponent around(entry->engine.get());
+        around.loadFromModule("IVX.Catalog", "Frame");
+        const auto ui = entry->meta["ui"].toObject();
+        std::unique_ptr<QObject> made(around.createWithInitialProperties(
+            {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
+             {"content", QVariant::fromValue(item)}}));
+        auto* frame = qobject_cast<QQuickItem*>(made.get());
+        if (!frame) {
+            object.reset();
+            entry->fail(around.errorString());
+            return nullptr;
+        }
+        object.release()->setParent(frame);
+        object = std::move(made);
+        item = frame;
     }
     entry->panel.reset(item);  // replaces the item presented before, if any
     object.release();

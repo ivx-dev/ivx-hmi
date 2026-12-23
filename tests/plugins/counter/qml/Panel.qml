@@ -1,20 +1,19 @@
-import QtQuick
+import IVX.Catalog
 
-Item {
+// The full presentation. Only the catalog's elements (ivi-core/catalog/README.md): the look, the head and the
+// ground are the same for every plugin and not this file's.
+Content {
     id: panel
-    required property QtObject model
-    Text {
+    line: qsTr("Counting")
+
+    Heading {
         objectName: "counter.title"
-        text: panel.model.available ? String(panel.model.state.count) : panel.model.link
+        text: String(panel.model.state.count ?? "")
     }
-    Rectangle {
+    Button {
         objectName: "counter.play"
-        y: 40
-        width: 80
-        height: 80
-        MouseArea {
-            anchors.fill: parent
-            onClicked: panel.model.call("add", {more: 1})
-        }
+        text: qsTr("Add one")
+        enabled: panel.model.available
+        onPressed: panel.model.call("add", {more: 1})
     }
 }

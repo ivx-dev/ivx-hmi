@@ -110,6 +110,7 @@ struct Rig {
     static QStringList kinds(const Plugin& p) {
         QStringList out;
         for (const auto& one : p.manifest.ui["presentations"].toArray()) out << one.toObject()["kind"].toString();
+        if (!p.manifest.settings.isEmpty()) out << "settings";  // IVI Core makes that panel
         return out;
     }
     // Shown so, and the plugin's own state is there.

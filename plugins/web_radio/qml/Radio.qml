@@ -1,4 +1,4 @@
-import QtQuick
+import QtQml
 
 // What the card and the panel share: the radio's state in words, and its three calls.
 // Nothing here says what the radio does; its state does. A call is `pending` until its
@@ -23,7 +23,8 @@ QtObject {
     readonly property var chosen: stations.find(s => s.id === last) ?? stations.find(s => !s.aside) ?? stations[0] ?? null
 
     readonly property string title: active ? (now.name ?? "") : (chosen?.name ?? qsTr("Internet radio"))
-    readonly property string problem: refusal || said(now.problem, now.about)
+    // A refusal is said while it goes on playing; what stopped it, only while it is stopped.
+    readonly property string problem: refusal || (active ? "" : said(now.problem, now.about))
 
     // Why it does not play, or would not do it.
     function said(problem, about) {
@@ -48,18 +49,15 @@ QtObject {
         })[problem] ?? qsTr("The radio stopped.") : ""
     }
 
-    // One word for the symbol, one line for the person.
-    readonly property string mood: !available ? (model.link === "connecting" ? "waiting" : "away")
-                                   : refusal ? "failed" : active ? what : problem ? "failed" : what === "stopped" ? "stopped" : ""
+    // What it does, in a line. What went wrong is `problem`; that it is not there is said by the frame.
     readonly property string line: ({
-        away: qsTr("The radio is not answering. This may be old."),
-        waiting: available ? qsTr("Waiting for another sound to end…") : qsTr("Connecting…"),
+        waiting: qsTr("Waiting for another sound to end…"),
         starting: qsTr("Starting…"),
         playing: qsTr("Playing"),
         paused: qsTr("Paused by the car. It goes on by itself."),
-        failed: problem,
         stopped: qsTr("Stopped")
-    })[mood] ?? ""
+    })[what] ?? ""
+    readonly property string tone: problem ? "warn" : what === "playing" ? "good" : ""
 
     function play(id) {
         if (id) call("play", {station: id})

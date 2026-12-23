@@ -1,0 +1,22 @@
+module IVX.Catalog
+Content 1.0 Content.qml
+Row 1.0 Row.qml
+Field 1.0 Field.qml
+Slider 1.0 Slider.qml
+Toggle 1.0 Toggle.qml
+Choice 1.0 Choice.qml
+Switch 1.0 Switch.qml
+Button 1.0 Button.qml
+Note 1.0 Note.qml
+Warn 1.0 Warn.qml
+Heading 1.0 Heading.qml
+Text 1.0 Text.qml
+List 1.0 List.qml
+Pill 1.0 Pill.qml
+Empty 1.0 Empty.qml
+Image 1.0 Image.qml
+Code 1.0 Code.qml
+Frame 1.0 Frame.qml
+Settings 1.0 Settings.qml
+singleton Look 1.0 Look.qml
+internal Symbol Symbol.qml

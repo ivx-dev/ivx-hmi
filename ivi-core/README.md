@@ -110,8 +110,10 @@ and `system.services` are checked at discovery and again at each activation.
 
 A Qt plugin with the IID `org.ivx.hmi.View/1` and the metadata
 `{"plugin": "tuner"}`, and in its resources `/qt/qml/Tuner/View/` with a
-`qmldir`, `Panel.qml` and `Card.qml`. Each root is an `Item` with
-`required property QtObject model`. `tests/plugin/view` and the `view()` function
+`qmldir`, `Panel.qml` and `Card.qml`, made of the elements of [`catalog/`](catalog/README.md): each root is a
+`Content`, and Core draws the ground and the head around it. A root that is another `Item` with
+`required property QtObject model` is shown as it is; `tests/catalog/lint.py`, in the gate, lets no new one in.
+A plugin with `settings` has a third presentation, `settings`, made by Core. `tests/plugin/view` and the `view()` function
 in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its own
 `qt_add_resources` name: two of the same name in one CMake project share one file.
 

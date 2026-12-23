@@ -1,0 +1,27 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "ui.cpp",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["catalog_check"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)
+
+# Its pictures are in the test's outputs: catalog-sheet.png has every element.
+sh_test(
+    name = "catalog_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :catalog_check)", "$(rootpath Sheet.qml)"],
+    data = ["Sheet.qml", ":catalog_check"],
+)

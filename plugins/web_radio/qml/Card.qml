@@ -1,36 +1,22 @@
-import QtQuick
+import QtQml
+import IVX.Catalog
 
-// Home: what plays, and its controls.
-Item {
+// Home: what plays, or why it does not, and its controls.
+Content {
     id: card
-    required property QtObject model
     readonly property Radio radio: Radio { model: card.model }
+    line: radio.line
+    tone: radio.tone
 
-    Column {
-        anchors.fill: parent
-        anchors.margins: 16
-        spacing: 6
-        Text {
-            objectName: "web-radio.title"
-            width: parent.width
-            text: card.radio.title
-            textFormat: Text.PlainText
-            color: Look.text
-            opacity: card.radio.available ? 1 : 0.5
-            font.pixelSize: 20
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-        }
-        Status {
-            objectName: "web-radio.status"
-            width: parent.width
-            radio: card.radio
-        }
+    Heading {
+        objectName: "web-radio.title"
+        visible: card.radio.problem === ""
+        text: card.radio.title
     }
-    Controls {
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: 16
-        radio: card.radio
+    Warn {
+        objectName: "web-radio.problem"
+        visible: text !== ""
+        text: card.radio.problem
     }
+    Controls { radio: card.radio }
 }

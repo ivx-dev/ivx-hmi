@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 case "${1:-host}" in
   host)
     mkdir -p reports
+    python3 tests/catalog/lint.py
     # A plugin is a module of its own: //... does not reach into it.
     plugins=$(sed -n 's|^    path = ".*plugins/\(.*\)",$|@\1//...|p' MODULE.bazel)
     # shellcheck disable=SC2086

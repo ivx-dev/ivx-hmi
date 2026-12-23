@@ -1,0 +1,219 @@
+// The catalog's elements and the frame: what each shows and says. SHEET.qml has every one.
+#include "Registry.h"
+#include <QGuiApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTest>
+#include <QTimer>
+#include <cstdio>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    qCritical() << "Failed at" << __LINE__ << #condition; return 1; \
+} } while (false)
+
+struct Model : QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool available MEMBER available NOTIFY changed)
+    Q_PROPERTY(QString link MEMBER link NOTIFY changed)
+public:
+    bool available = true;
+    QString link = "up";
+    quint64 revision = 1;
+    // What SettingsView.h answers for a plugin with a setting of each kind.
+    QVariantMap values{{"unit", "KM"}, {"loud", false}, {"far", 40}, {"place", "Bern"}, {"feed", ""}};
+    QVariantMap last;
+    QString wrong;
+    bool answers = true;
+    Q_PROPERTY(quint64 revision MEMBER revision NOTIFY changed)
+    Q_INVOKABLE bool call(const QString& operation, const QVariantMap& arguments, const QJSValue& answer) {
+        last = arguments;
+        if (operation == "settings_set" && wrong.isEmpty())
+            for (const auto& key : arguments.keys()) values[key] = arguments[key];
+        const QVariantMap kinds{{"unit", QVariantMap{{"kind", "choice"}, {"options", QStringList{"KM", "MILES"}}}},
+                                {"loud", QVariantMap{{"kind", "toggle"}}},
+                                {"far", QVariantMap{{"kind", "number"}, {"min", 0}, {"max", 100}, {"step", 0}, {"default", 10}}},
+                                {"place", QVariantMap{{"kind", "text"}}}, {"feed", QVariantMap{{"kind", "url"}}}};
+        QVariantMap all;
+        for (const auto& key : kinds.keys()) {
+            auto one = kinds[key].toMap();
+            one["value"] = values[key];
+            all[key] = one;
+        }
+        const QVariantMap reply{{"settings", all}, {"set_back", QStringList{"place"}}, {"done", wrong.isEmpty()}, {"wrong", wrong}};
+        QTimer::singleShot(0, this, [this, answer, reply] {
+            answer.call({answers, qjsEngine(this) ? qjsEngine(this)->toScriptValue(reply) : QJSValue()});
+        });
+        return true;
+    }
+signals:
+    void changed();
+};
+
+static QStringList warnings;
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    CHECK(argc == 2);
+    ivx::Registry core;  // brings the module
+    qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& text) {
+        if (type != QtDebugMsg && type != QtInfoMsg) warnings << text;
+        std::fprintf(stderr, "%s\n", qPrintable(text));
+    });
+    QQmlEngine engine;
+    QQuickWindow window;
+    window.setColor("#0b0d10");
+    window.resize(910, 1000);
+    Model model;
+    QQmlComponent sheet(&engine, QUrl::fromLocalFile(QFileInfo(argv[1]).absoluteFilePath())), around(&engine);
+    around.loadFromModule("IVX.Catalog", "Frame");
+    const auto given = QVariant::fromValue<QObject*>(&model);
+    std::unique_ptr<QObject> made(sheet.createWithInitialProperties({{"model", given}}));
+    auto* content = qobject_cast<QQuickItem*>(made.get());
+    if (!content) qCritical() << sheet.errorString();
+    CHECK(content);
+    std::unique_ptr<QObject> framed(around.createWithInitialProperties({{"plugin", "x"}, {"title", "Every <i>element</i>"}, {"icon", "none such"}, {"kind", "full"},
+                                                                      {"model", given}, {"content", QVariant::fromValue(content)}}));
+    auto* frame = qobject_cast<QQuickItem*>(framed.get());
+    if (!frame) qCritical() << around.errorString();
+    CHECK(frame);
+    frame->setParentItem(window.contentItem());
+    frame->setPosition({10, 10});
+    frame->setSize({890, 980});
+    window.show();
+    CHECK(QTest::qWaitForWindowExposed(&window));
+
+    const auto item = [&](const char* name) {
+        auto* in = content->findChild<QQuickItem*>(name);
+        return in ? in : frame->findChild<QQuickItem*>(name);
+    };
+    const auto visual = [&](const QString& name) {  // a Repeater's items are nobody's QObject children
+        std::function<QQuickItem*(QQuickItem*)> look = [&](QQuickItem* at) -> QQuickItem* {
+            if (at->objectName() == name) return at;
+            for (auto* child : at->childItems())
+                if (auto* found = look(child)) return found;
+            return nullptr;
+        };
+        return look(frame);
+    };
+    const auto click = [&](const QString& name, qreal part = 0.5) {
+        auto* at = visual(name);
+        if (!at) qFatal("no %s", qPrintable(name));
+        content->setProperty("last", "");
+        QTest::mouseClick(&window, Qt::LeftButton, {}, at->mapToScene(QPointF(at->width() * part, at->height() / 2)).toPoint());
+        return content->property("last").toString();
+    };
+    const auto shot = [&](const char* name) {
+        QTest::qWait(100);
+        if (const auto out = qEnvironmentVariable("OUT"); !out.isEmpty()) window.grabWindow().save(out + "/catalog-" + name + ".png");
+    };
+    QTest::qWait(100);
+    shot("sheet");
+    CHECK(click("button") == "button" && click("ghost") == "ghost" && click("icon") == "icon");
+    CHECK(click("busy") == "" && click("off") == "");
+    CHECK(click("switch") == "switch true" && click("toggle") == "toggle false");
+    CHECK(!item("switch")->property("on").toBool());  // it shows what is, not what was asked
+    CHECK(click("slider", 0.02) == "slider 0" && click("slider", 0.5) == "slider 6");
+    CHECK(click("choice.high") == "choice high" && click("choice.low") == "");
+    CHECK(click("list.b") == "list b" && click("list.a") == "" && click("tiles.Three") == "tiles Three");
+    std::puts("PASS CA-01 each element says what the person did, and nothing when it is off, busy or already so");
+
+    auto* field = item("field");
+    auto* input = field->findChild<QQuickItem*>("field.input");
+    CHECK(click("field") == "" && input && input->hasActiveFocus());
+    QTest::keyClick(&window, Qt::Key_X);
+    field->setProperty("value", "https://b.example");  // the state changes under the typing
+    CHECK(input->property("text").toString().contains('x') && content->property("last") == "");
+    QTest::keyClick(&window, Qt::Key_Return);
+    CHECK(content->property("last").toString().startsWith("field https://a.") && content->property("last").toString().contains('x'));
+    std::puts("PASS CA-02 what is being typed is kept, and said once");
+
+    for (const auto* plain : {"heading", "x.name"}) CHECK(item(plain)->property("textFormat").toInt() == Qt::PlainText);
+    CHECK(item("image")->implicitWidth() == 60 && item("outside")->property("source").toUrl().isEmpty());
+    std::puts("PASS CA-03 no markup, and no picture from the network");
+
+    const auto line = [&] { return item("x.line")->property("text").toString(); };
+    CHECK(line() == "Everything");
+    model.available = false, model.link = "away";
+    emit model.changed();
+    CHECK(line() == "Not answering. This may be old.");
+    model.link = "connecting";
+    emit model.changed();
+    CHECK(line() == "Starting…");
+    model.available = true, model.link = "up";
+    emit model.changed();
+    CHECK(line() == "Everything" && !visual("x.close")->isVisible() && !visual("x.configure")->isVisible());
+    QSignalSpy expands(frame, SIGNAL(expand())), closes(frame, SIGNAL(close())), configures(frame, SIGNAL(configure()));
+    click("x.head");
+    CHECK(expands.isEmpty());
+    for (const char* can : {"expandable", "closable", "configurable"}) frame->setProperty(can, true);
+    QTest::qWait(50);
+    click("x.head"), click("x.close"), click("x.configure");
+    CHECK(expands.size() == 1 && closes.size() == 1 && configures.size() == 1);
+    std::puts("PASS CA-04 the frame says what is so with the plugin, and its head works only where it leads somewhere");
+
+    frame->setHeight(300);
+    QTest::qWait(50);
+    CHECK(content->property("interactive").toBool());
+    shot("scrolls");
+    frame->setWidth(400);  // Home's cell, and Nina's panel gone: laid out for any width
+    frame->setHeight(980);
+    shot("narrow");
+    CHECK(warnings.isEmpty());
+    std::puts("PASS CA-05 it scrolls when it must, and no element complains");
+
+    // ---- The settings panel, the same for every plugin.
+    QJSEngine::setObjectOwnership(&model, QJSEngine::CppOwnership);
+    CHECK(engine.newQObject(&model).isQObject());
+    QQmlComponent panel(&engine);
+    panel.loadFromModule("IVX.Catalog", "Settings");
+    QVariantList declared;
+    for (const auto& [key, label, unit] : {std::tuple("unit", "Distances in", ""), {"loud", "Say it aloud", ""}, {"far", "Warn at", "km"}, {"place", "Place", ""}, {"feed", "Address", ""}})
+        declared << QVariantMap{{"key", key}, {"label", label}, {"unit", unit}};
+    framed.reset();
+    made.release();  // it was the frame's to show; its own end is the program's
+    std::unique_ptr<QObject> set(panel.createWithInitialProperties({{"model", given}, {"plugin", "x"}, {"settings", declared}}));
+    content = qobject_cast<QQuickItem*>(set.get());
+    if (!content) qCritical() << panel.errorString();
+    CHECK(content);
+    framed.reset(around.createWithInitialProperties({{"plugin", "x"}, {"title", "Weather"}, {"icon", "weather"}, {"kind", "settings"},
+                                                    {"model", given}, {"content", QVariant::fromValue(content)}}));
+    frame = qobject_cast<QQuickItem*>(framed.get());
+    CHECK(frame);
+    frame->setParentItem(window.contentItem());
+    frame->setPosition({10, 10});
+    frame->setSize({890, 420});
+    const auto there = [&](const QString& name) { return QTest::qWaitFor([&] { return visual(name) != nullptr; }, 3000); };
+    CHECK(there("x.set.feed"));
+    shot("settings");
+    const auto sent = [&](const char* key, const QVariant& value) {
+        const bool right = QTest::qWaitFor([&] { return model.last == QVariantMap{{key, value}} && model.values[key] == value; }, 3000);
+        if (!right) qCritical() << key << "sent" << model.last;
+        QTest::qWait(50);
+        return right;
+    };
+    click("x.set.unit.MILES");
+    CHECK(sent("unit", "MILES"));
+    click("x.set.loud");
+    CHECK(sent("loud", true));
+    click("x.set.far", 0.02);
+    CHECK(sent("far", 0));
+    model.wrong = "feed";
+    click("x.set.feed");
+    for (const auto key : {Qt::Key_A, Qt::Key_Return}) QTest::keyClick(&window, key);
+    CHECK(QTest::qWaitFor([&] { return model.last == QVariantMap{{"feed", "a"}}; }, 3000) && model.values["feed"] == "");
+    QTest::qWait(100);
+    shot("settings-wrong");
+    CHECK(content->property("wrong") == "feed" && content->property("setBack").toStringList() == QStringList{"place"});
+    model.wrong.clear(), model.answers = false;
+    click("x.set.loud");
+    CHECK(QTest::qWaitFor([&] { return content->property("trouble").toString().startsWith("No answer"); }, 3000));
+    if (!warnings.isEmpty()) qCritical() << warnings;
+    CHECK(warnings.isEmpty());
+    std::puts("PASS CA-06 settings: each kind sends its own value alone; what is not taken or not answered is said");
+    return 0;
+}
+
+#include "ui.moc"

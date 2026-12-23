@@ -98,7 +98,8 @@ two together, so change both. The folder's `README.md` says which files are your
 1. The model: your state, with `PluginStamp stamp` first, and your operations. `plugins/generate plugins/my_radio` after it.
 2. The process: the state broadcast at each change and to who begins to listen. Nothing in a handler waits.
 3. The view: how a state becomes a `QVariantMap`, and an operation a call; `qml/` with `Panel.qml` and, for Home,
-   `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`.
+   `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`. Only the elements of `ivi-core/catalog` (its README lists
+   them); the head, and the panel for your settings, are made by IVI Core.
 4. What only your plugin does: `tests/node-plugin/own/my_radio.cpp` (`tests/node-plugin/README.md`).
 5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, in `plugin_folder` of the `BUILD.bazel`; a second
    `Attach`, for `Peer::Nina`, with `ivx::plugin::Model`, and `changed()` at each change, as the web radio has them;

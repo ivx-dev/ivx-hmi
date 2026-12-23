@@ -26,6 +26,7 @@ qt_build(
         "Yaml.cpp",
         ":headers",
         "//framework:headers",
+    ] + glob(["catalog/*"], exclude = ["catalog/README.md"]) + [
         "@ivx//sitl:ivxapi_contract",
         "@noble_yaml//:ROOT",
     ],

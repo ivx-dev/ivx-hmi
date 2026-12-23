@@ -88,7 +88,10 @@ Dying at each start is the supervisor's to end, as for every plugin.
 | `Radio.qml` | the state in words, and the calls: shared by both presentations |
 | `Card.qml` | Home: what plays, play or stop, next |
 | `Panel.qml` | full: the same, and the stations |
-| `Status`, `Controls`, `Control`, `Symbol`, `Look` | their parts; the signs are drawn, no font has to have them |
+| `Controls.qml` | their buttons |
+
+All of it is made of the elements of [`ivi-core/catalog`](../../ivi-core/catalog/README.md); the head with the line
+of the state is IVI Core's.
 
 | `state` | The person reads |
 |---|---|

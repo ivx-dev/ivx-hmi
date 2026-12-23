@@ -18,6 +18,7 @@
 #include <QSocketNotifier>
 #include <QTest>
 #include <cstdio>
+#include <functional>
 #include <unistd.h>
 
 using State = ivx::Registry::State;
@@ -34,8 +35,15 @@ int main(int argc, char** argv) {
     window.show();
     std::map<QString, QPointer<QQuickItem>> views;
     const auto item = [&](const QString& name, const QString& part) -> QQuickItem* {
+        // What is drawn: the items of a list or a loader are nobody's QObject children.
+        const std::function<QQuickItem*(QQuickItem*)> look = [&](QQuickItem* at) -> QQuickItem* {
+            if (at->objectName() == part) return at;
+            for (auto* child : at->childItems())
+                if (auto* found = look(child)) return found;
+            return nullptr;
+        };
         auto* view = views[name].data();
-        return view ? view->findChild<QQuickItem*>(part) : nullptr;
+        return view ? look(view) : nullptr;
     };
     const auto carryOut = [&](const QStringList& w) -> QString {
         const auto name = w.value(1), part = w.value(2);

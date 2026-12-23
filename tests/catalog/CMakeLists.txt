@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(ivx_catalog_tests LANGUAGES CXX)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick Test)
+qt_standard_project_setup(REQUIRES 6.12)
+qt_add_executable(catalog_check ui.cpp)
+target_include_directories(catalog_check PRIVATE ../../ivi-core)
+target_link_libraries(catalog_check PRIVATE Qt6::Quick Qt6::Network Qt6::Test "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a")
