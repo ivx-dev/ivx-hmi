@@ -1,0 +1,26 @@
+package system.ivx.layer
+
+import system.ivx.audio.*
+import system.ivx.plugins.radio.*
+
+composition RadioHost {
+    prototype RadioPlugin radio
+}
+composition SystemUi {
+    prototype RadioView radio_view
+}
+composition AudioStandIn {
+    prototype AudioServiceExample audiod
+}
+
+cluster IvxPlugins {
+    composition RadioHost web_radio
+    composition SystemUi system_ui
+    composition AudioStandIn ivx_audiod
+
+    connect radio_view.reads to radio.reads
+    connect radio_view.acts to radio.acts
+    connect radio.events to radio_view.events
+    connect radio.audio to audiod.focus
+    connect audiod.decisions to radio.audio_decisions
+}
