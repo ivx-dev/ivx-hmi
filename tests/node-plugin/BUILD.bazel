@@ -1,67 +1,30 @@
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
+load(":plugins.bzl", "node_plugin")
+
+# What the plugins' own checks need of their plugins: stand-ins for system parts.
+FAKES = ["@web_radio//radio:FakeMpd.h"]
 
 qt_build(
     name = "native",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h"]) + [
+    srcs = glob(["*.cpp", "*.h", "own/*.cpp"]) + FAKES + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
         "//tests/audiod:Fixture.h",
         "//tests/plugin:Support.h",
         "@noble_yaml//:ROOT",
-        "@web_radio//radio:FakeMpd.h",
     ],
-    outs = ["core_host", "nina_check", "node_plugin_check"],
+    outs = ["core_host", "plugin_check"] + [f[len("own/"):-len(".cpp")] + "_check" for f in glob(["own/*.cpp"])],
     args = " ".join([
         "-DCORE_NODE=$$top/$(execpath //ivi-core/node:libcore_node)",
-        "-DFAKE_MPD=$$top/$$(dirname $(execpath @web_radio//radio:FakeMpd.h))",
+        "\"-DFAKES=" + ";".join(["$$top/$$(dirname $(execpath %s))" % f for f in FAKES]) + "\"",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
     ]),
 )
 
-PARTS = [
-    ":node_plugin_check",
-    "@pero_theia//platform/supervisor/main:supervisor",
-    "//audiod:ivx-audiod-fixture",
-    ":core_host",
-    "@web_radio//apps/WebRadioPlugin/main:web_radio",
-    "@web_radio//apps/WebRadioView/library:WebRadioView",
-    "@web_radio//:config/web_radio.json",
-    "@web_radio//:plugin.yaml",
-    "@counter//apps/CounterPlugin/main:counter",
-    "@counter//apps/CounterView/library:CounterView",
-    "@counter//:plugin.yaml",
-]
+# A plugin's line here is all it needs for the general check (README.md).
+node_plugin("counter", "Counter")
 
-# Two plugins that are nodes, with all the processes they live among.
-sh_test(
-    name = "node_plugin_test",
-    size = "medium",
-    srcs = ["//tests/plugin:run.sh"],
-    args = ["$(rootpath %s)" % t for t in PARTS],
-    data = PARTS + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
-    tags = ["block-network", "resources:tipc:1"],  # TIPC's names are the namespace's: nothing outside is met
-)
-
-NINA_PARTS = [
-    ":nina_check",
-    "@pero_theia//platform/supervisor/main:supervisor",
-    "//audiod:ivx-audiod-fixture",
-    ":core_host",
-    "@web_radio//apps/WebRadioPlugin/main:web_radio",
-    "@web_radio//:config/web_radio.json",
-    "@web_radio//:web-radio.tar",
-]
-
-# The radio and Nina. She is not built here: scripts/nina-radio adds her programs and runs it.
-sh_binary(
-    name = "nina_radio",
-    testonly = True,
-    srcs = ["//tests/plugin:run.sh"],
-    args = ["$(rootpath %s)" % t for t in NINA_PARTS],
-    data = NINA_PARTS + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
-)
+node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})

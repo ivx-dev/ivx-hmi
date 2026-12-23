@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The controls of node_plugin_test and, with `nina`, of scripts/nina-radio (run by hand,
+"""The controls of this folder's tests and, with `nina`, of scripts/with-nina web_radio (run by hand,
 not by CI): each entry puts one fault in and expects the test to fail. The source is restored afterwards. Never two at once
 in one checkout. Exit 0 when every one is seen.
 
@@ -10,7 +10,8 @@ import pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parents[2]
 RADIO = "plugins/web_radio/apps/WebRadioPlugin/impl/WebRadioPlugin_handlers.cc"
 VIEW, MODEL, CORE = "plugins/common/View.h", "ivi-core/NodeModel.cpp", "ivi-core/node/CoreNode.cc"
-LOGIC, CHECK, PROCESSES = "plugins/web_radio/radio/Radio.cpp", "tests/node-plugin/check.cpp", "tests/node-plugin/Processes.h"
+LOGIC, CHECK, PROCESSES = "plugins/web_radio/radio/Radio.cpp", "tests/node-plugin/Rig.h", "tests/node-plugin/Processes.h"
+KEPT = "plugins/common/Kept.cc"
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
 M = [
  (COUNTER, "a plugin that never attaches", "    s.attach = ", "    if (false) s.attach = "),
@@ -18,14 +19,15 @@ M = [
  (LOGIC, "the wish to play is not told to the audio service", "    audio_.intent(Intent::Playing);\n    changed();\n    return {};", "    changed();\n    return {};"),
  (RADIO, "changes are not told", "        broadcast_events_radio_state(whole(s));\n        if", "        if"),
  (RADIO, "the audio service's decisions are not obeyed", "    s.radio->decided({", "    if (false) s.radio->decided({"),
- (RADIO, "it does not play again after a crash", "            s.radio->play(s.played->before());\n", ""),
- (RADIO, "what plays is not written down", "!s.played->changed(now)", "false"),
- ("plugins/web_radio/radio/Played.cpp", "a stop is not remembered", "state.wanted ? state.station : std::string()", "state.wanted ? state.station : written_"),
- ("plugins/web_radio/radio/Played.cpp", "an orderly end is taken for a crash", "Played::~Played() { write({}); }", "Played::~Played() {}"),
+ (RADIO, "it does not play again after a crash", "            s.radio->play(s.kept->before());\n", ""),
+ (RADIO, "a stop is not remembered", "now.wanted ? now.station : std::string()", "now.wanted ? now.station : std::string(\"drone-zone\")"),
+ (KEPT, "what plays is not written down", "return unproven_ || write(now_);", "return true;"),
+ (KEPT, "an orderly end is taken for a crash", "Kept::~Kept() { write({}); }", "Kept::~Kept() {}"),
+ ("plugins/web_radio/plugin.yaml", "a folder is forgotten in plugin.yaml", "  folders: [run] ", "  folders: [] "),
  (VIEW, "a view does not look for its plugin again", 'if (what == "there" || what == "retry") reach(node);', "if (what == \"retry\") reach(node);"),
  (MODEL, "a new start is never shown", "next.revision <= latest_.revision : !next.read", "next.revision <= latest_.revision : !latest_.start.isEmpty()"),
  (CORE, "attaching is not passed on", "            attached(id, QString::fromUtf8(start));\n", ""),
- (CHECK, "both plugins under one id", 'worker("counter", {counter},', 'worker("counter", {radio},'),
+ (CHECK, "every plugin's entry starts the first one's process", "{p.program}, env", "{plugins[0].program}, env"),
  (PROCESSES, "the supervisor does not start it again", '{"restart", "permanent"}', '{"restart", "temporary"}'),
 ]
 ATTACH = "plugins/common/Attach.cc"
@@ -42,7 +44,7 @@ def main():
     words = sys.argv[1:]
     nina = words[:1] == ["nina"]
     only = "".join(words[nina:])
-    test = ["scripts/nina-radio"] if nina else ["scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8", "//tests/node-plugin:node_plugin_test"]
+    test = ["scripts/with-nina", "web_radio"] if nina else ["scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8", "//tests/node-plugin/..."]
     bad = run = 0
     for file, name, old, new in NINA if nina else M:
         if only not in name:
@@ -64,9 +66,13 @@ def main():
             print(f"{'SURVIVED' if p.returncode == 0 else 'NOBUILD '}  {name}", flush=True)
             bad += 1
             continue
-        log = said if nina else (root / "bazel-testlogs/tests/node-plugin/node_plugin_test/test.log").read_text(errors="replace")
-        where, passed = re.findall(r"Failed at ([0-9]+)", log), re.findall(r"PASS (N[PR]-\d+)", log)
-        print(f"killed    {name}: {'line ' + where[0] if where else 'no line: look at the log'}, after {passed[-1] if passed else 'nothing'}", flush=True)
+        failed = re.findall(r"^//tests/node-plugin:(\w+) +(?:FAILED|TIMEOUT)", said, re.M)
+        seen = []
+        for one in [None] if nina else failed:
+            log = (root / f"bazel-testlogs/tests/node-plugin/{one}/test.log").read_text(errors="replace") if one else said
+            where, passed = re.findall(r"Failed at ([0-9]+)", log), re.findall(r"PASS (\w\w-\d+)", log)
+            seen.append(f"{one or 'with Nina'} at {'line ' + where[0] if where else 'no line: look at the log'}, after {passed[-1] if passed else 'nothing'}")
+        print(f"killed    {name}: {'; '.join(seen) or 'NO TEST FAILED: look at it'}", flush=True)
     print(f"{run} faults put in, {bad} not seen")
     return 1 if bad else 0
 

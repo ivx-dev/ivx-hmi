@@ -36,6 +36,7 @@ public:
     bool available() const override { return !revoked_ && reached_ && !attached_.isEmpty() && latest_.start == attached_; }
     QString link() const { return available() ? "up" : seen_ ? "away" : "connecting"; }
     QVariantMap state() const { return state_; }
+    const QString& start() const { return latest_.start; }  // of the plugin's process, for tests
     quint64 revision() const { return revision_; }  // of the shown state
     void revoke() override;
 

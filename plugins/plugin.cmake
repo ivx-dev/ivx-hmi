@@ -9,9 +9,13 @@
 #
 #   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/lib<Node>View.so, nina/
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
+#   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
+#                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
+#                                        for IVX_PLUGIN_USER, whom the supervisor runs as
 #
 # The process and nina/messages.binpb are of one build: the process says the file's hash
 # when it attaches, and Nina refuses another (bazel/plugin.bzl).
+set(IVX_PLUGIN_USER theia CACHE STRING "The user of the plugins' processes")
 function(ivx_plugin name)
     cmake_parse_arguments(P "" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
@@ -79,4 +83,23 @@ function(ivx_plugin name)
     install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)
     install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
     install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+
+    # In this one form, so that no reader of YAML is needed; IVI Core checks the rest.
+    file(STRINGS ${here}/plugin.yaml folders REGEX "^ *folders:")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${here}/plugin.yaml)
+    if(folders)
+        if(NOT folders MATCHES "^  folders: \\[((run|state)(, (run|state))?)\\] *(#.*)?$")
+            message(FATAL_ERROR "${name}: plugin.yaml: write it as `  folders: [run, state]`, not: ${folders}")
+        endif()
+        string(REPLACE ", " ";" folders "${CMAKE_MATCH_1}")
+        set(lines "# What ${name}'s plugin.yaml asks for in system.folders.\n")
+        set(run /run/ivx-plugins)
+        set(state /var/lib/ivx-plugin-state)
+        foreach(folder IN LISTS folders)
+            string(APPEND lines "d ${${folder}} 0755 root root -\n")
+            string(APPEND lines "d ${${folder}}/${name} 0750 ${IVX_PLUGIN_USER} ${IVX_PLUGIN_USER} -\n")
+        endforeach()
+        file(WRITE ${out}/tmpfiles.conf "${lines}")
+        install(FILES ${out}/tmpfiles.conf DESTINATION lib/tmpfiles.d RENAME ivx-plugin-${name}.conf)
+    endif()
 endfunction()

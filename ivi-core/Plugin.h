@@ -62,6 +62,7 @@ struct PluginManifest {
     QStringList needs;
     QStringList routes;  // the /ui routes the view may call
     std::map<QString, QString> services;  // name -> the role asked for, or empty
+    QStringList folders;  // `run`, `state`: its own, made by the image (plugins/common/Kept.h)
     int callMs = 2000;
     QJsonObject ui;  // the System UI descriptor, as a feature's ui.json
 };

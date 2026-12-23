@@ -1,0 +1,164 @@
+#pragma once
+
+// Plugins that are nodes, whole, at the product's addresses: Theia's supervisor with their
+// processes, the audio service, IVI Core with their views and, if she is given, the real Nina.
+//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar PROCESS CONFIG.json)... [NINA-CORE NINA-TRY HER-RULES]
+// Only in a network namespace of its own. A plugin gets what its plugin.yaml asks for and
+// nothing else: its system parts are in the platform's table, its folders are made.
+#include "Processes.h"
+#include "Plugin.h"
+#include <QCoreApplication>
+#include <QThread>
+#include <cstdio>
+#include <sys/stat.h>
+
+struct Plugin {
+    QString name, package, program, config;
+    ivx::PluginManifest manifest;
+    QJsonObject env;  // for its process, beside what every one gets
+};
+
+struct Rig {
+    static void need(bool good, const char* what = "the test cannot be set up: see Rig.h") {
+        if (!good) qFatal("%s", what);
+    }
+    const QString root = qEnvironmentVariable("RUN"), home = root + "/nina", sock = root + "/nina.sock";
+    std::vector<Plugin> plugins;
+    std::unique_ptr<Service> audio;
+    std::unique_ptr<Supervisor> supervisor;
+    std::unique_ptr<Core> core;
+
+    Rig(int argc, char** argv) {
+        std::setvbuf(stdout, nullptr, _IOLBF, 0);  // in order with what the processes say
+        need(argc > 6, "arguments: see Rig.h");
+        for (int i = 1; i < argc; ++i) args_ << argv[i];
+        need(QDir().mkpath(root + "/plugins") && QDir().mkpath(root + "/run") && QDir().mkpath(root + "/state"));
+        qsizetype i = 3;
+        for (; i + 2 < args_.size() && args_[i].endsWith(".tar"); i += 3) {
+            need(run("/bin/tar", {"-C", root + "/plugins", "-xf", args_[i]}).first == 0);
+            Plugin p;
+            p.program = QFileInfo(args_[i + 1]).canonicalFilePath();
+            p.config = QFileInfo(args_[i + 2]).canonicalFilePath();
+            p.name = QFileInfo(args_[i]).completeBaseName();
+            p.package = QString(p.name).replace('-', '_');
+            const auto read = ivx::readPlugin(root + "/plugins/" + p.name);
+            if (read.outcome != ivx::PluginRead::Loaded) qFatal("%s: %s", qPrintable(p.name), qPrintable(read.reason));
+            p.manifest = read.manifest;
+            for (const auto& folder : p.manifest.folders) need(QDir().mkpath(root + "/" + folder + "/" + p.name));
+            for (const auto& [service, role] : p.manifest.services)
+                need(write(root + "/services/" + service + ".yaml", ("name: " + service + "\nunit: " + service + ".service\nsocket: unix:///run/" +
+                      service + "/socket\n" + (role.isEmpty() ? QString() : "audio: {role: " + role + "}\n")).toUtf8()));
+            plugins.push_back(p);
+        }
+        for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);
+        her_ = args_.mid(i);
+        need(!plugins.empty() && (her_.isEmpty() || her_.size() == 3));
+    }
+
+    bool withNina() const { return !her_.isEmpty(); }
+    Plugin& plugin(const QString& name) {
+        for (auto& p : plugins)
+            if (p.name == name) return p;
+        qFatal("no plugin %s", qPrintable(name));
+    }
+    static bool wait(auto condition, int ms = 10000) { return QTest::qWaitFor(condition, ms); }
+
+    bool startAudio() {
+        audio = std::make_unique<Service>(args_[1], root, QStringList{"--node"});
+        return audio->start();
+    }
+    // The supervisor with every process, as the image's manifest has them; then IVI Core.
+    bool start() {
+        if (!audio && !startAudio()) return false;
+        QJsonArray children;
+        const auto node = [](const QString& name, const char* type, uint32_t instance) {
+            return QJsonArray{QJsonObject{{"name", name}, {"reporting", true}, {"tipc_type", type}, {"tipc_instance", QString::number(instance)}}};
+        };
+        for (const auto& p : plugins) {
+            QJsonObject env{{"THEIA_CONFIG", p.config}, {"IVX_PLUGIN_RUN", root + "/run"}, {"IVX_PLUGIN_STATE", root + "/state"}};
+            for (const auto& key : p.env.keys()) env[key] = p.env[key];
+            children << worker(p.package.toUtf8().constData(), {p.program}, env,
+                               {{"mem_limit_bytes", MemoryLimit}, {"nodes", node(p.package + "_plugin", "0xD0495301", p.manifest.id)}});
+        }
+        if (withNina()) {
+            if (run(her_[1], {"-setup", "-home", home}).first != 0) return false;
+            nina_ = QFileInfo(her_[0]).canonicalFilePath();
+            children << worker("nina_car_core", {nina_, "-home", home, "-grpc", "unix:" + sock, "-rules", her_[2], "-plugins", root + "/plugins",
+                                                 "-platform", root + "/platform.yaml"},
+                               {{"LD_LIBRARY_PATH", ""}, {"HOME", home}}, {{"shutdown", 5000}, {"nodes", node("nina_agent", "0xD0495305", 0)}});
+        }
+        auto manifest = tree("root", children);
+        manifest["machine"] = "m";
+        if (!write(root + "/executor.json", QJsonDocument(manifest).toJson())) return false;
+        supervisor = std::make_unique<Supervisor>(args_[0], root);
+        return wait([&] { return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return pid(p); }); }) && startCore();
+    }
+    bool startCore() {
+        core.reset();
+        core = std::make_unique<Core>(args_[2], root);
+        return true;
+    }
+
+    // ---- One plugin.
+    static int pid(const Plugin& p) { return pidOf(p.program); }
+    static QStringList kinds(const Plugin& p) {
+        QStringList out;
+        for (const auto& one : p.manifest.ui["presentations"].toArray()) out << one.toObject()["kind"].toString();
+        return out;
+    }
+    // Shown so, and the plugin's own state is there.
+    bool show(const Plugin& p, const QString& kind) {
+        const auto said = core->ask("show " + p.name + " " + kind);
+        if (said != "ok") qCritical() << p.name << kind << said;
+        return said == "ok" && available(p);
+    }
+    bool available(const Plugin& p) {
+        return wait([&] { const auto s = core->see(p.name); return s["available"].toBool() && s["revision"].toInteger() > 0; });
+    }
+    // Another process than this one is there, and its view shows its state.
+    struct Life { int pid; QString start; };
+    Life life(const Plugin& p) { return {pid(p), core->see(p.name)["start"].toString()}; }
+    bool anew(const Plugin& p, const Life& old) {
+        return wait([&] { return pid(p) && pid(p) != old.pid; }, 15000) &&
+               wait([&] { const auto s = core->see(p.name); return s["available"].toBool() && s["start"].toString() != old.start; });
+    }
+    bool kill(const Plugin& p, int signal = SIGKILL) {  // SIGSTOP: it hangs, and the supervisor has to see that
+        const auto old = life(p);
+        return old.pid && !old.start.isEmpty() && ::kill(old.pid, signal) == 0 && anew(p, old);
+    }
+
+    // ---- Nina. Her tools are called as her voice calls them; nina-car-try stands in for the model that asks.
+    int herPid() const { return pidOf(nina_); }
+    QStringList log(const QString& kind) const {  // rows of her log of this kind, oldest first
+        return run("/usr/bin/python3", {"-I", "-c", "import sqlite3, sys\nfor r in sqlite3.connect(sys.argv[1]).execute("
+                   "'select data from events where kind = ? order by seq', sys.argv[2:]): print(r[0])",
+                   home + "/.local/share/nina-car/log.db", kind}).second.split('\n', Qt::SkipEmptyParts);
+    }
+    bool attached(qsizetype times) const {  // so often since the test began
+        return wait([&] { return log("plugin_attach").size() >= times && log("plugin_loaded").size() >= times; }, 20000);
+    }
+    bool prompted(const Plugin& p) const {  // the installed prompt.md is part of hers
+        QFile prompt(root + "/plugins/" + p.name + "/nina/prompt.md"), hers(home + "/.local/state/nina-car/system.md");
+        return prompt.open(QIODevice::ReadOnly) && wait([&] { return hers.exists(); }) && hers.open(QIODevice::ReadOnly) &&
+               hers.readAll().contains(prompt.readAll().trimmed());
+    }
+    std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want) const {
+        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want});
+        std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
+        return {code == 0, said};
+    }
+
+    static std::pair<int, QString> run(const QString& program, const QStringList& args) {
+        Child child(program, args, {"LD_LIBRARY_PATH="});  // the host's programs, not Qt's
+        child.process.waitForFinished(40000);
+        QCoreApplication::processEvents();
+        child.seen += child.process.readAllStandardOutput();
+        return child.process.exitStatus() == QProcess::NormalExit ? std::pair(child.process.exitCode(), QString::fromUtf8(child.seen)) : std::pair(-1, QString());
+    }
+
+    static constexpr int MemoryLimit = 1 << 30;
+
+private:
+    QStringList args_, her_;
+    QString nina_;
+};

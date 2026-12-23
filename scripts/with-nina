@@ -1,12 +1,14 @@
 #!/bin/sh
-# The web radio with the real Nina, on this host: builds both and runs
-# tests/node-plugin/nina_check.cpp, in a network namespace of its own (no root).
-#   scripts/nina-radio            nina-car's main; NINA_CAR=<checkout> for another state of it
-# Her sources and programs stay in $NINA_CACHE (~/.cache/ivx/nina-radio), and are brought up to date.
+# A plugin with the real Nina, on this host: builds both and runs the general check and the
+# plugin's own (tests/node-plugin/README.md), in a network namespace of its own (no root).
+#   scripts/with-nina web_radio   by its package; nina-car's main, or NINA_CAR=<checkout> for another state of it
+# Her sources and programs stay in $NINA_CACHE (~/.cache/ivx/nina), and are brought up to date.
 # Needs: go (it fetches the version she asks for), cmake, a C++ compiler, git, python3.
 set -eu
 cd "$(dirname "$0")/.."
-cache=${NINA_CACHE:-$HOME/.cache/ivx/nina-radio}
+package=${1:?which package? as web_radio}
+name=$(echo "$package" | tr _ -)
+cache=${NINA_CACHE:-$HOME/.cache/ivx/nina}
 mkdir -p "$cache/bin"
 get() {  # REPOSITORY COMMIT-OR-BRANCH
     at=$cache/${1#*/}
@@ -33,8 +35,13 @@ cmake --build "$runtime/build" -j4 >/dev/null
 )
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
-scripts/bazel run --script_path="$tmp/run" //tests/node-plugin:nina_radio
-tar -C "$tmp" -xf "$(scripts/bazel cquery --output=files @web_radio//:web-radio.tar 2>/dev/null)"
-"$cache/bin/nina-plugin-check" "$tmp/web-radio"  # her own reader, on what is installed
-TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
-    "$tmp/run" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$cache/nina-car-personality-plugin"
+tar=$(scripts/bazel cquery --output=files "@$package//:$name.tar" 2>/dev/null)
+checks=${package}_with_nina
+[ ! -f "tests/node-plugin/own/${package}_nina.cpp" ] || checks="$checks ${package}_own_with_nina"
+for check in $checks; do scripts/bazel run --script_path="$tmp/$check" "//tests/node-plugin:$check"; done
+tar -C "$tmp" -xf "$tar"
+"$cache/bin/nina-plugin-check" "$tmp/$name"  # her own reader, on what is installed
+for check in $checks; do
+    TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
+        "$tmp/$check" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$cache/nina-car-personality-plugin"
+done

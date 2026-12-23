@@ -127,7 +127,8 @@ PluginRead readPlugin(const QString& directory) {
         }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
-            const auto system = object(root["system"], "system", {"services"});
+            const auto system = object(root["system"], "system", {"services", "folders"});
+            m.folders = strings(system["folders"], "system.folders", "run|state");
             for (const auto& value : array(system["services"], "system.services")) {
                 const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
                 const auto name = string(s, "name", "system.services[].", Name);

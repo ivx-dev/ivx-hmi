@@ -28,7 +28,10 @@ case "${1:-host}" in
     for test in audio_port audio_node audio_service_ui; do
         install -m 0644 "bazel-testlogs/tests/audiod/${test}_test/test.log" "reports/$test.log"
     done
-    install -m 0644 bazel-testlogs/tests/node-plugin/node_plugin_test/test.log reports/node-plugin.log
+    for log in bazel-testlogs/tests/node-plugin/*/test.log; do
+        test=${log%/test.log}
+        install -m 0644 "$log" "reports/node-plugin-${test##*/}.log"
+    done
     install -m 0644 bazel-testlogs/tests/plugin-tool/tool_test/test.log reports/plugin-tool.log
     install -m 0644 bazel-testlogs/tests/plugin/plugin_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.log reports/web-radio.log

@@ -66,6 +66,7 @@ view:
     - {id: card, kind: card, region: media}     # Card.qml
   ui: [/ui/play]                # what the view may call
 system:
+  folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
 ```

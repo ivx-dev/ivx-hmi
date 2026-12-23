@@ -1,0 +1,45 @@
+"""The tests of a plugin that is a node, by its package's name."""
+
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+def _parts(package, node):
+    return [
+        "@%s//:%s.tar" % (package, package.replace("_", "-")),
+        "@%s//apps/%sPlugin/main:%s" % (package, node, package),
+        "@%s//:config/%s.json" % (package, package),
+    ]
+
+def node_plugin(package, node, nina = False, beside = {}):
+    """<package>_test, the general check; and what else there is:
+
+    own/<package>.cpp makes <package>_own_test. With `nina`, <package>_with_nina is the general check
+    with her, and own/<package>_nina.cpp makes <package>_own_with_nina: for scripts/with-nina.
+
+    Args:
+      package: the last word of its Artheia package, and its module's name in MODULE.bazel.
+      node: the scaffold's name for it, web_radio's is WebRadio.
+      nina: it has a folder nina/.
+      beside: package and node of others that run beside it in its own tests.
+    """
+    own = native.glob(["own/*.cpp"])
+    alone = _parts(package, node)
+    more = alone + [part for p, n in beside.items() for part in _parts(p, n)]
+    checks = [(sh_test, package + "_test", ":plugin_check", alone)]
+    if "own/%s.cpp" % package in own:
+        checks.append((sh_test, package + "_own_test", ":%s_check" % package, more))
+    if nina:
+        checks.append((sh_binary, package + "_with_nina", ":plugin_check", alone))
+        if "own/%s_nina.cpp" % package in own:
+            checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, alone))
+    for rule, name, check, plugins in checks:
+        parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins
+        rule(
+            name = name,
+            testonly = True,
+            srcs = ["//tests/plugin:run.sh"],
+            args = ["$(rootpath %s)" % p for p in parts],
+            data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+            # TIPC's names are the namespace's: nothing outside is met.
+            **({"size": "medium", "tags": ["block-network", "resources:tipc:1"]} if rule == sh_test else {})
+        )

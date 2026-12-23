@@ -44,7 +44,6 @@ not take one whose `nina/messages.binpb` is another.
 |---|---|
 | `Radio` | the state machine: play, next, stop, the time, the player's and the audio service's word. Nothing in it waits |
 | `Mpd` | the player: mpd on its Unix socket, one connection on a thread of its own |
-| `Played` | what a crash leaves for the next process |
 | `Stations` | the five stations, and which one a person means |
 
 It behaves as Nina Live's module does (`nina-radio-plugin` 3c3c870), but for six
@@ -69,7 +68,7 @@ faults of the module that are not copied:
 `IVX_MPD_SOCKET` names mpd's socket for tests; without it, `/run/mpd/socket`.
 
 **After a crash it plays again by itself what it played; at the car's start it is quiet** (the owner's ruling). The station
-that is wanted stands in `/run/web-radio/played` (`IVX_RADIO_PLAYED` for tests), and `/run` is empty after a start.
+that is wanted is `Kept` (`plugins/common`) in the folder that `folders: [run]` in `plugin.yaml` asks for.
 
 | Then | The next process |
 |---|---|
@@ -78,8 +77,7 @@ that is wanted stands in `/run/web-radio/played` (`IVX_RADIO_PLAYED` for tests),
 | ended in order (the supervisor stopped it) | is quiet |
 | died again before the sound was back | is quiet: what kills it is not tried for ever |
 
-The process has no root rights in the car, so the image makes `/run/web-radio` for its user. If it cannot write there, it
-says so in its log and plays on.
+If it cannot write there, it says so in its log and plays on.
 
 Dying at each start is the supervisor's to end, as for every plugin.
 
@@ -112,7 +110,7 @@ the last one seen by this view, else the first that gave sound. Names come from 
 scripts/bazel test --lockfile_mode=error @web_radio//radio:all       # what it does, and mpd
 scripts/bazel test --lockfile_mode=error //tests/web-radio/...       # the view in the System UI
 scripts/bazel test --lockfile_mode=error //tests/node-plugin/...     # all its processes, killed and frozen
-scripts/nina-radio                                                   # the same with the real Nina, whom it builds
+scripts/with-nina web_radio                                          # the same with the real Nina, whom it builds
 ```
 
 By hand, each rule taken out must fail a test: `radio/mutate.py`, `qml/mutate.py`, `tests/node-plugin/mutate.py`.

@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("//bazel:node.bzl", "node_messages")
 
 package(default_visibility = ["//visibility:public"])
@@ -40,11 +40,18 @@ cc_library(
 # For a plugin's process.
 cc_library(
     name = "plugin",
-    srcs = ["Attach.cc"],
-    hdrs = ["Attach.h"],
+    srcs = ["Attach.cc", "Kept.cc"],
+    hdrs = ["Attach.h", "Kept.h"],
     copts = ["-Wall", "-Wextra"],
     includes = ["."],
     deps = [":messages", ":words", "@pero_theia//platform/runtime"],
+)
+
+cc_test(
+    name = "kept_test",
+    size = "small",
+    srcs = ["kept_test.cc"],
+    deps = [":plugin"],
 )
 
 # For a plugin's view, which IVI Core loads: headers only, and no runtime.

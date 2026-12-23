@@ -6,6 +6,7 @@ category: media
 targets: [ivx]
 needs: [ivx-view/2, audio-focus/1]
 system:
+  folders: [run]            # /run/ivx-plugins/web-radio: what plays on after a crash
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
 view:

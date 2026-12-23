@@ -48,6 +48,7 @@ view:
     - {id: card, kind: card, region: media}
   ui: [/ui/play, /ui/stop]
 system:
+  folders: [run, state]
   services:
     - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
 )";
@@ -69,7 +70,7 @@ int main() {
     CHECK(m.name == "test-radio" && m.qml == "TestRadio.View" && m.callMs == 300);
     CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
     CHECK(m.needs == QStringList{"ivx-view/1"} && (m.routes == QStringList{"/ui/play", "/ui/stop"}));
-    CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music");
+    CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music" && m.folders == QStringList({"run", "state"}));
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
     CHECK(card["id"] == "test-radio.card" && card["region"] == "media");
@@ -115,6 +116,8 @@ int main() {
         {"provided_by: image", "provided_by: plugin", "provided_by"},
         {"provided_by: image", "provided_by: image, unit: mpd.service", "unknown key system.services[].unit"},
         {"system:\n", "system:\n  packages: [mpd]\n", "unknown key system.packages"},
+        {"[run, state]", "[run, /etc]", "system.folders: not valid: /etc"},
+        {"[run, state]", "[run, run]", "system.folders: twice: run"},
         {"{role: Music}", "{role: Music, volume: 1}", "unknown key system.services[].audio.volume"},
         {"{role: Music}", "{role: 7}", "role is not valid"},
         {"module:\n", "module: [\n", "line"},

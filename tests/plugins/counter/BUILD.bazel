@@ -1,1 +1,15 @@
-exports_files(["plugin.yaml"])
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/counter.json", "plugin.yaml"])
+
+# The smallest one: Nina does not know it.
+plugin_folder(
+    name = "counter",
+    package = "counter",
+    plugin = "counter",
+    protos = [
+        "//proto/system/counter:counter.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/CounterView/library:CounterView",
+)

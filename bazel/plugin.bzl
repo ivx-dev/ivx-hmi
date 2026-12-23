@@ -2,7 +2,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-def plugin_folder(name, plugin, package, view, protos, nina):
+def plugin_folder(name, plugin, package, view, protos, nina = []):
     """<name>.tar with <plugin>/, as it is installed; and :model, what the process says of its messages.
 
     Nina makes its calls from nina/messages.binpb. The process has the first 16 digits of that file's
@@ -15,6 +15,7 @@ def plugin_folder(name, plugin, package, view, protos, nina):
       view: the library of its view.
       protos: the package's own .proto first, then those that it imports.
       nina: the files of nina/ that are written, or built from the rules, all below nina/.
+        Without them the folder has no nina/, and Nina does not take the plugin.
     """
     protoc = str(Label("@protobuf//:protoc"))
     options = [p.replace(".proto", ".options") if p.endswith(".proto") else p for p in protos]
@@ -50,9 +51,9 @@ def plugin_folder(name, plugin, package, view, protos, nina):
         outs = [name + ".tar"],
         cmd = """
             set -eu
-            dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to/nina
+            dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to
             for f in {nina}; do t=$$to/nina/$${{f##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
-            cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
+            [ ! -d $$to/nina ] || cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
             install -m 0644 $(execpath plugin.yaml) $$to/plugin.yaml
             install -D -m 0644 $(execpath {view}) $$to/view/$$(uname -m)/$$(basename $(execpath {view}))
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}

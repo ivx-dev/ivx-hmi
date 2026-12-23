@@ -1,0 +1,55 @@
+# Plugins with all the processes they live among
+
+Theia's supervisor, the plugin's process, `ivx-audiod` on the simulated graph, IVI Core with the view and, if wanted, the
+real Nina: each a process of its own, at the product's addresses, in a network namespace of its own.
+
+## For a plugin
+
+One line in `BUILD.bazel`, and no code:
+
+```python
+node_plugin("web_radio", "WebRadio", nina = True)      # its package, the scaffold's name of its node
+```
+
+It needs in the plugin's module: `//:NAME.tar` (`plugin_folder`), `//apps/<Node>Plugin/main:<package>` and
+`config/<package>.json`, exported.
+
+| | `plugin_check.cpp`: what holds for every plugin |
+|---|---|
+| PL-01 | the supervisor starts it, within 1 GiB of address space |
+| PL-02 | it attaches to IVI Core, and each of its presentations shows its state |
+| PL-03 | killed: another process comes, attaches, and the view shows the new one's state |
+| PL-04 | it hangs: the supervisor sets another in its place |
+| PL-05 | IVI Core is killed: the plugin goes on, and the new Core shows it |
+| PL-06 | its view is unloaded, the library with it, and loaded again |
+| PL-07 | an orderly end within 1 s, and nothing left to go on with (`Kept`) |
+| PN-01 | it attaches to Nina, and its `prompt.md` is in her prompt |
+| PN-02 | killed: she lets go of it and has the new one |
+| PN-03 | she is killed: the plugin goes on and attaches to the new one |
+
+```sh
+scripts/bazel test --lockfile_mode=error //tests/node-plugin/...    # PL, for each plugin
+scripts/with-nina web_radio                                         # PL and PN; builds her, reads the folder as she does
+```
+
+The plugin has what its `plugin.yaml` names and nothing else: its system parts stand in the platform's table, and only
+its folders exist. No system part runs: a plugin has to live without them.
+
+## What only this plugin does
+
+`own/<package>.cpp`, and `own/<package>_nina.cpp` with Nina, are found by their names. `Rig.h` does the rest:
+
+```cpp
+Rig rig(argc, argv);
+auto& radio = rig.plugin("web-radio");
+radio.env["IVX_MPD_SOCKET"] = rig.root + "/mpd";        // a stand-in of the test's own
+CHECK(rig.start());
+CHECK(rig.show(radio, "full") && rig.core->press("web-radio", "web-radio.play"));
+CHECK(rig.kill(radio));                                 // SIGSTOP as second argument: it hangs
+rig.audio->tell("call 60000");                          // the car takes the sound (audiod/fixture.cpp)
+rig.ask("stop the radio", "radio_stop", "{}", "refused");   // Nina's tool, as her voice calls it
+```
+
+A stand-in for a system part goes into `FAKES` in `BUILD.bazel`; `beside` names plugins that run next to it.
+
+`mutate.py` puts faults in, one at a time, that these tests must see. `tdb_check.py` reads the radio with Theia's `tdb`.

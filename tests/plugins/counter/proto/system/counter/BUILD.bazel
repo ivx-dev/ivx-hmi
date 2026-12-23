@@ -1,6 +1,6 @@
 load("@ivx_hmi//bazel:node.bzl", "node_messages")
 
-exports_files(["counter.proto"])
+exports_files(["counter.options", "counter.proto"])
 
 node_messages(
     name = "counter",

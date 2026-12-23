@@ -2,7 +2,7 @@
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
-//   see NAME             {available, link, revision, state} of what its view is given
+//   see NAME             {available, link, start, revision, state} of what its view is given
 //   text NAME ITEM       the item's `text`
 //   press NAME ITEM      a finger on it
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
         if (w[0] == "see") {
             auto* model = views[name] ? qobject_cast<ivx::NodeModel*>(views[name]->property("model").value<QObject*>()) : nullptr;
             if (!model) return "{}";
-            return QJsonDocument(QJsonObject{{"available", model->available()}, {"link", model->link()},
+            return QJsonDocument(QJsonObject{{"available", model->available()}, {"start", model->start()}, {"link", model->link()},
                                              {"revision", qint64(model->revision())}, {"state", QJsonObject::fromVariantMap(model->state())}})
                 .toJson(QJsonDocument::Compact);
         }

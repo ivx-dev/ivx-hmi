@@ -7,7 +7,7 @@ libs=$(readelf -d "$1" | sed -n 's/.*Library runpath: \[\(.*\)\]/\1/p')
 # and a runtime directory with no daemon in it.
 pw=$(echo "$libs" | tr ':' '\n' | grep pipewire || true)
 run=$(mktemp -d /tmp/ivx-plugin.XXXXXX)
-trap 'rm -r "$run"' EXIT
+trap 'chmod -R u+w "$run"; rm -r "$run"' EXIT
 binary=$PWD/$1
 shift
 for file; do

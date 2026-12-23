@@ -6,6 +6,7 @@ the QML, which IVI Core loads. Theia's scaffold writes both; this is IVX's part 
 | | For | What |
 |---|---|---|
 | `Attach` | the process | one for IVI Core, one for Nina: says "I am here", with the name of this start, each time that one appears; tells Nina of every new state |
+| `Kept` | the process | what goes on after a crash; and where the folders are that `plugin.yaml` asks for |
 | `//bazel:plugin.bzl` | the build | `NAME.tar`, the folder as it is installed, and `Model`, what the process says of its messages |
 | `ViewLink.h` | view and Core | all that crosses between them: states, calls, answers, as Qt's own types |
 | `View.h` | the view's node | takes the plugin's events, reads the state on a new connection, makes the person's calls |
@@ -26,6 +27,38 @@ main, and changed there. `plugins/generate` fetches them into `system/`, which G
 - **Nina is told that the state changed, not what it is.** She asks. Only the newest revision is told when several come at once.
 - **Nothing of the library stays with Core after an unload.** So no `QStringLiteral` in what is handed over.
 
+## Folders, and going on after a crash
+
+The process has no root rights and can write nowhere, but where its `plugin.yaml` asks:
+
+```yaml
+system:
+  folders: [run, state]
+```
+
+| | | |
+|---|---|---|
+| `run` | `/run/ivx-plugins/NAME` | empty after the car's start |
+| `state` | `/var/lib/ivx-plugin-state/NAME` | stays over restarts and updates; goes with the plugin when it is removed |
+
+`plugin.cmake` installs the line for `systemd-tmpfiles` that makes them for the supervisor's user. In the tests only
+these exist, so one that is forgotten fails there and not in the car.
+
+All plugins run as one user today. So this guards against mistakes and not against a bad plugin, which could write into
+another's folder: nothing secret goes there until each plugin has a user of its own.
+
+A crash of a plugin is nothing that a person should notice, and after the car's start nothing begins by itself:
+
+```cpp
+s.kept = std::make_unique<ivx::plugin::Kept>("web-radio");        // in init(), before all else
+if (!s.kept->before().empty()) ...                                // take that up again: post it to yourself
+s.kept->keep(wanted ? station : "");                              // at each change; false: say so in the log
+s.kept->held();                                                   // once it works again
+```
+
+It is one text of the plugin's own form. It is gone after an orderly end, and what is taken up again is not written
+down until `held()`: if that is what kills the process, the next one begins with nothing.
+
 ## A new plugin
 
 ```sh
@@ -44,7 +77,9 @@ ID is from ivx's `manifests/addresses.yaml`. Then, as `tests/plugins/counter`, t
    `client nina requires PluginCore` in the model, and a second `Attach` with `ivx::plugin::Model`, as the web radio has it.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
 6. The module in this repository's `MODULE.bazel` and `.bazelignore`.
-7. For an image: a `CMakeLists.txt` with `ivx_plugin(...)` (`plugins/plugin.cmake`, as `plugins/web_radio`), and its
+7. Its line in `tests/node-plugin/BUILD.bazel`: `node_plugin("NAME", "Node")`. That is the general check of all its
+   processes, killed and frozen; `nina = True` and `scripts/with-nina NAME` are the same with the real Nina.
+8. For an image: a `CMakeLists.txt` with `ivx_plugin(...)` (`plugins/plugin.cmake`, as `plugins/web_radio`), and its
    folder in the top-level `CMakeLists.txt`.
 
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
