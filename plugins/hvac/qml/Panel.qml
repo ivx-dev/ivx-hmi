@@ -16,6 +16,6 @@ Content {
         objectName: "hvac.zones"
         tiles: true
         choosable: false
-        items: panel.air.zones.map(z => ({key: z.name, time: z.name, name: panel.air.degrees(z.celsius), words: [panel.air.set(z), panel.air.fan(z)].filter(s => s).join(" · ")}))
+        items: panel.air.tiles
     }
 }

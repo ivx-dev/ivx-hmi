@@ -4,7 +4,7 @@
 //   show NAME KIND       ok, or why not
 //   see NAME             {available, link, start, revision, state} of what its view is given
 //   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
-//   text NAME ITEM       the item's `text`
+//   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -23,6 +23,14 @@
 #include <unistd.h>
 
 using State = ivx::Registry::State;
+
+static QString words(const QQuickItem* item) {
+    if (const auto text = item->property("text"); text.isValid()) return text.toString();
+    QStringList out;
+    for (const auto* child : item->childItems())
+        if (const auto said = child->isVisible() ? words(child) : QString(); !said.isEmpty()) out << said;
+    return out.join('|');
+}
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
@@ -77,7 +85,7 @@ int main(int argc, char** argv) {
             if (!held.property("made").toBool()) return "not made " + held.toString();
             return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
-        if (w[0] == "text") return item(name, part) ? item(name, part)->property("text").toString() : "nothing";
+        if (w[0] == "text") return item(name, part) ? words(item(name, part)) : "nothing";
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);

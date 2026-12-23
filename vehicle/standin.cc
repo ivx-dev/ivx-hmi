@@ -32,7 +32,8 @@ std::string said(const std::string& what) {
     return "";
 }
 
-// Lines "air ZONE MEASURED SET FAN", "-" for what is not known; "air none": nothing is.
+// Lines "air ZONE MEASURED SET FAN", "-" for what is not known; "air none": nothing is. No more than the observer may
+// read of a vehicle (s-e069938d models/vehicle/allowlist.yaml): measured is the cabin alone, the one fan is the driver's.
 CabinAir air() {
     CabinAir m{};
     m.source = CAR_AREA_STAND_IN;
@@ -41,11 +42,13 @@ CabinAir air() {
     std::string lines;
     for (std::string line; std::getline(file, line);)
         if (line.rfind("air ", 0) == 0) lines += line.substr(4) + "\n";
-    if (lines.empty()) lines = "driver 21.5 22 40\npassenger 22 22 40\nrear 23.5 - -\n";
+    if (lines.empty()) lines = "cabin 22.5 - -\ndriver - 21.5 40\npassenger - 22 -\nrear - 23 -\n";
     std::istringstream in(lines);
     for (std::string line; std::getline(in, line) && m.zone_count < std::size(m.zone);) {
         std::string zone, celsius, set, fan;
         if (!(std::istringstream(line) >> zone >> celsius >> set >> fan)) continue;
+        const bool seat = zone == "driver" || zone == "passenger" || zone == "rear";
+        if (!seat && zone != "cabin") continue;
         auto& z = m.zone[m.zone_count++];
         z.zone[zone.copy(z.zone, sizeof z.zone - 1)] = '\0';
         const auto number = [](const std::string& word, float low, float high) -> std::optional<float> {
@@ -53,9 +56,9 @@ CabinAir air() {
             const float value = std::strtof(word.c_str(), &end);
             return *end || end == word.c_str() || !(value >= low && value <= high) ? std::nullopt : std::optional(value);
         };
-        if (const auto v = number(celsius, -60, 100)) z.celsius[z.celsius_count++] = *v;
-        if (const auto v = number(set, 0, 50)) z.set_celsius[z.set_celsius_count++] = *v;
-        if (const auto v = number(fan, 0, 100)) z.fan_percent[z.fan_percent_count++] = static_cast<uint32_t>(*v);
+        if (const auto v = number(celsius, -60, 100); v && !seat) z.celsius[z.celsius_count++] = *v;
+        if (const auto v = number(set, 0, 50); v && seat) z.set_celsius[z.set_celsius_count++] = *v;
+        if (const auto v = number(fan, 0, 100); v && zone == "driver") z.fan_percent[z.fan_percent_count++] = static_cast<uint32_t>(*v);
     }
     return m;
 }

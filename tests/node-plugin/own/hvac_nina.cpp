@@ -6,7 +6,7 @@ int main(int argc, char** argv) {
     Rig rig(argc, argv);
     CHECK(rig.withNina());
     auto& hvac = rig.plugin("hvac");
-    CHECK(rig.vehicle("air driver 21.5 22 0\nair rear - - -\n") && rig.start() && rig.show(hvac, "full") && rig.attached(1));
+    CHECK(rig.vehicle("air cabin 21.5 - -\nair driver - 22 0\nair rear - - -\n") && rig.start() && rig.show(hvac, "full") && rig.attached(1));
     CHECK(rig.core->says("hvac", "hvac.line", "the car's cabin", 5000));
     const auto now = [&](const char* line) { return rig.ask(line, "hvac_now", "{}", "ok").second.remove('\\'); };
 

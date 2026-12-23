@@ -1,6 +1,7 @@
 # The car's climate (plugin 3, `system.hvac`)
 
-The cabin's air by zone, for the screen and for Nina: what is measured, what is set, the fan. It only reads. Simple on
+The cabin's air, for the screen and for Nina: what is measured in the cabin, what is set by zone, the driver's fan;
+no more is read of a vehicle (s-e069938d `models/vehicle/allowlist.yaml`). It only reads. Simple on
 purpose: the owner's own climate plugin replaces it. Who may ask for what is not here but in Nina's cabin rules.
 
 | Written by hand | What |
