@@ -1,0 +1,236 @@
+#include "Radio.h"
+
+#include <utility>
+
+namespace ivx::radio {
+
+Radio::Radio(Player& player, Audio& audio, Clock clock, std::function<void(const State&)> told,
+             std::vector<Station> list)
+    : player_(player), audio_(audio), clock_(std::move(clock)), told_(std::move(told)), list_(std::move(list)) {
+    // The player outlives this process: it may still play what an earlier one began.
+    player_.stop();
+}
+
+void Radio::changed() {
+    ++state_.revision;
+    told_(state_);
+}
+
+void Radio::choose(const Station& s, Phase phase) {
+    state_.phase = phase;
+    state_.station = s.id;
+    state_.name = s.name;
+}
+
+// Nothing plays from here on, whatever the reason: the player is told so, the
+// turn is given back, and the person's wish is over.
+Answer Radio::end(Problem why, std::string about) {
+    player_.stop();
+    if (turn_ != Turn::None) {
+        audio_.intent(Intent::Stopped);
+        audio_.release(lease_);
+    }
+    turn_ = Turn::None;
+    lease_ = 0;
+    asked_ = false;
+    state_.phase = Phase::Stopped;
+    state_.station.clear();
+    state_.name.clear();
+    state_.wanted = false;
+    state_.problem = why;
+    state_.about = std::move(about);
+    changed();
+    return {why == Problem::None ? Reason::Ok : Reason::Refused, why};
+}
+
+Answer Radio::play(std::string_view words) {
+    if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
+    const Station* s = find(list_, words);
+    if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
+    state_.wanted = true;
+    state_.problem = Problem::None;
+    state_.about.clear();
+    pick_ = true;
+    tried_ = 0;
+    if (turn_ == Turn::None) {
+        const auto asked = audio_.request();
+        if (!asked.answered) return end(Problem::AudioNoAnswer);
+        if (asked.state == Lease::Denied) return end(Problem::OtherSource);
+        lease_ = asked.lease;
+        revision_ = 0;
+        renewed_ = clock_();
+        turn_ = Turn::Asked;
+    }
+    if (turn_ == Turn::Mine) return begin(*s);
+    // Not its turn (yet, or for the moment): this is what will play then.
+    choose(*s, turn_ == Turn::Suspended ? Phase::Paused : Phase::Waiting);
+    changed();
+    return {};
+}
+
+Answer Radio::next() {
+    if (state_.phase == Phase::Stopped) return {Reason::Refused, Problem::NothingPlays};
+    left_ = state_.station;
+    const Station* s = following();
+    // Nothing to change to, and nothing that plays: it waits on for what was asked.
+    if (!s && turn_ != Turn::Mine) return {Reason::Refused, Problem::NoOtherStation};
+    if (!s) return end(Problem::NoOtherStation);
+    pick_ = false;
+    tried_ = 0;
+    state_.wanted = true;
+    state_.problem = Problem::None;
+    state_.about.clear();
+    if (turn_ == Turn::Mine) return begin(*s);
+    choose(*s, state_.phase);
+    changed();
+    return {};
+}
+
+Answer Radio::stop() { return end(Problem::None); }
+
+// The station that follows this one in the list, in a circle.
+const Station* Radio::following() const {
+    size_t at = 0;
+    for (size_t i = 0; i < list_.size(); ++i)
+        if (list_[i].id == state_.station) at = i + 1;
+    for (size_t k = 0; k < list_.size(); ++k) {
+        const auto& s = list_[(at + k) % list_.size()];
+        if (!aside(s) && s.id != left_) return &s;
+    }
+    return nullptr;
+}
+
+Answer Radio::begin(const Station& s) {
+    ++tried_;
+    if (state_.phase == Phase::Starting || state_.phase == Phase::Playing) audio_.intent(Intent::SourceChanged);
+    const auto taken = player_.play(s.url, ++start_);
+    if (taken == Player::NotReachable) return end(Problem::PlayerNotReachable);
+    if (taken == Player::BadAddress) return end(Problem::DidNotPlay, s.name);
+    choose(s, Phase::Starting);
+    since_ = clock_();
+    asked_ = false;
+    quiet_ = 0;
+    elapsed_.reset();
+    // What the person wants, and so before a sound is heard: a call that pauses the
+    // radio in between would else find no wish to go on, and end it.
+    audio_.intent(Intent::Playing);
+    changed();
+    return {};
+}
+
+void Radio::tick() {
+    const auto now = clock_();
+    if (turn_ != Turn::None && now - renewed_ >= Renew) {
+        renewed_ = now;
+        if (!audio_.renew(lease_)) {
+            end(Problem::TurnRanOut);
+            return;
+        }
+    }
+    if (state_.phase == Phase::Starting) {
+        if (asked_ && now - since_ >= Settle) {
+            end(Problem::PlayerNoAnswer);
+        } else if (!asked_) {
+            asked_ = true;
+            player_.read(start_);
+        }
+    } else if (state_.phase == Phase::Playing && now - since_ >= Watch) {
+        if (asked_) {  // not one word since the last look
+            end(Problem::PlayerNoAnswer);
+            return;
+        }
+        since_ = now;
+        asked_ = true;
+        player_.read(start_);
+    }
+}
+
+void Radio::heard(const Reading& r) {
+    // An answer about an earlier station, or after the end, says nothing of now.
+    if (r.start != start_ || (state_.phase != Phase::Starting && state_.phase != Phase::Playing)) return;
+    if (r.what == Reading::NotReachable) return void(end(Problem::PlayerNotReachable));
+    if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));
+    const auto now = clock_();
+    asked_ = false;
+    // A player that began anew plays nothing, and that is not the station's fault.
+    if (r.fresh && !r.playing) return void(end(Problem::PlayerNotReachable));
+    const bool sound = !r.failed && r.playing && r.decoding;
+    if (state_.phase == Phase::Starting) {
+        if (sound) {
+            state_.phase = Phase::Playing;
+            since_ = now;
+            aside_.erase(state_.station);
+            changed();
+        } else if (r.failed) {
+            silent(Problem::DidNotPlay);
+        } else if (!r.playing) {
+            silent(Problem::StoppedAtOnce);
+        } else if (now - since_ >= Settle) {
+            silent(Problem::NoSound);
+        }
+        return;
+    }
+    const bool stalled = r.elapsed && elapsed_ && *r.elapsed <= *elapsed_;
+    elapsed_ = r.elapsed;
+    if (sound && !stalled) quiet_ = 0;
+    else if (r.failed || !r.playing) silent(Problem::StoppedPlaying);
+    else if (++quiet_ >= 2) silent(Problem::WentQuiet);
+}
+
+// The station gives no sound. The person's own pick is said to have failed; one
+// that `next` came to gives way to the one after it without a word.
+void Radio::silent(Problem why) {
+    aside_.insert(state_.station);
+    if (pick_ || tried_ >= list_.size()) {
+        end(why, state_.name);
+        return;
+    }
+    if (const Station* s = following()) begin(*s);
+    else end(Problem::NoOtherStation);
+}
+
+void Radio::granted() {
+    turn_ = Turn::Mine;
+    tried_ = 0;
+    if (const Station* s = find(list_, state_.station)) begin(*s);
+}
+
+void Radio::decided(const Decision& d) {
+    if (turn_ == Turn::None || d.lease != lease_ || d.revision < revision_) return;
+    revision_ = d.revision;
+    switch (d.state) {
+    case Lease::Active:
+        if (turn_ == Turn::Asked) granted();
+        else if (turn_ == Turn::Suspended && d.notice == Notice::Restored) {
+            if (d.resume) granted();
+            else end(Problem::None);
+        }
+        return;  // else a duck, or its end: the service sees to it
+    case Lease::Suspended:
+        if (turn_ != Turn::Mine) return;
+        // A live stream is stopped: going on later would play what was buffered.
+        // No intent: Paused would say that the person paused.
+        turn_ = Turn::Suspended;
+        player_.stop();
+        asked_ = false;
+        state_.phase = Phase::Paused;
+        changed();
+        return;
+    case Lease::Denied:
+    case Lease::Revoked:
+        turn_ = Turn::None;  // gone already: nothing to give back
+        end(d.expired ? Problem::TurnRanOut : Problem::OtherSource);
+        return;
+    case Lease::Pending:
+    case Lease::Delayed:
+        return;
+    }
+}
+
+void Radio::audioGone() {
+    if (turn_ == Turn::None) return;
+    turn_ = Turn::None;
+    end(Problem::AudioGone);
+}
+
+}  // namespace ivx::radio
