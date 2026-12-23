@@ -26,3 +26,19 @@ message CarAreaGet {
     // empty body
 }
 
+message CabinZone {
+    string zone = 1;
+    repeated float celsius = 2;
+    repeated float set_celsius = 3;
+    repeated uint32 fan_percent = 4;
+}
+
+message CabinAir {
+    CarAreaSource source = 1;
+    repeated CabinZone zone = 2;
+}
+
+message CabinAirGet {
+    // empty body
+}
+

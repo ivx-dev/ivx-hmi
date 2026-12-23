@@ -11,6 +11,8 @@ knows whether it stands:
 
 ```
 area 485 23         tenths of a degree: Paris. `area none`: nobody knows where the car is
+air driver 21.5 22 40
+                    a zone: measured, set, fan in percent; `-` for what is not known. `air none`: nothing is
 car parked          or ready, or driving. Anything else, or no such line: nobody knows
 ```
 

@@ -183,6 +183,8 @@ int main(int argc, char** argv) {
         // ops → register_call; senderReceiver `in` data → register_cast.
         config_mux.register_call<CarAreaGet, CarArea>(
             vehicle_observer_cfg, vehicle_observer);
+        config_mux.register_call<CabinAirGet, CabinAir>(
+            vehicle_observer_cfg, vehicle_observer);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its

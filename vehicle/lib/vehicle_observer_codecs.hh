@@ -37,6 +37,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CarAreaGet)
 #define THEIA_CODEC_system_vehicle_observer_CarArea
 THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CarArea)
 #endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirGet
+#define THEIA_CODEC_system_vehicle_observer_CabinAirGet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirGet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAir
+#define THEIA_CODEC_system_vehicle_observer_CabinAir
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAir)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `CarAreaSource` / `CAR_AREA_SOURCE_UNKNOWN`
