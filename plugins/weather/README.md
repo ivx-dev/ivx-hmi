@@ -9,7 +9,7 @@ In work (s-c79583d8): not in an image yet.
 | `forecast/` | what the weather does: plain C++ |
 | `system/weather/package.art` | the model. After a change: `plugins/generate plugins/weather` |
 | `apps/WeatherPlugin/impl/` | the process |
-| `apps/WeatherView/impl/`, `qml/` | the view |
+| `apps/WeatherView/impl/`, `qml/` | the view: `Card`, `Panel`, and `Weather`, the state in words for both |
 | `tests/node-plugin/own/weather.cpp` | its own test, beside the check that every plugin has |
 
 Not there yet, and what each waits for:
@@ -18,7 +18,6 @@ Not there yet, and what each waits for:
   state says so to the screen and to Nina
 - an image: `add_subdirectory(plugins/weather)` in the top `CMakeLists.txt` comes with its package. It needs libcurl,
   nlohmann-json, the certificates, and in the emulator `-DIVX_VEHICLE_STANDIN=ON` with an entry for `vehicle-standin`
-- a card for Home and the days: the common frame and controls
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.
 `scripts/with-nina weather` tries it with her.

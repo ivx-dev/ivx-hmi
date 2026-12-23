@@ -5,6 +5,7 @@
 //   see NAME             {available, link, start, revision, state} of what its view is given
 //   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
 //   text NAME ITEM       the item's `text`
+//   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
@@ -77,6 +78,7 @@ int main(int argc, char** argv) {
             return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
         if (w[0] == "text") return item(name, part) ? item(name, part)->property("text").toString() : "nothing";
+        if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);
             if (!at || !at->isEnabled()) return "not to be pressed";

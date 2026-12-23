@@ -1,65 +1,98 @@
-import QtQuick
+import QtQml
+import IVX.Catalog
 
-// Plain, until IVX's common frame and controls are there: the words and one question.
-Item {
+// The full presentation: now, the next hours, the days; and the one question, whether the car's area may be sent.
+Content {
     id: panel
-    required property QtObject model
-    readonly property var weather: model.state ?? ({})
-    readonly property bool off: weather.phase === "off"
+    readonly property Weather weather: Weather { model: panel.model }
+    property var ahead: ({})
+    line: weather.line
+    tone: weather.tone
 
-    Column {
-        anchors.fill: parent
-        anchors.margins: 16
-        spacing: 8
-        Text {
-            objectName: "weather.title"
-            color: "white"
-            font.pixelSize: 24
-            text: !panel.model.available ? panel.model.link
-                : panel.weather.celsius === undefined ? "Weather"
-                : Math.round(panel.weather.celsius) + " °C" + (panel.weather.words ? ", " + panel.weather.words : "")
-        }
-        Text {
-            objectName: "weather.status"
-            width: parent.width
-            wrapMode: Text.WordWrap
-            color: "white"
-            text: ({off: "For the forecast, the car's area (about 11 km wide, not the exact place) goes to the Norwegian Meteorological Institute. May it? The answer is kept, for everyone in this car.",
-                    noPlace: "The car does not know where it is.",
-                    loading: "Asking for the forecast.",
-                    ready: "Today " + Math.round(panel.weather.low) + " to " + Math.round(panel.weather.high) + " °C",
-                    unreachable: "The weather service does not answer."})[panel.weather.phase] ?? ""
-        }
-        Rectangle {
-            objectName: "weather.play"
-            width: 200
-            height: 56
-            radius: 28
-            color: "#33ffffff"
-            Text {
-                objectName: "weather.answer"
-                anchors.centerIn: parent
-                color: "white"
-                text: panel.off ? "Yes, send the area" : "No longer send it"
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: panel.model.available
-                onClicked: panel.model.call("settings_set", {send_area: panel.off})
-            }
-        }
-        Text {
-            objectName: "weather.place"
-            visible: panel.weather.standIn === true || invented
-            readonly property bool invented: panel.weather.invented === true && panel.weather.phase === "ready"
-            color: "#ffcc66"
-            text: invented ? "Stand-in: not a real forecast" : visible ? "Stand-in: not the car's place" : ""
-        }
-        Text {
-            visible: panel.weather.invented !== true
-            color: "#a6ffffff"
-            font.pixelSize: 12
-            text: "Data: MET Norway, CC BY 4.0"
-        }
+    Heading {
+        objectName: "weather.title"
+        visible: text !== ""
+        text: panel.weather.title
     }
+    Warn {
+        objectName: "weather.place"
+        visible: text !== ""
+        text: panel.weather.caution
+    }
+    Text {
+        objectName: "weather.question"
+        visible: panel.weather.phase === "off"
+        text: qsTr("For the forecast, the car's area (about 11 km wide, not the exact place) goes to the Norwegian Meteorological Institute. May it? The answer is kept, for everyone in this car.")
+    }
+    Warn {
+        objectName: "weather.trouble"
+        visible: text !== ""
+        text: panel.trouble
+    }
+    Button {
+        objectName: "weather.play"
+        visible: panel.weather.phase === "off"
+        text: qsTr("Yes, send the area")
+        enabled: panel.model.available
+        busy: panel.sending
+        onPressed: panel.allow(true)
+    }
+    List {
+        objectName: "weather.hours"
+        visible: panel.weather.ready
+        tiles: true
+        choosable: false
+        items: (panel.ahead.steps ?? []).map((s, i) => ({key: String(i), time: s.time, name: panel.weather.degrees(s.celsius), words: panel.weather.sky(s)}))
+    }
+    List {
+        objectName: "weather.days"
+        visible: panel.weather.ready
+        tiles: true
+        choosable: false
+        items: (panel.ahead.days ?? []).map((d, i) => ({
+            key: String(i), time: i ? new Date(d.year, d.month - 1, d.day).toLocaleDateString(Qt.locale(), "ddd") : qsTr("Today"),
+            name: qsTr("%1 to %2").arg(Math.round(d.low)).arg(panel.weather.degrees(d.high)), words: panel.weather.sky(d)
+        }))
+    }
+    Note {
+        objectName: "weather.source"
+        visible: panel.weather.ready && !panel.weather.invented
+        text: qsTr("Data: MET Norway, CC BY 4.0")
+    }
+
+    Button {
+        objectName: "weather.forget"
+        visible: panel.weather.phase !== "" && panel.weather.phase !== "off"
+        ghost: true
+        text: qsTr("No longer send the area")
+        enabled: panel.model.available
+        busy: panel.sending
+        onPressed: panel.allow(false)
+    }
+
+    property bool sending: false
+    property string trouble
+    function allow(yes) {
+        trouble = ""
+        sending = model.call("settings_set", {send_area: yes}, (came, answer) => {
+            sending = false
+            if (!came || !answer.done) trouble = came ? qsTr("It could not be kept.") : qsTr("No answer: nobody knows whether it was set.")
+        })
+    }
+
+    // The forecast is asked for, and again at each change of the state.
+    readonly property string wanted: model.available && weather.ready ? String(model.revision) : ""
+    onWantedChanged: read()
+    Component.onCompleted: read()
+    function read() {
+        if (!wanted) return
+        const mine = wanted
+        const sent = model.call("ahead", {}, (came, answer) => {
+            if (mine !== wanted) return
+            if (came) ahead = answer
+            else again.restart()
+        })
+        if (!sent) again.restart()
+    }
+    property Timer again: Timer { interval: 2000; onTriggered: panel.read() }
 }

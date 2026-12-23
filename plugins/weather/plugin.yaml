@@ -12,4 +12,6 @@ view:
   title: Weather
   library: libWeatherView.so
   qml: Weather.View
-  presentations: [{id: full, kind: full}]
+  icon: weather
+  order: 30
+  presentations: [{id: full, kind: full}, {id: card, kind: card, region: context}]

@@ -210,6 +210,7 @@ void WeatherPlugin::handle_info(const char* info, WeatherPluginState& s) {
         rt::process_timers().send_after(1000, *this, "tick");
     } else if (what == "came") {
         take(s);
+        s.told.clear();  // the hours ahead may be others, though now is the same
         tell(*this, s);
     } else if (what == "listeners") {
         broadcast_events_weather_state(whole(s));

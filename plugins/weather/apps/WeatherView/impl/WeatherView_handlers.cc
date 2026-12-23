@@ -45,7 +45,22 @@ QVariantMap WeatherInView::map(const State& s) {
 std::optional<QVariantMap> WeatherInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell&) {
     if (ivx::isSettings(call))
         return ivx::settings<WeatherSettingsGet, WeatherSettingsSet, WeatherSettingsNow, WeatherSettingsAnswer>(plugin, call);
-    return QVariantMap{{"done", false}};
+    if (call.operation != QLatin1String("ahead")) return QVariantMap{{"done", false}};
+    const auto r = rt::call<WeatherForecast>(plugin, WeatherAhead{}, 0, 1000);
+    if (r.tag != rt::CallTag::Reply) return std::nullopt;
+    QVariantList steps, days;
+    for (size_t i = 0; i < r.reply.steps_count; ++i) {
+        const auto& s = r.reply.steps[i];
+        QVariantMap one{{"time", QString::asprintf("%02u:%02u", s.hour, s.minute)}, {"celsius", s.celsius}, {"words", QString::fromUtf8(s.words)}};
+        if (s.rain_count) one["rain"] = s.rain[0];
+        steps.append(one);
+    }
+    for (size_t i = 0; i < r.reply.days_count; ++i) {
+        const auto& d = r.reply.days[i];
+        days.append(QVariantMap{{"year", d.year}, {"month", d.month}, {"day", d.day}, {"low", d.low}, {"high", d.high}, {"rain", d.rain},
+                                {"words", QString::fromUtf8(d.words)}});
+    }
+    return QVariantMap{{"done", true}, {"steps", steps}, {"days", days}};
 }
 
 void WeatherView::init(WeatherViewState& s) { s.view.init(*this); }

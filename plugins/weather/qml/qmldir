@@ -1,2 +1,4 @@
 module Weather.View
+Card 1.0 Card.qml
 Panel 1.0 Panel.qml
+Weather 1.0 Weather.qml
