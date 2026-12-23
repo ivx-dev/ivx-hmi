@@ -142,7 +142,9 @@ struct Rig {
                    home + "/.local/share/nina-car/log.db", kind}).second.split('\n', Qt::SkipEmptyParts);
     }
     bool attached(qsizetype times) const {  // so often since the test began
-        return wait([&] { return log("plugin_attach").size() >= times && log("plugin_loaded").size() >= times; }, 20000);
+        if (wait([&] { return log("plugin_attach").size() >= times && log("plugin_loaded").size() >= times; }, 20000)) return true;
+        for (const auto& why : log("plugin_refused")) qCritical() << "Nina did not take it:" << qPrintable(why);
+        return false;
     }
     bool prompted(const Plugin& p) const {  // the installed prompt.md is part of hers
         QFile prompt(root + "/plugins/" + p.name + "/nina/prompt.md"), hers(home + "/.local/state/nina-car/system.md");

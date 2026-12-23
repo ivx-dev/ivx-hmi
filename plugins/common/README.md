@@ -103,7 +103,9 @@ two together, so change both. The folder's `README.md` says which files are your
 4. What only your plugin does: `tests/node-plugin/own/my_radio.cpp` (`tests/node-plugin/README.md`).
 5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, in `plugin_folder` of the `BUILD.bazel`; a second
    `Attach`, for `Peer::Nina`, with `ivx::plugin::Model`, and `changed()` at each change, as the web radio has them;
-   `nina = True` in its line in `tests/node-plugin/BUILD.bazel`, and `scripts/with-nina my_radio`.
+   `nina = True` in its line in `tests/node-plugin/BUILD.bazel`, and `scripts/with-nina my_radio`. `scripts/nina-check
+   my_radio`, in the gate, says in a minute whether she would take it. A plugin that acts, and not only reads, has
+   `nina/rules` too; `plugins/build-rules my_radio` makes `nina/rules/build` from it.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
 6. For an image: `add_subdirectory(plugins/my_radio)` in the top-level `CMakeLists.txt`, at the same time as its package
    in the image's recipe (meta-ivx), which refuses files that no package has.

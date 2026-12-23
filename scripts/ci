@@ -10,6 +10,8 @@ case "${1:-host}" in
     plugins=$(sed -n 's|^    path = ".*plugins/\(.*\)",$|@\1//...|p' MODULE.bazel)
     # shellcheck disable=SC2086
     scripts/bazel test --lockfile_mode=error //... $plugins
+    # Her own check of the plugins; on GitHub it is a job beside this one (nina.yml), which has 20 minutes.
+    [ -n "${GITHUB_ACTIONS:-}" ] || scripts/nina-check
     install -m 0644 bazel-testlogs/tests/smoke/smoke_test/test.log reports/smoke.log
     install -m 0644 bazel-testlogs/tests/feature/feature_test/test.log reports/feature.log
     install -m 0644 bazel-testlogs/tests/dial/dial_test/test.log reports/dial.log

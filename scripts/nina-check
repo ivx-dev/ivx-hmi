@@ -1,0 +1,19 @@
+#!/bin/sh
+# Would Nina take the plugins? Her own check, of today's nina-car, on each plugin with a nina/ as it is
+# installed: its tools and messages, its prefix in ivx's ledger, and its rules loaded into her director.
+#   scripts/nina-check [PACKAGE...]    all, when none is named
+# Part of scripts/ci host; on GitHub a job of its own. Needs: go, cmake, a C++ compiler, git, curl.
+set -eu
+cd "$(dirname "$0")/.."
+# shellcheck disable=SC2046  # package names
+[ $# -gt 0 ] || set -- $(for d in plugins/*/nina; do basename "$(dirname "$d")"; done | grep -vx template)
+. scripts/nina-tools.sh
+programs nina-plugin-check
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+bad=0
+for package; do
+    unpack "$package" "$tmp"
+    readable "$package" "$tmp" || { echo "Nina would not take $package" >&2; bad=1; }
+done
+exit $bad

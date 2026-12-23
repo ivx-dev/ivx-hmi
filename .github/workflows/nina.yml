@@ -1,0 +1,17 @@
+# Nina's own check of the plugins (scripts/nina-check), with nina-car as it is on its main today.
+name: Nina takes the plugins
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nina:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # as ivx-dev/.github host.yml
+        with: {persist-credentials: false}
+      - run: scripts/nina-check
