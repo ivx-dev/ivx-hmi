@@ -7,7 +7,7 @@ int main(int argc, char** argv) {
     Rig rig(argc, argv);
     CHECK(rig.withNina());
     auto& weather = rig.plugin("weather");
-    CHECK(rig.start() && rig.show(weather, "full") && rig.attached(1));
+    CHECK(rig.area("none") && rig.start() && rig.show(weather, "full") && rig.attached(1));
     const auto says = [&](const char* line, const char* tool, const char* phase) {
         const auto [right, said] = rig.ask(line, tool, "{}", "ok");
         if (!right || !said.contains(phase)) qCritical() << said;
@@ -25,5 +25,10 @@ int main(int argc, char** argv) {
     CHECK(said.contains("the tool declared to her: false") && said.contains("no such tool here: weather_settings_set: nothing was done"));
     CHECK(says("still", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-03 the settings are no tool of hers");
+
+    CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "loading"; }));
+    const auto now = rig.ask("and now", "weather_now", "{}", "ok").second;
+    CHECK(now.contains("WEATHER_LOADING") && now.contains("stand_in\\\":true"));
+    std::puts("PASS WN-04 the place is a stand-in's, and she is told");
     return 0;
 }

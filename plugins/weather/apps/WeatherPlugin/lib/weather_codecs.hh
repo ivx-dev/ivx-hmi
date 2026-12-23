@@ -26,6 +26,7 @@
 #include "RemoteCodec.hh"   // THEIA_DECLARE_REMOTE_CODEC
 #include "system/weather/weather.pb.h"
 
+#include "system/vehicle_observer/vehicle_observer.pb.h"
 
 
 
@@ -56,6 +57,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsAnswer)
 #ifndef THEIA_CODEC_system_weather_WeatherSettingsSet
 #define THEIA_CODEC_system_weather_WeatherSettingsSet
 THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsSet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CarAreaGet
+#define THEIA_CODEC_system_vehicle_observer_CarAreaGet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CarAreaGet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CarArea
+#define THEIA_CODEC_system_vehicle_observer_CarArea
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CarArea)
 #endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so

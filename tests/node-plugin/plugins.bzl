@@ -10,7 +10,7 @@ def _parts(package, node):
         "@%s//:config/%s.json" % (package, package),
     ]
 
-def node_plugin(package, node, nina = False, beside = {}):
+def node_plugin(package, node, nina = False, beside = {}, vehicle = False):
     """<package>_test, the general check; and what else there is:
 
     own/<package>.cpp makes <package>_own_test. With `nina`, <package>_with_nina is the general check
@@ -21,6 +21,7 @@ def node_plugin(package, node, nina = False, beside = {}):
       node: the scaffold's name for it, web_radio's is WebRadio.
       nina: it has a folder nina/.
       beside: package and node of others that run beside it in its own tests.
+      vehicle: it asks the Vehicle Observer, so its stand-in runs too (//vehicle).
     """
     own = native.glob(["own/*.cpp"])
     alone = _parts(package, node)
@@ -33,7 +34,7 @@ def node_plugin(package, node, nina = False, beside = {}):
         if "own/%s_nina.cpp" % package in own:
             checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, alone))
     for rule, name, check, plugins in checks:
-        parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins
+        parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins + (["//vehicle:vehicle-standin"] if vehicle else [])
         rule(
             name = name,
             testonly = True,

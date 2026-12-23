@@ -68,6 +68,7 @@ WeatherState whole(const WeatherPluginState& s) {
     WeatherState m{};
     stamp(m, s);
     m.phase = wire(s.source.state(running()));
+    m.stand_in = s.standIn;
     const auto& steps = s.source.steps(running());
     const int64_t now = std::time(nullptr);
     if (const auto* step = w::current(steps, now)) {
@@ -79,11 +80,33 @@ WeatherState whole(const WeatherPluginState& s) {
 
 // Two states that say the same are one: the view and Nina are told of a change only.
 std::string words(const WeatherState& m) {
-    std::string out = std::to_string(m.phase);
+    std::string out = std::to_string(m.phase) + (m.stand_in ? "|stand-in" : "");
     if (m.now_count) out += '|' + std::to_string(m.now[0].day) + '|' + std::to_string(m.now[0].hour) + '|' + std::to_string(m.now[0].celsius) + '|' + m.now[0].words;
     if (m.today_count) out += '|' + std::to_string(m.today[0].day) + '|' + std::to_string(m.today[0].low) + '|' +
                               std::to_string(m.today[0].high) + '|' + std::to_string(m.today[0].rain) + '|' + m.today[0].words;
     return out;
+}
+
+// Where the car is, of the Vehicle Observer. Only after the person's yes: before it this process does not know either.
+void place(WeatherPluginState& s) {
+    const auto now = running();
+    if (!s.sendArea || now < s.askPlace) return;
+    std::optional<w::Area> area;
+    if (!s.vehicle) {
+        auto vehicle = std::make_unique<netgraph::VehicleObserverRef>();
+        if (vehicle->connect(100)) s.vehicle = std::move(vehicle);
+    }
+    if (s.vehicle) {
+        const auto r = rt::call<CarArea>(*s.vehicle, CarAreaGet{}, 0, 200);
+        if (r.tag != rt::CallTag::Reply) {
+            s.vehicle.reset();
+        } else if (r.reply.cell_count) {
+            area = w::Area{r.reply.cell[0].latitude_tenths, r.reply.cell[0].longitude_tenths};
+            s.standIn = r.reply.source == system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_STAND_IN;
+        }
+    }
+    s.source.place(area, now);
+    s.askPlace = now + (area ? 60 : 5);
 }
 
 }  // namespace
@@ -111,7 +134,8 @@ static void tell(WeatherPlugin& node, WeatherPluginState& s) {
 void WeatherPlugin::handle_info(const char* info, WeatherPluginState& s) {
     const std::string_view what = info;
     if (what == "tick") {
-        // Here the place comes in and the requests go out (README.md, "Not there yet").
+        place(s);
+        // Here the requests go out (README.md, "Not there yet").
         tell(*this, s);
         rt::process_timers().send_after(1000, *this, "tick");
     } else if (what == "listeners") {
@@ -125,6 +149,7 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     WeatherForecast m{};
     stamp(m, s);
     m.phase = wire(s.source.state(running()));
+    m.stand_in = s.standIn;
     const auto& steps = s.source.steps(running());
     if (steps.empty()) return m;
     m.age_minutes = static_cast<uint32_t>(s.source.age(running()) / 60);
@@ -152,6 +177,8 @@ WeatherSettingsAnswer WeatherPlugin::handle_call(const WeatherSettingsSet& m, We
     if (!m.has_settings) return settings(s, PLUGIN_INVALID);  // a no that nobody said would forget the forecast
     s.sendArea = m.settings.send_area;
     s.source.allow(s.sendArea, running());
+    s.askPlace = 0;
+    if (!s.sendArea) s.standIn = false;
     tell(*this, s);
     return settings(s, PLUGIN_OK);
 }

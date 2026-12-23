@@ -49,6 +49,12 @@ Item {
             }
         }
         Text {
+            objectName: "weather.place"
+            visible: panel.weather.standIn === true
+            color: "#ffcc66"
+            text: visible ? "Not the car's place: a stand-in for tests" : ""
+        }
+        Text {
             color: "#a6ffffff"
             font.pixelSize: 12
             text: "Data: MET Norway, CC BY 4.0"

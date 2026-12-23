@@ -2,7 +2,7 @@
 
 // Plugins that are nodes, whole, at the product's addresses: Theia's supervisor with their
 // processes, the audio service, IVI Core with their views and, if she is given, the real Nina.
-//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar PROCESS CONFIG.json)... [NINA-CORE NINA-TRY HER-RULES]
+//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar PROCESS CONFIG.json)... [VEHICLE-STANDIN] [NINA-CORE NINA-TRY HER-RULES]
 // Only in a network namespace of its own. A plugin gets what its plugin.yaml asks for and
 // nothing else: its system parts are in the platform's table, its folders are made.
 #include "Processes.h"
@@ -51,6 +51,7 @@ struct Rig {
             plugins.push_back(p);
         }
         for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);
+        if (i < args_.size() && args_[i].endsWith("/vehicle-standin")) vehicle_ = QFileInfo(args_[i++]).canonicalFilePath();
         her_ = args_.mid(i);
         need(!plugins.empty() && (her_.isEmpty() || her_.size() == 3));
     }
@@ -80,6 +81,8 @@ struct Rig {
             children << worker(p.package.toUtf8().constData(), {p.program}, env,
                                {{"mem_limit_bytes", MemoryLimit}, {"nodes", node(p.package + "_plugin", "0xD0495301", p.manifest.id)}});
         }
+        if (!vehicle_.isEmpty())
+            children << worker("vehicle_observer", {vehicle_}, {{"IVX_VEHICLE_STANDIN", root + "/vehicle"}}, {{"nodes", node("vehicle_observer", "0xD0495201", 0)}});
         if (withNina()) {
             if (run(her_[1], {"-setup", "-home", home}).first != 0) return false;
             nina_ = QFileInfo(her_[0]).canonicalFilePath();
@@ -98,6 +101,9 @@ struct Rig {
         core = std::make_unique<Core>(args_[2], root);
         return true;
     }
+
+    // Where the car is from now on: vehicle/README.md.
+    bool area(const char* words) const { return write(root + "/vehicle", words); }
 
     // ---- One plugin.
     static int pid(const Plugin& p) { return pidOf(p.program); }
@@ -160,5 +166,5 @@ struct Rig {
 
 private:
     QStringList args_, her_;
-    QString nina_;
+    QString nina_, vehicle_;
 };

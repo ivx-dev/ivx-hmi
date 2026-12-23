@@ -49,6 +49,8 @@ using WeatherForecast = system_weather_WeatherForecast;
 using WeatherSettingsGet = system_weather_WeatherSettingsGet;
 using WeatherSettingsAnswer = system_weather_WeatherSettingsAnswer;
 using WeatherSettingsSet = system_weather_WeatherSettingsSet;
+using CarAreaGet = system_vehicle_observer_CarAreaGet;
+using CarArea = system_vehicle_observer_CarArea;
 
 
 

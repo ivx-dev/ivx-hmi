@@ -40,16 +40,18 @@ message WeatherDay {
 message WeatherState {
     system_ivx_plugin.PluginStamp stamp = 1;
     WeatherPhase phase = 2;
-    repeated WeatherStep now = 3;
-    repeated WeatherDay today = 4;
+    bool stand_in = 3;
+    repeated WeatherStep now = 4;
+    repeated WeatherDay today = 5;
 }
 
 message WeatherForecast {
     system_ivx_plugin.PluginStamp stamp = 1;
     WeatherPhase phase = 2;
-    uint32 age_minutes = 3;
-    repeated WeatherStep steps = 4;
-    repeated WeatherDay days = 5;
+    bool stand_in = 3;
+    uint32 age_minutes = 4;
+    repeated WeatherStep steps = 5;
+    repeated WeatherDay days = 6;
 }
 
 message WeatherSettings {

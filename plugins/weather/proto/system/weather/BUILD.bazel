@@ -8,5 +8,5 @@ node_messages(
     options = "weather.options",
     proto = "weather.proto",
     imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
-    deps = ["@ivx_hmi//plugins/common:messages"],
+    deps = ["@ivx_hmi//plugins/common:messages", "@ivx_hmi//vehicle:messages"],
 )

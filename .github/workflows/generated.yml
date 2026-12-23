@@ -26,6 +26,7 @@ jobs:
         run: |
           export THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH"
           for plugin in plugins/common plugins/web_radio plugins/weather tests/plugins/counter; do plugins/generate "$plugin" > /dev/null; done
+          vehicle/generate > /dev/null
           git add -A && git diff --cached --stat --exit-code
       - name: The counter is plugins/template, filled in
         run: |

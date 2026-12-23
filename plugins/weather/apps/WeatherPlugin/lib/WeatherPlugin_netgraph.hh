@@ -55,5 +55,24 @@ using WeatherViewRef =
     ::theia::runtime::RemoteRef<WeatherView_peer, 0xd0495302u, 5u>;
 
 
+// Peer VehicleObserver (reached from WeatherPlugin's outbound connects).
+//
+// Cast (fire-and-forget): cast(*this, msg, netgraph::vehicleobserver).
+inline constexpr ::theia::runtime::TipcAddr vehicleobserver = {
+    0xd0495201u, 0u, "vehicle"
+};
+// Call (sync request/reply): a RemoteRef the caller declares + connect()s,
+//   netgraph::VehicleObserverRef ref; ref.connect();
+//   auto r = ::theia::runtime::call<Reply>(ref, req, act, timeout_ms);
+// RemoteRef tags its trace with the peer's kNodeName only, so a tiny
+// local peer-tag suffices — no need to pull in the peer node's full lib
+// header (which, cross-process, isn't even in this app's tree).
+struct VehicleObserver_peer {
+    static constexpr const char* kNodeName = "vehicle";
+};
+using VehicleObserverRef =
+    ::theia::runtime::RemoteRef<VehicleObserver_peer, 0xd0495201u, 0u>;
+
+
 
 }  // namespace system_weather::netgraph

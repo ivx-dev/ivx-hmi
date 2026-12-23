@@ -12,7 +12,8 @@ In work (s-c79583d8). The process runs, attaches to IVI Core and shows its state
 
 Not there yet, and what each waits for:
 
-- the car's place: the Vehicle Observer (s-e069938d) is a design; until then the phase is `WEATHER_NO_PLACE`
+- the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `stand_in` in the
+  state says so to the screen and to Nina
 - the request itself: `plugins/common/net`
 - the person's yes kept over a restart: the settings that all plugins share. Until then every start begins with a no
 - a card for Home and the days: the common frame and controls

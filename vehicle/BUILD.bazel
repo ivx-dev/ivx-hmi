@@ -1,0 +1,31 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:node.bzl", "node_messages")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["proto/system/vehicle_observer/vehicle_observer.options", "proto/system/vehicle_observer/vehicle_observer.proto"])
+
+# For who asks: no runtime comes with them.
+node_messages(
+    name = "messages",
+    options = "proto/system/vehicle_observer/vehicle_observer.options",
+    package = "vehicle_observer",
+    proto = "proto/system/vehicle_observer/vehicle_observer.proto",
+)
+
+cc_library(
+    name = "node",
+    hdrs = glob(["lib/*.hh", "impl/*.hh"]),
+    includes = ["."],
+    visibility = ["//visibility:private"],
+    deps = [":messages", "@pero_theia//platform/runtime"],
+)
+
+# For tests and the emulator, never for a car.
+cc_binary(
+    name = "vehicle-standin",
+    srcs = ["lib/main.cc", "standin.cc"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    linkopts = ["-lpthread"],
+    deps = [":node", "@pero_theia//platform/supervisor/tombstone"],
+)

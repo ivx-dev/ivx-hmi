@@ -1,6 +1,7 @@
 package system.weather
 
 import system.ivx_plugin.*
+import system.vehicle_observer.*
 
 composition WeatherPlugin { prototype WeatherPlugin weather_plugin }    // a process
 composition WeatherView   { prototype WeatherView   weather_view }      // a library (gen-fc --library)
@@ -9,7 +10,9 @@ composition WeatherView   { prototype WeatherView   weather_view }      // a lib
 composition WeatherWiring {
     prototype WeatherPlugin process
     prototype WeatherView   view
+    prototype VehicleObserver vehicle
     connect view.control to process.control
+    connect process.place to vehicle.place
 }
 
 // What is deployed. The view is not: the process that loads it is another system's.

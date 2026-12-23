@@ -7,10 +7,15 @@
 
 struct Child {
     QProcess process;
-    QByteArray seen;
-    Child(const QString& program, const QStringList& args, const QStringList& env = {}) {
+    QByteArray seen, logged;  // logged: the standard error of one that is started with `log`, still shown
+    Child(const QString& program, const QStringList& args, const QStringList& env = {}, bool log = false) {
         QObject::connect(&process, &QProcess::readyReadStandardOutput, &process, [this] { seen += process.readAllStandardOutput(); });
-        process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        QObject::connect(&process, &QProcess::readyReadStandardError, &process, [this] {
+            const auto more = process.readAllStandardError();
+            std::fwrite(more.constData(), 1, size_t(more.size()), stderr);
+            logged += more;
+        });
+        process.setProcessChannelMode(log ? QProcess::SeparateChannels : QProcess::ForwardedErrorChannel);
         process.setEnvironment(QProcess::systemEnvironment() + env);
         process.start(program, args);
     }
@@ -69,7 +74,7 @@ inline QJsonObject tree(const char* name, const QJsonArray& children) {
 }
 struct Supervisor : Child {
     Supervisor(const QString& program, const QString& root) : Child(program, {}, {"THEIA_SUPERVISOR_MANIFEST=" + root + "/executor.json",
-                                                                               "THEIA_INSTALL_DIR=" + root, "THEIA_ROOT_DIR=" + root}) {}
+                                                                               "THEIA_INSTALL_DIR=" + root, "THEIA_ROOT_DIR=" + root}, true) {}
     bool end() {
         process.terminate();
         return process.waitForFinished(10000) && process.exitCode() == 0;

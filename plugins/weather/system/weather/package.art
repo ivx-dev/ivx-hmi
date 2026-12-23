@@ -3,6 +3,7 @@
 package system.weather
 
 import system.ivx_plugin.*
+import system.vehicle_observer.*
 
 enum WeatherPhase {
     WEATHER_PHASE_UNKNOWN = 0
@@ -36,12 +37,14 @@ message WeatherDay {
 message WeatherState {
     PluginStamp stamp
     WeatherPhase phase
+    bool stand_in                   // the place is no car's: a test's, or the emulator's
     repeated WeatherStep now [max_count:1]      // only with WEATHER_READY, and only if the forecast reaches now
     repeated WeatherDay today [max_count:1]
 }
 message WeatherForecast {
     PluginStamp stamp
     WeatherPhase phase
+    bool stand_in
     uint32 age_minutes              // since the service last stood by it
     repeated WeatherStep steps [max_count:12]
     repeated WeatherDay days [max_count:8]
@@ -77,6 +80,7 @@ node atomic WeatherPlugin {
     ports {
         server control provides WeatherControl
         sender events provides WeatherEvents
+        client place requires CarPlace
     }
 }
 
