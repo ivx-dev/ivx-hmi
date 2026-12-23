@@ -3,9 +3,11 @@
 // Apache-2.0), which follows AGL's homescreen (apps/homescreen, Apache-2.0).
 #include "AglShell.h"
 
+#include <QByteArray>
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QString>
 #include <QTimer>
 #include <cstdio>
 
@@ -21,7 +23,24 @@ struct State {
     agl_shell* shell = nullptr;
     wl_output* output = nullptr;
     bool waiting = true, bound = false;
+    // The one component with a window of its own: where it floats, and whether that window is there.
+    QByteArray component;
+    QPoint at;
+    bool window = false, armed = false;
+
+    // The compositor forgets a floating window when it goes, and a hidden one goes: said again for the next.
+    void floatNext() {
+        if (!shell || !bound || component.isEmpty() || window || armed) return;
+        if (agl_shell_get_version(shell) < AGL_SHELL_SET_APP_FLOAT_SINCE_VERSION) return;
+        agl_shell_set_app_float(shell, component.constData(), at.x(), at.y());
+        armed = true;
+    }
+    void move() {
+        if (window && agl_shell_get_version(shell) >= AGL_SHELL_SET_APP_POSITION_SINCE_VERSION)
+            agl_shell_set_app_position(shell, component.constData(), at.x(), at.y());
+    }
 };
+State state;  // lives as long as the process: the listener holds it
 
 void bound_ok(void* data, agl_shell*) {
     auto* s = static_cast<State*>(data);
@@ -37,6 +56,17 @@ void app_state(void* data, agl_shell* shell, const char* app_id, uint32_t state)
     auto* s = static_cast<State*>(data);
     static const char* names[] = {"started", "terminated", "activated", "deactivated"};
     std::fprintf(stderr, "ivx-system-ui: %s %s\n", app_id, state < 4 ? names[state] : "?");
+    if (s->component == app_id && (s->armed || s->window)) {  // floats over Home: never activated, that is for full windows
+        if (state == AGL_SHELL_APP_STATE_STARTED) {
+            s->window = true;
+            s->armed = false;
+            s->move();  // the region may have moved since it was armed
+        } else if (state == AGL_SHELL_APP_STATE_TERMINATED) {
+            s->window = false;
+            s->floatNext();
+        }
+        return;
+    }
     if (state == AGL_SHELL_APP_STATE_STARTED && s->output)
         agl_shell_activate_app(shell, app_id, s->output);
 }
@@ -47,7 +77,7 @@ void global_add(void* data, wl_registry* reg, uint32_t name, const char* iface, 
     auto* s = static_cast<State*>(data);
     if (std::strcmp(iface, agl_shell_interface.name) == 0 && ver >= 3) {
         s->shell = static_cast<agl_shell*>(
-            wl_registry_bind(reg, name, &agl_shell_interface, ver < 4 ? ver : 4));
+            wl_registry_bind(reg, name, &agl_shell_interface, ver < 9 ? ver : 9));
         agl_shell_add_listener(s->shell, &listener, s);
     }
 }
@@ -63,7 +93,6 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
     auto* native = QGuiApplication::platformNativeInterface();
     auto* display = static_cast<wl_display*>(native->nativeResourceForIntegration("display"));
     if (!display) return NotOffered;
-    static State state;  // lives as long as the process: the listener holds it
     wl_registry* reg = wl_display_get_registry(display);
     wl_registry_add_listener(reg, &registry_listener, &state);
     wl_display_roundtrip(display);
@@ -87,6 +116,7 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
         return Held;
     }
     agl_shell_set_background(state.shell, surface, state.output);
+    state.floatNext();
     std::fprintf(stderr, "ivx-system-ui: background on %s (%dx%d)\n", qPrintable(screen->name()),
                  screen->size().width(), screen->size().height());
     // ready after Qt has finished its own setup, as AGL's homescreen does
@@ -100,6 +130,23 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
     (void)home;
     (void)ready;
     return NotOffered;
+#endif
+}
+
+void AglShell::floating(const QString& appId, QPoint at) {
+#ifdef IVX_AGL_SHELL
+    const auto id = appId.toUtf8();
+    if (id.isEmpty() || (id == state.component && at == state.at)) return;
+    state.component = id;
+    state.at = at;
+    if (!state.shell || !state.bound) return;  // attach() says it
+    state.floatNext();
+    state.move();
+    auto* native = QGuiApplication::platformNativeInterface();
+    wl_display_flush(static_cast<wl_display*>(native->nativeResourceForIntegration("display")));
+#else
+    (void)appId;
+    (void)at;
 #endif
 }
 }  // namespace ivx::ui

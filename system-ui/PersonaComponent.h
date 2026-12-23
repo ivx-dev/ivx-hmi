@@ -92,6 +92,9 @@ public:
     quint64 appliedRevision() const { return confirmed_; }    // confirmed by this process (0: none)
     Placement placement() const;
 
+    // The region now, in global coordinates; empty while it is not shown.
+    QRect region() const;
+
     // Measure the region and send it if it changed (or was never sent to this
     // process). Returns the latest revision, 0 when the component is not ready.
     quint64 sync();

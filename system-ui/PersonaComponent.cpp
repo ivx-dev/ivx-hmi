@@ -247,15 +247,16 @@ void PersonaComponent::readLines() {
     if (process_.bytesAvailable() > MaxLine) violation("unterminated line over 256 bytes");
 }
 
+QRect PersonaComponent::region() const {
+    if (!window_ || !region_ || !window_->isVisible() || !region_->isVisible() || region_->width() <= 0) return {};
+    const auto scene = region_->mapRectToScene(QRectF(0, 0, region_->width(), region_->height())).toRect();
+    return scene.translated(window_->position());
+}
+
 quint64 PersonaComponent::sync() {
     if (!ready()) return 0;
-    QRect rect;
-    bool visible = false;
-    if (window_ && region_ && window_->isVisible() && region_->isVisible() && region_->width() > 0) {
-        const auto scene = region_->mapRectToScene(QRectF(0, 0, region_->width(), region_->height())).toRect();
-        rect = scene.translated(window_->position());
-        visible = true;
-    }
+    const QRect rect = region();
+    const bool visible = !rect.isEmpty();
     if (sent_ && rect == sentRect_ && visible == sentVisible_) return revision_;
     sent_ = true;
     sentRect_ = rect;

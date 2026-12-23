@@ -80,11 +80,18 @@ int main(int argc, char** argv) {
         framed = true;
         shown();
     });
+    // Her window is placed by the compositor, not by her: before it is asked for, and when it moves.
+    auto placed = [&] {
+        if (const auto region = shell.persona.region(); !region.isEmpty())
+            ivx::ui::AglShell::floating(shell.persona.appId(), region.topLeft());
+    };
+    QObject::connect(&shell.persona, &ivx::ui::PersonaComponent::changed, shell.window, placed);
     // Another shell client has the role: exit 3, always (AglShell.h says why).
     // No agl_shell at all: an ordinary window, unless IVX_REQUIRE_AGL_SHELL=1
     // (the image's environment file), where it is also exit 3.
     switch (ivx::ui::AglShell::attach(shell.window, [&] { ready = true; shown(); })) {
     case ivx::ui::AglShell::Attached:
+        placed();  // Home is shown now, so the region has its place; she is not ready before the event loop runs
         break;
     case ivx::ui::AglShell::Held:
         std::fprintf(stderr, "ivx-system-ui: not agl-compositor's shell client: exit 3\n");

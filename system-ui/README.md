@@ -84,9 +84,10 @@ Answers to older revisions only show that she is alive; duplicates change
 nothing. A Wayland client cannot see its own global position: it says
 `ready <appId> nopos` and answers `-` for x and y. Then only size and
 visibility are checked, and the position is the requested one, recorded as
-not observed (`positionObserved` false). Under AGL the System UI will ask
-agl-shell for it: `set_app_float(app_id, x, y)` before she starts, moves only
-after `app_state` started. A compositor geometry event (agl_shell v12
+not observed (`positionObserved` false). Under AGL the System UI asks
+agl-shell for it (`AglShell::floating`): `set_app_float(app_id, x, y)` before
+each new window of hers (one that hides is gone for the compositor),
+`set_app_position` when her region moves while it is shown. A compositor geometry event (agl_shell v12
 `app_geometry`, proposed upstream) would make it observed. A wrong answer fails the decision and reverts the layout, so the
 shell, L8 and the screen agree. While she is down, the layout alone is
 acknowledged and her region says so ("Nina is restarting…").
@@ -203,7 +204,8 @@ compositor's shell client (`AglShell.cpp`, taken over from meta-ivx-emu's
 ivx-shell):
 - it binds `agl_shell`, makes Home's window the output's background, and
   sends ready after Qt's setup;
-- it activates an application by its app id when it starts.
+- it activates an application by its app id when it starts;
+- the persona component's window floats over Home at her region (agl_shell v6, moved with v9).
 
 Without `agl_shell` (a desktop session, the host tests), Home is an ordinary
 window; with `IVX_REQUIRE_AGL_SHELL=1` it exits with status 3 instead (the
