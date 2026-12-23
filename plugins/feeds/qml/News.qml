@@ -16,6 +16,8 @@ QtObject {
         offline: qsTr("No publisher can be reached"),
         "none on": qsTr("Every publisher is switched off")
     })[phase] ?? ""
+    // In one line; the publisher first, since the end of a long line is cut.
+    readonly property string newest: phase === "ready" && stories.length ? qsTr("%1: %2").arg(stories[0].publisher).arg(stories[0].title) : ""
     readonly property string tone: phase === "offline" ? "warn" : ""
     // In place of a list that has nothing.
     readonly property string empty: stories.length || phase === "loading" || !phase ? "" : ({
@@ -39,7 +41,7 @@ QtObject {
         const minutes = Math.max(0, Math.floor((clock - published) / 60))
         return minutes < 1 ? qsTr("now") : minutes < 60 ? qsTr("%1 min").arg(minutes) : qsTr("%1 h").arg(Math.floor(minutes / 60))
     }
-    function items(most) {
-        return stories.slice(0, most).map(s => ({key: s.key, name: s.title, words: s.publisher, time: ago(s.published)}))
+    function items() {
+        return stories.map(s => ({key: s.key, name: s.title, words: s.publisher, time: ago(s.published)}))
     }
 }

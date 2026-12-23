@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     CHECK(core->says("feeds", "feeds.summary", "The strike is over.") && core->says("feeds", "feeds.publisher", "Deutsche Welle · 20 min"));
     CHECK(core->press("feeds", "feeds.back") && core->press("feeds", key("Rain in the north")));
     CHECK(core->says("feeds", "feeds.title", "Rain in the north") && core->says("feeds", "feeds.summary", "The publisher gives no more than the title."));
-    CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "The newest stories") && rig.show(feeds, "full"));
+    CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "BBC News: Bridge opens") && rig.show(feeds, "full"));
     std::puts("PASS FE-05 a story is opened and closed by touch, and says what its publisher wrote and whose it is");
 
     CHECK(rig.show(feeds, "settings") && core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));

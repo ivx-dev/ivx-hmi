@@ -43,7 +43,7 @@ Content {
     List {
         objectName: "feeds.story"
         visible: panel.story === null
-        items: panel.news.items(12)
+        items: panel.news.items()
         onChosen: key => panel.chosen = key
     }
     Note {

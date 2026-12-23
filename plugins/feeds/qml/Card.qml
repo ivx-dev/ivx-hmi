@@ -1,21 +1,10 @@
 import QtQml
 import IVX.Catalog
 
-// Home: the two newest titles, each with whose it is.
+// Home: a small card, only its head, as Nina Live's timers (nina-cards.js): the newest title and whose it is.
 Content {
     id: card
     readonly property News news: News { model: card.model }
-    line: news.line
+    line: news.newest || news.line
     tone: news.tone
-
-    Empty {
-        objectName: "feeds.empty"
-        visible: text !== ""
-        text: card.news.empty
-    }
-    List {
-        objectName: "feeds.newest"
-        choosable: false
-        items: card.news.items(2)
-    }
 }
