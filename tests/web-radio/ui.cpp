@@ -116,15 +116,27 @@ int main(int argc, char** argv) {
         if (!out.isEmpty()) shell.window->grabWindow().save(out + "/web-radio-" + name + ".png");
     };
 
-    // ---- Home: the card has the media slot, the FM fixture stays in the launcher.
+    // ---- Home: its card is there, the FM fixture stays in the launcher.
     if (!wait([&] { return (view = shell.host.card("web-radio")); })) qCritical() << shell.core.error("web-radio");
     CHECK(view);
-    CHECK(view->parentItem() == shell.item("slot.media.0") && !shell.host.card("radio"));
+    CHECK(view->parentItem() == shell.item("home.cards") && !shell.host.card("radio"));
     CHECK(shell.item("launcher.radio")->isVisible() && shell.item("launcher.web-radio")->isVisible());
     CHECK(says("line", "ask for a station") && !part("previous")->isEnabled());
     CHECK(!part("next")->isEnabled());
     shot("card-stopped");
-    std::puts("PASS WR-01 the card has Home's media slot; it names what play will start");
+    std::puts("PASS WR-01 its card is on Home; it names what play will start");
+
+    // ---- A tap on its head opens it, the cross closes it: Home again, and it is not there twice.
+    CHECK(press("head") && wait([&] { return shell.host.active() == "web-radio.full"; }));
+    view = shell.host.full();
+    CHECK(shell.host.stack().size() == 1);
+    CHECK(wait([&] { return part("close") && part("close")->mapRectToScene(part("close")->boundingRect()).right() <= 890; }));
+    CHECK(press("close"));
+    CHECK(wait([&] { return shell.host.mode() == "home"; }));
+    CHECK(shell.host.stack().isEmpty() && wait([&] { return (view = shell.host.card("web-radio")); }));
+    CHECK(wait([&] { return part("play") && part("play")->mapRectToScene(part("play")->boundingRect()).bottom() < 385; }));
+    QTest::qWait(100);  // the card is new: its rows get their places with the next frame
+    std::puts("PASS WR-08 the head opens the card, the cross closes it");
 
     // ---- A call: pending until its answer, and only the state changes what is shown.
     CHECK(press("play") && host.seen.contains("play groove-salad"));
@@ -271,7 +283,7 @@ int main(int argc, char** argv) {
     audio.tell("play mpd.service");
     CHECK(player.ask({{"op", "RequestFocus"}, {"stream", "mpd"}, {"mode", "GAIN"}})["state"] == "Pending");
     CHECK(audio.heard("mpd.service", 1));
-    auto status = [&] { return shell.item("status")->property("text").toString(); };
+    auto status = [&] { return shell.host.status(); };
     CHECK(shell.item("launcher.broken")->isVisible() && clickAt(shell.item("launcher.broken")));
     CHECK(wait([&] { return status().contains("broken"); }));
     CHECK(wait([&] { return shell.item("launcher.broken")->property("text") == "Broken: failed"; }));
@@ -279,11 +291,9 @@ int main(int argc, char** argv) {
     CHECK(shell.core.state("broken") == ivx::Registry::State::Failed && shell.host.active() != "broken.full");
     shot("broken-view");
     CHECK(audio.heard("mpd.service", 1));  // the view's failure is not the sound's
-    auto volume = [&](const char* text) {
-        return wait([&] { return shell.item("volume")->property("text").toString() == text; });
-    };
-    CHECK(volume("50%") && clickAt(shell.item("volume.down")) && volume("45%"));
-    CHECK(clickAt(shell.item("volume.mute")) && volume("muted"));
+    auto volume = [&](double gain) { return wait([&] { return std::abs(shell.audio.baseGain() - gain) < 0.001; }); };
+    CHECK(volume(0.5) && (shell.audio.stepVolume(-1), volume(0.45)));
+    CHECK((shell.audio.setMute(true), wait([&] { return shell.audio.muted(); })));
     std::puts("PASS WR-07 a playing plugin with a broken view: the launcher says it failed, volume and mute work");
     return 0;
 }

@@ -17,7 +17,7 @@ class LayoutManager : public QObject {
     Q_PROPERTY(bool captureGranted READ captureGranted CONSTANT FINAL)
 
 public:
-    static constexpr int Width = 1280, Height = 400, TopBar = 64, PersonaWidth = 370;
+    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370;
 
     void attach(QQuickItem* root) {
         root_ = root;
@@ -54,7 +54,7 @@ public:
     QRect persona() const { return expanded_ ? QRect(Width - PersonaWidth, 0, PersonaWidth, Height) : QRect(); }
     int topBarHeight() const { return TopBar; }
     int personaWidth() const { return PersonaWidth; }
-    // The mic only restores the panel. Capture is not the shell's to grant.
+    // Her orb only restores the panel. Capture is not the shell's to grant.
     bool captureGranted() const { return false; }
 
     Q_INVOKABLE void minimize() { set(false); }

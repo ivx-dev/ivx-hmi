@@ -90,7 +90,6 @@ struct Shell {
         engine.setInitialProperties({{"host", QVariant::fromValue<QObject*>(&host)},
                                      {"features", QVariant::fromValue<QObject*>(&features)},
                                      {"layout", QVariant::fromValue<QObject*>(&layout)},
-                                     {"audio", QVariant::fromValue<QObject*>(&audio)},
                                      {"persona", QVariant::fromValue<QObject*>(hasPersona ? &persona : nullptr)}});
         engine.loadFromModule("IVX.SystemUI", "Main");
         if (engine.rootObjects().isEmpty()) return false;

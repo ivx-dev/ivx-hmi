@@ -2,11 +2,11 @@ import QtQuick
 
 // Nina's region, 370x400, hers from edge to edge (IVX-HMI 20.3): her own window (the
 // persona component, contract ivx.persona/1) is placed over it; the region itself only
-// shows what is true while her window is not there. The top bar's mic hides and shows her.
+// shows what is true while her window is not there. Her orb among the tabs brings her back.
 Rectangle {
     id: panel
     required property QtObject persona  // PersonaComponent, or null without one
-    color: Theme.surface
+    color: Theme.background
 
     // Nina's region: her window covers it exactly. Underneath, the truth about her.
     Item {

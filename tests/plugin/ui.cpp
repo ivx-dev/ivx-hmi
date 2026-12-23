@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
 
     // Home: both cards, each in its region.
     CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|1"; }));
-    CHECK(shell.host.card("test-radio")->parentItem() == shell.item("slot.context.0"));
+    CHECK(shell.host.card("test-radio")->parentItem() == shell.item("home.cards"));
     CHECK(wait([&] { return shell.inject("radio", 1, 100900000) && shown(shell.host.card("radio")) == "100.9 MHz"; }));
     shot("plugin-home");
     std::puts("PASS UI-PL-01 the plugin's card on Home, beside the FM fixture's");

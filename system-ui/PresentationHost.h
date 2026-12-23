@@ -44,7 +44,7 @@ public:
     PresentationHost(Registry& registry, FeatureModel& features, LayoutManager& layout,
                      exp::Experience& experience, Binding binding);
 
-    void attach(QQuickItem* root);  // finds fullSlot and slot.<region>.<n>
+    void attach(QQuickItem* root);  // finds fullSlot, home and home.cards
 
     QString mode() const {
         if (!projection_.appliedValid) return "unavailable";
@@ -79,7 +79,7 @@ public:
     void rebind(exp::Experience& experience);
 
     Q_INVOKABLE void minimize() { persona(false, "persona"); }
-    Q_INVOKABLE void restore() { persona(true, "mic"); }
+    Q_INVOKABLE void restore() { persona(true, "orb"); }
 
 signals:
     void changed();
@@ -87,6 +87,11 @@ signals:
 
 protected:
     bool eventFilter(QObject* window, QEvent* event) override;  // a touch on the card that is up is its use
+
+private slots:
+    // The head that IVI Core draws around a plugin's card (ivi-core/catalog/Frame.qml).
+    void expandCard();
+    void closeCard();
 
 private:
     void persona(bool visible, const QString& origin);
@@ -103,6 +108,8 @@ private:
     void sync();
     void refreshCards();
     void place(QQuickItem* item, QQuickItem* slot);
+    void arrange();  // Home's cards, each in its place
+    void project(const exp::Projection& projection);
 
     Registry& registry_;
     FeatureModel& features_;
@@ -119,8 +126,7 @@ private:
     void settlePersona(const exp::Decision& decision);
     bool executing_ = false, queued_ = false, again_ = false;
     QString shownFeature_;  // feature whose full item is attached
-    QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_;
-    QHash<QString, QList<QPointer<QQuickItem>>> regions_;  // region -> slots
+    QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_;
     QHash<QString, QPointer<QQuickItem>> cards_;           // feature -> card item
 };
 

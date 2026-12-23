@@ -4,6 +4,7 @@
 // through L8, Home cards and the full presentation, Nina minimize/restore, and
 // the failure paths (stale selection, backend crash, QML failure, removal while
 // active). Gestures are mouse clicks on the real items. Screenshots go to $OUT.
+#include "HomeColumn.h"
 #include "Shell.h"
 #include "PluginNodes.h"
 #include <QGuiApplication>
@@ -120,6 +121,11 @@ int main(int argc, char** argv) {
     CHECK(qEnvironmentVariable("NINA_TOKEN").isEmpty());  // it left the System UI's environment
     qputenv("NINA_LATE", "set-after-load");  // only Core's backend filter keeps this one in
     auto& nina = shell.persona;
+    auto swap = [&] {  // her orb brings her back; small she is made by her own button, "ask small"
+        if (item("orb")->isVisible()) return click("orb");
+        host.minimize();
+        return true;
+    };
     auto region = [&] {  // the persona region in global coordinates, as the component must cover it
         auto* r = item("persona.region");
         return r && r->isVisible()
@@ -131,8 +137,8 @@ int main(int argc, char** argv) {
     CHECK(shell.load());
     CHECK(QTest::qWaitForWindowExposed(shell.window));
     CHECK(shell.window->width() == 1280 && shell.window->height() == 400);
-    CHECK(wait([&] { return rect("application") == QRect(0, 64, 910, 336); }));
-    CHECK(rect("topBar") == QRect(0, 0, 910, 64));
+    CHECK(wait([&] { return rect("application") == QRect(0, 62, 910, 338); }));
+    CHECK(rect("topBar") == QRect(0, 0, 910, 62));
     CHECK(rect("persona") == QRect(910, 0, 370, 400));
     CHECK(host.mode() == "home" && host.policy() == "L8 reference (deterministic)");
     CHECK(projection().desiredPersona && projection().appliedPersona && !projection().pending);
@@ -193,7 +199,7 @@ int main(int argc, char** argv) {
     // UI-P03 / L8-P02: Home cards; a launcher selection goes through L8 and is
     // applied only on acknowledgement; Home again; denied targets.
     CHECK(wait([&] { return host.card("radio"); }));
-    CHECK(host.card("radio")->parentItem() == item("slot.media.0") && shown(host.card("radio")) == "No signal");
+    CHECK(host.card("radio")->parentItem() == item("home.cards") && shown(host.card("radio")) == "No signal");
     CHECK(!host.card("receiver") && core.state("receiver") == State::Registered);  // no card, not started
     CHECK(shell.inject("radio", 1, 100900000));
     CHECK(wait([&] { return shown(host.card("radio")) == "100.9 MHz"; }));
@@ -207,7 +213,7 @@ int main(int argc, char** argv) {
     CHECK(shown(host.full()) == "100.9 MHz" && projection().activity == "activity:radio");
     CHECK(!environment(core.backendPid("radio")).isEmpty());
     CHECK(!hasPrefix(environment(core.backendPid("radio")), "NINA_"));  // her credential is hers alone
-    CHECK(rect("fullSlot") == QRect(10, 64, 890, 326));
+    CHECK(rect("fullSlot") == QRect(10, 62, 890, 323));
     shot("p03-full-radio");  // state C: full native app, Nina expanded
     CHECK(click("launcher.home"));
     CHECK(wait([&] { return host.mode() == "home" && host.card("radio"); }));
@@ -220,44 +226,58 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.features.snapshot().find("receiver")->state == "Disabled"; }));
     CHECK(click("launcher.receiver"));
     CHECK(host.status() == "receiver is disabled" && host.mode() == "home");
-    CHECK(wait([&] { return item("status")->property("text").toString() == "receiver is disabled"; }));
     CHECK(core.setEnabled("receiver", true));
     std::puts("PASS UI-P03/L8-P02 Home card, full presentation applied on acknowledgement, Home, denials");
 
     // UI-P04 / L8-P05: minimize and restore Nina; the mic restores the panel only.
-    CHECK(item("mic")->isVisible() && !item("persona.minimize") && !item("slot.navigation.0"));
-    CHECK(rect("slot.media.0") == QRect(10, 64, 290, 158) && rect("slot.context.3") == QRect(610, 232, 290, 158));
+    // Nina Live's tabs and nothing else in their row but the time; her orb only while she is small.
+    for (const char* gone : {"mic", "volume", "volume.mute", "status", "audio.backend"}) CHECK(!item(gone));
+    CHECK(!item("orb")->isVisible() && rect("clock").right() < 910 && rect("clock").x() > rect("launcher.receiver").right());
+    CHECK(rect("launcher.home").height() == 43 || rect("launcher.home").height() == 42);
+    // Home is a column: a card is as wide as the page and as high as it says, and the page scrolls.
+    CHECK(rect("home") == QRect(10, 62, 890, 323));
+    auto* radioCard = host.card("radio");
+    CHECK(radioCard->position() == QPointF() && radioCard->width() == 890 && radioCard->height() == 158);
+    radioCard->setImplicitHeight(700);
+    CHECK(wait([&] { return radioCard->height() == 700 && item("home.bar")->isVisible(); }));
+    CHECK(item("home.page")->property("contentHeight").toReal() == 700);
+    radioCard->setImplicitHeight(20);  // never lower than Live's 64
+    CHECK(wait([&] { return radioCard->height() == 80 && !item("home.bar")->isVisible(); }));
+    using ivx::ui::homeColumn;
+    CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 890, 10) ==
+          QList<QRectF>({{0, 0, 890, 100}, {0, 110, 440, 60}, {450, 110, 440, 90}, {0, 210, 890, 70}, {0, 290, 890, 50}}));
     // More buttons than fit (a long title stands for them): the one in front is moved into sight.
     CHECK(!item("policy") && item("launcher.radio")->property("icon").toString() == "radio");
-    item("launcher.home")->setProperty("text", QString(60, 'm'));
+    item("launcher.home")->setProperty("text", QString(80, 'm'));
     CHECK(wait([&] { return !rect("launchers").contains(rect("launcher.radio")); }));
+    CHECK(item("launchers.right")->isVisible() && !item("launchers.left")->isVisible());
     CHECK((host.select("radio.full", "test"), wait([&] { return host.active() == "radio.full"; })));
     CHECK(wait([&] { return rect("launchers").contains(rect("launcher.radio")); }));
     CHECK((host.home("test"), wait([&] { return host.mode() == "home"; })));
     CHECK(item("launchers")->property("contentX").toReal() == 0);
     item("launcher.home")->setProperty("text", "Home");
-    CHECK(click("mic"));
-    CHECK(wait([&] { return rect("application") == QRect(0, 64, 1280, 336); }));
+    CHECK(swap());
+    CHECK(wait([&] { return rect("application") == QRect(0, 62, 1280, 338); }));
     CHECK(shell.layout.descriptor().application == rect("application"));
     // Acknowledged once Nina's window reports itself hidden, not before.
     CHECK(wait([&] { return !projection().appliedPersona; }) && !nina.shown());
     CHECK(shell.layout.descriptor().revision == projection().layoutRevision);
     const auto minimizedRevision = projection().layoutRevision;
-    CHECK(!projection().appliedPersona && rect("persona").isNull() && rect("topBar") == QRect(0, 0, 1280, 64));
+    CHECK(!projection().appliedPersona && rect("persona").isNull() && rect("topBar") == QRect(0, 0, 1280, 62));
     CHECK(!nina.shown() && nina.pid() == ninaPid);  // hidden, still running
-    CHECK(item("mic")->isVisible() && rect("mic").right() < 1280);
-    CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() > 300; }));
+    CHECK(item("orb")->isVisible() && rect("orb").right() < rect("clock").x() && rect("clock").right() < 1280);
+    CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() == 1260; }));
     shot("p04-home-minimized");  // mockup B
     CHECK(click("launcher.radio"));  // independent of the presentation
     CHECK(wait([&] { return host.active() == "radio.full"; }) && !projection().appliedPersona);
-    CHECK(wait([&] { return rect("fullSlot") == QRect(10, 64, 1260, 326); }));
-    CHECK(click("mic"));
+    CHECK(wait([&] { return rect("fullSlot") == QRect(10, 62, 1260, 323); }));
+    CHECK(swap());
     CHECK(wait([&] { return rect("persona") == QRect(910, 0, 370, 400); }));
-    CHECK(wait([&] { return rect("application") == QRect(0, 64, 910, 336); }));
+    CHECK(wait([&] { return rect("application") == QRect(0, 62, 910, 338); }));
     CHECK(shell.layout.descriptor().persona == rect("persona"));
     CHECK(wait([&] { return projection().appliedPersona; }));  // once Nina's window shows again
     CHECK(projection().layoutRevision > minimizedRevision);
-    CHECK(!shell.layout.captureGranted() && item("mic")->isVisible());
+    CHECK(!shell.layout.captureGranted() && !item("orb")->isVisible());
     CHECK(host.active() == "radio.full" && projection().appliedPersona);
     CHECK(wait([&] { return nina.shown() && nina.appliedRect() == region(); }) && nina.pid() == ninaPid);
     std::puts("PASS UI-P04/L8-P05 Nina minimize/restore independent of the presentation, no capture grant");
@@ -274,14 +294,14 @@ int main(int argc, char** argv) {
     const auto secondPid = nina.pid();
     CHECK(::kill(secondPid, SIGKILL) == 0);
     CHECK(wait([&] { return nina.state() == "restarting"; }));
-    CHECK(click("mic"));
+    CHECK(swap());
     CHECK(wait([&] { return !projection().appliedPersona; }));
     // Only the new process's own answer to its latest (hidden) placement counts.
     CHECK(wait([&] {
         return nina.ready() && nina.pid() != secondPid &&
                nina.placement() == ivx::ui::PersonaComponent::Placement::Applied && !nina.shown();
     }));
-    CHECK(click("mic"));
+    CHECK(swap());
     CHECK(wait([&] { return projection().appliedPersona && nina.shown() && nina.appliedRect() == region(); }));
     std::puts("PASS NINA-P02 crash: truthful fallback, restart, placed again; minimize while down");
 
@@ -447,11 +467,11 @@ int main(int argc, char** argv) {
     // A non-fixture height distinguishes the real layout from requested
     // constants. Only the Qt scene is measured here, without a compositor.
     shell.window->resize(1280, 440);
-    CHECK(wait([&] { return rect("application").height() == 376; }));
+    CHECK(wait([&] { return rect("application").height() == 378; }));
     host.minimize();
     CHECK(wait([&] { return !projection().appliedPersona; }));
     const auto observed = shell.layout.descriptor();
-    CHECK(observed.application == rect("application") && observed.application.height() == 376);
+    CHECK(observed.application == rect("application") && observed.application.height() == 378);
     CHECK(observed.window == QRect(0, 0, 1280, 440) && observed.revision == projection().layoutRevision);
     CHECK(observed.application != shell.layout.application());
     std::puts("PASS layout acknowledgement uses measured Qt geometry after host resize");
@@ -486,12 +506,12 @@ int main(int argc, char** argv) {
 
     // A visible answer with the wrong rectangle fails the restore; the layout
     // goes back to what her window shows. The hidden answer after it is right.
-    CHECK(mode("wrong") && click("mic"));
+    CHECK(mode("wrong") && swap());
     CHECK(wait(settled) && !projection().appliedPersona);
     CHECK(host.status().contains("did not follow the layout") && host.status().contains("5,6 20x20"));
-    CHECK(wait([&] { return item("mic")->isVisible() && rect("persona").isNull(); }));
+    CHECK(wait([&] { return item("orb")->isVisible() && rect("persona").isNull(); }));
     CHECK(wait([&] { return healthy() && !nina.shown(); }));
-    CHECK(mode("ok") && click("mic"));
+    CHECK(mode("ok") && swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona; }));
     CHECK(nina.shown() && nina.appliedRect() == region());
     std::puts("PASS NINA-P03 a wrong rectangle fails the decision and the layout reverts");
@@ -501,7 +521,7 @@ int main(int argc, char** argv) {
     const auto counting = QObject::connect(&nina, &ivx::ui::PersonaComponent::applied, &app, [&] { ++answers; });
     const auto sentBefore = nina.revision();
     const auto scriptedPid = nina.pid();
-    CHECK(mode("dup") && click("mic"));
+    CHECK(mode("dup") && swap());
     CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
     QTest::qWait(150);
     CHECK(answers == int(nina.revision() - sentBefore) && healthy() && nina.pid() == scriptedPid);
@@ -509,7 +529,7 @@ int main(int argc, char** argv) {
 
     // Moved while a restore waits: an answer for the superseded placement does
     // not confirm; only the latest one, at the new position, does.
-    CHECK(mode("silent") && click("mic"));
+    CHECK(mode("silent") && swap());
     CHECK(wait([&] { return nina.placement() == Placement::Pending && projection().pendingPersona; }));
     const auto waiting = nina.revision();
     CHECK(mode("stale"));
@@ -527,9 +547,9 @@ int main(int argc, char** argv) {
     // that superseded a minimize) settles on the layout alone, and the new
     // process is placed by the current layout, not by the superseded decision.
     const int restartsBefore = nina.restarts();
-    CHECK(mode("silent") && click("mic"));
+    CHECK(mode("silent") && swap());
     CHECK(wait([&] { return nina.placement() == Placement::Pending && projection().pendingPersona; }));
-    CHECK(click("mic"));
+    CHECK(swap());
     QString fallbackWhileDown;
     CHECK(wait([&] {
         if (nina.restarts() > restartsBefore && fallbackWhileDown.isEmpty())
@@ -598,12 +618,12 @@ int main(int argc, char** argv) {
         CHECK(wait([&] { return healthy() && nina.pid() != before && nina.shown(); }, 6000));
     }
     CHECK(!nina.positionObserved() && nina.appliedRect() == region());
-    CHECK(click("mic"));
+    CHECK(swap());
     CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
-    CHECK(mode("noposwrong") && click("mic"));  // a wrong size still fails the decision
+    CHECK(mode("noposwrong") && swap());  // a wrong size still fails the decision
     CHECK(wait(settled) && !projection().appliedPersona && host.status().contains("-,- 20x20"));
     CHECK(wait([&] { return healthy() && !nina.shown(); }));
-    CHECK(mode("nopos") && click("mic"));
+    CHECK(mode("nopos") && swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona && nina.shown(); }));
     // Numbers after nopos, and "-" without it, are protocol failures.
     const int noposRestarts = nina.restarts();
@@ -620,13 +640,13 @@ int main(int argc, char** argv) {
     CHECK(nina.mood().isEmpty() && !item("nina.away")->isVisible());
     CHECK(mode("state-hearing"));
     nudge();
-    CHECK(wait([&] { return nina.mood() == "hearing" && item("mic")->opacity() < 0.9; }));
+    CHECK(wait([&] { return nina.mood() == "hearing" && item("orb")->property("mood") == "hearing"; }));
     CHECK(mode("state-away"));
     nudge();
-    CHECK(wait([&] { return nina.mood() == "away" && item("mic")->opacity() == 1; }));
+    CHECK(wait([&] { return nina.mood() == "away"; }));
     CHECK(!item("nina.away")->isVisible());  // she is on the screen and says it herself
-    CHECK(click("mic") && wait([&] { return settled() && item("nina.away")->isVisible(); }));
-    CHECK(click("mic") && wait([&] { return settled() && projection().appliedPersona; }));
+    CHECK(swap() && wait([&] { return settled() && item("nina.away")->isVisible(); }));
+    CHECK(swap() && wait([&] { return settled() && projection().appliedPersona; }));
     CHECK((host.select("radio.full", "test"), wait([&] { return host.active() == "radio.full"; })));
     CHECK(mode("ask-home"));
     nudge();
@@ -634,7 +654,7 @@ int main(int argc, char** argv) {
     CHECK(mode("ask-small"));
     nudge();
     CHECK(wait([&] { return settled() && !projection().appliedPersona && !nina.shown(); }));
-    CHECK(rect("persona").isNull() && click("mic"));
+    CHECK(rect("persona").isNull() && swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona; }));
     const int twoRestarts = nina.restarts();
     CHECK(mode("ask-settings"));  // taken, though the page is not there yet
@@ -655,9 +675,9 @@ int main(int argc, char** argv) {
     CHECK(writeManifest("optional.json", scripted));
     CHECK(!nina.load(fixtureDir + "/optional.json", &personaError) && nina.state() == "invalid");
     CHECK(wait([&] { return item("persona.fallback")->property("text").toString() == "Nina is unavailable"; }));
-    CHECK(click("mic"));
+    CHECK(swap());
     CHECK(wait([&] { return settled() && !projection().appliedPersona; }));
-    CHECK(click("mic"));
+    CHECK(swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona; }));
     std::puts("PASS NINA-P09 an invalid component manifest is a visible degraded state; L8 keeps working");
 

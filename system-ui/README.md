@@ -7,9 +7,9 @@ It runs at 1280×400.
 | Part | Role |
 |---|---|
 | [`FeatureModel`](FeatureModel.h) | Core's registry as a QML list model, with a revision. It updates in place while the set of features is unchanged. |
-| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, top bar 64. Minimized: main area 1280. |
+| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, tabs 62. Minimized: main area 1280. |
 | [`PresentationHost`](PresentationHost.h) | L7's side of the L8 boundary. It turns gestures into intents and executes L8's decisions (Core readiness, then QML attachment and layout). It acknowledges each result with the decision ID. It decides nothing itself. |
-| [`qml/`](qml) | The window, top bar (launcher from the registry, status, clock, mic), the Home grid and Nina's panel. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
+| [`qml/`](qml) | The window as a port of Nina Live's page (nina-kiosk `ha-ui/www/nina/side.html`): the tabs (Home, one per plugin, the time, her orb while she is small), Home as a column that scrolls ([`HomeColumn.h`](HomeColumn.h)), and Nina's panel. `Theme.px` is the one scale. No volume, mute or microphone: the owner's order. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
 | [`Shell.h`](Shell.h) | The process wiring: Core, L8, the L7 parts, and the QML engine. |
 
 A feature joins the System UI through the `ui` block of its manifest. See the
@@ -18,7 +18,7 @@ A feature joins the System UI through the `ui` block of its manifest. See the
 - the name, icon and order;
 - whether the feature appears in the launcher;
 - its presentations, each with a kind: `full` (Panel.qml) or `card`
-  (Card.qml, placed in a Home region: media, vehicle or context).
+  (Card.qml, on Home as high as its `implicitHeight`; two cards of `size: half` in a row share it).
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.
@@ -65,9 +65,9 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
   `--persona`, which only the System UI tests do.
 - **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
   `applied <rev> x y w h visible` from her window.
-- **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by the top bar's mic (grey,
-  pulsing while she hears; "Nina is away" while she is small), and `ask home`, `ask small`, `ask settings` (its page is not built yet) from the buttons on her picture: requests to L8
-  with the origin `persona`. Until her view has those buttons the mic hides and shows her both ways.
+- **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by her orb among the tabs while she is
+  small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings` (its page is not built yet) from the buttons on her picture: requests to L8
+  with the origin `persona`. Until her view has those buttons nothing on the screen makes her small.
 
 The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
 variables only. Her process does not inherit the System UI's environment, only
@@ -121,7 +121,7 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 | Value | AUD is |
 |---|---|
 | `service` | `ivx-audiod`, reached on its port (`audiod/README.md`; `IVX_AUDIO_SOCKET` moves it). The product: the sound goes on when the System UI restarts |
-| `simulated` | in this process, with no audio at all. The default, for host tests; the top bar says "sim" and the trace SIMULATED |
+| `simulated` | in this process, with no audio at all. The default, for host tests; the trace says SIMULATED |
 | `pipewire` | in this process, on the live graph, until every image has the service. Never beside `ivx-audiod`: two would write the same properties |
 
 Without the service, or with an unknown name, nothing is granted, the top bar says
@@ -163,10 +163,10 @@ Commands:
 
 | ID | Evidence | Status |
 |---|---|---|
-| UI-P01 | The surface is 1280×400. Measured item geometry: application (0,64,910,336), top bar (0,0,910,64), Nina (910,0,370,400). Screenshot `p03-home-cards`. | PASS (host) |
+| UI-P01 | The surface is 1280×400. Measured item geometry: application (0,62,910,338), tabs (0,0,910,62), Nina (910,0,370,400). Screenshot `p03-home-cards`. | PASS (host) |
 | UI-P02 | Launcher buttons for two independently generated features (radio, receiver) appear in descriptor order. A third feature is added and removed at run time with no shell edit. A duplicate identity is refused. | PASS (host) |
 | UI-P03 | The Radio card sits in the media slot. Selecting Radio goes through L8 and shows the full presentation, confirmed after attachment and measurement (`p03-full-radio`, state C). Home brings the card back. Unknown and disabled targets are denied and their reason is shown. | PASS (host) |
-| UI-P04 | The top bar's mic hides Nina: application (0,64,1280,336), four columns on Home (`p04-home-minimized`). This holds while a presentation is shown. The mic restores the panel and `captureGranted` stays false. | PASS (host) |
+| UI-P04 | Small, Nina is an orb among the tabs: application (0,62,1280,338) (`p04-home-minimized`). This holds while a presentation is shown. The orb restores the panel and `captureGranted` stays false. | PASS (host) |
 | UI-P05 | Delayed readiness: the receiver stays pending while its backend starts. Home or a newer selection fences it and it is never attached. A backend crash, a QML failure after readiness, and removal while active all reconcile to Home with the reason shown; the other feature is unharmed. | PASS (host) |
 | L8-P01 | `//experience:reference_test`, without Qt. | PASS |
 | L8-P02 | The launcher reaches presentations only through L8 intents. No QML path calls the loader. | PASS (host) |

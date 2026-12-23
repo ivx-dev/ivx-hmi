@@ -43,7 +43,7 @@ void FeatureModel::refresh() {
         app.generation = registry_.generation(id);
         for (const auto& value : ui["presentations"].toArray()) {
             const auto p = value.toObject();
-            app.presentations.append({p["id"].toString(), p["kind"].toString(), p["region"].toString()});
+            app.presentations.append({p["id"].toString(), p["kind"].toString(), p["size"] == "half"});
         }
         next.applications.append(app);
     }

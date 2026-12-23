@@ -10,7 +10,6 @@ Window {
     required property QtObject features
     required property QtObject layout
     required property QtObject persona
-    required property QtObject audio
 
     width: 1280
     height: 400
@@ -34,7 +33,6 @@ Window {
                 host: window.host
                 features: window.features
                 layout: window.layout
-                audio: window.audio
                 persona: window.persona
                 Layout.fillWidth: true
                 Layout.preferredHeight: window.layout.topBarHeight
@@ -44,22 +42,21 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                HomeGrid {
+                Home {
                     objectName: "home"
-                    layout: window.layout
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
+                    anchors.bottomMargin: Theme.px(12)
                     visible: true  // PresentationHost switches the two slots and verifies the result.
                 }
-                Rectangle {
+                Item {
                     objectName: "fullSlot"
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
+                    anchors.bottomMargin: Theme.px(12)
                     visible: false
-                    color: Theme.surface
-                    radius: Theme.radius
                     clip: true
                 }
             }

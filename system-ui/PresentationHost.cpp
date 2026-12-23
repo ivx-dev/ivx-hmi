@@ -1,4 +1,5 @@
 #include "PresentationHost.h"
+#include "HomeColumn.h"
 #include <QJsonObject>
 #include <QPointerEvent>
 #include <QQuickWindow>
@@ -13,7 +14,7 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
     : registry_(registry), features_(features), layout_(layout), experience_(&experience),
       binding_(std::move(binding)) {
     experience_->connect([this](const exp::Decision& d) { onDecision(d); },
-                         [this](const exp::Projection& p) { projection_ = p; emit changed(); });
+                         [this](const exp::Projection& p) { project(p); });
     // After the model (connected to Core first), so the snapshot is current here.
     connect(&features_, &FeatureModel::revisionChanged, this, &PresentationHost::sync);
     connect(&registry_, &Registry::carChanged, this, &PresentationHost::sync);
@@ -28,7 +29,7 @@ void PresentationHost::rebind(exp::Experience& experience) {
     awaitingPersona_.reset();
     experience_ = &experience;
     experience_->connect([this](const exp::Decision& d) { onDecision(d); },
-                         [this](const exp::Projection& p) { projection_ = p; emit changed(); });
+                         [this](const exp::Projection& p) { project(p); });
     sync();
     home("system");
 }
@@ -39,16 +40,16 @@ void PresentationHost::attach(QQuickItem* root) {
     layout_.measure();
     homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
-    walk(root, [this](QQuickItem* item) {
-        const auto parts = item->objectName().split('.');
-        if (parts.size() == 3 && parts[0] == "slot") {
-            auto& list = regions_[parts[1]];
-            const int n = parts[2].toInt();
-            while (list.size() <= n) list.append(nullptr);
-            list[n] = item;
-        }
-    });
+    homeCards_ = find(root, "home.cards");
+    if (homeCards_) connect(homeCards_, &QQuickItem::widthChanged, this, &PresentationHost::arrange);
     schedule();
+}
+
+// Why something was not shown is for the log: the person sees the tab that says "failed".
+void PresentationHost::project(const exp::Projection& p) {
+    if (!p.status.empty() && p.status != projection_.status) qInfo("ivx-system-ui: %s", p.status.c_str());
+    projection_ = p;
+    emit changed();
 }
 
 // ---- Intents.
@@ -331,7 +332,14 @@ bool PresentationHost::present(const exp::Decision& d) {
     }
     QPointer<QQuickItem> item;
     if (shownFeature_ == feature && fullItem_) item = fullItem_;
-    else if (fullSlot_) item = registry_.present(feature, "full");
+    else if (fullSlot_) {
+        item = registry_.present(feature, "full");
+        if (item && item->metaObject()->indexOfProperty("closable") >= 0) {
+            item->setProperty("closable", true);
+            item->setProperty("expandable", true);  // else the head is off, and its cross with it
+            connect(item, SIGNAL(close()), this, SLOT(closeCard()), Qt::QueuedConnection);  // it may be deleted by this
+        }
+    }
     if (!live(d)) {
         // A newly created item has no visual parent yet. Leave it detached.
         // refreshCards() restores a replaced card when the feature is eligible.
@@ -370,20 +378,13 @@ void PresentationHost::sync() {
     schedule();
 }
 
-// Home content (shell-owned): each feature with a card presentation gets the
-// next slot of its region, in descriptor order, and is started for it. A failed
-// or disabled feature leaves its slot empty and is not restarted here.
+// Home content (shell-owned): each feature with a card presentation is started for it and stands
+// in the column in descriptor order. A failed or disabled feature is not there and not restarted here.
 void PresentationHost::refreshCards() {
-    QHash<QString, int> used;
+    if (!homeCards_) return;
     const auto snapshot = features_.snapshot();
     for (const auto& app : snapshot.applications) {
-        if (app.generation != registry_.generation(app.id)) continue;
-        const auto* card = app.first("card");
-        if (!card) continue;
-        auto& regionSlots = regions_[card->region];
-        const int n = used[card->region]++;
-        QQuickItem* slot = n < regionSlots.size() ? regionSlots[n].data() : nullptr;
-        if (!slot || app.id == shownFeature_) continue;
+        if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_) continue;
         if (presenting_ && presenting_->feature == app.id.toStdString()) continue;
         const auto state = registry_.state(app.id);
         if (state == State::Registered && registry_.isPlugin(app.id)) {
@@ -400,13 +401,48 @@ void PresentationHost::refreshCards() {
                     registry_.state(app.id) != State::Active ||
                     (presenting_ && presenting_->feature == app.id.toStdString())) continue;
                 cards_[app.id] = item;
-                place(item, slot);
+                item->setParentItem(homeCards_);
+                connect(item, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
+                if (item->metaObject()->indexOfProperty("expandable") >= 0) {
+                    item->setProperty("expandable", app.first("full") != nullptr);
+                    connect(item, SIGNAL(expand()), this, SLOT(expandCard()), Qt::QueuedConnection);
+                }
             }
-        } else if (auto item = cards_.value(app.id); item && item->parentItem() != slot) {
-            place(item, slot);
         }
     }
+    arrange();
 }
+
+// Hidden, Home keeps its places: the card that is up is away from it, and where the person was
+// in the column must not move.
+void PresentationHost::arrange() {
+    if (!homeCards_ || !homeSlot_ || !homeSlot_->isVisible()) return;
+    constexpr qreal Least = 80, Unsaid = 158;  // Live's 64 at the car's scale; a card that does not say its height
+    QList<QQuickItem*> items;
+    QList<HomeCard> cards;
+    for (const auto& app : features_.snapshot().applications) {
+        const auto* card = app.first("card");
+        auto* item = cards_.value(app.id).data();
+        if (!card || !item || item->parentItem() != homeCards_) continue;
+        items << item;
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, card->half};
+    }
+    const auto places = homeColumn(cards, homeCards_->width(), 10);
+    qreal bottom = 0;
+    for (qsizetype i = 0; i < places.size(); ++i) {
+        items[i]->setPosition(places[i].topLeft());
+        items[i]->setSize(places[i].size());
+        bottom = std::max(bottom, places[i].bottom());
+    }
+    homeCards_->setHeight(bottom);
+}
+
+void PresentationHost::expandCard() {
+    if (const auto* app = features_.snapshot().find(sender()->property("plugin").toString()))
+        if (const auto* full = app->first("full")) select(full->id, "card");
+}
+
+void PresentationHost::closeCard() { close({}, "card"); }
 
 void PresentationHost::place(QQuickItem* panel, QQuickItem* slot) {
     QPointer<QQuickItem> item = panel;
