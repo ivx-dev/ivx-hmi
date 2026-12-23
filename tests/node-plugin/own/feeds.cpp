@@ -44,7 +44,8 @@ int main(int argc, char** argv) {
     CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "BBC News: Bridge opens") && rig.show(feeds, "full"));
     std::puts("PASS FE-05 a story is opened and closed by touch, and says what its publisher wrote and whose it is");
 
-    CHECK(rig.show(feeds, "settings") && core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));
+    CHECK(rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
+    CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings() == read && titles().size() == 5; }) && rig.show(feeds, "full"));
     std::puts("PASS FE-06 a publisher is switched off and on in the settings panel");
 

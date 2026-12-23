@@ -9,7 +9,7 @@ hosts: [feeds.bbci.co.uk, rss.dw.com, www.theguardian.com, feeds.npr.org]
 system:
   folders: [state]         # where its settings are kept
 settings:                  # which are read; all are the demonstration's own choice
-  - {key: bbc, label: "BBC News"}
+  - {key: bbc, label: "BBC News", note: "These four publishers are the demonstration's choice."}
   - {key: dw, label: "Deutsche Welle"}
   - {key: guardian, label: "The Guardian"}
   - {key: npr, label: "NPR"}

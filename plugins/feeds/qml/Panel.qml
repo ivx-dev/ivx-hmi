@@ -50,9 +50,4 @@ Content {
         visible: panel.story === null && panel.news.missing !== "" && panel.news.phase === "ready"
         text: qsTr("Could not be read: %1").arg(panel.news.missing)
     }
-    Note {
-        objectName: "feeds.choice"
-        visible: panel.story === null
-        text: qsTr("These publishers are the demonstration's choice. Each can be switched off in the settings.")
-    }
 }
