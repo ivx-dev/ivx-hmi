@@ -1,0 +1,38 @@
+// The news with Nina, all real but the publishers and her language model (scripts/with-nina feeds).
+#include "Press.h"
+#include "Rig.h"
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    Rig rig(argc, argv);
+    CHECK(rig.withNina());
+    auto& feeds = rig.plugin("feeds");
+    Press press;
+    press.usual();
+    feeds.env["IVX_FEEDS_FROM"] = QString::fromStdString("http://" + press.server.host());
+    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000) && rig.attached(1));
+
+    auto [right, said] = rig.ask("what is in the news", "feeds_news", "{}", "ok");
+    CHECK(right && said.contains("Bridge opens") && said.contains("BBC News") && said.contains("Trains run again") && said.contains("The strike is over."));
+    CHECK(said.contains("Rain in the north") && !said.contains("Third"));  // two of one publisher, unless she asks for one
+    std::tie(right, said) = rig.ask("anything about trains", "feeds_news", R"({"words":"trains"})", "ok");
+    CHECK(right && said.contains("Trains run again") && !said.contains("Bridge"));
+    std::tie(right, said) = rig.ask("three from the BBC", "feeds_news", R"({"publisher":"BBC News","top":3})", "ok");
+    CHECK(right && said.contains("Third") && !said.contains("Fourth") && !said.contains("Trains"));
+    std::puts("PASS NF-01 the news, a subject, and one publisher's: she has the title, the first words and whose they are");
+
+    std::tie(right, said) = rig.ask("the news of the Daily Bugle", "feeds_news", R"({"publisher":"The Daily Bugle"})", "ok");
+    CHECK(said.contains("PLUGIN_NO_SUCH") && !said.contains("Bridge"));
+    std::tie(right, said) = rig.ask("whose news do you have", "feeds_publishers", "{}", "ok");
+    CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));
+    std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
+
+    press.closed();
+    CHECK(rig.kill(feeds) && rig.attached(2) && rig.core->says("feeds", "feeds.title", "No publisher can be reached", 10000));
+    std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
+    CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge"));
+    std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");
+
+    CHECK(rig.supervisor->end());
+    return 0;
+}

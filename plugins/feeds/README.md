@@ -1,0 +1,36 @@
+# The news (plugin 6, `system.feeds`)
+
+The headlines of a few publishers, to be read aloud and looked at. It only reads: it has no deed, and so no rules.
+
+| Written by hand | What |
+|---|---|
+| `news/` | what it does: plain C++ with its tests. `Story` reads RSS 1, RSS 2 and Atom; `Fetch` asks a publisher; `News` says when, keeps the stories and picks from them |
+| `system/feeds/package.art` | the model. After a change: `plugins/generate plugins/feeds` |
+| `apps/FeedsPlugin/impl/` | the process: messages in, messages out |
+| `apps/FeedsView/impl/`, `qml/` | the view |
+| `nina/` | Nina's two tools, both reads, and her part of the prompt |
+| `tests/node-plugin/own/feeds.cpp`, `feeds_nina.cpp` | its own tests, with publishers of their own (`news/Press.h`) |
+
+```sh
+scripts/bazel test --lockfile_mode=error @feeds//... //tests/node-plugin:feeds_test //tests/node-plugin:feeds_own_test
+scripts/with-nina feeds
+python3 plugins/feeds/news/mutate.py        # each fault put in must be found
+```
+
+## What leaves the car
+
+A request for the same page as everybody's, to the four hosts in `plugin.yaml` and no other, also when one of them
+sends it elsewhere. No cookie, and nothing of the car, the person or what was asked: a search is done here, in what
+was read. `news/fetch_test` holds the list in `plugin.yaml` against the one in `news/News.cpp`.
+
+## When it reads
+
+At the start, then every 15 minutes. After a failure 30 s later, doubled each time up to the 15 minutes; after a refusal
+(403, 404) in an hour. A question never makes it read, and no answer waits for the network: it is what was read last,
+with its age. Stories stay for two days, also while nobody can be reached, but not over an end of the process.
+
+## Not there yet
+
+- The panels for Home and full, on the common frame and controls. Until then the view is one line.
+- A choice of publishers by the person: the settings that all plugins share.
+- `nina/` tried with her real model.

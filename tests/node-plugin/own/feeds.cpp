@@ -1,0 +1,47 @@
+// The news with publishers of the test's own: what the general check (../plugin_check.cpp) does not know of it.
+#include "Press.h"
+#include "Rig.h"
+#include <QJsonArray>
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    Rig rig(argc, argv);
+    auto& feeds = rig.plugin("feeds");
+    Press press;
+    press.usual();
+    feeds.env["IVX_FEEDS_FROM"] = QString::fromStdString("http://" + press.server.host());
+    const auto wait = [](auto condition, int ms = 10000) { return Rig::wait(condition, ms); };
+    const auto state = [&] { return rig.core->see("feeds")["state"].toObject(); };
+    const auto readings = [&] {
+        QStringList out;
+        for (const auto& p : state()["publishers"].toArray()) out << p.toObject()["name"].toString() + ": " + p.toObject()["reading"].toString();
+        return out;
+    };
+    const auto titles = [&] {
+        QStringList out;
+        for (const auto& s : state()["stories"].toArray()) out << s.toObject()["publisher"].toString() + ": " + s.toObject()["title"].toString();
+        return out;
+    };
+
+    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000));
+    const QStringList read = {"BBC News: read", "Deutsche Welle: read", "The Guardian: refused", "NPR: not understood"};
+    CHECK(wait([&] { return readings() == read; }));
+    CHECK(titles() == (QStringList{"BBC News: Bridge opens", "Deutsche Welle: Trains run again", "BBC News: Rain in the north", "BBC News: Third", "BBC News: Fourth"}));
+    std::puts("PASS FE-01 newest first and four of one publisher at most; one that refuses and one that sends no feed take nothing from the others");
+
+    // An end of the car's net: what was read stays with the process, but a new one has nothing.
+    press.closed();
+    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.title", "No publisher can be reached", 10000));
+    CHECK(titles().isEmpty() && state()["phase"] == "offline");
+    std::puts("PASS FE-02 no publisher can be reached: it says so, and shows nothing");
+
+    press.silent = true;
+    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.title", "Reading the news…"));
+    CHECK(state()["phase"] == "loading" && rig.available(feeds));
+    const int before = Rig::pid(feeds);
+    QElapsedTimer end;
+    end.start();
+    CHECK(before && rig.supervisor->end() && !Rig::pid(feeds) && end.elapsed() < 900);  // the supervisor would kill after 1 s
+    std::puts("PASS FE-03 a publisher takes the question and says nothing: the view is answered all the same, and the end does not wait");
+    return 0;
+}

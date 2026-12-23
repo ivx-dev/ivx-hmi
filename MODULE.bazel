@@ -111,3 +111,9 @@ local_path_override(
     module_name = "weather",
     path = "plugins/weather",
 )
+
+bazel_dep(name = "feeds", version = "0.1.0")
+local_path_override(
+    module_name = "feeds",
+    path = "plugins/feeds",
+)

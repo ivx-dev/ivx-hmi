@@ -1,0 +1,84 @@
+// The news of a fixed list of publishers: who wrote what, and when. After a change: plugins/generate (README.md).
+package system.feeds
+
+import system.ivx_plugin.*
+
+enum FeedsPhase {
+    FEEDS_PHASE_UNKNOWN = 0
+    FEEDS_LOADING = 1               // nothing has been read since the start
+    FEEDS_READY = 2
+    FEEDS_OFFLINE = 3               // no publisher can be read now; the stories there are may be old
+}
+// How the last reading of one publisher ended.
+enum FeedsReading {
+    FEEDS_READING_UNKNOWN = 0       // not read yet
+    FEEDS_READ = 1
+    FEEDS_NOT_REACHED = 2
+    FEEDS_REFUSED = 3
+    FEEDS_NOT_UNDERSTOOD = 4        // an answer, but no feed
+}
+message FeedsPublisher {
+    string name [max_size:48]
+    FeedsReading reading
+    repeated uint32 minutes_ago [max_count:1]   // since it was last read well; empty: never
+}
+message FeedsStory {
+    string publisher [max_size:48]  // whose statement it is
+    string title [max_size:204]
+    string summary [max_size:404]   // the publisher's first words on it; may be empty
+    repeated uint32 minutes_ago [max_count:1]   // since it was published; empty: the publisher does not say
+}
+
+// What Nina is told of: small, for it stands in what she knows all the time.
+message FeedsState {
+    PluginStamp stamp
+    FeedsPhase phase
+    uint32 stories                  // how many there are
+    repeated FeedsPublisher publishers [max_count:8]
+}
+// What the view shows, newest first, at most four of one publisher.
+message FeedsPage {
+    PluginStamp stamp
+    FeedsPhase phase
+    repeated FeedsStory stories [max_count:12]
+    repeated FeedsPublisher publishers [max_count:8]
+}
+message FeedsStories {
+    PluginReason reason             // PLUGIN_NO_SUCH: that publisher is not on the list
+    FeedsPhase phase
+    repeated FeedsStory stories [max_count:10]
+}
+message FeedsNow { }
+message FeedsShow { }
+message FeedsNews {
+    string publisher [max_size:48]  // one of them; empty: all, at most two stories of each
+    string words [max_size:96]      // only stories that mention all of these
+    uint32 top                      // how many, 10 at most; 0: five
+}
+
+// All three read what is there. None of them waits for the network.
+interface clientServer FeedsControl {
+    operation Now(in request: FeedsNow) returns FeedsState
+    operation Show(in request: FeedsShow) returns FeedsPage
+    operation News(in request: FeedsNews) returns FeedsStories
+}
+interface senderReceiver FeedsEvents { data FeedsPage feeds_page }
+
+node atomic FeedsPlugin {
+    tipc type=0xd0495301 instance=6
+    requires_timers
+    reporting = true
+    ports {
+        server control provides FeedsControl
+        sender events  provides FeedsEvents
+    }
+}
+
+node atomic FeedsView {
+    tipc type=0xd0495302 instance=6
+    reporting = true
+    ports {
+        client   control requires FeedsControl
+        receiver events  requires FeedsEvents
+    }
+}

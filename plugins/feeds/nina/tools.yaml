@@ -1,0 +1,22 @@
+# Nina's tools of the news: each is one operation of system.feeds.FeedsControl, named by its two messages. Both only read.
+state: {request: FeedsNow, reply: FeedsState}   # what she reads after Attach and after PluginChanged
+tools:
+  - name: feeds_news
+    request: FeedsNews
+    reply: FeedsStories
+    description: >-
+      The newest stories of the car's publishers: whose each is, its title, the publisher's first words on it, and how
+      many minutes ago it was published. It has no whole articles, no links, and nothing older than two days. It
+      answers from what was read last and does not read anew.
+    fields:
+      publisher: {description: "only this one's stories, by its name; leave it out for all of them"}
+      words: {description: "only stories that have all of these words; the stories are in English, so give English words, one or two"}
+      top: {description: "how many, 1 to 10; leave it out for five"}
+    read: true
+    deadline_ms: 1000
+  - name: feeds_publishers
+    request: FeedsNow
+    reply: FeedsState
+    description: "Whose news the car has, how the last reading of each one ended, and how many minutes ago each was last read."
+    read: true
+    deadline_ms: 1000

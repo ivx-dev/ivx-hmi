@@ -1,0 +1,38 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+exports_files(["Press.h"])
+
+# What the plugin does: plain C++, no Theia and no Qt. The plugin's node calls it.
+cc_library(
+    name = "news",
+    srcs = ["Fetch.cpp", "News.cpp", "Story.cpp"],
+    hdrs = ["Fetch.h", "News.h", "Story.h"],
+    copts = ["-Wall", "-Wextra"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = ["@ivx_hmi//plugins/common:net", "@libexpat"],
+)
+
+cc_test(
+    name = "story_test",
+    size = "small",
+    srcs = ["story_test.cpp"],
+    deps = [":news"],
+)
+
+cc_test(
+    name = "news_test",
+    size = "small",
+    srcs = ["news_test.cpp"],
+    copts = ["-std=c++20"],
+    deps = [":news"],
+)
+
+cc_test(
+    name = "fetch_test",
+    size = "small",
+    srcs = ["fetch_test.cpp"],
+    args = ["$(rootpath //:plugin.yaml)"],
+    data = ["//:plugin.yaml"],
+    deps = [":news", "@ivx_hmi//plugins/common:net_server"],
+)

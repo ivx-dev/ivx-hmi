@@ -1,0 +1,12 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["feeds.options", "feeds.proto"])
+
+node_messages(
+    name = "feeds",
+    package = "feeds",
+    options = "feeds.options",
+    proto = "feeds.proto",
+    imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//plugins/common:messages"],
+)

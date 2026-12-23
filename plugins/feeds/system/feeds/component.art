@@ -1,0 +1,16 @@
+package system.feeds
+
+import system.ivx_plugin.*
+
+composition FeedsPlugin { prototype FeedsPlugin feeds_plugin }    // a process
+composition FeedsView   { prototype FeedsView   feeds_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition FeedsWiring {
+    prototype FeedsPlugin process
+    prototype FeedsView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition FeedsPlugin feeds }

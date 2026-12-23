@@ -1,0 +1,8 @@
+{
+  "package": "system.feeds",
+  "nodes": {},
+  "aliases": {
+    "process": "feeds_plugin",
+    "view": "feeds_view"
+  }
+}

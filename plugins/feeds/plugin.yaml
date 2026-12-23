@@ -1,0 +1,15 @@
+name: feeds
+id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
+version: 0.1.0
+category: information
+targets: [ivx]
+needs: [ivx-view/2]
+# The publishers, all of them (news/News.cpp). It asks these and no other; nothing of the person's goes out.
+hosts: [feeds.bbci.co.uk, rss.dw.com, www.theguardian.com, feeds.npr.org]
+view:
+  title: News
+  library: libFeedsView.so
+  qml: Feeds.View
+  icon: news
+  order: 40
+  presentations: [{id: full, kind: full}]

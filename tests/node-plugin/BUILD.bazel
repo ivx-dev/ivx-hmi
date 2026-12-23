@@ -2,7 +2,11 @@ load("//bazel:qt.bzl", "qt_build")
 load(":plugins.bzl", "node_plugin")
 
 # What the plugins' own checks need of their plugins: stand-ins for system parts.
-FAKES = ["@web_radio//radio:FakeMpd.h"]
+FAKES = [
+    "//plugins/common:net/Server.h",
+    "@feeds//news:Press.h",
+    "@web_radio//radio:FakeMpd.h",
+]
 
 qt_build(
     name = "native",
@@ -30,3 +34,5 @@ node_plugin("counter", "Counter")
 node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})
 
 node_plugin("weather", "Weather", nina = True)
+
+node_plugin("feeds", "Feeds", nina = True)
