@@ -78,6 +78,9 @@ that is wanted stands in `/run/web-radio/played` (`IVX_RADIO_PLAYED` for tests),
 | ended in order (the supervisor stopped it) | is quiet |
 | died again before the sound was back | is quiet: what kills it is not tried for ever |
 
+The process has no root rights in the car, so the image makes `/run/web-radio` for its user. If it cannot write there, it
+says so in its log and plays on.
+
 Dying at each start is the supervisor's to end, as for every plugin.
 
 ## The view

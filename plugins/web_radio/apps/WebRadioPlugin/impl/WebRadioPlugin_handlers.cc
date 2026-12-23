@@ -197,7 +197,8 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
     s.played = std::make_unique<Played>(played ? played : "/run/web-radio/played");
     s.turn = std::make_unique<Turn>(*this, s.start);
     s.radio = std::make_unique<Radio>(*s.mpd, *s.turn, now, [this, &s](const ivx::radio::State& now) {
-        s.played->changed(now);
+        if (!s.played->changed(now))
+            rt::process_logger().warn("cannot write what plays: after a crash the radio would be quiet");
         broadcast_events_radio_state(whole(s));
         if (s.nina) s.nina->changed(now.revision);
     });

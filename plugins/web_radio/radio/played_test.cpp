@@ -73,7 +73,8 @@ int main() {
     std::puts("PASS a station that kills the process as it comes back is not tried for ever");
 
     Played nowhere("/proc/no/such/played");
-    nowhere.changed(at(Phase::Playing, "one"));
-    std::puts("PASS a place that cannot be written is no fault");
+    CHECK(!nowhere.changed(at(Phase::Playing, "one")));
+    CHECK(Played(file).changed(at(Phase::Playing, "one")));
+    std::puts("PASS a place that cannot be written is said");
     return 0;
 }

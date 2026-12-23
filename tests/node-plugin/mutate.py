@@ -19,7 +19,7 @@ M = [
  (RADIO, "changes are not told", "        broadcast_events_radio_state(whole(s));\n        if", "        if"),
  (RADIO, "the audio service's decisions are not obeyed", "    s.radio->decided({", "    if (false) s.radio->decided({"),
  (RADIO, "it does not play again after a crash", "            s.radio->play(s.played->before());\n", ""),
- (RADIO, "what plays is not written down", "        s.played->changed(now);\n", ""),
+ (RADIO, "what plays is not written down", "!s.played->changed(now)", "false"),
  ("plugins/web_radio/radio/Played.cpp", "a stop is not remembered", "state.wanted ? state.station : std::string()", "state.wanted ? state.station : written_"),
  ("plugins/web_radio/radio/Played.cpp", "an orderly end is taken for a crash", "Played::~Played() { write({}); }", "Played::~Played() {}"),
  (VIEW, "a view does not look for its plugin again", 'if (what == "there" || what == "retry") reach(node);', "if (what == \"retry\") reach(node);"),

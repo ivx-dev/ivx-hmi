@@ -20,11 +20,12 @@ public:
     const std::string& before() const { return before_; }
 
     // Every change of the radio. What is taken up again is written down only once it is
-    // heard: if that is what kills the process, the next one is quiet.
-    void changed(const State& state);
+    // heard: if that is what kills the process, the next one is quiet. False: it could not be
+    // written, and a crash now ends the music.
+    bool changed(const State& state);
 
 private:
-    void write(const std::string& station);
+    bool write(const std::string& station);
 
     const std::string file_;
     std::string before_, written_;
