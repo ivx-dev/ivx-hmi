@@ -22,6 +22,7 @@ import sys
 import tempfile
 import urllib.request
 
+import operations
 import settings_table
 
 where = pathlib.Path(sys.argv[1])  # in this repository
@@ -102,9 +103,11 @@ for f in here.glob("apps/*/*/BUILD.bazel"):
 
 (here / "config").mkdir(exist_ok=True)
 subprocess.run(["artheia", "gen-params", f"system/{name}/component.art", "--out", f"config/{name}.json"], cwd=here, check=True)
+model = (here / f"system/{name}/package.art").read_text()
+(here / "config/operations.proto").write_text(operations.services(model, name))
 table = here / "config/settings.hh"
 declared = re.search(r"^settings:", (here / "plugin.yaml").read_text(), re.M)  # else the model's are its own affair
-limits = declared and settings_table.table((here / f"system/{name}/package.art").read_text(), name, Node)
+limits = declared and settings_table.table(model, name, Node)
 if limits:
     table.write_text(limits)
 elif table.exists():

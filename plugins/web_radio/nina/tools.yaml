@@ -12,8 +12,8 @@ tools:
       station: {required: true, description: "the id of one of its stations"}
     deadline_ms: 2500                           # its handler makes four calls of the audio service at most: 1.8 s
     sent: &heard                                # the answer is not the end of it: the state is
-      while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING]}
-      ok: {phase: [RadioPhase_RADIO_PLAYING, RadioPhase_RADIO_PAUSED]}   # paused by the car: it was taken, and goes on by itself
+      while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED]}   # paused by the car: it goes on by itself
+      ok: {phase: [RadioPhase_RADIO_PLAYING]}
       within_ms: 12000                          # a station has 8 s to be heard (Radio::Settle), and 4 s are to spare
       say: problem                              # set: she says aloud, once, that it did not come about
   - name: radio_next

@@ -21,7 +21,7 @@ message HvacState {
 message HvacNow { }
 
 interface clientServer HvacControl {
-    operation Now(in request: HvacNow) returns HvacState
+    operation Now(in request: HvacNow) returns HvacState   // reads
 }
 interface senderReceiver HvacEvents {
     data HvacState hvac_state

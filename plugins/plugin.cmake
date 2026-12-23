@@ -42,17 +42,17 @@ function(ivx_plugin name)
     set_target_properties(${P_PACKAGE}_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     # What Nina makes her calls from.
-    set(include -I ${here}/proto)
+    set(include -I ${here}/proto -I ${here}/config)
     foreach(root IN LISTS roots)
         list(APPEND include -I ${root})
     endforeach()
     list(TRANSFORM protos APPEND .options OUTPUT_VARIABLE options)
     list(TRANSFORM protos APPEND .proto)
     add_custom_command(OUTPUT ${out}/messages.binpb ${out}/bounds.options ${out}/model/model.h
-        COMMAND ${THEIA_PROTOC} ${include} --include_imports --descriptor_set_out=${out}/messages.binpb ${message}.proto
+        COMMAND ${THEIA_PROTOC} ${include} --include_imports --descriptor_set_out=${out}/messages.binpb ${message}.proto operations.proto
         COMMAND sh -euc "cat \"$@\" | sed '/^#/d;/^ *$/d' | LC_ALL=C sort > '${out}/bounds.options'" sh ${options}
         COMMAND sh -euc "mkdir -p '${out}/model'; printf '#pragma once\\nnamespace ivx::plugin {\\ninline constexpr const char* Model = \"%s\";\\n}\\n' $(sha256sum '${out}/messages.binpb' | cut -c1-16) > '${out}/model/model.h'"
-        DEPENDS ${protos} ${options} ${libraries} VERBATIM)
+        DEPENDS ${protos} ${options} ${here}/config/operations.proto ${libraries} VERBATIM)
 
     # The process.
     set(app ${here}/apps/${P_NODE}Plugin)

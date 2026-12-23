@@ -6,3 +6,9 @@ py_test(
     size = "small",
     srcs = ["settings_table.py", "settings_table_test.py"],
 )
+
+py_test(
+    name = "operations_test",
+    size = "small",
+    srcs = ["operations.py", "operations_test.py"],
+)

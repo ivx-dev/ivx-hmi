@@ -1,0 +1,12 @@
+// Made by plugins/generate from system/weather/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_weather;
+
+import "system/weather/weather.proto";
+
+service WeatherControl {
+    rpc Now(WeatherNow) returns (WeatherState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Ahead(WeatherAhead) returns (WeatherForecast) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc SettingsGet(WeatherSettingsGet) returns (WeatherSettingsNow) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc SettingsSet(WeatherSettingsSet) returns (WeatherSettingsAnswer);
+}

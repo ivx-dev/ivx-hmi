@@ -31,13 +31,13 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
     options = [p.replace(".proto", ".options") if p.endswith(".proto") else p for p in protos]
     native.genrule(
         name = "messages",
-        srcs = protos + options,
+        srcs = protos + options + ["config/operations.proto"],
         outs = ["messages.binpb", "bounds.options", "model.h"],
         cmd = """
             set -eu
             include=
             for f in {protos}; do include="$$include -I $$(dirname $$f)/../.."; done
-            $(execpath {protoc}) $$include --include_imports --descriptor_set_out=$(execpath messages.binpb) system/{package}/{package}.proto
+            $(execpath {protoc}) $$include -I $$(dirname $(execpath config/operations.proto)) --include_imports --descriptor_set_out=$(execpath messages.binpb) system/{package}/{package}.proto operations.proto
             cat {options} | sed '/^#/d;/^ *$$/d' | LC_ALL=C sort > $(execpath bounds.options)
             printf '#pragma once\\nnamespace ivx::plugin {{\\ninline constexpr const char* Model = "%s";\\n}}\\n' \\
                 $$(sha256sum $(execpath messages.binpb) | cut -c1-16) > $(execpath model.h)

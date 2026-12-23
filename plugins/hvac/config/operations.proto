@@ -1,0 +1,9 @@
+// Made by plugins/generate from system/hvac/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_hvac;
+
+import "system/hvac/hvac.proto";
+
+service HvacControl {
+    rpc Now(HvacNow) returns (HvacState) { option idempotency_level = NO_SIDE_EFFECTS; }
+}

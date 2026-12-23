@@ -1,0 +1,13 @@
+// Made by plugins/generate from system/feeds/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_feeds;
+
+import "system/feeds/feeds.proto";
+
+service FeedsControl {
+    rpc Now(FeedsNow) returns (FeedsState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Show(FeedsShow) returns (FeedsPage);
+    rpc News(FeedsNews) returns (FeedsStories) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc SettingsGet(FeedsSettingsGet) returns (FeedsSettingsNow) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc SettingsSet(FeedsSettingsSet) returns (FeedsSettingsAnswer);
+}

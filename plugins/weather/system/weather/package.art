@@ -72,9 +72,9 @@ message WeatherSettingsSet { WeatherSettings settings }
 
 // Nina reads the first two. The settings are the person's.
 interface clientServer WeatherControl {
-    operation Now(in request: WeatherNow) returns WeatherState
-    operation Ahead(in request: WeatherAhead) returns WeatherForecast
-    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsNow
+    operation Now(in request: WeatherNow) returns WeatherState   // reads
+    operation Ahead(in request: WeatherAhead) returns WeatherForecast   // reads
+    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsNow   // reads
     operation SettingsSet(in request: WeatherSettingsSet) returns WeatherSettingsAnswer
 }
 interface senderReceiver WeatherEvents {

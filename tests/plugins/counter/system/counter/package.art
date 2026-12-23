@@ -28,9 +28,9 @@ message CounterSettingsAnswer {
 
 interface senderReceiver CounterEvents  { data CounterState counter_state }
 interface clientServer   CounterControl {
-    operation Now(in request: CounterNow) returns CounterState
+    operation Now(in request: CounterNow) returns CounterState   // reads
     operation Add(in request: CounterAdd) returns CounterAnswer
-    operation SettingsGet(in request: CounterSettingsGet) returns CounterSettingsNow
+    operation SettingsGet(in request: CounterSettingsGet) returns CounterSettingsNow   // reads
     operation SettingsSet(in request: CounterSettingsSet) returns CounterSettingsAnswer
 }
 

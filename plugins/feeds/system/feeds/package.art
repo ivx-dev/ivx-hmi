@@ -80,10 +80,10 @@ message FeedsSettingsAnswer {
 
 // The first three read what is there. None of them waits for the network.
 interface clientServer FeedsControl {
-    operation Now(in request: FeedsNow) returns FeedsState
+    operation Now(in request: FeedsNow) returns FeedsState   // reads
     operation Show(in request: FeedsShow) returns FeedsPage
-    operation News(in request: FeedsNews) returns FeedsStories
-    operation SettingsGet(in request: FeedsSettingsGet) returns FeedsSettingsNow
+    operation News(in request: FeedsNews) returns FeedsStories   // reads
+    operation SettingsGet(in request: FeedsSettingsGet) returns FeedsSettingsNow   // reads
     operation SettingsSet(in request: FeedsSettingsSet) returns FeedsSettingsAnswer
 }
 interface senderReceiver FeedsEvents { data FeedsPage feeds_page }

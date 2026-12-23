@@ -1,0 +1,12 @@
+// Made by plugins/generate from system/counter/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_counter;
+
+import "system/counter/counter.proto";
+
+service CounterControl {
+    rpc Now(CounterNow) returns (CounterState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Add(CounterAdd) returns (CounterAnswer);
+    rpc SettingsGet(CounterSettingsGet) returns (CounterSettingsNow) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc SettingsSet(CounterSettingsSet) returns (CounterSettingsAnswer);
+}

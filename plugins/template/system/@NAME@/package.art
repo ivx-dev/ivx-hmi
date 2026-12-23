@@ -28,9 +28,9 @@ message @CLS@SettingsAnswer {
 
 interface senderReceiver @CLS@Events  { data @CLS@State @NAME@_state }
 interface clientServer   @CLS@Control {
-    operation Now(in request: @CLS@Now) returns @CLS@State
+    operation Now(in request: @CLS@Now) returns @CLS@State   // reads
     operation Add(in request: @CLS@Add) returns @CLS@Answer
-    operation SettingsGet(in request: @CLS@SettingsGet) returns @CLS@SettingsNow
+    operation SettingsGet(in request: @CLS@SettingsGet) returns @CLS@SettingsNow   // reads
     operation SettingsSet(in request: @CLS@SettingsSet) returns @CLS@SettingsAnswer
 }
 
