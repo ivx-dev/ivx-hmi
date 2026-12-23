@@ -62,18 +62,7 @@ git_override(
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "3f8031d4d3a0c9eb0429ec69fd32cdd72c5e784d",
-    # Theia's own messages are made by the nanopb_generator on the host's PATH, and its
-    # supervisor links the host's nanopb. Here with the pinned generator, and with the
-    # nanopb that is in the runtime. To go when Theia builds so itself.
-    patch_cmds = [r"""
-        grep -rl 'nanopb_generator -I' --include=BUILD.bazel platform/proto | xargs sed -i \
-            -e '/^    tools = \[\],/d' \
-            -e 's|^    name = ".*_pb",$|&\n    tools = ["@nanopb//:protoc-gen-nanopb", "@protobuf//:protoc"],|' \
-            -e 's| nanopb_generator -I \(\$\$[a-z_]*\)| NANOPB_PB2_NO_REBUILD=1 $(execpath @protobuf//:protoc) --plugin=protoc-gen-nanopb=$(execpath @nanopb//:protoc-gen-nanopb) --nanopb_opt=-I\1 -I \1|' \
-            -e 's| -D \$\$| --nanopb_out=$$|'
-        sed -i '/-l:libprotobuf-nanopb/d' platform/supervisor/main/BUILD.bazel services/log/main/BUILD.bazel
-    """],
+    commit = "de01c51c8e8098962c9c013f8a05afa8f6be1010",
     remote = "https://github.com/perotheia/theia.git",
 )
 

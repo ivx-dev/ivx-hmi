@@ -60,10 +60,9 @@ subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plu
 for f, data in kept.items():
     f.write_bytes(data)
 
-# The generator takes the host's nanopb, which this build does not have (Theia's runtime
-# brings it), and names targets for the imported models that nobody makes:
-# //proto:platform_protos has their messages.
-odd = re.compile(r'-l:libprotobuf-nanopb\.a|# imported package.s proto|"@ivx_hmi//\S+_(proto|impl)",')
+# The generator names targets for the imported models that nobody makes: //proto:platform_protos
+# has their messages.
+odd = re.compile(r'# imported package.s proto|"@ivx_hmi//\S+_(proto|impl)",')
 for f in here.glob("apps/*/*/BUILD.bazel"):
     if f.parent.name != "impl":
         f.write_text("".join(line for line in f.read_text().splitlines(True) if not odd.search(line)))
