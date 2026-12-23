@@ -36,7 +36,11 @@ WeatherPhase wire(w::State s) {
 }
 
 void put(system_weather_WeatherStep& to, const w::Step& from) {
-    to.at = static_cast<uint64_t>(from.at);
+    const auto begins = w::moment(from.at);
+    to.month = static_cast<uint32_t>(begins.month);
+    to.day = static_cast<uint32_t>(begins.day);
+    to.hour = static_cast<uint32_t>(begins.hour);
+    to.minute = static_cast<uint32_t>(begins.minute);
     to.hours = static_cast<uint32_t>(from.hours);
     to.celsius = static_cast<float>(from.celsius);
     put(to.words, w::condition(from.symbol));
@@ -76,7 +80,7 @@ WeatherState whole(const WeatherPluginState& s) {
 // Two states that say the same are one: the view and Nina are told of a change only.
 std::string words(const WeatherState& m) {
     std::string out = std::to_string(m.phase);
-    if (m.now_count) out += '|' + std::to_string(m.now[0].at) + '|' + std::to_string(m.now[0].celsius) + '|' + m.now[0].words;
+    if (m.now_count) out += '|' + std::to_string(m.now[0].day) + '|' + std::to_string(m.now[0].hour) + '|' + std::to_string(m.now[0].celsius) + '|' + m.now[0].words;
     if (m.today_count) out += '|' + std::to_string(m.today[0].day) + '|' + std::to_string(m.today[0].low) + '|' +
                               std::to_string(m.today[0].high) + '|' + std::to_string(m.today[0].rain) + '|' + m.today[0].words;
     return out;

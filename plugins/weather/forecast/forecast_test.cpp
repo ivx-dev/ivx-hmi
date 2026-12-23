@@ -150,6 +150,12 @@ int main(int argc, char** argv) {
         setenv("TZ", "NZST-12", 1);
         tzset();
         CHECK(days({at(0, 1, 1, "fog", 0)}, kNoon, 7)[0].day == 24);
+        const auto m = moment(kNoon);
+        CHECK(m.month == 12 && m.day == 24 && m.hour == 0 && m.minute == 0);
+        setenv("TZ", "IST-5:30", 1);
+        tzset();
+        const auto half = moment(kNoon);
+        CHECK(half.day == 23 && half.hour == 17 && half.minute == 30);
         setenv("TZ", "UTC", 1);
         tzset();
     }

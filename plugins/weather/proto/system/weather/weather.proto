@@ -16,12 +16,15 @@ enum WeatherPhase {
 }
 
 message WeatherStep {
-    uint64 at = 1;
-    uint32 hours = 2;
-    float celsius = 3;
-    string words = 4;
-    repeated float rain = 5;
-    repeated float wind = 6;
+    uint32 month = 1;
+    uint32 day = 2;
+    uint32 hour = 3;
+    uint32 minute = 4;
+    uint32 hours = 5;
+    float celsius = 6;
+    string words = 7;
+    repeated float rain = 8;
+    repeated float wind = 9;
 }
 
 message WeatherDay {

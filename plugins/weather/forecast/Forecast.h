@@ -31,6 +31,11 @@ std::string_view condition(std::string_view symbol);
 // The step that holds now; nullptr when the forecast does not reach now (or the clock is wrong).
 const Step* current(const std::vector<Step>& steps, int64_t now);
 
+struct Moment {
+    int month = 0, day = 0, hour = 0, minute = 0;  // of the car's time zone
+};
+Moment moment(int64_t at);
+
 struct Day {
     int year = 0, month = 0, day = 0;  // of the car's time zone
     double low = 0, high = 0;

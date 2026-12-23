@@ -14,8 +14,11 @@ enum WeatherPhase {
 }
 // A number that the service did not give is in no element: absent, never 0.
 message WeatherStep {
-    uint64 at                       // Unix seconds
-    uint32 hours                    // that words and rain are for, from `at` on; 0: there are neither
+    uint32 month                    // it begins then, by the car's clock
+    uint32 day
+    uint32 hour
+    uint32 minute
+    uint32 hours                    // that words and rain are for, from then on; 0: there are neither
     float celsius
     string words [max_size:24]      // "light rain"; empty: not known
     repeated float rain [max_count:1]   // mm over these hours

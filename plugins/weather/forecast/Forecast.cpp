@@ -116,6 +116,11 @@ const Step* current(const std::vector<Step>& steps, int64_t now) {
     return nullptr;
 }
 
+Moment moment(int64_t at) {
+    const std::tm t = local(at);
+    return {t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min};
+}
+
 std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count) {
     struct Sum {
         Day day;

@@ -29,6 +29,7 @@ M = [
  (F, "six-hour rain counted as one hour's", "sum.day.rain += step.rain.value_or(0);", "sum.day.rain += step.rain.value_or(0) / std::max(step.hours, 1);"),
  (F, "noon has no say", "!sum.noon.empty() ? sum.noon : most", "most"),
  (F, "a long step counts as a short one", "it == sum.seen.end()) sum.seen.emplace_back(words, std::max(step.hours, 1))", "it == sum.seen.end()) sum.seen.emplace_back(words, 1)"),
+ (F, "the hour of Greenwich", "const std::tm t = local(at);", "std::tm t{}; const time_t s = at; gmtime_r(&s, &t);"),
  (F, "one day too many", "sums.size() == count", "sums.size() == count + 1"),
  (F, "any trace is rain", "value_or(0) >= 0.1", "value_or(0) > 0"),
  (F, "rain past the hours asked for", "if (steps[i].at >= now + int64_t{hours} * 3600) break;", ""),
