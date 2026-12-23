@@ -1,6 +1,7 @@
 #!/bin/sh
 # The Vehicle Observer's class and messages, made anew from ivx's manifests/vehicle_observer.art, on its main.
-# `artheia` on PATH is the one of Theia's commit in MODULE.bazel, as for plugins/generate. The files are committed.
+# THEIA_ROOT and `artheia` on PATH as for plugins/generate; State Management's messages are Theia's, copied from there.
+# The files are committed.
 set -eu
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
@@ -11,7 +12,8 @@ curl -sSf --max-time 30 -o "$model/package.art" https://raw.githubusercontent.co
 printf 'package system.vehicle_observer\n\ncomposition Vehicle { prototype VehicleObserver vehicle_observer }\n' > "$model/component.art"
 (cd "$tmp" && artheia gen-fc system/vehicle_observer/component.art --composition Vehicle --out apps --proto-out proto)
 rm -rf lib proto
-mkdir -p lib proto/system/vehicle_observer
+mkdir -p lib proto/system/vehicle_observer proto/system/services/sm
+cp "$THEIA_ROOT"/platform/proto/system/services/sm/sm.proto "$THEIA_ROOT"/platform/proto/system/services/sm/sm.options proto/system/services/sm/
 for f in VehicleObserver.hh Log.hh vehicle_observer_codecs.hh; do cp "$tmp/apps/Vehicle/lib/$f" lib/; done
 cp "$tmp/apps/Vehicle/main/main.cc" lib/main.cc
 cp "$tmp"/proto/system/vehicle_observer/vehicle_observer.* proto/system/vehicle_observer/

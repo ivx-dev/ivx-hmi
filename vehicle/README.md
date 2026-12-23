@@ -4,13 +4,19 @@ The Vehicle Observer (IVX-VEH §4.0) is not built yet. Here are its messages and
 
 `vehicle-standin` answers at the observer's address (ivx `manifests/addresses.yaml`) for tests and the emulator. It reads
 no vehicle: each answer says `CAR_AREA_STAND_IN`, its log begins with that, and who shows the place says so too. **It is
-never part of an image for a car.** Oslo, unless the file that `IVX_VEHICLE_STANDIN` names has another area, read at
-every question:
+never part of an image for a car.**
 
-```sh
-echo "485 23" > "$IVX_VEHICLE_STANDIN"     # tenths of a degree: Paris
-echo none > "$IVX_VEHICLE_STANDIN"         # nobody knows where the car is
+It says what the file named by `IVX_VEHICLE_STANDIN` says, read again each time; without it the car is in Oslo and nobody
+knows whether it stands:
+
+```
+area 485 23         tenths of a degree: Paris. `area none`: nobody knows where the car is
+car parked          or ready, or driving. Anything else, or no such line: nobody knows
 ```
 
-`lib/` and `proto/` are made by `vehicle/generate` from ivx's `manifests/vehicle_observer.art` and committed; the workflow
+The area is asked of it. Whether the car is parked it tells Theia's State Management, twice a second,
+and whoever needs that reads it there (IVX-EXP §9). When nobody knows it says nothing: after 3 s State
+Management is back at `RUNNING`, which counts as driving. That message has no word for a stand-in; only the log has it.
+
+`lib/` and `proto/` are made by `vehicle/generate` from ivx's `manifests/vehicle_observer.art`, with State Management's messages from Theia, and committed; the workflow
 "Generated files" makes them again and compares.

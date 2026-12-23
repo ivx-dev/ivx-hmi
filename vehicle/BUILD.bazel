@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("//bazel:node.bzl", "node_messages")
 
 package(default_visibility = ["//visibility:public"])
@@ -28,5 +28,17 @@ cc_binary(
     srcs = ["lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
-    deps = [":node", "@pero_theia//platform/supervisor/tombstone"],
+    deps = [":node", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
+)
+
+# With Theia's own State Management, each a process.
+cc_test(
+    name = "standin_test",
+    size = "medium",
+    srcs = ["standin_test.cc"],
+    args = ["$(rootpath @pero_theia//services/sm/main:sm)", "$(rootpath :vehicle-standin)"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = [":vehicle-standin", "@pero_theia//services/sm/main:sm"],
+    tags = ["block-network", "resources:tipc:1"],
+    deps = [":node", "@pero_theia//platform/proto:platform_protos"],
 )

@@ -1,0 +1,96 @@
+// The stand-in with Theia's real State Management: what the file says is the car's state there.
+//   standin_test SM VEHICLE-STANDIN
+#include "NodeRef.hh"
+#include "TipcMux.hh"
+#include "system/services/sm/sm.pb.h"
+
+#include <chrono>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+
+namespace rt = ::theia::runtime;
+#define CODEC(T) THEIA_DECLARE_REMOTE_CODEC(system_services_sm_##T)
+CODEC(SystemBoot)
+CODEC(StartupComplete)
+CODEC(SmEmpty)
+CODEC(SmStateMsg)
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); std::_Exit(1); } } while (false)
+
+struct Sm { static constexpr const char* kNodeName = "sm_daemon"; };
+struct Test { static constexpr const char* kNodeName = "standin_test"; } test;
+
+static int start(const char* program) {
+    const int pid = fork();
+    if (!pid) {
+        execl(program, program, nullptr);
+        std::_Exit(127);
+    }
+    return pid;
+}
+
+static int state() {  // -1: no answer
+    rt::RemoteRef<Sm, 0x8001000Du, 0u> sm;
+    if (!sm.connect(1000)) return -1;
+    const auto r = rt::call<system_services_sm_SmStateMsg>(sm, system_services_sm_SmEmpty{}, 0, 1000);
+    return r.tag == rt::CallTag::Reply ? int(r.reply.state) : -1;
+}
+static bool becomes(int wanted, int ms) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+    while (std::chrono::steady_clock::now() < until) {
+        if (state() == wanted) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    std::fprintf(stderr, "it is %d, not %d\n", state(), wanted);
+    return false;
+}
+
+int main(int, char** argv) {
+    enum { Running = 2, Parked = 6, Ready = 7, Driving = 8 };
+    const std::string file = std::string(std::getenv("TEST_TMPDIR")) + "/vehicle";
+    const auto say = [&](const char* words) { std::ofstream(file) << words; };
+    setenv("IVX_VEHICLE_STANDIN", file.c_str(), 1);
+    rt::TipcMux mux;
+    rt::set_process_mux(&mux);
+    mux.start();
+
+    const int sm = start(argv[1]);
+    CHECK(becomes(0, 10000));
+    const rt::TipcAddr gate{0x8001001Du, 0u};
+    rt::cast(test, system_services_sm_SystemBoot{}, gate);
+    rt::cast(test, system_services_sm_StartupComplete{}, gate);
+    CHECK(becomes(Running, 5000));
+
+    const int car = start(argv[2]);
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    CHECK(state() == Running);
+    say("area none\ncar parked\n");
+    CHECK(becomes(Parked, 2000));
+    std::this_thread::sleep_for(std::chrono::seconds(4));  // longer than State Management waits
+    CHECK(state() == Parked);
+    std::puts("PASS nobody knows at first; parked, and it stays so");
+
+    say("car ready\n");
+    CHECK(becomes(Ready, 2000));
+    say("car driving\n");
+    CHECK(becomes(Driving, 2000));
+    say("car flying\n");
+    CHECK(becomes(Running, 6000));
+    std::puts("PASS ready, driving, and a word that is none: nobody knows");
+
+    say("car parked\n");
+    CHECK(becomes(Parked, 2000));
+    kill(car, SIGKILL);
+    CHECK(becomes(Running, 6000));
+    std::puts("PASS its end is no parked car");
+    kill(sm, SIGKILL);
+    while (wait(nullptr) > 0) {}
+    std::fflush(stdout);
+    std::_Exit(0);
+}

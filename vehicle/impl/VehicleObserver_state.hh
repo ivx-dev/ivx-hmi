@@ -5,7 +5,7 @@
 namespace system_vehicle_observer {
 
 struct VehicleObserverState {
-    std::string told;  // what the log has of the place
+    std::string told, car;  // what the log has of the place, and of the car's state
 };
 
 }  // namespace system_vehicle_observer

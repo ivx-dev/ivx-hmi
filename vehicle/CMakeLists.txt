@@ -9,8 +9,10 @@ set_target_properties(vehicle_observer_pb PROPERTIES POSITION_INDEPENDENT_CODE O
 # For the emulator's image, never for a car's.
 option(IVX_VEHICLE_STANDIN "Build and install the Vehicle Observer's stand-in" OFF)
 if(IVX_VEHICLE_STANDIN)
-    add_executable(vehicle-standin lib/main.cc standin.cc)
-    target_include_directories(vehicle-standin PRIVATE .)
+    set(sm system/services/sm/sm)
+    theia_nanopb(${CMAKE_CURRENT_SOURCE_DIR}/proto ${sm} ${CMAKE_CURRENT_BINARY_DIR})
+    add_executable(vehicle-standin lib/main.cc standin.cc ${sm}.pb.c)
+    target_include_directories(vehicle-standin PRIVATE . ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(vehicle-standin PRIVATE vehicle_observer_pb theia::runtime theia::tombstone)
     install(TARGETS vehicle-standin RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx)
 endif()
