@@ -21,7 +21,6 @@ constexpr size_t LeasesKept = 32;  // more than a client can have live
 // The roles as plugins and the platform's table write them, and the policy's own names.
 constexpr std::pair<const char*, const char*> Roles[] = {
     {"Music", "media"}, {"Navigation", "navigation"}, {"Assistant", "nina_tts"}};
-constexpr auto Assistant = "Assistant";  // Nina's own voice: no plugin gets it
 constexpr auto Nina = "Nina";            // no plugin's name: those have no capitals
 
 std::string policyRole(const QString& role) {
@@ -83,9 +82,7 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
         }
         const auto plugin = readPlugin(entry.path);
         // Skipped is for having no view, and that is no reason here.
-        auto why = plugin.outcome == PluginRead::Refused ? plugin.reason : unmet(plugin.manifest, platform);
-        for (const auto& [name, role] : plugin.manifest.services)
-            if (why.isEmpty() && role == Assistant) why = "system part " + name + ": audio role Assistant is Nina's alone";
+        const auto why = plugin.outcome == PluginRead::Refused ? plugin.reason : unmet(plugin.manifest, platform);
         if (!why.isEmpty()) {
             out.problems << "plugin " + entry.name + ": " + why;
             continue;

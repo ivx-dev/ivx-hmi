@@ -33,7 +33,8 @@ inline bool installAudio(const QString& root) {
            plugin("talker", "speech", "Navigation", "id: 3\n") && plugin("wrong", "mpd", "Navigation") &&
            service("mpd", "mpd.service", "Music") && service("speech", "speech.service", "Navigation") &&
            service("twin", "mpd.service", "Music") && service("odd", "odd.service", "Disco") &&
-           service("nina", "nina-car-core.service", "Assistant") && plugin("mimic", "nina", "Assistant") &&
+           // As audiod/README.md gives it.
+           write(root + "/services/nina.yaml", "name: nina\nunit: nina-car-core.service\naudio: {role: Assistant}\n") && plugin("mimic", "nina", "Assistant") &&
            // No view, and it may still make a sound; one without a system part has no business here.
            write(root + "/plugins/headless/plugin.yaml", "name: headless\ntargets: [ivx]\nneeds: [audio-focus/1]\n"
                  "system: {services: [{name: speech, provided_by: image, audio: {role: Navigation}}]}\n") &&

@@ -16,6 +16,7 @@ namespace ivx {
 struct Service {
     QString unit, socket, role;  // role empty: it makes no sound
 };
+constexpr auto Assistant = "Assistant";  // the role of Nina's own voice: no plugin may ask for it
 
 // What this device offers. A plugin's `needs` and `system.services` are checked
 // against it at discovery and again at each activation.

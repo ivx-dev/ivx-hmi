@@ -172,11 +172,13 @@ int main() {
     write(table + "quiet.yaml", "name: quiet\nunit: quiet.service\nsocket: unix:///run/quiet\n");
     write(table + "wrong.yaml", "name: mpd\nunit: x.service\nsocket: unix:///x\n");
     write(table + "extra.yaml", "name: extra\nunit: x.service\nsocket: unix:///x\nuser: root\n");
+    write(table + "nina.yaml", "name: nina\nunit: nina-car-core.service\naudio: {role: Assistant}\n");
+    write(table + "nosocket.yaml", "name: nosocket\nunit: x.service\naudio: {role: Music}\n");
     write(table + "nounit.yaml", "name: nounit\nunit: /bin/sh\nsocket: unix:///x\n");
     auto platform = ivx::readPlatform(table, {"ivx-view/1"});
-    CHECK(platform.services.size() == 2 && platform.services["mpd"].unit == "mpd.service" &&
+    CHECK(platform.services.size() == 3 && platform.services["nina"].role == "Assistant" && platform.services["mpd"].unit == "mpd.service" &&
           platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].role == "Music");
-    CHECK(platform.refused.size() == 3);
+    CHECK(platform.refused.size() == 4 && platform.refused.join(' ').contains("nosocket.yaml: socket is missing"));
     CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&
           platform.refused.join(' ').contains("unit is not valid"));
     CHECK(ivx::unmet(m, platform).isEmpty());
@@ -189,6 +191,9 @@ int main() {
     without = platform;
     without.services["mpd"].role = "Navigation";
     CHECK(ivx::unmet(m, without).contains("Music asked, the platform has Navigation"));
+    auto mimic = m;
+    mimic.services = {{"nina", "Assistant"}};
+    CHECK(ivx::unmet(mimic, platform).contains("Nina's alone"));
     CHECK(ivx::readPlatform("/nonexistent", {}).services.empty());
     std::puts("PASS the platform's table, and a missing facility, system part or role named");
 

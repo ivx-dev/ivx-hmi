@@ -186,8 +186,10 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
             const auto s = object(mapping(file.filePath()), "service", {"name", "unit", "socket", "audio"});
             const auto name = string(s, "name", "", Name);
             if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
-            out.services[name] = {string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service"),
-                                  string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), role(s, "")};
+            const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service"), plays = role(s, "");
+            // A plugin reaches a system part by its socket. Nina's voice is no plugin's.
+            const bool none = plays == Assistant && !s.contains("socket");
+            out.services[name] = {unit, none ? QString() : string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), plays};
         } catch (const Refusal& refusal) {
             out.refused.append(file.fileName() + ": " + refusal.what());
         }
@@ -252,6 +254,7 @@ QString unmet(const PluginManifest& plugin, const Platform& platform) {
     for (const auto& need : plugin.needs)
         if (!platform.facilities.contains(need)) return "needs " + need + ", which this device does not offer";
     for (const auto& [name, role] : plugin.services) {
+        if (role == Assistant) return "system part " + name + ": audio role Assistant is Nina's alone";
         const auto s = platform.services.find(name);
         if (s == platform.services.end()) return "system part " + name + " is not on this device";
         if (s->second.role != role)

@@ -44,7 +44,8 @@ speak for it from the installed manifests. Both are read at start. An entry that
 does not fit (an unknown role, a unit named twice, a role the platform does not
 give) is left out and named on stderr; the rest works. The roles there are `Music`
 (the policy's `media`), `Navigation` and `Assistant`: Nina's own voice, which only she
-may ask for. A plugin that names a system part of that role is left out. Her entry:
+may ask for. A plugin that names a system part of that role is refused, here, by IVI Core
+and by the installer. Her entry, `services.d/nina.yaml`, which needs no `socket`:
 
     name: nina
     unit: nina-car-core.service
