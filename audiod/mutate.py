@@ -11,7 +11,8 @@ import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 S, P, H, L = "audiod/AudioService.cpp", "audiod/Port.cpp", "system-ui/AudioHost.cpp", "system-ui/AudioLink.cpp"
-PORT, UI, IN = "audiod:audio_port", "audiod:audio_service_ui", "system-ui:audio_ui"
+N, A = "audiod/NodePort.cpp", "audiod/node/AudioNode.cc"
+NODE, PORT, UI, IN = "audiod:audio_node", "audiod:audio_port", "audiod:audio_service_ui", "system-ui:audio_ui"
 M = [
  (S, IN, "the same service epoch every start", "epoch ? epoch : (entropy_.next() >> 12) | 1", "epoch ? epoch : 1"),
  (P, PORT, "an unknown caller served", "    if (!caller) {", "    if (false) {"),
@@ -30,6 +31,25 @@ M = [
  (P, PORT, "a plugin whose role differs may ask", "plugin.reason : unmet(plugin.manifest, platform);", "plugin.reason : QString();"),
  (P, PORT, "one unit for two services", "else if (units.contains(service.unit))", "else if (false)"),
  (P, PORT, "an unknown role taken", "if (role.empty())", "if (false)"),
+ # the port for plugins that are nodes
+ (P, NODE, "a taken id given twice", "id && !out.ids.emplace(id, plugin.manifest.name).second", "id && (out.ids[id] = plugin.manifest.name, false)"),
+ (N, NODE, "an id nobody has served", "if (!plugins_.count(ask.plugin)) return refused(Reason::UnknownApp);", ""),
+ (N, NODE, "a process without a start served", "if (ask.start.empty()) return refused(Reason::InvalidValue);", ""),
+ (N, NODE, "a mode that is none taken", "if (!ask.mode || ask.duration > LongestTransient)", "if (ask.duration > LongestTransient)"),
+ (N, NODE, "any duration taken", "if (!ask.mode || ask.duration > LongestTransient)", "if (!ask.mode)"),
+ (N, NODE, "an intent that is none taken", "ask.intent ? policy.reportIntent(client, stream->second.stream, *ask.intent) : Reason::InvalidValue", "policy.reportIntent(client, stream->second.stream, ask.intent.value_or(Intent::Playing))"),
+ (N, NODE, "leases outlive the plugin's process", 'if (it != clients_.end()) drop(plugin, "its address has gone");', ""),
+ (N, NODE, "leases outlive the client", "    service_.policy().clientGone(c.id);\n", ""),
+ (N, NODE, "a restarted plugin taken for the old one", "it->second.start != ask.start", "false"),
+ (N, NODE, "the old process's end taken for the new one's", "        before_.insert(ask.plugin);\n", ""),
+ (N, NODE, "the new process not told what the old one was", "if (c.last) c.teller->tell(*c.last);", ""),
+ (N, NODE, "still connected to the old process", "leave(std::exchange(c.teller, teller(c)));", ""),
+ (N, NODE, "a plugin that cannot be told keeps its turn", 'lost->second.telling == serial) drop(plugin, "cannot be told");', "lost->second.telling == serial) {}"),
+ (N, NODE, "a question answered long after", "if (!q->taken.exchange(true)) q->answer.set_value(answer(ask));", "q->taken = true; q->answer.set_value(answer(ask));"),
+ (N, NODE, "a plugin waits for a busy service", "constexpr auto Patience = std::chrono::milliseconds(400);", "constexpr auto Patience = std::chrono::milliseconds(5000);"),
+ (N, NODE, "decisions not told", "            c.teller->tell(e);\n", ""),
+ (A, NODE, "two services on one address", "other.connect(AudioPort::kTipcType, AudioPort::kTipcInstance, 100, 50)", "false"),
+ (A, NODE, "a frozen plugin waited for", "    ::setsockopt(ref.client().fd(), SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);\n", ""),
  (P, UI, "the state not published to the System UI", '        event(c, packet);\n', ""),
  (H, UI, "the lost service's sounds still heard", "    s.streams.clear();\n    s.leases.clear();\n", ""),
  (H, UI, "the lost service not said", '    error_ = "no audio service";\n    auto s', "    auto s"),

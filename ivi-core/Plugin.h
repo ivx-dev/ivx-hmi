@@ -53,6 +53,7 @@ QStringList pluginRoots(const QString& image, const QString& installed, const De
 
 struct PluginManifest {
     QString name, version, category;
+    uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
     bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources

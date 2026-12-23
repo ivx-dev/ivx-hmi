@@ -1,4 +1,4 @@
-# ivx-audiod: the audio service and its port
+# ivx-audiod: the audio service and its ports
 
 The AUD policy core (`//audio`) on the live graph, in a process of its own. A
 client that crashes or restarts, the System UI included, ends nothing but its own
@@ -9,7 +9,8 @@ stays muted until its client has registered and asked again.
 |---|---|
 | `AudioService` | the policy core and its backend on one event loop |
 | `Port` | the socket: who a caller is, what it may ask, what it is told |
-| `Wire` | the names and values on the port |
+| `Wire` | the names and values on the socket |
+| `NodePort`, `node/` | the port for plugins that are Theia nodes: its model, its node, and its way to the policy |
 | `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]`, on PipeWire |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
 | `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
@@ -92,6 +93,35 @@ Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 `AudioControlIntent` has the `binding` and one of `gain`, `steps`, `mute`;
 `ActivityContextChanged` has `activity`, `presentation`, `revision`.
 
+## The port for plugins that are nodes
+
+A plugin whose lower part is a Theia node (IVX-HMI §19.2) asks by typed messages:
+`node/model/package.art`, served at `0xd0495303`, instance 0 (ivx
+`manifests/addresses.yaml`). It is beside the socket and before the same policy: what
+the two tables above say of modes, states and notices holds here too.
+
+- **Who asks.** A request names the plugin's id, which is the `id` in its `plugin.yaml`
+  and the instance of its node's address. That is a claim, not a proof (accepted in
+  §19.2). `start` names the process: another start is a new process, and what the one
+  before it held ends.
+- **`Request`** registers the service and asks for the turn in one. The answer is
+  pending, delayed or denied. The grant is a decision, and it may arrive before the
+  answer does.
+- **Decisions** go to the plugin's own address, one connection for each plugin, in
+  order. The revision tells: a lower one is old, and the last one may come twice after
+  a restart.
+- **When its leases end:** its address leaves TIPC's name table; another start asks;
+  or it cannot be told, because it has no address or takes no message for a second. A `GAIN` lease not renewed ends after 30 s as everywhere.
+- **`FOCUS_NO_ANSWER`:** the service was busy for 400 ms. Nothing was done, and nothing
+  will be.
+- **The intent is the person's wish.** Report `PLAYING` when the person asks, not when a
+  sound is heard: a call may pause the plugin in between, and `resume` follows the
+  intent.
+
+If the address is taken or the kernel has no TIPC, the service says so on stderr and
+goes on with the socket. An image built with the target's SDK has the socket only,
+until Theia's runtime is in that SDK.
+
 ## Tests
 
     scripts/bazel test --lockfile_mode=error //tests/audiod/...
@@ -99,6 +129,8 @@ Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 
 `audio_port_test` speaks the port packet by packet with the fixture, and checks
 that `ivx-audiod` itself refuses a caller that only claims a name.
+`audio_node_test` does the same for the plugins' nodes, with processes that are killed,
+frozen and restarted; it needs the kernel's TIPC and has a network namespace of its own.
 `audio_service_ui_test` runs the System UI on it, with either of the two restarted.
 
 The fixture runs outside a supervisor, so there a client says who it is, in its

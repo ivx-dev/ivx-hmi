@@ -8,6 +8,7 @@ cc_library(
     name = "audio",
     srcs = ["Policy.cpp"],
     hdrs = ["Audio.h", "Backend.h", "Policy.h", "Random.h", "Unit.h"],
+    includes = ["."],
     visibility = ["//visibility:public"],
 )
 

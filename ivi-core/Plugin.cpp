@@ -120,6 +120,11 @@ PluginRead readPlugin(const QString& directory) {
         // Before the IVX sections: a plugin for other targets is no fault of its own.
         if (!strings(root["targets"], "targets", "[a-z][a-z0-9-]*").contains("ivx"))
             return {PluginRead::Skipped, "targets does not name ivx", m};
+        if (const auto id = root["id"]; !id.isUndefined()) {
+            if (!id.isDouble() || id.toDouble() != id.toInteger() || id.toInteger() < 1 || id.toInteger() > 65535)
+                throw Refusal("id must be a whole number, 1 to 65535");
+            m.id = uint32_t(id.toInteger());
+        }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
             const auto system = object(root["system"], "system", {"services"});

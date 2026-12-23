@@ -28,6 +28,7 @@ std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins
 struct Installed {
     Config config;
     QSet<QString> plugins;
+    std::map<uint32_t, QString> ids;  // those of them that are nodes, by their id
     QStringList problems;
 };
 Installed readInstalled(const QStringList& pluginRoots, const QString& servicesDir);

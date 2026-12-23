@@ -19,18 +19,18 @@ inline bool installAudio(const QString& root) {
 #else
     const QString library = "/view/x86_64/view.so";
 #endif
-    const auto plugin = [&](const QByteArray& name, const QByteArray& service, const QByteArray& role) {
+    const auto plugin = [&](const QByteArray& name, const QByteArray& service, const QByteArray& role, const QByteArray& id = {}) {
         return write(root + "/plugins/" + name + library, "x") &&
                write(root + "/plugins/" + name + "/plugin.yaml",
-                     manifest(name, "V" + name.left(3) + ".View", "needs: [ivx-view/1, audio-focus/1]\n"
+                     manifest(name, "V" + name.left(3) + ".View", id + "needs: [ivx-view/1, audio-focus/1]\n"
                               "system: {services: [{name: " + service + ", provided_by: image, audio: {role: " + role + "}}]}\n"));
     };
     const auto service = [&](const QByteArray& name, const QByteArray& unit, const QByteArray& role) {
         return write(root + "/services/" + name + ".yaml", "name: " + name + "\nunit: " + unit +
                      "\nsocket: unix:///run/" + name + "/socket\naudio: {role: " + role + "}\n");
     };
-    return plugin("web-radio", "mpd", "Music") && plugin("jukebox", "mpd", "Music") &&
-           plugin("talker", "speech", "Navigation") && plugin("wrong", "mpd", "Navigation") &&
+    return plugin("web-radio", "mpd", "Music", "id: 1\n") && plugin("jukebox", "mpd", "Music", "id: 2\n") &&
+           plugin("talker", "speech", "Navigation", "id: 3\n") && plugin("wrong", "mpd", "Navigation") &&
            service("mpd", "mpd.service", "Music") && service("speech", "speech.service", "Navigation") &&
            service("twin", "mpd.service", "Music") && service("odd", "odd.service", "Disco") &&
            // No view, and it may still make a sound; one without a system part has no business here.
@@ -41,10 +41,12 @@ inline bool installAudio(const QString& root) {
 
 struct Service {
     const QString program, root, socket;
+    const QStringList more;
     QByteArray seen, errors;
     std::unique_ptr<QProcess> process;  // after what it writes to: it may still do so as it ends
 
-    Service(const QString& program, const QString& root) : program(program), root(root), socket(root + "/audio.sock") {}
+    Service(const QString& program, const QString& root, const QStringList& more = {})
+        : program(program), root(root), socket(root + "/audio.sock"), more(more) {}
     void launch() {
         process = std::make_unique<QProcess>();
         seen.clear();
@@ -53,7 +55,7 @@ struct Service {
                          [this] { seen += process->readAllStandardOutput(); });
         QObject::connect(process.get(), &QProcess::readyReadStandardError, process.get(),
                          [this] { errors += process->readAllStandardError(); });
-        process->start(program, {"--socket", socket, "--plugins", root + "/plugins", "--services", root + "/services"});
+        process->start(program, QStringList{"--socket", socket, "--plugins", root + "/plugins", "--services", root + "/services"} + more);
     }
     bool start() {
         launch();

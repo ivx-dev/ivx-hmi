@@ -58,10 +58,23 @@ git_override(
     commit = "e76d60b0f1e4a48990f7248e6317884017e8c174",
     remote = "https://github.com/ivx-dev/ivx.git",
 )
+bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
     commit = "9f76ff12bb51d74d064203d1d8159ad605f3f0e4",
     remote = "https://github.com/perotheia/theia.git",
+)
+
+# nanopb's generator, for nodes whose model is here. Release and build file are
+# Theia's own (its MODULE.bazel): both sides of the wire from one generator.
+bazel_dep(name = "protobuf", version = "33.4")
+
+http_archive(
+    name = "nanopb",
+    build_file = "@pero_theia//third_party/nanopb:nanopb.BUILD",
+    integrity = "sha256-iCzYRzrZMrJHh+Z2qAjk+ynBLghtILy/usxmwYMJS1w=",
+    strip_prefix = "nanopb",
+    urls = ["https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.1.tar.gz"],
 )
 
 bazel_dep(name = "rules_python", version = "1.7.0")

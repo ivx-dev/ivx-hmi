@@ -1,4 +1,5 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("//bazel:qt.bzl", "qt_build")
 
 exports_files(["Fixture.h", "ui.cpp"])
@@ -8,6 +9,7 @@ qt_build(
     testonly = True,
     srcs = [
         "Fixture.h",
+        "node.cpp",
         "port.cpp",
         "//audio:headers",
         "//audio:libaudio",
@@ -19,7 +21,7 @@ qt_build(
         "@noble_pipewire//:ROOT",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["port_check"],
+    outs = ["node_check", "port_check"],
     args = " ".join([
         "-DAUDIO=$$top/$(execpath //audio:libaudio)",
         "-DAUDIOD=$$top/$(execpath //audiod:libaudiod.a)",
@@ -36,6 +38,36 @@ sh_test(
     srcs = ["//tests/plugin:run.sh"],
     args = ["$(rootpath :port_check)", "$(rootpath //audiod:ivx-audiod-fixture)", "$(rootpath //audiod:ivx-audiod)"],
     data = [":port_check", "//audiod:ivx-audiod", "//audiod:ivx-audiod-fixture", "@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+    tags = ["block-network"],  # ivx-audiod serves the plugins' nodes, too
+)
+
+cc_binary(
+    name = "audio-plugin",
+    testonly = True,
+    srcs = ["plugin.cc"],
+    deps = ["//audiod/node:messages"],
+)
+
+# The port for plugins that are Theia nodes, with processes that are killed and frozen.
+sh_test(
+    name = "audio_node_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = [
+        "$(rootpath :node_check)",
+        "$(rootpath //audiod:ivx-audiod-fixture)",
+        "$(rootpath //audiod:ivx-audiod)",
+        "$(rootpath :audio-plugin)",
+    ],
+    data = [
+        ":audio-plugin",
+        ":node_check",
+        "//audiod:ivx-audiod",
+        "//audiod:ivx-audiod-fixture",
+        "@noble_pipewire//:ROOT",
+        "@noble_pipewire//:runtime",
+    ],
+    tags = ["block-network"],  # TIPC's names are the namespace's: nothing outside is met
 )
 
 # The System UI as a client of the service.

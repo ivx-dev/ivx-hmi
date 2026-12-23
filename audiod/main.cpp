@@ -2,6 +2,9 @@
 // port its clients speak (README.md).
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]
+#ifdef IVX_AUDIO_NODE
+#include "NodePort.h"
+#endif
 #include "Port.h"
 #include "Unit.h"
 #include "Wire.h"
@@ -71,5 +74,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;
     }
+#ifdef IVX_AUDIO_NODE
+    // Beside the socket: without it the car still has its sound.
+    ivx::audio::NodePort node(service, installed.ids);
+    if (!node.listen(&error)) std::fprintf(stderr, "no port for plugin nodes: %s\n", qPrintable(error));
+#endif
     return app.exec();
 }

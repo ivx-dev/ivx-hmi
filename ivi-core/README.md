@@ -23,6 +23,7 @@ the platform owns. Core connects to that host and never starts or stops it.
 
 ```yaml
 name: web-radio                 # the directory's name
+id: 1                           # of its Theia node, if it has one: 1 to 65535, from ivx manifests/addresses.yaml
 targets: [ivx]                  # without ivx: skipped
 needs: [ivx-view/1]
 module:

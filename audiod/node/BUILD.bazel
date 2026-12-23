@@ -1,0 +1,68 @@
+load("@ivx//bazel:contract.bzl", "artheia_fc")
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The audio service's node: its model, what Artheia generates from it, and the
+# handlers. The Qt parts link it as one archive, Theia's runtime included.
+filegroup(
+    name = "model",
+    srcs = ["model/component.art", "model/package.art"],
+    visibility = ["//visibility:public"],
+)
+
+artheia_fc(
+    name = "fc",
+    composition = "Audiod",
+    model = ":model",
+)
+
+HEADERS = ["lib/AudioPort.hh", "lib/Log.hh", "lib/ivxaudio_codecs.hh"]
+
+genrule(
+    name = "generated",
+    srcs = [":fc"],
+    outs = HEADERS + ["system/ivxaudio/ivxaudio.pb.c", "system/ivxaudio/ivxaudio.pb.h"],
+    cmd = """
+        set -eu
+        fc=$(location :fc)
+        cp "$$fc"/apps/Audiod/lib/{AudioPort,Log,ivxaudio_codecs}.hh $(RULEDIR)/lib/
+        proto=$$fc/proto/system/ivxaudio
+        NANOPB_PB2_NO_REBUILD=1 $(execpath @protobuf//:protoc) -I "$$proto" \\
+            --plugin=protoc-gen-nanopb=$(execpath @nanopb//:protoc-gen-nanopb) \\
+            --nanopb_opt=-f$$proto/ivxaudio.options --nanopb_opt=--library-include-format=quote \\
+            --nanopb_out=$(RULEDIR)/system/ivxaudio "$$proto/ivxaudio.proto"
+    """,
+    tools = ["@nanopb//:protoc-gen-nanopb", "@protobuf//:protoc"],
+)
+
+# The messages and the node's type: for the service, and for who asks it.
+cc_library(
+    name = "messages",
+    srcs = ["system/ivxaudio/ivxaudio.pb.c"],
+    hdrs = HEADERS + ["impl/AudioPort_state.hh", "system/ivxaudio/ivxaudio.pb.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = [":interface", "@pero_theia//platform/runtime"],
+)
+
+cc_library(
+    name = "interface",
+    hdrs = ["AudioNode.h"],
+    includes = ["."],
+    deps = ["//audio"],
+)
+
+cc_library(
+    name = "node",
+    srcs = ["AudioNode.cc"],
+    copts = ["-Wall", "-Wextra"],
+    deps = [":interface", ":messages"],
+)
+
+cc_static_library(
+    name = "libaudio_node",
+    visibility = ["//visibility:public"],
+    deps = [":node"],
+)
+
+exports_files(["AudioNode.h"])

@@ -85,6 +85,8 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
         }
         if (plugin.manifest.services.empty()) continue;  // it has nothing to ask for
         out.plugins.insert(plugin.manifest.name);
+        if (const auto id = plugin.manifest.id; id && !out.ids.emplace(id, plugin.manifest.name).second)
+            out.problems << QString("plugin %1: id %2 is already %3's").arg(plugin.manifest.name).arg(id).arg(out.ids.at(id));
         for (const auto& [name, role] : plugin.manifest.services)
             if (auto s = out.config.services.find(name.toStdString()); s != out.config.services.end())
                 s->second.clients.insert(plugin.manifest.name.toStdString());

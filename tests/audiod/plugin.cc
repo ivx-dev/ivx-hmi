@@ -1,0 +1,112 @@
+// A plugin's process as the audio service meets it: a node at the plugins' address
+// with the plugin's id, which asks and is told. For node.cpp, over stdin and stdout.
+//
+//   audio-plugin ID START [--no-address]
+//   request SERVICE MODE MS | renew LEASE | release LEASE | intent SERVICE INTENT
+//     -> "answer REASON LEASE STATE", or "none" when there was no answer
+//   told REVISION LEASE STATE NOTICE REASON RESUME      as decisions come
+// Modes, intents, states and reasons are the model's numbers (audiod/node/model).
+#include "lib/AudioPort.hh"
+
+#include "TipcMux.hh"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <mutex>
+#include <sstream>
+
+#ifndef THEIA_CODEC_system_ivxaudio_FocusDecision
+#define THEIA_CODEC_system_ivxaudio_FocusDecision
+THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusDecision)
+#endif
+
+using namespace system_ivxaudio;
+namespace rt = ::theia::runtime;
+
+struct Nothing {};
+class Plugin : public rt::GenServer<Plugin, Nothing> {
+public:
+    static constexpr const char* kNodeName = "plugin";
+    using GenServer::handle_cast;
+    void handle_cast(const FocusDecision& d, Nothing&) {
+        std::printf("told %llu %llu %d %d %d %d\n", (unsigned long long)d.revision, (unsigned long long)d.lease, int(d.state),
+                    int(d.notice), int(d.reason), int(d.resume));
+        std::fflush(stdout);
+    }
+    void handle_info(const char*, Nothing&) {}
+};
+
+template <size_t N> void put(char (&to)[N], const std::string& from) { std::snprintf(to, N, "%s", from.c_str()); }
+
+int main(int argc, char** argv) {
+    if (argc < 3) return 2;
+    const auto id = uint32_t(std::strtoul(argv[1], nullptr, 10));
+    const std::string start = argv[2][0] == '-' ? "" : argv[2];
+    rt::TipcMux mux;
+    rt::set_process_mux(&mux);
+    Plugin node;
+    if (argc == 3) {
+        auto* bound = mux.bind_node(node, 0xd0495301, id);
+        if (!bound) return 3;
+        mux.register_cast<FocusDecision>(bound, node);
+    }
+    mux.start();
+    node.start();
+    using Audio = rt::RemoteRef<AudioPort, AudioPort::kTipcType, AudioPort::kTipcInstance>;
+    std::unique_ptr<Audio> audio;
+    const auto ask = [&](auto m) {
+        m.plugin = id;
+        put(m.start, start);
+        for (int attempt = 0; attempt < 2; ++attempt) {  // the second for a service that has restarted
+            if (!audio) {
+                audio = std::make_unique<Audio>();
+                if (!audio->connect(300)) break;
+            }
+            const auto r = rt::call<FocusAnswer>(*audio, m, 0, 1000);
+            if (r.tag == rt::CallTag::Reply) {
+                std::printf("answer %d %llu %d\n", int(r.reply.reason), (unsigned long long)r.reply.lease, int(r.reply.state));
+                std::fflush(stdout);
+                return;
+            }
+            audio.reset();
+        }
+        audio.reset();
+        std::puts("none");
+        std::fflush(stdout);
+    };
+    std::puts("ready");
+    std::fflush(stdout);
+    for (std::string line; std::getline(std::cin, line);) {
+        std::istringstream in(line);
+        std::string what, service;
+        in >> what;
+        if (what == "request") {
+            FocusRequest m{};
+            int mode = 0;
+            in >> service >> mode >> m.duration_ms;
+            put(m.service, service);
+            m.mode = decltype(m.mode)(mode);
+            ask(m);
+        } else if (what == "renew") {
+            FocusRenew m{};
+            in >> m.lease;
+            ask(m);
+        } else if (what == "release") {
+            FocusRelease m{};
+            in >> m.lease;
+            ask(m);
+        } else if (what == "intent") {
+            FocusIntent m{};
+            int intent = 0;
+            in >> service >> intent;
+            put(m.service, service);
+            m.intent = decltype(m.intent)(intent);
+            ask(m);
+        }
+    }
+    audio.reset();
+    mux.stop();
+    node.stop();
+}

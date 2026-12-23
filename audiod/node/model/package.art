@@ -1,0 +1,110 @@
+// The audio service's port for plugins (IVX-HMI §19.2; the addresses: ivx manifests/addresses.yaml).
+// The master volume and the whole state are the System UI's, on the service's socket (audiod/README.md).
+package system.ivxaudio
+
+enum FocusState {
+    FOCUS_STATE_UNKNOWN = 0
+    FOCUS_PENDING = 1
+    FOCUS_DELAYED = 2
+    FOCUS_ACTIVE = 3
+    FOCUS_SUSPENDED = 4
+    FOCUS_RELEASED = 5
+    FOCUS_REVOKED = 6
+    FOCUS_DENIED = 7
+}
+enum FocusNotice {
+    FOCUS_NOTICE_NONE = 0
+    FOCUS_GRANTED = 1
+    FOCUS_RESTORED = 2
+    FOCUS_LOSS = 3
+    FOCUS_LOSS_TRANSIENT = 4
+    FOCUS_LOSS_CAN_DUCK = 5
+}
+enum FocusMode {
+    FOCUS_MODE_UNKNOWN = 0
+    FOCUS_GAIN = 1
+    FOCUS_GAIN_TRANSIENT = 2
+    FOCUS_GAIN_MAY_DUCK = 3
+}
+enum PlaybackIntent {
+    INTENT_UNKNOWN = 0
+    INTENT_PLAYING = 1
+    INTENT_PAUSED = 2
+    INTENT_STOPPED = 3
+    INTENT_SOURCE_CHANGED = 4
+}
+enum FocusReason {
+    FOCUS_OK = 0
+    FOCUS_UNKNOWN_PLUGIN = 1        // no plugin of this id is installed that may ask
+    FOCUS_UNKNOWN_SERVICE = 2       // not in its manifest or not in the platform's table; an intent: not asked for yet
+    FOCUS_UNKNOWN_LEASE = 3         // also another plugin's, and one from before its restart
+    FOCUS_IN_USE = 4                // another plugin has the service
+    FOCUS_INVALID = 5               // a value that makes no sense
+    FOCUS_NOT_COMPATIBLE = 6        // the policy's no, beside what plays now
+    FOCUS_QUEUE_FULL = 7
+    FOCUS_EXPIRED = 8               // not renewed in time, or its time was over
+    FOCUS_PREEMPTED = 9             // another source took over
+    FOCUS_USER = 10                 // the person stopped or changed the source while it was suspended
+    FOCUS_GIVEN_BACK = 11
+    FOCUS_SUPERSEDED = 12           // the same service was asked for again
+    FOCUS_AUDIO_FAILED = 13         // the audio graph did not do it
+    FOCUS_NO_ANSWER = 14            // the service is too busy: nothing was done
+}
+
+// `plugin` is the plugin's id and its node's instance; `start` names one process of it. Another start is a new
+// process: what the one before it held ends.
+message FocusRequest {
+    uint32 plugin
+    string start [max_size:16]
+    string service [max_size:32]    // the system part that makes the sound: mpd
+    FocusMode mode
+    uint32 duration_ms              // for the transient modes, at most 15000
+}
+message FocusRenew {
+    uint32 plugin
+    string start [max_size:16]
+    uint64 lease
+}
+message FocusRelease {
+    uint32 plugin
+    string start [max_size:16]
+    uint64 lease
+}
+message FocusIntent {
+    uint32 plugin
+    string start [max_size:16]
+    string service [max_size:32]
+    PlaybackIntent intent
+}
+message FocusAnswer {
+    FocusReason reason
+    uint64 lease
+    FocusState state                // of a request: pending, delayed or denied. Active is always a decision
+}
+// To the one plugin it concerns, by its address. A lower revision than the last one is old.
+message FocusDecision {
+    uint64 revision
+    uint64 lease
+    FocusState state
+    FocusNotice notice
+    FocusReason reason
+    bool resume                     // with restored: play again
+}
+interface clientServer AudioFocus {
+    operation Request(in request: FocusRequest) returns FocusAnswer
+    operation Renew(in renew: FocusRenew) returns FocusAnswer
+    operation Release(in release: FocusRelease) returns FocusAnswer
+    operation Intent(in intent: FocusIntent) returns FocusAnswer
+}
+interface senderReceiver AudioDecisions {
+    data FocusDecision decision
+}
+
+node atomic AudioPort {
+    tipc type=0xD0495303 instance=0
+    tag = "AUD"
+    ports {
+        server focus provides AudioFocus
+        sender decisions provides AudioDecisions
+    }
+}

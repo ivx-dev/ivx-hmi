@@ -4,7 +4,10 @@
 // and one whose first packet is anything else is the System UI. It refuses the
 // product's directory, and it is never packaged.
 //
-//   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR
+//   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR [--node]
+//
+// --node: also the port for plugins that are Theia nodes, at the product's own
+// address. Only in a network namespace of the test's own.
 //
 // Prints "listening". Commands on stdin, each answered with "done":
 //   play UNIT      a sound of this service appears in the graph
@@ -13,7 +16,11 @@
 //   call [MS]      one that does not: the others pause
 //   end            the prompt or call is over
 //   take           another media source takes over for good
+//   hold MS        it does nothing else for so long, then prints "held"
 //   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
+#ifdef IVX_AUDIO_NODE
+#include "NodePort.h"
+#endif
 #include "Port.h"
 #include "Wire.h"
 #include <QCommandLineParser>
@@ -21,6 +28,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QThread>
 #include <cstdio>
 #include <iostream>
 #include <poll.h>
@@ -65,7 +73,7 @@ struct Inner {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
-    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}});
+    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}});
     options.process(app);
     const auto path = options.value("socket");
     const auto directory = QFileInfo(path).dir().canonicalPath();
@@ -83,6 +91,14 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;
     }
+
+#ifdef IVX_AUDIO_NODE
+    NodePort node(service, installed.ids);
+    if (options.isSet("node") && !node.listen(&error)) {
+        std::fprintf(stderr, "%s\n", qPrintable(error));
+        return 1;
+    }
+#endif
 
     // Ids no connection of the port has.
     Inner prompt(service, 1ull << 40, "navigation"), other(service, 1ull << 41, "mediaplayer");
@@ -114,6 +130,9 @@ int main(int argc, char** argv) {
                 prompt.end();
             } else if (what == "take") {
                 other.ask(FocusMode::Gain, 0);
+            } else if (what == "hold") {
+                QThread::msleep(ms);
+                std::puts("held");
             } else if (what == "volume") {
                 for (const auto& [unit, node] : sounds) {
                     const auto& sim = *service.simulated();

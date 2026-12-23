@@ -1,0 +1,5 @@
+package system.ivxaudio
+
+composition Audiod { prototype AudioPort audio_port }
+
+cluster IvxAudio { composition Audiod ivx_audiod }

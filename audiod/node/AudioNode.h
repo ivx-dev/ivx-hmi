@@ -1,0 +1,55 @@
+#pragma once
+
+// The audio service on Theia's transport, for plugins: a node that is asked and
+// that tells. Neither Qt nor Theia shows here; NodePort is its other side.
+#include "Audio.h"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+
+namespace ivx::audio {
+
+struct PluginAsk {
+    enum What { Request, Renew, Release, Report } what = Request;
+    uint32_t plugin = 0;
+    std::string start, service;
+    std::optional<FocusMode> mode;    // none: no such mode
+    std::optional<Intent> intent;     // none: no such intent
+    Millis duration = 0;
+    LeaseId lease = 0;
+};
+struct PluginAnswer {
+    Reason reason = Reason::None;
+    LeaseId lease = 0;
+    LeaseState state = LeaseState::Requested;
+};
+
+// What the service decides, on its way to one process of one plugin.
+class Teller {
+public:
+    virtual ~Teller() = default;  // waits for what is under way, at most about a second
+    virtual void tell(const FocusEvent& event) = 0;  // returns at once
+    virtual void close() = 0;                        // nothing more is told
+    virtual bool closed() const = 0;                 // and its end would not wait any more
+};
+
+class AudioNode {
+public:
+    struct Host {
+        virtual ~Host() = default;
+        // On the node's thread. None: the service did not get to it, nothing was done.
+        virtual std::optional<PluginAnswer> asked(const PluginAsk& ask) = 0;
+        // On a thread of its own: the address of this plugin's node has gone.
+        virtual void gone(uint32_t plugin) = 0;
+    };
+    // None when there is no such transport here or the address is taken: `error`.
+    static std::unique_ptr<AudioNode> start(Host& host, std::string* error);
+    virtual ~AudioNode() = default;
+
+    // `lost` (once, on the teller's thread): it does not listen, or is not there.
+    virtual std::unique_ptr<Teller> teller(uint32_t plugin, std::function<void()> lost) = 0;
+};
+
+}  // namespace ivx::audio
