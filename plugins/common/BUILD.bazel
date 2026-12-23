@@ -5,7 +5,7 @@ package(default_visibility = ["//visibility:public"])
 
 # What every plugin and IVI Core share (README.md). The generated files are committed:
 # plugins/generate plugins/common.
-exports_files(["proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
+exports_files(["net/Server.h", "proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
 
 node_messages(
     name = "messages",
@@ -86,4 +86,31 @@ cc_library(
     hdrs = ["SettingsView.h", "View.h"],
     includes = ["."],
     deps = [":messages", ":settings_fields", ":view_link", ":words", "@pero_theia//platform/runtime:node_library_headers", "@qt//:core"],
+)
+
+# For a process that reads from the internet: plain C++ on libcurl, no Theia.
+cc_library(
+    name = "net",
+    srcs = ["net/Get.cpp"],
+    hdrs = ["net/Get.h"],
+    copts = ["-Wall", "-Wextra"],
+    includes = ["net"],
+    linkopts = ["-pthread"],
+    deps = ["@curl"],
+)
+
+# A server on this machine, for the tests of such a process.
+cc_library(
+    name = "net_server",
+    testonly = True,
+    hdrs = ["net/Server.h"],
+    includes = ["net"],
+)
+
+cc_test(
+    name = "net_test",
+    size = "small",
+    srcs = ["net/get_test.cpp"],
+    copts = ["-Wall", "-Wextra"],
+    deps = [":net", ":net_server"],
 )

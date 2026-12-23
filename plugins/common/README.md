@@ -9,6 +9,7 @@ the QML, which IVI Core loads. Theia's scaffold writes both; this is IVX's part 
 | `Kept` | the process | what goes on after a crash; and where the folders are that `plugin.yaml` asks for |
 | `Settings` | the process | what a person set, kept through a restart and an update |
 | `SettingsView.h` | the view's node | the same for a panel: `settings` and `settings_set` |
+| `net/Get.h` | the process | what it reads from the internet: a GET, from the hosts it was made with and no others, and an end that waits for nobody. Target `:net`; it alone brings libcurl |
 | `//bazel:plugin.bzl` | the build | `NAME.tar`, the folder as it is installed, and `Model`, what the process says of its messages |
 | `ViewLink.h` | view and Core | all that crosses between them: states, calls, answers, as Qt's own types |
 | `View.h` | the view's node | takes the plugin's events, reads the state on a new connection, makes the person's calls |
