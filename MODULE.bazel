@@ -55,12 +55,12 @@ exports_files(["ninja"])
 bazel_dep(name = "ivx", version = "0.0.0")
 git_override(
     module_name = "ivx",
-    commit = "6aa5d43a5c3d499f24ebb86065065ffabe05adc2",
+    commit = "e76d60b0f1e4a48990f7248e6317884017e8c174",
     remote = "https://github.com/ivx-dev/ivx.git",
 )
 git_override(
     module_name = "pero_theia",
-    commit = "bfa3cb40067e874cdeb93880c558dd9bb2747f9e",
+    commit = "9f76ff12bb51d74d064203d1d8159ad605f3f0e4",
     remote = "https://github.com/perotheia/theia.git",
 )
 
