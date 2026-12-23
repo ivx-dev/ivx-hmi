@@ -29,6 +29,12 @@ int main(int argc, char** argv) {
     CHECK(titles() == (QStringList{"BBC News: Bridge opens", "Deutsche Welle: Trains run again", "BBC News: Rain in the north", "BBC News: Third", "BBC News: Fourth"}));
     std::puts("PASS FE-01 newest first and four of one publisher at most; one that refuses and one that sends no feed take nothing from the others");
 
+    const auto answer = QJsonDocument::fromJson(rig.core->ask(R"(call feeds settings_set {"bbc":false})").toUtf8()).object();
+    CHECK(answer["done"] == true && wait([&] { return titles() == QStringList{"Deutsche Welle: Trains run again"}; }) && readings()[0] == "BBC News: switched off");
+    CHECK(rig.kill(feeds) && wait([&] { return titles() == QStringList{"Deutsche Welle: Trains run again"}; }));
+    CHECK(rig.core->ask(R"(call feeds settings_set {"bbc":true})").contains("true") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000));
+    std::puts("PASS FE-04 a publisher that is switched off is gone at once and after a crash, and comes back when it is switched on");
+
     // An end of the car's net: what was read stays with the process, but a new one has nothing.
     press.closed();
     CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.title", "No publisher can be reached", 10000));

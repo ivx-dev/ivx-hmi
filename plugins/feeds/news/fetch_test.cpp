@@ -27,8 +27,8 @@ struct One {
               came.push_back(std::move(f));
               wake.notify_all();
           }, scheme) {}
-    Fetched get(size_t i = 0) {
-        fetch.get(i);
+    Fetched get(size_t i = 0, bool anew = false) {
+        fetch.get(i, anew);
         std::unique_lock lock(mutex);  // system_clock: gcc 11's thread check does not know the other wait
         if (!wake.wait_until(lock, std::chrono::system_clock::now() + std::chrono::seconds(30), [this] { return !came.empty(); }))
             return {Fetched::New, {}, "NOTHING CAME"};
@@ -47,6 +47,7 @@ void well() {
     const auto a = one.get();
     CHECK(a.what == Fetched::New && a.stories.size() == 1 && a.stories[0].title == "One");
     CHECK(one.get().what == Fetched::NotChanged);
+    CHECK(one.get(0, true).what == Fetched::New);
     CHECK(one.get(1).what == Fetched::New && one.get(1).what == Fetched::New);  // each publisher's mark is its own
 }
 

@@ -20,17 +20,22 @@ python3 plugins/feeds/news/mutate.py        # each fault put in must be found
 ## What leaves the car
 
 A request for the same page as everybody's, to the four hosts in `plugin.yaml` and no other, also when one of them
-sends it elsewhere. No cookie, and nothing of the car, the person or what was asked: a search is done here, in what
+sends it elsewhere. A publisher that is switched off is not asked. No cookie, and nothing of the car, the person or what was asked: a search is done here, in what
 was read. `news/fetch_test` holds the list in `plugin.yaml` against the one in `news/News.cpp`.
 
 ## When it reads
 
 At the start, then every 15 minutes. After a failure 30 s later, doubled each time up to the 15 minutes; after a refusal
 (403, 404) in an hour. A question never makes it read, and no answer waits for the network: it is what was read last,
-with its age. Stories stay for two days, also while nobody can be reached, but not over an end of the process.
+with its age. A story goes when its publisher's feed no longer has it, after two days, and when that feed could not
+be read for an hour; all of them go with the process: nothing of a story is written down.
+
+## Which publishers
+
+The list is in the code, `news/News.cpp`, with the hosts in `plugin.yaml`: the demonstration's choice, not settled for
+a car that is sold (their terms). The person switches each one on and off in the settings; Nina cannot.
 
 ## Not there yet
 
 - The panels for Home and full, on the common frame and controls. Until then the view is one line.
-- A choice of publishers by the person: the settings that all plugins share.
 - `nina/` tried with her real model.

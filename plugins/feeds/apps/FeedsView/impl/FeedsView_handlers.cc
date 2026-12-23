@@ -1,5 +1,8 @@
 #include "lib/FeedsView.hh"
 
+#include "SettingsView.h"
+#include "settings.hh"
+
 #include <QDateTime>
 
 namespace system_feeds {
@@ -9,7 +12,7 @@ namespace rt = ::theia::runtime;
 // The words are the view's: a code is a word for the QML, and one it does not know is empty.
 namespace {
 const char* word(FeedsPhase p) {
-    return p == FEEDS_LOADING ? "loading" : p == FEEDS_READY ? "ready" : p == FEEDS_OFFLINE ? "offline" : "";
+    return p == FEEDS_LOADING ? "loading" : p == FEEDS_READY ? "ready" : p == FEEDS_OFFLINE ? "offline" : p == FEEDS_NONE_ON ? "none on" : "";
 }
 const char* word(FeedsReading r) {
     switch (r) {
@@ -17,6 +20,7 @@ const char* word(FeedsReading r) {
     case FEEDS_NOT_REACHED: return "not reached";
     case FEEDS_REFUSED: return "refused";
     case FEEDS_NOT_UNDERSTOOD: return "not understood";
+    case FEEDS_SWITCHED_OFF: return "switched off";
     default: return "";
     }
 }
@@ -44,8 +48,12 @@ QVariantMap FeedsInView::map(const State& s) {
     return {{"phase", word(s.phase)}, {"stories", stories}, {"publishers", publishers}};
 }
 
-// It only shows: a press opens and closes a story within the view.
-std::optional<QVariantMap> FeedsInView::act(Ref&, const ivx::ViewCall&, const Tell&) { return QVariantMap{{"done", false}}; }
+// It only shows, and has the settings: a press opens and closes a story within the view.
+std::optional<QVariantMap> FeedsInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell&) {
+    if (ivx::isSettings(call))
+        return ivx::settings<FeedsSettingsGet, FeedsSettingsSet, FeedsSettingsNow, FeedsSettingsAnswer>(plugin, call);
+    return QVariantMap{{"done", false}};
+}
 
 void FeedsView::init(FeedsViewState& s) { s.view.init(*this); }
 void FeedsView::handle_cast(const FeedsPage& m, FeedsViewState& s) { s.view.event(m); }

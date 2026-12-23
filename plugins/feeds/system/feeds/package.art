@@ -8,6 +8,7 @@ enum FeedsPhase {
     FEEDS_LOADING = 1               // nothing has been read since the start
     FEEDS_READY = 2
     FEEDS_OFFLINE = 3               // no publisher can be read now; the stories there are may be old
+    FEEDS_NONE_ON = 4               // the person has switched every publisher off
 }
 // How the last reading of one publisher ended.
 enum FeedsReading {
@@ -16,6 +17,7 @@ enum FeedsReading {
     FEEDS_NOT_REACHED = 2
     FEEDS_REFUSED = 3
     FEEDS_NOT_UNDERSTOOD = 4        // an answer, but no feed
+    FEEDS_SWITCHED_OFF = 5          // by the person: not asked, and nothing of it is kept
 }
 message FeedsPublisher {
     string name [max_size:48]
@@ -44,7 +46,7 @@ message FeedsPage {
     repeated FeedsPublisher publishers [max_count:8]
 }
 message FeedsStories {
-    PluginReason reason             // PLUGIN_NO_SUCH: that publisher is not on the list
+    PluginReason reason             // PLUGIN_NO_SUCH: that publisher is not on the list, or switched off
     FeedsPhase phase
     repeated FeedsStory stories [max_count:10]
 }
@@ -56,11 +58,33 @@ message FeedsNews {
     uint32 top                      // how many, 10 at most; 0: five
 }
 
-// All three read what is there. None of them waits for the network.
+// Which publishers are read: the person's, on the screen. The list itself is news/News.cpp, with their hosts in plugin.yaml.
+message FeedsSettings {
+    bool bbc = true
+    bool dw = true
+    bool guardian = true
+    bool npr = true
+}
+message FeedsSettingsGet { }
+message FeedsSettingsNow {
+    PluginStamp stamp
+    FeedsSettings settings
+    repeated string set_back [max_size:32 max_count:16]     // whose stored value an update made invalid
+}
+message FeedsSettingsSet { FeedsSettings settings }
+message FeedsSettingsAnswer {
+    PluginReason reason
+    string wrong [max_size:32]          // with PLUGIN_INVALID: which one
+    FeedsSettingsNow now
+}
+
+// The first three read what is there. None of them waits for the network.
 interface clientServer FeedsControl {
     operation Now(in request: FeedsNow) returns FeedsState
     operation Show(in request: FeedsShow) returns FeedsPage
     operation News(in request: FeedsNews) returns FeedsStories
+    operation SettingsGet(in request: FeedsSettingsGet) returns FeedsSettingsNow
+    operation SettingsSet(in request: FeedsSettingsSet) returns FeedsSettingsAnswer
 }
 interface senderReceiver FeedsEvents { data FeedsPage feeds_page }
 

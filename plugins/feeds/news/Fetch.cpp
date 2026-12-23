@@ -17,11 +17,11 @@ std::vector<std::string> hosts(const std::vector<Publisher>& list) {
 Fetch::Fetch(std::vector<Publisher> list, Got got, const std::string& scheme)
     : list_(std::move(list)), got_(std::move(got)), get_("ivx-feeds/0.1", hosts(list_), scheme) {}
 
-void Fetch::get(size_t publisher) {
+void Fetch::get(size_t publisher, bool anew) {
     net::Headers headers;
     {
         const std::lock_guard lock(mutex_);
-        if (const auto known = etag_.find(publisher); known != etag_.end()) headers["If-None-Match"] = known->second;
+        if (const auto known = etag_.find(publisher); !anew && known != etag_.end()) headers["If-None-Match"] = known->second;
     }
     get_.ask(list_.at(publisher).url, std::move(headers),
              [this, publisher](const net::Answer& a) { got_(publisher, understood(publisher, a)); });

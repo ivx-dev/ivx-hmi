@@ -187,6 +187,10 @@ int main(int argc, char** argv) {
             feeds_plugin_cfg, feeds_plugin);
         config_mux.register_call<FeedsNews, FeedsStories>(
             feeds_plugin_cfg, feeds_plugin);
+        config_mux.register_call<FeedsSettingsGet, FeedsSettingsNow>(
+            feeds_plugin_cfg, feeds_plugin);
+        config_mux.register_call<FeedsSettingsSet, FeedsSettingsAnswer>(
+            feeds_plugin_cfg, feeds_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its

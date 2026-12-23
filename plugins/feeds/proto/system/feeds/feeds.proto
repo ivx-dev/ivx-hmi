@@ -11,6 +11,7 @@ enum FeedsPhase {
     FeedsPhase_FEEDS_LOADING = 1;
     FeedsPhase_FEEDS_READY = 2;
     FeedsPhase_FEEDS_OFFLINE = 3;
+    FeedsPhase_FEEDS_NONE_ON = 4;
 }
 
 enum FeedsReading {
@@ -19,6 +20,7 @@ enum FeedsReading {
     FeedsReading_FEEDS_NOT_REACHED = 2;
     FeedsReading_FEEDS_REFUSED = 3;
     FeedsReading_FEEDS_NOT_UNDERSTOOD = 4;
+    FeedsReading_FEEDS_SWITCHED_OFF = 5;
 }
 
 message FeedsPublisher {
@@ -66,5 +68,32 @@ message FeedsNews {
     string publisher = 1;
     string words = 2;
     uint32 top = 3;
+}
+
+message FeedsSettings {
+    bool bbc = 1;
+    bool dw = 2;
+    bool guardian = 3;
+    bool npr = 4;
+}
+
+message FeedsSettingsGet {
+    // empty body
+}
+
+message FeedsSettingsNow {
+    system_ivx_plugin.PluginStamp stamp = 1;
+    FeedsSettings settings = 2;
+    repeated string set_back = 3;
+}
+
+message FeedsSettingsSet {
+    FeedsSettings settings = 1;
+}
+
+message FeedsSettingsAnswer {
+    system_ivx_plugin.PluginReason reason = 1;
+    string wrong = 2;
+    FeedsSettingsNow now = 3;
 }
 

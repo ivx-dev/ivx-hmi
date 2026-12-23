@@ -39,11 +39,13 @@ FeedsPhase wire(Phase p) {
     case Phase::Loading: return FEEDS_LOADING;
     case Phase::Ready: return FEEDS_READY;
     case Phase::Offline: return FEEDS_OFFLINE;
+    case Phase::NoneOn: return FEEDS_NONE_ON;
     }
     return FEEDS_PHASE_UNKNOWN;
 }
 
 FeedsReading wire(const Source& s) {
+    if (!s.on) return FEEDS_SWITCHED_OFF;
     if (!s.tried) return FEEDS_READING_UNKNOWN;
     switch (s.last) {
     case Fetched::New:
@@ -62,10 +64,31 @@ template <class M> void ago(M& m, int64_t minutes) {
     m.minutes_ago_count = 1;
 }
 
-template <class M> void head(M& m, const FeedsPluginState& s) {
+template <class M> void stamp(M& m, const FeedsPluginState& s) {
     m.has_stamp = true;
     put(m.stamp.start, s.start);
     m.stamp.revision = s.news->revision();
+}
+
+FeedsSettingsNow set(const FeedsPluginState& s) {
+    FeedsSettingsNow m{};
+    stamp(m, s);
+    s.settings->tell(m);
+    return m;
+}
+
+// By their ids, whatever the order of the list.
+std::vector<bool> chosen(const FeedsPluginState& s) {
+    std::vector<bool> on(s.news->list().size(), true);
+    ivx::plugin::SettingsOf<FeedsSettings>::each(s.settings->now(), [&](const char* key, const bool& value, const auto&) {
+        for (size_t i = 0; i < on.size(); ++i)
+            if (s.news->list()[i].id == key) on[i] = value;
+    });
+    return on;
+}
+
+template <class M> void head(M& m, const FeedsPluginState& s) {
+    stamp(m, s);
     m.phase = wire(s.news->phase());
     for (size_t i = 0; i < s.news->list().size() && m.publishers_count < std::size(m.publishers); ++i) {
         auto& to = m.publishers[m.publishers_count++];
@@ -105,13 +128,15 @@ FeedsPage page(const FeedsPluginState& s) {
 
 void FeedsPlugin::init(FeedsPluginState& s) {
     s.start = ivx::plugin::newStart();
+    s.settings = std::make_unique<ivx::plugin::Settings<FeedsSettings>>("feeds");
+    for (const auto& line : s.settings->said()) rt::process_logger().warn(line);
     // For tests: their own server in place of the publishers', "http://127.0.0.1:PORT".
     std::vector<Publisher> list = publishers();
     const char* stand_in = std::getenv("IVX_FEEDS_FROM");
     if (stand_in)
         for (auto& p : list) p.url = std::string(stand_in) + "/" + p.id;
     s.news = std::make_unique<News>(
-        steady, wall, [&s](size_t i) { s.fetch->get(i); }, [this, &s] {
+        steady, wall, [&s](size_t i, bool anew) { s.fetch->get(i, anew); }, [this, &s] {
             broadcast_events_feeds_page(page(s));
             if (s.nina) s.nina->changed(s.news->revision());
         }, list);
@@ -125,6 +150,7 @@ void FeedsPlugin::init(FeedsPluginState& s) {
             rt::post_info(*this, "came");
         },
         stand_in ? "http" : "https");
+    s.news->choose(chosen(s));
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<FeedsPage>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.1.0", ivx::plugin::Model};
@@ -172,6 +198,20 @@ FeedsStories FeedsPlugin::handle_call(const FeedsNews& m, FeedsPluginState& s) {
     const auto found = s.news->stories(a);
     out.reason = found ? system_ivx_plugin::PLUGIN_OK : system_ivx_plugin::PLUGIN_NO_SUCH;
     if (found) stories(out, *found, *s.news);
+    return out;
+}
+
+FeedsSettingsNow FeedsPlugin::handle_call(const FeedsSettingsGet&, FeedsPluginState& s) { return set(s); }
+
+FeedsSettingsAnswer FeedsPlugin::handle_call(const FeedsSettingsSet& m, FeedsPluginState& s) {
+    using Set = ivx::plugin::Settings<FeedsSettings>::Set;
+    FeedsSettingsAnswer out{};
+    const auto done = m.has_settings ? s.settings->set(m.settings) : Set::Wrong;  // nothing said is not "all off"
+    out.reason = done == Set::Done ? system_ivx_plugin::PLUGIN_OK : done == Set::Wrong ? system_ivx_plugin::PLUGIN_INVALID : system_ivx_plugin::PLUGIN_REFUSED;
+    put(out.wrong, s.settings->wrong());
+    if (done == Set::Done) s.news->choose(chosen(s));  // tells every panel, and Nina
+    out.has_now = true;
+    out.now = set(s);
     return out;
 }
 

@@ -53,6 +53,22 @@ THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsNews)
 #define THEIA_CODEC_system_feeds_FeedsStories
 THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsStories)
 #endif
+#ifndef THEIA_CODEC_system_feeds_FeedsSettingsGet
+#define THEIA_CODEC_system_feeds_FeedsSettingsGet
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsGet)
+#endif
+#ifndef THEIA_CODEC_system_feeds_FeedsSettingsNow
+#define THEIA_CODEC_system_feeds_FeedsSettingsNow
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsNow)
+#endif
+#ifndef THEIA_CODEC_system_feeds_FeedsSettingsSet
+#define THEIA_CODEC_system_feeds_FeedsSettingsSet
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsSet)
+#endif
+#ifndef THEIA_CODEC_system_feeds_FeedsSettingsAnswer
+#define THEIA_CODEC_system_feeds_FeedsSettingsAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsAnswer)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `FeedsPhase` / `FEEDS_PHASE_UNKNOWN`
@@ -66,10 +82,12 @@ inline constexpr FeedsPhase FEEDS_PHASE_UNKNOWN = system_feeds_FeedsPhase_FeedsP
 inline constexpr FeedsPhase FEEDS_LOADING = system_feeds_FeedsPhase_FeedsPhase_FEEDS_LOADING;
 inline constexpr FeedsPhase FEEDS_READY = system_feeds_FeedsPhase_FeedsPhase_FEEDS_READY;
 inline constexpr FeedsPhase FEEDS_OFFLINE = system_feeds_FeedsPhase_FeedsPhase_FEEDS_OFFLINE;
+inline constexpr FeedsPhase FEEDS_NONE_ON = system_feeds_FeedsPhase_FeedsPhase_FEEDS_NONE_ON;
 using FeedsReading = system_feeds_FeedsReading;
 inline constexpr FeedsReading FEEDS_READING_UNKNOWN = system_feeds_FeedsReading_FeedsReading_FEEDS_READING_UNKNOWN;
 inline constexpr FeedsReading FEEDS_READ = system_feeds_FeedsReading_FeedsReading_FEEDS_READ;
 inline constexpr FeedsReading FEEDS_NOT_REACHED = system_feeds_FeedsReading_FeedsReading_FEEDS_NOT_REACHED;
 inline constexpr FeedsReading FEEDS_REFUSED = system_feeds_FeedsReading_FeedsReading_FEEDS_REFUSED;
 inline constexpr FeedsReading FEEDS_NOT_UNDERSTOOD = system_feeds_FeedsReading_FeedsReading_FEEDS_NOT_UNDERSTOOD;
+inline constexpr FeedsReading FEEDS_SWITCHED_OFF = system_feeds_FeedsReading_FeedsReading_FEEDS_SWITCHED_OFF;
 }  // namespace system_feeds

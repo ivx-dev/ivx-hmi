@@ -23,6 +23,7 @@ cc_library(
     copts = ["-std=c++17", "-fPIC"],
     deps = [
         "//news",
+        "//:settings",
         "@ivx_hmi//plugins/common:plugin",
         "@pero_theia//platform/runtime:runtime",
     ],

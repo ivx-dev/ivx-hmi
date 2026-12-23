@@ -21,7 +21,7 @@ public:
     // `scheme` is another for tests alone.
     Fetch(std::vector<Publisher> list, Got got, const std::string& scheme = "https");
 
-    void get(size_t publisher);  // returns at once
+    void get(size_t publisher, bool anew);  // returns at once. anew: whole, also when it is what was last read
 
 private:
     Fetched understood(size_t publisher, const net::Answer& a);

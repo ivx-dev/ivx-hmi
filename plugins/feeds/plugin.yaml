@@ -6,6 +6,13 @@ targets: [ivx]
 needs: [ivx-view/2]
 # The publishers, all of them (news/News.cpp). It asks these and no other; nothing of the person's goes out.
 hosts: [feeds.bbci.co.uk, rss.dw.com, www.theguardian.com, feeds.npr.org]
+system:
+  folders: [state]         # where its settings are kept
+settings:                  # which are read; all are the demonstration's own choice
+  - {key: bbc, label: "BBC News"}
+  - {key: dw, label: "Deutsche Welle"}
+  - {key: guardian, label: "The Guardian"}
+  - {key: npr, label: "NPR"}
 view:
   title: News
   library: libFeedsView.so

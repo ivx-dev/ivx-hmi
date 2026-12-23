@@ -10,7 +10,8 @@ Item {
         text: !panel.model.available ? panel.model.link
             : panel.stories.length ? panel.stories[0].title
             : panel.model.state.phase === "loading" ? "Reading the news…"
-            : panel.model.state.phase === "offline" ? "No publisher can be reached" : "No news"
+            : panel.model.state.phase === "offline" ? "No publisher can be reached"
+            : panel.model.state.phase === "none on" ? "Every publisher is switched off" : "No news"
         textFormat: Text.PlainText
     }
 }

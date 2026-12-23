@@ -1,6 +1,7 @@
 #include "News.h"
 
 #include <algorithm>
+#include <utility>
 #include <cctype>
 
 namespace ivx::feeds {
@@ -45,7 +46,7 @@ const std::vector<Publisher>& publishers() {
     return List;
 }
 
-News::News(Clock ms, Clock wall, std::function<void(size_t)> fetch, std::function<void()> told, std::vector<Publisher> list)
+News::News(Clock ms, Clock wall, std::function<void(size_t, bool)> fetch, std::function<void()> told, std::vector<Publisher> list)
     : ms_(std::move(ms)), wall_(std::move(wall)), fetch_(std::move(fetch)), told_(std::move(told)), list_(std::move(list)),
       feeds_(list_.size()) {}
 
@@ -53,10 +54,32 @@ void News::tick() {
     const int64_t now = ms_();
     for (size_t i = 0; i < feeds_.size(); ++i) {
         Feed& f = feeds_[i];
-        if (f.asked || (f.source.tried && now < f.due)) continue;
+        if (!f.stories.empty() && now - f.good > Held) {
+            f.stories.clear();
+            change();
+        }
+        if (!f.source.on || f.asked || (f.source.tried && now < f.due)) continue;
         f.asked = true;
-        fetch_(i);
+        fetch_(i, f.stories.empty());
     }
+}
+
+void News::change() {
+    ++revision_;
+    told_();
+}
+
+void News::choose(const std::vector<bool>& on) {
+    bool changed = false;
+    for (size_t i = 0; i < feeds_.size() && i < on.size(); ++i) {
+        if (feeds_[i].source.on == on[i]) continue;
+        const bool asked = feeds_[i].asked;  // an answer that is still to come is the old one's
+        feeds_[i] = {};
+        feeds_[i].source.on = on[i];
+        feeds_[i].asked = feeds_[i].stale = asked;
+        changed = true;
+    }
+    if (changed) change();
 }
 
 void News::got(size_t i, Fetched what) {
@@ -66,10 +89,12 @@ void News::got(size_t i, Fetched what) {
     const Source before = f.source;
     const bool well = what.what == Fetched::New || what.what == Fetched::NotChanged;
     f.asked = false;
+    if (std::exchange(f.stale, false)) return;
     f.source.tried = true;
     f.source.last = what.what;
     if (well) {
         f.source.read = wall_();
+        f.good = ms_();
         f.wait = 0;
         f.due = ms_() + Again;
     } else {
@@ -82,19 +107,18 @@ void News::got(size_t i, Fetched what) {
         f.stories = std::move(what.stories);
         changed = true;
     }
-    if (changed || phase != this->phase()) {
-        ++revision_;
-        told_();
-    }
+    if (changed || phase != this->phase()) change();
 }
 
 Phase News::phase() const {
-    bool all = true;
+    bool all = true, any = false;
     for (const Feed& f : feeds_) {
+        if (!f.source.on) continue;
+        any = true;
         if (!f.source.tried) all = false;
         else if (f.source.last == Fetched::New || f.source.last == Fetched::NotChanged) return Phase::Ready;
     }
-    return all ? Phase::Offline : Phase::Loading;
+    return !any ? Phase::NoneOn : all ? Phase::Offline : Phase::Loading;
 }
 
 int64_t News::minutes(const Story& s) const {
@@ -112,6 +136,7 @@ std::optional<std::vector<Item>> News::stories(const Asked& asked) const {
             // "the BBC" and "Guardian": one name within the other, in whole words.
             const std::string name = folded(list_[i].name), id = folded(list_[i].id);
             if (name.find(wanted) == name.npos && wanted.find(id) == wanted.npos && wanted.find(name) == wanted.npos) continue;
+            if (!feeds_[i].source.on) continue;
             known = true;
         }
         for (const Story& s : feeds_[i].stories)

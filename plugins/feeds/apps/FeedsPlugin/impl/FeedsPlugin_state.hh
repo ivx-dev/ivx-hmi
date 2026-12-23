@@ -4,6 +4,8 @@
 #include "Attach.h"
 #include "Fetch.h"
 #include "News.h"
+#include "Settings.h"
+#include "settings.hh"
 
 #include <deque>
 #include <memory>
@@ -13,8 +15,11 @@
 
 namespace system_feeds {
 
+using FeedsSettings = system_feeds_FeedsSettings;
+
 struct FeedsPluginState {
     std::string start;
+    std::unique_ptr<ivx::plugin::Settings<FeedsSettings>> settings;
     std::unique_ptr<ivx::feeds::News> news;
     std::unique_ptr<ivx::plugin::Attach> core, nina;  // one each: neither waits for the other
 

@@ -11,7 +11,8 @@ struct Case {
     int64_t ms = 1000, wall = 1'800'000'000;
     std::vector<size_t> asked;
     int told = 0;
-    News news{[this] { return ms; }, [this] { return wall; }, [this](size_t i) { asked.push_back(i); }, [this] { ++told; },
+    bool anew = false;  // of the last one asked for
+    News news{[this] { return ms; }, [this] { return wall; }, [this](size_t i, bool whole) { asked.push_back(i), anew = whole; }, [this] { ++told; },
               {{"a", "A News", "https://a.test/x"}, {"her", "The Herald", "https://h.test/x"}}};
 
     size_t pass(int64_t by) {  // time goes by; how many feeds were asked for
@@ -64,16 +65,20 @@ void again() {
     CHECK(c.told == told);
     CHECK(c.titles({}) == "x;" && c.news.source(0).read == c.wall);
 
-    // The network goes: what there is stays, and the feed is asked more and more seldom.
+    // The network goes: what there is stays for an hour, and the feed is asked more and more seldom.
     c.pass(News::Again);
+    CHECK(!c.anew || c.asked.back() == 1);
+    int64_t gone = News::Again;
     int64_t wait = News::Retry;
     for (int i = 0; i < 8; ++i) {
         c.news.got(0, {Fetched::Unreachable, {}, {}});
         CHECK(c.pass(wait - 1) == 0 && c.pass(1) == 1);
+        gone += wait;
+        CHECK(c.titles({}) == (gone > News::Held ? "" : "x;") && c.anew == (gone > News::Held));
         wait = std::min(wait * 2, News::Again);
     }
-    CHECK(c.titles({}) == "x;");
-    c.news.got(0, {Fetched::NotChanged, {}, {}});  // back: the next failure is the first again
+    CHECK(gone > News::Held && c.told == told + 2);  // not to be reached; given up
+    c.news.got(0, {Fetched::New, {c.story("x", 1)}, {}});  // back: the next failure is the first again
     c.news.got(1, {Fetched::NotChanged, {}, {}});
     c.pass(News::Again);
     c.news.got(0, {Fetched::NotAFeed, {}, {}});
@@ -105,17 +110,36 @@ void choice() {
     CHECK(c.news.minutes(s[0].story) == 1 && c.news.minutes(s.back().story) == -1);
 }
 
+void chosen() {
+    Case c;
+    c.both({c.story("x", 1)}, {c.story("y", 2)});
+    const int told = c.told;
+    c.news.choose({true, true});
+    CHECK(c.told == told);
+    c.news.choose({true, false});
+    CHECK(c.told == told + 1 && c.titles({}) == "x;" && c.titles({.publisher = "Herald"}) == "no such publisher");
+    CHECK(c.pass(News::Again) == 1 && c.asked[0] == 0 && c.news.phase() == Phase::Ready);
+    c.news.choose({false, false});  // while the first is being read
+    CHECK(c.news.phase() == Phase::NoneOn && c.titles({}) == "" && c.pass(News::Again) == 0);
+    c.news.choose({true, false});
+    c.news.got(0, {Fetched::New, {c.story("before", 1)}, {}});  // of the time before it was switched off
+    CHECK(c.titles({}) == "" && c.news.phase() == Phase::Loading);
+    CHECK(c.pass(0) == 1 && c.anew);
+    c.news.got(0, {Fetched::New, {c.story("z", 1)}, {}});
+    CHECK(c.titles({}) == "z;" && c.news.phase() == Phase::Ready);
+}
+
 void list() {
     for (const auto& p : publishers()) {
         CHECK(p.url.rfind("https://", 0) == 0);
-        News n([] { return int64_t(0); }, [] { return int64_t(0); }, [](size_t) {}, [] {});
+        News n([] { return int64_t(0); }, [] { return int64_t(0); }, [](size_t, bool) {}, [] {});
         CHECK(n.stories({.publisher = p.name}) && n.stories({.publisher = p.id}));
     }
 }
 }  // namespace
 
 int main() {
-    phases(), again(), choice(), list();
+    phases(), again(), choice(), chosen(), list();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

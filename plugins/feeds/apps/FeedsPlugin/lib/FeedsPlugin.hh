@@ -48,6 +48,10 @@ using FeedsShow = system_feeds_FeedsShow;
 using FeedsPage = system_feeds_FeedsPage;
 using FeedsNews = system_feeds_FeedsNews;
 using FeedsStories = system_feeds_FeedsStories;
+using FeedsSettingsGet = system_feeds_FeedsSettingsGet;
+using FeedsSettingsNow = system_feeds_FeedsSettingsNow;
+using FeedsSettingsSet = system_feeds_FeedsSettingsSet;
+using FeedsSettingsAnswer = system_feeds_FeedsSettingsAnswer;
 
 
 
@@ -184,6 +188,12 @@ public:
                                             FeedsPluginState& s);
 
     FeedsStories handle_call(const FeedsNews& req,
+                                            FeedsPluginState& s);
+
+    FeedsSettingsNow handle_call(const FeedsSettingsGet& req,
+                                            FeedsPluginState& s);
+
+    FeedsSettingsAnswer handle_call(const FeedsSettingsSet& req,
                                             FeedsPluginState& s);
 
 

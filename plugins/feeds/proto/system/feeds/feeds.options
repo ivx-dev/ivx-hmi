@@ -19,3 +19,5 @@ system_feeds.FeedsPage.publishers   max_count:8
 system_feeds.FeedsStories.stories   max_count:10
 system_feeds.FeedsNews.publisher   max_size:48
 system_feeds.FeedsNews.words   max_size:96
+system_feeds.FeedsSettingsNow.set_back   max_size:32 max_count:16
+system_feeds.FeedsSettingsAnswer.wrong   max_size:32
