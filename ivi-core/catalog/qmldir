@@ -11,7 +11,6 @@ Note 1.0 Note.qml
 Warn 1.0 Warn.qml
 Heading 1.0 Heading.qml
 Text 1.0 Text.qml
-Line 1.0 Line.qml
 Controls 1.0 Controls.qml
 Trouble 1.0 Trouble.qml
 List 1.0 List.qml
@@ -22,5 +21,6 @@ Code 1.0 Code.qml
 Frame 1.0 Frame.qml
 Settings 1.0 Settings.qml
 singleton Look 1.0 Look.qml
+internal Line Line.qml
 internal Words Words.qml
 internal Symbol Symbol.qml

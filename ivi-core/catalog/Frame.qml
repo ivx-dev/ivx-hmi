@@ -13,6 +13,7 @@ Q.Rectangle {
     required property Q.Item content
     property list<string> scene         // the pictures of its ground, one after the other; none: plain
     property string cutAt               // of a card: where the picture is cut, "92% 55%" (CSS object-position)
+    property bool compact: false        // Live's smallest card: no head, its words alone, its icon in the corner
     property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
     property bool configurable: false
@@ -22,12 +23,12 @@ Q.Rectangle {
 
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool here: model.available
-    readonly property bool compact: kind === "card" && content.compact
     readonly property string said: here ? content.line : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
     readonly property real sides: Look.px(compact ? 6 : 14)
     readonly property real ends: Look.px(compact ? 4 : 12)
     readonly property real needed: content.contentHeight
-    implicitHeight: Math.max(Look.px(64), 2 * ends + (compact ? here ? 0 : away.height : head.height) + Look.px(8) + needed)
+    readonly property real above: ends + (compact ? Look.px(4) + words.height : head.height) + Look.px(compact ? 4 : 8)
+    implicitHeight: Math.max(Look.px(64), above + needed + ends)
     color: Look.ground
     clip: true
 
@@ -112,7 +113,7 @@ Q.Rectangle {
                 elide: Q.Text.ElideRight
             }
             Words {
-                objectName: frame.plugin + ".line"
+                objectName: frame.compact ? "" : frame.plugin + ".line"
                 width: parent.width
                 visible: text !== ""
                 text: frame.said
@@ -157,8 +158,8 @@ Q.Rectangle {
             fill: parent
             leftMargin: frame.sides
             rightMargin: frame.compact ? Look.px(40) : frame.sides
-            topMargin: frame.ends + (frame.compact ? 0 : head.height) + Look.px(8)
-            bottomMargin: frame.ends + (away.visible ? away.height : 0)
+            topMargin: frame.above
+            bottomMargin: frame.ends
         }
         opacity: frame.here ? 1 : Look.off
         Q.Component.onCompleted: {
@@ -166,10 +167,12 @@ Q.Rectangle {
             frame.content.anchors.fill = place
         }
     }
-    Note {  // a compact card has no head to say it in
-        id: away
-        anchors { left: parent.left; leftMargin: frame.sides; bottom: parent.bottom; bottomMargin: frame.ends }
-        visible: frame.compact && !frame.here
+    Line {
+        id: words
+        objectName: frame.compact ? frame.plugin + ".line" : ""
+        visible: frame.compact
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: frame.sides; rightMargin: Look.px(40); topMargin: frame.ends + Look.px(4) }
+        name: frame.title
         text: frame.said
     }
 }

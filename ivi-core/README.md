@@ -63,7 +63,7 @@ view:
   launcher: true                # default; needs a full presentation
   presentations:                # at most one of each kind
     - {id: full, kind: full}                    # Panel.qml
-    - {id: card, kind: card, size: half}        # Card.qml; size, scene and focus: catalog/README.md
+    - {id: card, kind: card, size: half}        # Card.qml; size, compact, scene and focus: catalog/README.md
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)

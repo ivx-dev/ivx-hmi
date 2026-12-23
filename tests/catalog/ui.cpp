@@ -90,14 +90,14 @@ int main(int argc, char** argv) {
         auto* in = content->findChild<QQuickItem*>(name);
         return in ? in : frame->findChild<QQuickItem*>(name);
     };
-    const auto visual = [&](const QString& name) {  // a Repeater's items are nobody's QObject children
+    const auto visual = [&](const QString& name, QQuickItem* in = nullptr) {  // a Repeater's items are nobody's QObject children
         std::function<QQuickItem*(QQuickItem*)> look = [&](QQuickItem* at) -> QQuickItem* {
             if (at->objectName() == name) return at;
             for (auto* child : at->childItems())
                 if (auto* found = look(child)) return found;
             return nullptr;
         };
-        return look(frame);
+        return look(in ? in : frame);
     };
     const auto click = [&](const QString& name, qreal part = 0.5) {
         auto* at = visual(name);
@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
         auto* inside = qobject_cast<QQuickItem*>(source.createWithInitialProperties({{"model", given}}));
         if (!inside) qFatal("%s", qPrintable(source.errorString()));
         keep.emplace_back(around.createWithInitialProperties({{"plugin", title}, {"title", title}, {"icon", icon}, {"kind", "card"}, {"model", given},
-                                                              {"content", QVariant::fromValue(inside)}, {"scene", QStringList{own.arg(1), own.arg(2)}}, {"cutAt", focus}}));
+                                                              {"content", QVariant::fromValue(inside)}, {"scene", QStringList{own.arg(1), own.arg(2)}}, {"cutAt", focus}, {"compact", QString(title) == "Weather"}}));
         auto* made = qobject_cast<QQuickItem*>(keep.back().get());
         inside->QObject::setParent(made);
         made->setParentItem(window.contentItem());
@@ -190,10 +190,11 @@ int main(int argc, char** argv) {
     };
     const auto* small = card("Timers", "app", "line: 'none running'", "45% 78%", 312);
     const auto* controls = card("Radio", "radio", "line: 'SomaFM Groove Salad'\nControls { Button { icon: 'previous'; ghost: true; enabled: false } Button { icon: 'play' } Button { icon: 'next'; ghost: true } }", "92% 55%", 632);
-    const auto* least = card("Weather", "weather", "compact: true\nLine { name: 'weather'; words: 'fog, 4 °C' }", "12% 18%", 632);
+    auto* least = card("Weather", "weather", "line: 'fog, 4 °C; today <i>partlycloudy</i> 1/7 °C 1.2 mm, Fri cloudy 4/6 °C 0.3 mm, Sat partlycloudy 2/6 °C, Sun fog 1/3 °C'", "12% 18%", 632);
     CHECK(small->height() == 70);           // 12 + 38 + 8 + 12, as Live's
     CHECK(controls->height() == 126);       // 12 + 38 + 8 + 12 + 44 + 12
-    CHECK(least->height() == 64);
+    CHECK(least->height() == 64 && !visual("Weather.name", least)->isVisible());  // two lines of 20, and at least 64
+    CHECK(visual("Weather.line", least)->property("text").toString().startsWith("fog") && visual("Weather.line", least)->height() == 40);
     auto* ground = [&](const QQuickItem* in) { for (auto* i : in->childItems()) if (i->objectName() == "Radio.scene.0") return i; return static_cast<QQuickItem*>(nullptr); }(controls);
     CHECK(ground && ground->width() == 632 && qRound(ground->height()) == qRound(632 * 1402. / 1122));
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));

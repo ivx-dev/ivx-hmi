@@ -16,4 +16,4 @@ view:
   qml: Weather.View
   icon: weather
   order: 30
-  presentations: [{id: full, kind: full}, {id: card, kind: card, region: context}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, region: context, compact: true}]

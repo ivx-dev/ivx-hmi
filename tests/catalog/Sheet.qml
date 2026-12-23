@@ -13,7 +13,6 @@ Content {
         Button { icon: "next"; ghost: true }
     }
     Trouble { objectName: "trouble"; text: "No sound from a station with a long name · choose another, and more than fits in the line" }
-    Line { name: "weather"; words: "fog, 4 °C, wind 2 m/s <i>from</i> the north" }
     Heading { objectName: "heading"; text: "A <b>heading</b>" }
     Row {
         label: "Buttons"

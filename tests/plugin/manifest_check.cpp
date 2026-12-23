@@ -114,6 +114,7 @@ int main() {
         {"id: card, kind: card, region: media", "id: other, kind: full", "more than one full"},
         {"region: media", "region: ceiling", "region is not valid"},
         {", region: media", ", size: small", "size is not valid"},
+        {", region: media", ", compact: 1", "compact must be"},
         {"  title: Test radio\n", "  title: Thirteen long\n", "view.title is not valid"},
         {"  icon: radio", "  icon: radio\n  scene: ../music", "view.scene is not valid"},
         {"  icon: radio", "  icon: radio\n  scene: music\n  focus: 101% 5%", "view.focus is not valid"},

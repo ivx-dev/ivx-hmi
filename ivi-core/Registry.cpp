@@ -480,9 +480,12 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             if (!QFile::exists(":" + file)) break;
             scene << "qrc:" + file;
         }
+        bool compact = false;
+        for (const auto& p : ui["presentations"].toArray())
+            if (p.toObject()["kind"] == kind) compact = p.toObject()["compact"].toBool();
         std::unique_ptr<QObject> made(around.createWithInitialProperties(
             {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
-             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}}));
+             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact}}));
         auto* frame = qobject_cast<QQuickItem*>(made.get());
         if (!frame) {
             object.reset();

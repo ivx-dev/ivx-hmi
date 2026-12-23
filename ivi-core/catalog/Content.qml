@@ -6,7 +6,6 @@ Q.Flickable {
     id: content
     required property Q.QtObject model
     property string line            // what is so now, in a few words: it stands under the title
-    property bool compact: false    // of a card: Live's smallest, its lines alone and its icon in the corner
     default property alias elements: column.data
 
     clip: true

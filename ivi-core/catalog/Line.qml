@@ -1,23 +1,24 @@
 import QtQuick as Q
 
-// Live's line of a small card: what it is about in bold, and what is so, "weather: fog, 4 °C". Never markup.
+// The words of Live's smallest card (.vl): what it is about in bold, then what is so, in two lines at most.
+// Never markup: `text` may come from outside.
 Q.Item {
     id: line
     property string name
-    property string words
+    property string text
     function plain(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
-    width: parent?.width ?? 0
-    implicitHeight: both.height + Look.px(4)
+    implicitHeight: both.height
     Q.Text {
         id: both
         width: parent.width
-        text: (line.name ? "<b>" + line.plain(line.name) + ":</b> " : "") + line.plain(line.words)
+        text: "<b>" + line.plain(line.name) + ":</b> " + line.plain(line.text)
         textFormat: Q.Text.StyledText
         color: Look.text
         style: Q.Text.Raised
         styleColor: Look.shadow
         font.pixelSize: Look.px(14.7)
-        lineHeight: 1.15
+        lineHeightMode: Q.Text.FixedHeight
+        lineHeight: Look.px(19.9)
         wrapMode: Q.Text.Wrap
         maximumLineCount: 2
         elide: Q.Text.ElideRight

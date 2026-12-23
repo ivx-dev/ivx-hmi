@@ -19,10 +19,9 @@ Content {
 
 | Element | For | Says |
 |---|---|---|
-| `Content` | the root: `model`, `line`, `compact`; its elements stand under each other and scroll | |
+| `Content` | the root: `model`, `line`; its elements stand under each other and scroll | |
 | `Controls` | the row of round buttons under the head | |
 | `Trouble` | `text`: one short line, what went wrong with what was asked | |
-| `Line` | `name`, `words`: "**weather:** fog, 4 °C" | |
 | `Row` | a `label` and elements beside each other; they do not wrap | |
 | `Heading`, `Text`, `Note`, `Warn`, `Empty` | `text`: what it is about, words, an explanation, a caution, nothing yet | |
 | `Button` | `text`, `icon`, `ghost` (the second one), `busy` | `pressed()` |
@@ -38,15 +37,14 @@ Content {
 An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup.
 The words for `icon` are in `Symbol.qml`; an unknown one gives the sign of any app.
 
-`Look`, `Symbol`, `Words` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
+`Look`, `Symbol`, `Line`, `Words` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
 import but `IVX.Catalog` and `QtQml`, and a colour, font or radius of a plugin's own. Its `NOT_YET` names the panels
 from before the catalog; it only gets shorter.
 
 ## The card
 
 It is as high as its content (`Frame.implicitHeight`), at least 64 of Live's pixels; a card with a `line` and no element
-is only its head, as Live's Timers. With `compact` it is Live's smallest: no head, its icon in the corner.
-In `plugin.yaml`, under `view`:
+is only its head, as Live's Timers. In `plugin.yaml`, under `view`:
 
 ```yaml
 title: Radio                    # at most 12 characters
@@ -54,6 +52,8 @@ scene: music                    # its ground, one of scenes/; without it plain
 focus: 92% 55%                  # where a card cuts that picture; the open panel shows its middle
 presentations:
   - {id: card, kind: card, size: half}      # two such stand side by side; without it the whole width
+                                            # compact: true, Live's smallest: no head, its icon in the corner,
+                                            # the title and `line` as its words, in two lines at most
 ```
 
 The scenes are Nina's (NOTICE). Only their edges are darkened: put no ground of your own over them.
