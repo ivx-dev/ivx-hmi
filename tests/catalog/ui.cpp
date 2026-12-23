@@ -200,6 +200,8 @@ int main(int argc, char** argv) {
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));
     shot("cards");
     CHECK(QTest::qWaitFor([&] { return ground->opacity() == 0; }, 8000));  // the second picture, and held there
+    auto* second = visual("Radio.scene.1", window.contentItem());
+    CHECK(second && second->opacity() == 1 && second->width() > 632 && second->width() < 670);  // no jump: it still settles
     shot("cards-later");
     keep.clear();
     look->setProperty("scale", scale);

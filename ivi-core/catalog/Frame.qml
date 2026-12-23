@@ -40,7 +40,8 @@ Q.Rectangle {
         Q.Image {
             required property int index
             required property string modelData
-            readonly property real cover: Math.max(frame.width / 1122, frame.height / 1402) * (index === pictures.shown ? 1 : 1.06)
+            property real zoom: index === pictures.shown ? 1 : 1.06     // it settles slowly while it is shown
+            readonly property real cover: Math.max(frame.width / 1122, frame.height / 1402) * zoom
             objectName: frame.plugin + ".scene." + index
             source: modelData
             asynchronous: true
@@ -49,6 +50,7 @@ Q.Rectangle {
             x: (frame.width - width) * frame.cut[0]
             y: (frame.height - height) * frame.cut[1]
             opacity: index === pictures.shown ? 1 : 0
+            Q.Behavior on zoom { Q.NumberAnimation { duration: 9000; easing.type: Q.Easing.OutQuad } }
             Q.Behavior on opacity { Q.NumberAnimation { duration: 1600; easing.type: Q.Easing.InOutQuad } }
         }
     }
