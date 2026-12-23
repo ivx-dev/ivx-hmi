@@ -51,6 +51,14 @@ rig.audio->tell("call 60000");                          // the car takes the sou
 rig.ask("stop the radio", "radio_stop", "{}", "refused");   // Nina's tool, as her voice calls it
 ```
 
+To try sentences by the hundred, `if (rig.driven()) return 0;` after `attached(1)` hands all of it to a command of
+yours, for as long as you say; it finds `NINA_HOME`, `NINA_SOCK`, `NINA_TRY` and `RUN` in its environment, and no other
+variable of your shell. The radio has it:
+
+```sh
+DRIVE=/path/to/count.sh DRIVE_SECONDS=3600 scripts/with-nina web_radio
+```
+
 A stand-in for a system part goes into `FAKES` in `BUILD.bazel`; `beside` names plugins that run next to it.
 
 `mutate.py` puts faults in, one at a time, that these tests must see. `tdb_check.py` reads the radio with Theia's `tdb`.

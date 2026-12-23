@@ -159,6 +159,28 @@ struct Rig {
         return {code == 0, said};
     }
 
+    // DRIVE: a command of whoever runs this by hand, for as long as it likes, against all that stands here (README.md).
+    // True: it ran, and there is nothing else to test.
+    bool driven() const {
+        const auto command = qEnvironmentVariable("DRIVE");
+        if (command.isEmpty()) return false;
+        QProcess drive;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.remove("LD_LIBRARY_PATH");  // Qt's, not the host's programs'
+        env.insert("NINA_HOME", home);
+        env.insert("NINA_SOCK", sock);
+        env.insert("NINA_TRY", her_.value(1));
+        drive.setProcessEnvironment(env);
+        drive.setProcessChannelMode(QProcess::ForwardedChannels);
+        QEventLoop until;
+        QObject::connect(&drive, &QProcess::finished, &until, &QEventLoop::quit);
+        drive.start("/bin/sh", {"-c", command});
+        need(drive.waitForStarted());
+        until.exec();
+        std::printf("DRIVE ended with %d\n", drive.exitStatus() == QProcess::NormalExit ? drive.exitCode() : -1);
+        return true;
+    }
+
     static std::pair<int, QString> run(const QString& program, const QStringList& args) {
         Child child(program, args, {"LD_LIBRARY_PATH="});  // the host's programs, not Qt's
         child.process.waitForFinished(40000);
