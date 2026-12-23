@@ -29,7 +29,7 @@ std::optional<WeatherState> WeatherInView::read(Ref& plugin) {
 }
 
 QVariantMap WeatherInView::map(const State& s) {
-    QVariantMap out{{"phase", word(s.phase)}, {"standIn", s.stand_in}};
+    QVariantMap out{{"phase", word(s.phase)}, {"standIn", s.stand_in}, {"invented", s.invented}};
     if (s.now_count) {
         out["celsius"] = s.now[0].celsius;
         out["words"] = QString::fromUtf8(s.now[0].words);

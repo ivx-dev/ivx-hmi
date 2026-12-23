@@ -18,11 +18,14 @@ namespace ivx::net {
 // `answer` has the whole request and gives the whole reply; it is called on the server's thread.
 class Server {
 public:
-    explicit Server(std::function<std::string(const std::string&)> answer) : answer_(std::move(answer)) {
+    explicit Server(std::function<std::string(const std::string&)> answer, int port = 0) : answer_(std::move(answer)) {
         fd_ = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        a.sin_port = htons(uint16_t(port));  // 0: any that is free
+        const int again = 1;
+        setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &again, sizeof again);
         socklen_t n = sizeof a;
         if (bind(fd_, reinterpret_cast<sockaddr*>(&a), n) || listen(fd_, 8) || getsockname(fd_, reinterpret_cast<sockaddr*>(&a), &n))
             std::perror("server"), std::exit(2);

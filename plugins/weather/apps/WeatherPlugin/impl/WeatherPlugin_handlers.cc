@@ -70,6 +70,7 @@ WeatherState whole(const WeatherPluginState& s) {
     stamp(m, s);
     m.phase = wire(s.source.state(running()));
     m.stand_in = s.standIn;
+    m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     const int64_t now = std::time(nullptr);
     if (const auto* step = w::current(steps, now)) {
@@ -117,6 +118,14 @@ std::string header(const ivx::net::Answer& a, const char* name) {
     return h == a.headers.end() ? std::string() : h->second;
 }
 
+// How the service reaches whoever runs this, which its terms ask for: an address or a page, of the image's setting.
+std::string contact() {
+    const char* said = std::getenv("IVX_WEATHER_CONTACT");
+    const std::string who = said ? said : "";
+    const bool good = who.size() <= 100 && std::all_of(who.begin(), who.end(), [](char c) { return c > ' ' && c < 127; });
+    return good ? who : "";
+}
+
 WeatherSettingsNow set(const WeatherPluginState& s) {
     WeatherSettingsNow m{};
     stamp(m, s);
@@ -131,10 +140,15 @@ void WeatherPlugin::init(WeatherPluginState& s) {
     s.settings = std::make_unique<ivx::plugin::Settings<WeatherSettings>>("weather");
     for (const auto& line : s.settings->said()) rt::process_logger().warn(line);
     s.source.allow(s.settings->now().send_area, running());
-    // For tests: their own server in place of the service, "http://127.0.0.1:PORT".
+    // For tests and the emulator: a server of their own in place of the service, "http://127.0.0.1:PORT".
     const char* standIn = std::getenv("IVX_WEATHER_FROM");
+    const std::string who = contact();
+    s.invented = standIn;
     s.from = standIn ? standIn : std::string(Service);
-    s.get = std::make_unique<ivx::net::Get>("ivx-weather/0.1", std::vector{s.from.substr(s.from.find("://") + 3)}, standIn ? "http" : "https");
+    if (standIn || !who.empty())
+        s.get = std::make_unique<ivx::net::Get>("ivx-weather/0.1" + (who.empty() ? "" : " " + who), std::vector{s.from.substr(s.from.find("://") + 3)},
+                                                standIn ? "http" : "https");
+    if (standIn) rt::process_logger().warn("STAND-IN: the forecast is an invented one, from " + s.from);
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.1.0", ivx::plugin::Model};
@@ -156,6 +170,11 @@ static void tell(WeatherPlugin& node, WeatherPluginState& s) {
 static void ask(WeatherPlugin& node, WeatherPluginState& s) {
     const auto request = s.source.due(running());
     if (!request) return;
+    if (!s.get) {
+        s.source.take(request->number, {}, running());
+        rt::process_logger().warn("the weather service is not asked: IVX_WEATHER_CONTACT names nobody it could reach");
+        return;
+    }
     ivx::net::Headers headers;
     if (!request->modifiedSince.empty()) headers["if-modified-since"] = request->modifiedSince;
     s.get->ask(s.from + request->url.substr(Service.size()), headers, [&node, &s, number = request->number](ivx::net::Answer a) {
@@ -204,6 +223,7 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     stamp(m, s);
     m.phase = wire(s.source.state(running()));
     m.stand_in = s.standIn;
+    m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     if (steps.empty()) return m;
     m.age_minutes = static_cast<uint32_t>(s.source.age(running()) / 60);

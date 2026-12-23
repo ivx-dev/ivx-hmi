@@ -18,7 +18,6 @@ Not there yet, and what each waits for:
   state says so to the screen and to Nina
 - an image: `add_subdirectory(plugins/weather)` in the top `CMakeLists.txt` comes with its package. It needs libcurl,
   nlohmann-json, the certificates, and in the emulator `-DIVX_VEHICLE_STANDIN=ON` with an entry for `vehicle-standin`
-- a way to reach us in the User-Agent, which MET Norway's terms ask for: it is `ivx-weather/0.1` now
 - a card for Home and the days: the common frame and controls
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.
@@ -28,6 +27,13 @@ Nina reads the weather with two tools (`nina/`, by nina-controller) and has no d
 
 - `Forecast`: Met.no's answer read, all or nothing; the words, the step that holds now, the days, the next rain.
 - `Source`: when a forecast is asked for, for where, and what becomes of the answer. It has no network of its own.
+
+## Whom it asks
+
+| In the process's environment | |
+|---|---|
+| `IVX_WEATHER_CONTACT` | an address or a page at which MET Norway reaches whoever runs this; its terms ask for it, and it goes out in the User-Agent. The image's setting. **Without it the service is not asked** |
+| `IVX_WEATHER_FROM` | a stand-in, `http://127.0.0.1:18005`: `weather-standin` (CMake `-DIVX_WEATHER_STANDIN=ON`), for the emulator and never for a car. Its weather is invented, and the state (`invented`), the screen and Nina say so |
 
 ## What leaves the car
 

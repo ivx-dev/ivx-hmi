@@ -10,3 +10,12 @@ find_path(NLOHMANN_JSON_INCLUDE nlohmann/json.hpp REQUIRED)
 ivx_plugin(weather PACKAGE weather NODE Weather QML Weather.View IMPORTS ivx_plugin USES vehicle_observer
            SOURCES forecast/Forecast.cpp forecast/Source.cpp INCLUDES forecast ${NLOHMANN_JSON_INCLUDE})
 target_link_libraries(weather PRIVATE plugin_net)
+
+# For the emulator's image, never for a car's.
+option(IVX_WEATHER_STANDIN "Build and install the weather service's stand-in" OFF)
+if(IVX_WEATHER_STANDIN)
+    find_package(Threads REQUIRED)
+    add_executable(weather-standin standin/weather-standin.cpp)
+    target_link_libraries(weather-standin PRIVATE plugin_net Threads::Threads)
+    install(TARGETS weather-standin RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx)
+endif()

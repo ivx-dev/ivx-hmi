@@ -1,0 +1,13 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+exports_files(["FakeMet.h"])
+
+cc_binary(
+    name = "weather-standin",
+    testonly = True,
+    srcs = ["FakeMet.h", "weather-standin.cpp"],
+    copts = ["-Wall", "-Wextra"],
+    linkopts = ["-lpthread"],
+    visibility = ["//visibility:public"],
+    deps = ["@ivx_hmi//plugins/common:net_server"],
+)

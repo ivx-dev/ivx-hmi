@@ -50,11 +50,13 @@ Item {
         }
         Text {
             objectName: "weather.place"
-            visible: panel.weather.standIn === true
+            visible: panel.weather.standIn === true || invented
+            readonly property bool invented: panel.weather.invented === true && panel.weather.phase === "ready"
             color: "#ffcc66"
-            text: visible ? "Not the car's place: a stand-in for tests" : ""
+            text: invented ? "Stand-in: not a real forecast" : visible ? "Stand-in: not the car's place" : ""
         }
         Text {
+            visible: panel.weather.invented !== true
             color: "#a6ffffff"
             font.pixelSize: 12
             text: "Data: MET Norway, CC BY 4.0"

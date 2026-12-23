@@ -9,6 +9,7 @@ int main(int argc, char** argv) {
     auto& weather = rig.plugin("weather");
     FakeMet met;
     weather.env["IVX_WEATHER_FROM"] = QString::fromStdString(met.env());
+    weather.env["IVX_WEATHER_CONTACT"] = "weather@example.org";
     CHECK(rig.area("none") && rig.start() && rig.show(weather, "full"));
     auto& core = rig.core;
     const auto phase = [&](const char* word, int ms = 5000) {
@@ -26,10 +27,10 @@ int main(int argc, char** argv) {
     std::puts("PASS WE-02 a yes, and nobody knows where the car is: no request");
 
     CHECK(rig.area("485 -23") && phase("ready", 9000) && core->says("weather", "weather.title", "21 °C, light rain"));
-    CHECK(core->says("weather", "weather.place", "Not the car's place: a stand-in for tests"));
+    CHECK(core->says("weather", "weather.place", "Stand-in: not a real forecast"));
     const auto request = QString::fromStdString(met.last());
     CHECK(met.server.calls == 1 && request.startsWith("GET /weatherapi/locationforecast/2.0/compact?lat=48.5&lon=-2.3 HTTP/1.1\r\n"));
-    CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1\r\n") && !request.contains("ookie"));
+    CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1 weather@example.org\r\n") && !request.contains("ookie"));
     std::puts("PASS WE-03 the forecast of the area, asked once and with nothing else in the question; the screen says stand-in");
 
     CHECK(core->press("weather", "weather.play") && phase("off") && core->says("weather", "weather.title", "Weather"));
@@ -49,5 +50,14 @@ int main(int argc, char** argv) {
     met.status = 200;
     CHECK(rig.kill(weather) && phase("ready"));
     std::puts("PASS WE-06 a yes is kept through a crash");
+
+    // As an image has it that sets neither: the yes is there and the place too.
+    const int calls = met.server.calls;
+    core.reset();
+    CHECK(rig.supervisor->end());
+    for (const char* key : {"IVX_WEATHER_FROM", "IVX_WEATHER_CONTACT"}) weather.env.remove(key);
+    CHECK(rig.start() && rig.show(weather, "full") && phase("unreachable") && core->says("weather", "weather.place", "Stand-in: not the car's place"));
+    CHECK(rig.supervisor->logged.contains("is not asked: IVX_WEATHER_CONTACT") && !rig.supervisor->logged.contains("resolve") && met.server.calls == calls);
+    std::puts("PASS WE-07 nobody to reach is named: the service is not asked");
     return 0;
 }

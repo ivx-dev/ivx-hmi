@@ -38,6 +38,7 @@ message WeatherState {
     PluginStamp stamp
     WeatherPhase phase
     bool stand_in                   // the place is no car's: a test's, or the emulator's
+    bool invented                   // the forecast is no weather service's: the same
     repeated WeatherStep now [max_count:1]      // only with WEATHER_READY, and only if the forecast reaches now
     repeated WeatherDay today [max_count:1]
 }
@@ -45,6 +46,7 @@ message WeatherForecast {
     PluginStamp stamp
     WeatherPhase phase
     bool stand_in
+    bool invented
     uint32 age_minutes              // since the service last stood by it
     repeated WeatherStep steps [max_count:12]
     repeated WeatherDay days [max_count:8]

@@ -1,4 +1,4 @@
-// The weather service for tests, on this machine: hours from now on, each a degree warmer than the last up to 36, with rain.
+// A stand-in for the weather service, on this machine, for tests and the emulator. No weather at all, but numbers: hours from now on, each a degree warmer than the last up to 36, with rain.
 #pragma once
 
 #include "Server.h"
@@ -10,8 +10,8 @@
 #include <string>
 
 struct FakeMet {
+    explicit FakeMet(int port = 0) : server([this](const std::string& request) { return answer(request); }, port) {}
     std::atomic<int> status{200};
-    ivx::net::Server server{[this](const std::string& request) { return answer(request); }};
 
     std::string env() const { return "http://" + server.host(); }
     std::string last() {  // the last request, whole
@@ -44,4 +44,7 @@ private:
     }
     std::mutex mutex_;
     std::string last_;
+
+public:
+    ivx::net::Server server;  // last: its thread ends before what it uses
 };

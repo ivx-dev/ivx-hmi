@@ -26,7 +26,8 @@ struct WeatherPluginState {
     ivx::weather::Source source;
     std::unique_ptr<netgraph::VehicleObserverRef> vehicle;
     int64_t askPlace = 0;        // not before
-    bool standIn = false;
+    bool standIn = false;        // the place
+    bool invented = false;       // the forecast
     std::string told;            // what the last state said, but for its stamp
     std::unique_ptr<ivx::plugin::Attach> core, nina;
 
@@ -34,7 +35,7 @@ struct WeatherPluginState {
     std::string from;            // "https://api.met.no", or a test's own server
     std::mutex mutex;
     std::deque<std::pair<uint64_t, ivx::net::Answer>> came;
-    std::unique_ptr<ivx::net::Get> get;  // last: its thread ends before what it writes to
+    std::unique_ptr<ivx::net::Get> get;  // none: nobody may be asked. Last: its thread ends before what it writes to
 };
 
 }  // namespace system_weather

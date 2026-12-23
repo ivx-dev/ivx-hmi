@@ -24,6 +24,7 @@ cc_library(
 # For tests and the emulator, never for a car.
 cc_binary(
     name = "vehicle-standin",
+    testonly = True,
     srcs = ["lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],

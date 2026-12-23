@@ -5,7 +5,7 @@ load(":plugins.bzl", "node_plugin")
 FAKES = [
     "//plugins/common:net/Server.h",
     "@feeds//news:Press.h",
-    "@weather//forecast:FakeMet.h",
+    "@weather//standin:FakeMet.h",
     "@web_radio//radio:FakeMpd.h",
 ]
 
