@@ -1,17 +1,59 @@
-import QtQuick
+import QtQml
+import IVX.Catalog
 
-// Until the common frame and catalog are there: the headlines, and nothing of a look.
-Item {
+// The full presentation: the newest stories, or the one that was chosen, as its publisher wrote it.
+Content {
     id: panel
-    required property QtObject model
-    readonly property var stories: model.state.stories ?? []
-    Text {
+    readonly property News news: News { model: panel.model }
+    property string chosen
+    // By its key: when the publisher takes it back or is switched off, it is gone here too.
+    readonly property var story: news.stories.find(s => s.key === chosen) ?? null
+    line: news.line
+    tone: news.tone
+    onChosenChanged: contentY = 0
+
+    Button {
+        objectName: "feeds.back"
+        visible: panel.story !== null
+        ghost: true
+        text: qsTr("All stories")
+        onPressed: panel.chosen = ""
+    }
+    Heading {
         objectName: "feeds.title"
-        text: !panel.model.available ? panel.model.link
-            : panel.stories.length ? panel.stories[0].title
-            : panel.model.state.phase === "loading" ? "Reading the news…"
-            : panel.model.state.phase === "offline" ? "No publisher can be reached"
-            : panel.model.state.phase === "none on" ? "Every publisher is switched off" : "No news"
-        textFormat: Text.PlainText
+        visible: panel.story !== null
+        text: panel.story?.title ?? ""
+    }
+    Note {
+        objectName: "feeds.publisher"
+        visible: panel.story !== null
+        text: panel.story ? [panel.story.publisher, panel.news.ago(panel.story.published)].filter(Boolean).join(" · ") : ""
+    }
+    Text {
+        objectName: "feeds.summary"
+        visible: panel.story !== null
+        text: panel.story ? panel.story.summary || qsTr("The publisher gives no more than the title.") : ""
+    }
+
+    Empty {
+        objectName: "feeds.empty"
+        visible: text !== ""
+        text: panel.news.empty
+    }
+    List {
+        objectName: "feeds.story"
+        visible: panel.story === null
+        items: panel.news.items(12)
+        onChosen: key => panel.chosen = key
+    }
+    Note {
+        objectName: "feeds.missing"
+        visible: panel.story === null && panel.news.missing !== "" && panel.news.phase === "ready"
+        text: qsTr("Could not be read: %1").arg(panel.news.missing)
+    }
+    Note {
+        objectName: "feeds.choice"
+        visible: panel.story === null
+        text: qsTr("These publishers are the demonstration's choice. Each can be switched off in the settings.")
     }
 }

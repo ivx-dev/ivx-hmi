@@ -9,7 +9,10 @@ import pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parents[3]
 NEWS, FETCH, STORY = "plugins/feeds/news/News.cpp", "plugins/feeds/news/Fetch.cpp", "plugins/feeds/news/Story.cpp"
 GET, NODE = "plugins/common/net/Get.cpp", "plugins/feeds/apps/FeedsPlugin/impl/FeedsPlugin_handlers.cc"
+PANEL = "plugins/feeds/qml/Panel.qml"
 M = [
+ (PANEL, "the summary is not there", "panel.story.summary || ", ""),
+ (PANEL, "no way back to the list", 'onPressed: panel.chosen = ""', "onPressed: {}"),
  (GET, "a redirect leads anywhere", "if (!allowed(url)) {", "if (!hop && !allowed(url)) {"),
  (GET, "any port of a host", '!port.empty()) host += ":" + port;', "false) host += port;"),
  (GET, "a name and password in the address", " || !part(u.get(), CURLUPART_USER).empty()", ""),

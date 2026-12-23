@@ -10,7 +10,7 @@ int main(int argc, char** argv) {
     Press press;
     press.usual();
     feeds.env["IVX_FEEDS_FROM"] = QString::fromStdString("http://" + press.server.host());
-    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000) && rig.attached(1));
+    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000) && rig.attached(1));
 
     auto [right, said] = rig.ask("what is in the news", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("Bridge opens") && said.contains("BBC News") && said.contains("Trains run again") && said.contains("The strike is over."));
@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
 
     press.closed();
-    CHECK(rig.kill(feeds) && rig.attached(2) && rig.core->says("feeds", "feeds.title", "No publisher can be reached", 10000));
+    CHECK(rig.kill(feeds) && rig.attached(2) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge"));
     std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");

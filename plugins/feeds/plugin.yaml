@@ -17,6 +17,8 @@ view:
   title: News
   library: libFeedsView.so
   qml: Feeds.View
-  icon: news
+  icon: feeds
   order: 40
-  presentations: [{id: full, kind: full}]
+  presentations:
+    - {id: full, kind: full}
+    - {id: card, kind: card, region: context}

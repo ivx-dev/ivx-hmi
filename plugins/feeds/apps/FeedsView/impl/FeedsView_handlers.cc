@@ -3,6 +3,7 @@
 #include "SettingsView.h"
 #include "settings.hh"
 
+#include <QCryptographicHash>
 #include <QDateTime>
 
 namespace system_feeds {
@@ -37,7 +38,10 @@ QVariantMap FeedsInView::map(const State& s) {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     for (pb_size_t i = 0; i < s.stories_count; ++i) {
         const auto& from = s.stories[i];
-        stories.append(QVariantMap{{"publisher", QString::fromUtf8(from.publisher)},
+        // The same story has the same key, wherever it stands and after a new start.
+        const auto key = QCryptographicHash::hash(QByteArray(from.publisher) + '\n' + from.title, QCryptographicHash::Sha256).toHex().left(12);
+        stories.append(QVariantMap{{"key", QString::fromLatin1(key)},
+                                   {"publisher", QString::fromUtf8(from.publisher)},
                                    {"title", QString::fromUtf8(from.title)},
                                    {"summary", QString::fromUtf8(from.summary)},
                                    // When it was, so that the view's "ago" goes on by itself; 0: not known.

@@ -23,26 +23,49 @@ int main(int argc, char** argv) {
         return out;
     };
 
-    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000));
+    CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
     const QStringList read = {"BBC News: read", "Deutsche Welle: read", "The Guardian: refused", "NPR: not understood"};
     CHECK(wait([&] { return readings() == read; }));
     CHECK(titles() == (QStringList{"BBC News: Bridge opens", "Deutsche Welle: Trains run again", "BBC News: Rain in the north", "BBC News: Third", "BBC News: Fourth"}));
     std::puts("PASS FE-01 newest first and four of one publisher at most; one that refuses and one that sends no feed take nothing from the others");
 
+    // A story opened by touch; what it says is the publisher's, to the letter.
+    auto& core = rig.core;
+    const auto key = [&](const QString& title) {
+        for (const auto& s : state()["stories"].toArray())
+            if (s.toObject()["title"] == title) return "feeds.story." + s.toObject()["key"].toString();
+        return QString("none");
+    };
+    CHECK(core->says("feeds", "feeds.missing", "Could not be read: The Guardian, NPR"));
+    CHECK(core->press("feeds", key("Trains run again")) && core->says("feeds", "feeds.title", "Trains run again"));
+    CHECK(core->says("feeds", "feeds.summary", "The strike is over.") && core->says("feeds", "feeds.publisher", "Deutsche Welle · 20 min"));
+    CHECK(core->press("feeds", "feeds.back") && core->press("feeds", key("Rain in the north")));
+    CHECK(core->says("feeds", "feeds.title", "Rain in the north") && core->says("feeds", "feeds.summary", "The publisher gives no more than the title."));
+    CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "The newest stories") && rig.show(feeds, "full"));
+    std::puts("PASS FE-05 a story is opened and closed by touch, and says what its publisher wrote and whose it is");
+
+    CHECK(rig.show(feeds, "settings") && core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));
+    CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings() == read && titles().size() == 5; }) && rig.show(feeds, "full"));
+    std::puts("PASS FE-06 a publisher is switched off and on in the settings panel");
+
+    // The one that is open goes with its publisher.
+    CHECK(core->press("feeds", key("Bridge opens")) && core->says("feeds", "feeds.title", "Bridge opens"));
     const auto answer = QJsonDocument::fromJson(rig.core->ask(R"(call feeds settings_set {"bbc":false})").toUtf8()).object();
     CHECK(answer["done"] == true && wait([&] { return titles() == QStringList{"Deutsche Welle: Trains run again"}; }) && readings()[0] == "BBC News: switched off");
+    CHECK(core->says("feeds", "feeds.title", ""));
     CHECK(rig.kill(feeds) && wait([&] { return titles() == QStringList{"Deutsche Welle: Trains run again"}; }));
-    CHECK(rig.core->ask(R"(call feeds settings_set {"bbc":true})").contains("true") && rig.core->says("feeds", "feeds.title", "Bridge opens", 10000));
+    CHECK(rig.core->ask(R"(call feeds settings_set {"bbc":true})").contains("true") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
     std::puts("PASS FE-04 a publisher that is switched off is gone at once and after a crash, and comes back when it is switched on");
 
     // An end of the car's net: what was read stays with the process, but a new one has nothing.
     press.closed();
-    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.title", "No publisher can be reached", 10000));
+    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     CHECK(titles().isEmpty() && state()["phase"] == "offline");
+    CHECK(core->says("feeds", "feeds.empty", "The news comes back by itself when a publisher can be reached."));
     std::puts("PASS FE-02 no publisher can be reached: it says so, and shows nothing");
 
     press.silent = true;
-    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.title", "Reading the news…"));
+    CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "Reading the news…"));
     CHECK(state()["phase"] == "loading" && rig.available(feeds));
     const int before = Rig::pid(feeds);
     QElapsedTimer end;

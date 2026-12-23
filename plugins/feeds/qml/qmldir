@@ -1,2 +1,4 @@
 module Feeds.View
+Card 1.0 Card.qml
 Panel 1.0 Panel.qml
+News 1.0 News.qml

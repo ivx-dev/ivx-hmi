@@ -7,7 +7,7 @@ The headlines of a few publishers, to be read aloud and looked at. It only reads
 | `news/` | what it does: plain C++ with its tests. `Story` reads RSS 1, RSS 2 and Atom; `Fetch` asks a publisher; `News` says when, keeps the stories and picks from them |
 | `system/feeds/package.art` | the model. After a change: `plugins/generate plugins/feeds` |
 | `apps/FeedsPlugin/impl/` | the process: messages in, messages out |
-| `apps/FeedsView/impl/`, `qml/` | the view |
+| `apps/FeedsView/impl/`, `qml/` | the view: `Card` for Home, `Panel` with the stories and the one that is opened |
 | `nina/` | Nina's two tools, both reads, and her part of the prompt |
 | `tests/node-plugin/own/feeds.cpp`, `feeds_nina.cpp` | its own tests, with publishers of their own (`news/Press.h`) |
 
@@ -37,5 +37,5 @@ a car that is sold (their terms). The person switches each one on and off in the
 
 ## Not there yet
 
-- The panels for Home and full, on the common frame and controls. Until then the view is one line.
+- In an image: no guest has run it.
 - `nina/` tried with her real model.

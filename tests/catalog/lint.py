@@ -10,7 +10,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # From before the catalog. This list only shrinks.
-NOT_YET = {"plugins/feeds/qml/Panel.qml", "plugins/weather/qml/Panel.qml"}
+NOT_YET = {"plugins/weather/qml/Panel.qml"}
 RULES = (
     (re.compile(r"^\s*import\s+(?!(?:QtQml|IVX\.Catalog)\s*$)(\S+)", re.M), "import {}: only IVX.Catalog and QtQml"),
     (re.compile(r"\b(Look|Symbol|Frame)\b"), "{} is the catalog's own"),
