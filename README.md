@@ -96,7 +96,7 @@ The [generated stub](tools/feature/templates/Stub.cpp.in) reads a scoped
 C++ driver. It uses generated nanopb codecs and private stdin/stdout pipes.
 The first reply identifies the backend and contract. Each data line carries
 one base64-encoded protobuf message. This framing is a SITL choice. Production
-IPC, restart coordination, WASM and Metis LLP composition remain open.
+IPC, restart coordination and Metis LLP composition remain open.
 
 Neptune 3 separates [running and active state](https://github.com/qtproject/qt-apps-neptune3-ui/blob/995eb2c822b82eba8849fcd6dc7de465a7ca72f3/imports_system/system/models/application/ApplicationInfo.qml#L48-L74)
 and handles [application exits](https://github.com/qtproject/qt-apps-neptune3-ui/blob/995eb2c822b82eba8849fcd6dc7de465a7ca72f3/imports_system/system/models/application/ApplicationModel.qml#L448-L507)
