@@ -1,6 +1,8 @@
 // The radio's node in IVI Core: the messages of the radio, as what its QML reads (qml/Radio.qml).
 #include "lib/WebRadioView.hh"
 
+#include "lib/ivx_plugin_codecs.hh"
+
 namespace system_web_radio {
 namespace {
 
@@ -44,7 +46,7 @@ template <class M> std::optional<QVariantMap> asked(RadioInView::Ref& radio, con
     const auto r = rt::call<RadioAnswer>(radio, m, 0, Act);
     if (r.tag != rt::CallTag::Reply) return std::nullopt;
     tell(r.reply.state);
-    return QVariantMap{{"done", r.reply.reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK}, {"problem", word(r.reply.problem)}};
+    return QVariantMap{{"done", r.reply.reason == system_ivx_plugin::PLUGIN_OK}, {"problem", word(r.reply.problem)}};
 }
 
 }  // namespace

@@ -2,22 +2,23 @@
 #include "lib/WebRadioPlugin.hh"
 
 #include "TimerService.hh"
+#include "lib/ivx_plugin_codecs.hh"
 #include "model.h"
 
 #include <chrono>
 #include <cstdlib>
 #include <string_view>
 
-// An imported package's words have no short names.
+// The audio service's words, without their package.
 #define FOCUS(kind, word) system_ivxaudio_Focus##kind##_Focus##kind##_FOCUS_##word
 #define INTENT(word) system_ivxaudio_PlaybackIntent_PlaybackIntent_INTENT_##word
-#define PLUGIN(word) system_ivx_plugin_PluginReason_PluginReason_PLUGIN_##word
 
 namespace system_web_radio {
 namespace {
 
 namespace rt = ::theia::runtime;
 using namespace ivx::radio;
+using namespace system_ivx_plugin;
 
 constexpr const char* Name = "web-radio";  // as in plugin.yaml
 constexpr const char* Player = "mpd";      // the system part that makes the sound
@@ -67,14 +68,14 @@ RadioProblem wire(Problem p) {
     return RADIO_PROBLEM_NONE;
 }
 
-system_ivx_plugin_PluginReason wire(Reason r) {
+PluginReason wire(Reason r) {
     switch (r) {
-    case Reason::Ok: return PLUGIN(OK);
-    case Reason::Refused: return PLUGIN(REFUSED);
-    case Reason::Invalid: return PLUGIN(INVALID);
-    case Reason::NoSuch: return PLUGIN(NO_SUCH);
+    case Reason::Ok: return PLUGIN_OK;
+    case Reason::Refused: return PLUGIN_REFUSED;
+    case Reason::Invalid: return PLUGIN_INVALID;
+    case Reason::NoSuch: return PLUGIN_NO_SUCH;
     }
-    return PLUGIN(REASON_UNKNOWN);
+    return PLUGIN_REASON_UNKNOWN;
 }
 
 template <class M> void stamp(M& m, const WebRadioPluginState& s) {

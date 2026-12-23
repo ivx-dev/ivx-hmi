@@ -4,7 +4,7 @@
 #include "MachineInstance.hh"
 #include "NodeRef.hh"
 #include "RemoteCodec.hh"
-#include "system/ivx_plugin/ivx_plugin.pb.h"
+#include "lib/ivx_plugin_codecs.hh"
 
 #include <chrono>
 #include <optional>
@@ -142,7 +142,7 @@ int Attach::attach() {
         reason = ask(core, me_);
     }
     if (!reason) return Again;
-    if (*reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK) {
+    if (*reason == system_ivx_plugin::PLUGIN_OK) {
         rt::process_logger().info(std::string(name(peer_)) + " knows this plugin now");
         refused_ = false;
         return 0;

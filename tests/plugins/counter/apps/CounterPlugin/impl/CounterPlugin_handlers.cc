@@ -1,5 +1,7 @@
 #include "lib/CounterPlugin.hh"
 
+#include "lib/ivx_plugin_codecs.hh"
+
 #include <string_view>
 
 namespace system_counter {
@@ -32,7 +34,7 @@ CounterAnswer CounterPlugin::handle_call(const CounterAdd& m, CounterPluginState
     s.count += m.more;
     ++s.revision;
     CounterAnswer out{};
-    out.reason = system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK;
+    out.reason = system_ivx_plugin::PLUGIN_OK;
     out.has_state = true;
     out.state = whole(s);
     broadcast_events_counter_state(out.state);

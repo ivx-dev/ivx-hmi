@@ -14,6 +14,14 @@ node_messages(
     proto = "proto/system/ivx_plugin/ivx_plugin.proto",
 )
 
+# The short names of its enums: system_ivx_plugin::PLUGIN_OK.
+cc_library(
+    name = "words",
+    hdrs = ["lib/ivx_plugin_codecs.hh"],
+    includes = ["."],
+    deps = [":messages", "@pero_theia//platform/runtime:node_library_headers"],
+)
+
 # IVI Core's own node, as generated; its handlers are in //ivi-core/node.
 node_messages(
     name = "core_messages",
@@ -36,7 +44,7 @@ cc_library(
     hdrs = ["Attach.h"],
     copts = ["-Wall", "-Wextra"],
     includes = ["."],
-    deps = [":messages", "@pero_theia//platform/runtime"],
+    deps = [":messages", ":words", "@pero_theia//platform/runtime"],
 )
 
 # For a plugin's view, which IVI Core loads: headers only, and no runtime.
@@ -56,5 +64,5 @@ cc_library(
     name = "view",
     hdrs = ["View.h"],
     includes = ["."],
-    deps = [":messages", ":view_link", "@pero_theia//platform/runtime:node_library_headers", "@qt//:core"],
+    deps = [":messages", ":view_link", ":words", "@pero_theia//platform/runtime:node_library_headers", "@qt//:core"],
 )
