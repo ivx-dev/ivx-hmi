@@ -1,8 +1,10 @@
 #!/bin/sh
 # Would Nina take the plugins? Her own check, of today's nina-car, on each plugin with a nina/ as it is
-# installed: its tools and messages, its prefix in ivx's ledger, and its rules loaded into her director.
+# installed: its tools and messages, its prefix in ivx's ledger, and its rules loaded into her director;
+# and whether the committed nina/rules/build is made from its nina/rules.
 #   scripts/nina-check [PACKAGE...]    all, when none is named
-# Part of scripts/ci host; on GitHub a job of its own. Needs: go, cmake, a C++ compiler, git, curl.
+# Part of scripts/ci host; on GitHub a job of its own. Needs: go, cmake, a C++
+# compiler, git, curl, and for the rules ocamlopt and python3 with PyYAML.
 set -eu
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC2046  # package names
@@ -15,5 +17,6 @@ bad=0
 for package; do
     unpack "$package" "$tmp"
     readable "$package" "$tmp" || { echo "Nina would not take $package" >&2; bad=1; }
+    [ ! -d "plugins/$package/nina/rules" ] || plugins/build-rules --check "$package" || bad=1
 done
 exit $bad

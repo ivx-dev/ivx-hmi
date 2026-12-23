@@ -2,10 +2,14 @@
 # nina/rules/build of a plugin that acts, made anew from its nina/rules: after a change there, or of its
 # tools or messages. A plugin that only reads has no nina/rules and needs none of this.
 #   plugins/build-rules web_radio
+#   plugins/build-rules --check web_radio    changes nothing; exit 1 when what is committed is not made from
+#                                            nina/rules as it is. Part of scripts/nina-check
 # The files are committed: a build of the plugin needs neither the compiler nor Nina.
-# Needs what scripts/nina-check needs, and make, ocamlopt and python3 with PyYAML.
+# Needs what scripts/nina-check needs, and make.
 set -eu
 cd "$(dirname "$0")/.."
+only=
+[ "${1:-}" != --check ] || { only=yes; shift; }
 package=${1:?which package? as web_radio}
 rules=$PWD/plugins/$package/nina/rules
 [ -f "$rules/port.llp" ] || { echo "$rules/port.llp is not there" >&2; exit 1; }
@@ -13,21 +17,28 @@ rules=$PWD/plugins/$package/nina/rules
 make -s -C "$cache/metis-lang/src" metisc 2>/dev/null
 METISC=$cache/metis-lang/src/metisc
 export METISC
-programs nina-plugin-check
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
-mkdir "$tmp/$package" "$tmp/installed"  # the compiler takes the folder's name for the package's
+mkdir "$tmp/$package" "$tmp/installed" "$tmp/build"  # the compiler takes the folder's name for the package's
 cp "$rules"/*.llp "$rules"/*.yaml "$tmp/$package"
 (cd "$tmp/$package" && "$METISC" --link . -o "$tmp/out")
-for check in --write --check; do python3 "$cache/nina-narratives/ontology/ports.py" $check "$tmp/$package"; done
-rm "$tmp"/out/"$package".image.v-*/image.lock
-mkdir -p "$rules/build/image"
-rsync -r --checksum --delete "$tmp"/out/"$package".image.v-*/ "$rules/build/image/"
-cp "$tmp/$package/port.rows" "$rules/intent.yaml" "$rules/host.yaml" "$rules/build/"
+for step in --write --check; do python3 "$cache/nina-narratives/ontology/ports.py" $step "$tmp/$package"; done
+cp -r "$tmp"/out/"$package".image.v-* "$tmp/build/image"
+rm "$tmp/build/image/image.lock"
+cp "$tmp/$package/port.rows" "$rules/intent.yaml" "$rules/host.yaml" "$tmp/build/"
+if [ -n "$only" ]; then
+    diff -r -x sha256 "$tmp/build" "$rules/build" ||  # the digest is nina-plugin-check's to look at
+        { echo "plugins/$package/nina/rules/build is not made from nina/rules: plugins/build-rules $package" >&2; exit 1; }
+    exit
+fi
+programs nina-plugin-check
+mkdir -p "$rules/build"
 [ -f "$rules/build/sha256" ] || echo none > "$rules/build/sha256"
+rsync -r --checksum --delete --exclude /sha256 "$tmp/build/" "$rules/build/"
 unpack "$package" "$tmp/installed"
 chmod -R u+w "$tmp/installed"
-"$cache/bin/nina-plugin-check" -write "$tmp/installed/$(echo "$package" | tr _ -)" >/dev/null
-cat "$tmp/installed/$(echo "$package" | tr _ -)/nina/rules/build/sha256" > "$rules/build/sha256"
+built=$tmp/installed/$(echo "$package" | tr _ -)
+"$cache/bin/nina-plugin-check" -write "$built" >/dev/null
+cat "$built/nina/rules/build/sha256" > "$rules/build/sha256"
 readable "$package" "$tmp/installed"
 git status --short "plugins/$package"
