@@ -53,7 +53,7 @@ rig.ask("stop the radio", "radio_stop", "{}", "refused");   // Nina's tool, as h
 
 To try sentences by the hundred, `if (rig.driven()) return 0;` after `attached(1)` hands all of it to a command of
 yours, for as long as you say; it finds `NINA_HOME`, `NINA_SOCK`, `NINA_TRY` and `RUN` in its environment, and no other
-variable of your shell. The radio has it:
+variable of your shell. The radio and the news have it:
 
 ```sh
 DRIVE=/path/to/count.sh DRIVE_SECONDS=3600 scripts/with-nina web_radio

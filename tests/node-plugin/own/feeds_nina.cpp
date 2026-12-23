@@ -11,6 +11,7 @@ int main(int argc, char** argv) {
     press.usual();
     feeds.env["IVX_FEEDS_FROM"] = QString::fromStdString("http://" + press.server.host());
     CHECK(rig.start() && rig.show(feeds, "full") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000) && rig.attached(1));
+    if (rig.driven()) return 0;
 
     auto [right, said] = rig.ask("what is in the news", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("Bridge opens") && said.contains("BBC News") && said.contains("Trains run again") && said.contains("The strike is over."));
