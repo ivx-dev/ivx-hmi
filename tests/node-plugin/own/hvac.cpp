@@ -9,13 +9,13 @@ int main(int argc, char** argv) {
     auto& core = rig.core;
     const auto card = [&](const char* line, int ms = 5000) { return core->says("hvac", "hvac.line", line, ms); };
 
-    CHECK(card("Stand-in: cabin 22.5° · driver fan 40 %"));
+    CHECK(card("21.5°   |   22.0°"));
     QTest::qWait(5000);  // its ground is there
     CHECK(core->ask("grab hvac card") == "ok");
-    std::puts("PASS HV-01 the card is Nina Live's line: what is measured, the fan, and that it is a stand-in");
+    std::puts("PASS HV-01 the card has what the two front seats are set to, and nothing else");
 
     CHECK(rig.vehicle("air cabin 400 21 5\nair driver 19 21 0\nair rear 19 60 30\nair roof 1 2 3\n"));
-    CHECK(card("Stand-in: cabin – · driver fan off"));
+    CHECK(card("21.0°   |   –"));
     CHECK(rig.show(hvac, "full") && core->says("hvac", "hvac.standIn", "Stand-in: not this car's air"));
     const auto zones = core->see("hvac")["state"].toObject()["zones"].toArray();
     for (const int at : {0, 2}) CHECK(zones.size() == 3 && !zones[at].toObject().contains("set") && !zones[at].toObject().contains("fan") && !zones[at].toObject().contains("celsius"));
@@ -35,11 +35,11 @@ int main(int argc, char** argv) {
     std::puts("PASS HV-03 a change is told once, and what is no change is not told");
 
     CHECK(rig.vehicle("air none\n") && rig.show(hvac, "card") && card("no sensor yet"));
-    CHECK(rig.vehicle("air cabin 19 - -\n") && card("Stand-in: cabin 19.0°"));
+    CHECK(rig.vehicle("air driver 19 20.5 -\n") && card("20.5°   |   –"));
     // The observer hangs: what it said last is not shown as what is.
     const int observer = rig.vehiclePid();
     CHECK(observer && ::kill(observer, SIGSTOP) == 0 && card("no sensor yet"));
-    CHECK(card("Stand-in: cabin 19.0°", 20000) && rig.vehiclePid() != observer);
+    CHECK(card("20.5°   |   –", 20000) && rig.vehiclePid() != observer);
     std::puts("PASS HV-04 an observer that is silent leaves no number behind, and the next one is asked");
 
     // ---- What is set.

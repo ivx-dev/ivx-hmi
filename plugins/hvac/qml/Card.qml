@@ -1,7 +1,7 @@
 import QtQml
 import IVX.Catalog
 
-// Home: Nina Live's Sensors card, folded: only its head.
+// Home: only its head, with two numbers.
 Content {
     id: card
     readonly property Air air: Air { model: card.model }

@@ -6,14 +6,9 @@ QtObject {
     required property QtObject model
 
     readonly property var zones: model.state.zones ?? []
-    // Folded: what is measured, a dash if nothing is, and the fan. What is only set is not the air: it is in the panel.
-    readonly property string line: {
-        if (!zones.length) return qsTr("no sensor yet")
-        const known = zones.map(z => [z.celsius === undefined ? "" : degrees(z.celsius), fan(z)].filter(s => s).join(" "))
-        const parts = zones.map((z, i) => known[i] && z.name + " " + known[i]).filter(s => s)
-        if (!zones.some(z => z.celsius !== undefined)) parts.unshift(qsTr("cabin –"))
-        return (model.state.standIn ? qsTr("Stand-in: ") : "") + parts.join(" · ")
-    }
+    // Folded: what the two front seats are set to, the driver's first, and nothing else (the owner, 24 December 2026).
+    readonly property string line: !zones.length ? qsTr("no sensor yet")
+        : ["driver", "passenger"].map(name => degrees(zones.find(z => z.name === name)?.set)).join("   |   ")
     // Opened, a tile a zone. A number that is only set says so.
     readonly property var tiles: zones.map(z => {
         const measured = z.celsius !== undefined || z.set === undefined

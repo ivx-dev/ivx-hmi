@@ -10,4 +10,4 @@ view:
   qml: Hvac.View
   icon: thermometer
   order: 35
-  presentations: [{id: full, kind: full}, {id: card, kind: card}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, size: half}]
