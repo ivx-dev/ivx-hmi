@@ -69,6 +69,7 @@ int main(int argc, char** argv) {
     CHECK(says("told('feeds')", "installed|ready|news|feeds · 0.2.0|Configure|Restart") && js("told('settings') === undefined") == "true");
     js("([...row('feeds').querySelectorAll('button')].forEach(b => b.click()), 1)");
     CHECK(says("asked.join()", "plugin_configure feeds,plugin_restart feeds") && says("plugs.querySelector('.msg').textContent", ""));
+    CHECK(says("told('feeds')", "installed|restarting|news|feeds · 0.2.0|Configure") && says("told('feeds')", "installed|ready|news|feeds · 0.2.0|Configure|Restart"));
     js("(cars = [one({state: 'stopped', why: 'It failed 4 times.', settings: false})], 1)");
     CHECK(says("told('feeds')", "installed|stopped|news|feeds · 0.2.0|It failed 4 times.|Restart") && says("plugs.querySelector('.tally').textContent", "1 of 1 in use · 1 not running"));
     js("(cars = [one({state: 'Nina does not take it', why: 'Made for a <b>newer</b> Nina.', process: false})], 1)");

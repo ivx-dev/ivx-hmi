@@ -131,13 +131,14 @@ const Branches = [
 ]
 const Down = {stopped: "It does not run.", failed: "It has failed.", "not answering": "It does not answer."}
 let list = null, car = [], hers
+const again = new Set()       // the car's, asked to restart: it is said in the row until what is so now can be asked for
 const ofCar = name => car.find(one => one.name === name)
 function joined(market) {
     const others = of => (of || []).filter(one => !ofCar(one.name))
     return {...market, categories: market?.categories?.length ? market.categories : Branches,
         available: [...others(market?.available), ...car.map(({name, about, category}) => ({name, description: about, category, installed: true}))],
         installed: [...others(market?.installed), ...car.map(({name, version, state, why}) =>
-            ({name, identity: name, version, state, off: state === "off", error: state in Down ? why || Down[state] : ""}))]}
+            ({name, identity: name, version, state: again.has(name) ? "restarting" : state, off: state === "off", error: state in Down && !again.has(name) ? why || Down[state] : ""}))]}
 }
 function plugins(card) {
     const take = card.take, act = card.act
@@ -150,8 +151,8 @@ function plugins(card) {
             if (!one) continue
             row.dataset.car = ""      // it came with the car: there is nothing to install, and it has no switch
             for (const button of row.querySelectorAll(".plugsw, select, button:not(.conf)"))
-                if (button.textContent !== "Restart" || !one.process) button.remove()
-            if (!one.why || one.state in Down) continue
+                if (button.textContent !== "Restart" || !one.process || again.has(one.name)) button.remove()
+            if (!one.why || one.state in Down || again.has(one.name)) continue
             const why = document.createElement("div")      // it runs, so Live's own line for that is not for it
             why.className = "why"
             why.style.color = "#f3a39b"
@@ -163,8 +164,14 @@ function plugins(card) {
         if (action !== "plugin_restart" || !ofCar(name)) return act.call(card, action, name, wait)
         const msg = card.shadowRoot.querySelector(".msg")
         msg.textContent = wait
+        again.add(name)
+        card.take(hers)
         const {done} = await ivx.call(action, {name}).catch(() => ({}))
         msg.textContent = done ? "" : `${name} was not restarted`
+        if (done) await new Promise(over => setTimeout(over, 2000))     // it is back sooner than an eye sees it go
+        again.delete(name)
+        await look()
+        list?.take(hers)
     }
 }
 // Configure leads to the element of this name; a car plugin's card of settings is beside this page, and the car goes there.

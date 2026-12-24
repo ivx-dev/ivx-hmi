@@ -262,6 +262,10 @@ int main(int argc, char** argv) {
     auto* second = visual("Radio.scene.1", window.contentItem());
     CHECK(second && second->opacity() == 1 && second->width() > 632 && second->width() < 670);  // no jump: it still settles
     shot("cards-later");
+    // A page that has nothing to show under the line of a small card is there still, 8 high by its own margins: it is not painted.
+    auto* inside = least->property("content").value<QQuickItem*>();
+    const auto painted = [&](qreal high) { inside->setProperty("contentHeight", high); return inside->parentItem()->opacity(); };
+    CHECK(painted(8) == 0 && painted(1) == 0 && inside->isVisible() && painted(40) == 1);
     keep.clear();
     look->setProperty("scale", scale);
     CHECK(warnings.isEmpty());

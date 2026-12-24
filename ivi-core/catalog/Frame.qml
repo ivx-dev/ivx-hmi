@@ -232,7 +232,7 @@ Q.Rectangle {
         }
         z: content.beside || frame.upper ? 2 : 0       // its buttons are over the head, which is the whole card
         visible: frame.here || !content.beside
-        opacity: frame.here ? 1 : Look.off
+        opacity: frame.compact && !frame.needed ? 0 : frame.here ? 1 : Look.off      // a page with nothing under its line was seen as a black bar after a film
         Q.MouseArea {   // a button that is off lets a finger through, and it would open the card
             anchors.fill: parent
             enabled: frame.content.beside
