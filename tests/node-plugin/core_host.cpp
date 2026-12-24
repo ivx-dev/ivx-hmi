@@ -135,6 +135,10 @@ int main(int argc, char** argv) {
             QTest::mouseClick(&window, Qt::LeftButton, {}, item(name, "page")->mapToScene(QPointF(at[0].toDouble(), at[1].toDouble())).toPoint());
             return "ok";
         }
+        if (w[0] == "touch") {  // a place in the page: NAME X Y
+            QTest::mouseClick(&window, Qt::LeftButton, {}, item(name, "page")->mapToScene(QPointF(part.toDouble(), w.value(3).toDouble())).toPoint());
+            return "ok";
+        }
         if (w[0] == "drag") {  // the button held, as the emulator's window has it
             auto* at = item(name, part);
             if (!at || !at->isVisible()) return "not there";

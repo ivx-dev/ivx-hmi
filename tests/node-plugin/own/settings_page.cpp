@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     const QString card = "document.querySelector('nina-settings-card')?.shadowRoot?.querySelector('%1')";
     const auto part = [&](const char* name, const char* of) { return card.arg(name) + "?." + of; };
     CHECK(says(part(".persona", "options.length"), "2") && js(part(".dndw", "checked")) == "false" && js(part(".msg", "textContent")) == "");
-    CHECK(js("__ninaTransport.stream().constructor.name") == "EventTarget" && js(part(".greetw", "closest('.row').style.display")) == "none");
+    CHECK(js("__ninaTransport.stream().constructor.name") == "EventTarget" && js(part(".greetw", "checked")) == "false");
     CHECK(says(card.arg(".bg img") + "?.naturalWidth > 0", "true") && js(card.arg(".icon ha-icon") + "?.querySelector('svg') !== null") == "true");
     CHECK(says("document.querySelector('nina-persona-card').shadowRoot.querySelector('.who').value", "nina"));
     CHECK(says("innerHeight === Math.ceil(document.body.getBoundingClientRect().height) && innerHeight > 300", "true"));
@@ -25,9 +25,31 @@ int main(int argc, char** argv) {
     CHECK(core.ask("grab settings nina-settings") == "ok");
     std::puts("PASS NS-01 Live's card is drawn, from her state");
 
+    js("(globalThis.shown = (card, ...parts) => parts.map(p => +!!document.querySelector(`nina-${card}-card`)?.shadowRoot.querySelector(p)?.checkVisibility()).join(''), 1)");
+    CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble,models");
+    CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0', '.adv', '.reset')") == "11111000");
+    CHECK(js("shown('persona', '.who', '.pvoice', '.hold')") == "110" && js("shown('bubble', '.plan', '.hear', '.plus', '.d', '.reset')") == "11000");
+    CHECK(says("shown('models', '.m', '.save', '.think', '.refresh')", "1100") && js("shown('plugins', '.pl', '.plugsw', '.pl button', '.from', '.refresh')") == "11000");
+    std::puts("PASS NS-06 five cards in Live's order, and of each what she says that she does");
+
+    // What a list is chosen from is in the page: the engine's own is not in the window's picture.
+    const auto middle = [&](const QString& of) {
+        const auto at = js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(" + of + ".getBoundingClientRect())");
+        const bool ok = core.ask("touch settings " + at) == "ok";
+        rig.wait([] { return false; }, 700);
+        return ok;
+    };
+    const QString voice = "document.querySelector('nina-persona-card').shadowRoot.querySelector('.pvoice')", list = "document.querySelector('ivx-choice')";
+    js("(__ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', active: 'nina', voices: ['Kore', 'Leda'], list: [{name: 'nina', said: 'Nina', voice: 'Aoede', moods: []}]})})),"
+       " globalThis.changed = '', " + voice + ".addEventListener('change', e => changed = e.target.value), 1)");
+    CHECK(says(voice + ".options.length", "3") && middle(voice));
+    CHECK(js(list + "?.shadowRoot.querySelectorAll('button').length") == "3" && core.ask("grab settings nina-choice") == "ok");
+    CHECK(middle(list + ".shadowRoot.querySelectorAll('button')[1]") && js("changed + ' ' + (" + list + " === null) + ' ' + " + voice + ".value") == "Kore true Kore");
+    CHECK(middle(voice) && js(list + " !== null") == "true" && core.ask("touch settings 5 5") == "ok" && says(list + " === null", "true") && js("changed") == "Kore");
+    std::puts("PASS NS-08 a list opens under the finger, in the page, and one of it is taken; a touch beside it takes none");
+
     js("(" + part(".dndw", "click()") + ", 1)");
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");
-    CHECK(js("['.persona', '.w0', '.save', '.dndw'].map(n => " + card.arg("' + n + '").replace("?.shadowRoot?", ".shadowRoot") + ".closest('.row').style.display).join()") == "none,none,none,");
     js("(" + part(".greetw", "click()") + ", 1)");
     CHECK(says("heard.length", "1") && says("heard[0].greet + ' ' + heard[0].dnd.on + ' ' + heard[0].wrong", "true true undefined"));
     CHECK(says(part(".dndw", "checked"), "true") && js(part(".greetmsg", "textContent")) == "");
@@ -55,6 +77,11 @@ int main(int argc, char** argv) {
     js("(" + part(".greetw", "click()") + ", 1)");
     CHECK(says("heard.at(-1).greet", "true"));
     std::puts("PASS NS-05 her process is killed: the page has the new one's state, and hears it");
+
+    js("(globalThis.before = __ninaTransport.call, __ninaTransport.call = async (...a) => { const s = await before(...a); delete s.does; return s }, __ninaTransport.stream().dispatchEvent(new Event('up')), 1)");
+    CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,settings"));
+    CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0')") == "011000");
+    std::puts("PASS NS-07 a Nina that does not say what she does: do not disturb, as before");
     CHECK(rig.supervisor->end());
     return 0;
 }

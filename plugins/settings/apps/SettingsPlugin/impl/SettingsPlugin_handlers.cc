@@ -1,5 +1,5 @@
 // The stand-in for Nina's node, for the tests: her panel's answers as far as her settings card asks them, for "do not
-// disturb" and her greeting; and what a test wants to see arrive: `test_long`, `test_miss`.
+// disturb" and her greeting, and her state for all five; and what a test wants to see arrive: `test_long`, `test_miss`.
 #include "lib/SettingsPlugin.hh"
 
 #include "model.h"
@@ -60,7 +60,9 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
     };
     out.status = 200;
     if (path == "/api/state" && body.empty()) {
-        fill(out.body, "{\"facts\":{\"personas\":{\"active\":\"nina\",\"voices\":[],\"list\":[{\"name\":\"nina\",\"said\":\"Nina\",\"voice\":\"Aoede\",\"moods\":[\"calm\"]}]},\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + "}},\"prefs\":{},\"choices\":{}}");
+        fill(out.body, "{\"facts\":{\"personas\":{\"active\":\"nina\",\"voices\":[],\"list\":[{\"name\":\"nina\",\"said\":\"Nina\",\"voice\":\"Aoede\",\"moods\":[\"calm\"]}]},\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + ",\"task_models\":{\"all\":[\"google/one\",\"google/two\"],\"active\":[\"google/one\"],\"thinking\":\"low\"}"
+            ",\"market\":{\"available\":[{\"name\":\"recipes\",\"description\":\"What to cook\",\"version\":\"1.0.0\",\"installed\":true}],\"installed\":[{\"name\":\"recipes\",\"marketplace\":\"nina\",\"version\":\"1.0.0\"}],\"marketplaces\":[]}"
+            "}},\"prefs\":{\"bubble\":1.5,\"bubble_slope\":6},\"choices\":{},\"does\":[\"dnd\",\"dnd_spans\",\"look\",\"greet\",\"persona\",\"persona_voice\",\"bubble\",\"sample\",\"task_models\",\"plugin_enable\"]}");
     } else if (path == "/api/do" && has("\"test_long\"")) {
         tell("{\"ev\":\"x\",\"long\":\"" + std::string(39970, 'x') + "\"}");
         fill(out.body, "{\"long\":\"" + std::string(39980, 'x') + "\"}");

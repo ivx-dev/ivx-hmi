@@ -134,7 +134,7 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
   plugin's. `IVX_PAGES_ADDRESS` (https://…) is what such a frame gets as its Referer, by which YouTube asks who shows it. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
-  standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
+  standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.

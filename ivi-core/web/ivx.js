@@ -47,6 +47,35 @@ globalThis.ivx = new class extends EventTarget {
         if ("value" in field.at) field.at.value = field.was     // so there is no "change" of it
         field.at.blur()
     }
+    #choose(select) {
+        const over = document.createElement("ivx-choice"), at = over.attachShadow({mode: "open"}), box = select.getBoundingClientRect()
+        const below = innerHeight - box.bottom, room = Math.max(below, box.top) - 8
+        at.innerHTML = `<style>
+            :host { position: fixed; inset: 0; z-index: 2147483647; }
+            div { position: absolute; box-sizing: border-box; overflow-y: auto; border: 1px solid #6b625b; border-radius: 12px; background: #211c19; }
+            button { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: #f3eee8; font: inherit; text-align: left; }
+            button[aria-selected=true] { background: #d9775755; } button:disabled { opacity: .5; }</style><div role="listbox"></div>`
+        const rows = at.querySelector("div")
+        Object.assign(rows.style, {left: box.left + "px", width: box.width + "px", maxHeight: Math.min(room, 400) + "px",
+                                   ...below >= box.top ? {top: box.bottom + 4 + "px"} : {bottom: innerHeight - box.top + 4 + "px"}})
+        for (const option of select.options) {
+            const row = document.createElement("button")
+            row.textContent = option.label
+            row.disabled = option.disabled
+            row.setAttribute("role", "option")
+            row.setAttribute("aria-selected", option.selected)
+            row.addEventListener("click", () => {
+                if (option.selected || !select.contains(option)) return
+                option.selected = true
+                select.dispatchEvent(new Event("input", {bubbles: true, composed: true}))
+                select.dispatchEvent(new Event("change", {bubbles: true}))
+            })
+            rows.append(row)
+        }
+        over.addEventListener("click", event => { if (event.composedPath()[0] !== rows) over.remove() })
+        document.body.append(over)
+        at.querySelector("[aria-selected=true]")?.scrollIntoView({block: "nearest"})
+    }
     constructor() {
         super()
         const others = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]
@@ -56,6 +85,10 @@ globalThis.ivx = new class extends EventTarget {
             this.#field = text ? {at, was: at.value} : null
             if (!this.typing) this.#leave()
         }, true)
+        // The engine's own list of a <select> takes a touch and is not in the window's picture (seen on the host): so it opens here.
+        const list = event => event.composedPath().find(at => at.localName === "select" && !at.multiple && !at.disabled)
+        addEventListener("mousedown", event => list(event) && event.preventDefault(), true)
+        addEventListener("click", event => list(event) && this.#choose(list(event)), true)
         addEventListener("DOMContentLoaded", () => {
             new ResizeObserver(() => this.look({height: Math.ceil(document.body.getBoundingClientRect().height)})).observe(document.body)
         })

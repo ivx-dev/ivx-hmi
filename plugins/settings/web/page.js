@@ -1,34 +1,62 @@
-// Nina's settings: the cards of Nina Live's settings page (live/, NOTICE), over her node in the car (/-/nina.js).
-// Each with the part of her state that it is drawn from: a card whose part she does not send is not there.
-const Cards = {"nina-persona-card": "personas", "nina-settings-card": "settings"}
-// Rows of Live's settings card that her node in the car does not answer yet: her look, the greeting, her temperament.
-const NotYet = [".persona", ".greetw", ".w0", ".w1", ".w2", ".ms", ".adv", ".save"]
+// Nina's settings: the cards of Nina Live's settings page (live/, NOTICE) in its order, over her node in the car (/-/nina.js).
+// Her state says what there is: a card is here when she sends the part it is drawn from (`from`), and a piece of it when
+// she does what it asks for: `does`, the names of the actions and preferences that she takes in this car. So this page
+// needs no change when she learns one. `needs`: what a card is nothing without; `parts`: a piece of it, and its action.
+const Cards = [
+    {tag: "nina-plugins-card", from: s => s.facts?.settings?.market, needs: [], parts: {
+        ".plugsw": "plugin_enable", ".pl button, .pl select": "plugin_install", ".mk button": "plugin_market_remove",
+        ".add, .add + .note": "plugin_market_add", ".refresh": "plugin_market_update"}},
+    {tag: "nina-persona-card", from: s => s.facts?.personas, needs: ["persona"], icon: "mdi:account-multiple", parts: {
+        ".row:has(.pvoice)": "persona_voice", ".row:has(.hold)": "persona_hold", ".attire-row": "persona_attire"}},
+    {tag: "nina-settings-card", from: s => s.facts?.settings, needs: [], parts: {
+        ".row:has(.persona)": "look", ".wake": "wake_word", ".noisef": "noise_filter", ".row:has(.dndw)": "dnd",
+        ".dndspans, .row:has(.dndadd)": "dnd_spans", ".row:has(.greetw)": "greet",
+        ".row:has(input[type=range]), .reset, .content > .note:last-child": "temperament"}},
+    // Her voice in a car, and not the music: the car's sound is its own.
+    {tag: "nina-bubble-card", from: s => s.prefs?.bubble_slope, needs: ["bubble"], config: {room: 2.5}, parts: {
+        ".minus": "quieter", ".plus": "louder", ".hear": "sample", ".row:has(.d)": "bubble_here", ".reset": "bubble_reset"},
+        words: {".sub": "how far her voice carries", ".content > .note:last-child": "Drag the bubble's edge: her voice carries to it."}},
+    {tag: "nina-models-card", from: s => s.facts?.settings?.task_models, needs: ["task_models"], parts: {
+        ".refresh": "task_models_refresh", ".think": "task_thinking"}},
+]
+const Before = ["dnd", "dnd_spans", "wake_word", "noise_filter"]     // of a Nina that does not say it yet
 
-const main = document.querySelector("main")
+const main = document.querySelector("main"), panel = globalThis.__ninaTransport
+// The bubble's card asks each five seconds who stands where. A car has no radar.
+const call = panel.call
+panel.call = (at, path, ...more) => path === "/api/recent" ? Promise.resolve([]) : call(at, path, ...more)
+
 let drawn = 0
+function made({tag, config, parts, words, icon}, does) {
+    const card = document.createElement(tag)
+    card.setConfig(config || {})
+    const at = card.shadowRoot, not = Object.keys(parts).filter(part => !does.includes(parts[part]))
+    if (tag === "nina-settings-card") {
+        if (!does.includes("look") && !does.includes("temperament")) not.push(".save")
+        if (!does.includes("look")) words = {".sub": "when she keeps quiet"}
+        else if (!does.includes("temperament")) words = {".sub": "her look, and when she keeps quiet"}
+    }
+    for (const [part, said] of Object.entries(words || {})) at.querySelector(part).textContent = said
+    if (icon) at.querySelector(".icon ha-icon").setAttribute("icon", icon)     // Live's own is not in its drawings
+    const style = document.createElement("style")
+    style.textContent = not.map(part => `:is(${part}) { display: none !important; }`).join("\n")
+    at.append(style)
+    return card
+}
 async function draw() {
     const mine = ++drawn
     await import("./live/nina-icons.js")
     await import("./live/nina-cards.js")
-    const state = await globalThis.__ninaTransport.call("", "/api/state").catch(() => null)
+    const state = await panel.call("", "/api/state").catch(() => null)
     if (mine !== drawn) return
+    const does = Array.isArray(state?.does) ? state.does : Before
+    const there = state ? Cards.filter(({from, needs}) => from(state) && needs.every(one => does.includes(one))) : []
     // Just started, she answers before she has her settings: then again, until there is a card.
-    const there = Object.keys(Cards).filter(name => state?.facts?.[Cards[name]])
     if (!there.length) return void setTimeout(() => mine === drawn && ivx.available && draw(), 1000)
-    main.replaceChildren(...there.map(name => {
-        const card = document.createElement(name)
-        card.setConfig({})
-        if (name === "nina-settings-card") {
-            const at = card.shadowRoot
-            for (const not of [...NotYet.map(one => at.querySelector(one).closest(".row")), at.querySelector(".content > .note:last-child")])
-                not?.style.setProperty("display", "none")
-            at.querySelector(".sub").textContent = "when she keeps quiet"
-        }
-        return card
-    }))
+    main.replaceChildren(...there.map(card => made(card, does)))
 }
 // A card reads her state once, when it is made; so they are made when she is there, and again when something was missed.
-globalThis.__ninaTransport.stream().addEventListener("up", draw)
+panel.stream().addEventListener("up", draw)
 // Live opens a card large by its icon; here the page is as high as its cards, and nothing is larger.
 main.addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()
