@@ -76,7 +76,7 @@ int main(int, char** argv) {
 
     start_log();
     CHECK(provider.number(Cabin, 20.f) && within(1000, [&] { return broker->now()[0] == 20.f; }));
-    ::kill(databroker->pid, SIGSTOP);
+    databroker->hang();
     CHECK(within(2500, [&] { return !broker->now()[0]; }) && within(1000, [&] { return says("lost"); }));  // sooner than its age
     ::kill(databroker->pid, SIGCONT);
     CHECK(within(8000, [&] { return says("reading 6 of 8"); }));
@@ -95,7 +95,7 @@ int main(int, char** argv) {
             CHECK(both->set(1, 23.5f) == Sent::Taken && within(1000, [&] { return both->now()[1] == 23.5f; }));
             CHECK(both->set(4, 60) == Sent::Taken && within(1000, [&] { return both->now()[4] == 60.f; }));
             CHECK(both->set(3, 20) == Sent::ReadOnly && both->set(0, 20) == Sent::ReadOnly);  // the rear; what is measured
-            ::kill(databroker->pid, SIGSTOP);
+            databroker->hang();
             CHECK(both->set(1, 19) == Sent::Lost);
             ::kill(databroker->pid, SIGCONT);
         }

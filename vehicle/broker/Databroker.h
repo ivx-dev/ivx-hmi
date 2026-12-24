@@ -47,6 +47,10 @@ struct Databroker {
         ::waitpid(pid, nullptr, 0);
         pid = 0;
     }
+    void hang() {  // from here on it answers nothing: the signal alone does not stop all its threads at once
+        ::kill(pid, SIGSTOP);
+        ::waitpid(pid, nullptr, WUNTRACED);
+    }
     ~Databroker() {
         end(SIGKILL);
         ::unlink(file.c_str());
