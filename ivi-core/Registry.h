@@ -102,7 +102,7 @@ signals:
     void carChanged();
     void dialed(ivx::Dial move);
     void dictated(const QString& text, bool final);
-    void dictation(bool on);
+    void dictation(bool on, const QString& why);
 
 private:
     void notify();

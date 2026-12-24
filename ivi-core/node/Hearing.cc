@@ -33,14 +33,14 @@ struct NinaKeyboard { static constexpr const char* kNodeName = "keyboard"; };
 
 }  // namespace
 
-HearingLink::HearingLink(rt::TipcMux& mux, std::function<void(const QString&, bool)> dictated, std::function<void(bool)> dictation)
+HearingLink::HearingLink(rt::TipcMux& mux, std::function<void(const QString&, bool)> dictated, std::function<void(bool, const QString&)> dictation)
     : dictated_(std::move(dictated)), dictation_(std::move(dictation)) {
     node_.state().heard = [this](const system_nina_page_PageEvent& e) {
         if (e.plugin || std::strcmp(e.name, "ev")) return;  // a card's
         const auto said = QJsonDocument::fromJson(QByteArray(reinterpret_cast<const char*>(e.body.bytes), int(e.body.size))).object();
         if (said["ev"] == "dictated") dictated_(said["text"].toString(), said["final"].toBool());
         // What we asked for ourselves is known here, and an answer to an older wish must not undo a newer one.
-        if (said["ev"] == "dictation" && !said["on"].toBool() && said["why"] != "asked") dictation_(false);
+        if (said["ev"] == "dictation" && !said["on"].toBool() && said["why"] != "asked") dictation_(false, {});
     };
     auto* bound = mux.bind_node(node_, KeyboardEar::kTipcType, KeyboardEar::kTipcInstance);
     if (!bound) {
@@ -98,26 +98,42 @@ void HearingLink::run() {
         asked_ = false;
         const auto wanted = wanted_;
         lock.unlock();
-        const bool done = say(wanted);
+        QString why;
+        const bool done = say(wanted, &why);
         lock.lock();
         if (!done && wanted == Hearing::On && !asked_) {  // nobody hears: the key does not say that somebody does
             lock.unlock();
-            dictation_(false);
+            dictation_(false, why);
             lock.lock();
         }
     }
 }
 
-bool HearingLink::say(Hearing wanted) {
+bool HearingLink::say(Hearing wanted, QString* why) {
+    *why = "Nina does not answer";
     rt::RemoteRef<NinaKeyboard, 0xd0495309u, 0u> nina;
-    if (!nina.connect(500)) return false;
+    if (!nina.connect(500)) {
+        if (wanted == Hearing::On) std::fprintf(stderr, "voice key: Nina's keyboard node is not there\n");
+        return false;
+    }
     auto call = std::make_unique<system_nina_page_PageCall>();
     std::strcpy(call->path, "/api/do");
     const std::string body = std::string("{\"action\":\"dictate\",\"arg\":\"") + (wanted == Hearing::On ? "on" : wanted == Hearing::Off ? "off" : "none") + "\"}";
     std::copy(body.begin(), body.end(), call->body.bytes);
     call->body.size = pb_size_t(body.size());
     const auto r = rt::call<system_nina_page_PageAnswer>(nina, *call, 0, 2000);
-    return r.tag == rt::CallTag::Reply && r.reply.status == 200;
+    const bool done = r.tag == rt::CallTag::Reply && r.reply.status == 200;
+    if (!done && wanted == Hearing::On) {
+        if (r.tag == rt::CallTag::Reply) {
+            const QByteArray body(reinterpret_cast<const char*>(r.reply.body.bytes), int(r.reply.body.size));
+            std::fprintf(stderr, "voice key: Nina refuses, %d %.300s\n", int(r.reply.status), body.constData());
+            // "dictate: nobody hears now: the microphone is off": the last of it is for the person.
+            *why = QJsonDocument::fromJson(body).object()["error"].toString().section(": ", -1);
+        } else {
+            std::fprintf(stderr, "voice key: no answer from Nina (%d)\n", int(r.tag));
+        }
+    }
+    return done;
 }
 
 }  // namespace ivx

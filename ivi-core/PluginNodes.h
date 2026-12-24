@@ -58,9 +58,9 @@ public:
     // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.
     std::function<void(CarState)> car;
     // On threads of their own, once this serves: what was heard for the field, the sentence so far or (final) all of it; and that the
-    // hearing for it has ended, or could not begin.
+    // hearing for it has ended, or could not begin; why: a sentence for the person, or nothing.
     std::function<void(const QString& text, bool final)> dictated;
-    std::function<void(bool on)> dictation;
+    std::function<void(bool on, const QString& why)> dictation;
     // On a node's thread, once this serves: a dial was moved.
     std::function<void(Dial)> dial;
     // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.

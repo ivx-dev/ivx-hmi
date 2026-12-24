@@ -47,6 +47,7 @@ class Keys : public QObject {
     Q_PROPERTY(bool voiceAllowed MEMBER voiceAllowed)
     Q_PROPERTY(bool secret MEMBER secret)
     Q_PROPERTY(bool voiceOn MEMBER voiceOn WRITE setVoiceOn)
+    Q_PROPERTY(QString notice MEMBER notice)
 
 public:
     void setVoiceOn(bool on) { if (std::exchange(voiceOn, on) != on) emit voiceRequested(on); }
@@ -54,6 +55,7 @@ public:
     QSizeF room;
     bool allowed = true, voiceAllowed = true, secret = false, voiceOn = false;
     QStringList said;
+    QString notice;
 
 signals:
     void voiceRequested(bool on);
@@ -510,8 +512,11 @@ int main(int argc, char** argv) {
             nodes->dictated("Buy milk.", true);
             nodes->dictated("And bread.", true);
             CHECK(wait([&] { return keys.said.size() == 3; }) && keys.said == QStringList({"~Buy milk", "=Buy milk.", "= And bread."}));
-            nodes->dictation(false);  // she says that nobody hears any more
-            CHECK(wait([&] { return !keys.voiceOn; }) && asked(Off));
+            nodes->dictation(false, {});  // she says that nobody hears any more
+            CHECK(wait([&] { return !keys.voiceOn; }) && asked(Off) && keys.notice.isEmpty());
+            keys.setVoiceOn(true);  // and here she refuses, and the person reads why
+            nodes->dictation(false, "the microphone is off");
+            CHECK(wait([&] { return !keys.voiceOn && keys.notice == "the microphone is off"; }) && asked(Off));
             keys.secret = true;
             emit keys.voiceEnabledChanged();
             CHECK(asked(None));

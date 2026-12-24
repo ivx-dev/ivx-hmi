@@ -11,7 +11,11 @@ Keyboard::Keyboard(PresentationHost& host, LayoutManager& layout, Registry& core
     connect(&host_, &PresentationHost::changed, this, &Keyboard::look);
     connect(&layout_, &LayoutManager::changed, this, &Keyboard::look);
     connect(&core_, &Registry::dictated, this, &Keyboard::dictated);
-    connect(&core_, &Registry::dictation, this, [this](bool on) { if (!on) keys_->setProperty("voiceOn", false); });
+    connect(&core_, &Registry::dictation, this, [this](bool on, const QString& why) {
+        if (on) return;
+        keys_->setProperty("voiceOn", false);
+        if (!why.isEmpty()) keys_->setProperty("notice", why);  // on its space bar, a moment
+    });
     connect(keys_, SIGNAL(voiceRequested(bool)), this, SLOT(asked(bool)));
     connect(keys_, SIGNAL(voiceEnabledChanged()), this, SLOT(secret()));
     look();

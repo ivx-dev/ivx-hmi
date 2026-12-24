@@ -9,3 +9,6 @@ focus and tells what it understood. `KeyboardEar` is the end in the System UI's 
 this way in: only the System UI turns the hearing on.
 
 `lib/` and `proto/` are made by `keyboard/generate` from ivx's `manifests/keyboard.art`, committed, and compared by the workflow "Generated files".
+
+When she refuses, as with her microphone off, the voice key goes out, the keyboard's space bar says why for 3 s (`notice`), and the
+System UI writes `voice key: …` to its journal. The key never opens a microphone that somebody switched off.

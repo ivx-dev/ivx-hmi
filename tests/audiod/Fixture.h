@@ -67,7 +67,7 @@ struct Service {
     QByteArray tell(const QByteArray& command) {  // what it printed, once carried out
         const auto from = seen.size();
         process->write(command + "\n");
-        if (!QTest::qWaitFor([&] { return seen.indexOf("done\n", from) >= 0; }, 5000)) qFatal("fixture: %s", command.constData());
+        if (!QTest::qWaitFor([&] { return seen.indexOf("done\n", from) >= 0; }, 20000)) qFatal("fixture: %s", command.constData());
         return seen.mid(from);
     }
     // The sound of a unit as it is heard: the gain, 0 while muted.

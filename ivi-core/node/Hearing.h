@@ -16,7 +16,7 @@ namespace ivx {
 class HearingLink {
 public:
     // Before the mux starts; both are called on threads of this.
-    HearingLink(::theia::runtime::TipcMux& mux, std::function<void(const QString&, bool)> dictated, std::function<void(bool)> dictation);
+    HearingLink(::theia::runtime::TipcMux& mux, std::function<void(const QString&, bool)> dictated, std::function<void(bool, const QString&)> dictation);
     ~HearingLink();
     void start();             // after it
     void quit();              // while it still runs; it is deleted when the mux has stopped
@@ -24,10 +24,10 @@ public:
 
 private:
     void run();
-    bool say(Hearing wanted);
+    bool say(Hearing wanted, QString* why);
 
     std::function<void(const QString&, bool)> dictated_;
-    std::function<void(bool)> dictation_;
+    std::function<void(bool, const QString&)> dictation_;
     system_keyboard::KeyboardEar node_;
     ::theia::runtime::TipcTopology keeper_;  // of the groups: Theia's supervisor
     bool bound_ = false, started_ = false;
