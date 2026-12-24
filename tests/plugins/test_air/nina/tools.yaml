@@ -28,7 +28,8 @@ tools:
       zone: {required: true, description: "which zone: driver, passenger or rear"}
       percent: {required: true, description: "0 to 100"}
     deadline_ms: 1000
-    sent:
+    sent:                                       # on purpose without `overtaken`, and none in no list: a pack may be so.
+                                                # A real setting that a hand can change has both, as air_set
       while: {fan_phase: [AirPhase_AIR_ASKED]}
       ok: {fan_phase: [AirPhase_AIR_CONFIRMED]}
       unknown: {fan_phase: [AirPhase_AIR_NOT_SEEN]}

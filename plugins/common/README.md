@@ -122,15 +122,17 @@ two together, so change both. The folder's `README.md` says which files are your
    specification of her plugins. A Nina that is too old for it says so (from nina-car 728b319 on). Raise it only when
    you use what a later form has: a higher number shuts out every car whose Nina is older.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
-   **More than one of a thing** (a zone, a lamp): `tests/plugins/test_air` is one that runs, with all of this. the things are one repeated message
+   **More than one of a thing** (a zone, a lamp): the things are one repeated message
    of the state, with a key (a bounded string or an enum). In `tools.yaml`, at the top,
    `things: {field: zones, key: name, kind: my_zone}`, the kind being a type of your `nina/rules/port.llp`; and
    `thing: zone` on every deed, the field of its request that names one; its `sent` and `say` then speak of that
    thing. Each setting that she can change has an enum of its own beside the value, which your process sets: none, asked,
-   confirmed, refused, not_seen. It says asked before the call is answered, or she takes the end of an earlier request
-   for this one's. A hand that changes the value before it is confirmed makes it not_seen. `sent`'s list `unknown` has
-   not_seen and none: a process that began again knows of no request, and the car may have it all the same. No plugin
-   here has such a deed yet: on the cabin's air there is none before her rules judge whose it is.
+   confirmed, refused, not_seen, overtaken. It says asked before the call is answered, or she takes the end of an earlier request
+   for this one's. A hand that changes the value makes it overtaken. In `sent`, `unknown` has not_seen and none: a process
+   that began again knows of no request, and the car may have it all the same; `overtaken` has overtaken, and then she
+   says nothing. Both lists on every setting that a hand can change, or two knobs of one zone end her deed two ways.
+   `tests/plugins/test_air` is such a plugin, and runs with her in the tests. None that is installed has such a deed yet:
+   on the cabin's air there is none before her rules judge whose it is.
 6. For an image: `add_subdirectory(plugins/my_radio)` in the top-level `CMakeLists.txt`, at the same time as its package
    in the image's recipe (meta-ivx), which refuses files that no package has.
 
