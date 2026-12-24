@@ -1,11 +1,9 @@
 // The weather's node in IVI Core: its messages, as what the QML reads.
 #include "lib/WeatherView.hh"
 
-#include "SettingsView.h"
 #include <QDateTime>
 #include <QTimeZone>
 #include "lib/ivx_plugin_codecs.hh"
-#include "settings.hh"
 
 namespace system_weather {
 namespace {
@@ -14,7 +12,6 @@ namespace rt = ::theia::runtime;
 
 QString word(WeatherPhase p) {
     switch (p) {
-    case WEATHER_OFF: return "off";
     case WEATHER_NO_PLACE: return "noPlace";
     case WEATHER_LOADING: return "loading";
     case WEATHER_READY: return "ready";
@@ -78,8 +75,6 @@ QVariantMap WeatherInView::map(const State& s) {
 }
 
 std::optional<QVariantMap> WeatherInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell&) {
-    if (ivx::isSettings(call))
-        return ivx::settings<WeatherSettingsGet, WeatherSettingsSet, WeatherSettingsNow, WeatherSettingsAnswer>(plugin, call);
     if (call.operation == QLatin1String("series")) return series(plugin);
     if (call.operation != QLatin1String("ahead")) return QVariantMap{{"done", false}};
     const auto r = rt::call<WeatherForecast>(plugin, WeatherAhead{}, 0, 1000);

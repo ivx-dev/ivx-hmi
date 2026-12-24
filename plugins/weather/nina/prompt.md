@@ -5,9 +5,7 @@ what weather_now or weather_ahead gave you in this conversation, and ask again r
 
 Every answer has a `phase`. Only WEATHER_READY has weather in it. In every other phase say what is the case, no weather.
 
-- WEATHER_OFF: nobody has allowed the car's area to be sent to the weather service. Say that, and that a person
-  allows it in the weather's settings on the screen. You cannot: do not offer or try.
-- WEATHER_NOT_SET_UP: this car has no weather service. Say only that: no setting changes it.
+- WEATHER_NOT_SET_UP: this car has no weather service. Say only that.
 - WEATHER_NO_PLACE: the car does not know where it is.
 - WEATHER_LOADING: the forecast is on its way. Say so; look again when asked again.
 - WEATHER_UNREACHABLE: there is no forecast, and `service` says why. Guess none.

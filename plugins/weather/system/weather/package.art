@@ -7,12 +7,12 @@ import system.vehicle_observer.*
 
 enum WeatherPhase {
     WEATHER_PHASE_UNKNOWN = 0
-    WEATHER_OFF = 1             // the person has not said that the car's area may be sent
+    WEATHER_OFF = 1             // not said any more: nobody is asked whether the car's area may be sent
     WEATHER_NO_PLACE = 2        // nobody knows where the car is
     WEATHER_LOADING = 3
     WEATHER_READY = 4
     WEATHER_UNREACHABLE = 5     // no forecast, and the service does not answer
-    WEATHER_NOT_SET_UP = 6      // the service cannot be asked in this car, whatever the person says or allows
+    WEATHER_NOT_SET_UP = 6      // the service cannot be asked in this car
 }
 // A number that the service did not give is in no element: absent, never 0.
 message WeatherStep {
@@ -81,33 +81,15 @@ message WeatherSeries {
     repeated WeatherPlace place [max_count:1]
     repeated WeatherPoint points [max_count:120]    // only with WEATHER_READY; Met.no gives about 90
 }
-// What a person can set; the words for the person are in plugin.yaml. It is the car's yes, whoever sits in it.
-message WeatherSettings {
-    bool send_area = false          // the car's area, about 11 km wide, may go to the weather service
-}
-message WeatherSettingsNow {
-    PluginStamp stamp
-    WeatherSettings settings
-    repeated string set_back [max_size:32 max_count:4]      // whose stored value an update made invalid
-}
-message WeatherSettingsAnswer {
-    PluginReason reason
-    string wrong [max_size:32]      // with PLUGIN_INVALID: which one
-    WeatherSettingsNow now
-}
 message WeatherNow { }
 message WeatherAhead { }
 message WeatherSeriesGet { }
-message WeatherSettingsGet { }
-message WeatherSettingsSet { WeatherSettings settings }
 
-// Nina reads the first two. The series is the card's, the settings are the person's.
+// Nina reads the first two. The series is the card's.
 interface clientServer WeatherControl {
     operation Now(in request: WeatherNow) returns WeatherState   // reads
     operation Ahead(in request: WeatherAhead) returns WeatherForecast   // reads
     operation Series(in request: WeatherSeriesGet) returns WeatherSeries   // reads
-    operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsNow   // reads
-    operation SettingsSet(in request: WeatherSettingsSet) returns WeatherSettingsAnswer
 }
 interface senderReceiver WeatherEvents {
     data WeatherState weather_state

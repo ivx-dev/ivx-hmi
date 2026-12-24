@@ -48,10 +48,6 @@ using WeatherAhead = system_weather_WeatherAhead;
 using WeatherForecast = system_weather_WeatherForecast;
 using WeatherSeriesGet = system_weather_WeatherSeriesGet;
 using WeatherSeries = system_weather_WeatherSeries;
-using WeatherSettingsGet = system_weather_WeatherSettingsGet;
-using WeatherSettingsNow = system_weather_WeatherSettingsNow;
-using WeatherSettingsSet = system_weather_WeatherSettingsSet;
-using WeatherSettingsAnswer = system_weather_WeatherSettingsAnswer;
 
 
 

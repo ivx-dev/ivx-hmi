@@ -27,7 +27,6 @@ template <size_t N> void put(char (&to)[N], std::string_view from) { to[from.cop
 
 WeatherPhase wire(w::State s) {
     switch (s) {
-    case w::State::Off: return WEATHER_OFF;
     case w::State::NoPlace: return WEATHER_NO_PLACE;
     case w::State::Loading: return WEATHER_LOADING;
     case w::State::Ready: return WEATHER_READY;
@@ -59,10 +58,9 @@ void put(system_weather_WeatherDay& to, const w::Day& from) {
     put(to.words, from.condition);
 }
 
-// Without somebody to name, the service cannot be asked: neither off nor unreachable, since no yes and no waiting helps.
+// Without somebody to name, the service cannot be asked: not unreachable, since no waiting helps.
 WeatherPhase phase(const WeatherPluginState& s) { return s.get ? wire(s.source.state(running())) : WEATHER_NOT_SET_UP; }
 
-// A yes that is missing is the phase's to say.
 PluginLink link(const WeatherPluginState& s) {
     if (!s.get) return PLUGIN_LINK_UNSET;
     switch (s.source.service()) {
@@ -105,10 +103,10 @@ std::string words(const WeatherState& m) {
     return out;
 }
 
-// Where the car is, of the Vehicle Observer. Only after the person's yes: before it this process does not know either.
+// Where the car is, of the Vehicle Observer: now and then, and always just before the service is asked.
 void place(WeatherPluginState& s) {
     const auto now = running();
-    if (!s.settings->now().send_area || now < s.askPlace) return;
+    if (now < s.askPlace && !s.source.wants(now)) return;
     std::optional<w::Area> area;
     if (!s.vehicle) {
         auto vehicle = std::make_unique<netgraph::VehicleObserverRef>();
@@ -124,7 +122,7 @@ void place(WeatherPluginState& s) {
         }
     }
     s.source.place(area, now);
-    s.askPlace = now + (area ? 60 : 5);
+    s.askPlace = now + 10;
 }
 
 constexpr std::string_view Service = "https://api.met.no";
@@ -142,20 +140,10 @@ std::string contact() {
     return good ? who : "";
 }
 
-WeatherSettingsNow set(const WeatherPluginState& s) {
-    WeatherSettingsNow m{};
-    stamp(m, s);
-    s.settings->tell(m);
-    return m;
-}
-
 }  // namespace
 
 void WeatherPlugin::init(WeatherPluginState& s) {
     s.start = ivx::plugin::newStart();
-    s.settings = std::make_unique<ivx::plugin::Settings<WeatherSettings>>("weather");
-    for (const auto& line : s.settings->said()) rt::process_logger().warn(line);
-    s.source.allow(s.settings->now().send_area, running());
     // For tests and the emulator: a server of their own in place of the service, "http://127.0.0.1:PORT".
     const char* standIn = std::getenv("IVX_WEATHER_FROM");
     const std::string who = contact();
@@ -280,30 +268,6 @@ WeatherSeries WeatherPlugin::handle_call(const WeatherSeriesGet&, WeatherPluginS
     }
     if (const auto& of = s.source.of(); m.points_count && of) m.place[m.place_count++] = {of->latitude, of->longitude};
     return m;
-}
-
-WeatherSettingsNow WeatherPlugin::handle_call(const WeatherSettingsGet&, WeatherPluginState& s) { return set(s); }
-
-WeatherSettingsAnswer WeatherPlugin::handle_call(const WeatherSettingsSet& m, WeatherPluginState& s) {
-    using Set = ivx::plugin::Settings<WeatherSettings>::Set;
-    WeatherSettingsAnswer out{};
-    const bool was = s.settings->now().send_area;
-    const auto done = m.has_settings ? s.settings->set(m.settings) : Set::Wrong;  // a no that nobody said would forget the forecast
-    out.reason = done == Set::Done ? PLUGIN_OK : done == Set::Wrong ? PLUGIN_INVALID : PLUGIN_REFUSED;
-    put(out.wrong, s.settings->wrong());
-    const bool yes = s.settings->now().send_area;
-    if (yes != was) {
-        s.source.allow(yes, running());
-        s.askPlace = 0;
-        s.standIn = false;
-    }
-    if (done == Set::Done) {
-        s.told.clear();  // so that every panel reads them again
-        tell(*this, s);
-    }
-    out.has_now = true;
-    out.now = set(s);
-    return out;
 }
 
 }  // namespace system_weather

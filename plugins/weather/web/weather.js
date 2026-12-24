@@ -1,5 +1,5 @@
 // The weather's page. Whole, it is Nina Live's weather card (live/, NOTICE), which gets its forecast from this car's plugin and
-// not from her panel, and the person's yes to asking for one. On Home it is one line in the Frame's head, as Live's.
+// not from her panel. On Home it is one line in the Frame's head, as Live's.
 const get = id => document.getElementById(id)
 const full = ivx.kind === "full"
 
@@ -14,7 +14,6 @@ function line() {
     const s = ivx.state
     return ({
         notSetUp: "The weather service is not set up in this car",
-        off: full ? "Off" : "Off. Open it to allow the car's area to be sent.",
         noPlace: "The car does not know where it is",
         loading: "Asking for the forecast…",
         ready: s.low === undefined ? "" : `Today ${Math.round(s.low)} to ${degrees(s.high)}`,
@@ -71,33 +70,13 @@ async function graph() {
     }
 }
 
-let sending = false
-async function allow(yes) {
-    sending = true
-    get("trouble").textContent = ""
-    show()
-    try {
-        const {done} = await ivx.call("settings_set", {send_area: yes})
-        if (!done) get("trouble").textContent = "It could not be kept."
-    } catch {
-        get("trouble").textContent = "No answer: nobody knows whether it was set."
-    }
-    sending = false
-    show()
-}
-
 function show() {
     const {phase, invented, standIn} = ivx.state
     if (!full) return ivx.look({line: ready() ? sentence() : line(), standIn: ready() && invented === true})
     ivx.look({line: line()})
     get("caution").textContent = ready() && invented ? "Stand-in: not a real forecast" : standIn ? "Stand-in: not the car's place" : ""
-    for (const id of ["caution", "trouble"]) get(id).hidden = !get(id).textContent
-    get("question").hidden = get("allow").hidden = phase !== "off"
-    get("forget").hidden = !phase || phase === "off"
-    get("allow").disabled = get("forget").disabled = sending || !ivx.available
+    get("caution").hidden = !get("caution").textContent
 }
-get("allow").onclick = () => allow(true)
-get("forget").onclick = () => allow(false)
 document.querySelector("main").hidden = !full
 
 ivx.addEventListener("state", () => {

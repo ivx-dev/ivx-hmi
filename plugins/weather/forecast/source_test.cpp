@@ -20,7 +20,6 @@ static Answer status(int s) { return {.status = s, .body = "", .date = "", .expi
 // One that has its first forecast, taken at 1000.
 static Source ready() {
     Source s;
-    s.allow(true, 1000);
     s.place(kOslo, 1000);
     const auto r = s.due(1000);
     CHECK(r);
@@ -30,51 +29,29 @@ static Source ready() {
 }
 
 int main() {
-    // The person's yes.
     {
         Source s;
-        s.place(kOslo, 0);
-        CHECK(!s.due(0) && s.state(0) == State::Off);
-        s.allow(true, 0);
-        CHECK(!s.due(0) && s.state(0) == State::NoPlace);  // a place from before the yes was not kept
+        CHECK(!s.due(0) && s.state(0) == State::NoPlace && s.wants(0));
         s.place(kOslo, 0);
         const auto r = s.due(0);
         CHECK(r && s.state(0) == State::Loading);
         CHECK(r->url == "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=59.9&lon=10.8");
         CHECK(r->modifiedSince.empty());
-        CHECK(!s.due(0));  // one at a time
-    }
-    {
-        Source s = ready();
-        s.allow(true, 1001);  // yes again changes nothing
-        CHECK(s.state(1001) == State::Ready);
-        s.allow(false, 1002);
-        CHECK(s.state(1002) == State::Off && s.steps(1002).empty() && !s.due(99999));
-        s.allow(true, 1003);
-        CHECK(s.state(1003) == State::NoPlace && s.steps(1003).empty());
-    }
-    // An answer that comes after the no.
-    {
-        Source s;
-        s.allow(true, 0);
-        s.place(kOslo, 0);
-        const auto r = s.due(0);
-        s.allow(false, 1);
-        s.take(r->number, good(), 2);
-        s.allow(true, 3);
-        CHECK(s.steps(3).empty() && s.state(3) == State::NoPlace);
+        CHECK(!s.due(0) && !s.wants(0));  // one at a time
+        s.take(r->number, good(), 1);
+        CHECK(!s.wants(3600) && s.wants(3601));
+        s.place({}, 3601);  // it is not asked with the place of before
+        CHECK(!s.due(3601) && s.wants(3602));
     }
     // The address.
     for (const auto& [area, words] : {std::pair{Area{-5, -1791}, "lat=-0.5&lon=-179.1"}, std::pair{Area{0, 0}, "lat=0.0&lon=0.0"}}) {
         Source s;
-        s.allow(true, 0);
         s.place(area, 0);
         CHECK(s.due(0)->url.ends_with(words));
     }
     CHECK(valid({900, -1800}) && !valid({901, 0}) && !valid({0, 1801}) && !valid({-901, 0}));
     {
         Source s;
-        s.allow(true, 0);
         s.place(Area{2000, 0}, 0);
         CHECK(s.state(0) == State::NoPlace);
     }
@@ -95,7 +72,6 @@ int main() {
     }
     {
         Source s;
-        s.allow(true, 0);
         s.place(kOslo, 0);
         s.take(s.due(0)->number, good("Wed, 23 Dec 2037 12:00:00 GMT"), 0);
         CHECK(!s.due(Source::kMost - 1) && s.due(Source::kMost));
@@ -123,7 +99,6 @@ int main() {
     }
     {
         Source s;
-        s.allow(true, 0);
         s.place(kOslo, 0);
         s.take(s.due(0)->number, status(429), 0);
         CHECK(s.state(0) == State::Unreachable && !s.due(Source::kLeast - 1) && s.due(Source::kLeast));
@@ -131,7 +106,6 @@ int main() {
     // The service itself, also while an old forecast is still shown.
     {
         Source s;
-        s.allow(true, 0);
         s.place(kOslo, 0);
         CHECK(s.service() == Service::Untried);
         s.take(s.due(0)->number, good(), 0);
@@ -147,12 +121,9 @@ int main() {
         CHECK(s.state(3800) == State::Ready && s.service() == Service::Refuses);
         s.take(s.due(6000)->number, good(), 6000);
         CHECK(s.service() == Service::Well);
-        s.allow(false, 6001);
-        CHECK(s.service() == Service::Untried);
     }
     {
         Source s;
-        s.allow(true, 0);
         s.place(kOslo, 0);
         auto answer = good();
         answer.body = "<html>";
@@ -167,7 +138,6 @@ int main() {
     // No answer at all, and one that comes too late.
     {
         Source s;
-        s.allow(true, 0);
         s.place(kOslo, 0);
         const auto r = s.due(0);
         CHECK(!s.due(Source::kTimeout - 1) && s.state(59) == State::Loading);
@@ -211,7 +181,6 @@ int main() {
     }
     {
         Source s;  // the date line
-        s.allow(true, 0);
         s.place(Area{-170, 1800}, 0);
         s.take(s.due(0)->number, good(), 0);
         s.place(Area{-170, -1799}, 1);

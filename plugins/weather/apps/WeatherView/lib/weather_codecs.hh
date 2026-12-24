@@ -53,22 +53,6 @@ THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSeriesGet)
 #define THEIA_CODEC_system_weather_WeatherSeries
 THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSeries)
 #endif
-#ifndef THEIA_CODEC_system_weather_WeatherSettingsGet
-#define THEIA_CODEC_system_weather_WeatherSettingsGet
-THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsGet)
-#endif
-#ifndef THEIA_CODEC_system_weather_WeatherSettingsNow
-#define THEIA_CODEC_system_weather_WeatherSettingsNow
-THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsNow)
-#endif
-#ifndef THEIA_CODEC_system_weather_WeatherSettingsSet
-#define THEIA_CODEC_system_weather_WeatherSettingsSet
-THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsSet)
-#endif
-#ifndef THEIA_CODEC_system_weather_WeatherSettingsAnswer
-#define THEIA_CODEC_system_weather_WeatherSettingsAnswer
-THEIA_DECLARE_REMOTE_CODEC(system_weather_WeatherSettingsAnswer)
-#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `WeatherPhase` / `WEATHER_PHASE_UNKNOWN`

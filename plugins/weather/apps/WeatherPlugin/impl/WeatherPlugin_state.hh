@@ -4,9 +4,7 @@
 #include "lib/WeatherPlugin_netgraph.hh"
 
 #include "Attach.h"
-#include "Settings.h"
 #include "net/Get.h"
-#include "settings.hh"
 #include "Source.h"
 
 #include <cstdint>
@@ -17,12 +15,9 @@
 
 namespace system_weather {
 
-using WeatherSettings = system_weather_WeatherSettings;
-
 struct WeatherPluginState {
     std::string start;
     uint64_t revision = 1;
-    std::unique_ptr<ivx::plugin::Settings<WeatherSettings>> settings;
     ivx::weather::Source source;
     std::unique_ptr<netgraph::VehicleObserverRef> vehicle;
     int64_t askPlace = 0;        // not before

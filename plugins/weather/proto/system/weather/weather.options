@@ -27,5 +27,3 @@ system_weather.WeatherPoint.chance   max_count:1
 system_weather.WeatherPoint.symbol   max_size:48
 system_weather.WeatherSeries.place   max_count:1
 system_weather.WeatherSeries.points   max_count:120
-system_weather.WeatherSettingsNow.set_back   max_size:32 max_count:4
-system_weather.WeatherSettingsAnswer.wrong   max_size:32

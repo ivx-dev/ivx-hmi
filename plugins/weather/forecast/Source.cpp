@@ -45,16 +45,8 @@ void Source::forget(int64_t now) {
     next_ = now;
 }
 
-void Source::allow(bool yes, int64_t now) {
-    if (yes == allowed_) return;
-    allowed_ = yes;
-    service_ = Service::Untried;
-    if (!yes) area_.reset();
-    forget(now);
-}
-
 void Source::place(std::optional<Area> area, int64_t now) {
-    if (!allowed_ || (area && !valid(*area))) return;
+    if (area && !valid(*area)) return;
     area_ = area;
     // Unknown for a while, in a tunnel or a garage: the forecast stays.
     if (!area) return;
@@ -64,7 +56,7 @@ void Source::place(std::optional<Area> area, int64_t now) {
 
 std::optional<Request> Source::due(int64_t now) {
     if (asking_ && now - asked_ >= kTimeout) failed("the weather service did not answer", 0, now);
-    if (!allowed_ || !area_ || asking_ || now < next_) return {};
+    if (!area_ || !wants(now)) return {};
     asking_ = area_;
     asked_ = now;
     Request out{.number = ++number_,
@@ -83,7 +75,7 @@ void Source::failed(std::string why, int64_t wait, int64_t now, Service service)
 }
 
 void Source::take(uint64_t number, const Answer& answer, int64_t now) {
-    if (number != number_ || !asking_) return;  // of a place, or a yes, that is no longer
+    if (number != number_ || !asking_) return;  // of a place that is no longer
     const bool same = answer.status == 304 && kept(now) && of_ == asking_;
     if (!same) {
         if (answer.status == 0) return failed("the weather service did not answer", 0, now);
@@ -108,7 +100,6 @@ void Source::take(uint64_t number, const Answer& answer, int64_t now) {
 }
 
 State Source::state(int64_t now) const {
-    if (!allowed_) return State::Off;
     if (kept(now)) return State::Ready;
     if (!area_) return State::NoPlace;
     return why_.empty() ? State::Loading : State::Unreachable;

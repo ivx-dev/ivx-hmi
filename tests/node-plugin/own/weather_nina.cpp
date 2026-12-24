@@ -1,5 +1,5 @@
-// The weather with Nina, all real but her language model (scripts/with-nina weather): she reads it, and it is the
-// person who allows it.
+// The weather with Nina, all real but her language model (scripts/with-nina weather): she reads it, and says
+// why when there is none.
 #include "Rig.h"
 #include "FakeMet.h"
 
@@ -17,30 +17,21 @@ int main(int argc, char** argv) {
         return right && said.contains(phase) && !said.contains("celsius") && !said.remove('\\').contains("\"service\"");
     };
 
-    CHECK(says("what is the weather", "weather_now", "WEATHER_OFF") && says("and tomorrow", "weather_ahead", "WEATHER_OFF"));
-    std::puts("PASS WN-01 nobody has allowed it: both tools say so, and no weather");
-
-    CHECK(rig.core->press("weather", "#allow") && says("and now", "weather_now", "WEATHER_NO_PLACE"));
-    std::puts("PASS WN-02 the person says yes on the screen: she reads the new state");
-
-    CHECK(rig.noTool("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})"));
-    CHECK(says("still", "weather_now", "WEATHER_NO_PLACE"));
-    std::puts("PASS WN-03 the settings are no tool of hers");
+    CHECK(says("what is the weather", "weather_now", "WEATHER_NO_PLACE") && says("and tomorrow", "weather_ahead", "WEATHER_NO_PLACE"));
+    std::puts("PASS WN-01 nobody knows where the car is: both tools say so, and no weather");
 
     CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "ready"; }));
     const auto now = rig.read("and now", "weather_now");
     CHECK(now.contains("WEATHER_READY") && now.contains("\"stand_in\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
     const auto ahead = rig.read("and later", "weather_ahead");
     CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":35.74") && ahead.contains("\"days\""));
-    std::puts("PASS WN-04 she reads the forecast, and that the place is a stand-in's");
+    std::puts("PASS WN-02 she reads the forecast, and that the place is a stand-in's");
 
     // No forecast, and why: in her core's words, from the plugin's link.
     const auto anew = [&](int status) {
         met.status = status;
-        return rig.show(weather, "settings") && rig.core->press("weather", "weather.set.send_area") &&
-               Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "off"; }) &&
-               rig.show(weather, "full") && rig.core->press("weather", "#allow") &&
-               Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "unreachable"; });
+        const auto before = rig.log("plugin_loaded").size();
+        return rig.kill(weather) && rig.attached(before + 1) && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "unreachable"; });
     };
     const auto why = [&](const char* line, const char* words, const char* phase = "WEATHER_UNREACHABLE") {
         const auto [right, said] = rig.ask(line, "weather_now", "{}", "ok");
@@ -50,7 +41,7 @@ int main(int argc, char** argv) {
     CHECK(!now.contains("\"service\""));
     CHECK(anew(500) && why("and today", "no answer: its service does not answer"));
     CHECK(anew(403) && why("and this evening", "refused: its service says no"));
-    std::puts("PASS WN-05 why there is no forecast: no answer, or a no; and nothing of it while all is well");
+    std::puts("PASS WN-03 why there is no forecast: no answer, or a no; and nothing of it while all is well");
 
     // An image that names nobody whom the service could reach.
     rig.core.reset();
@@ -60,10 +51,6 @@ int main(int argc, char** argv) {
     CHECK(rig.start() && rig.show(weather, "full") && Rig::wait([&] { return rig.log("plugin_loaded").size() > before; }, 20000));
     const auto notSetUp = [&](const char* line) { return why(line, "not set up: something it needs is missing", "WEATHER_NOT_SET_UP"); };
     CHECK(notSetUp("is there weather now"));
-    const auto revision = [&] { return rig.core->see("weather")["revision"].toInteger(); };
-    const auto yes = revision();
-    CHECK(rig.show(weather, "settings") && rig.core->press("weather", "weather.set.send_area") && Rig::wait([&] { return revision() > yes; }));
-    CHECK(notSetUp("is there weather tonight"));
-    std::puts("PASS WN-06 not set up: she is told so, with the person's yes and without it, and never that it is off");
+    std::puts("PASS WN-04 not set up: she is told so");
     return 0;
 }

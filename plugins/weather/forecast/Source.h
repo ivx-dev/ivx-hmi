@@ -1,7 +1,7 @@
 // When the forecast is asked for, for where, and what becomes of the answer. No network and no thread: the owner
 // asks due(), makes the request, and hands the answer to take(). One request at a time.
 //
-//  - Nothing leaves without the person's yes. A no forgets the place and the forecast at once.
+//  - The place is the car's as it is when it asks: the owner looks for it when wants() says so.
 //  - The place is whole tenths of a degree (about 11 km); this code never has a finer one.
 //  - Met.no's terms: not before the answer's Expires, and then with If-Modified-Since.
 //  - Times are of a clock that only goes on: a car's date may jump.
@@ -29,7 +29,6 @@ struct Answer {
 };
 
 enum class State {
-    Off,          // the person has not said yes
     NoPlace,      // nobody knows where the car is
     Loading,      // asked, nothing yet
     Ready,
@@ -47,9 +46,9 @@ public:
     static constexpr int64_t kFirstRetry = 60;       // doubled up to kLeast
     static constexpr int64_t kTimeout = 60;          // an answer after it is nobody's
 
-    void allow(bool yes, int64_t now);
     void place(std::optional<Area> area, int64_t now);
 
+    bool wants(int64_t now) const { return !asking_ && now >= next_; }  // it would ask now, if it knew for where
     std::optional<Request> due(int64_t now);
     void take(uint64_t number, const Answer& answer, int64_t now);
 
@@ -59,7 +58,7 @@ public:
     const std::optional<Area>& of() const { return of_; }  // what the steps are the forecast of
     // Seconds since the service last stood by this forecast.
     int64_t age(int64_t now) const { return now - confirmed_; }
-    Service service() const { return service_; }  // as its last answer was, since the yes
+    Service service() const { return service_; }  // as its last answer was
     const std::string& why() const { return why_; }  // the last request's failure; "" after one that went well
 
 private:
@@ -67,7 +66,6 @@ private:
     void failed(std::string why, int64_t wait, int64_t now, Service service = Service::Unreachable);
     bool kept(int64_t now) const { return !steps_.empty() && now - confirmed_ < kKept; }
 
-    bool allowed_ = false;
     Service service_ = Service::Untried;
     std::optional<Area> area_;   // where the car is
     std::optional<Area> of_;     // what steps_ is the forecast of

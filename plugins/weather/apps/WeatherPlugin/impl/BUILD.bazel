@@ -23,7 +23,6 @@ cc_library(
     copts = ["-std=c++17", "-fPIC"],
     deps = [
         "//:model",
-        "//:settings",
         "//forecast",
         "@ivx_hmi//plugins/common:net",
         "@ivx_hmi//plugins/common:plugin",

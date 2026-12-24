@@ -1,7 +1,7 @@
 # The weather (plugin 5, `system.weather`)
 
-The forecast of the car's area from MET Norway, after a person has allowed it in the settings. The answer is kept: it is
-the car's, whoever sits in it. Without it nothing goes out, and the process does not even ask where the car is.
+The forecast of the car's area from MET Norway. Nobody is asked for it: the owner's decision of 2026-12-24. At every query
+the car's area is taken as it is then.
 In work (s-c79583d8): not in an image yet.
 
 | Written by hand | What |
@@ -10,7 +10,7 @@ In work (s-c79583d8): not in an image yet.
 | `system/weather/package.art` | the model. After a change: `plugins/generate plugins/weather` |
 | `apps/WeatherPlugin/impl/` | the process |
 | `apps/WeatherView/impl/` | the view's node: the plugin's messages as the state |
-| `web/` | the panels, a page (ivi-core/README.md): Nina Live's weather card as it is (`live/`, NOTICE), the person's yes, and Live's one line for Home |
+| `web/` | the panels, a page (ivi-core/README.md): Nina Live's weather card as it is (`live/`, NOTICE), and Live's one line for Home |
 | `qml/` | the native panels from before; nothing shows them any more, and they go when the page is seen in a guest |
 | `tests/node-plugin/own/weather.cpp` | its own test, beside the check that every plugin has |
 
@@ -38,8 +38,7 @@ Nina reads the weather with two tools (`nina/`, by nina-controller) and has no d
 
 ## What leaves the car
 
-- Nothing, until the person has said yes for this plugin. A no forgets the place and the forecast at once.
-- Then the place in whole tenths of a degree (about 11 km north to south), to one service: `api.met.no`. Nina Live asks
+- The place in whole tenths of a degree (about 11 km north to south), to one service: `api.met.no`. Nina Live asks
   Open-Meteo as well, for the chance of rain; the car does not, so that one company less learns where it is.
 - A car that crosses into the next tenth keeps its forecast until it is due; two tenths on, it asks anew.
 - Not before the answer's `Expires`, at least 30 minutes; after failures 1, 2, 4 up to 30 minutes.
