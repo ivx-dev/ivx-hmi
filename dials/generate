@@ -1,0 +1,18 @@
+#!/bin/sh
+# The dials' classes and messages, made anew from ivx's manifests/dials.art, on its main.
+# THEIA_ROOT and `artheia` on PATH as for plugins/generate. The files are committed.
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+model=$tmp/system/dials
+mkdir -p "$model"
+curl -sSf --max-time 30 -o "$model/package.art" https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/dials.art
+# The port's process is the System UI, which Theia does not build: of its composition only the classes are taken.
+printf 'package system.dials\n\ncomposition Both { prototype DialPort dial_port  prototype DialSource dial_source }\ncomposition Source { prototype DialSource dial_source }\n' > "$model/component.art"
+for c in Both Source; do (cd "$tmp" && artheia gen-fc system/dials/component.art --composition $c --out apps --proto-out proto); done
+rm -rf lib proto
+mkdir -p lib proto/system/dials
+for f in DialPort.hh DialSource.hh Log.hh dials_codecs.hh; do cp "$tmp/apps/Both/lib/$f" lib/; done
+cp "$tmp/apps/Source/main/main.cc" lib/main.cc
+cp "$tmp"/proto/system/dials/dials.* proto/system/dials/

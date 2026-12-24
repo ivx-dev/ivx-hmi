@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Car.h"
+#include "Dial.h"
 #include "Plugin.h"
 #include "../plugins/common/ViewLink.h"
 
@@ -32,6 +33,8 @@ public:
     std::function<void(uint32_t id, const QString& start)> attached;
     // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.
     std::function<void(CarState)> car;
+    // On a node's thread, once this serves: a dial was moved.
+    std::function<void(Dial)> dial;
 };
 
 // Null in a build without Theia.

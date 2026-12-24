@@ -1,27 +1,62 @@
-// The car's two dials by their stand-in keys (system-ui/Dials.h, IVX-HMI 20.8): real key events to the System UI's window.
+// The car's two dials (system-ui/Dials.h, IVX-HMI 20.8), the whole way: what a keyboard's device gives, dials-standin, Theia,
+// the System UI's port. The window has no keyboard here.
 #include "Shell.h"
 
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
+#include <csignal>
 #include <cstdio>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 #define CHECK(condition) do { if (!(condition)) { qCritical() << "Failed at" << __LINE__ << #condition; return 1; } } while (false)
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     QGuiApplication app(argc, argv);
     CHECK(argc == 13);
-    qputenv("IVX_DIALS", "keys");
+    const auto folder = qEnvironmentVariable("TEST_TMPDIR") + "/input";
+    const auto device = (folder + "/event0").toLocal8Bit();
+    QDir().mkpath(folder);
+    int keyboard = -1;
+    const auto plug = [&] { return !::mkfifo(device, 0600) && (keyboard = ::open(device, O_RDWR | O_NONBLOCK | O_CLOEXEC)) >= 0; };
+    CHECK(plug());
     ivx::ui::Shell shell;
     auto& host = shell.host;
     QList<ivx::experience::Decision> made;
     QObject::connect(&host, &ivx::ui::PresentationHost::decided, [&](const auto& d) { made << d; });
+    shell.core.useNodes(ivx::makePluginNodes());
+    int moves = 0;
+    QObject::connect(&shell.core, &ivx::Registry::dialed, [&] { ++moves; });
+    shell.core.discoverPlugins({}, {}, [] { return ivx::Platform{}; });
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
+    if (!fork()) {
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        qputenv("IVX_DIALS_STANDIN_FROM", folder.toLocal8Bit());
+        qunsetenv("LD_LIBRARY_PATH");
+        execl(argv[12], argv[12], nullptr);
+        std::_Exit(127);
+    }
     const auto wait = [](auto condition) { return QTest::qWaitFor(condition, 4000); };
-    const auto key = [&](Qt::Key k) { QTest::keyClick(shell.window, k); };
-    const auto LeftBack = Qt::Key_F1, Left = Qt::Key_F2, LeftForward = Qt::Key_F3, RightBack = Qt::Key_F5, Right = Qt::Key_F6, RightForward = Qt::Key_F7;
+    const auto give = [&](int code, int value) {  // 1 down, 2 still down, 0 up
+        input_event e[2]{};
+        e[0].type = EV_KEY, e[0].code = code, e[0].value = value;
+        return ::write(keyboard, e, sizeof e) == sizeof e;
+    };
+    const auto key = [&](int code) {  // and the move has been made
+        const int before = moves;
+        if (!give(code, 1) || !give(code, 0) || !QTest::qWaitFor([&] { return moves > before; }, 10000) || moves != before + 1)
+            qFatal("key %d: %d moves", code, moves - before);
+    };
+    const auto LeftBack = KEY_F1, Left = KEY_F2, LeftForward = KEY_F3, RightBack = KEY_F5, Right = KEY_F6, RightForward = KEY_F7;
     const auto active = [&](const char* what) { return wait([&] { return host.active() == what && host.pending().isEmpty(); }); };
 
     for (int i = 1; i < 10; i += 3) CHECK(shell.discover(argv[i], argv[i + 1], argv[i + 2]));  // cards/: three on Home
@@ -103,12 +138,15 @@ int main(int argc, char** argv) {
     std::puts("PASS DIAL-04 the left dial is the volume, on Home and with a card up");
 
     const auto turned = made.size();
-    QTest::keyClick(shell.window, RightForward, Qt::ControlModifier);
-    key(Qt::Key_F4);
-    key(Qt::Key_Right);
-    QKeyEvent held(QEvent::KeyPress, Right, Qt::NoModifier, {}, true);  // the key is held down: one press
-    QCoreApplication::sendEvent(shell.window, &held);
-    QTest::qWait(100);
+    const int before5 = moves;
+    CHECK(give(KEY_LEFTCTRL, 1) && give(RightForward, 1) && give(RightForward, 0) && give(KEY_LEFTCTRL, 0));
+    for (const int other : {KEY_F4, KEY_RIGHT, KEY_A}) CHECK(give(other, 1) && give(other, 0));
+    CHECK(give(Right, 2) && give(Right, 0));
+    key(LeftBack);  // the first that counts, after all these
+    CHECK(moves == before5 + 1 && give(LeftForward, 1) && give(LeftForward, 2) && give(LeftForward, 0));
+    CHECK(wait([&] { return moves == before5 + 3; }));
+    key(LeftBack);
+    CHECK(wait([&] { return gain() == before + 5; }));
     CHECK(made.size() == turned && host.active() == "one.full");
     shell.experience->call(true);
     for (const auto k : {Left, Right, RightBack, RightForward}) key(k);
@@ -117,7 +155,7 @@ int main(int argc, char** argv) {
     key(LeftBack);
     CHECK(wait([&] { return gain() == before; }));
     shell.experience->call(false);
-    std::puts("PASS DIAL-05 no other key is taken, a held one presses once; in a call only the volume is there");
+    std::puts("PASS DIAL-05 no other key is taken, a held one turns on and presses once; in a call only the volume is there");
 
     uint64_t now = 1000;  // another L8, with a clock of the test's
     auto l8 = std::make_unique<ivx::experience::Reference>([&] { return now; });
@@ -140,5 +178,10 @@ int main(int argc, char** argv) {
     shell.experience->tick();
     CHECK(active("") && host.stack().size() == 1);
     std::puts("PASS DIAL-06 a turn is a use of the card: its three minutes start anew");
+
+    ::close(keyboard);
+    CHECK(QFile::remove(device) && plug());
+    key(RightForward);
+    std::puts("PASS DIAL-07 a keyboard that is plugged in later is read too");
     return 0;
 }

@@ -1,0 +1,28 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:node.bzl", "node_messages")
+
+package(default_visibility = ["//visibility:public"])
+
+node_messages(
+    name = "messages",
+    options = "proto/system/dials/dials.options",
+    package = "dials",
+    proto = "proto/system/dials/dials.proto",
+)
+
+cc_library(
+    name = "node",
+    hdrs = glob(["lib/*.hh", "impl/*.hh"]),
+    includes = ["."],
+    deps = [":messages", "@pero_theia//platform/runtime"],
+)
+
+# For tests and the emulator, never for a car.
+cc_binary(
+    name = "dials-standin",
+    testonly = True,
+    srcs = ["lib/main.cc", "standin.cc"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    linkopts = ["-lpthread"],
+    deps = [":node", "@pero_theia//platform/supervisor/tombstone"],
+)

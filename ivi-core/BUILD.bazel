@@ -3,13 +3,13 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["Car.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginModel.h", "PluginNodes.h", "Registry.h", "SnapshotModel.h", "Yaml.h", "//plugins/common:link"],
+    srcs = ["Car.h", "Dial.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginModel.h", "PluginNodes.h", "Registry.h", "SnapshotModel.h", "Yaml.h", "//plugins/common:link"],
     visibility = ["//visibility:public"],
 )
 
 cc_library(
     name = "car",
-    hdrs = ["Car.h"],
+    hdrs = ["Car.h", "Dial.h"],
     includes = ["."],
     visibility = ["//ivi-core/node:__pkg__"],
 )

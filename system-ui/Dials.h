@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioHost.h"
+#include "Dial.h"
 #include "PresentationHost.h"
 
 namespace ivx::ui {
@@ -14,18 +15,11 @@ namespace ivx::ui {
 //   none (a call)    -                               -               -
 //
 // Left turned is the volume, everywhere. A turn or a press is a use of the card that is up.
-class Dials : public QObject {
+// They come from Theia (dials/), not from a window.
+class Dials {
 public:
-    enum Event { LeftBack, LeftPressed, LeftForward, RightBack, RightPressed, RightForward };
-
     Dials(PresentationHost& host, AudioHost& audio) : host_(host), audio_(audio) {}
-    void turn(Event event);
-    // Where there are no dials (the emulator; IVX_DIALS=keys): F1 F2 F3 are the left one turned back, pressed and turned
-    // forward, F5 F6 F7 the right one. No other key is taken, so that text can be typed.
-    void standInKeys(QObject* window) { window->installEventFilter(this); }
-
-protected:
-    bool eventFilter(QObject* window, QEvent* event) override;
+    void turn(Dial event);
 
 private:
     PresentationHost& host_;

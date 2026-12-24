@@ -47,6 +47,7 @@ for system in sorted([*(copy / "made/plugins").glob("*/system"), copy / "made" /
     if plugin.name != "template":
         make("made", "plugins/generate", plugin)
 make("made", "vehicle/generate")
+make("made", "dials/generate")
 
 # The counter from nothing: a tree that never had it.
 put("template", [f for f in files if not f.startswith(COUNTER)])

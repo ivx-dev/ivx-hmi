@@ -31,6 +31,7 @@ add_subdirectory(ivi-core)   # ivx-plugin's
 if(IVX_THEIA)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
     add_subdirectory(plugins/common)
+    add_subdirectory(dials)
     add_subdirectory(ivi-core/node)
     include(GNUInstallDirs)
     add_subdirectory(plugins/web_radio)

@@ -26,6 +26,7 @@ cc_library(
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-DQT_NO_KEYWORDS"],
     deps = [
         ":car_watch",
+        "//dials:node",
         "//ivi-core:nodes",
         "//plugins/common:core_port",
         "@pero_theia//platform/runtime:node_library",

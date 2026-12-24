@@ -3,12 +3,14 @@
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
 #include "lib/CorePort.hh"
+#include "lib/DialPort.hh"
 
 #include "HeartbeatPublisher.hh"
 #include "NodeLibrary.hh"
 #include "TimerService.hh"
 #include "TipcMux.hh"
 
+#include <cstdio>
 #include <map>
 #include <mutex>
 
@@ -27,11 +29,20 @@ PluginAttached CorePort::handle_call(const PluginAttach& m, CorePortState& s) {
 
 }  // namespace system_ivi_core
 
+namespace system_dials {
+
+void DialPort::init(DialPortState&) {}
+void DialPort::handle_info(const char*, DialPortState&) {}
+void DialPort::handle_cast(const DialMoved& m, DialPortState& s) { s.moved(m.move); }
+
+}  // namespace system_dials
+
 namespace ivx {
 namespace {
 
 namespace rt = ::theia::runtime;
 using system_ivi_core::CorePort;
+using system_dials::DialPort;
 
 std::string consumer(const QString& name) { return name.toStdString() + IVX_VIEW_NODE(""); }
 
@@ -49,11 +60,24 @@ public:
             attached(id, QString::fromUtf8(start));
             return true;
         };
+        dials_.state().moved = [this](system_dials_DialMove move) {
+            using namespace system_dials;
+            switch (move) {
+            case DIAL_LEFT_BACK: return dial(Dial::LeftBack);
+            case DIAL_LEFT_PRESSED: return dial(Dial::LeftPressed);
+            case DIAL_LEFT_FORWARD: return dial(Dial::LeftForward);
+            case DIAL_RIGHT_BACK: return dial(Dial::RightBack);
+            case DIAL_RIGHT_PRESSED: return dial(Dial::RightPressed);
+            case DIAL_RIGHT_FORWARD: return dial(Dial::RightForward);
+            default: return;
+            }
+        };
     }
     ~CoreNode() override {
         watch_.reset();
         beat_.reset();
         mux_.stop();
+        if (turning_) dials_.stop("end");
         if (serving_) node_.stop("end");
     }
 
@@ -87,8 +111,13 @@ public:
             return false;
         }
         mux_.register_call<system_ivx_plugin_PluginAttach, system_ivx_plugin_PluginAttached>(bound, node_);
+        auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
+        if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
+        else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");
         mux_.start();
         node_.start();
+        if (turned) dials_.start();
+        turning_ = turned;
         serving_ = true;
         watch_ = std::make_unique<CarWatch>([this](CarState now) { if (car) car(now); });
         // The process's own: a view node's ends with it, and a process that has joined a
@@ -121,11 +150,12 @@ private:
     rt::TimerService timers_;
     rt::TipcMux mux_;
     CorePort node_;
+    DialPort dials_;
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
     std::unique_ptr<CarWatch> watch_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
-    bool serving_ = false;
+    bool serving_ = false, turning_ = false;
 };
 
 }  // namespace

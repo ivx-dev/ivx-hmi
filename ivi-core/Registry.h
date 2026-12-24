@@ -75,6 +75,7 @@ signals:
     // changes. Re-read ids(), state() and available() on delivery.
     void changed();
     void carChanged();
+    void dialed(ivx::Dial move);
 
 private:
     void notify();

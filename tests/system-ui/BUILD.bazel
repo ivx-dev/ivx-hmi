@@ -29,14 +29,15 @@ CARDS = [
     for part in ["lib%s-app.so", "%s-backend", "scaffold"]
 ]
 
-# The two dials, by their stand-in keys.
+# The two dials, from the stand-in's keyboard on.
 sh_test(
     name = "dials_ui_test",
     size = "small",
     srcs = ["run.sh"],
     args = ["$(rootpath //system-ui:dials_ui_test)"] + ["$(rootpath %s)" % target for target in CARDS] +
-           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath scripted-persona.sh)"],
-    data = ["//system-ui:dials_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "scripted-persona.sh"] + CARDS,
+           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath //dials:dials-standin)"],
+    data = ["//system-ui:dials_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "//dials:dials-standin"] + CARDS,
+    tags = ["block-network", "resources:tipc:1"],
 )
 
 # AUD-EXP-P01..P06: AUD on the simulated backend in the System UI host, with L8.
