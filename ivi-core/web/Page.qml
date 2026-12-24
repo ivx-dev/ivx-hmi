@@ -26,6 +26,7 @@ Content {
     Connections {
         target: content.model
         function onChanged() { content.tell() }
+        function onHeard(name, data) { if (content.listens) web.runJavaScript("ivx.heard(" + content.link.text({name: name, data: data}) + ")") }
     }
     Connections {
         target: content.link

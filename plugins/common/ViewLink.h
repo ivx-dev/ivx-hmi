@@ -30,6 +30,8 @@ public:
     virtual void told(const QString& start, quint64 revision, const QVariantMap& state, bool read) = 0;
     // `came` false: nobody knows whether it was done.
     virtual void answered(quint64 call, bool came, const QVariantMap& answer) = 0;
+    // What it tells beside its state, for a panel that is a page: an event by its name, with its data as text.
+    virtual void said(const QString& name, const QString& data) = 0;
     // The next call to make; false: there is none.
     virtual bool next(ViewCall* call) = 0;
 

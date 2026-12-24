@@ -141,7 +141,10 @@ private:
         link_->reached(false);
     }
 
+protected:
     ViewLink* link_ = nullptr;
+
+private:
     rt::TipcTopology plugin_;
     std::unique_ptr<Ref> ref_;
     std::optional<rt::TimerRef> retrying_;

@@ -15,6 +15,11 @@ void NodeModel::post(Event event) {
         event.told.read |= inbox_.back().told.read;
         inbox_.pop_back();
     }
+    if (event.kind == Event::Said && ++said_ > MaxSaid) {
+        inbox_.erase(std::remove_if(inbox_.begin(), inbox_.end(), [](const auto& e) { return e.kind == Event::Said; }), inbox_.end());
+        inbox_.push_back({.kind = Event::Said, .name = "up"});
+        said_ = 2;
+    }
     inbox_.push_back(std::move(event));
     if (!std::exchange(posted_, true)) QMetaObject::invokeMethod(this, &NodeModel::drain, Qt::QueuedConnection);
 }
@@ -28,6 +33,8 @@ void NodeModel::told(const QString& start, quint64 revision, const QVariantMap& 
 void NodeModel::answered(quint64 call, bool came, const QVariantMap& answer) {
     post({.kind = Event::Answer, .yes = came, .call = call, .answer = answer});
 }
+
+void NodeModel::said(const QString& name, const QString& data) { post({.kind = Event::Said, .name = name, .data = data}); }
 
 bool NodeModel::next(ViewCall* call) {
     const std::lock_guard lock(mutex_);
@@ -46,11 +53,16 @@ void NodeModel::drain() {
         const std::lock_guard lock(mutex_);
         posted_ = false;
         events.swap(inbox_);
+        said_ = 0;
     }
     for (auto& e : events) {
         if (revoked_) return;
         if (e.kind == Event::Answer) {
             finish(e.call, e.yes, e.answer);
+            continue;
+        }
+        if (e.kind == Event::Said) {
+            if (available()) emit heard(e.name, e.data);
             continue;
         }
         if (e.kind == Event::Reached ? std::exchange(reached_, e.yes) != e.yes : take(std::move(e.told))) show();

@@ -1,0 +1,5 @@
+// Made by plugins/generate from system/nina_settings/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_nina_settings;
+
+import "system/nina_settings/nina_settings.proto";

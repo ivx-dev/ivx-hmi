@@ -3,6 +3,7 @@
 //
 //   GET  /FILE       a file of web/
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
+//   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
 //   POST /-/look     {line, standIn, height}: for the Frame
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
@@ -150,7 +151,7 @@ public:
             return answer(job, {});
         }
         if (job->requestMethod() != "GET") return job->fail(Job::RequestDenied);
-        const auto file = path == "/-/ivx.js" ? QString(":/ivx/web/ivx.js") : QFileInfo(root + path).canonicalFilePath();
+        const auto file = path == "/-/ivx.js" || path == "/-/nina.js" ? ":/ivx/web/" + path.mid(3) : QFileInfo(root + path).canonicalFilePath();
         const auto kind = type(file);
         if (kind.isEmpty() || (!file.startsWith(":/") && !file.startsWith(root + "/"))) return job->fail(Job::UrlNotFound);
         auto* from = new QFile(file, job);

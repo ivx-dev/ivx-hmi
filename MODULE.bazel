@@ -156,3 +156,9 @@ local_path_override(
     module_name = "narration",
     path = "plugins/narration",
 )
+
+bazel_dep(name = "settings", version = "0.1.0")
+local_path_override(
+    module_name = "settings",
+    path = "plugins/settings",
+)

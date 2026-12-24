@@ -5,3 +5,4 @@ plugins/feeds
 plugins/hvac
 tests/plugins/test_air
 plugins/narration
+plugins/settings

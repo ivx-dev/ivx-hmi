@@ -134,6 +134,8 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
   leaves the process, and a page reaches no other plugin's. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
+- A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
+  way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.
 - All pages are in one renderer. When it ends, each is loaded again; the third time within a minute a page stays
   away, says so and has "Start again". Core ends the renderer when it has more than 200 MiB of its own (`RssAnon`, looked at each second);

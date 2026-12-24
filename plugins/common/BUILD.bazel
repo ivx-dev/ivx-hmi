@@ -5,13 +5,23 @@ package(default_visibility = ["//visibility:public"])
 
 # What every plugin and IVI Core share (README.md). The generated files are committed:
 # plugins/generate plugins/common.
-exports_files(["net/Server.h", "proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
+exports_files(["net/Server.h", "proto/system/nina_page/nina_page.options", "proto/system/nina_page/nina_page.proto", "proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
 
 node_messages(
     name = "messages",
     options = "proto/system/ivx_plugin/ivx_plugin.options",
     package = "ivx_plugin",
     proto = "proto/system/ivx_plugin/ivx_plugin.proto",
+)
+
+# Of a card that Nina serves as a page (PageView.h).
+node_messages(
+    name = "page_messages",
+    imports = ["proto/system/ivx_plugin/ivx_plugin.proto"],
+    options = "proto/system/nina_page/nina_page.options",
+    package = "nina_page",
+    proto = "proto/system/nina_page/nina_page.proto",
+    deps = [":messages"],
 )
 
 # The short names of its enums: system_ivx_plugin::PLUGIN_OK.
@@ -86,6 +96,13 @@ cc_library(
     hdrs = ["SettingsView.h", "View.h"],
     includes = ["."],
     deps = [":messages", ":settings_fields", ":view_link", ":words", "@pero_theia//platform/runtime:node_library_headers", "@qt//:core"],
+)
+
+cc_library(
+    name = "page_view",
+    hdrs = ["PageView.h"],
+    includes = ["."],
+    deps = [":page_messages", ":view"],
 )
 
 # For a process that reads from the internet: plain C++ on libcurl, no Theia.

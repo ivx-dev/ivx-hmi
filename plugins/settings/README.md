@@ -1,0 +1,13 @@
+# settings
+
+Nina's settings, id 16, as Nina Live's own cards on a page (`ivi-core/README.md`, "Panels that are a page"). Nina serves it: the node that
+answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes to it as it is, over ivx's
+`nina_page.art`. **Not in an image until her side answers**; the tests have a stand-in.
+
+| Written by hand | What |
+|---|---|
+| `web/` | the page: which of Live's cards are on it. `web/live/` is Live's, unchanged (NOTICE) |
+| `apps/SettingsView/impl/` | nothing of its own: `plugins/common/PageView.h` |
+| `apps/SettingsPlugin/impl/` | the stand-in for Nina's node, for the tests |
+
+The rest is generated: `plugins/generate plugins/settings`.

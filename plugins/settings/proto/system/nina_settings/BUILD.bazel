@@ -1,0 +1,18 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["nina_settings.options", "nina_settings.proto"])
+
+node_messages(
+    name = "nina_settings",
+    package = "nina_settings",
+    options = "nina_settings.options",
+    proto = "nina_settings.proto",
+    imports = [
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+        "@ivx_hmi//plugins/common:proto/system/nina_page/nina_page.proto",
+    ],
+    deps = [
+        "@ivx_hmi//plugins/common:messages",
+        "@ivx_hmi//plugins/common:page_messages",
+    ],
+)

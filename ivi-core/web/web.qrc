@@ -2,5 +2,6 @@
   <qresource prefix="/ivx/web">
     <file>Page.qml</file>
     <file>ivx.js</file>
+        <file>nina.js</file>
   </qresource>
 </RCC>

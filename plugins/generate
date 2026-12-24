@@ -42,7 +42,7 @@ if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
 # What all plugins share is ivx's, on its main; a build has the files made from it.
-for package in ("ivx_plugin", "ivi_core", "nina_port", "vehicle_observer"):
+for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "vehicle_observer"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
@@ -62,7 +62,11 @@ if name == "common":
         subprocess.run(["artheia", "gen-fc-lib", "system/ivx_plugin/package.art", "--out", "words", "--proto-out", "words/proto"],
                        cwd=out, check=True)
         shutil.copyfile(out / "words/lib/ivx_plugin_codecs.hh", here / "lib/ivx_plugin_codecs.hh")
-        for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*"), *out.glob("words/proto/system/ivx_plugin/*")]:
+        # The messages of a card that Nina serves as a page, for each such card to import.
+        subprocess.run(["artheia", "gen-fc-lib", "system/nina_page/package.art", "--out", "page", "--proto-out", "page/proto"],
+                       cwd=out, check=True)
+        for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*"), *out.glob("words/proto/system/ivx_plugin/*"),
+                  *out.glob("page/proto/system/nina_page/*")]:
             to = here / ("lib" if f.suffix == ".hh" else pathlib.Path("proto/system", f.parent.name)) / f.name
             if f.name not in ("CorePort_netgraph.hh", "BUILD.bazel"):  # it calls nobody; ours are in BUILD.bazel here
                 to.parent.mkdir(parents=True, exist_ok=True)

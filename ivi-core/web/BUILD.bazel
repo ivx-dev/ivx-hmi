@@ -2,7 +2,7 @@ load("//bazel:qt.bzl", "qt_build")
 
 qt_build(
     name = "web",
-    srcs = ["Page.qml", "WebPages.cpp", "ivx.js", "web.qrc", "//ivi-core:headers"],
+    srcs = ["Page.qml", "WebPages.cpp", "ivx.js", "nina.js", "web.qrc", "//ivi-core:headers"],
     outs = ["libcore_web.a"],
     visibility = ["//visibility:public"],
 )

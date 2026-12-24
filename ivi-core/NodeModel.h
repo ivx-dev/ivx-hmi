@@ -56,7 +56,11 @@ public:
     void reached(bool yes) override;
     void told(const QString& start, quint64 revision, const QVariantMap& state, bool read) override;
     void answered(quint64 call, bool came, const QVariantMap& answer) override;
+    void said(const QString& name, const QString& data) override;
     bool next(ViewCall* call) override;
+
+signals:
+    void heard(const QString& name, const QString& data);  // what the plugin tells beside its state, for its page
 
 protected:
     void halt() override;
@@ -64,6 +68,7 @@ protected:
 private:
     static constexpr int Bound = 5000;  // ms; the node's own bounds are shorter
     static constexpr size_t MaxCalls = 8;
+    static constexpr int MaxSaid = 64;  // not heard yet; more are dropped, and the page is told to read all again
 
     struct Told {
         QString start;
@@ -72,11 +77,12 @@ private:
         bool read = false;
     };
     struct Event {
-        enum Kind { Reached, State, Answer } kind;
+        enum Kind { Reached, State, Answer, Said } kind;
         bool yes = false;  // reached, or came
         quint64 call = 0;
         QVariantMap answer;
         Told told;
+        QString name, data;
     };
     struct Waiting {
         QJSValue answer;
@@ -94,6 +100,7 @@ private:
     std::deque<Event> inbox_;
     std::deque<ViewCall> calls_;
     bool posted_ = false, closed_ = false;
+    int said_ = 0;  // of them in the inbox
 
     std::map<quint64, Waiting> waiting_;
     quint64 lastCall_ = 0;

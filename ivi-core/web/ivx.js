@@ -5,6 +5,7 @@
 //                                     and what was begun in one is gone
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
+//   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
 //   ivx.kind                          card or full
 "use strict"
 globalThis.ivx = new class extends EventTarget {
@@ -35,6 +36,9 @@ globalThis.ivx = new class extends EventTarget {
         Object.assign(this, what)
         if (!this.typing) this.#leave()
         this.dispatchEvent(new Event("state"))
+    }
+    heard({name, data}) {   // IVI Core's: what the plugin tells beside its state
+        this.dispatchEvent(new CustomEvent("heard", {detail: {name, data}}))
     }
     #leave() {
         const field = this.#field

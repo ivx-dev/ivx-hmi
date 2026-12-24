@@ -1,0 +1,17 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/nina_settings.json", "plugin.yaml"])
+
+# settings.tar: the folder as it is installed. Its process is Nina's own, so there is nothing in it for her.
+plugin_folder(
+    name = "settings",
+    package = "nina_settings",
+    plugin = "settings",
+    protos = [
+        "//proto/system/nina_settings:nina_settings.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+        "@ivx_hmi//plugins/common:proto/system/nina_page/nina_page.proto",
+    ],
+    view = "//apps/SettingsView/library:SettingsView",
+    web = glob(["web/**"]),
+)

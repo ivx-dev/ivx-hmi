@@ -37,7 +37,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
         checks.append((sh_test, package + "_own_test", ":%s_check" % package, more))
     if "own/%s_page.cpp" % package in own:
         checks.append((sh_test, package + "_page_test", ":%s_page_check" % package, more))
-    if served:
+    if served and "own/%s_nina.cpp" % package in own:  # else her side of it is not there yet
         checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, more))
     if nina:
         checks.append((sh_binary, package + "_with_nina", ":plugin_check", alone))

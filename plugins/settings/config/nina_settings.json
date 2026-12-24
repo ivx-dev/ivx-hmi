@@ -1,0 +1,8 @@
+{
+  "package": "system.nina_settings",
+  "nodes": {},
+  "aliases": {
+    "process": "settings_plugin",
+    "view": "settings_view"
+  }
+}
