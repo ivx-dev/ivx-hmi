@@ -12,6 +12,7 @@ RADIO = "plugins/web_radio/apps/WebRadioPlugin/impl/WebRadioPlugin_handlers.cc"
 VIEW, MODEL, CORE = "plugins/common/View.h", "ivi-core/NodeModel.cpp", "ivi-core/node/CoreNode.cc"
 LOGIC, CHECK, PROCESSES = "plugins/web_radio/radio/Radio.cpp", "tests/node-plugin/Rig.h", "tests/node-plugin/Processes.h"
 KEPT = "plugins/common/Kept.cc"
+FEEDS = "plugins/feeds/apps/FeedsPlugin/impl/FeedsPlugin_handlers.cc"
 WATCH = "ivi-core/node/SupervisorWatch.cc"
 SETTINGS, SETTINGS_VIEW = "plugins/common/Settings.h", "plugins/common/SettingsView.h"
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
@@ -39,6 +40,10 @@ M = [
  (WATCH, "the supervisor's word: every plugin's is the first one's", "return uint32_t(std::strtoul(end + 1, nullptr, 0));", "return 1;"),
  (WATCH, "the supervisor's word: a change is not told", "    if (now == last_) return;\n", "    if (now.size() == last_.size()) return;\n"),
  (WATCH, "the supervisor's word: starting again is not asked for", "        wanted_.insert(id);\n", ""),
+ (FEEDS, "the news' stamp: no word on its service", "    m.stamp.link = serviceOf(s.news->phase());", "    // "),
+ (FEEDS, "the news' stamp: none chosen is a fault", "return PLUGIN_LINK_UNSET;", "return PLUGIN_LINK_UNREACHABLE;"),
+ (FEEDS, "the news' stamp: none reachable is well", "return PLUGIN_LINK_UNREACHABLE;", "return PLUGIN_LINK_WELL;"),
+ (FEEDS, "the news' stamp: still reading is a fault", "case Phase::Loading: return PLUGIN_LINK_UNKNOWN;", "case Phase::Loading: return PLUGIN_LINK_UNREACHABLE;"),
  (CHECK, "every plugin's entry starts the first one's process", "{p.program}, env", "{plugins[0].program}, env"),
  (PROCESSES, "the supervisor does not start it again", '{"restart", "permanent"}', '{"restart", "temporary"}'),
 ]

@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
     feeds.env["IVX_FEEDS_FROM"] = QString::fromStdString("http://" + press.server.host());
     const auto wait = [](auto condition, int ms = 10000) { return Rig::wait(condition, ms); };
     const auto state = [&] { return rig.core->see("feeds")["state"].toObject(); };
+    const auto link = [&](const char* is) { return wait([&] { return state()["link"] == is; }) && state()["active"] == false; };
     const auto readings = [&] {
         QStringList out;
         for (const auto& p : state()["publishers"].toArray()) out << p.toObject()["name"].toString() + ": " + p.toObject()["reading"].toString();
@@ -58,6 +59,11 @@ int main(int argc, char** argv) {
     CHECK(rig.core->ask(R"(call feeds settings_set {"bbc":true})").contains("true") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
     std::puts("PASS FE-04 a publisher that is switched off is gone at once and after a crash, and comes back when it is switched on");
 
+    const QString all = R"(call feeds settings_set {"bbc":%1,"dw":%1,"guardian":%1,"npr":%1})";
+    CHECK(link("well") && core->ask(all.arg("false")).contains("true") && link("unset"));
+    CHECK(core->ask(all.arg("true")).contains("true") && link("well"));
+    std::puts("PASS FE-08 the shared stamp: its service is well while one publisher can be read, and not set up with none chosen");
+
     // It hangs: the screen says so and keeps what it had, until the supervisor has set another in its place.
     const int hung = Rig::pid(feeds);
     CHECK(hung && ::kill(hung, SIGSTOP) == 0 && core->says("feeds", "feeds.line", "Not answering. This may be old.", 10000));
@@ -67,13 +73,13 @@ int main(int argc, char** argv) {
     // An end of the car's net: what was read stays with the process, but a new one has nothing.
     press.closed();
     CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
-    CHECK(titles().isEmpty() && state()["phase"] == "offline");
+    CHECK(titles().isEmpty() && state()["phase"] == "offline" && link("unreachable"));
     CHECK(core->says("feeds", "feeds.empty", "The news comes back by itself when a publisher can be reached."));
     std::puts("PASS FE-02 no publisher can be reached: it says so, and shows nothing");
 
     press.silent = true;
     CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "Reading the news…"));
-    CHECK(state()["phase"] == "loading" && rig.available(feeds));
+    CHECK(state()["phase"] == "loading" && link("") && rig.available(feeds));
     const int before = Rig::pid(feeds);
     QElapsedTimer end;
     end.start();
