@@ -7,6 +7,7 @@
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
 //   ivx.kind                          card or full
+//   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
 globalThis.ivx = new class extends EventTarget {
     state = {}
@@ -14,6 +15,7 @@ globalThis.ivx = new class extends EventTarget {
     link = "connecting"
     typing = false
     kind = new URLSearchParams(location.search).get("kind")
+    named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}
     #look = {line: "", standIn: false, height: 0}
 

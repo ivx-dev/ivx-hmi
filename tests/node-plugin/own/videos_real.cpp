@@ -7,7 +7,7 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
     if (const auto by = qgetenv("PROXY"); !by.isEmpty()) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--proxy-server=" + by);
-    if (!qEnvironmentVariableIsSet("IVX_PAGES_ADDRESS")) qputenv("IVX_PAGES_ADDRESS", "http://localhost:8770/");
+    CHECK(qEnvironmentVariableIsSet("IVX_PAGES_ADDRESS"));  // what YouTube is told: the owner's to say
     auto& mine = rig.plugin("videos");
     CHECK(rig.start() && rig.show(mine, "full"));
     const auto js = [&](const QString& what) { return rig.core->ask("page videos " + what); };

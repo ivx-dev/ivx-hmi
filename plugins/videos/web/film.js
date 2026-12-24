@@ -11,7 +11,7 @@ await import("./live/nina-cards.js")
 
 const main = document.querySelector("main")
 const films = await (await fetch("films.json")).json()
-const chosen = films.playlist ? {playlist: films.playlist} : films.video ? {video: films.video} : null
+const chosen = !ivx.named ? null : films.playlist ? {playlist: films.playlist} : films.video ? {video: films.video} : null
 
 let card = null, playing = false, said = 0, done = ivx.state.number ?? null, answered = false, begun = 0, trouble = ""
 const frame = () => card.shadowRoot.querySelector("iframe")
@@ -35,7 +35,7 @@ function show() {
     const may = chosen && ivx.typing && ivx.available
     if (may && !card) open()
     if (!may && card) close()
-    ivx.look({line: !chosen ? "No film is chosen yet" : !ivx.typing ? "Films are shown while the car is parked" : trouble})
+    ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : trouble})
 }
 
 addEventListener("message", event => setTimeout(() => {     // after the card's own, which keeps `playing`: it listens later than this

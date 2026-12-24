@@ -2,6 +2,7 @@
 // no socket is opened, and a page reaches its own plugin alone. Of the network it has the hosts that its plugin.yaml names
 // (`hosts`), by https, and so has a frame of one of them within it; every other address is blocked. Such a frame is told
 // who shows it by IVX_PAGES_ADDRESS, https://… or http://localhost:…, as its Referer: YouTube's player refuses without one.
+// Where it is not set, no page reaches any host.
 //
 //   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
@@ -201,6 +202,7 @@ public:
 // Everything that is not a page's own address or a host of its plugin's: refused before it leaves the process.
 class Shut final : public QWebEngineUrlRequestInterceptor {
 public:
+    bool named() const { return !us_.isEmpty(); }
     explicit Shut(const Pages& pages) : pages_(pages) {
         const QUrl us(qEnvironmentVariable("IVX_PAGES_ADDRESS"), QUrl::StrictMode);
         const bool own = us.scheme() == "http" && us.host() == "localhost";
@@ -215,6 +217,7 @@ private:
             if (!by.isEmpty() && (by.scheme() != Scheme || by.host() != to.host())) info.block(true);
             return;
         }
+        if (us_.isEmpty()) return info.block(true);  // nobody has said who shows it: then nobody outside is asked
         // Who asks is a page, or what a host of a page's plugin sent: that is only in a frame of this page.
         const bool page = by.scheme() == Scheme;
         const bool may = std::any_of(pages_.pages.begin(), pages_.pages.end(), [&](const auto& one) {
@@ -222,7 +225,7 @@ private:
             return its.link && (page ? by.host() == name : PageLink::reaches(its.link->hosts, by)) && PageLink::reaches(its.link->hosts, to);
         });
         if (!may) return info.block(true);
-        if (page && info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeSubFrame && !us_.isEmpty()) info.setHttpHeader("Referer", us_);
+        if (page && info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeSubFrame) info.setHttpHeader("Referer", us_);
     }
 
     const Pages& pages_;
@@ -302,7 +305,7 @@ public:
         url.setScheme(Scheme);
         url.setHost(plugin.name);
         url.setPath("/index.html");
-        url.setQuery("kind=" + kind);
+        url.setQuery("kind=" + kind + (shut_.named() ? "&named" : ""));
         QQmlComponent component(engine, QUrl("qrc:/ivx/web/Page.qml"));
         std::unique_ptr<QObject> made(component.createWithInitialProperties(
             {{"model", QVariant::fromValue(model)}, {"link", QVariant::fromValue(static_cast<QObject*>(link.get()))},

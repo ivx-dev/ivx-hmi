@@ -15,7 +15,7 @@ Q.Rectangle {
     property string cutAt               // of a card: where the picture is cut, "92% 55%" (CSS object-position)
     property bool compact: false        // Live's smallest card: no head, its icon and its words in one line; without a `line` its elements alone
     property bool page: false           // its content brings its own heads and grounds: the frame is seen only when something is wrong
-    property bool headless: false       // its content has all the room while it is there: only the cross is over it
+    property bool headless: false       // its content has all the room while there is nothing to say: only the cross is over it
     property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
     property bool configurable: false
@@ -33,7 +33,7 @@ Q.Rectangle {
     readonly property bool bare: page && here && said === ""
     readonly property bool wordless: compact && !content.beside && content.line === "" && here
     readonly property bool inLine: compact && (content.beside || wordless)
-    readonly property bool noHead: bare || headless && here
+    readonly property bool noHead: bare || headless && here && said === ""
     readonly property real sides: bare ? 0 : Look.px(compact ? 6 : 14)
     readonly property real ends: bare ? 0 : Look.px(compact ? 4 : noHead ? 6 : 12)
     readonly property real needed: content.contentHeight > (compact ? Look.px(16) : 1) ? content.contentHeight : 0     // else it is a page with nothing under its line

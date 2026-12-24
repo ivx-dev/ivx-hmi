@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
         return order.size() == 8;
     }));
     CHECK(order == QStringList({"weather", "web-radio", "hvac", "agenda", "timers", "feeds", "videos", "narration"}));
-    CHECK(core.says("hvac", "hvac.numbers", "21.5°|22.0°") && core.says("videos", "videos.line", "while the car is parked"));
+    CHECK(core.says("hvac", "hvac.numbers", "21.5°|22.0°") && core.says("videos", "videos.line", "none is set up in this car"));
     Rig::wait([] { return false; }, 5000);  // the grounds, and what the pages say
     places = core.ask("home 890").split('|');
     std::printf("%s\n", qPrintable(places.join('\n')));

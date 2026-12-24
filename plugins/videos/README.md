@@ -6,8 +6,9 @@ playlist or one film by YouTube's id: Nina's own playlist, as Nina Live shows it
 - **Only while the car is known to be parked** is there a film on the screen.
 - **The network:** the page and the player's frame in it reach the `hosts` of `plugin.yaml`, by https, and nothing else; no other
   plugin's page reaches them (`ivi-core/README.md`).
-- **YouTube's player refuses to play when it is not told who shows it.** `IVX_PAGES_ADDRESS` of the System UI's service says it:
-  http://localhost:8770, as Nina Live's own page does (the owner, 24 December 2026); without it the player shows its "Error 153".
+- **YouTube's player refuses to play when it is not told who shows it.** `IVX_PAGES_ADDRESS` of the System UI's service says it.
+  Which address that is, is the product owner's to say, and it is not said yet. Without it YouTube is asked nothing and the panel says
+  "No film is set up in this car".
 - **The sound** is the audio service's part `page` (`plugins/common/PageSound.h`): the radio ends for a film, and a film for the radio.
 
 | Written by hand | What |

@@ -221,7 +221,7 @@ int main(int argc, char** argv) {
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));
     shot("cards");
     {   // An open panel without its head has the cross alone.
-        auto* open = card("Agenda", "app", "line: 'three coming'", "50% 50%", 632);
+        auto* open = card("Agenda", "app", "line: ''", "50% 50%", 632);
         CHECK(visual("Agenda.head", open)->isVisible());
         open->setProperty("closable", true);
         open->setProperty("headless", true);

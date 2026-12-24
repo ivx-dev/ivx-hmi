@@ -2,6 +2,7 @@
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
+//   size NAME W H        so large, with its cross
 //   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
 //   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
 //   nina NAME            why Nina does not take it, or nothing
@@ -96,6 +97,12 @@ int main(int argc, char** argv) {
             view->setX(name == "counter" ? 900 : 0);
             view->setSize({800, 500});
             views[name] = view;
+            return "ok";
+        }
+        if (w[0] == "size") {  // NAME WIDTH HEIGHT, and with its cross
+            if (!views[name]) return "not shown";
+            views[name]->setProperty("closable", true);
+            views[name]->setSize({part.toDouble(), w.value(3).toDouble()});
             return "ok";
         }
         if (w[0] == "home") {

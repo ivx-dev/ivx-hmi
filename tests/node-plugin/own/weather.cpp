@@ -42,11 +42,16 @@ int main(int argc, char** argv) {
     CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true");
     // Its words are in Live's order, "Thu 24", and the head does not say the card's first line again.
     CHECK(live(".scroll").contains(QLocale(QLocale::English).toString(QDate::currentDate(), "ddd d")) && core->says("weather", "weather.line", ""));
+    CHECK(core->ask("tall weather weather.head") != "nothing" && core->ask("page weather innerHeight >= 480") == "true");  // of 500: no head
     // It is squeezed to the screen: all three graphs are on it, and only the legend is below.
     const auto graphs = [](const char* what) { return QString("page weather (s => s.%1)(document.querySelector('nina-weather-card').shadowRoot.querySelector('.scroll svg').getBoundingClientRect())").arg(what); };
     CHECK(core->ask(graphs("bottom <= innerHeight")) == "true" && core->ask(graphs("height").replace("s.height", "s.height > 280")) == "true");
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
+    CHECK(core->ask("size weather 890 323") == "ok");  // the room that the car has beside Nina's panel
+    QTest::qWait(1000);
+    CHECK(core->ask("grab weather forecast-car") == "ok" && core->ask("size weather 800 500") == "ok");
+    QTest::qWait(500);
     // A finger on the graph: up, the rest of the page comes; to the left, the later days.
     const auto number = [&](const char* what) { return core->ask(QString("page weather Math.round(") + what + ")").toInt(); };
     const auto down = "document.scrollingElement.scrollTop";

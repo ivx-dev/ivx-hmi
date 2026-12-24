@@ -56,8 +56,8 @@ presentations:
                                             # the line, without a `line` in its place (Numbers: read at a glance)
 ```
 
-`{id: full, kind: full, head: false}`: an open panel without the head, with only the cross over it at the top right; while the plugin
-does not answer, the head is there and says so.
+`{id: full, kind: full, head: false}`: an open panel without the head, with only the cross over it at the top right; while it has a `line`
+or does not answer, the head is there and says so.
 
 Where a card stands on Home, and that all but the weather's share a row, is Home's to say (`system-ui/HomeColumn.h`).
 
