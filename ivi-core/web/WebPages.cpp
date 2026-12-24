@@ -12,6 +12,7 @@
 #include "WebPages.h"
 
 #include <QBuffer>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -48,7 +49,7 @@ namespace {
 
 constexpr auto Scheme = "ivx-card";
 constexpr qint64 MaxAsked = 65536;
-constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages; looked at each second
+constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages and for that of a frame; looked at each second
 using Job = QWebEngineUrlRequestJob;
 
 QByteArray type(const QString& file) {
@@ -59,13 +60,32 @@ QByteArray type(const QString& file) {
     return at == types.end() ? QByteArray() : at->second;
 }
 
-// RssAnon: what the process has for itself. Pictures it shares with the engine's others are not in it.
-qint64 ownKiB(int pid) {
+qint64 ofProcess(int pid, const char* what) {
     QFile status(QString("/proc/%1/status").arg(pid));
     if (!status.open(QIODevice::ReadOnly)) return 0;
     for (const auto& line : status.readAll().split('\n'))
-        if (line.startsWith("RssAnon:")) return line.mid(8).simplified().split(' ')[0].toLongLong();
+        if (line.startsWith(what)) return line.mid(qstrlen(what)).simplified().split(' ')[0].toLongLong();
     return 0;
+}
+// What the process has for itself. Pictures it shares with the engine's others are not in it.
+qint64 ownKiB(int pid) { return ofProcess(pid, "RssAnon:"); }
+
+// The process of a frame from outside: the engine does not say it, but it has the pages' parent.
+std::set<int> framesBeside(const std::set<int>& pages) {
+    std::set<qint64> parents;
+    for (const int pid : pages)
+        if (const auto parent = pid > 1 ? ofProcess(pid, "PPid:") : 0; parent > 1) parents.insert(parent);
+    std::set<int> out;
+    if (parents.empty()) return out;
+    for (const auto& name : QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const int pid = name.toInt();
+        if (!pid || pages.count(pid) || !parents.count(ofProcess(pid, "PPid:"))) continue;
+        QFile line(QString("/proc/%1/cmdline").arg(pid));
+        if (!line.open(QIODevice::ReadOnly)) continue;
+        const auto words = line.readAll();  // the second: whose name could not be changed when it became a renderer
+        if (words.contains("--type=renderer") || words.contains("--type=zygote")) out.insert(pid);
+    }
+    return out;
 }
 
 void answer(Job* job, const QJsonObject& with) {
@@ -304,6 +324,18 @@ private:
         for (const auto& item : shown_) {  // asked each time: a binding to it stays at the first one
             const auto* view = item->property("view").value<QQuickItem*>();
             if (view) processes.insert(int(view->property("renderProcessPid").toLongLong()));
+        }
+        // A frame that is ended says so to nobody: the pages that may have one are loaded again.
+        for (const int pid : framesBeside(processes)) {
+            const auto own = ownKiB(pid);
+            if (own <= MaxPagesKiB) continue;
+            qWarning("a frame's process %d has %lld MiB, more than %lld: it is ended", pid, own / 1024, MaxPagesKiB / 1024);
+            ::kill(pid, SIGKILL);
+            for (const auto& item : shown_) {
+                const auto* link = item->property("link").value<PageLink*>();
+                auto* view = item->property("view").value<QQuickItem*>();
+                if (link && view && !link->hosts.isEmpty()) QMetaObject::invokeMethod(view, "reload");
+            }
         }
         for (const int pid : processes) {
             const auto own = pid > 1 ? ownKiB(pid) : 0;

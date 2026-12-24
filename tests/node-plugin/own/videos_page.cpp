@@ -25,6 +25,7 @@ addEventListener("message", async ({data}) => {
               other: await tried(fetch("https://elsewhere.example/", {mode: "no-cors"})),
               core: await tried(fetch("ivx-card://videos/-/call", {method: "POST", body: "{}"}))})
     }
+    if (func === "grow") globalThis.much = Array.from({length: 250}, () => new Uint8Array(1 << 20).fill(7))
     if (func === "playVideo") state = 1
     if (func === "pauseVideo") state = 2
     if (func) tell({func})
@@ -120,6 +121,13 @@ int main(int argc, char** argv) {
     Rig::wait([] { return false; }, 12000);  // the page asks for its turn again after ten seconds
     CHECK(number() == 0 && js(card + ".playing") == "true");
     std::puts("PASS VI-04 the person plays it, and it has its turn");
+
+    rig.core->ask("page counter (globalThis.stays = 1)");
+    js("(" + card + ".cmd('grow'), 1)");
+    CHECK(says("typeof told", "undefined") && says(card + ".playing", "false") && rig.core->ask("page counter stays") == "1");
+    CHECK(Rig::wait([] { return Rig::renderers().size() == 2; }));
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
+    std::puts("PASS VI-06 a player that takes too much memory is ended, and comes back; the other pages stay");
 
     CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));
     CHECK(says("told.length > 0", "true"));
