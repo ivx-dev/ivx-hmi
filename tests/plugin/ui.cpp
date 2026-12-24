@@ -257,7 +257,8 @@ int main(int argc, char** argv) {
     QTest::qWait(100);
     shot("plugin-settings");
     auto* theirs = shell.item("test-radio.head");
-    CHECK(theirs);
+    CHECK(theirs && theirs->parentItem()->scale() == 0.75);  // Live's size, across the whole page
+    CHECK(qRound(theirs->parentItem()->width() * 0.75) == qRound(shell.item("settings.cards")->width()));
     supervisor->pluginAsked("test-radio", true);
     CHECK(wait([&] { return shell.item("settings.mark")->isVisible(); }));
     CHECK(shell.item("settings.mark")->y() == theirs->parentItem()->y());
@@ -376,7 +377,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return gain() == loud; }));
     paged->setProperty("mark", QRectF(5, 10, 100, 30));
     emit shell.host.markedChanged();
-    CHECK(shell.host.markedAt() == QRectF(5, frame->y() + 50, 100, 30));
+    CHECK(shell.host.markedAt() == QRectF(5 * 0.75, frame->y() + 50 * 0.75, 100 * 0.75, 30 * 0.75));
     paged->setProperty("rest", QPointF(0, 0));
     turn(Dial::RightForward);  // nothing is after it
     CHECK(told().isEmpty() && shell.host.marked() == frame);

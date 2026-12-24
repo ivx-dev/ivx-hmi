@@ -777,6 +777,7 @@ void PresentationHost::arrange() {
     if (!settings && !homeSlot_->isVisible()) return;
     QQuickItem* page = settings ? settingsCards_ : homeCards_;
     constexpr qreal Least = 80, Line = 55, Unsaid = 158;  // Live's 64 at the car's scale; a compact one; one that does not say its height
+    constexpr qreal Lives = 0.75;  // the settings are Live's cards at 15 pixels a letter; the catalog is at 1.25 times Live's 16
     QList<QQuickItem*> items;
     QList<HomeCard> cards;
     const auto add = [&](const auto& app) {
@@ -785,7 +786,11 @@ void PresentationHost::arrange() {
         if (!item || item->parentItem() != page) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && !layout_.paneShown() && homeHalf(app.id)};
+        if (settings && !item->property("page").toBool()) {  // a card of the catalog among Live's own, at their size
+            item->setTransformOrigin(QQuickItem::TopLeft);
+            item->setScale(Lives);
+        }
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) * item->scale() : Unsaid, !settings && card && !layout_.paneShown() && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
     auto apps = features_.snapshot().applications;
@@ -808,7 +813,7 @@ void PresentationHost::arrange() {
     qreal bottom = 0;
     for (qsizetype i = 0; i < places.size(); ++i) {
         items[i]->setPosition(places[i].topLeft());
-        items[i]->setSize(places[i].size());
+        items[i]->setSize(places[i].size() / items[i]->scale());
         bottom = std::max(bottom, places[i].bottom());
     }
     page->setHeight(bottom);

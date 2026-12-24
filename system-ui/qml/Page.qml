@@ -33,7 +33,7 @@ Item {
             id: mark
             objectName: page.objectName + ".mark"
             property Item pointed: null
-            readonly property rect at: page.marked.width > 0 || !pointed ? page.marked : Qt.rect(pointed.x, pointed.y, pointed.width, pointed.height)
+            readonly property rect at: page.marked.width > 0 || !pointed ? page.marked : Qt.rect(pointed.x, pointed.y, pointed.width * pointed.scale, pointed.height * pointed.scale)
             visible: at.width > 0
             x: at.x
             y: at.y
