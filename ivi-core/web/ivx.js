@@ -3,6 +3,7 @@
 //   ivx.state, .available, .link      as a QML panel's `model` (ivi-core/NodeModel.h); the event "state" at each change
 //   ivx.typing                        text may be typed: the car is known to be parked. Else no field for text keeps the focus,
 //                                     and what was begun in one is gone
+//   ivx.folded                        it is in the left pane, and that is folded away: not seen (document.hidden), and not left
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
@@ -13,7 +14,7 @@
 //                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it.
 //                                     rest: how many places are before it and after it, [n, n]; past them the dial goes on
 //                                     to what is beside the page
-//   ivx.kind                          card or full
+//   ivx.kind                          card, full or pane
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
 globalThis.ivx = new class extends EventTarget {
@@ -21,6 +22,7 @@ globalThis.ivx = new class extends EventTarget {
     available = false
     link = "connecting"
     typing = false
+    folded = false
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}

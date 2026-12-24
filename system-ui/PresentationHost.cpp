@@ -40,6 +40,7 @@ void PresentationHost::attach(QQuickItem* root) {
     layout_.measure();
     homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
+    pane_ = find(root, "pane");
     homeCards_ = find(root, "home.cards");
     settingsSlot_ = find(root, "settings");
     settingsCards_ = find(root, "settings.cards");
@@ -261,7 +262,7 @@ bool PresentationHost::leaveMarked() {
 
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
     if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
-    if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible())
+    if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && layout_.pane() < 2)
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
             if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
                 use();
@@ -391,6 +392,7 @@ void PresentationHost::execute() {
         if (done && presenting_ && presenting_->decision == d.decision && presenting_->epoch == d.epoch)
             presenting_.reset();
     }
+    refreshPane();
     refreshCards();
     executing_ = false;
     if (std::exchange(again_, false)) schedule();
@@ -521,6 +523,10 @@ bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
 bool PresentationHost::present(const exp::Decision& d) {
     const auto feature = QString::fromStdString(d.feature);
     if (!live(d)) return true;  // Core's next snapshot fences an invalidated selection.
+    if (feature == paneFeature_) {
+        acknowledge(d, exp::Outcome::Failed, feature + ": it has the left pane");
+        return true;
+    }
     switch (registry_.state(feature)) {
     case State::Starting:
         return false;
@@ -603,7 +609,7 @@ void PresentationHost::refreshCards() {
     if (settingsSlot_->isVisible()) return refreshSettings();
     const auto snapshot = features_.snapshot();
     for (const auto& app : snapshot.applications) {
-        if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_) continue;
+        if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_ || app.id == paneFeature_) continue;
         if (presenting_ && presenting_->feature == app.id.toStdString()) continue;
         const auto state = registry_.state(app.id);
         if (state == State::Registered && registry_.isPlugin(app.id)) {
@@ -632,6 +638,30 @@ void PresentationHost::refreshCards() {
     arrange();
 }
 
+void PresentationHost::setPane(const QString& feature, int size) {
+    if (feature != paneFeature_) {
+        registry_.leavePane(paneFeature_);
+        paneFeature_ = feature;
+        if (!feature.isEmpty() && shownFeature_ == feature) home("system");  // it goes from the middle to the pane
+        emit changed();
+    }
+    paneSize_ = std::clamp(size, 0, 2);
+    schedule();
+}
+
+void PresentationHost::refreshPane() {
+    if (!pane_) return;
+    if (!paneFeature_.isEmpty() && registry_.isPlugin(paneFeature_)) {
+        const auto state = registry_.state(paneFeature_);
+        if (state == State::Registered) registry_.initialize(paneFeature_);
+        if (!paneItem_ && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane")))
+            place(paneItem_, pane_);
+        registry_.fold(paneFeature_, paneSize_ == 0);  // before it is out of sight
+    }
+    layout_.setPane(paneItem_ ? paneSize_ : 0);
+    layout_.measure();
+}
+
 // Hidden, Home keeps its places: the card that is up is away from it, and where the person was
 // in the column must not move.
 void PresentationHost::arrange() {
@@ -648,7 +678,7 @@ void PresentationHost::arrange() {
         if (!item || item->parentItem() != page) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && homeHalf(app.id)};
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && !layout_.pane() && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
     auto apps = features_.snapshot().applications;

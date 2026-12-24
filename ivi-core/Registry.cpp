@@ -47,8 +47,8 @@ struct Registry::Entry : QObject {
     std::unique_ptr<PluginNodes::View> view;
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
-    std::unique_ptr<QQmlComponent> card;
-    std::unique_ptr<QQuickItem> panel;
+    std::unique_ptr<QQmlComponent> card, pane;
+    std::unique_ptr<QQuickItem> panel, aside;  // aside: in the left pane
 
     Entry(Registry& owner, const QString& app, const QString& executable, const QJsonObject& meta)
         : owner(owner), id(meta["id"].toString()), meta(meta), required(meta["requires"].toArray()), loader(app) {
@@ -102,7 +102,9 @@ struct Registry::Entry : QObject {
     }
 
     void release() {
+        aside.reset();
         panel.reset();
+        pane.reset();
         card.reset();
         component.reset();
         engine.reset();
@@ -243,10 +245,10 @@ struct Registry::Entry : QObject {
         if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
             if (value.toObject()["web"].toBool()) continue;  // present() asks for the page
-            const bool full = value.toObject()["kind"] == "full";
-            auto& made = full ? component : card;
+            const auto kind = value.toObject()["kind"].toString();
+            auto& made = kind == "full" ? component : kind == "pane" ? pane : card;
             made = std::make_unique<QQmlComponent>(engine.get());
-            made->loadFromModule(plugin->qml, full ? "Panel" : "Card");
+            made->loadFromModule(plugin->qml, kind == "full" ? "Panel" : kind == "pane" ? "Pane" : "Card");
             if (!made->isReady()) return fail(made->errorString());
         }
         if (state != State::Starting) return false;
@@ -493,7 +495,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
     auto* entry = find(id);
     if (!entry || (entry->state != State::Ready && entry->state != State::Active) || entry->creatingPanel)
         return nullptr;
-    auto* component = kind == "full" ? entry->component.get() : kind == "card" ? entry->card.get() : nullptr;
+    auto* component = kind == "full" ? entry->component.get() : kind == "card" ? entry->card.get() : kind == "pane" ? entry->pane.get() : nullptr;
     // A plugin has a settings panel when it declares settings: one for all, from the catalog.
     std::optional<QQmlComponent> settings;
     const auto declared = entry->plugin ? entry->plugin->settings.toVariantList() : QVariantList();
@@ -555,12 +557,28 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         object = std::move(made);
         item = frame;
     }
-    entry->panel.reset(item);  // replaces the item presented before, if any
+    (kind == "pane" ? entry->aside : entry->panel).reset(item);  // replaces the item presented before, if any
     object.release();
+    if (kind == "pane") entry->panel.reset();
     // Destroying the previous QML panel can synchronously initiate teardown.
     if (entry->state != before) return nullptr;
     if (before != State::Active) entry->transition(State::Active);
     return item;
+}
+
+void Registry::leavePane(const QString& id) {
+    auto* entry = find(id);
+    if (!entry || !entry->aside) return;
+    const auto guard = entry->model->dispatch();
+    entry->aside.reset();
+    entry->model->fold(false);
+}
+
+void Registry::fold(const QString& id, bool folded) {
+    auto* entry = find(id);
+    if (!entry || !entry->model) return;
+    const auto guard = entry->model->dispatch();
+    entry->model->fold(folded);
 }
 
 bool Registry::deactivate(const QString& id) {

@@ -3,6 +3,7 @@
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
 //   size NAME W H        so large, with its cross
+//   fold NAME yes|no     its pane is folded away, or back
 //   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
 //   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
 //   nina NAME            why Nina does not take it, or nothing
@@ -103,6 +104,12 @@ int main(int argc, char** argv) {
             if (!views[name]) return "not shown";
             views[name]->setProperty("closable", true);
             views[name]->setSize({part.toDouble(), w.value(3).toDouble()});
+            return "ok";
+        }
+        if (w[0] == "fold") {
+            if (!views[name]) return "not shown";
+            core.fold(name, part == "yes");
+            views[name]->setVisible(part != "yes");
             return "ok";
         }
         if (w[0] == "home") {

@@ -21,6 +21,11 @@ Window {
         anchors.fill: parent
         spacing: 0
 
+        Item {
+            visible: window.layout.paneRoom > 0
+            Layout.fillHeight: true
+            Layout.preferredWidth: window.layout.paneRoom
+        }
         ColumnLayout {
             objectName: "main"
             spacing: 0
@@ -82,5 +87,15 @@ Window {
             Layout.fillHeight: true
             Layout.preferredWidth: window.layout.personaWidth
         }
+    }
+    // The left pane (IVX-HMI 20.11a), from edge to edge; PresentationHost puts its occupant in.
+    Rectangle {
+        objectName: "pane"
+        visible: window.layout.pane > 0
+        width: window.layout.paneWidth
+        height: parent.height
+        color: Theme.background
+        clip: true
+        MouseArea { anchors.fill: parent }  // at its largest the middle is under it
     }
 }

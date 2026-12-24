@@ -64,6 +64,8 @@ view:
   presentations:                # at most one of each kind
     - {id: full, kind: full}                    # Panel.qml
     - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
+    - {id: pane, kind: pane, folded: stays}     # Pane.qml, in the left pane (system-ui/README.md). Folded away by a person it
+                                                # `stays` so (a film, the radio) or `returns` by itself (navigation)
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
@@ -134,7 +136,7 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
   plugin's. `IVX_PAGES_ADDRESS` (https://…, or http://localhost:… as Nina Live's own page) is what such a frame gets as its Referer, by which YouTube asks who shows it. Where it is not set, no host is reached and `ivx.named` is false. Nothing of a page is kept.
-- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
+- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.

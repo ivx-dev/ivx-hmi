@@ -28,7 +28,7 @@ Content {
     contentHeight: stopped ? start.height : whole ? Math.max(link.height, 1) : web.height
 
     function tell() {
-        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing}) + ")")
+        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing, folded: model.folded}) + ")")
     }
     Connections {
         target: content.model

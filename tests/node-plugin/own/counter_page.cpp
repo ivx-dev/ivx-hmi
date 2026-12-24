@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
         if (!one) text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true");
         text.replace("ivx-view/2]", "ivx-view/2, web-view/1]");
         text.replace(QRegularExpression("\n  presentations:.*", QRegularExpression::DotMatchesEverythingOption),
-                     QString("\n  presentations: [{id: full, kind: full}, {id: card, kind: card%1}]\n").arg(one ? ", web: true" : ""));
+                     QString("\n  presentations: [{id: full, kind: full}, {id: card, kind: card%1}, {id: pane, kind: pane, folded: stays%1}]\n").arg(one ? ", web: true" : ""));
         return QDir().mkpath(at(p, "web")) && write(at(p, "web/index.html"), Page) && write(at(p, "web/page.js"), Script) &&
                QFile::link(at(p, "plugin.yaml"), at(p, "web/outside.json")) && write(at(p, "plugin.yaml"), text.toUtf8());
     };
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     };
     CHECK(refused("web: true", "web: true\n  qml: Counter.View", "not both") && refused("web: true", "web: 1", "view.web is true"));
     CHECK(refused("kind: card}", "kind: card, web: true}", "of a view that has qml"));
-    const auto each = QByteArray(good).replace("web: true", "qml: Counter.View").replace("kind: full}", "kind: full, web: true}").replace("kind: card}", "kind: card, web: true}");
+    const auto each = QByteArray(good).replace("web: true", "qml: Counter.View").replace("kind: full}", "kind: full, web: true}").replace("kind: card}", "kind: card, web: true}").replace("folded: stays}", "folded: stays, web: true}");
     CHECK(refused(good.constData(), each.constData(), "every presentation is a page"));
     CHECK(refused(", web-view/1", "", "web-view/1"));
     CHECK(QFile::rename(at(counter, "web/index.html"), at(counter, "web/x")) && refused("", "", "no web/index.html"));
@@ -127,6 +127,22 @@ int main(int argc, char** argv) {
     CHECK(rig.show(air, "card") && says("test-air", "ivx.state.zones.length", "3") && core.ask("close test-air") == "gone");
     CHECK(rig.show(air, "full") && js("test-air", "1") != "1" && core.says("test-air", "test-air.line", "a stand-in, for tests") && core.ask("close test-air") == "gone");
     std::puts("PASS WP-10 one plugin has a page for its card and QML for the full one");
+
+    // Folded away is not left: the page knows it by the time it is hidden, each time, and goes on.
+    CHECK(rig.show(air, "pane") && says("test-air", "ivx.kind + ivx.folded + document.hidden", "panefalsefalse"));
+    js("test-air", "(globalThis.log = '', document.onvisibilitychange = () => log += document.hidden ? ivx.folded ? 'f' : 'LEFT' : 's', globalThis.beats = 0,"
+                   " setInterval(() => ++beats, 50), 1)");
+    QString expected;
+    for (int i = 0; i < 10; ++i) {
+        expected += "fs";
+        CHECK(core.ask("fold test-air yes") == "ok" && says("test-air", "ivx.folded + '' + document.hidden + log.endsWith('f')", "truetruetrue"));
+        CHECK(core.ask("fold test-air no") == "ok" && says("test-air", "ivx.folded + '' + document.hidden", "falsefalse"));
+    }
+    CHECK(says("test-air", "log", expected));
+    CHECK(core.ask("fold test-air yes") == "ok" && says("test-air", "document.hidden", "true"));
+    const auto beats = js("test-air", "beats").toInt();
+    CHECK(rig.wait([&] { return js("test-air", "beats").toInt() > beats + 2; }, 8000) && core.ask("close test-air") == "gone");
+    std::puts("PASS WP-11 a page in the left pane that is folded away: told before it is hidden, not loaded anew, and it runs on");
 
     // A field for text, in a component's own tree as Live's cards have theirs.
     js("counter", "(globalThis.changes = 0, more.hidden = false, more.attachShadow({mode: 'open'}).innerHTML = '<input value=old style=\"width: 100%; height: 60px\">',"

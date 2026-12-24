@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
     CHECK(found.size() == 1 && found[0].reason.contains("another plugin") && shell.core.ids() == QStringList{"radio"});
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
+    text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");
     text += "id: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
@@ -82,6 +83,74 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.home") && wait([&] { return shell.host.mode() == "home"; }));
     CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
     std::puts("PASS UI-PL-02 full through L8; its host killed and back, the presentation kept");
+
+    // The left pane (IVX-HMI 20.11a), with a coloured box for its occupant: the four rectangles, full size, folded, gone.
+    auto rect = [&](const char* name) {
+        auto* item = shell.item(name);
+        return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()).toRect() : QRect();
+    };
+    auto laidOut = [&](QRect pane, QRect middle, QRect nina) {
+        const bool ok = wait([&] { return rect("pane") == pane && rect("application") == middle && rect("persona") == nina &&
+                                          rect("topBar") == QRect(middle.x(), 0, middle.width(), 62); });
+        if (!ok) qCritical() << rect("pane") << rect("application") << rect("persona") << rect("topBar");
+        const auto seen = shell.layout.descriptor();
+        return ok && seen.pane == pane && seen.application == middle && shell.layout.application() == middle;
+    };
+    auto minimized = [&](bool yes) {
+        yes ? shell.host.minimize() : shell.host.restore();
+        return wait([&] { return shell.host.projection().appliedPersona == !yes; });
+    };
+    auto row = [&](bool shared) {  // whether the two cards share one; the one that is not there is the occupant's
+        auto *a = shell.host.card("radio"), *b = shell.host.card("test-radio");
+        return shared ? a && b && a->y() == b->y() : a && !b && a->width() == shell.item("home.cards")->width();
+    };
+    const QRect Nina(910, 0, 370, 400);
+    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return row(true); }));
+    shell.host.setPane("test-radio", 1);
+    CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && wait([&] { return row(false); }));
+    QPointer<QQuickItem> box = shell.item("pane")->childItems().last();
+    const auto seen = [&] { return box ? box->property("seen").toString() : "gone"; };
+    CHECK(box && box->size() == QSizeF(455, 400) && shown(box) == "up|playing|1" && seen() == "open");
+    CHECK(shell.item("launcher.test-radio")->property("open").toBool() && !shell.item("launcher.radio")->property("open").toBool());
+    shot("pane-nina-open");
+    CHECK(minimized(true) && laidOut({0, 0, 640, 400}, {640, 62, 640, 338}, {}) && box->width() == 640);
+    shot("pane-nina-small");
+    std::puts("PASS UI-PL-09 the left pane takes half of what Nina leaves, its occupant's card is not on Home");
+
+    shell.host.setPane("test-radio", 0);
+    CHECK(laidOut({}, {0, 62, 1280, 338}, {}) && seen() == "folded,hidden" && box->width() == 640);
+    CHECK(box->property("past").toString().endsWith("open folded folded,hidden ") || box->property("past").toString().endsWith("folded folded,hidden "));
+    CHECK(shell.item("launcher.test-radio")->property("open").toBool() && row(false));
+    shot("pane-folded-nina-small");
+    host.tell("event " + state("b", 2, "stopped"));
+    CHECK(wait([&] { return shown(box) == "up|stopped|2"; }));  // it goes on
+    CHECK(minimized(false) && laidOut({}, {0, 62, 910, 338}, Nina) && box->width() == 455);
+    const auto same = box;
+    shell.host.setPane("test-radio", 1);
+    CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && same == box && box && seen() == "open");
+    CHECK(click("launcher.radio") && wait([&] { return shell.host.active() == "radio.full"; }) && shell.host.full()->width() == 435);
+    shot("pane-and-a-card");
+    shell.host.settings();
+    CHECK(wait([&] { return shell.host.mode() == "settings" && shell.host.configurable() == QStringList{"test-radio"}; }) && same == box && box);
+    shell.host.home();
+    CHECK(wait([&] { return shell.host.mode() == "home"; }));
+    std::puts("PASS UI-PL-10 folded away it goes on and comes back as it was; a card and the settings open beside it");
+
+    shell.host.setPane("test-radio", 2);
+    CHECK(wait([&] { return rect("pane") == QRect(0, 0, 910, 400) && box->width() == 910; }));
+    CHECK(rect("application") == QRect(455, 62, 455, 338) && rect("persona") == Nina);  // it keeps its place, under it
+    shot("pane-full");
+    const auto stack = shell.host.stack().size();
+    QTest::mouseClick(shell.window, Qt::LeftButton, {}, rect("launcher.radio").center());
+    QTest::qWait(200);
+    CHECK(shell.host.mode() == "home" && shell.host.stack().size() == stack);  // nor does a finger reach it
+    shell.host.setPane("test-radio", 1);
+    CHECK(shell.core.setEnabled("test-radio", false) && laidOut({}, {0, 62, 910, 338}, Nina) && !box);
+    CHECK(shell.core.setEnabled("test-radio", true) && laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina));
+    shell.host.setPane({}, 1);
+    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    CHECK(shell.item("pane")->childItems().size() == 1);
+    std::puts("PASS UI-PL-11 over the middle too; an occupant that is off leaves no hole; left, its card is on Home again");
 
     // Settings: the Plugins card, then one card per plugin that has some; Configure leads to it.
     shell.host.settings();

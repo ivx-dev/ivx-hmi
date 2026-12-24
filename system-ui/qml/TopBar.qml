@@ -17,11 +17,13 @@ Rectangle {
         property string text
         property string icon
         property bool current
+        property bool open      // it has the left pane, seen or folded away
         signal clicked
         implicitWidth: content.implicitWidth + 2 * Theme.px(12)
         implicitHeight: 2 * Math.round(Theme.px(17))    // whole pixels: Home and the row are placed by two layouts
         radius: height / 2
         color: current ? Theme.accent : Theme.pill
+        border { width: open ? Theme.px(1.5) : 0; color: Theme.accent }
         Row {
             id: content
             anchors.centerIn: parent
@@ -105,6 +107,7 @@ Rectangle {
                             text: model.state === "Failed" ? qsTr("%1: failed").arg(name) : name
                             // Highlight only what L8 confirms as applied; a pending selection is dimmed.
                             current: bar.host.active === fullPresentation
+                            open: bar.host.pane === featureId
                             opacity: bar.host.pending === fullPresentation ? 0.5 : 1
                             onCurrentChanged: if (current) row.show(this)
                             onClicked: bar.host.select(fullPresentation, "launcher")

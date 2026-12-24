@@ -36,6 +36,7 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QVariantList stack READ stack NOTIFY changed FINAL)
     Q_PROPERTY(QRectF markedAt READ markedAt NOTIFY markedChanged FINAL)  // where the right dial stands on the page that is seen; empty: nowhere
     Q_PROPERTY(QStringList configurable READ configurable NOTIFY changed FINAL)  // whose settings are on the settings page
+    Q_PROPERTY(QString pane READ pane NOTIFY changed FINAL)  // who has the left pane, seen or folded away
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
 public:
@@ -59,6 +60,10 @@ public:
     QString policy() const { return QString::fromStdString(experience_->name()); }
     QVariantList stack() const;
     QStringList configurable() const { return settings_.keys(); }
+    QString pane() const { return paneFeature_; }
+    // Carries out what is decided of the left pane: whose it is (empty: nobody's), and LayoutManager's size, 0 folded away.
+    // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
+    void setPane(const QString& feature, int size);
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -124,6 +129,7 @@ private:
     bool acknowledge(const exp::Decision& decision, exp::Outcome outcome, const QString& reason = {});
     void sync();
     void refreshCards();
+    void refreshPane();
     void place(QQuickItem* item, QQuickItem* slot);
     void showSettings(const exp::Decision& decision);
     void refreshSettings();
@@ -152,6 +158,9 @@ private:
     QQuickItem* dialled() const;  // the page that has the dials
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
+    QString paneFeature_;
+    int paneSize_ = 0;
+    QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
     QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen
 };

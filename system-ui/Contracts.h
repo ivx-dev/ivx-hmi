@@ -14,7 +14,7 @@ namespace ivx::ui {
 // presentation descriptor: one way a feature can be shown.
 struct PresentationDescriptor {
     QString id;      // qualified, "<feature>.<name>"
-    QString kind;    // card | full | persona | external
+    QString kind;    // card | full | pane | persona | external
 };
 
 // application descriptor: a registered feature as the System UI sees it.
@@ -65,6 +65,7 @@ struct LayoutDescriptor {
     QRect topBar;
     QRect application;
     QRect persona;  // empty when minimized
+    QRect pane;     // the left pane; empty: none, or folded away
 };
 
 // Visual-tree search: QML items are found by their parent items, not QObject parents.

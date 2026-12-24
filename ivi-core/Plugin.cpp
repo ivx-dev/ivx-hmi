@@ -84,9 +84,9 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "web"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "web", "folded"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
-        const auto kind = string(p, "kind", "view.presentations[].", "card|full|settings");
+        const auto kind = string(p, "kind", "view.presentations[].", "card|full|pane|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
         if (kinds.contains(kind)) throw Refusal("view.presentations: more than one " + kind);
         ids.insert(id);
@@ -103,12 +103,14 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
                 if (p.contains(key)) throw Refusal(QString("view.presentations: only a card has a %1").arg(key));
         }
         if (p.contains("head")) {
-            if (kind != "full" || !p["head"].isBool()) throw Refusal("view.presentations: head is true or false, of a full one");
+            if ((kind != "full" && kind != "pane") || !p["head"].isBool()) throw Refusal("view.presentations: head is true or false, of a full one or a pane");
             out["head"] = p["head"];
         }
+        if ((kind == "pane") != p.contains("folded")) throw Refusal("view.presentations: folded is said of a pane, and of nothing else");
+        if (kind == "pane") out["folded"] = string(p, "folded", "view.presentations[].", "returns|stays");
         if (p.contains("web")) {
             if (p["web"] != true || view.contains("web")) throw Refusal("view.presentations: web is true, of a view that has qml, or not there");
-            if (kind == "settings") throw Refusal("view.presentations: web is of a full one or a card");
+            if (kind == "settings") throw Refusal("view.presentations: web is of a full one, a pane or a card");
         }
         if (p.contains("web") || view.contains("web")) out["web"] = true;
         presentations.append(out);

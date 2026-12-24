@@ -63,6 +63,10 @@ public:
     // From Ready or Active: create the feature's "full" (Panel.qml) or "card" (Card.qml)
     // item, replacing the one shown before. Borrowed until the next present or Active ends.
     QQuickItem* present(const QString& id, const QString& kind);
+    // "pane" (Pane.qml), for the left pane, is beside these: it takes the plugin's card or full item away, and stays when
+    // its settings are presented, until leavePane.
+    void leavePane(const QString& id);
+    void fold(const QString& id, bool folded);  // what its view is told of its pane
     QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
     // Feature generation: new at discovery and at each failure. A change
     // invalidates sessions and decisions made against the old generation.
