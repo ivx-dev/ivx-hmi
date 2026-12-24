@@ -90,7 +90,8 @@ document.querySelector("main").append(card, account)
 function show() {
     const s = ivx.state, count = (s.coming?.length ?? 0) + (s.more ?? 0)
     const trouble = {notSignedIn: "no calendar signed in", unreachable: "the calendar does not answer"}[s.account] ?? ""
-    ivx.look({line: [count ? `${count} coming` : trouble ? "" : "nothing coming", trouble].filter(w => w).join(" · ")})
+    const coming = count ? `${count} coming` : trouble ? "" : "nothing coming"
+    ivx.look({line: (!full && coming ? [coming] : [coming, trouble]).filter(w => w).join(" · ")})   // half a row on Home: one of the two
     account.textContent = !full ? "" : ({
         notSignedIn: "Without a calendar, only timers and routines are listed.",
         unreachable: "The calendar does not answer. Its events may be old.",

@@ -101,6 +101,7 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(mine) && says(rows + "?.length", "12") && rig.show(mine, "card") && says(rows + "?.length", "3"));
     QTest::qWait(500);  // drawn, for the picture
     CHECK(core.ask("grab agenda agenda-home") == "ok");
+    CHECK(write(file, nobody + one(Timer, QDateTime::currentSecsSinceEpoch() + 245, "Tea")) && line("1 coming") && write(file, nobody) && line("no calendar signed in"));
     CHECK(write(file, signedIn) && line("nothing coming") && says(inner + "?.textContent", "") && js(account) == "");
     std::puts("PASS AG-05 her process is killed: the list is there again; on Home the next three, or one line");
     CHECK(rig.supervisor->end());
