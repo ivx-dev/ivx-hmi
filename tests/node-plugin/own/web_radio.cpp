@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
 
     auto& core = rig.core;
     CHECK(core->seen.contains("z-twin: id 1 is already web-radio's\n") && core->seen.contains("thief: view.library belongs to another plugin\n"));
-    CHECK(core->ask("show web-radio full") == "ok" && core->ask("show counter full") == "ok");
+    CHECK(core->ask("show web-radio card") == "ok" && core->ask("show counter full") == "ok");
     CHECK(core->says("web-radio", "web-radio.line", "ask for a station"));
     CHECK(core->says("counter", "counter.title", "0"));
     CHECK(core->see("web-radio")["revision"] == 1);
@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     QTest::qWait(1500);
     CHECK(mpd.playing && Rig::pid(radio) == playing && audio.heard("mpd.service", 1));
     CHECK(rig.startCore());
-    CHECK(core->ask("show web-radio full") == "ok" && core->ask("show counter full") == "ok");
+    CHECK(core->ask("show web-radio card") == "ok" && core->ask("show counter full") == "ok");
     CHECK(core->says("web-radio", "web-radio.line", "SomaFM Drone Zone"));
     CHECK(core->says("counter", "counter.title", "2"));
     std::puts("PASS NP-06 IVI Core is killed: the radio plays on, and the new Core shows it");
@@ -96,6 +96,27 @@ int main(int argc, char** argv) {
     CHECK(liked && ::kill(liked, SIGKILL) == 0 && anew(liked) && again());
     CHECK(wait([&] { return state()["liked"].toArray() == QJsonArray{"swiss-jazz"} && state()["lately"].toArray() == (QJsonArray{"drone-zone", "groove-salad"}); }));
     std::puts("PASS NP-10 a like and the stations heard last are there again in the next process");
+
+    // Opened, it is a page: Live's card over the same radio.
+    const auto page = [&](const QString& js, const QString& want) {
+        const bool so = wait([&] { return core->ask("page web-radio " + js) == want; }, 15000);
+        if (!so) qCritical() << js << core->ask("page web-radio " + js);
+        return so;
+    };
+    const QString card = "document.querySelector('nina-domain-card').shadowRoot.";
+    CHECK(core->ask("close web-radio") == "gone" && core->ask("show web-radio full") == "ok");
+    CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 890 323") == "ok");
+    QTest::qWait(1500);
+    CHECK(core->ask("grab web-radio radio-page") == "ok");
+    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_play', arg: 'Radio Paradise'}), 1)");
+    CHECK(wait([&] { return state()["station"] == "radio-paradise" && state()["state"] == "playing"; }) && mpd.playing);
+    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_fav', arg: 'on Radio Paradise'}), 1)");
+    CHECK(wait([&] { return state()["liked"].toArray() == (QJsonArray{"swiss-jazz", "radio-paradise"}); }));
+    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_search', arg: 'soma'}).then(a => globalThis.found = a.ok), 1)");
+    CHECK(page("found", "true"));
+    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_play', arg: 'SomaFM Drone Zone'}), 1)");
+    CHECK(wait([&] { return state()["station"] == "drone-zone" && state()["state"] == "playing"; }));
+    std::puts("PASS NP-11 opened, it is Live's card: a station plays by it, a like is the radio's, a station is found by its name");
 
     const auto closed = core->ask("close web-radio");
     if (closed != "gone") qCritical() << closed;

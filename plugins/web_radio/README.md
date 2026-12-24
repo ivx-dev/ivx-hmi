@@ -91,7 +91,7 @@ Dying at each start is the supervisor's to end, as for every plugin.
 |---|---|
 | `Radio.qml` | the state in words, and the calls: shared by both presentations |
 | `Card.qml` | Home: what plays, play or stop, next |
-| `Panel.qml` | full: the same, and the stations |
+| `Panel.qml` | full, as it was before `web/`: only `tests/web-radio` still shows it |
 | `Controls.qml` | their buttons |
 
 All of it is made of the elements of [`ivi-core/catalog`](../../ivi-core/catalog/README.md); the head with the line

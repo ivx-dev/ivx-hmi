@@ -4,7 +4,7 @@ id: 1                      # ivx manifests/addresses.yaml: the instance of its n
 version: 0.1.0
 category: media
 targets: [ivx]
-needs: [ivx-view/2, audio-focus/1]
+needs: [ivx-view/2, web-view/1, audio-focus/1]
 hosts: [ice2.somafm.com, stream.radioparadise.com, stream.srg-ssr.ch]   # the stations', in this order (radio/Stations.cpp)
 system:
   folders: [run, state]     # what plays on after a crash; what is liked and was heard, for good
@@ -19,5 +19,5 @@ view:
   focus: 92% 55%             # where a card cuts the picture
   order: 20
   presentations:
-    - {id: full, kind: full}
+    - {id: full, kind: full, web: true, head: false}    # Nina Live's Radio card: web/
     - {id: card, kind: card, compact: true}
