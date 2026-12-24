@@ -20,6 +20,7 @@ public:
         Atoms fired;          // the rules, with what they were about
         bool denied = false;  // a rule said so, or no rule took the request
         bool kept = false;
+        Atoms said;           // what else the rules concluded: dials(card), dials_none, typing, no_typing
         bool taken = false;   // a rule took the request
         size_t could = 0;     // how many rules could have taken it: more than one would be a draw
     };
@@ -51,10 +52,12 @@ public:
         a.taken = true;
         for (const auto& atom : state()) {
             const bool denied = begins(atom, "denied("), kept = begins(atom, "kept("), left = atom == request;
+            const bool said = !left && (begins(atom, "dials(") || atom == "dials_none" || atom == "typing" || atom == "no_typing");
             a.denied |= denied || left;
             a.kept |= kept;
             a.taken &= !left;
-            if (denied || kept || left) out.push_back("-" + atom);
+            if (said) a.said.push_back(atom);
+            if (denied || kept || left || said) out.push_back("-" + atom);
         }
         put(out);
         return a;

@@ -1,0 +1,15 @@
+% the dials are for what has the screen, and for nothing while a call has it
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +dials_asked
+run
+do +able(radio)
+do +ask(radio)
+run
+do +dials_asked
+run
+do -no_call
+do +call
+do +dials_asked
+run

@@ -35,10 +35,13 @@ A plugin is a `feature`; the type is open, so a plugin arrives and leaves at run
 | | `able(F)` or `unable(F)` | with a request for a plugin's card |
 | | `at_settings` or `not_at_settings` | with `claim`: the settings have the screen, or are asked for and not shown yet |
 | | `was(F)` or `was_none` | with `close_asked`: the card that was up before the settings |
+| | `car_is(parked)`, `car_is(ready)`, `car_is(driving)` or `car_is(not_known)` | with `typing_asked` |
 | Requests | `ask(F)`, `switch(F)`, `claim(F)` | a person opens it; its glyph or the dial; Nina's tool showed it |
 | | `home_asked`, `dock_asked`, `close(F)`, `close_asked`, `settings_asked` | |
 | | `rested(F)`, `faded(F)`, `gone(F)` | the host's: its time is over, its glyph goes, its plugin left |
+| | `dials_asked`, `typing_asked` | after a change: what are the two dials for, may text be typed |
 | Conclusions | `denied(F)`, `kept(F)` | refused; or up already, and its time starts anew |
+| | `dials(home)`, `dials(settings)`, `dials(card)` or `dials_none`; `typing` or `no_typing` | the dials are for what has the screen and for nothing in a call; text only while the car is known to be parked |
 
 A request of the `Experience` interface is one request here, with no choosing in the host: Select is `ask`, or `switch`
 when it comes from a glyph or the dial; Dock is `dock_asked`; Close is `close(F)`, or `close_asked` when no card is
@@ -60,7 +63,8 @@ and a clock are not what this language is good at.
 | a decision that waits for L7 | the request again when L7 has shown it; until then the state is as it was |
 
 The protocol stays C++ and no rule is about it: epochs, decision numbers, fencing, feedback that is late or foreign,
-Nina's panel, the dials, audio, the car's state. `replay.cpp` gets the reference's answers only to compare them, and for
+Nina's panel, audio. What the dials are for and whether text is typed are rules; `replay.cpp` does not compare them
+yet, `equal.cpp` does. `replay.cpp` gets the reference's answers only to compare them, and for
 the protocol: which request was refused as old or foreign, and which decision L7 confirmed.
 
 ## What is shown
@@ -70,11 +74,11 @@ On 24 December 2026, with the engine of MODULE.bazel (metis-lang `ff9f8af`), on 
 - **The reference's own cases**: 1,649,660 recorded inputs of `reference_test` and `cards_test`, with decisions that
   wait for L7 while the next request comes. No difference is left.
 - **Random walks**: 1,500,000 events, a twelfth with a layout that fails, six plugins for four glyphs, time passing.
-  No record differs and none of 999,490 answers. Every rule fired. (`equal_test` runs 150,000 of them; for more:
+  No record differs, with what the dials are for and whether text is typed in it, and no answer. Every rule fired. (`equal_test` runs 150,000 of them; for more:
   `bazel-bin/experience/rules/equal_test experience/rules/experience.rules 3000 500`.)
 - **Every state of three plugins** with every request: never two rules for one request, the screen always sound.
 
-Can `equal_test` fail? Each of the 40 rules was taken out in turn: 36 times it failed. The four it cannot see are
+Can `equal_test` fail? Each of the 44 rules was taken out in turn: 40 times it failed. The four it cannot see are
 `ask_unable`, `switch_unable`, `claim_unable` and `close_shut`: they only refuse, and a request no rule takes is
 refused too. They are kept for their sentences, which say why.
 

@@ -8,6 +8,8 @@ type feature open.                      % a plugin: it arrives when IVI Core rep
 type place {card}.                      % what has the screen: a card, or one of the two below
 type away < place {home settings}.
 type who {person nina}.
+type car {parked}.                      % what is known of the car, from State Management
+type unparked < car {ready driving not_known}.
 namespace exp produce (dyn).
 % STATE. Of every plugin exactly one of shut, docked, up; of the screen exactly one front; at most one plugin is up,
 % and one is up exactly when front(card).
@@ -25,6 +27,7 @@ pred call : exp.                        % a call has the screen
 pred no_call : exp.
 pred at_settings : exp.                 % the settings have the screen, or are asked for and not shown yet
 pred not_at_settings : exp.             % neither; so also: they are up, and something else is asked for
+pred car_is(car) : exp.                 % with typing_asked: exactly one
 pred was(feature) : exp.                % with close_asked: the card that was up before the settings
 pred was_none : exp.                    % with close_asked: none was
 % REQUESTS, one at a time.
@@ -39,9 +42,15 @@ pred settings_asked : exp.
 pred rested(feature) : exp.             % the card that is up was not used for its time
 pred faded(feature) : exp.              % a glyph's time is over, or what went on in it has ended, or the row is full
 pred gone(feature) : exp.               % the plugin was removed or switched off
+pred dials_asked : exp.                 % what are the two dials for now? Asked after a change
+pred typing_asked : exp.                % may text be typed now?
 % CONCLUSIONS for the host, beside the state.
 pred denied(feature) : exp.
 pred kept(feature) : exp.               % it is up already: its time starts anew
+pred dials(place) : exp.                % the dials are for Home, for the settings, or for the card that is up
+pred dials_none : exp.                  % they are for nothing
+pred typing : exp.
+pred no_typing : exp.
 #init shut(F) 1
 stage act {
   %% {F} cannot be shown.
@@ -127,4 +136,13 @@ stage act {
   gone_up [dyn] : gone(F) * up(F) * by(F, W) * front(card) -o shut(F) * front(home).
   %% {F} is gone: its glyph with it.
   gone_docked [dyn] : gone(F) * docked(F) * by(F, W) -o shut(F).
+
+  %% A call has the screen: the dials are for nothing.
+  dials_call [dyn] : dials_asked * $call -o dials_none.
+  %% The dials are for what has the screen.
+  dials_front [dyn] : dials_asked * $no_call * $front(P) -o dials(P).
+  %% The car is known to be parked: text can be typed.
+  typing_parked [dyn] : typing_asked * $car_is(parked) -o typing.
+  %% The car is not known to be parked: no text is typed.
+  typing_not [dyn] : typing_asked * $car_is(C) * C : unparked -o no_typing.
 }

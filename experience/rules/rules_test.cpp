@@ -76,7 +76,8 @@ static void walk(const std::string& image) {
                 for (const char* settings : {"at_settings", "not_at_settings"}) requests.push_back({"claim", p, {can + "(" + p + ")", settings}});
             }
             if (can == "able") {  // of what is about no plugin: once
-                for (const char* r : {"home_asked", "settings_asked", "dock_asked"}) requests.push_back({r, "", {}});
+                for (const char* r : {"home_asked", "settings_asked", "dock_asked", "dials_asked"}) requests.push_back({r, "", {}});
+                for (const char* car : {"parked", "ready", "driving", "not_known"}) requests.push_back({"typing_asked", "", {std::string("car_is(") + car + ")"}});
                 requests.push_back({"close_asked", "", {"was_none"}});
                 for (const auto& p : plugins) requests.push_back({"close_asked", p, {"was(" + p + ")"}});
             }

@@ -6,6 +6,8 @@ T feature - open
 T place - closed card
 T away place closed home settings
 T who - closed person nina
+T car - closed parked
+T unparked car closed ready driving not_known
 P shut feature
 P docked feature
 P up feature
@@ -17,6 +19,7 @@ P call
 P no_call
 P at_settings
 P not_at_settings
+P car_is car
 P was feature
 P was_none
 P ask feature
@@ -30,8 +33,14 @@ P settings_asked
 P rested feature
 P faded feature
 P gone feature
+P dials_asked
+P typing_asked
 P denied feature
 P kept feature
+P dials place
+P dials_none
+P typing
+P no_typing
 R 0 -1 1 ask_unable ; v F feature ; c ask(F) ; o denied(F) ; p unable(F)
 R 0 -1 1 ask_same ; v F feature W who ; c ask(F) by(F,W) ; o by(F,person) kept(F) ; p able(F) up(F)
 R 0 -1 1 open_away ; v F feature P away ; c ask(F) shut(F) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
@@ -72,6 +81,10 @@ R 0 -1 1 rest ; v F feature ; c rested(F) up(F) front(card) ; o docked(F) front(
 R 0 -1 1 fade ; v F feature W who ; c faded(F) docked(F) by(F,W) ; o shut(F)
 R 0 -1 1 gone_up ; v F feature W who ; c gone(F) up(F) by(F,W) front(card) ; o shut(F) front(home)
 R 0 -1 1 gone_docked ; v F feature W who ; c gone(F) docked(F) by(F,W) ; o shut(F)
+R 0 -1 1 dials_call ; c dials_asked ; o dials_none ; p call
+R 0 -1 1 dials_front ; v P place ; c dials_asked ; o dials(P) ; p no_call front(P)
+R 0 -1 1 typing_parked ; c typing_asked ; o typing ; p car_is(parked)
+R 0 -1 1 typing_not ; v C unparked ; c typing_asked ; o no_typing ; p car_is(C)
 A shut(F) 1
 I
 S 0

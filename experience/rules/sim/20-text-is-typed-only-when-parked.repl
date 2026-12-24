@@ -1,0 +1,11 @@
+% text can be typed when the car is known to be parked, and not when nothing is known of it
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +car_is(parked)
+do +typing_asked
+run
+do -car_is(parked)
+do +car_is(not_known)
+do +typing_asked
+run

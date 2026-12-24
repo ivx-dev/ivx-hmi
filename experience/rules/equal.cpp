@@ -40,6 +40,7 @@ struct Host {
     uint64_t used = 0;             // when the card that is up was last used
     S before;                      // the card that was up before the settings
     bool call = false;
+    S car = "not_known";           // parked, ready, driving, not_known: as State Management says
     V atoms;
     S fired, answer;               // of the last request: the rules that fired; taken, same, refused
     std::map<S, long>* count = nullptr;
@@ -96,7 +97,9 @@ struct Host {
             while (order.size() > Glyphs) {  // the row is full: the one that left the screen longest ago goes
                 S oldest;
                 for (auto& g : order) if (g != up() && g != card && (oldest.empty() || left[g] <= left[oldest])) oldest = g;
+                const auto before = order.size();
                 glyphGoes(oldest);
+                if (order.size() == before) break;  // no rule let it go: the record says so, the walk does not hang
             }
         }
         if (!wasUp.empty() && wasUp != up() && open(wasUp)) {  // it left the screen
@@ -152,6 +155,17 @@ struct Host {
         const S f = up();
         if (!f.empty() && now - used >= (nina(f) ? NinasCardMs : PersonsCardMs)) decide({}, "rested(" + f + ")", {}, false, fails);
     }
+    // What follows from the state, asked after every change: what the dials are for, and whether text is typed.
+    S follows() {
+        S s;
+        for (const auto& [request, readings] : {std::pair<S, V>{"dials_asked", {call ? "call" : "no_call"}}, {"typing_asked", {"car_is(" + car + ")"}}}) {
+            const auto a = r.ask(request, readings);
+            draws += a.could > 1;
+            for (auto& f : a.fired) if (count) ++(*count)[f.substr(0, f.find('['))];
+            s += a.said.size() == 1 ? " " + a.said.front() : " NOT ONE ANSWER to " + request;
+        }
+        return s;
+    }
     S record() const {
         S s;
         for (auto& f : order) s += f + (has("up(" + f + ")") ? ":up" : has("docked(" + f + ")") ? ":docked" : ":NOT OPEN") + (nina(f) ? ":nina " : has("by(" + f + ",person)") ? ":person " : ":NOBODY ");
@@ -164,7 +178,14 @@ struct Host {
 static S record(const Projection& p) {
     S s; bool up = false;
     for (auto& c : p.stack) { s += c.feature + (c.up ? ":up" : ":docked") + (c.nina ? ":nina " : ":person "); up |= c.up; }
-    return s + "front=" + (p.settings ? "settings" : up ? "card" : "home");
+    s += S("front=") + (p.settings ? "settings" : up ? "card" : "home");
+    switch (p.dials) {
+    case Dials::None: s += " dials_none"; break;
+    case Dials::Home: s += " dials(home)"; break;
+    case Dials::Card: s += " dials(card)"; break;
+    case Dials::Settings: s += " dials(settings)"; break;
+    }
+    return s + (p.text ? " typing" : " no_typing");
 }
 
 int main(int argc, char** argv) {
@@ -210,7 +231,7 @@ int main(int argc, char** argv) {
             Intent in; in.request = ++request; in.epoch = ref.projection().epoch; in.origin = "launcher";
             S what; bool answered = true;  // answered: one request went to both, and the answers are compared
             said = -1; why.clear(); host.fired = "-"; host.answer.clear();
-            switch (pick(18)) {
+            switch (pick(19)) {
             case 0: case 1: case 2: {
                 const bool glyph = pick(3) == 0;
                 in.kind = IntentKind::Select; in.target = f + ".full"; in.origin = glyph ? "glyph" : "launcher";
@@ -234,6 +255,10 @@ int main(int argc, char** argv) {
                 const auto span = spans[pick(5)]; now += span; what = "time +" + std::to_string(span / 1000) + "s";
                 ref.tick(); host.time(fails); answered = false; break; }
             case 16: what = "use " + f; ref.use(f); host.useOf(f); answered = false; break;
+            case 17: {
+                static const std::pair<Car, const char*> cars[]{{Car::Parked, "parked"}, {Car::Ready, "ready"}, {Car::Driving, "driving"}, {Car::Unknown, "not_known"}};
+                const auto& [state, name] = cars[pick(4)];
+                what = S("car ") + name; ref.car(state); host.car = name; answered = false; break; }
             default: {
                 const int v = pick(3); const std::optional<bool> on = v == 0 ? std::optional<bool>(true) : v == 1 ? std::optional<bool>(false) : std::nullopt;
                 what = S(v == 0 ? "goes-on " : v == 1 ? "ended " : "says-nothing ") + f; ref.active(f, on); host.active(f, on); answered = false; break; }
@@ -241,7 +266,7 @@ int main(int argc, char** argv) {
             const bool hadPending = !pending.empty();
             settle(fails);
             if (hadPending && fails) { ++failed; what += " (the layout failed)"; }
-            const S a = record(ref.projection()), b = host.record();
+            const S a = record(ref.projection()), b = host.record() + host.follows();
             ++compared; ++seen[what.substr(0, what.find(' '))];
             if (answered && said >= 0) {
                 ++answers;
