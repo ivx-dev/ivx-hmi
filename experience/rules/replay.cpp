@@ -161,7 +161,7 @@ private:
         else said_ = moves ? "pending" : "done";
         doubtful_ = said_ != expected_;
         if (expected_ == "pending") pending_ = Pending{request, number_, request.rfind("home", 0) == 0 || request.rfind("close(", 0) == 0 ? "" : feature, r, doubtful_};
-        else if (said_ == "done") commit(request, feature, r);
+        else if (said_ == "done" || a.kept) commit(request, feature, r);
         else if (expected_ == "done") left_[feature] = now_, went_[feature] |= goes(feature) == "goes";  // a difference: the clock is the reference's
         if (expected_ != "pending" && feature == up_ && (a.kept || claimed)) used_ = now_;  // its time starts anew
     }

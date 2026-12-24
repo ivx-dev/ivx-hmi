@@ -15,3 +15,4 @@
 15-ninas-claim-while-the-settings-are-asked-for: claim_settings[F=weather] -> able(weather) at_settings by(weather,nina) docked(weather) front(home) no_call shut(hvac) shut(radio)
 16-ninas-claim-while-the-person-leaves-the-settings: settings_home claim_away[F=weather,P=settings] -> able(weather) by(weather,nina) front(card) no_call not_at_settings shut(hvac) shut(radio) up(weather)
 17-a-glyph-is-taken-and-its-card-is-no-longer-open: switch_new_away[F=radio,P=home] -> able(radio) by(radio,person) front(card) no_call shut(hvac) shut(weather) up(radio)
+18-the-person-opens-ninas-card-that-is-up: claim_away[F=weather,P=home] ask_same[F=weather,W=nina] -> able(weather) by(weather,person) front(card) no_call shut(hvac) shut(radio) up(weather)

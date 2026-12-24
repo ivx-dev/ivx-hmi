@@ -16,7 +16,8 @@ held to [`../Reference.cpp`](../Reference.cpp), which stays the only writer unti
   takes is held.
 - `replay_test`: `reference_test` and `cards_test` are run through [`../Recorder.h`](../Recorder.h), which writes what the
   reference was asked and answered, and [`replay.cpp`](replay.cpp) asks the rules the same. Each difference is printed
-  with its case and the rule that fired. The known ones are in [`differences.txt`](differences.txt), held exactly.
+  with its case and the rule that fired. One that is known would be held in
+  [`differences.txt`](differences.txt); there is none.
 - `equal_test`: [`equal.cpp`](equal.cpp) gives the reference and the rules the same events in random walks and compares
   the open cards, their order, what has the screen and the answer after every one. Its host reads nothing of the
   reference, so it is also the host's part written out once, in about 120 lines.
@@ -66,9 +67,8 @@ the protocol: which request was refused as old or foreign, and which decision L7
 
 On 24 December 2026, with the engine of MODULE.bazel (metis-lang `ff9f8af`), on the build machine:
 
-- **The reference's own cases**: 1,649,540 recorded inputs of `reference_test` and `cards_test`, with decisions that
-  wait for L7 while the next request comes. One kind of difference is left, 109 times, and it is the reference that
-  does two things there: [`differences.txt`](differences.txt).
+- **The reference's own cases**: 1,649,660 recorded inputs of `reference_test` and `cards_test`, with decisions that
+  wait for L7 while the next request comes. No difference is left.
 - **Random walks**: 1,500,000 events, a twelfth with a layout that fails, six plugins for four glyphs, time passing.
   No record differs and none of 999,490 answers. Every rule fired. (`equal_test` runs 150,000 of them; for more:
   `bazel-bin/experience/rules/equal_test experience/rules/experience.rules 3000 500`.)

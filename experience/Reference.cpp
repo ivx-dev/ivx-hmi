@@ -180,8 +180,10 @@ Decision Reference::decide(const Intent& intent) {
         return deny(f->id + " has failed" + (f->reason.empty() ? "" : ": " + f->reason));
     if (p->kind != "full" && p->kind != "external")
         return deny(p->kind + " is not a selectable presentation");
+    const bool switched = intent.origin == "glyph" || intent.origin == "encoder";
     if (state_.appliedValid && intent.target == state_.applied && !pending_) {
         used_ = clock_();
+        if (const auto e = open(f->id); e != open_.end() && !switched) e->card.nina = false;  // they asked for it
         d.decision = ++sequence_;
         d.target = intent.target;
         d.feature = f->id;
@@ -191,7 +193,6 @@ Decision Reference::decide(const Intent& intent) {
         d.status = DecisionStatus::Denied;
         return d;
     }
-    const bool switched = intent.origin == "glyph" || intent.origin == "encoder";
     return bring(*f, *p, intent.request, {switched ? Effect::Switched : Effect::Open, {}});
 }
 

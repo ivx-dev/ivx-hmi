@@ -46,8 +46,8 @@ pred kept(feature) : exp.               % it is up already: its time starts anew
 stage act {
   %% {F} cannot be shown.
   ask_unable [dyn] : ask(F) * $unable(F) -o denied(F).
-  %% {F}'s card is up already.
-  ask_same [dyn] : ask(F) * $able(F) * $up(F) -o kept(F).
+  %% {F}'s card is up already: it is the person's now.
+  ask_same [dyn] : ask(F) * $able(F) * $up(F) * by(F, W) -o by(F, person) * kept(F).
   %% {F}'s card comes up.
   open_away [dyn] : ask(F) * $able(F) * shut(F) * front(P) * P : away -o up(F) * by(F, person) * front(card).
   %% {F}'s card comes up, and {G}'s goes to its glyph.

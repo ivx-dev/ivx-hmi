@@ -208,6 +208,21 @@ static void claimed() {  // 20.12 line 3
     r.open("radio", "glyph");
     r.wait(NinasCardMs);
     CHECK(r.up().empty());
+    // The person opens her card that is up: it is theirs from then on, with their time. Its glyph leaves it hers.
+    r.claim("radio", 4);
+    CHECK(r.open("radio", "glyph").status == DecisionStatus::Denied && r.p.stack[0].nina);
+    const auto record = r.p.record;
+    CHECK(r.open("radio").reason == "already applied" && !r.p.stack[0].nina && r.p.record == record + 1);
+    r.wait(PersonsCardMs - 1000);
+    CHECK(r.up() == "radio");
+    r.wait(1000);
+    CHECK(r.up().empty());
+    r.claim("radio", 5);  // the same with Home asked for and not shown yet
+    r.answers = false;
+    r.ask(IntentKind::Home);
+    r.answers = true;
+    r.open("radio");
+    CHECK(r.up() == "radio" && !r.p.stack[0].nina);
     std::puts("PASS her claim: up, 90 s, a glyph while it goes on; an ended thing leaves none");
 }
 

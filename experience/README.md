@@ -40,6 +40,7 @@ The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_te
   opened each and which one is up. It says what L7 has confirmed. `record` rises when it changes, and a request that
   names an older one is refused.
 - The card that is up goes back to Home 90 s after its last use, 180 s when the person opened it. It keeps its glyph.
+  A card of hers that is up is the person's from when they open it.
   A docked card goes when its thing ends (`active`), or ten minutes after it was last up when nothing of it went on.
   Not known (its process is away) ends nothing.
 - `claim` is Nina's: her tool's card comes up. While a call has the screen, or settings are up, it is a glyph only. A

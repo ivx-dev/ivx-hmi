@@ -1,9 +1,3 @@
 # Where the rules (experience.llp) answer otherwise than the reference, on every recorded case of reference_test and
-# cards_test: how often, the input, what was asked of what, both answers. replay_test holds this list exactly; for the
-# first case, with both states, run it and look at its log. All of it comes from cards_test's random run.
-#
-# ask(F) of the card that is up, while another decision waits for L7: the reference makes the card the person's. With
-# nothing waiting it answers "already applied" and leaves whose it was, and so do the rules in both cases (ask_same).
-# Which of the two a person's ask for Nina's card that is up should do is not ruled; until it is, the rules do the
-# same thing whether something waits or not.
-   109 times: feedback: ask of a card that is up: another state
+# cards_test: how often, the input, what was asked of what, both answers. replay_test holds this list exactly.
+# None. Before one is written here it is ruled which of the two is right.

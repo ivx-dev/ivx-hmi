@@ -1,0 +1,11 @@
+% her card is up and the person opens it: it stays where it is and is the person's now, with their time
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(weather)
+do +not_at_settings
+do +claim(weather)
+run
+do -not_at_settings
+do +ask(weather)
+run

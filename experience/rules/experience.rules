@@ -33,7 +33,7 @@ P gone feature
 P denied feature
 P kept feature
 R 0 -1 1 ask_unable ; v F feature ; c ask(F) ; o denied(F) ; p unable(F)
-R 0 -1 1 ask_same ; v F feature ; c ask(F) ; o kept(F) ; p able(F) up(F)
+R 0 -1 1 ask_same ; v F feature W who ; c ask(F) by(F,W) ; o by(F,person) kept(F) ; p able(F) up(F)
 R 0 -1 1 open_away ; v F feature P away ; c ask(F) shut(F) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
 R 0 -1 1 open_over ; v F feature G feature ; c ask(F) shut(F) up(G) ; o up(F) by(F,person) docked(G) ; p able(F)
 R 0 -1 1 again_away ; v F feature W who P away ; c ask(F) docked(F) by(F,W) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
