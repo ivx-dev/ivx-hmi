@@ -141,6 +141,11 @@ int main(int argc, char** argv) {
     CHECK(core->ask("parked yes") == "ok" && page("ivx.typing", "true") && finger("Find a station by its name") && core->ask("type swiss") == "ok");
     CHECK(finger("Find") && plays("swiss-jazz") && finger("Radio Paradise") && plays("radio-paradise"));
     CHECK(finger("The station before") && plays("swiss-jazz") && finger("SomaFM Dro") && plays("drone-zone") && core->ask("parked no") == "ok");
+    // A film takes the sound: the radio stops, and no fault of the station's is said for that.
+    audio.tell("take");
+    CHECK(wait([&] { return state()["state"] == "stopped" && state()["problem"] == "otherSource"; }) && page("ivx.state.problem", "otherSource"));
+    CHECK(page(card + "querySelector('.rwarn') === null", "true") && page(card + "textContent.includes('No sound from')", "false"));
+    CHECK(finger("SomaFM Dro") && plays("drone-zone"));
     std::puts("PASS NP-11 opened, it is Live's card, by a finger: a station, the one before, a star, and one found by its name");
     CHECK(server.calls == 1);  // "swiss" is one of its own, and still the directory was asked
     const auto look = [&](const char* name) {

@@ -114,10 +114,10 @@ globalThis.__ninaTransport = {
     socket: () => { throw new Error("no sound here") },
 }
 
-// The radio's problem as Live's warning, for ten minutes.
+// The radio's problem as Live's warning, for ten minutes. That another source took the sound (a film) is no fault of the station's.
 ivx.addEventListener("state", () => {
     const s = ivx.state
-    warned = s.problem ? {at: new Date().toISOString(), station: s.about || s.name || s.station, why: why(s.problem)} : null
+    warned = s.problem && s.problem !== "otherSource" ? {at: new Date().toISOString(), station: s.about || s.name || s.station, why: why(s.problem)} : null
     const mine = [...favourites(), ...lately(), s.station].filter(Boolean)     // one that was found is one of them now
     if (ivx.available && (!stations.length || mine.some(id => !stations.some(o => o.id === id)))) list()
     tell()
