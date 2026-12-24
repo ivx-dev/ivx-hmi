@@ -1,0 +1,210 @@
+// Pages of plugins, with Qt WebEngine. A page's address is ivx-card://NAME/, answered here from the plugin's folder web/:
+// no socket is opened, every other address is blocked, and a page reaches its own plugin alone.
+//
+//   GET  /FILE       a file of web/
+//   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
+//   POST /-/ready    the page listens: it is told the state, from then on at each change
+//   POST /-/look     {line, standIn, height}: for the Frame
+//   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
+#include "WebPages.h"
+
+#include <QBuffer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPointer>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QWebEngineUrlRequestInfo>
+#include <QWebEngineUrlRequestInterceptor>
+#include <QWebEngineUrlRequestJob>
+#include <QWebEngineUrlScheme>
+#include <QWebEngineUrlSchemeHandler>
+#include <QtWebEngineQuick/qquickwebengineprofile.h>
+#include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#include <map>
+
+static void resources() { Q_INIT_RESOURCE(web); }
+
+namespace ivx {
+namespace {
+
+constexpr auto Scheme = "ivx-card";
+constexpr qint64 MaxAsked = 65536;
+using Job = QWebEngineUrlRequestJob;
+
+QByteArray type(const QString& file) {
+    static const std::map<QString, QByteArray> types{
+        {"html", "text/html"}, {"js", "text/javascript"}, {"css", "text/css"}, {"json", "application/json"}, {"svg", "image/svg+xml"},
+        {"webp", "image/webp"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"woff2", "font/woff2"}};
+    const auto at = types.find(QFileInfo(file).suffix());
+    return at == types.end() ? QByteArray() : at->second;
+}
+
+void answer(Job* job, const QJsonObject& with) {
+    auto* body = new QBuffer(job);
+    body->setData(QJsonDocument(with).toJson(QJsonDocument::Compact));
+    body->open(QIODevice::ReadOnly);
+    job->reply("application/json", body);
+}
+
+}  // namespace
+
+// What Page.qml has of its plugin's page.
+class PageLink : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString line MEMBER line NOTIFY looked FINAL)
+    Q_PROPERTY(bool standIn MEMBER standIn NOTIFY looked FINAL)
+    Q_PROPERTY(double height MEMBER height NOTIFY looked FINAL)
+
+public:
+    using QObject::QObject;
+    QString line;
+    bool standIn = false;
+    double height = 0;
+
+    void call(Job* job, const QJsonObject& asked) {
+        const auto id = ++last_;
+        waiting_[id] = job;
+        emit called(id, asked["operation"].toString(), asked["arguments"].toObject().toVariantMap());
+    }
+    Q_INVOKABLE void answered(qint64 id, bool came, const QVariantMap& with) {
+        const auto at = waiting_.find(id);
+        if (at == waiting_.end()) return;
+        const auto job = at->second;
+        waiting_.erase(at);
+        if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
+    }
+    // As JavaScript's own text for this value.
+    Q_INVOKABLE static QString text(const QVariantMap& value) {
+        return QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(value)).toJson(QJsonDocument::Compact));
+    }
+
+signals:
+    void ready();
+    void looked();
+    void called(qint64 id, const QString& operation, const QVariantMap& arguments);
+
+private:
+    std::map<qint64, QPointer<Job>> waiting_;
+    qint64 last_ = 0;
+};
+
+namespace {
+
+class Pages final : public QWebEngineUrlSchemeHandler {
+public:
+    struct Page {
+        QString root;  // the folder web/
+        QPointer<PageLink> link;
+    };
+    std::map<QString, Page> pages;
+
+    void requestStarted(Job* job) override {
+        const auto url = job->requestUrl();
+        const auto at = pages.find(url.host());
+        // The first page of a view has no initiator; whatever a page asks for has, and may ask of its own plugin only.
+        const auto by = job->initiator();
+        if (at == pages.end() || !at->second.link || (!by.isEmpty() && (by.scheme() != Scheme || by.host() != url.host())))
+            return job->fail(Job::RequestDenied);
+        auto& [root, link] = at->second;
+        const auto path = url.path();
+        if (job->requestMethod() == "POST") {
+            QByteArray body;
+            if (auto* in = job->requestBody(); in && (in->isOpen() || in->open(QIODevice::ReadOnly))) body = in->read(MaxAsked + 1);
+            const auto asked = QJsonDocument::fromJson(body);
+            if (body.size() > MaxAsked || !asked.isObject()) return job->fail(Job::RequestFailed);
+            if (path == "/-/call") return link->call(job, asked.object());
+            if (path == "/-/look") {
+                link->line = asked["line"].toString().left(200);
+                link->standIn = asked["standIn"].toBool();
+                link->height = qBound(0., asked["height"].toDouble(), 20000.);
+                emit link->looked();
+            } else if (path == "/-/ready") {
+                emit link->ready();
+            } else {
+                return job->fail(Job::UrlNotFound);
+            }
+            return answer(job, {});
+        }
+        if (job->requestMethod() != "GET") return job->fail(Job::RequestDenied);
+        const auto file = path == "/-/ivx.js" ? QString(":/ivx/web/ivx.js") : QFileInfo(root + path).canonicalFilePath();
+        const auto kind = type(file);
+        if (kind.isEmpty() || (!file.startsWith(":/") && !file.startsWith(root + "/"))) return job->fail(Job::UrlNotFound);
+        auto* from = new QFile(file, job);
+        if (!from->open(QIODevice::ReadOnly)) return job->fail(Job::UrlNotFound);
+        job->reply(kind, from);
+    }
+};
+
+// Everything that is not a page's own address: refused before it leaves the process.
+class Shut final : public QWebEngineUrlRequestInterceptor {
+    void interceptRequest(QWebEngineUrlRequestInfo& info) override {
+        const auto scheme = info.requestUrl().scheme();
+        if (scheme != Scheme && scheme != "data" && scheme != "blob") info.block(true);
+    }
+};
+
+class WebEnginePages final : public WebPages {
+public:
+    WebEnginePages() {
+        resources();
+        // One for all pages; without a storage name nothing of a page is kept. Only QML makes one.
+        QQmlComponent made(&own_);
+        made.setData("import QtWebEngine\nWebEngineProfilePrototype {}", {});
+        prototype_.reset(made.create());
+        if (prototype_) QMetaObject::invokeMethod(prototype_.get(), "instance", qReturnArg(profile_));
+        if (!profile_ || !profile_->isOffTheRecord()) qFatal("no profile for the plugins' pages: %s", qPrintable(made.errorString()));
+        profile_->installUrlSchemeHandler(Scheme, &pages_);
+        profile_->setUrlRequestInterceptor(&shut_);
+    }
+
+    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, QString* error) override {
+        auto link = std::make_unique<PageLink>();
+        pages_.pages[plugin.name] = {plugin.web, link.get()};
+        QUrl url;
+        url.setScheme(Scheme);
+        url.setHost(plugin.name);
+        url.setPath("/index.html");
+        url.setQuery("kind=" + kind);
+        QQmlComponent component(engine, QUrl("qrc:/ivx/web/Page.qml"));
+        std::unique_ptr<QObject> made(component.createWithInitialProperties(
+            {{"model", QVariant::fromValue(model)}, {"link", QVariant::fromValue(static_cast<QObject*>(link.get()))},
+             {"profile", QVariant::fromValue(static_cast<QObject*>(profile_))}, {"address", url}, {"whole", kind == "full"}}));
+        auto* item = qobject_cast<QQuickItem*>(made.get());
+        if (!item) {
+            *error = made ? QString("not an item") : QString("%1 %2").arg(component.status()).arg(component.errorString());
+            return nullptr;
+        }
+        link.release()->setParent(item);
+        made.release();
+        return item;
+    }
+
+private:
+    Pages pages_;
+    Shut shut_;
+    QQmlEngine own_;
+    std::unique_ptr<QObject> prototype_;
+    QQuickWebEngineProfile* profile_ = nullptr;  // the prototype's; it goes before the two that it asks
+};
+
+}  // namespace
+
+void prepareWebPages() {
+    QWebEngineUrlScheme scheme(Scheme);
+    scheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
+    scheme.setFlags(QWebEngineUrlScheme::SecureScheme | QWebEngineUrlScheme::CorsEnabled | QWebEngineUrlScheme::FetchApiAllowed);
+    QWebEngineUrlScheme::registerScheme(scheme);
+    // All pages in one renderer: a car has not the memory for one each.
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1").trimmed());
+    QtWebEngineQuick::initialize();
+}
+
+std::unique_ptr<WebPages> makeWebPages() { return std::make_unique<WebEnginePages>(); }
+
+}  // namespace ivx
+
+#include "WebPages.moc"

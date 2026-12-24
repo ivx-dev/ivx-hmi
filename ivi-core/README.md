@@ -124,6 +124,21 @@ in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its o
 `post(route, body, answer)`; the rules are at the top of `PluginModel.h`. A view is
 native code in the System UI's process: the interface is compatibility, not isolation.
 
+## Panels that are a page
+
+`view: {web: true}` in place of `qml`, `web-view/1` in `needs`, and a folder `web/` with `index.html` beside `plugin.yaml`: only for a
+plugin that is a node. Its view library stays, with no QML in it: it turns the plugin's messages into the state. Core (`web/`, with Qt
+WebEngine) shows the page in the native Frame, card and full, `?kind=` says which.
+
+- `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Every other address is blocked before it
+  leaves the process, and a page reaches no other plugin's. Nothing of a page is kept.
+- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
+  standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
+- All pages are in one renderer. When it ends, each is loaded again. What a page may use of memory is not bounded yet.
+- A build without the engine offers no `web-view/1`, and refuses such a plugin by that name. The rest runs.
+
+`tests/node-plugin/own/counter_page.cpp` tries all of it.
+
 What Core expects of the plugin host: the headers of `GET /ui/events` sent at once
 (Core reads the state only after them, and gives up after 3 s), and each event one
 `data:` line, as `nina-plugin-host` sends it:

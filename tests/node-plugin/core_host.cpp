@@ -10,6 +10,8 @@
 //   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |; | for a new line
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
+//   page NAME JAVASCRIPT the value of it in the panel's page, as a word
+//   tall NAME ITEM       how high it is
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
@@ -36,12 +38,19 @@ static QString words(const QQuickItem* item) {
 }
 
 int main(int argc, char** argv) {
+    ivx::prepareWebPages();
     QGuiApplication app(argc, argv);
     if (argc != 3) return 2;
     ivx::Registry core;
     core.useNodes(ivx::makePluginNodes());
-    for (const auto& f : core.discoverPlugins({argv[1]}, {}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", "audio-focus/1"}); }))
-        std::printf("%s: %s\n", qPrintable(f.name), f.outcome == ivx::PluginRead::Loaded ? "loaded" : qPrintable(f.reason));
+    core.useWeb(ivx::makeWebPages());
+    QHash<QString, QString> refused;
+    for (const auto& f : core.discoverPlugins({argv[1]}, {}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", ivx::WebView, "audio-focus/1"}); }))
+    {
+        const bool loaded = f.outcome == ivx::PluginRead::Loaded;
+        if (!loaded) refused[f.name] = f.reason;
+        std::printf("%s: %s\n", qPrintable(f.name), loaded ? "loaded" : qPrintable(f.reason));
+    }
     QQuickWindow window;
     window.resize(1600, 600);
     window.show();
@@ -62,6 +71,7 @@ int main(int argc, char** argv) {
         if (w[0] == "show") {
             if (core.state(name) == State::Registered && !core.initialize(name)) return core.error(name);
             if (!QTest::qWaitFor([&] { return core.state(name) != State::Starting; }, 5000)) return "slow";
+            if (core.state(name) == State::Missing) return refused.value(name, "no such plugin");
             auto* view = core.present(name, part);
             if (!view) return "no view: " + core.error(name);
             view->setParentItem(window.contentItem());
@@ -96,6 +106,16 @@ int main(int argc, char** argv) {
             return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
         if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";
+        if (w[0] == "tall") return item(name, part) ? QString::number(item(name, part)->height()) : "nothing";
+        if (w[0] == "page") {
+            auto* page = item(name, "page");
+            auto* engine = page ? qmlEngine(page) : nullptr;
+            if (!engine) return "no page";
+            const auto held = engine->evaluate("(function(page, what) { const held = {done: false}; page.runJavaScript(what,"
+                                               " value => { held.value = String(value); held.done = true }); return held })")
+                                  .call({engine->toScriptValue<QObject*>(page), w.mid(2).join(' ')});
+            return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 5000) ? held.property("value").toString() : "slow";
+        }
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);

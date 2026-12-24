@@ -1,4 +1,5 @@
 #include "Plugin.h"
+#include "WebPages.h"
 #include "Yaml.h"
 #include <QDir>
 #include <QFile>
@@ -191,14 +192,24 @@ PluginRead readPlugin(const QString& directory) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web"});
         m.ui = descriptor(m.name, view);
-        m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
+        if (!view.contains("web")) {
+            m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
+        } else {
+            if (view["web"] != true) throw Refusal("view.web is true, or not there");
+            if (view.contains("qml")) throw Refusal("view: qml or web, not both");
+            if (!m.needs.contains(WebView)) throw Refusal(QString("view.web: needs does not name ") + WebView);
+            const auto page = QFileInfo(dir.filePath() + "/web/index.html").canonicalFilePath();
+            if (page != dir.canonicalFilePath() + "/web/index.html") throw Refusal("view.web: no web/index.html");
+            m.web = dir.canonicalFilePath() + "/web";
+        }
 
         // The module's own part is Nina's; only what the view leans on is read. A plugin
         // with an id and no module is a node: its operations are typed messages.
         const auto module = root["module"].toObject();
         m.node = m.id && !root.contains("module");
+        if (!m.node && !m.web.isEmpty()) throw Refusal("view.web: only for a plugin that is a node");
         if (m.node && view.contains("ui")) throw Refusal("view.ui: a node has no routes");
         QStringList served;
         for (const auto& route : module["routes"].toArray())

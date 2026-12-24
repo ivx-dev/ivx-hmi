@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/ivx/web">
+    <file>Page.qml</file>
+    <file>ivx.js</file>
+  </qresource>
+</RCC>

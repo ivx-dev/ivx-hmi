@@ -24,6 +24,9 @@ int main(int argc, char** argv) {
     format.setGreenBufferSize(8);
     format.setBlueBufferSize(8);
     QSurfaceFormat::setDefaultFormat(format);
+#ifdef IVX_WEB_PAGES
+    ivx::prepareWebPages();
+#endif
     QGuiApplication app(argc, argv);
     auto args = app.arguments().mid(1);
     const bool sitl = args.removeAll("--sitl") > 0;
@@ -59,6 +62,10 @@ int main(int argc, char** argv) {
 #ifdef IVX_PLUGIN_NODES
     shell.core.useNodes(ivx::makePluginNodes());
     facilities << "ivx-view/2";
+#endif
+#ifdef IVX_WEB_PAGES
+    shell.core.useWeb(ivx::makeWebPages());
+    facilities << ivx::WebView;
 #endif
     if (qEnvironmentVariable("IVX_AUDIO_BACKEND") == "service") facilities << "audio-focus/1";
     const auto platform = [&] { return ivx::readPlatform(services, facilities); };

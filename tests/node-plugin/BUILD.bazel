@@ -16,6 +16,7 @@ qt_build(
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
+        "//ivi-core/web",
         "//tests/audiod:Fixture.h",
         "//tests/plugin:Support.h",
         "@noble_yaml//:ROOT",
@@ -23,6 +24,7 @@ qt_build(
     outs = ["core_host", "plugin_check"] + [f[len("own/"):-len(".cpp")] + "_check" for f in glob(["own/*.cpp"])],
     args = " ".join([
         "-DCORE_NODE=$$top/$(execpath //ivi-core/node:libcore_node)",
+        "-DCORE_WEB=$$top/$(execpath //ivi-core/web)",
         "\"-DFAKES=" + ";".join(["$$top/$$(dirname $(execpath %s))" % f for f in FAKES]) + "\"",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
@@ -30,7 +32,7 @@ qt_build(
 )
 
 # A plugin's line here is all it needs for the general check (README.md).
-node_plugin("counter", "Counter")
+node_plugin("counter", "Counter", beside = {"test_air": "TestAir"})
 
 node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})
 

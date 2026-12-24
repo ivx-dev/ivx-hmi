@@ -1,0 +1,123 @@
+// The panels of a plugin as a page (ivi-core/web): the counter and test-air, whose installed folders are given web/ in
+// place of their QML. All real: the engine, IVI Core, the views' nodes, the plugins.
+#include "Rig.h"
+
+static const QByteArray Page = R"(<!doctype html><meta charset="utf-8">
+<style>body { margin: 0; color: white } button { display: block; width: 100%; height: 120px }</style>
+<script src="/-/ivx.js"></script>
+<button id="add">?</button>
+<script type="module" src="page.js"></script>
+)";
+static const QByteArray Script = R"(
+const add = document.getElementById("add")
+const show = () => {
+    add.textContent = ivx.state.count ?? "none"
+    ivx.look({line: ivx.available ? "On a page" : "Away"})
+}
+ivx.addEventListener("state", show)
+show()
+add.onclick = async () => { globalThis.answered = await ivx.call("add", {more: 1}) }
+globalThis.tried = {}
+globalThis.reach = async (name, url) => {
+    tried[name] = "asked"
+    try { const r = await fetch(url); tried[name] = r.ok ? "open: " + (await r.text()).slice(0, 40) : "shut" } catch { tried[name] = "shut" }
+}
+)";
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    Rig rig(argc, argv);
+    const auto at = [&](const Plugin& p, const char* file) { return rig.root + "/plugins/" + p.name + "/" + file; };
+    const auto paged = [&](Plugin& p) {
+        QFile yaml(at(p, "plugin.yaml"));
+        if (!yaml.open(QIODevice::ReadOnly)) return false;
+        auto text = QString::fromUtf8(yaml.readAll());
+        yaml.close();
+        text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true").replace("ivx-view/2]", "ivx-view/2, web-view/1]");
+        text.replace(QRegularExpression("\n  presentations:.*", QRegularExpression::DotMatchesEverythingOption),
+                     "\n  presentations: [{id: full, kind: full}, {id: card, kind: card}]\n");
+        return QDir().mkpath(at(p, "web")) && write(at(p, "web/index.html"), Page) && write(at(p, "web/page.js"), Script) &&
+               QFile::link(at(p, "plugin.yaml"), at(p, "web/outside.json")) && write(at(p, "plugin.yaml"), text.toUtf8());
+    };
+    auto& counter = rig.plugin("counter");
+    auto& air = rig.plugin("test-air");
+
+    // What a plugin.yaml may not say.
+    CHECK(paged(counter) && paged(air));
+    QFile yaml(at(counter, "plugin.yaml"));
+    CHECK(yaml.open(QIODevice::ReadOnly));
+    const auto good = yaml.readAll();
+    yaml.close();
+    const auto refused = [&](const char* old, const char* now, const char* why) {
+        const bool put = write(at(counter, "plugin.yaml"), QByteArray(good).replace(old, now));
+        const auto read = ivx::readPlugin(rig.root + "/plugins/counter");
+        if (!read.reason.contains(why)) qCritical() << read.reason;
+        return put && read.outcome == ivx::PluginRead::Refused && read.reason.contains(why);
+    };
+    CHECK(refused("web: true", "web: true\n  qml: Counter.View", "not both") && refused("web: true", "web: 1", "view.web is true"));
+    CHECK(refused(", web-view/1", "", "web-view/1"));
+    CHECK(QFile::rename(at(counter, "web/index.html"), at(counter, "web/x")) && refused("", "", "no web/index.html"));
+    CHECK(QFile::rename(at(counter, "web/x"), at(counter, "web/index.html")) && write(at(counter, "plugin.yaml"), good));
+    std::puts("PASS WP-01 a page in plugin.yaml: with web/index.html and web-view/1, and no QML beside it");
+
+    CHECK(rig.start() && rig.show(counter, "card"));
+    auto& core = *rig.core;
+    const auto js = [&](const char* plugin, const QString& what) { return core.ask(QString("page %1 ").arg(plugin) + what); };
+    const auto says = [&](const char* plugin, const QString& what, const QString& want) {
+        const bool so = rig.wait([&] { return js(plugin, what) == want; }, 15000);
+        if (!so) qCritical() << plugin << what << js(plugin, what);
+        return so;
+    };
+    const auto count = [&] { return QString::number(core.see("counter")["state"].toObject()["count"].toInt()); };
+    const auto Shown = "document.getElementById('add').textContent";
+    CHECK(says("counter", Shown, count()) && says("counter", "ivx.kind", "card"));
+    CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
+    CHECK(rig.wait([&] { return core.ask("tall counter page") == "120"; }));
+    CHECK(core.ask("grab counter counter-page") == "ok");
+    std::puts("PASS WP-02 the page has the plugin's state; its line stands in the native head, and the card is as high as the page");
+
+    const auto was = count().toInt();
+    CHECK(core.press("counter", "page") && says("counter", Shown, QString::number(was + 1)));
+    CHECK(says("counter", "globalThis.answered?.done", "true"));
+    // More at once than Core takes from one panel: some are not made, and the page is told.
+    js("counter", "(globalThis.wrong = 0, Array.from({length: 40}, () => ivx.call('now').catch(e => wrong += e.message === 'no answer')), 1)");
+    CHECK(says("counter", "wrong > 0", "true") && says("counter", "globalThis.answered?.done", "true"));
+    std::puts("PASS WP-03 a finger on the page: the plugin's node is called, the page has its answer and the new state");
+
+    CHECK(rig.show(air, "full") && says("test-air", "ivx.state.zones.length", "3"));
+    const std::pair<const char*, const char*> shut[] = {
+        {"web", "https://example.com/"}, {"here", "http://127.0.0.1:80/"}, {"file", "file:///etc/hostname"},
+        {"other", "ivx-card://counter/page.js"}, {"none", "ivx-card://nobody/index.html"}, {"above", "/../plugin.yaml"},
+        {"linked", "/outside.json"}, {"missing", "/no.js"}};
+    for (const auto& [name, url] : shut) {
+        js("test-air", QString("(reach('%1', '%2'), 1)").arg(name).arg(url));
+        CHECK(says("test-air", QString("tried.%1").arg(name), "shut"));
+    }
+    js("test-air", "(reach('own', '/page.js'), 1)");
+    CHECK(says("test-air", "tried.own.slice(0, 5)", "open:"));
+    js("test-air", "(location.href = 'https://example.com/', 1)");
+    js("test-air", "(new WebSocket('ws://127.0.0.1:1/').onerror = () => globalThis.socket = 'shut', 1)");
+    CHECK(says("test-air", "socket", "shut") && js("test-air", "location.host") == "test-air");
+    std::puts("PASS WP-04 no network, no file of the device, no other plugin's address: a page has its own folder and its own node");
+
+    CHECK(rig.kill(counter) && says("counter", "ivx.available", "true") && says("counter", Shown, count()));
+    std::puts("PASS WP-05 the plugin's process is killed: the page is told, and has the state of the new one");
+
+    // The engine's own processes start the renderers: those with one of them as the parent.
+    const auto renderers = [&] {
+        const auto all = Rig::run("/usr/bin/pgrep", {"-f", "QtWebEngineProcess --type="}).second.split('\n', Qt::SkipEmptyParts);
+        return all.isEmpty() ? all : Rig::run("/usr/bin/pgrep", {"-P", all.join(',')}).second.split('\n', Qt::SkipEmptyParts);
+    };
+    const auto before = renderers();
+    if (before.size() != 1) qCritical() << before;
+    CHECK(before.size() == 1 && ::kill(before[0].toInt(), SIGKILL) == 0);
+    CHECK(rig.wait([&] { const auto now = renderers(); return now.size() == 1 && now != before; }, 15000));
+    CHECK(says("counter", Shown, count()) && says("test-air", "ivx.state.zones.length", "3"));
+    std::puts("PASS WP-06 two pages, one renderer; it is killed, and both pages are there again by themselves");
+
+    CHECK(core.ask("close counter") == "gone" && core.ask("close test-air") == "gone");
+    CHECK(rig.show(counter, "full") && says("counter", "ivx.kind", "full") && says("counter", Shown, count()));
+    std::puts("PASS WP-07 closed, the views are unloaded; shown again, whole");
+    CHECK(rig.supervisor->end());
+    return 0;
+}

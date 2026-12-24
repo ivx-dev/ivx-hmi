@@ -239,6 +239,11 @@ struct Registry::Entry : QObject {
         const auto guard = model->dispatch();
         if (!view && !loader.load()) return fail(loader.errorString());
         engine = std::make_unique<QQmlEngine>();
+        if (!plugin->web.isEmpty()) {
+            if (!owner.web_) return fail("no web view here");
+            transition(State::Ready);
+            return true;
+        }
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
             const bool full = value.toObject()["kind"] == "full";
             auto& made = full ? component : card;
@@ -333,8 +338,8 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
             const auto same = [&](const auto& entry) { return plugin.id && entry.second->plugin && entry.second->plugin->id == plugin.id; };
             if (const auto missing = unmet(plugin, offered); !missing.isEmpty()) refuse(missing);
             else if (find(plugin.name)) refuse("another feature has this name");
-            else if (std::any_of(entries_.begin(), entries_.end(), taken) ||
-                     QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/')))
+            else if (!plugin.qml.isEmpty() && (std::any_of(entries_.begin(), entries_.end(), taken) ||
+                     QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/'))))
                 refuse("view.qml " + plugin.qml + " is taken");
             else if (const auto other = std::find_if(entries_.begin(), entries_.end(), same); other != entries_.end())
                 refuse(QString("id %1 is already %2's").arg(plugin.id).arg(other->first));
@@ -493,18 +498,23 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         settings->loadFromModule("IVX.Catalog", "Settings");
         component = &*settings;
     }
-    if (!component) return nullptr;
+    bool page = false;
+    if (entry->plugin && !entry->plugin->web.isEmpty() && kind != "settings")
+        for (const auto& p : entry->meta["ui"].toObject()["presentations"].toArray()) page |= p.toObject()["kind"] == kind;
+    if (!component && !page) return nullptr;
     const auto before = entry->state;
     const auto guard = entry->model->dispatch();
     QScopedValueRollback creating(entry->creatingPanel, true);
     const auto model = QVariant::fromValue(static_cast<QObject*>(entry->model.get()));
     QVariantMap given{{"model", model}};
     if (settings) given.insert({{"plugin", id}, {"settings", declared}});
-    std::unique_ptr<QObject> object(component->createWithInitialProperties(given));
+    QString why;
+    std::unique_ptr<QObject> object(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), &why)
+                                         : component->createWithInitialProperties(given));
     if (entry->state != before) return nullptr;
     auto* item = qobject_cast<QQuickItem*>(object.get());
     if (!item) {
-        const auto error = object ? QString("Expected a Qt Quick item") : component->errorString();
+        const auto error = object ? QString("Expected a Qt Quick item") : page ? why : component->errorString();
         object.reset();
         entry->fail(error);
         return nullptr;

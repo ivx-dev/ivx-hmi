@@ -19,14 +19,16 @@ requested="libgl-dev libegl-dev libopengl-dev libglx-dev
   libglib2.0-0t64 libzstd1 zlib1g libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0
   libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0
   libxcb-xkb1 libxrender1 libsm6 libice6 libwayland-client0 libwayland-cursor0 libwayland-egl1
-  libpulse0 libgssapi-krb5-2"
+  libpulse0 libgssapi-krb5-2
+  libasound2t64 libgbm1 libnspr4 libnss3 libxcb-dri3-0 libxcomposite1 libxdamage1 libxfixes3
+  libxkbfile1 libxrandr2 libxtst6"  # from libasound2t64 on: Qt WebEngine
 # Preinstalled in the ubuntu:24.04 image, so the resolver above leaves them out,
 # but the libraries above load them.
 base="libbz2-1.0 libcap2 libcom-err2 libgcrypt20 libgpg-error0 libmd0 libsystemd0
-  libselinux1 libmount1 libblkid1 libffi8 libpcre2-8-0 liblz4-1 liblzma5"
+  libudev1 libselinux1 libmount1 libblkid1 libffi8 libpcre2-8-0 liblz4-1 liblzma5"
 # The GPU driver stack: an offscreen smoke with Qt Quick's software renderer
 # never loads it (glvnd's dispatch libraries are enough to link and start).
-exclude='^(libllvm[0-9]+|mesa-libgallium|libgl1-mesa-dri|libglx-mesa0|libegl-mesa0|libgbm1|libvulkan1|libdrm-amdgpu1|libdrm-intel1|libpciaccess0|libsensors5|libsensors-config|libelf1t64|libedit2|libxml2|libicu74|libxcb-dri3-0|libxcb-present0|libxshmfence1|libxxf86vm1|xorg-sgml-doctools)_'
+exclude='^(libllvm[0-9]+|mesa-libgallium|libgl1-mesa-dri|libglx-mesa0|libegl-mesa0|libvulkan1|libdrm-amdgpu1|libdrm-intel1|libpciaccess0|libsensors5|libsensors-config|libelf1t64|libedit2|libxml2|libicu74|libxcb-present0|libxshmfence1|libxxf86vm1|xorg-sgml-doctools)_'
 
 docker run --rm -v "$work:/out" ubuntu:24.04 sh -eu -c "
 apt-get update -qq >/dev/null

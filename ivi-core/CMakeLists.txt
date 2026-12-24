@@ -15,7 +15,7 @@ endif()
 qt_add_resources(catalog catalog/catalog.qrc)
 qt_add_big_resources(scenes catalog/scenes.qrc)
 add_library(ivi-core STATIC ${catalog} ${scenes} Car.h HostModel.h NodeModel.cpp NodeModel.h Plugin.cpp Plugin.h PluginModel.cpp PluginModel.h PluginNodes.h
-    Registry.cpp Registry.h SnapshotModel.h Yaml.cpp Yaml.h)
+    Registry.cpp Registry.h SnapshotModel.h WebPages.h Yaml.cpp Yaml.h)
 target_compile_definitions(ivi-core PRIVATE IVX_CONTRACT_HASH="${contract_hash}")
 target_include_directories(ivi-core PUBLIC . PRIVATE ../framework)
 if(YAML_ROOT)

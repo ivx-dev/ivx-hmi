@@ -3,6 +3,7 @@
 #include "Plugin.h"
 #include "PluginNodes.h"
 #include "SnapshotModel.h"
+#include "WebPages.h"
 #include <QJsonObject>
 #include <QStringList>
 #include <functional>
@@ -33,6 +34,8 @@ public:
     using PlatformSource = std::function<Platform()>;
     // For the plugins that are nodes, before they are discovered. Without it they are refused.
     void useNodes(std::unique_ptr<PluginNodes> nodes);
+    // For the plugins whose panels are pages. Without it, what offers no WebView refuses them.
+    void useWeb(std::unique_ptr<WebPages> web) { web_ = std::move(web); }
     // Read <root>/*/plugin.yaml in name order. Hosts listen at <sockets>/<name>/ui.sock.
     struct Found {
         QString name;
@@ -91,6 +94,7 @@ private:
     bool notificationPending_ = false;
     void attached(uint32_t id, const QString& start, const QString& nina);
     std::unique_ptr<PluginNodes> nodes_;  // outlives the views in the entries
+    std::unique_ptr<WebPages> web_;       // and so does this
     std::map<uint32_t, QString> starts_;  // the plugins that attached, by id
     std::map<uint32_t, QString> refused_;  // those that Nina does not take, with her words
     struct Entry;

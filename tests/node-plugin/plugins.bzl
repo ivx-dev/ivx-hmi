@@ -14,7 +14,7 @@ def _parts(package, node, model = None):
 def node_plugin(package, node, nina = False, beside = {}, vehicle = False, served = False):
     """<package>_test, the general check; and what else there is:
 
-    own/<package>.cpp makes <package>_own_test. With `nina`, <package>_with_nina is the general check
+    own/<package>.cpp makes <package>_own_test, and own/<package>_page.cpp <package>_page_test. With `nina`, <package>_with_nina is the general check
     with her, and own/<package>_nina.cpp makes <package>_own_with_nina: for scripts/with-nina. So does
     own/<package>_judge_nina.cpp <package>_judge_with_nina, with a stand-in judge of its deeds in her core and the
     vehicle's stand-in, which says who sits where; and own/<package>_product_nina.cpp <package>_product_with_nina, with
@@ -35,6 +35,8 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
     checks = [(sh_test, package + "_test", ":plugin_check", alone)]
     if "own/%s.cpp" % package in own:
         checks.append((sh_test, package + "_own_test", ":%s_check" % package, more))
+    if "own/%s_page.cpp" % package in own:
+        checks.append((sh_test, package + "_page_test", ":%s_page_check" % package, more))
     if served:
         checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, more))
     if nina:
