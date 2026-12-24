@@ -12,6 +12,7 @@
 //   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
 //   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |; | for a new line
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
+//   within NAME H [MORE], scroll NAME Y: in a page that scrolls, with MORE below it
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
 //                        ITEM of a panel that is a page: #ID, an element in it (text, press)
 //   touch NAME X Y       a finger on a place of a panel that is a page
@@ -118,7 +119,7 @@ int main(int argc, char** argv) {
             for (const auto& id : core.ids()) {
                 if (core.state(id) == State::Registered && !core.initialize(id)) return core.error(id);
                 if (!QTest::qWaitFor([&] { return core.state(id) != State::Starting; }, 5000)) return "slow";
-                if (auto* card = core.present(id, "card")) cards.push_back({id, card, core.manifest(id)["number"].toInt()});
+                if (auto* card = views[id] && views[id]->property("kind") == "card" ? views[id].data() : core.present(id, "card")) cards.push_back({id, card, core.manifest(id)["number"].toInt()});
             }
             std::stable_sort(cards.begin(), cards.end(), [](const auto& a, const auto& b) {
                 return std::pair(ivx::ui::homePlace(a.id), a.number) < std::pair(ivx::ui::homePlace(b.id), b.number); });
@@ -140,11 +141,11 @@ int main(int argc, char** argv) {
             }
             return said.join('|');
         }
-        if (w[0] == "within") {  // NAME HEIGHT: as high as its content, in a page of the shell's that scrolls
+        if (w[0] == "within") {  // NAME HEIGHT [MORE]: as high as its content, in a page of the shell's that scrolls; MORE below it
             if (!views[name]) return "not shown";
             QQmlComponent list(qmlEngine(views[name]));
             list.setData("import QtQuick\nFlickable { width: 800; contentWidth: 800; boundsBehavior: Flickable.StopAtBounds; clip: true\n"
-                         "property Item card; contentHeight: card ? card.height : 0; Binding { target: card; property: 'height'; value: card.implicitHeight } }", {});
+                         "property Item card; property real more: 0; contentHeight: (card ? card.height : 0) + more; Binding { target: card; property: 'height'; value: card.implicitHeight } }", {});
             auto* scrolls = qobject_cast<QQuickItem*>(list.create(qmlContext(views[name])));
             if (!scrolls) return list.errorString();
             scrolls->setParent(&window);
@@ -152,11 +153,14 @@ int main(int argc, char** argv) {
             scrolls->setHeight(part.toDouble());
             views[name]->setParentItem(scrolls->property("contentItem").value<QQuickItem*>());
             scrolls->setProperty("card", QVariant::fromValue(views[name].data()));
+            scrolls->setProperty("more", w.value(3).toDouble());
             lists[name] = scrolls;
             return "ok";
         }
+        if (w[0] == "scroll") return lists[name] ? (lists[name]->setProperty("contentY", part.toDouble()), "ok") : "nothing";
         if (w[0] == "scrolled") return lists[name] ? QString::number(qRound(lists[name]->property("contentY").toDouble())) : "nothing";
         if (w[0] == "hide") return views[name] ? (views[name]->setVisible(false), "ok") : "not shown";   // as Home does with a panel that is left
+        if (w[0] == "unhide") return views[name] ? (views[name]->setVisible(true), "ok") : "not shown";
         if (w[0] == "process") {
             const auto* p = core.process(name);
             if (!p) return "unknown";

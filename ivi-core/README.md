@@ -131,7 +131,8 @@ native code in the System UI's process: the interface is compatibility, not isol
 `view: {web: true}` in place of `qml`, `web-view/1` in `needs`, and a folder `web/` with `index.html` beside `plugin.yaml`: only for a
 plugin that is a node. Its view library stays, with no QML in it: it turns the plugin's messages into the state. Core (`web/`, with Qt
 WebEngine) shows the page in the native Frame, card and full, `?kind=` says which. Where only one of the two is a page, the view keeps its
-`qml`, and that presentation says it: `{id: full, kind: full, web: true}`; the rest is the same.
+`qml`, and that presentation says it: `{id: full, kind: full, web: true}`; the rest is the same. A page's compact
+card may have one button of Core's at the end of its line, and then stands over the line: `ivx.look({act})`, `web/ivx.js`.
 
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other

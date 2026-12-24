@@ -39,8 +39,11 @@ Q.Rectangle {
     readonly property real sides: whole ? 0 : Look.px(compact ? 6 : 14)
     readonly property real ends: whole ? 0 : Look.px(compact ? 4 : noHead ? 6 : 12)
     readonly property real needed: content.contentHeight > (compact ? Look.px(16) : 1) ? content.contentHeight : 0     // else it is a page with nothing under its line
-    readonly property real above: bare ? 0 : inLine || noHead ? ends : ends + (compact ? words.height : head.height) + (compact && !needed ? 0 : Look.px(compact ? 4 : 8))
-    implicitHeight: Math.max(Look.px(compact ? 44 : 64), inLine ? Math.max(needed, wordless ? 0 : words.height) + 2 * ends : above + needed + ends)
+    readonly property bool upper: compact && content.over && needed > 0     // its content is over the line
+    readonly property bool acts: compact && here && content.over && content.act !== null
+    readonly property real row: Math.max(words.height, acts ? content.act.height : 0)   // the line and its button
+    readonly property real above: upper ? ends : bare ? 0 : inLine || noHead ? ends : ends + (compact ? words.height : head.height) + (compact && !needed ? 0 : Look.px(compact ? 4 : 8))
+    implicitHeight: Math.max(Look.px(compact ? 44 : 64), inLine ? Math.max(needed, wordless ? 0 : words.height) + 2 * ends : upper || acts && !needed ? (needed ? needed + Look.px(4) : 0) + row + 2 * ends : above + needed + ends)
     color: bare ? "transparent" : Look.ground
     clip: true
 
@@ -196,9 +199,9 @@ Q.Rectangle {
             leftMargin: frame.wordless ? Look.px(42) : frame.inLine ? parent.width - frame.sides - frame.content.across : frame.sides
             rightMargin: frame.sides
             topMargin: frame.inLine ? Math.max(0, (parent.height - frame.needed) / 2) : frame.above
-            bottomMargin: frame.ends
+            bottomMargin: frame.upper ? frame.ends + frame.row + Look.px(4) : frame.ends
         }
-        z: content.beside ? 2 : 0       // its buttons are over the head, which is the whole card
+        z: content.beside || frame.upper ? 2 : 0       // its buttons are over the head, which is the whole card
         visible: frame.here || !content.beside
         opacity: frame.here ? 1 : Look.off
         Q.MouseArea {   // a button that is off lets a finger through, and it would open the card
@@ -210,13 +213,22 @@ Q.Rectangle {
             frame.content.anchors.fill = place
         }
     }
+    Q.Item {
+        id: end
+        anchors { right: parent.right; rightMargin: frame.sides }
+        y: words.y + (words.height - height) / 2
+        z: 2
+        width: frame.acts ? frame.content.act.width : 0
+        height: frame.acts ? frame.content.act.height : 0
+        Q.Component.onCompleted: if (frame.content.act) frame.content.act.parent = end
+    }
     Line {
         id: words
         objectName: frame.compact ? frame.plugin + ".line" : ""
         visible: frame.compact && !frame.wordless
         x: Look.px(42)
-        y: frame.inLine || !frame.needed ? (parent.height - height) / 2 : frame.ends
-        width: parent.width - x - frame.sides - (frame.inLine && frame.here ? Look.px(8) + place.width : 0)
+        y: frame.upper ? frame.ends + frame.needed + Look.px(4) + (frame.row - height) / 2 : frame.inLine || !frame.needed ? (parent.height - height) / 2 : frame.ends
+        width: parent.width - x - frame.sides - (frame.inLine && frame.here ? Look.px(8) + place.width : frame.acts ? Look.px(8) + end.width : 0)
         name: frame.title
         text: frame.said
         marked: frame.marked

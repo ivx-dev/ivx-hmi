@@ -25,10 +25,19 @@ Content {
     line: stopped ? qsTr("Its page has stopped") : link.line
     standIn: !stopped && link.standIn
     interactive: false
+    over: !whole && !stopped && link.act !== ""
+    act: Button {                                       // the Frame's, at the end of the line
+        objectName: content.address.toString().split("/")[2] + ".act"
+        icon: content.link.act
+        enabled: !content.link.off
+        visible: content.over
+        onPressed: if (content.listens) web.runJavaScript("ivx.acted()")
+    }
+    property bool seen: true
     contentHeight: stopped ? start.height : whole ? Math.max(link.height, 1) : web.height
 
     function tell() {
-        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing, folded: model.folded}) + ")")
+        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing, folded: model.folded, seen: seen}) + ")")
     }
     Connections {
         target: content.model
@@ -42,6 +51,22 @@ Content {
             if (!content.model.call(operation, given, (came, reply) => content.link.answered(id, came, came ? reply : {})))
                 content.link.answered(id, false, {})
         }
+    }
+    // Where it is scrolled to is told by nobody.
+    Timer {
+        running: content.over
+        interval: 250
+        repeat: true
+        onTriggered: {
+            if (content.seen === content.link.seen(web)) return
+            content.seen = !content.seen
+            content.tell()
+        }
+    }
+    Timer {
+        id: grown
+        interval: 100       // Home has given the cards their places by then
+        onTriggered: content.link.bring(content.parent.parent)
     }
     Button {
         id: start
@@ -57,6 +82,11 @@ Content {
         parent: content.contentItem
         width: content.width
         height: content.whole ? content.height : Math.max(content.link.height, 1)
+        property real was: 0
+        onHeightChanged: {
+            if (content.over && height > was + 1) grown.restart()
+            was = height
+        }
         profile: content.profile
         backgroundColor: "transparent"
         url: content.address

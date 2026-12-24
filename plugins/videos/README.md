@@ -24,8 +24,11 @@ The rest is generated: `plugins/generate plugins/videos`. The tests have a stand
 (`tests/node-plugin/own/videos_page.cpp`) and ask nothing of the real one; `own/videos_real.cpp` plays the real one's film,
 by hand: it needs the network.
 
+**Collapsed, on Home,** it is as the radio's card: its sign, the film's name and one button (IVI Core's: `ivx.look({act})`). While a
+film is on, the player is over that line, 356 x 200 (YouTube's least is 200 x 200). The button puts it on and away; put away it is
+paused and goes on where it was. Scrolled away, or behind an opened card, it is paused, and goes on when it is seen again.
+
 **In the left pane** (`kind: pane`) and opened it is the same page, from edge to edge: the film as large as its shape allows, its
-buttons in one row under it, or beside it where the place is wide, and the cross never on it. In the
-small pane, 356 wide, the player is 356 x 200 at the top and plays on: it is shown (YouTube's least is 200 x 200). YouTube allows nothing in front of its
+buttons in one row under it, or beside it where the place is wide, and the cross never on it. YouTube allows nothing in front of its
 player, and no sound of a film that is not shown. So a film that is hidden is paused; when a fold paused it, it goes on as the pane comes
 back.

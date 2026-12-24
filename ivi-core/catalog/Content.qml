@@ -8,6 +8,8 @@ Q.Flickable {
     property string line            // what is so now, in a few words: it stands under the title
     property bool standIn: false    // what `line` says is not the car's own: it gets a ground, to be read on any picture
     property bool beside: false     // of a compact card: its elements stand at the end of the line and not under it
+    property bool over: false       // of a compact card: they stand over the line, and a finger on them is theirs
+    property Q.Item act: null       // of a compact card: one button at the end of the line, with `over`
     default property alias elements: column.data
 
     readonly property real across: column.implicitWidth

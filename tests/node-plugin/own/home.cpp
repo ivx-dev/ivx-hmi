@@ -26,6 +26,17 @@ int main(int argc, char** argv) {
     CHECK(core.ask("press web-radio web-radio.play") == "ok" && Rig::wait([&] { return core.ask("text web-radio web-radio.line") != "ask for a station"; }));
     std::printf("the radio says: %s\n", qPrintable(core.ask("text web-radio web-radio.line")));
     std::puts("PASS HO-02 the radio's button is over its card");
+
+    // A film is on in its collapsed card (nobody answers for YouTube here): its row is as high, and the others keep theirs.
+    qputenv("IVX_PAGES_ADDRESS", "https://car.example/");
+    CHECK(rig.startCore() && Rig::wait([&] { return rig.core->ask("home 890").split('|').size() == 8; }) && rig.core->ask("parked yes") == "ok");
+    CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && Rig::wait([&] { return rig.core->ask("tall videos page") == "200"; }));
+    places = rig.core->ask("home 890").split('|');
+    Rig::wait([] { return false; }, 5000);
+    CHECK(rig.core->ask("grab videos home-film") == "ok");
+    std::printf("%s\n", qPrintable(places.join('\n')));
+    CHECK(high(6) > 240 && high(6) < 280 && high(5) == high(6) && high(3) < 90 && high(7) < 90);
+    std::puts("PASS HO-03 a film is on in its card: its row is higher, no other");
     CHECK(rig.supervisor->end());
     return 0;
 }

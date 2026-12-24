@@ -8,7 +8,7 @@
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
-//   POST /-/look     {line, standIn, height, dials, mark}: for the Frame and the car's dials
+//   POST /-/look     {line, standIn, height, act, off, dials, mark}: for the Frame and the car's dials
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
 #include "WebPages.h"
 
@@ -107,6 +107,8 @@ class PageLink : public QObject {
     Q_PROPERTY(QString line MEMBER line NOTIFY looked FINAL)
     Q_PROPERTY(bool standIn MEMBER standIn NOTIFY looked FINAL)
     Q_PROPERTY(double height MEMBER height NOTIFY looked FINAL)
+    Q_PROPERTY(QString act MEMBER act NOTIFY looked FINAL)
+    Q_PROPERTY(bool off MEMBER off NOTIFY looked FINAL)
     Q_PROPERTY(bool dials MEMBER dials NOTIFY looked FINAL)
     Q_PROPERTY(QRectF mark MEMBER mark NOTIFY looked FINAL)
     Q_PROPERTY(QPoint rest MEMBER rest NOTIFY looked FINAL)
@@ -124,6 +126,8 @@ public:
     QString line;
     bool standIn = false;
     double height = 0;
+    QString act;         // the sign of the one button at the end of a compact card's line; empty: none
+    bool off = false;    // it cannot be pressed now
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
     QPoint rest;         // how many of its places are before that one and after it
@@ -139,6 +143,26 @@ public:
         const auto job = at->second;
         waiting_.erase(at);
         if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
+    }
+    // More than half of it is on the screen: neither hidden nor scrolled away.
+    Q_INVOKABLE static bool seen(const QQuickItem* page) {
+        if (!page || !page->isVisible() || !page->window()) return false;
+        const auto whole = page->mapRectToScene(QRectF({}, page->size()));
+        auto left = whole & QRectF({}, QSizeF(page->window()->size()));
+        for (const auto* over = page->parentItem(); over; over = over->parentItem())
+            if (over->clip()) left &= over->mapRectToScene(QRectF({}, over->size()));
+        return left.width() * left.height() * 2 > whole.width() * whole.height();
+    }
+    // What it stands in is scrolled, no further than needed, until all of it is there.
+    Q_INVOKABLE static void bring(QQuickItem* card) {
+        for (auto* over = card ? card->parentItem() : nullptr; over; over = over->parentItem()) {
+            if (!over->property("interactive").toBool() || !over->property("contentHeight").isValid() || over->property("contentHeight").toDouble() <= over->height() + 1) continue;
+            const double y = card->mapToItem(over, QPointF()).y(), below = y + card->height() - over->height();
+            const double by = y < 0 || card->height() > over->height() ? y : std::max(0., below);
+            const double last = over->property("contentHeight").toDouble() - over->height();
+            over->setProperty("contentY", std::clamp(over->property("contentY").toDouble() + by, 0., last));
+            return;
+        }
     }
     // As JavaScript's own text for this value.
     Q_INVOKABLE static QString text(const QVariantMap& value) {
@@ -187,6 +211,8 @@ public:
                 link->line = asked["line"].toString().left(200);
                 link->standIn = asked["standIn"].toBool();
                 link->height = qBound(0., asked["height"].toDouble(), 20000.);
+                link->act = asked["act"].toString().left(20);
+                link->off = asked["off"].toBool();
                 link->dials = asked["dials"].toBool();
                 const auto mark = asked["mark"].toArray();
                 link->mark = mark.size() == 4 ? QRectF(mark[0].toDouble(), mark[1].toDouble(), mark[2].toDouble(), mark[3].toDouble()) : QRectF();
