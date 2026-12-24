@@ -1,0 +1,5 @@
+# How her port says fields of the answers (8.11 of the specification of her plugins). Degrees as the card shows them,
+# whole, a half up: she said 5 where the card has 6. An older Nina does not open this file and reads the tenths.
+whole:
+  WeatherStep: [celsius]
+  WeatherDay: [low, high]
