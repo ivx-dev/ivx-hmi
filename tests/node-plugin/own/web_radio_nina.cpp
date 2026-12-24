@@ -27,7 +27,9 @@ int main(int argc, char** argv) {
     const QJsonValue revision = core.see("web-radio")["revision"];
     auto [right, said] = ask("stop the radio", "radio_stop", "{}", "refused");
     CHECK(right && log("plugin_call").isEmpty() && core.see("web-radio")["revision"] == revision);
-    std::puts("PASS NR-02 stop while quiet: refused by the radio's rules, and no call reaches the radio");
+    std::tie(right, said) = ask("another station", "radio_next", "{}", "refused");
+    CHECK(right && log("plugin_call").isEmpty() && core.see("web-radio")["revision"] == revision);
+    std::puts("PASS NR-02 stop and next while quiet: refused by the radio's rules, and no call reaches the radio");
 
     // A name that she made up: she is told what there is, and nothing is started.
     std::tie(right, said) = ask("play some rock", "radio_play", R"({"station":"Rock standard"})", "refused");
@@ -75,6 +77,10 @@ int main(int argc, char** argv) {
     std::tie(right, said) = ask("what is on", "radio_now", "{}", "ok");
     CHECK(right && said.contains("RADIO_PLAYING") && said.contains("SomaFM Groove Salad"));
     std::puts("PASS NR-05 Nina is killed while it plays: the sound goes on, she attaches again and knows what plays");
+
+    std::tie(right, said) = ask("another station", "radio_next", "{}", "confirmed");
+    CHECK(right && core.says("web-radio", "web-radio.line", "SomaFM Drone Zone") && mpd.playing);
+    std::puts("PASS NR-07 next while it plays: the station after it, confirmed");
 
     CHECK(rig.supervisor->end());
     return 0;

@@ -17,7 +17,7 @@ std::string newStart();
 struct Identity {
     uint32_t id;  // the plugin's, and its node's instance (ivx manifests/addresses.yaml)
     std::string name, start, version;
-    std::string model;  // of nina/messages.binpb (bazel/plugin.bzl); Nina refuses another one's
+    std::string model;  // of nina/messages.binpb and bounds.options (bazel/plugin.bzl); Nina refuses another one's
 };
 
 enum class Peer { Core, Nina };  // the ledger's roles ivi-core and nina-port

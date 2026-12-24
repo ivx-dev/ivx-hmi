@@ -35,8 +35,8 @@ The process is a child of Theia's supervisor:
 `nodes` is for Theia's trace tools (`tdb`, `rtdb`): without it they do not find the radio.
 
 It starts in any order with mpd, `ivx-audiod`, the System UI and Nina, and each of them may leave and come back.
-Its folder and its process are one build's: the process says the SHA-256 of its messages when it attaches, and Nina does
-not take one whose `nina/messages.binpb` is another.
+Its folder and its process are one build's: the process says the SHA-256 of its messages and their bounds when it attaches, and Nina does
+not take one whose `nina/messages.binpb` or `nina/bounds.options` is another.
 
 ## `radio/`
 

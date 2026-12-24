@@ -40,7 +40,7 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
             $(execpath {protoc}) $$include -I $$(dirname $(execpath config/operations.proto)) --include_imports --descriptor_set_out=$(execpath messages.binpb) system/{package}/{package}.proto operations.proto
             cat {options} | sed '/^#/d;/^ *$$/d' | LC_ALL=C sort > $(execpath bounds.options)
             printf '#pragma once\\nnamespace ivx::plugin {{\\ninline constexpr const char* Model = "%s";\\n}}\\n' \\
-                $$(sha256sum $(execpath messages.binpb) | cut -c1-16) > $(execpath model.h)
+                $$(cat $(execpath messages.binpb) $(execpath bounds.options) | sha256sum | cut -c1-16) > $(execpath model.h)
         """.format(
             protoc = protoc,
             package = package,
