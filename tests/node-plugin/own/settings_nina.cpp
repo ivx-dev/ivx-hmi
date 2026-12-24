@@ -52,8 +52,8 @@ int main(int argc, char** argv) {
     CHECK(metres("1.0"));  // nina-car-try's file has none: her dialogue's own. A car starts at 2 (car.yaml)
     js("(" + of(".plus") + ".click(), 1)");
     CHECK(metres("1.4"));
-    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = {pointerId: 1, clientX: r.x + (.1 + .25 + .6) * k, clientY: r.y + r.height / 2 - .8 * k};"
-       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e)); plan.dispatchEvent(new PointerEvent('pointerup', e)) })(" + of(".plan") + ")");
+    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = far => ({pointerId: 1, clientX: r.x + (.1 + .25 + .8 * far) * k, clientY: r.y + r.height / 2 - .6 * far * k});"
+       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e(1.4))); plan.dispatchEvent(new PointerEvent('pointermove', e(1))); plan.dispatchEvent(new PointerEvent('pointerup', e(1))) })(" + of(".plan") + ")");
     CHECK(metres("1.0"));
     js("(" + of(".d") + ".value = '1.2', " + of(".here") + ".click(), 1)");
     CHECK(metres("1.2") && says(of(".pts") + ".children.length", "1"));

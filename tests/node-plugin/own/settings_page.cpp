@@ -64,9 +64,29 @@ int main(int argc, char** argv) {
         CHECK(core.ask("drag settings page 0 -120 60 " + QString::number(at() + 200)) == "ok");
     const int there = at();
     CHECK(there > far && js(plan + ".getBoundingClientRect().bottom").toDouble() <= there + 300 && js("clicked") == "0");
-    CHECK(pull(-60, plan) && at() == there);  // the bubble's own
+    // The drawing's: from its edge, right of her. Not from beside that, nor across the drawing from above it.
+    const QString drawn = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.edge').getAttribute('r')";
+    const auto on = [&](double right, double down) {  // metres from her
+        return js("((plan, m) => [m.e + (.25 + " + QString::number(right) + ") * m.a, m.f + (.9 + " + QString::number(down) + ") * m.a].join(' '))(" + plan + ", " + plan + ".getScreenCTM())");
+    };
+    const auto wide = js(drawn);
+    CHECK(wide.toDouble() > 0.5 && wide.toDouble() < 2);
+    const auto drag = [&](int by, const QString& from) { return core.ask("drag settings page 0 " + QString::number(by) + " " + from) == "ok"; };
+    // Watched: let go, the card asks what she kept, and this test's Nina keeps nothing.
+    js("(globalThis.widths = [], new MutationObserver(() => widths.push(" + drawn + ")).observe(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.edge'), {attributes: true}), 1)");
+    const auto moved = [&] { return js("widths.some(r => r !== '" + wide + "')") == "true"; };
+    const bool dragged = drag(-60, on(wide.toDouble() * 0.96, wide.toDouble() * 0.28));
+    CHECK(dragged && at() == there && moved());
     CHECK(core.ask("drag settings page 0 100 60 " + QString::number(there + 150)) == "ok" && rig.wait([&] { return at() < there - 60; }, 2000) && js("clicked") == "0");
-    std::puts("PASS NS-09 a finger on her cards scrolls the settings and presses nothing; on the bubble it is the bubble's");
+    CHECK(rig.wait([&] { return js(drawn) == wide; }, 3000));  // as she has it again
+    js("(widths.length = 0, 1)");
+    const auto now = wide;
+    const int back = at();
+    CHECK(drag(60, on(2.2, now.toDouble() < 1.6 ? 0 : -0.8)) && rig.wait([&] { return at() < back - 30; }, 2000) && !moved());
+    CHECK(drag(-100, "60 " + QString::number(at() + 200)));  // so that what is under the drawing is in sight
+    const int up = at();
+    CHECK(drag(-200, js("(r => [r.x + r.width / 2, r.bottom + 12].join(' '))(" + plan + ".getBoundingClientRect())")) && rig.wait([&] { return at() > up + 60; }, 2000) && !moved());
+    std::puts("PASS NS-09 a finger on her cards scrolls the settings and presses nothing; on the bubble's edge it is the bubble's, across the drawing not");
 
     js("(" + part(".dndw", "click()") + ", 1)");
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");

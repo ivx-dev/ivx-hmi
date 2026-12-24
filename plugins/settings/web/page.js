@@ -28,6 +28,7 @@ const main = document.querySelector("main"), panel = globalThis.__ninaTransport
 // "Comfortable at", which she takes with Save; the card draws it as the person whom a radar sees, and asks for that each
 // five seconds. A car has no radar: the person says it, with the dot, with the field or with a dial.
 let bubble = null, sits = 0, does = Before     // metres
+const Near = 24    // pixels
 const Step = 0.1, tenth = metres => Math.round(metres * 10) / 10
 const call = panel.call
 panel.call = (at, path, ...more) => {
@@ -62,10 +63,14 @@ function dot(card) {    // drawn by the card, moved here
     }
     const moved = event => { if (moving) sit(Math.hypot(...from(event))) }
     at.addEventListener("pointerdown", event => {
-        if (!event.composedPath().includes(plan) || !does.includes("bubble_here")) return
-        const [x, y] = from(event)
-        if (Math.hypot(x - sits, y) > 0.3) return   // else it is the bubble's edge
+        if (!event.composedPath().includes(plan)) return
+        const [x, y] = from(event), edge = Math.abs(Math.hypot(x, y) - (card.p?.bubble || 1)) * plan.getScreenCTM().a
+        const onDot = does.includes("bubble_here") && Math.hypot(x - sits, y) <= 0.3
+        // Only the dot and the edge are for a finger: one that starts elsewhere on the drawing scrolls the settings.
+        plan.toggleAttribute("data-scrolls", !onDot && edge > Near)
+        if (!onDot && edge <= Near) return   // the card's own
         event.stopPropagation()
+        if (!onDot) return
         moving = true
         plan.setPointerCapture(event.pointerId)
     }, true)

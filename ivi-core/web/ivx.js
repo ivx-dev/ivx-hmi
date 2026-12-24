@@ -108,10 +108,10 @@ globalThis.ivx = new class extends EventTarget {
         })
         addEventListener("load", () => this.#post("ready", {}))
         // A page as high as its content scrolls nothing: a finger and a wheel scroll what it stands in, but for a place in
-        // the page that takes them.
+        // the page that takes them. An element that takes some touches only says `data-scrolls` at the pointerdown of another.
         if (this.kind === "full") return
         const own = event => event.composedPath().some(at => {
-            if (!(at instanceof Element)) return false
+            if (!(at instanceof Element) || at.hasAttribute("data-scrolls")) return false
             if (at.localName === "input" && at.type === "range") return true
             const style = getComputedStyle(at)
             return event.type !== "wheel" && !/auto|manipulation|pan-y/.test(style.touchAction) ||
