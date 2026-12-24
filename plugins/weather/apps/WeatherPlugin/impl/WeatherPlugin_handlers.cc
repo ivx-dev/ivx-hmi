@@ -89,6 +89,7 @@ WeatherState whole(const WeatherPluginState& s) {
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     const int64_t now = std::time(nullptr);
+    if (m.phase == WEATHER_READY) put(m.forecast, s.invented ? "invented" : "real");
     if (const auto* step = w::current(steps, now)) {
         put(m.now[m.now_count++], *step, now);
         for (const auto& day : w::days(steps, now, 1)) put(m.today[m.today_count++], day, now);
@@ -233,6 +234,7 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     if (steps.empty()) return m;
+    if (m.phase == WEATHER_READY) put(m.forecast, s.invented ? "invented" : "real");
     m.age_minutes = static_cast<uint32_t>(s.source.age(running()) / 60);
     const int64_t now = std::time(nullptr);
     if (const auto* first = w::current(steps, now))

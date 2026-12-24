@@ -47,6 +47,7 @@ message WeatherState {
     bool invented = 4;
     repeated WeatherStep now = 5;
     repeated WeatherDay today = 6;
+    string forecast = 7;
 }
 
 message WeatherForecast {
@@ -57,6 +58,7 @@ message WeatherForecast {
     uint32 age_minutes = 5;
     repeated WeatherStep steps = 6;
     repeated WeatherDay days = 7;
+    string forecast = 8;
 }
 
 message WeatherPoint {

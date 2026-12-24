@@ -15,8 +15,10 @@ system_weather.WeatherDay.words   max_size:24
 system_weather.WeatherDay.when   max_size:12
 system_weather.WeatherState.now   max_count:1
 system_weather.WeatherState.today   max_count:1
+system_weather.WeatherState.forecast   max_size:12
 system_weather.WeatherForecast.steps   max_count:12
 system_weather.WeatherForecast.days   max_count:8
+system_weather.WeatherForecast.forecast   max_size:12
 system_weather.WeatherPoint.dew   max_count:1
 system_weather.WeatherPoint.humidity   max_count:1
 system_weather.WeatherPoint.cloud   max_count:1
