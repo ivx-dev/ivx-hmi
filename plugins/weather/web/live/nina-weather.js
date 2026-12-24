@@ -157,7 +157,7 @@ class NinaWeatherCard extends HTMLElement {
     const { hs, lat, lon } = this.data, pxh = this.c.px_per_hour;
     const t0 = hs[0].ms, t1 = hs[hs.length - 1].ms + (hs[hs.length - 1].h || 1) * 36e5;
     const W = Math.round((t1 - t0) / 36e5 * pxh), X = (ms) => (ms - t0) / 36e5 * pxh;
-    const STRIP = 74, GAP = 12, PA = 156, PB = 116, PC = 76, H = STRIP + PA + PB + PC + GAP * 3 + 14;
+    const { STRIP, GAP, PA, PB, PC } = { STRIP: 74, GAP: 12, PA: 156, PB: 116, PC: 76, ...this.c.heights }, H = STRIP + PA + PB + PC + GAP * 3 + 14;
     const yA = STRIP + GAP, yB = yA + PA + GAP, yC = yB + PB + GAP;
     const six = hs.find((h) => h.h === 6); // where Met.no turns to six-hour steps
     // scales

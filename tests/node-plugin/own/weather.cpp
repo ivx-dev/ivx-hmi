@@ -42,6 +42,9 @@ int main(int argc, char** argv) {
     CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true");
     // Its words are in Live's order, "Thu 24", and the head does not say the card's first line again.
     CHECK(live(".scroll").contains(QLocale(QLocale::English).toString(QDate::currentDate(), "ddd d")) && core->says("weather", "weather.line", ""));
+    // It is squeezed to the screen: all three graphs are on it, and only the legend is below.
+    const auto graphs = [](const char* what) { return QString("page weather (s => s.%1)(document.querySelector('nina-weather-card').shadowRoot.querySelector('.scroll svg').getBoundingClientRect())").arg(what); };
+    CHECK(core->ask(graphs("bottom <= innerHeight")) == "true" && core->ask(graphs("height").replace("s.height", "s.height > 280")) == "true");
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
     // A finger on the graph: up, the rest of the page comes; to the left, the later days.
@@ -49,7 +52,7 @@ int main(int argc, char** argv) {
     const auto down = "document.scrollingElement.scrollTop";
     const auto right = "document.querySelector('nina-weather-card').shadowRoot.querySelector('.scroll').scrollLeft";
     const int was = number(right);
-    CHECK(number(down) == 0 && core->ask("drag weather page 0 -150") == "ok" && Rig::wait([&] { return number(down) > 80; }, 3000) && number(right) == was);
+    CHECK(number(down) == 0 && core->ask("drag weather page 0 -150") == "ok" && Rig::wait([&] { return number(down) > 20; }, 3000) && number(right) == was);
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast-below") == "ok");
     CHECK(core->ask("drag weather page -200 0") == "ok" && Rig::wait([&] { return number(right) > was + 100; }, 3000));
