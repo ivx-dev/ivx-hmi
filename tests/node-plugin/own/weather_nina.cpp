@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
 
     CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "ready"; }));
     const auto now = rig.read("and now", "weather_now");
-    CHECK(now.contains("WEATHER_READY") && now.contains("\"stand_in\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
+    CHECK(now.contains("WEATHER_READY") && now.contains("\"place_by_hand\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
     const auto ahead = rig.read("and later", "weather_ahead");
     CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":35.74") && ahead.contains("\"days\""));
     std::puts("PASS WN-02 she reads the forecast, and that the place is a stand-in's");

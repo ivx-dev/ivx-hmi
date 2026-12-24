@@ -15,7 +15,7 @@ In the emulator's image, and its page seen there on 2026-12-24 (s-5d62e618).
 
 Not there yet, and what each waits for:
 
-- the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `stand_in` in the
+- the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `place_by_hand` in the
   state says so to the screen and to Nina
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.

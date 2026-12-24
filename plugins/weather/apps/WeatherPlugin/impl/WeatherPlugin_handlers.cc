@@ -83,7 +83,7 @@ WeatherState whole(const WeatherPluginState& s) {
     WeatherState m{};
     stamp(m, s);
     m.phase = phase(s);
-    m.stand_in = s.standIn;
+    m.place_by_hand = s.standIn;
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     const int64_t now = std::time(nullptr);
@@ -96,7 +96,7 @@ WeatherState whole(const WeatherPluginState& s) {
 
 // Two states that say the same are one: the view and Nina are told of a change only.
 std::string words(const WeatherState& m) {
-    std::string out = std::to_string(m.phase) + '|' + std::to_string(m.stamp.link) + (m.stand_in ? "|stand-in" : "");
+    std::string out = std::to_string(m.phase) + '|' + std::to_string(m.stamp.link) + (m.place_by_hand ? "|stand-in" : "");
     if (m.now_count) out += '|' + std::to_string(m.now[0].day) + '|' + std::to_string(m.now[0].hour) + '|' + std::to_string(m.now[0].celsius) + '|' + m.now[0].words;
     if (m.today_count) out += '|' + std::to_string(m.today[0].day) + '|' + std::to_string(m.today[0].low) + '|' +
                               std::to_string(m.today[0].high) + '|' + std::to_string(m.today[0].rain) + '|' + m.today[0].words;
@@ -227,7 +227,7 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     WeatherForecast m{};
     stamp(m, s);
     m.phase = phase(s);
-    m.stand_in = s.standIn;
+    m.place_by_hand = s.standIn;
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());
     if (steps.empty()) return m;
@@ -244,7 +244,7 @@ WeatherSeries WeatherPlugin::handle_call(const WeatherSeriesGet&, WeatherPluginS
     WeatherSeries m{};
     stamp(m, s);
     m.phase = phase(s);
-    m.stand_in = s.standIn;
+    m.place_by_hand = s.standIn;
     m.invented = s.invented;
     const auto one = [](auto& to, pb_size_t& count, const std::optional<double>& from) {
         if (from) to[count++] = static_cast<float>(*from);

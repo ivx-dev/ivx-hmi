@@ -41,7 +41,7 @@ message WeatherDay {
 message WeatherState {
     system_ivx_plugin.PluginStamp stamp = 1;
     WeatherPhase phase = 2;
-    bool stand_in = 3;
+    bool place_by_hand = 3;
     bool invented = 4;
     repeated WeatherStep now = 5;
     repeated WeatherDay today = 6;
@@ -50,7 +50,7 @@ message WeatherState {
 message WeatherForecast {
     system_ivx_plugin.PluginStamp stamp = 1;
     WeatherPhase phase = 2;
-    bool stand_in = 3;
+    bool place_by_hand = 3;
     bool invented = 4;
     uint32 age_minutes = 5;
     repeated WeatherStep steps = 6;
@@ -82,7 +82,7 @@ message WeatherPlace {
 message WeatherSeries {
     system_ivx_plugin.PluginStamp stamp = 1;
     WeatherPhase phase = 2;
-    bool stand_in = 3;
+    bool place_by_hand = 3;
     bool invented = 4;
     repeated WeatherPlace place = 5;
     repeated WeatherPoint points = 6;

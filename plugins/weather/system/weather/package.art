@@ -38,7 +38,7 @@ message WeatherDay {
 message WeatherState {
     PluginStamp stamp
     WeatherPhase phase
-    bool stand_in                   // the place is no car's: a test's, or the emulator's
+    bool place_by_hand              // set by hand, in the emulator or a test: maybe not where the car is
     bool invented                   // the forecast is no weather service's: the same
     repeated WeatherStep now [max_count:1]      // only with WEATHER_READY, and only if the forecast reaches now
     repeated WeatherDay today [max_count:1]
@@ -46,7 +46,7 @@ message WeatherState {
 message WeatherForecast {
     PluginStamp stamp
     WeatherPhase phase
-    bool stand_in
+    bool place_by_hand
     bool invented
     uint32 age_minutes              // since the service last stood by it
     repeated WeatherStep steps [max_count:12]
@@ -76,7 +76,7 @@ message WeatherPlace {              // the area's middle, for sunrise and sunset
 message WeatherSeries {
     PluginStamp stamp
     WeatherPhase phase
-    bool stand_in
+    bool place_by_hand
     bool invented
     repeated WeatherPlace place [max_count:1]
     repeated WeatherPoint points [max_count:120]    // only with WEATHER_READY; Met.no gives about 90

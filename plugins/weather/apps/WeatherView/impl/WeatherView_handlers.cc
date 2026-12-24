@@ -43,7 +43,7 @@ std::optional<QVariantMap> series(WeatherInView::Ref& plugin) {
         if (p.chance_count) h["pop"] = p.chance[0];
         hours.append(h);
     }
-    QVariantMap out{{"done", true}, {"hours", hours}, {"invented", r.reply.invented}, {"standIn", r.reply.stand_in},
+    QVariantMap out{{"done", true}, {"hours", hours}, {"invented", r.reply.invented}, {"standIn", r.reply.place_by_hand},
                     {"source", r.reply.invented ? "Stand-in: not a real forecast" : "MET Norway (api.met.no), CC BY 4.0"}};
     if (r.reply.place_count) {
         out["lat"] = r.reply.place[0].latitude_tenths / 10.0;
@@ -61,7 +61,7 @@ std::optional<WeatherState> WeatherInView::read(Ref& plugin) {
 }
 
 QVariantMap WeatherInView::map(const State& s) {
-    QVariantMap out{{"phase", word(s.phase)}, {"standIn", s.stand_in}, {"invented", s.invented}};
+    QVariantMap out{{"phase", word(s.phase)}, {"standIn", s.place_by_hand}, {"invented", s.invented}};
     if (s.now_count) {
         out["celsius"] = s.now[0].celsius;
         out["words"] = QString::fromUtf8(s.now[0].words);

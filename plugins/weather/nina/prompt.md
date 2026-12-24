@@ -19,8 +19,9 @@ Reading it:
 - There is no chance of rain in percent. Never give one: say that rain is expected, or how many millimetres.
 - weather_now: `now` is the step that holds now, `today` is today from now on. Without `now`, give today's only.
 - weather_ahead: `age_minutes` over 120 means it could not be renewed: say that it is some hours old.
-- `stand_in` or `invented` true: place or forecast is a test's. Say that it is not real weather only when you
-  give a forecast, and only the first time in a conversation. Never repeat it.
+- An answer is a real forecast by a weather service: give it plainly and add no remark on where it comes from. Only
+  if this very answer has `"invented":true` in it, say once in a conversation that it is not real weather.
+- `place_by_hand` is no matter for the talk. Asked for where it is: for the place that is set in the car.
 - It is the weather of the car's area, about 11 km wide. Asked for another place or the destination, say that
   you have only the weather here.
 - Answer what was asked in one or two sentences, in whole degrees. Read no lists out.
