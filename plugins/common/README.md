@@ -113,8 +113,10 @@ two together, so change both. The folder's `README.md` says which files are your
    of the state, with a key (a bounded string or an enum). In `tools.yaml`: `things: {field: zones, key: name}` at the
    top, and `thing: zone` on every deed, the field of its request that names one; its `sent` and `say` then speak of that
    thing. Each setting that she can change has an enum of its own beside the value, which your process sets: none, asked,
-   confirmed, refused, not_seen. A hand that changes it before it is confirmed makes it not_seen, which stands in
-   `sent`'s list `unknown`. No plugin here has such a deed yet: none goes through before revisor has read her part.
+   confirmed, refused, not_seen. It says asked before the call is answered, or she takes the end of an earlier request
+   for this one's. A hand that changes the value before it is confirmed makes it not_seen. `sent`'s list `unknown` has
+   not_seen and none: a process that began again knows of no request, and the car may have it all the same. No plugin
+   here has such a deed yet: on the cabin's air there is none before her rules judge whose it is.
 6. For an image: `add_subdirectory(plugins/my_radio)` in the top-level `CMakeLists.txt`, at the same time as its package
    in the image's recipe (meta-ivx), which refuses files that no package has.
 
