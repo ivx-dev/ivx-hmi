@@ -161,9 +161,13 @@ struct Rig {
         return prompt.open(QIODevice::ReadOnly) && wait([&] { return hers.exists(); }) && hers.open(QIODevice::ReadOnly) &&
                hers.readAll().contains(prompt.readAll().trimmed());
     }
+    std::pair<int, QString> asked(const QString& line, const QString& tool, const QString& args, const QString& want, const QString& act,
+                                  const std::function<void()>& meanwhile) const {
+        return run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want, "-act", act}, meanwhile);
+    }
     std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want, const QString& act = "request",
                                 const std::function<void()>& meanwhile = {}) const {  // meanwhile: while she is at it
-        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want, "-act", act}, meanwhile);
+        const auto [code, said] = asked(line, tool, args, want, act, meanwhile);
         std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
         return {code == 0, said};
     }
@@ -173,11 +177,19 @@ struct Rig {
         if (!right) qFatal("%s: %s", qPrintable(tool), qPrintable(said));
         return said.remove('\\');
     }
-    // Her model calls a tool that she does not have. nina-car-try has no name for this end and prints FAIL: it is read here.
+    // It has to end as `want` says without a deed: what she was told; empty: it ended otherwise. nina-car-try fails such an
+    // end of anything but a refusal, by these words; a test that passes prints no FAIL, so they are printed as expected.
+    QString without(const QString& line, const QString& tool, const QString& args, const QString& want) const {
+        auto [code, said] = asked(line, tool, args, want, "request", {});
+        const bool right = code == 1 && said.contains("FAIL judged \"\", called \"\"");
+        if (right) said.replace("FAIL judged", "EXPECTED: " + want + ", judged");
+        std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
+        return right ? said : QString();
+    }
+    // Her model calls a tool that she does not have.
     bool noTool(const QString& line, const QString& tool, const QString& args) const {
-        const auto said = ask(line, tool, args, "error").second;
-        return said.contains("the tool declared to her: false") && said.contains(R"("status":"error")") &&
-               said.contains("no such tool here: " + tool + ": nothing was done");
+        const auto said = without(line, tool, args, "error");
+        return said.contains("the tool declared to her: false") && said.contains("no such tool here: " + tool + ": nothing was done");
     }
 
     // DRIVE: a command of whoever runs this by hand, for as long as it likes, against all that stands here (README.md).
