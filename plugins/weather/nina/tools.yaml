@@ -1,3 +1,4 @@
+form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
 # Nina's tools of the weather: each is one operation of system.weather.WeatherControl, named by its two messages.
 # Both only read. The weather has no deed of hers, so it brings no rules: no nina/rules and no readings.yaml.
 # The person's yes to sending the car's area is given in the weather's settings (WeatherSettingsSet), never by her.

@@ -1,3 +1,4 @@
+form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
 # Nina's tools of the news: each is one operation of system.feeds.FeedsControl, named by its two messages. Both only read.
 about: feed      # which of her classes it is about; only a word for her rules, it allows nothing
 state: {request: FeedsNow, reply: FeedsState}   # what she reads after Attach and after PluginChanged

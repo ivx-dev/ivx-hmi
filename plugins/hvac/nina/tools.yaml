@@ -1,3 +1,4 @@
+form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
 # Nina's tool of the cabin's air: one operation of system.hvac.HvacControl, named by its two messages. It only reads.
 # There is no deed here yet, so no nina/rules and no readings.yaml: they come with revisor's rules (s-c79583d8).
 state: {request: HvacNow, reply: HvacState}   # what she reads after Attach and after PluginChanged

@@ -111,10 +111,12 @@ two together, so change both. The folder's `README.md` says which files are your
    `nina = True` in its line in `tests/node-plugin/BUILD.bazel`, and `scripts/with-nina my_radio`. `scripts/nina-check
    my_radio`, in the gate, says in a minute whether she would take it. A plugin that acts, and not only reads, has
    `nina/rules` too; `plugins/build-rules my_radio` makes `nina/rules/build` from it.
-   One that only reads says what it is about in a word she has, `about: weather` at the top of `tools.yaml` (from
-   nina-car 738d265 on).
+   One that only reads says what it is about in a word she has, `about: weather` at the top of `tools.yaml`.
+   The first line of `tools.yaml` is `form: 2`: which form of `nina/` it is written in, from the list in 8.11 of the
+   specification of her plugins. A Nina that is too old for it says so (from nina-car 728b319 on). Raise it only when
+   you use what a later form has: a higher number shuts out every car whose Nina is older.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
-   **More than one of a thing** (a zone, a lamp), for her from nina-car 970f3b4 on: the things are one repeated message
+   **More than one of a thing** (a zone, a lamp): the things are one repeated message
    of the state, with a key (a bounded string or an enum). In `tools.yaml`, at the top,
    `things: {field: zones, key: name, kind: my_zone}`, the kind being a type of your `nina/rules/port.llp`; and
    `thing: zone` on every deed, the field of its request that names one; its `sent` and `say` then speak of that
