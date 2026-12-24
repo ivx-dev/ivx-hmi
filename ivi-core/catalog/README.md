@@ -57,7 +57,8 @@ presentations:
 ```
 
 `{id: full, kind: full, head: false}`: an open panel without the head, with only the cross over it at the top right; while it has a `line`
-or does not answer, the head is there and says so.
+or does not answer, the head is there and says so. With `edge: true` as well its content has the panel from edge to edge, for a film. In a
+pane the cross is then at the bottom right, and a page keeps that corner free (40 px).
 
 Where a card stands on Home, and that all but the weather's share a row, is Home's to say (`system-ui/HomeColumn.h`).
 

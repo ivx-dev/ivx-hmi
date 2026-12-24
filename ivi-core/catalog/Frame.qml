@@ -16,6 +16,7 @@ Q.Rectangle {
     property bool compact: false        // Live's smallest card: no head, its icon and its words in one line; without a `line` its elements alone
     property bool page: false           // its content brings its own heads and grounds: the frame is seen only when something is wrong
     property bool headless: false       // its content has all the room while there is nothing to say: only the cross is over it
+    property bool edge: false           // and then from edge to edge; in a pane the cross is at the bottom, for its upper corners may be taken
     property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
     property bool configurable: false
@@ -34,8 +35,9 @@ Q.Rectangle {
     readonly property bool wordless: compact && !content.beside && content.line === "" && here
     readonly property bool inLine: compact && (content.beside || wordless)
     readonly property bool noHead: bare || headless && here && said === ""
-    readonly property real sides: bare ? 0 : Look.px(compact ? 6 : 14)
-    readonly property real ends: bare ? 0 : Look.px(compact ? 4 : noHead ? 6 : 12)
+    readonly property bool whole: bare || edge && noHead
+    readonly property real sides: whole ? 0 : Look.px(compact ? 6 : 14)
+    readonly property real ends: whole ? 0 : Look.px(compact ? 4 : noHead ? 6 : 12)
     readonly property real needed: content.contentHeight > (compact ? Look.px(16) : 1) ? content.contentHeight : 0     // else it is a page with nothing under its line
     readonly property real above: bare ? 0 : inLine || noHead ? ends : ends + (compact ? words.height : head.height) + (compact && !needed ? 0 : Look.px(compact ? 4 : 8))
     implicitHeight: Math.max(Look.px(compact ? 44 : 64), inLine ? Math.max(needed, wordless ? 0 : words.height) + 2 * ends : above + needed + ends)
@@ -177,10 +179,11 @@ Q.Rectangle {
     }
     Button {
         objectName: visible ? frame.plugin + ".close" : ""
+        readonly property bool low: frame.kind === "pane" && frame.whole
         visible: frame.noHead && frame.closable
-        anchors { top: parent.top; right: parent.right; margins: Look.px(12) }
+        anchors { top: low ? undefined : parent.top; bottom: low ? parent.bottom : undefined; right: parent.right; margins: low ? 1 : Look.px(12) }
         z: 3
-        width: Look.px(34)
+        width: Look.px(low ? 30 : 34)
         height: width
         ghost: true
         icon: "close"

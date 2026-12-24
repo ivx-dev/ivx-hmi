@@ -226,6 +226,13 @@ int main(int argc, char** argv) {
         open->setProperty("closable", true);
         open->setProperty("headless", true);
         CHECK(!visual("Agenda.head", open)->isVisible() && visual("Agenda.close", open)->isVisible() && visual("Agenda.close", open)->mapToItem(open, QPointF()).x() > 560);
+        // From edge to edge; in a pane the cross is then at the bottom.
+        open->setProperty("edge", true);
+        auto* cross = visual("Agenda.close", open);
+        CHECK(cross->mapToItem(open, QPointF()).y() < 20);
+        open->setProperty("kind", "pane");
+        open->setHeight(400);
+        CHECK(cross->mapToItem(open, QPointF()).x() > 580 && cross->mapToItem(open, QPointF()).y() > 350 && cross->height() < 40);
         open->setVisible(false);
     }
     CHECK(QTest::qWaitFor([&] { return ground->opacity() == 0; }, 8000));  // the second picture, and held there

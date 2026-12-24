@@ -84,7 +84,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "web", "folded"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|pane|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -105,6 +105,10 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         if (p.contains("head")) {
             if ((kind != "full" && kind != "pane") || !p["head"].isBool()) throw Refusal("view.presentations: head is true or false, of a full one or a pane");
             out["head"] = p["head"];
+        }
+        if (p.contains("edge")) {
+            if (p["edge"] != true || p["head"].toBool(true)) throw Refusal("view.presentations: edge is true, with head: false, or not there");
+            out["edge"] = true;
         }
         if ((kind == "pane") != p.contains("folded")) throw Refusal("view.presentations: folded is said of a pane, and of nothing else");
         if (kind == "pane") out["folded"] = string(p, "folded", "view.presentations[].", "returns|stays");

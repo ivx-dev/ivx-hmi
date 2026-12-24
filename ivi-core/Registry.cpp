@@ -536,15 +536,16 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             if (!QFile::exists(":" + file)) break;
             scene << "qrc:" + file;
         }
-        bool compact = false, headless = false;
+        bool compact = false, headless = false, edge = false;
         for (const auto& p : ui["presentations"].toArray())
             if (p.toObject()["kind"] == kind) {
                 compact = p.toObject()["compact"].toBool();
                 headless = !p.toObject()["head"].toBool(true);
+                edge = p.toObject()["edge"].toBool();
             }
         std::unique_ptr<QObject> made(around.createWithInitialProperties(
             {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
-             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact}, {"headless", headless},
+             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact}, {"headless", headless}, {"edge", edge},
              {"page", page && kind == "settings"}}));
         auto* frame = qobject_cast<QQuickItem*>(made.get());
         if (!frame) {

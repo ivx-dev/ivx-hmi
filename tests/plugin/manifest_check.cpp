@@ -111,6 +111,7 @@ int main() {
         {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
         {"{id: full, kind: full}", "{id: full, kind: full, size: half}", "only a card has a size"},
         {"id: card, kind: card", "id: card, head: false, kind: card", "head is true or false, of a full one"},
+        {"id: full, kind: full", "id: full, edge: true, kind: full", "edge is true, with head: false"},
         {"kind: card", "kind: pane", "folded is said of a pane"},
         {"kind: card", "kind: card, folded: stays", "folded is said of a pane"},
         {"kind: card", "kind: pane, folded: goes", "folded is not valid"},

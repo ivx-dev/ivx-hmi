@@ -144,12 +144,14 @@ int main(int argc, char** argv) {
     // In the left pane, in its three sizes: the film and its buttons are there whole, and nothing of ours lies over the film.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
-    for (const char* size : {"455 400", "640 400", "910 400"}) {
+    for (const char* size : {"455 400", "640 400", "910 400", "1280 400"}) {
         CHECK(rig.core->ask(QString("size videos ") + size) == "ok" && says(card + " !== null", "true"));
         Rig::wait([] { return false; }, 700);
         rig.core->ask(QString("grab videos videos-pane-") + QString(size).section(' ', 0, 0));
         std::printf("the film in a pane of %s: %s\n", size, qPrintable(js("(r => [r.x, r.y, r.width, r.height, innerWidth, innerHeight].join())(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())")));
-        CHECK(js("(r => r.width >= 200 && r.height >= 200 && r.x >= 0 && r.right <= innerWidth)(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())") == "true");
+        // Its own shape, all the room there is, and the corner of the cross is free of it and of the buttons.
+        CHECK(js("(r => Math.abs(r.width * 9 / 16 - r.height) < 1.5 && (r.width >= innerWidth - 1 || r.height >= innerHeight - 1))(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())") == "true");
+        CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('iframe, [data-f]')].every(at => (r => r.right <= innerWidth - 40 || r.bottom <= innerHeight - 40)(at.getBoundingClientRect()))") == "true");
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('[data-f]')].every(b => (r => !r.width || r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(b.getBoundingClientRect()))") == "true");
     }
     CHECK(says("told.length > 0", "true"));
@@ -163,6 +165,12 @@ int main(int argc, char** argv) {
     CHECK(js("document.hidden + ' ' + " + card + ".playing") == "false false");
     std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, never unseen, and goes on when a fold ends that paused it");
     CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
+    // Opened, as low as in the car: as high as the card, and the cross at the top right is over nothing.
+    CHECK(rig.core->ask("size videos 892 322") == "ok" && says("innerWidth + ' ' + innerHeight", "892 322"));
+    Rig::wait([] { return false; }, 700);
+    rig.core->ask("grab videos videos-open");
+    CHECK(js("Math.round(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect().height)") == "322");
+    CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('iframe, [data-f]')].every(at => (r => r.right <= innerWidth - 56 || r.top >= 56)(at.getBoundingClientRect()))") == "true");
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
 
     CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));

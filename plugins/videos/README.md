@@ -23,6 +23,7 @@ The rest is generated: `plugins/generate plugins/videos`. The tests have a stand
 (`tests/node-plugin/own/videos_page.cpp`) and ask nothing of the real one; `own/videos_real.cpp` plays the real one's film,
 by hand: it needs the network.
 
-**In the left pane** (`kind: pane`) it is the same page: the film at half the width, or over the middle, with its buttons under it and the
-cross above it, never on it: YouTube allows nothing in front of its player, and no sound of a film that is not shown. So a film that is
-hidden is paused; when a fold paused it, it goes on as the pane comes back.
+**In the left pane** (`kind: pane`) and opened it is the same page, from edge to edge: the film as large as its shape allows, its
+buttons in one row under it, or beside it where the place is wide, and the cross never on it. YouTube allows nothing in front of its
+player, and no sound of a film that is not shown. So a film that is hidden is paused; when a fold paused it, it goes on as the pane comes
+back.
