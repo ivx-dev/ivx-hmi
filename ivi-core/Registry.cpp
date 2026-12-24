@@ -361,6 +361,9 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     nodes_->car = [this](CarState now) {
         QMetaObject::invokeMethod(this, [this, now] { car_ = now; emit carChanged(); }, Qt::QueuedConnection);
     };
+    nodes_->processes = [this](const std::map<uint32_t, PluginProcess>& now) {
+        QMetaObject::invokeMethod(this, [this, now] { processes_ = now; notify(); }, Qt::QueuedConnection);
+    };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
 }
 
@@ -368,6 +371,16 @@ void Registry::attached(uint32_t id, const QString& start) {
     starts_[id] = start;
     for (const auto& [name, entry] : entries_)
         if (entry->node && entry->plugin->id == id) return entry->node->attached(start);
+}
+
+const PluginProcess* Registry::process(const QString& id) const {
+    const auto* entry = find(id);
+    const auto at = entry && entry->plugin && entry->plugin->id ? processes_.find(entry->plugin->id) : processes_.end();
+    return at == processes_.end() ? nullptr : &at->second;
+}
+
+void Registry::restart(const QString& id) {
+    if (process(id)) nodes_->restart(find(id)->plugin->id);
 }
 
 bool Registry::isPlugin(const QString& id) const {

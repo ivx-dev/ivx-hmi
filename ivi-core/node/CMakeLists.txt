@@ -1,7 +1,9 @@
 # As BUILD.bazel, for a build with the target's own SDK (IVX_THEIA).
 set(sm system/services/sm/sm)
 theia_nanopb(${PROJECT_SOURCE_DIR}/vehicle/proto ${sm} ${CMAKE_CURRENT_BINARY_DIR})
-add_library(core_node STATIC CoreNode.cc CarWatch.cc ${sm}.pb.c)
+set(supervisor system/supervisor/supervisor)
+theia_nanopb(${CMAKE_CURRENT_SOURCE_DIR}/proto ${supervisor} ${CMAKE_CURRENT_BINARY_DIR})
+add_library(core_node STATIC CoreNode.cc CarWatch.cc SupervisorWatch.cc ${sm}.pb.c ${supervisor}.pb.c)
 target_compile_definitions(core_node PRIVATE QT_NO_KEYWORDS)
 target_include_directories(core_node PRIVATE . .. ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb dials_pb theia::node_library Qt6::Core)

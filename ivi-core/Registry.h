@@ -70,6 +70,10 @@ public:
     // Whether the car stands, from Theia's State Management; Unknown without a node of Core's.
     CarState car() const { return car_; }
 
+    // A plugin's process, from Theia's supervisor. Null: the supervisor does not have it, or has not said.
+    const PluginProcess* process(const QString& id) const;
+    void restart(const QString& id);  // asks the supervisor to start it again
+
 signals:
     // Queued, coalesced invalidation for membership, lifecycle and model
     // changes. Re-read ids(), state() and available() on delivery.
@@ -90,6 +94,7 @@ private:
     QStringList withheld_;
     PlatformSource platform_;
     CarState car_ = CarState::Unknown;
+    std::map<uint32_t, PluginProcess> processes_;
 };
 
 }  // namespace ivx

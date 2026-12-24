@@ -80,6 +80,10 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case State: return app.state;
     case Available: return app.available;
     case Error: return app.error;
+    case Process: {  // the supervisor's word, for the Plugins card
+        const auto* p = registry_.process(app.id);
+        return QVariantMap{{"stopped", p && p->stopped}, {"failures", p ? p->failures : 0u}, {"overMemory", p && p->overMemory}};
+    }
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
     }
@@ -89,7 +93,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> FeatureModel::roleNames() const {
     return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Launcher, "launcher"},
             {State, "state"}, {Available, "available"}, {Full, "fullPresentation"},
-            {Card, "cardPresentation"}, {Error, "error"}};
+            {Card, "cardPresentation"}, {Error, "error"}, {Process, "process"}};
 }
 
 }  // namespace ivx::ui

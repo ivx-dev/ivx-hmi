@@ -63,7 +63,7 @@ git_override(
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "b06229941265ba0b98d2af93e7157e73bab9f3aa",
+    commit = "12b7ff0b84695909acf85ad00c6a293bb349828c",
     remote = "https://github.com/perotheia/theia.git",
 )
 

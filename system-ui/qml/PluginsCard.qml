@@ -29,6 +29,7 @@ Frame {
                 required property string error
                 required property var model  // its `state` role: an Item has a `state` of its own
                 readonly property string now: one.model.state
+                readonly property var process: one.model.process  // the supervisor's word, before what the plugin says
                 width: parent?.width ?? 0
                 Q.Row {
                     readonly property real room: width
@@ -39,10 +40,18 @@ Frame {
                     Pill {
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "plugins." + one.featureId
-                        text: one.now === "Failed" ? qsTr("failed") : one.now === "Disabled" ? qsTr("off")
+                        text: one.process.stopped ? qsTr("stopped") : one.now === "Failed" ? qsTr("failed") : one.now === "Disabled" ? qsTr("off")
                             : one.now === "Ready" || one.now === "Active" ? one.available ? qsTr("ready") : qsTr("not answering")
                             : qsTr("starting")
-                        tone: one.now === "Failed" ? "warn" : text === qsTr("ready") ? "good" : "plain"
+                        tone: one.process.stopped || one.now === "Failed" ? "warn" : text === qsTr("ready") ? "good" : "plain"
+                    }
+                    Button {
+                        objectName: "plugins." + one.featureId + ".start"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: one.process.stopped
+                        ghost: true
+                        text: qsTr("Start again")
+                        onPressed: frame.features.restart(one.featureId)
                     }
                     Button {
                         objectName: "plugins." + one.featureId + ".configure"
@@ -52,6 +61,14 @@ Frame {
                         text: qsTr("Configure")
                         onPressed: frame.host.settings(one.featureId, "settings")
                     }
+                }
+                Warn {
+                    objectName: "plugins." + one.featureId + ".process"
+                    visible: text !== ""
+                    text: !one.process.stopped ? one.process.overMemory ? qsTr("It used more memory than it may, and was started again.") : ""
+                        : one.process.failures === 0 ? ""
+                        : (one.process.failures === 1 ? qsTr("It failed once") : qsTr("It failed %1 times").arg(one.process.failures))
+                            + (one.process.overMemory ? qsTr(", the last time because it used more memory than it may.") : ".")
                 }
                 Warn { visible: text !== ""; text: one.error }
             }

@@ -2,6 +2,8 @@
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
+//   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
+//   restart NAME         asks the supervisor to start it again
 //   see NAME             {available, link, start, revision, state} of what its view is given
 //   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
 //   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |
@@ -67,6 +69,12 @@ int main(int argc, char** argv) {
             views[name] = view;
             return "ok";
         }
+        if (w[0] == "process") {
+            const auto* p = core.process(name);
+            if (!p) return "unknown";
+            return QJsonDocument(QJsonObject{{"stopped", p->stopped}, {"failures", int(p->failures)}, {"overMemory", p->overMemory}}).toJson(QJsonDocument::Compact);
+        }
+        if (w[0] == "restart") return core.restart(name), "ok";
         if (w[0] == "see") {
             auto* model = views[name] ? qobject_cast<ivx::NodeModel*>(views[name]->property("model").value<QObject*>()) : nullptr;
             if (!model) return "{}";

@@ -59,6 +59,10 @@ variable of your shell. The radio and the news have it:
 DRIVE=/path/to/count.sh DRIVE_SECONDS=3600 scripts/with-nina web_radio
 ```
 
+`own/counter.cpp` also makes its plugin fail until the supervisor gives it up (CO-04) and starts it again from IVI Core
+(CO-05). In the rig, as in the image, each plugin is in a group of its own with `on_limit: stop_group`, and its node's
+address in the entry (`nodes`) is what IVI Core finds it by.
+
 A stand-in for a system part goes into `FAKES` in `BUILD.bazel`; `beside` names plugins that run next to it.
 
 `mutate.py` puts faults in, one at a time, that these tests must see. `tdb_check.py` reads the radio with Theia's `tdb`.

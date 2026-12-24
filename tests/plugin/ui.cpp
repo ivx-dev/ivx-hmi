@@ -11,6 +11,16 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 using State = ivx::Registry::State;
 
+// IVI Core's node without Theia: what the supervisor says is the test's.
+struct Said : ivx::PluginNodes {
+    std::vector<uint32_t> restarted;
+    QString problem(const ivx::PluginManifest&) const override { return "no nodes here"; }
+    void know(const ivx::PluginManifest&) override {}
+    bool serve(QString*) override { return true; }
+    std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
+    void restart(uint32_t id) override { restarted.push_back(id); }
+};
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     CHECK(argc == 6);
@@ -20,13 +30,16 @@ int main(int argc, char** argv) {
     CHECK(install(root, "web-radio", argv[2], manifest("web-radio", "TestRadio.View").replace("order: 20", "order: 40")));
 
     ivx::ui::Shell shell;
+    auto nodes = std::make_unique<Said>();
+    auto* supervisor = nodes.get();
+    shell.core.useNodes(std::move(nodes));
     CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
     // The library says it is test-radio's: under another name it is refused, and the shell runs on.
     auto found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].reason.contains("another plugin") && shell.core.ids() == QStringList{"radio"});
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
-    text += "settings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
+    text += "id: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
@@ -166,6 +179,32 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.host.mode() == "home"; }));
     CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
     std::puts("PASS UI-PL-05 the dials on the settings page: cards, into one, its controls, out again");
+
+    // The supervisor's word on the plugin's process comes before what the plugin itself says.
+    const auto word = [&](const char* name) { return shell.item(name)->isVisible() ? shell.item(name)->property("text").toString() : QString(); };
+    const auto reads = [&](const char* pill, const char* line) {
+        if (wait([&] { return word("plugins.test-radio") == pill && word("plugins.test-radio.process") == line; }, 2000)) return true;
+        qCritical() << word("plugins.test-radio") << word("plugins.test-radio.process");
+        return false;
+    };
+    CHECK(reads("ready", "") && !shell.item("plugins.test-radio.start")->isVisible());
+    supervisor->processes({{77, {true, 4, false}}, {78, {true, 9, true}}});
+    CHECK(reads("stopped", "It failed 4 times."));
+    CHECK(!shell.item("plugins.radio.start")->isVisible());
+    shot("plugin-stopped");
+    CHECK(click("plugins.test-radio.start") && supervisor->restarted == std::vector<uint32_t>{77});
+    supervisor->processes({{77, {true, 5, true}}});
+    CHECK(reads("stopped", "It failed 5 times, the last time because it used more memory than it may."));
+    shot("plugin-stopped-memory");
+    supervisor->processes({{77, {true, 1, false}}});
+    CHECK(reads("stopped", "It failed once."));
+    supervisor->processes({{77, {true, 0, false}}});
+    CHECK(reads("stopped", ""));
+    supervisor->processes({{77, {false, 0, true}}});
+    CHECK(reads("ready", "It used more memory than it may, and was started again.") && !shell.item("plugins.test-radio.start")->isVisible());
+    supervisor->processes({});
+    CHECK(reads("ready", ""));
+    std::puts("PASS UI-PL-06 a plugin that the supervisor stopped: how often it failed, its memory, and Start again");
 
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.configurable().isEmpty(); }));
     CHECK(shell.item("plugins.test-radio")->property("text") == "off" && shell.host.mode() == "settings");

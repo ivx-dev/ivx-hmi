@@ -448,6 +448,7 @@ int main(int argc, char** argv) {
         CHECK(home() && host.stack().isEmpty() && core.state("radio") == State::Active);
         // Whether the car stands reaches Experience, also one that comes later.
         struct Nodes final : ivx::PluginNodes {
+            void restart(uint32_t) override {}
             QString problem(const ivx::PluginManifest&) const override { return "none here"; }
             void know(const ivx::PluginManifest&) override {}
             bool serve(QString*) override { return true; }

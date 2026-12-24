@@ -78,8 +78,12 @@ struct Rig {
         for (const auto& p : plugins) {
             QJsonObject env{{"THEIA_CONFIG", p.config}, {"IVX_PLUGIN_RUN", root + "/run"}, {"IVX_PLUGIN_STATE", root + "/state"}};
             for (const auto& key : p.env.keys()) env[key] = p.env[key];
-            children << worker(p.package.toUtf8().constData(), {p.program}, env,
-                               {{"mem_limit_bytes", MemoryLimit}, {"nodes", node(p.package + "_plugin", "0xD0495301", p.manifest.id)}});
+            // As in the image: a group of its own, which gives up alone.
+            auto group = tree((p.package + "_group").toUtf8().constData(),
+                              {worker(p.package.toUtf8().constData(), {p.program}, env,
+                                      {{"mem_limit_bytes", MemoryLimit}, {"nodes", node(p.package + "_plugin", "0xD0495301", p.manifest.id)}})});
+            group["on_limit"] = "stop_group";
+            children << group;
         }
         if (!vehicle_.isEmpty())
             children << worker("vehicle_observer", {vehicle_}, {{"IVX_VEHICLE_STANDIN", root + "/vehicle"}}, {{"nodes", node("vehicle_observer", "0xD0495201", 0)}});

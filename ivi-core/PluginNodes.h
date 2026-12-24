@@ -6,9 +6,20 @@
 #include "../plugins/common/ViewLink.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 
 namespace ivx {
+
+// A plugin's process, as Theia's supervisor has it.
+struct PluginProcess {
+    bool stopped = false;     // it does not run, and nobody starts it by himself
+    uint32_t failures = 0;    // when the supervisor has given it up: how often it ended
+    bool overMemory = false;  // the last time it ended, it was over its limit of memory
+    bool operator==(const PluginProcess& o) const {
+        return stopped == o.stopped && failures == o.failures && overMemory == o.overMemory;
+    }
+};
 
 // IVI Core on Theia's transport: its own node, that plugins attach to, and the view
 // nodes it loads. No Theia shows here: node/ is the other side, and a build without it
@@ -29,6 +40,12 @@ public:
     // Null with the reason.
     virtual std::unique_ptr<View> load(const PluginManifest& plugin, ViewLink* link, QString* error) = 0;
 
+    // The supervisor is asked to start this plugin's process again.
+    virtual void restart(uint32_t id) = 0;
+
+    // On a thread of its own, once this serves: the plugins' processes by the plugins' ids, at each change. One that
+    // the supervisor does not have is not among them.
+    std::function<void(const std::map<uint32_t, PluginProcess>&)> processes;
     // On the node's thread: this plugin's process says that it is there.
     std::function<void(uint32_t id, const QString& start)> attached;
     // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.

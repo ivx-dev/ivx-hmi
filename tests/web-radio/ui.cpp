@@ -31,6 +31,7 @@ QVariantMap stations(bool aside = false) {
 }
 
 struct Radio : ivx::PluginNodes {
+    void restart(uint32_t) override {}
     const QString qml;
     ivx::ViewLink* link = nullptr;
     QStringList seen;               // "play groove-salad", "next", ...

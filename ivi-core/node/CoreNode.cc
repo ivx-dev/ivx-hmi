@@ -1,5 +1,6 @@
 #include "PluginNodes.h"
 #include "CarWatch.h"
+#include "SupervisorWatch.h"
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
 #include "lib/CorePort.hh"
@@ -74,6 +75,7 @@ public:
         };
     }
     ~CoreNode() override {
+        supervisor_.reset();
         watch_.reset();
         beat_.reset();
         mux_.stop();
@@ -120,11 +122,16 @@ public:
         turning_ = turned;
         serving_ = true;
         watch_ = std::make_unique<CarWatch>([this](CarState now) { if (car) car(now); });
+        supervisor_ = std::make_unique<SupervisorWatch>([this](const auto& now) { if (processes) processes(now); });
         // The process's own: a view node's ends with it, and a process that has joined a
         // group and says nothing is stopped by the supervisor.
         beat_ = std::make_unique<rt::HeartbeatPublisher>(CorePort::kNodeName);
         if (beat_->open()) beat_->start(1000);
         return true;
+    }
+
+    void restart(uint32_t id) override {
+        if (supervisor_) supervisor_->start(id);
     }
 
     std::unique_ptr<View> load(const PluginManifest& plugin, ViewLink* link, QString* error) override {
@@ -153,6 +160,7 @@ private:
     DialPort dials_;
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
     std::unique_ptr<CarWatch> watch_;
+    std::unique_ptr<SupervisorWatch> supervisor_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
     bool serving_ = false, turning_ = false;

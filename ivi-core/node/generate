@@ -1,0 +1,8 @@
+#!/bin/sh
+# The supervisor's messages, for a build with the target's own SDK: Theia's, copied from THEIA_ROOT. Committed.
+set -eu
+cd "$(dirname "$0")"
+rm -rf proto
+mkdir -p proto/system/supervisor proto/platform_runtime
+cp "$THEIA_ROOT"/platform/proto/system/supervisor/supervisor.proto "$THEIA_ROOT"/platform/proto/system/supervisor/supervisor.options proto/system/supervisor/
+cp "$THEIA_ROOT"/platform/runtime/proto/platform_runtime/runtime.proto "$THEIA_ROOT"/platform/runtime/proto/platform_runtime/runtime.options proto/platform_runtime/

@@ -27,5 +27,33 @@ int main(int argc, char** argv) {
     CHECK(core->says("counter", "counter.line", "") && value("step") == step);
     CHECK(core->press("counter", "counter.set.down") && Rig::wait([&] { return value("down") == true; }));
     std::puts("PASS CO-03 the panel goes on with the next process");
+
+    // It fails again and again, until the supervisor gives it up: ten ends within five seconds (Processes.h).
+    const auto says = [&](bool stopped, int failures) {
+        QString last;
+        const auto want = QJsonObject{{"stopped", stopped}, {"failures", failures}, {"overMemory", false}};
+        if (Rig::wait([&] { return QJsonDocument::fromJson((last = core->ask("process counter")).toUtf8()).object() == want; }, 5000)) return true;
+        qCritical() << "process counter:" << last << "not" << want;
+        return false;
+    };
+    const auto fail = [&](int times) {
+        for (int i = 0, pid = 0; i < times; ++i) {
+            if (!Rig::wait([&] { const int now = Rig::pid(counter); return now && now != pid && (pid = now); }, 3000)) return false;
+            ::kill(pid, SIGKILL);
+        }
+        return Rig::wait([&] { return !Rig::pid(counter); });
+    };
+    CHECK(says(false, 0));
+    QTest::qWait(5100);  // the kill above does not count any more
+    CHECK(fail(10) && says(true, 11));
+    QTest::qWait(1500);
+    CHECK(!Rig::pid(counter) && says(true, 11) && core->ask("process nobody") == "unknown");
+    std::puts("PASS CO-04 it fails until the supervisor gives it up: IVI Core knows it, and how often it failed");
+
+    CHECK(core->ask("restart counter") == "ok" && Rig::wait([&] { return Rig::pid(counter); }) && says(false, 0));
+    CHECK(rig.available(counter) && value("step") == step);
+    CHECK(fail(10) && says(true, 21));
+    CHECK(core->ask("restart counter") == "ok" && says(false, 0) && rig.available(counter));
+    std::puts("PASS CO-05 started again from IVI Core it is as before, and has all its attempts again");
     return 0;
 }

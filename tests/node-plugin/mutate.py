@@ -12,6 +12,7 @@ RADIO = "plugins/web_radio/apps/WebRadioPlugin/impl/WebRadioPlugin_handlers.cc"
 VIEW, MODEL, CORE = "plugins/common/View.h", "ivi-core/NodeModel.cpp", "ivi-core/node/CoreNode.cc"
 LOGIC, CHECK, PROCESSES = "plugins/web_radio/radio/Radio.cpp", "tests/node-plugin/Rig.h", "tests/node-plugin/Processes.h"
 KEPT = "plugins/common/Kept.cc"
+WATCH = "ivi-core/node/SupervisorWatch.cc"
 SETTINGS, SETTINGS_VIEW = "plugins/common/Settings.h", "plugins/common/SettingsView.h"
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
 M = [
@@ -33,6 +34,11 @@ M = [
  (VIEW, "a view does not look for its plugin again", 'if (what == "there" || what == "retry") reach(node);', "if (what == \"retry\") reach(node);"),
  (MODEL, "a new start is never shown", "next.revision <= latest_.revision : !next.read", "next.revision <= latest_.revision : !latest_.start.isEmpty()"),
  (CORE, "attaching is not passed on", "            attached(id, QString::fromUtf8(start));\n", ""),
+ (WATCH, "the supervisor's word: the last failure is not counted", "row.restart_count + 1", "row.restart_count"),
+ (WATCH, "the supervisor's word: a plugin given up is not stopped", "p.stopped = row.state == 0;", ""),
+ (WATCH, "the supervisor's word: every plugin's is the first one's", "return uint32_t(std::strtoul(end + 1, nullptr, 0));", "return 1;"),
+ (WATCH, "the supervisor's word: a change is not told", "    if (now == last_) return;\n", "    if (now.size() == last_.size()) return;\n"),
+ (WATCH, "the supervisor's word: starting again is not asked for", "        wanted_.insert(id);\n", ""),
  (CHECK, "every plugin's entry starts the first one's process", "{p.program}, env", "{plugins[0].program}, env"),
  (PROCESSES, "the supervisor does not start it again", '{"restart", "permanent"}', '{"restart", "temporary"}'),
 ]
