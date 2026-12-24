@@ -18,7 +18,8 @@ system:
 view:
   title: Videos
   icon: video
+  scene: glow
   library: libVideosView.so
   web: true                # Nina Live's video card: web/
   order: 45
-  presentations: [{id: full, kind: full}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}]

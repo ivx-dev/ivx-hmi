@@ -110,6 +110,7 @@ int main() {
         {"  launcher: true", "  launcher: yes", "view.launcher"},
         {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
         {"{id: full, kind: full}", "{id: full, kind: full, size: half}", "only a card has a size"},
+        {"id: card, kind: card", "id: card, head: false, kind: card", "head is true or false, of a full one"},
         {"id: card, kind: card", "id: full, kind: card", "twice: full"},
         {"id: card, kind: card", "id: other, kind: full", "more than one full"},
         {"kind: card", "kind: card, region: media", "unknown key view.presentations[].region"},

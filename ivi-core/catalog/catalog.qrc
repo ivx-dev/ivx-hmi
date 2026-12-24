@@ -11,6 +11,7 @@
     <file>Frame.qml</file>
     <file>Ground.qml</file>
     <file>Heading.qml</file>
+    <file>Numbers.qml</file>
     <file>Image.qml</file>
     <file>Line.qml</file>
     <file>List.qml</file>

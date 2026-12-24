@@ -15,7 +15,6 @@ namespace ivx::ui {
 struct PresentationDescriptor {
     QString id;      // qualified, "<feature>.<name>"
     QString kind;    // card | full | persona | external
-    bool half = false;  // card only: it may share its row on Home (`size: half`)
 };
 
 // application descriptor: a registered feature as the System UI sees it.
@@ -23,7 +22,8 @@ struct ApplicationDescriptor {
     QString id;
     QString name;
     QString icon;
-    int order = 100;
+    int order = 100;    // of its tab
+    int number = 0;     // a plugin's id, by which those that Home does not name follow
     bool launcher = true;
     bool mandatory = false;
     QString state;  // Core lifecycle state, by name

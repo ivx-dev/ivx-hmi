@@ -1,5 +1,5 @@
 load("//bazel:qt.bzl", "qt_build")
-load(":plugins.bzl", "node_plugin")
+load(":plugins.bzl", "home_test", "node_plugin")
 
 # What the plugins' own checks need of their plugins: stand-ins for system parts.
 FAKES = [
@@ -17,6 +17,7 @@ qt_build(
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
         "//ivi-core/web",
+        "//system-ui:HomeColumn.h",
         "//tests/audiod:Fixture.h",
         "//tests/plugin:Support.h",
         "@noble_yaml//:ROOT",
@@ -55,3 +56,15 @@ node_plugin("agenda", "Agenda", served = True)
 node_plugin("calendar", "Calendar", served = True)
 
 node_plugin("videos", "Videos", beside = {"counter": "Counter"})
+
+# Their cards together, as Home has them.
+home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "hvac": "", "videos": "", "weather": "", "web_radio": ""}, {
+    "agenda": "Agenda",
+    "feeds": "Feeds",
+    "hvac": "Hvac",
+    "narration": "Narration",
+    "timers": "Timers",
+    "videos": "Videos",
+    "weather": "Weather",
+    "web_radio": "WebRadio",
+})

@@ -251,7 +251,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return radioCard->height() == 80 && !item("home.bar")->isVisible(); }));
     using ivx::ui::homeColumn;
     CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 890, 10) ==
-          QList<QRectF>({{0, 0, 890, 100}, {0, 110, 440, 60}, {450, 110, 440, 90}, {0, 210, 890, 70}, {0, 290, 890, 50}}));
+          QList<QRectF>({{0, 0, 890, 100}, {0, 110, 440, 90}, {450, 110, 440, 90}, {0, 210, 890, 70}, {0, 290, 890, 50}}));
     // More buttons than fit (a long title stands for them): the one in front is moved into sight, and
     // Home stays where it is.
     CHECK(!item("policy") && item("launcher.radio")->property("icon").toString() == "radio");

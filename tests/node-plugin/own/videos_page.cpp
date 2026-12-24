@@ -25,7 +25,7 @@ addEventListener("message", async ({data}) => {
               other: await tried(fetch("https://elsewhere.example/", {mode: "no-cors"})),
               core: await tried(fetch("ivx-card://videos/-/call", {method: "POST", body: "{}"}))})
     }
-    if (func === "grow") globalThis.much = Array.from({length: 250}, () => new Uint8Array(1 << 20).fill(7))
+    if (func === "grow") globalThis.much = Array.from({length: 550}, () => new Uint8Array(1 << 20).fill(7))
     if (func === "playVideo") state = 1
     if (func === "pauseVideo") state = 2
     if (func) tell({func})
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     });
     CHECK(server.listen(QHostAddress::LocalHost));
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-certificate-errors --host-resolver-rules=\"MAP * 127.0.0.1:" + QByteArray::number(server.serverPort()) + "\"");
-    qputenv("IVX_PAGES_ADDRESS", "https://car.example/");
+    qputenv("IVX_PAGES_ADDRESS", "http://localhost:8770/");
 
     auto& mine = rig.plugin("videos");
     const auto films = rig.root + "/plugins/videos/web/films.json";
@@ -80,6 +80,7 @@ int main(int argc, char** argv) {
     text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true").replace("ivx-view/2]", "ivx-view/2, web-view/1]");
     CHECK(QDir().mkpath(other + "web") && write(other + "web/index.html", "<!doctype html><script src='/-/ivx.js'></script>"));
     CHECK(QFile::remove(other + "plugin.yaml") && write(other + "plugin.yaml", text.toUtf8()));
+    CHECK(QFile::remove(films) && write(films, R"({"playlist": "", "video": ""})"));
     CHECK(rig.start() && rig.show(mine, "full"));
     const auto js = [&](const QString& what) { return rig.core->ask("page videos " + what); };
     const auto says = [&](const QString& what, const QString& want, int ms = 15000) {
@@ -96,7 +97,7 @@ int main(int argc, char** argv) {
     CHECK(line("Films are shown while the car is parked") && js("document.querySelector('iframe, nina-video-card') === null") == "true" && asked.isEmpty());
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     CHECK(rig.core->ask("parked yes") == "ok" && says("told.length > 0", "true"));
-    CHECK(asked.contains("www.youtube-nocookie.com /embed/videoseries") && shows == "https://car.example/" && line(""));
+    CHECK(asked.contains("www.youtube-nocookie.com /embed/videoseries") && shows == "http://localhost:8770/" && line(""));
     std::puts("PASS VI-02 a film is there only while the car is parked, and the player is told who shows it");
 
     CHECK(says("told[0].own + told[0].film", "camecame") && js("told[0].other + told[0].core") == "refusedrefused");

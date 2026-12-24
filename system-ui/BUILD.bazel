@@ -1,6 +1,6 @@
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["CMakeLists.txt"])
+exports_files(["CMakeLists.txt", "HomeColumn.h"])
 
 # The System UI and its scenario test host (the test's features are runtime data).
 qt_build(

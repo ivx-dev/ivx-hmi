@@ -20,4 +20,4 @@ view:
   order: 20
   presentations:
     - {id: full, kind: full}
-    - {id: card, kind: card}
+    - {id: card, kind: card, compact: true}

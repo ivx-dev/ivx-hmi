@@ -7,8 +7,10 @@ Q.Flickable {
     required property Q.QtObject model
     property string line            // what is so now, in a few words: it stands under the title
     property bool standIn: false    // what `line` says is not the car's own: it gets a ground, to be read on any picture
+    property bool beside: false     // of a compact card: its elements stand at the end of the line and not under it
     default property alias elements: column.data
 
+    readonly property real across: column.implicitWidth
     clip: true
     contentWidth: width
     contentHeight: column.height

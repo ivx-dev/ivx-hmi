@@ -83,7 +83,7 @@ struct Registry::Entry : QObject {
     }
 
     Entry(Registry& owner, const PluginManifest& plugin, const QString& socket)
-        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"ui", plugin.ui}}), plugin(plugin),
+        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"number", int(plugin.id)}, {"ui", plugin.ui}}), plugin(plugin),
           socket(socket), loader(plugin.library) {}
 
     ~Entry() override {
@@ -537,12 +537,15 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             if (!QFile::exists(":" + file)) break;
             scene << "qrc:" + file;
         }
-        bool compact = false;
+        bool compact = false, headless = false;
         for (const auto& p : ui["presentations"].toArray())
-            if (p.toObject()["kind"] == kind) compact = p.toObject()["compact"].toBool();
+            if (p.toObject()["kind"] == kind) {
+                compact = p.toObject()["compact"].toBool();
+                headless = !p.toObject()["head"].toBool(true);
+            }
         std::unique_ptr<QObject> made(around.createWithInitialProperties(
             {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
-             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact},
+             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact}, {"headless", headless},
              {"page", page && kind == "settings"}}));
         auto* frame = qobject_cast<QQuickItem*>(made.get());
         if (!frame) {

@@ -2,6 +2,7 @@
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
+//   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
 //   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
 //   nina NAME            why Nina does not take it, or nothing
 //   restart NAME         asks the supervisor to start it again
@@ -11,6 +12,7 @@
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
 //                        ITEM of a panel that is a page: #ID, an element in it (text, press)
+//   touch NAME X Y       a finger on a place of a panel that is a page
 //   drag NAME ITEM DX DY a finger from its middle, so far
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
@@ -19,6 +21,7 @@
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
+#include "HomeColumn.h"
 #include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
@@ -94,6 +97,34 @@ int main(int argc, char** argv) {
             view->setSize({800, 500});
             views[name] = view;
             return "ok";
+        }
+        if (w[0] == "home") {
+            struct Card { QString id; QQuickItem* item; int number; };
+            std::vector<Card> cards;
+            for (const auto& id : core.ids()) {
+                if (core.state(id) == State::Registered && !core.initialize(id)) return core.error(id);
+                if (!QTest::qWaitFor([&] { return core.state(id) != State::Starting; }, 5000)) return "slow";
+                if (auto* card = core.present(id, "card")) cards.push_back({id, card, core.manifest(id)["number"].toInt()});
+            }
+            std::stable_sort(cards.begin(), cards.end(), [](const auto& a, const auto& b) {
+                return std::pair(ivx::ui::homePlace(a.id), a.number) < std::pair(ivx::ui::homePlace(b.id), b.number); });
+            QStringList said;
+            for (int round = 0; round < 2; ++round) {  // a height may follow from the width
+                QList<ivx::ui::HomeCard> sizes;
+                for (const auto& one : cards) sizes << ivx::ui::HomeCard{one.item->implicitHeight(), ivx::ui::homeHalf(one.id)};
+                const auto places = ivx::ui::homeColumn(sizes, name.toDouble(), 10);
+                said.clear();
+                for (size_t i = 0; i < cards.size(); ++i) {
+                    auto* card = cards[i].item;
+                    card->setParentItem(window.contentItem());
+                    card->setPosition(places[i].topLeft());
+                    card->setSize(places[i].size());
+                    views[cards[i].id] = card;
+                    said << QString("%1 %2 %3").arg(cards[i].id).arg(places[i].y()).arg(places[i].height());
+                }
+                QTest::qWait(100);
+            }
+            return said.join('|');
         }
         if (w[0] == "process") {
             const auto* p = core.process(name);

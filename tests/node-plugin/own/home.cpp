@@ -1,0 +1,31 @@
+// Home with every plugin's card, in the owner's order (system-ui/HomeColumn.h), as wide as it is beside Nina's panel.
+#include "Rig.h"
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    Rig rig(argc, argv);
+    CHECK(rig.start());
+    auto& core = *rig.core;
+    QStringList order, places;
+    CHECK(Rig::wait([&] {
+        places = core.ask("home 890").split('|');
+        order.clear();
+        for (const auto& one : places) order << one.split(' ')[0];
+        return order.size() == 8;
+    }));
+    CHECK(order == QStringList({"weather", "web-radio", "hvac", "agenda", "timers", "feeds", "videos", "narration"}));
+    CHECK(core.says("hvac", "hvac.numbers", "21.5°|22.0°") && core.says("videos", "videos.line", "while the car is parked"));
+    Rig::wait([] { return false; }, 5000);  // the grounds, and what the pages say
+    places = core.ask("home 890").split('|');
+    std::printf("%s\n", qPrintable(places.join('\n')));
+    CHECK(core.ask("grab weather home") == "ok");
+    const auto high = [&](int i) { return places[i].split(' ')[2].toDouble(); };
+    CHECK(high(0) < 70 && high(1) < 90 && high(1) == high(2) && high(3) == high(4) && high(5) == high(6));
+    std::puts("PASS HO-01 the weather's line, radio and climate, agenda and timers, news and videos, then the others");
+
+    CHECK(core.ask("press web-radio web-radio.play") == "ok" && Rig::wait([&] { return core.ask("text web-radio web-radio.line") != "ask for a station"; }));
+    std::printf("the radio says: %s\n", qPrintable(core.ask("text web-radio web-radio.line")));
+    std::puts("PASS HO-02 the radio's button is over its card");
+    CHECK(rig.supervisor->end());
+    return 0;
+}

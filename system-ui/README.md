@@ -18,7 +18,7 @@ A feature joins the System UI through the `ui` block of its manifest. See the
 - the name, icon and order;
 - whether the feature appears in the launcher;
 - its presentations, each with a kind: `full` (Panel.qml) or `card`
-  (Card.qml, on Home as high as its `implicitHeight`; two cards of `size: half` in a row share it).
+  (Card.qml, on Home as high as its `implicitHeight`; the order and which share a row: `HomeColumn.h`).
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.

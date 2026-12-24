@@ -10,6 +10,7 @@ Button 1.0 Button.qml
 Note 1.0 Note.qml
 Warn 1.0 Warn.qml
 Heading 1.0 Heading.qml
+Numbers 1.0 Numbers.qml
 Text 1.0 Text.qml
 Controls 1.0 Controls.qml
 Trouble 1.0 Trouble.qml

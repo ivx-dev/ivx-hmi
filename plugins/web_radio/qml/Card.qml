@@ -1,16 +1,12 @@
 import QtQml
 import IVX.Catalog
 
-// Home: only its controls and what plays, as Live's Radio there.
+// Home: what plays, or why nothing does, and its controls beside it.
 Content {
     id: card
     readonly property Radio radio: Radio { model: card.model }
-    line: radio.line
+    line: radio.problem || radio.line
+    beside: true
 
-    Buttons { radio: card.radio }
-    Trouble {
-        objectName: "web-radio.problem"
-        visible: text !== ""
-        text: card.radio.problem
-    }
+    Buttons { radio: card.radio; topPadding: 0 }
 }

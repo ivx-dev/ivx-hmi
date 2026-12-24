@@ -14,4 +14,4 @@ view:
   order: 90
   presentations:
     - {id: full, kind: full}
-    - {id: card, kind: card, size: half}
+    - {id: card, kind: card, compact: true}

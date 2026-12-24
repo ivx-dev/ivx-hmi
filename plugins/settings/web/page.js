@@ -17,7 +17,8 @@ const Cards = [
         ".minus": "quieter", ".plus": "louder", ".hear": "sample", ".row:has(.d)": "bubble_here", ".reset": "bubble_reset"},
         words: {".sub": "how far her voice carries", ".content > .note:last-child": "Drag the bubble's edge, or − and +: her voice carries to it. To calibrate, size it until she is comfortable where you sit, then Save. The music has the volume in the bar."},
         style: ".plan { width: auto !important; height: 190px; margin: 0 auto; }"},     // beside it the page is dragged,
-    {tag: "nina-models-card", from: s => s.facts?.settings?.task_models, needs: ["task_models"], parts: {
+    {tag: "nina-models-card", from: s => s.facts?.settings, needs: [], parts: {     // without a task runner it says that there is none
+        ".where, .lm, .save, .content > .note:last-child": "task_models",
         ".refresh": "task_models_refresh", ".think": "task_thinking"}},
 ]
 const Before = ["dnd", "dnd_spans", "wake_word", "noise_filter"]     // of a Nina that does not say it yet

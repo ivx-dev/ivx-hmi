@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-05 her process is killed: the page has the new one's state, and hears it");
 
     js("(globalThis.before = __ninaTransport.call, __ninaTransport.call = async (...a) => { const s = await before(...a); delete s.does; return s }, __ninaTransport.stream().dispatchEvent(new Event('up')), 1)");
-    CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,settings"));
+    CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,settings,models") && js("shown('models', '.ml', '.where', '.save', '.think', '.refresh')") == "10000");
     CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0')") == "011000");
     std::puts("PASS NS-07 a Nina that does not say what she does: do not disturb, as before");
     CHECK(rig.supervisor->end());

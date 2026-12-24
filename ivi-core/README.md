@@ -63,7 +63,7 @@ view:
   launcher: true                # default; needs a full presentation
   presentations:                # at most one of each kind
     - {id: full, kind: full}                    # Panel.qml
-    - {id: card, kind: card, size: half}        # Card.qml; size, compact, scene and focus: catalog/README.md
+    - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
@@ -132,14 +132,14 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
 
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
-  plugin's. `IVX_PAGES_ADDRESS` (https://…) is what such a frame gets as its Referer, by which YouTube asks who shows it. Nothing of a page is kept.
+  plugin's. `IVX_PAGES_ADDRESS` (https://…, or http://localhost:… as Nina Live's own page) is what such a frame gets as its Referer, by which YouTube asks who shows it. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.
-- All pages are in one renderer; YouTube's player, from outside, has one of its own, with the
-  same bound: when it is ended, the page that may have it is loaded again. When it ends, each is loaded again; the third time within a minute a page stays
+- All pages are in one renderer; YouTube's player, from outside, has one of its own, with a
+  bound of 500 MiB: when it is ended, the page that may have it is loaded again. When it ends, each is loaded again; the third time within a minute a page stays
   away, says so and has "Start again". Core ends the renderer when it has more than 200 MiB of its own (`RssAnon`, looked at each second);
   what it shares with the engine's other processes, drawn pictures above all, is not counted.
 - A build without the engine offers no `web-view/1`, and refuses such a plugin by that name. The rest runs.

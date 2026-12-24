@@ -18,7 +18,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
     with her, and own/<package>_nina.cpp makes <package>_own_with_nina: for scripts/with-nina. So does
     own/<package>_judge_nina.cpp <package>_judge_with_nina, with a stand-in judge of its deeds in her core and the
     vehicle's stand-in, which says who sits where; and own/<package>_product_nina.cpp <package>_product_with_nina, with
-    her core as a product has it, without a judge.
+    her core as a product has it, without a judge. own/<package>_real.cpp makes <package>_real, run by hand: it needs the network.
 
     Args:
       package: the last word of its Artheia package, and its module's name in MODULE.bazel.
@@ -47,6 +47,8 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
         checks.append((sh_binary, package + "_judge_with_nina", ":%s_judge_nina_check" % package, alone + ([] if vehicle else ["//vehicle:vehicle-standin"])))
     if "own/%s_product_nina.cpp" % package in own:
         checks.append((sh_binary, package + "_product_with_nina", ":%s_product_nina_check" % package, alone))
+    if "own/%s_real.cpp" % package in own:
+        checks.append((sh_binary, package + "_real", ":%s_real_check" % package, alone))
     for rule, name, check, plugins in checks:
         parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins + (["//vehicle:vehicle-standin"] if vehicle else [])
         rule(
@@ -58,3 +60,24 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
             # TIPC's names are the namespace's: nothing outside is met.
             **({"size": "medium", "tags": ["block-network", "resources:tipc:1"]} if rule == sh_test else {})
         )
+
+def home_test(models, nodes):
+    """home_test: own/home.cpp with all of these plugins at once.
+
+    Args:
+      models: package to its model's name, where that is another.
+      nodes: package to the scaffold's name for its node.
+    """
+    parts = [":home_check", "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"]
+    for package, node in nodes.items():
+        parts = parts + _parts(package, node, models[package] or package)
+    parts.append("//vehicle:vehicle-standin")
+    sh_test(
+        name = "home_test",
+        testonly = True,
+        srcs = ["//tests/plugin:run.sh"],
+        args = ["$(rootpath %s)" % p for p in parts],
+        data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+        size = "medium",
+        tags = ["block-network", "resources:tipc:1"],
+    )

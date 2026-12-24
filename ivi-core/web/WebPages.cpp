@@ -1,7 +1,7 @@
 // Pages of plugins, with Qt WebEngine. A page's address is ivx-card://NAME/, answered here from the plugin's folder web/:
 // no socket is opened, and a page reaches its own plugin alone. Of the network it has the hosts that its plugin.yaml names
 // (`hosts`), by https, and so has a frame of one of them within it; every other address is blocked. Such a frame is told
-// who shows it by IVX_PAGES_ADDRESS, https://…, as its Referer: YouTube's player refuses without one.
+// who shows it by IVX_PAGES_ADDRESS, https://… or http://localhost:…, as its Referer: YouTube's player refuses without one.
 //
 //   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
@@ -49,7 +49,9 @@ namespace {
 
 constexpr auto Scheme = "ivx-card";
 constexpr qint64 MaxAsked = 65536;
-constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages and for that of a frame; looked at each second
+constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages; looked at each second
+// A frame's: YouTube's player grows in five minutes to 390 MiB and stays there (measured with the real one, 24 December 2026).
+constexpr qint64 MaxFrameKiB = 500 * 1024;
 using Job = QWebEngineUrlRequestJob;
 
 QByteArray type(const QString& file) {
@@ -201,7 +203,8 @@ class Shut final : public QWebEngineUrlRequestInterceptor {
 public:
     explicit Shut(const Pages& pages) : pages_(pages) {
         const QUrl us(qEnvironmentVariable("IVX_PAGES_ADDRESS"), QUrl::StrictMode);
-        if (us.isValid() && us.scheme() == "https" && !us.host().isEmpty()) us_ = us.toEncoded();
+        const bool own = us.scheme() == "http" && us.host() == "localhost";
+        if (us.isValid() && (own || us.scheme() == "https") && !us.host().isEmpty()) us_ = us.toEncoded();
     }
 
 private:
@@ -328,8 +331,8 @@ private:
         // A frame that is ended says so to nobody: the pages that may have one are loaded again.
         for (const int pid : framesBeside(processes)) {
             const auto own = ownKiB(pid);
-            if (own <= MaxPagesKiB) continue;
-            qWarning("a frame's process %d has %lld MiB, more than %lld: it is ended", pid, own / 1024, MaxPagesKiB / 1024);
+            if (own <= MaxFrameKiB) continue;
+            qWarning("a frame's process %d has %lld MiB, more than %lld: it is ended", pid, own / 1024, MaxFrameKiB / 1024);
             ::kill(pid, SIGKILL);
             for (const auto& item : shown_) {
                 const auto* link = item->property("link").value<PageLink*>();

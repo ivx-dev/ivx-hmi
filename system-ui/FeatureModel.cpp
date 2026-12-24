@@ -35,6 +35,7 @@ void FeatureModel::refresh() {
         app.name = ui["name"].toString();
         app.icon = ui["icon"].toString();
         app.order = ui["order"].toInt(100);
+        app.number = registry_.manifest(id)["number"].toInt();
         app.launcher = ui["launcher"].toBool(true);
         app.mandatory = ui["mandatory"].toBool(false);
         app.state = stateName(registry_.state(id));
@@ -43,7 +44,7 @@ void FeatureModel::refresh() {
         app.generation = registry_.generation(id);
         for (const auto& value : ui["presentations"].toArray()) {
             const auto p = value.toObject();
-            app.presentations.append({p["id"].toString(), p["kind"].toString(), p["size"] == "half"});
+            app.presentations.append({p["id"].toString(), p["kind"].toString()});
         }
         next.applications.append(app);
     }

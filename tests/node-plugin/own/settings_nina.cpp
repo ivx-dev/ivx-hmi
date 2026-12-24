@@ -23,6 +23,12 @@ int main(int argc, char** argv) {
     std::printf("her state: %s\n", qPrintable(js("JSON.stringify(state)")));
     Rig::wait([] { return false; }, 2500);  // its picture comes up
     rig.core->ask("grab settings nina-settings-real");  // with TEST_UNDECLARED_OUTPUTS_DIR
+    CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble,models");
+    CHECK(says("document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('.pl').length", "1"));
+    CHECK(js("[...document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('button, input, select')].filter(at => at.checkVisibility()).length") == "0");
+    js("(document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('details').forEach(at => at.open = true), 1)");
+    CHECK(js("[...document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('button, input, select')].filter(at => at.checkVisibility()).length") == "0");
+    rig.core->ask("grab settings nina-plugins-real");
     std::puts("PASS HS-01 her own node answers, and Live's card is drawn from her state");
 
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");

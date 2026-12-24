@@ -201,7 +201,9 @@ int main(int argc, char** argv) {
         inside->QObject::setParent(made);
         made->setParentItem(window.contentItem());
         QTest::qWait(50);
-        made->setSize({width, made->implicitHeight()});
+        made->setWidth(width);
+        QTest::qWait(50);   // its words are laid out
+        made->setHeight(made->implicitHeight());
         made->setPosition({0, at});
         at += made->height() + 8;
         return made;
@@ -211,13 +213,21 @@ int main(int argc, char** argv) {
     auto* least = card("Weather", "weather", "standIn: true; line: 'fog, 4 °C; today <i>partlycloudy</i> 1/7 °C 1.2 mm, Fri cloudy 4/6 °C 0.3 mm, Sat partlycloudy 2/6 °C, Sun fog 1/3 °C'", "12% 18%", 632);
     CHECK(small->height() == 70);           // 12 + 38 + 8 + 12, as Live's
     CHECK(controls->height() == 126);       // 12 + 38 + 8 + 12 + 44 + 12
-    CHECK(least->height() == 64 && !visual("Weather.name", least)->isVisible());  // two lines of 20, and at least 64
+    CHECK(least->height() == 48 && !visual("Weather.name", least)->isVisible());  // 4 + two lines of 20 + 4
     CHECK(visual("Weather.line", least)->property("text").toString().startsWith("fog") && visual("Weather.line", least)->height() == 40);
     CHECK(visual("Weather.ground", least)->isVisible() && !visual("Radio.ground", controls)->isVisible());
     auto* ground = [&](const QQuickItem* in) { for (auto* i : in->childItems()) if (i->objectName() == "Radio.scene.0") return i; return static_cast<QQuickItem*>(nullptr); }(controls);
     CHECK(ground && ground->width() == 632 && qRound(ground->height()) == qRound(632 * 1402. / 1122));
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));
     shot("cards");
+    {   // An open panel without its head has the cross alone.
+        auto* open = card("Agenda", "app", "line: 'three coming'", "50% 50%", 632);
+        CHECK(visual("Agenda.head", open)->isVisible());
+        open->setProperty("closable", true);
+        open->setProperty("headless", true);
+        CHECK(!visual("Agenda.head", open)->isVisible() && visual("Agenda.close", open)->isVisible() && visual("Agenda.close", open)->mapToItem(open, QPointF()).x() > 560);
+        open->setVisible(false);
+    }
     CHECK(QTest::qWaitFor([&] { return ground->opacity() == 0; }, 8000));  // the second picture, and held there
     auto* second = visual("Radio.scene.1", window.contentItem());
     CHECK(second && second->opacity() == 1 && second->width() > 632 && second->width() < 670);  // no jump: it still settles

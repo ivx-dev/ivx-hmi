@@ -84,7 +84,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -101,6 +101,10 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         } else {
             for (const auto* key : {"size", "compact"})
                 if (p.contains(key)) throw Refusal(QString("view.presentations: only a card has a %1").arg(key));
+        }
+        if (p.contains("head")) {
+            if (kind != "full" || !p["head"].isBool()) throw Refusal("view.presentations: head is true or false, of a full one");
+            out["head"] = p["head"];
         }
         presentations.append(out);
     }

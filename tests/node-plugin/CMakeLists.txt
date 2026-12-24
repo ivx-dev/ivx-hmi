@@ -19,6 +19,6 @@ endforeach()
 
 # A host of node libraries exports Theia's runtime to them (ivi-core/node).
 qt_add_executable(core_host core_host.cpp)
-target_include_directories(core_host PRIVATE ../../ivi-core)
+target_include_directories(core_host PRIVATE ../../ivi-core ../../system-ui)
 target_link_libraries(core_host PRIVATE "${CORE_NODE}" "${CORE_WEB}" ${core} Qt6::WebEngineQuick)
 target_link_options(core_host PRIVATE -rdynamic "-Wl,--exclude-libs,libstdc++.a")

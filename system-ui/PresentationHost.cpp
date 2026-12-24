@@ -578,7 +578,7 @@ void PresentationHost::arrange() {
     const bool settings = settingsSlot_->isVisible();
     if (!settings && !homeSlot_->isVisible()) return;
     QQuickItem* page = settings ? settingsCards_ : homeCards_;
-    constexpr qreal Least = 80, Unsaid = 158;  // Live's 64 at the car's scale; a card that does not say its height
+    constexpr qreal Least = 80, Line = 55, Unsaid = 158;  // Live's 64 at the car's scale; a compact one; one that does not say its height
     QList<QQuickItem*> items;
     QList<HomeCard> cards;
     const auto add = [&](const auto& app) {
@@ -586,10 +586,15 @@ void PresentationHost::arrange() {
         auto* item = (settings ? settings_ : cards_).value(app.id).data();
         if (!item || item->parentItem() != page) return;
         items << item;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, !settings && card && card->half};
+        const auto least = item->property("compact").toBool() ? Line : Least;
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
-    const auto& apps = features_.snapshot().applications;
+    auto apps = features_.snapshot().applications;
+    if (!settings)
+        std::stable_sort(apps.begin(), apps.end(), [](const auto& a, const auto& b) {
+            return std::pair(homePlace(a.id), a.number) < std::pair(homePlace(b.id), b.number);
+        });
     if (settings)
         for (const auto& app : apps)
             if (app.first("settings")) add(app);

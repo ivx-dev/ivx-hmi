@@ -68,6 +68,7 @@ struct Radio : ivx::PluginNodes {
 }  // namespace
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);  // what passed is seen after a crash too
     QGuiApplication app(argc, argv);
     CHECK(argc == 8);
     const auto run = qEnvironmentVariable("RUN"), out = qEnvironmentVariable("OUT");
@@ -172,16 +173,16 @@ int main(int argc, char** argv) {
     host.list = stations(true);
     const char* silent = "No sound from SomaFM Secret Agent · choose another";
     host.tell(6, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
-    CHECK(says("problem", silent) && says("line", "ask for a station"));
-    lines << part("problem")->property("text").toString();
+    CHECK(says("line", silent));
+    lines << part("line")->property("text").toString();
     shot("card-failed");
     int revision = 6;
     for (const char* problem : {"didNotPlay", "stoppedAtOnce", "stoppedPlaying", "wentQuiet", "noOtherStation", "playerNotReachable", "playerNoAnswer",
                                 "playerRefused", "otherSource", "audioNoAnswer", "audioGone", "turnRanOut", "noSuchStation", "nothingPlays", "unknown"}) {
-        const auto before = part("problem")->property("text").toString();
+        const auto before = part("line")->property("text").toString();
         host.tell(++revision, radio("stopped", "", "", problem, "SomaFM Secret Agent"));
-        CHECK(wait([&] { return part("problem")->property("text").toString() != before; }));
-        lines << part("problem")->property("text").toString();
+        CHECK(wait([&] { return part("line")->property("text").toString() != before; }));
+        lines << part("line")->property("text").toString();
     }
     CHECK(lines.size() == 21 && !lines.contains(""));  // each its own words
     host.tell(30, radio("tuning", "groove-salad", "SomaFM Groove Salad"));  // a word of a later radio
@@ -192,17 +193,17 @@ int main(int argc, char** argv) {
     host.tell(31, radio("stopped"));
     CHECK(says("line", "ask for a station") && press("play"));
     host.answer("play", done("playerNotReachable"));
-    CHECK(says("problem", "The player is not there") && wait([&] { return part("play")->isEnabled(); }));
+    CHECK(says("line", "The player is not there") && wait([&] { return part("play")->isEnabled(); }));
     host.tell(32, radio("playing", "drone-zone", "SomaFM Drone Zone"));
     CHECK(says("line", "SomaFM Drone Zone"));
-    CHECK(wait([&] { return part("problem")->property("text") == ""; }, 500));  // the refusal ends with the state it was about
+    // the refusal ends with the state it was about
     CHECK(press("next"));
     host.link->answered(host.open.at("next"), false, {});
-    CHECK(says("problem", "The radio did not answer") && says("line", "SomaFM Drone Zone"));  // it still does
+    CHECK(says("line", "The radio did not answer"));
     CHECK(part("play")->isEnabled());
-    CHECK(wait([&] { return part("problem")->property("text") == ""; }, 6000));  // said for a while
+    CHECK(wait([&] { return part("line")->property("text") == "SomaFM Drone Zone"; }, 6000));  // said for a while, and it still plays
     CHECK(press("next") && says("line", "SomaFM Drone Zone"));  // nobody answers at all: Core's own bound
-    CHECK(wait([&] { return part("problem")->property("text") == "The radio did not answer"; }, 7000) && part("next")->isEnabled());
+    CHECK(wait([&] { return part("line")->property("text") == "The radio did not answer"; }, 7000) && part("next")->isEnabled());
     std::puts("PASS WR-04 a refused call says why; an unanswered one gives the buttons back");
 
     // ---- The station before, once there was one.
