@@ -1,6 +1,8 @@
 #!/bin/sh
 # run.sh BINARY [FILE...]: offscreen, empty environment, the binary's own RUNPATH.
 # Unix socket paths are short, so the sockets get a directory of their own.
+# One clock, UTC: the pinned C library does not find the host's zone and the web engine does, so between the host's
+# midnight and UTC's a page and its test had two dates.
 # Chromium's sandbox needs a user namespace, which a test machine may not allow; the product has it.
 set -eu
 libs=$(readelf -d "$1" | sed -n 's/.*Library runpath: \[\(.*\)\]/\1/p')
@@ -21,7 +23,7 @@ for file; do
     case $file in /*) ;; *) file=$PWD/$file ;; esac
     set -- "$@" "$file"
 done
-timeout "${DRIVE_SECONDS:-270}" env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
+timeout "${DRIVE_SECONDS:-270}" env -i TZ=UTC HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
     QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINEPROCESS_PATH="$run/web-process" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="${libs##*:}/../../share/fonts/truetype/dejavu" \
     PIPEWIRE_MODULE_DIR="$pw/pipewire-0.3" SPA_PLUGIN_DIR="$pw/spa-0.2" \
     PIPEWIRE_CONFIG_DIR="$pw/../../share/pipewire" PIPEWIRE_RUNTIME_DIR="$run" \
