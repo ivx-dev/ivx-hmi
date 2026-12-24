@@ -21,7 +21,7 @@ for file; do
     case $file in /*) ;; *) file=$PWD/$file ;; esac
     set -- "$@" "$file"
 done
-timeout "${DRIVE_SECONDS:-170}" env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
+timeout "${DRIVE_SECONDS:-270}" env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
     QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINEPROCESS_PATH="$run/web-process" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="${libs##*:}/../../share/fonts/truetype/dejavu" \
     PIPEWIRE_MODULE_DIR="$pw/pipewire-0.3" SPA_PLUGIN_DIR="$pw/spa-0.2" \
     PIPEWIRE_CONFIG_DIR="$pw/../../share/pipewire" PIPEWIRE_RUNTIME_DIR="$run" \

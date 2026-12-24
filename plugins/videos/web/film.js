@@ -22,6 +22,7 @@ let card = null, playing = false, said = 0, done = ivx.state.number ?? null, ans
 let back = false     // it was playing when it went out of sight or the car moved: it goes on when that is over. It keeps its turn
                      // of the sound: whoever takes that meanwhile (the radio) has it, and the film stays paused
 let asked = 0        // when it was told to play, until it does
+let wish = 0, anew = false   // since when it is to run and does not; the player was loaded a second time for that
 let held = "", since = 0     // why nobody may see it or does: it is paused; since when
 let unseen = false, away = 0 // nobody sees it; the moment between two places of a page that is moved does not count
 const frame = () => card.shadowRoot.querySelector("iframe")
@@ -60,6 +61,11 @@ function open() {
     card.setConfig({...chosen, autoplay: false, mute: false, height: "100%"})
     card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, ours]
     fit()
+    const its = card
+    card.shadowRoot.querySelector("[data-f=play]").addEventListener("click", () => {    // the card's own button, which tells the player itself
+        wish = its.playing ? 0 : Date.now()
+        anew = false
+    })
     main.replaceChildren(card)
     playing = answered = false
     begun = Date.now()
@@ -69,8 +75,8 @@ function close() {
     card = null
     back = false
     held = ""
-    start = false
-    asked = 0
+    start = anew = false
+    asked = wish = 0
     if (small) on = false
     main.replaceChildren()
     if (playing) say("closed")
@@ -79,12 +85,35 @@ function close() {
 function hold() {
     if (playing) card.cmd("pauseVideo")
     back = on && (playing || back)
+    wish = 0
 }
 function goOn() {
     if (!card || !back || held) return
     back = false
-    asked = Date.now()
+    asked = wish = Date.now()
     card.cmd("playVideo")
+}
+// Seen once in a guest: a player that knew its film, and stayed black and silent whatever it was told. It is loaded once more; if
+// that does not help either, it is said, and the next press tries again.
+function revive() {
+    const stuck = wish && Date.now() - wish > 8000, deaf = start && !answered && Date.now() - begun > 15000
+    if (held || !stuck && !deaf) return
+    wish = 0
+    if (anew) {
+        start = back = false
+        trouble = "YouTube does not answer"
+        card.cmd("pauseVideo")      // no black picture that seems to play: on Home it is put away
+        card.show(false)
+        if (playing) say("paused")
+        playing = false
+        asked = 0
+        if (small) on = false
+    } else {
+        if (playing) say("paused")
+        open()
+        start = anew = true
+    }
+    show()
 }
 function turn() {
     const was = kind
@@ -117,11 +146,12 @@ function show() {
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
         ivx.look({act: !chosen ? "" : goes() && !waits() ? "pause" : "play", on: goes(), off: !ivx.available || !ivx.typing,
-                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : trouble || name || "Nina's own films"})
+                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : loads() ? "loading…" : trouble || name || "Nina's own films"})
     } else {
-        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : trouble})
+        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : loads() ? "loading…" : trouble})
     }
 }
+const loads = () => !held && (start || wish > 0)
 const goes = () => on && (playing || start || back || asked > 0)
 const waits = () => small && held !== "" && unseen && !document.hidden      // scrolled away: pressed it is brought into view, and goes on
 // The one button. What the person paused in the player itself stays in its place.
@@ -133,6 +163,7 @@ ivx.addEventListener("act", () => {
         return show()
     }
     on = true
+    anew = false
     if (!card) start = true
     else back = true
     show()
@@ -151,6 +182,9 @@ addEventListener("message", event => setTimeout(() => {     // after the card's 
         back = true
         goOn()
     }
+    const state = told.info?.playerState
+    if (state === 1 || state === 2 || told.event === "onError") wish = 0        // 3, it loads: not yet
+    if (state === 1) anew = false
     if (told.event === "onError") trouble = "YouTube does not play this film here"
     else if (card.playing) trouble = ""
     if (card.playing) asked = 0
@@ -170,7 +204,7 @@ ivx.addEventListener("state", () => {
     if (order === "stop") {        // somebody else has the sound: it stays paused, and is put away on Home
         if (small) on = false
         start = back = false
-        asked = 0
+        asked = wish = 0
         card.cmd("pauseVideo")
         return show()
     }
@@ -178,6 +212,7 @@ ivx.addEventListener("state", () => {
         back = on
         return
     }
+    wish = order === "play" ? Date.now() : 0
     card.cmd(order === "play" ? "playVideo" : "pauseVideo")
 })
 // Left, folded away or behind another card it is hidden and not closed: a film that nobody sees is paused, and waits.
@@ -186,6 +221,7 @@ setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
     if (!answered && !trouble && Date.now() - begun > 15000) { trouble = "YouTube does not answer"; show() }
+    revive()
     if (asked && Date.now() - asked > 10000) { asked = 0; show() }
     if (held && playing && Date.now() - since > 2000) return close()       // it does not pause: then there is none
     if ((playing || held && back) && Date.now() - said > 10000) say("playing")

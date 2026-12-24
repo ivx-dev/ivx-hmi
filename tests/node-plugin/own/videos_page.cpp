@@ -31,7 +31,7 @@ addEventListener("message", async ({data}) => {
         wav.set([82,73,70,70,68,3,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,32,3,0,0])
         const sound = new Audio(URL.createObjectURL(new Blob([wav], {type: "audio/wav"})))
         if (await sound.play().then(() => false, e => e.name === "NotAllowedError")) return tell({refused: true})
-        state = 1
+        state = globalThis.stuck ?? 1       // the server's word: it never comes to play
     }
     if (func === "deaf") globalThis.stubborn = true
     if (func === "pauseVideo" && !globalThis.stubborn) state = 2
@@ -56,6 +56,7 @@ int main(int argc, char** argv) {
     QSslServer server;
     server.setSslConfiguration(tls);
     QStringList asked;  // HOST PATH
+    QByteArray stuck;   // the state in which the next player stays
     QByteArray shows;   // who shows the player
     QObject::connect(&server, &QTcpServer::pendingConnectionAvailable, &server, [&] {
         while (auto* one = server.nextPendingConnection()) {
@@ -65,7 +66,7 @@ int main(int argc, char** argv) {
                 const auto host = in.mid(in.indexOf("\r\nHost: ") + 8);
                 asked << host.left(host.indexOf("\r\n")) + " " + in.split(' ').value(1).split('?')[0];
                 if (in.startsWith("GET /embed/")) shows = in.contains("\r\nReferer: ") ? in.mid(in.indexOf("\r\nReferer: ") + 11).split('\r')[0] : "nobody";
-                const QByteArray body = in.startsWith("GET /embed/") ? Player : "ok";
+                const QByteArray body = !in.startsWith("GET /embed/") ? "ok" : stuck.isEmpty() ? Player : QByteArray("<!doctype html><script>stuck = " + stuck + "</script>") + Player;
                 one->write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
                 one->disconnectFromHost();
             };
@@ -302,6 +303,29 @@ int main(int argc, char** argv) {
     Rig::wait([] { return false; }, 2000);
     CHECK(js(card + ".playing") == "false" && Rig::wait([&] { return tall() < 2; }));
     std::puts("PASS VI-11 while it waits unseen another takes the sound: it does not take it back");
+
+    // A player that knows its film and stays black, or loads for ever: it is loaded once more, and no oftener by itself.
+    const auto loads = [&] { return asked.count("www.youtube-nocookie.com /embed/videoseries"); };
+    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    stuck = "3";
+    const auto before = loads();
+    CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }));
+    CHECK(Rig::wait([&] { return loads() == before + 1; }));
+    CHECK(Rig::wait([&] { return js(card + ".shadowRoot.querySelector('iframe') !== null") == "true"; }));
+    stuck.clear();
+    CHECK(line("loading…") && Rig::wait([&] { return loads() == before + 2; }, 20000) && says(card + ".playing", "true") && line("Escape Velocity"));
+    rig.core.reset();
+    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    stuck = "-1";
+    const auto first = loads();
+    CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && Rig::wait([&] { return loads() == first + 2; }, 20000));
+    CHECK(Rig::wait([&] { return rig.core->ask("text videos videos.line") == "YouTube does not answer"; }, 20000));
+    CHECK(rig.core->ask("sign videos videos.act") == "play" && Rig::wait([&] { return tall() < 2; }));
+    Rig::wait([] { return false; }, 12000);
+    CHECK(loads() == first + 2);
+    stuck.clear();
+    CHECK(rig.core->ask("press videos videos.act") == "ok" && Rig::wait([&] { return loads() == first + 3; }, 20000) && says(card + ".playing", "true"));
+    std::puts("PASS VI-12 a player that stays black is loaded once more; if that does not help it is said, and the next press tries again");
     CHECK(rig.supervisor->end());
     return 0;
 }
