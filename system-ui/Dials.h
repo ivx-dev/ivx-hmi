@@ -14,8 +14,10 @@ namespace ivx::ui {
 //   settings         from card to card               out of them     into the marked card
 //   inside a card    from control to control         out of the card  the control is used
 //   none (a call)    -                               -               -
+//   in a page        the page's                      out of it       the page's
 //
-// Left turned is the volume, everywhere. A turn or a press is a use of the card that is up.
+// Left turned is the volume, everywhere but in a page that has asked for both dials (ivi-core/web/ivx.js): then all of
+// both is the page's, until it lets go. A turn or a press is a use of the card that is up.
 // They come from Theia (dials/), not from a window.
 class Dials {
 public:

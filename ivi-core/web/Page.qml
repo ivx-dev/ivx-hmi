@@ -15,6 +15,12 @@ Content {
     property var ends: []                               // of its process, ms, those of the last minute
     readonly property bool stopped: ends.length >= 3
     readonly property Item view: web                    // WebPages.cpp bounds what its process uses
+    // The car's dials (system-ui/Dials.h): whether both are the page's now, where in it the dial stands, and a move for it.
+    readonly property bool dials: !stopped && link.dials
+    readonly property rect mark: stopped ? Qt.rect(0, 0, 0, 0) : link.mark
+    function dial(which: string, by: int) {
+        if (listens) web.runJavaScript("ivx.turned(" + link.text({dial: which, by: by}) + ")")
+    }
     line: stopped ? qsTr("Its page has stopped") : link.line
     standIn: !stopped && link.standIn
     interactive: false
@@ -64,7 +70,11 @@ Content {
             if (request.isMainFrame ? request.url.toString().split("#")[0] !== content.address.toString() : !content.link.framed(request.url)) request.reject()
         }
         onLoadingChanged: info => {
-            if (info.status === WebEngineView.LoadStartedStatus) content.listens = false
+            if (info.status === WebEngineView.LoadStartedStatus) {
+                content.listens = false
+                content.link.dials = false
+                content.link.mark = Qt.rect(0, 0, 0, 0)
+            }
             if (info.status === WebEngineView.LoadFailedStatus) console.warn("the page did not load:", info.url, info.errorString)
         }
         onJavaScriptConsoleMessage: (level, message, number, source) => console.warn(source + ":" + number + ":", message)

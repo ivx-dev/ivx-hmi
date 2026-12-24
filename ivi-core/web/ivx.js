@@ -6,6 +6,11 @@
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
+//   "dial" {detail: {dial, by}}       the car's dials, on the settings page once the person has gone into this page by the left
+//                                     one, else while look({dials: true}): dial "right" or "left", by -1 or 1, 0 is pressed;
+//                                     "in" and "out" say that the dial came and went
+//   ivx.look({dials, mark})           both dials are for this page (else left is the volume, and right pressed leads out);
+//                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it
 //   ivx.kind                          card or full
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
@@ -17,7 +22,7 @@ globalThis.ivx = new class extends EventTarget {
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}
-    #look = {line: "", standIn: false, height: 0}
+    #look = {line: "", standIn: false, height: 0, dials: false, mark: null}
 
     async #post(path, body) {
         const answer = await fetch("/-/" + path, {method: "POST", body: JSON.stringify(body)})
@@ -41,6 +46,9 @@ globalThis.ivx = new class extends EventTarget {
     }
     heard({name, data}) {   // IVI Core's: what the plugin tells beside its state
         this.dispatchEvent(new CustomEvent("heard", {detail: {name, data}}))
+    }
+    turned(what) {   // the System UI's
+        this.dispatchEvent(new CustomEvent("dial", {detail: what}))
     }
     #leave() {
         const field = this.#field

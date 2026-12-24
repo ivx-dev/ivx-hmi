@@ -4,6 +4,7 @@ namespace ivx::ui {
 
 void Dials::turn(Dial event) {
     host_.use();
+    if (host_.projection().dials != exp::Dials::None && host_.toPage(event)) return;
     if (event == Dial::LeftBack || event == Dial::LeftForward) {
         audio_.stepVolume(event == Dial::LeftForward ? 1 : -1);
         return;

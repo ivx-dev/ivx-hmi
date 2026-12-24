@@ -119,6 +119,37 @@ void addControls(const QQuickItem* in, QList<QQuickItem*>& out) {
 }
 }  // namespace
 
+namespace {
+// What is in a frame, if it is a page that can be told of the dials (ivi-core/web/Page.qml).
+QQuickItem* pageIn(const QQuickItem* frame) {
+    auto* content = frame ? frame->property("content").value<QQuickItem*>() : nullptr;
+    return content && content->metaObject()->indexOfProperty("dials") >= 0 ? content : nullptr;
+}
+void tellDial(QQuickItem* page, const QString& which, int by = 0) {
+    QMetaObject::invokeMethod(page, "dial", Q_ARG(QString, which), Q_ARG(int, by));
+}
+}  // namespace
+
+QQuickItem* PresentationHost::dialled() const {
+    const auto asks = [](QQuickItem* page) { return page && page->property("dials").toBool() ? page : nullptr; };
+    if (fullSlot_ && fullSlot_->isVisible()) return asks(pageIn(fullItem_));
+    if (!settingsSlot_ || !settingsSlot_->isVisible()) return nullptr;
+    if (auto* page = inside_ ? pageIn(settingsCard_) : nullptr) return page;
+    for (const auto& frame : settings_)
+        if (auto* page = asks(pageIn(frame))) return page;
+    return nullptr;
+}
+
+bool PresentationHost::toPage(Dial event) {
+    auto* page = dialled();
+    const bool both = page && page->property("dials").toBool();
+    if (!page || (!both && (event == Dial::LeftBack || event == Dial::LeftForward || event == Dial::RightPressed))) return false;
+    const bool left = event == Dial::LeftBack || event == Dial::LeftPressed || event == Dial::LeftForward;
+    const int by = event == Dial::LeftBack || event == Dial::RightBack ? -1 : event == Dial::LeftForward || event == Dial::RightForward ? 1 : 0;
+    tellDial(page, left ? "left" : "right", by);
+    return true;
+}
+
 // What the right dial goes through on the settings page, in the order it is read in.
 QList<QQuickItem*> PresentationHost::settingsStops() const {
     QList<QQuickItem*> out;
@@ -142,6 +173,8 @@ QQuickItem* PresentationHost::marked() const {
 }
 
 QRectF PresentationHost::markedAt() const {
+    if (const auto* page = settingsSlot_ && settingsSlot_->isVisible() ? dialled() : nullptr)
+        if (const auto at = page->property("mark").toRectF(); !at.isEmpty()) return page->mapRectToItem(settingsCards_, at);
     const auto* item = marked();
     if (!item) return {};
     const auto at = item->mapRectToItem(item->parentItem() == homeCards_ ? homeCards_ : settingsCards_, QRectF({}, item->size()));
@@ -168,6 +201,7 @@ void PresentationHost::mark(int by) {
 }
 
 void PresentationHost::unmark() {
+    if (auto* page = inside_ ? pageIn(settingsCard_) : nullptr) tellDial(page, "out");
     marked_.clear();
     settingsCard_ = control_ = nullptr;
     inside_ = false;
@@ -181,6 +215,12 @@ void PresentationHost::expandMarked() {
             return;
         }
         inside_ = settingsCard_;
+        if (auto* page = pageIn(settingsCard_)) {
+            control_ = nullptr;
+            tellDial(page, "in");
+            emit markedChanged();
+            return;
+        }
         const auto stops = settingsStops();
         inside_ = inside_ && !stops.isEmpty();
         control_ = inside_ ? stops.first() : nullptr;
@@ -193,6 +233,7 @@ void PresentationHost::expandMarked() {
 
 bool PresentationHost::leaveMarked() {
     if (!inside_) return false;
+    if (auto* page = pageIn(settingsCard_)) tellDial(page, "out");
     inside_ = false;
     control_ = nullptr;
     emit markedChanged();
@@ -421,6 +462,7 @@ void PresentationHost::refreshSettings() {
         settings_[app.id] = item;
         item->setParentItem(settingsCards_);
         connect(item, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
+        if (auto* page = pageIn(item)) connect(page, SIGNAL(markChanged()), this, SIGNAL(markedChanged()));
     }
     arrange();
     if (configurable() != before) emit changed();

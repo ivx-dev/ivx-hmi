@@ -8,7 +8,7 @@
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
-//   POST /-/look     {line, standIn, height}: for the Frame
+//   POST /-/look     {line, standIn, height, dials, mark}: for the Frame and the car's dials
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
 #include "WebPages.h"
 
@@ -16,6 +16,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMouseEvent>
@@ -106,6 +107,8 @@ class PageLink : public QObject {
     Q_PROPERTY(QString line MEMBER line NOTIFY looked FINAL)
     Q_PROPERTY(bool standIn MEMBER standIn NOTIFY looked FINAL)
     Q_PROPERTY(double height MEMBER height NOTIFY looked FINAL)
+    Q_PROPERTY(bool dials MEMBER dials NOTIFY looked FINAL)
+    Q_PROPERTY(QRectF mark MEMBER mark NOTIFY looked FINAL)
 
 public:
     using QObject::QObject;
@@ -120,6 +123,8 @@ public:
     QString line;
     bool standIn = false;
     double height = 0;
+    bool dials = false;  // both dials are the page's now
+    QRectF mark;         // where the dial stands in it; empty: nowhere
 
     void call(Job* job, const QJsonObject& asked) {
         const auto id = ++last_;
@@ -178,6 +183,9 @@ public:
                 link->line = asked["line"].toString().left(200);
                 link->standIn = asked["standIn"].toBool();
                 link->height = qBound(0., asked["height"].toDouble(), 20000.);
+                link->dials = asked["dials"].toBool();
+                const auto mark = asked["mark"].toArray();
+                link->mark = mark.size() == 4 ? QRectF(mark[0].toDouble(), mark[1].toDouble(), mark[2].toDouble(), mark[3].toDouble()) : QRectF();
                 emit link->looked();
             } else if (path == "/-/ready") {
                 emit link->ready();

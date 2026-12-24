@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Contracts.h"
+#include "Dial.h"
 #include "Experience.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
@@ -81,6 +82,7 @@ public:
     void unmark();
     void expandMarked();  // or, on the settings page, into the marked card; inside it the control is used
     bool leaveMarked();   // out of the card on the settings page; false: it stands in none
+    bool toPage(Dial event);  // a plugin's page that has the dials takes it; false: it is for nobody there
     void use();  // the card that is up was used, if one is
 
     // The persona component, if any: persona decisions are acknowledged once its
@@ -147,6 +149,7 @@ private:
     QPointer<QQuickItem> settingsCard_, control_;  // the same on the settings page; a control: inside the card
     bool inside_ = false;
     QList<QQuickItem*> settingsStops() const;
+    QQuickItem* dialled() const;  // the page that has the dials
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item

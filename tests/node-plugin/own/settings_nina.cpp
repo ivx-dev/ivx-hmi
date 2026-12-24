@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     CHECK(metres("1.0"));  // nina-car-try's file has none: her dialogue's own. A car starts at 2 (car.yaml)
     js("(" + of(".plus") + ".click(), 1)");
     CHECK(metres("1.4"));
-    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = {pointerId: 1, clientX: r.x + (.1 + .25 + 1) * k, clientY: r.y + r.height / 2};"
+    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = {pointerId: 1, clientX: r.x + (.1 + .25 + .6) * k, clientY: r.y + r.height / 2 - .8 * k};"
        " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e)); plan.dispatchEvent(new PointerEvent('pointerup', e)) })(" + of(".plan") + ")");
     CHECK(metres("1.0"));
     js("(" + of(".d") + ".value = '1.2', " + of(".here") + ".click(), 1)");
@@ -60,6 +60,33 @@ int main(int argc, char** argv) {
     js("(" + of(".reset") + ".click(), 1)");
     CHECK(metres("1.0") && says(of(".pts") + ".children.length", "0"));
     std::puts("PASS HS-04 the sound bubble: she keeps what a button, a drag and Save make of it");
+
+    // Its two values by the two dials, as the System UI tells of them.
+    const auto dial = [&](const char* which, int by) { js(QString("(ivx.turned({dial: '%1', by: %2}), 1)").arg(which).arg(by)); };
+    const auto where = [&](const char* want) { return says(of(".d") + ".value", want); };
+    const QString held = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.content > .note:last-child').textContent.startsWith('The dials')";
+    CHECK(where("1.0") && says(of(".who") + ".cx.baseVal.value.toFixed(2)", "1.25"));
+    dial("in", 0);
+    for (int i = 0; i < 9 && js("document.querySelector('main').children[" + QString::number(i) + "].localName") != "nina-bubble-card"; ++i) dial("right", 1);
+    CHECK(js(held) == "false");
+    dial("left", 0);
+    CHECK(says(held, "true"));
+    for (int i = 0; i < 4; ++i) dial("right", 1);
+    CHECK(metres("1.4") && where("1.0"));
+    for (int i = 0; i < 2; ++i) dial("left", -1);
+    CHECK(where("0.8") && metres("1.4"));
+    QTest::qWait(1500);  // she has it
+    dial("left", 0);
+    CHECK(metres("0.8") && says(of(".pts") + ".children.length", "1") && says(of(".r") + ".textContent.includes('+2.9 dB')", "true"));
+    dial("right", 0);
+    CHECK(says(held, "false"));
+    std::puts("PASS HS-05 the left dial is where the person sits, the right one how far she carries, pressed they are saved: as loud as before, there");
+    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = x => ({bubbles: true, composed: true, pointerId: 1, clientX: r.x + (.1 + .25 + x) * k, clientY: r.y + r.height / 2});"
+       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e(.8))); plan.dispatchEvent(new PointerEvent('pointermove', e(1.5))); plan.dispatchEvent(new PointerEvent('pointerup', e(1.5))) })(" + of(".plan") + ")");
+    CHECK(where("1.5") && metres("0.8") && js(held) == "true");
+    js("(" + of(".reset") + ".click(), 1)");
+    CHECK(metres("1.0"));
+    std::puts("PASS HS-06 the dot is dragged and the bubble stays; a touched card has the dials");
     CHECK(rig.supervisor->end());
     return 0;
 }

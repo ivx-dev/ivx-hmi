@@ -183,6 +183,52 @@ int main(int argc, char** argv) {
     CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
     std::puts("PASS UI-PL-05 the dials on the settings page: cards, into one, its controls, out again");
 
+    // A page (ivi-core/web/Page.qml) in that card: what it is told, and when both dials are its own.
+    turn(Dial::RightForward);
+    turn(Dial::RightForward);
+    QPointer<QQuickItem> frame = shell.host.marked();
+    CHECK(frame && frame->property("content").value<QQuickItem*>());
+    const auto own = frame->property("content");
+    QQmlComponent of(qmlEngine(shell.window));
+    of.setData("import QtQuick\nimport IVX.Catalog\nContent { property bool dials: false; property rect mark; property string told\n"
+               "function dial(which: string, by: int) { told += which + by + ' ' } }", {});
+    std::unique_ptr<QObject> made(of.createWithInitialProperties({{"model", frame->property("model")}}));
+    auto* paged = qobject_cast<QQuickItem*>(made.get());
+    if (!paged) qCritical() << of.errorString();
+    CHECK(paged);
+    paged->setParentItem(frame);
+    paged->setY(40);
+    CHECK(frame->setProperty("content", QVariant::fromValue(paged)));
+    const auto told = [&] { const auto t = paged->property("told").toString(); paged->setProperty("told", ""); return t; };
+    const auto gain = [&] { return qRound(shell.audio.baseGain() * 100); };
+    const int loud = gain();
+    for (const auto move : {Dial::LeftPressed, Dial::RightForward, Dial::RightBack, Dial::LeftPressed, Dial::LeftBack}) turn(move);
+    CHECK(told() == "in0 right1 right-1 left0 " && wait([&] { return gain() == loud - 5; }));
+    turn(Dial::LeftForward);
+    CHECK(wait([&] { return gain() == loud; }));
+    paged->setProperty("mark", QRectF(5, 10, 100, 30));
+    emit shell.host.markedChanged();
+    CHECK(shell.host.markedAt() == QRectF(5, frame->y() + 50, 100, 30));
+    turn(Dial::RightPressed);
+    CHECK(told() == "out0 " && shell.host.marked() == frame && shell.host.mode() == "settings");
+    paged->setProperty("dials", true);  // touched
+    for (const auto move : {Dial::LeftForward, Dial::LeftBack, Dial::RightPressed, Dial::RightForward}) turn(move);
+    CHECK(told() == "left1 left-1 right0 right1 " && gain() == loud && shell.host.mode() == "settings");
+    shell.experience->call(true);
+    CHECK(wait([&] { return shell.host.projection().dials == ivx::experience::Dials::None; }));
+    for (const auto move : {Dial::RightForward, Dial::LeftForward}) turn(move);
+    CHECK(told().isEmpty() && wait([&] { return gain() == loud + 5; }));
+    shell.experience->call(false);
+    turn(Dial::LeftBack);
+    CHECK(told() == "left-1 ");
+    paged->setProperty("dials", false);
+    turn(Dial::LeftBack);
+    CHECK(told().isEmpty() && wait([&] { return gain() == loud; }));
+    frame->setProperty("content", own);
+    made.reset();
+    shell.host.unmark();
+    std::puts("PASS UI-PL-07 the dials in a page: the right one is its, both while it asks for both, none in a call");
+
     // The supervisor's word on the plugin's process comes before what the plugin itself says.
     const auto word = [&](const char* name) { return shell.item(name)->isVisible() ? shell.item(name)->property("text").toString() : QString(); };
     const auto reads = [&](const char* pill, const char* line) {
