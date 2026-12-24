@@ -61,7 +61,7 @@ if(IVX_NINA_QT)
     block() # her tests run in the build tree, so a search path there; installed, only her own ($ORIGIN, her
             # module's folder on the target: nina-qt/qt/CMakeLists.txt), never the build machine's
         set(CMAKE_SKIP_RPATH OFF)
-        set(NINA_QT_CAR ON CACHE BOOL "her car panel only" FORCE)
+        set(NINA_QT_CAR ON) # this build only: option() keeps a variable that is set (CMP0077), the cache is left as it is
         add_subdirectory(nina-qt/qt)
     endblock()
 endif()
