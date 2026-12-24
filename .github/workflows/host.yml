@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:  # a newer push ends the run of the older one
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     uses: ivx-dev/.github/.github/workflows/host.yml@1b73ca4e78e13770ad5ed15d42ae4cd9d51d270f
