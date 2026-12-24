@@ -1,0 +1,9 @@
+// Made by plugins/generate from system/nina_agenda/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_nina_agenda;
+
+import "system/nina_agenda/nina_agenda.proto";
+
+service AgendaControl {
+    rpc Now(AgendaNow) returns (AgendaState);
+}

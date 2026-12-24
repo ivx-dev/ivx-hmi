@@ -1,0 +1,16 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/nina_agenda.json", "plugin.yaml"])
+
+# agenda.tar: the folder as it is installed. Its process is Nina's own, so there is nothing in it for her.
+plugin_folder(
+    name = "agenda",
+    package = "nina_agenda",
+    plugin = "agenda",
+    protos = [
+        "//proto/system/nina_agenda:nina_agenda.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/AgendaView/library:AgendaView",
+    web = glob(["web/**"]),
+)

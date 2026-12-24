@@ -1,0 +1,13 @@
+package system.nina_agenda
+
+import system.ivx_plugin.*
+
+composition AgendaPlugin { prototype AgendaPlugin agenda_plugin }    // the tests' stand-in for Nina's process
+composition AgendaView   { prototype AgendaView   agenda_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition AgendaWiring {
+    prototype AgendaPlugin process
+    prototype AgendaView   view
+    connect view.control to process.control
+}

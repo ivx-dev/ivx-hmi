@@ -1,0 +1,8 @@
+{
+  "package": "system.nina_agenda",
+  "nodes": {},
+  "aliases": {
+    "process": "agenda_plugin",
+    "view": "agenda_view"
+  }
+}
