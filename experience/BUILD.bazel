@@ -52,3 +52,25 @@ cc_test(
         ":recorder",
     ],
 )
+
+# The left pane under its rules: the state, the clock, the answers (IVX-HMI 20.11a).
+cc_library(
+    name = "pane",
+    srcs = ["Pane.cpp"],
+    hdrs = ["Pane.h"],
+    copts = ["-std=c++17"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":experience",
+        "//experience/rules",
+    ],
+)
+
+cc_test(
+    name = "pane_host_test",
+    size = "small",
+    srcs = ["pane_host_test.cpp"],
+    args = ["$(location //experience/rules:experience.rules)"],
+    data = ["//experience/rules:experience.rules"],
+    deps = [":pane"],
+)

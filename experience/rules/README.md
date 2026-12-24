@@ -151,8 +151,8 @@ taken out in turn: 46 times `pane_test` failed; the two it cannot see are `pane_
 only refuse. The 44 rules above are untouched by it: `rules_test` still walks its 108 states without a pane, and
 `replay_test` and `equal_test` agree with the reference as before.
 
-Not shown: the pane under a host with a clock and fingers (T, a finger that is down): that part is the host's and is not
-written yet. Not shown: the engine in a guest or on a board (tried from plain C++ on the build machine and with the image's SDK).
+The pane under a host with a clock: [`../Pane.h`](../Pane.h) and its test. Not shown: with fingers; that is the shell's.
+Not shown: the engine in a guest or on a board (tried from plain C++ on the build machine and with the image's SDK).
 
 ## Changing a rule
 

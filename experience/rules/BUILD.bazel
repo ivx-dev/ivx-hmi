@@ -1,13 +1,16 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-# What is in front, as rules (README.md). Held to ../Reference.cpp; nothing asks them yet but these tests.
+# What is in front, as rules (README.md). Held to ../Reference.cpp; ../Pane.cpp asks those of the left pane.
 
 COPTS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-O2"]
+
+exports_files(["experience.rules"])
 
 cc_library(
     name = "rules",
     hdrs = ["Rules.h"],
+    visibility = ["//experience:__pkg__"],
     deps = ["@metis//:metis_rt"],
 )
 
