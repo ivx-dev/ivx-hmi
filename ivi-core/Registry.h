@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 
 class QQuickItem;
 
@@ -72,6 +73,8 @@ public:
 
     // A plugin's process, from Theia's supervisor. Null: the supervisor does not have it, or has not said.
     const PluginProcess* process(const QString& id) const;
+    // Something of the plugin goes on (it plays, waits); none: not known.
+    std::optional<bool> goesOn(const QString& id) const;
     // Why Nina does not take this plugin, in her words, as its process has it from her; empty: she does, or is not there.
     QString ninaRefuses(const QString& id) const;
     void restart(const QString& id);  // asks the supervisor to start it again

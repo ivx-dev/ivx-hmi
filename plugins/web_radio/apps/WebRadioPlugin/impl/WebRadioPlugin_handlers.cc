@@ -82,6 +82,8 @@ template <class M> void stamp(M& m, const WebRadioPluginState& s) {
     m.has_stamp = true;
     put(m.stamp.start, s.start);
     m.stamp.revision = s.radio->state().revision;
+    // Paused by the car, too: it goes on by itself. No `link`: a station that is silent is not the radio's service.
+    m.stamp.active = s.radio->state().phase != Phase::Stopped;
 }
 
 RadioState whole(const WebRadioPluginState& s) {

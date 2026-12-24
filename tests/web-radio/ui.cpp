@@ -16,7 +16,7 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 namespace {
 
 QVariantMap radio(const char* what, const char* station = "", const char* name = "", const char* problem = "", const char* about = "", const char* before = "") {
-    return {{"state", what}, {"station", station}, {"name", name}, {"problem", problem}, {"about", about}, {"before", before}};
+    return {{"state", what}, {"station", station}, {"name", name}, {"problem", problem}, {"about", about}, {"before", before}, {"active", QByteArray(what) != "stopped"}};
 }
 
 QVariantMap done(const char* problem = "") { return {{"done", !*problem}, {"problem", problem}}; }
@@ -277,6 +277,20 @@ int main(int argc, char** argv) {
     QTest::qWait(100);
     CHECK(says("line", "Radio Paradise") && part("play")->isEnabled());
     std::puts("PASS WR-06 its process away: the last state, said to be old; back with a new start, once it has attached");
+
+    // ---- Its open card, docked: it stays while the radio plays or is away, and goes when it stops.
+    const auto docked = [&] { return shell.host.stack().size() == 1 && !shell.host.stack()[0].toMap()["up"].toBool(); };
+    CHECK(clickAt(shell.item("launcher.home")) && wait([&] { return shell.host.mode() == "home" && docked(); }));
+    host.link->reached(false);
+    QTest::qWait(150);
+    CHECK(docked());
+    host.link->reached(true);
+    host.link->told("b", 2, radio("paused", "radio-paradise", "Radio Paradise"), false);
+    QTest::qWait(150);
+    CHECK(docked());
+    host.link->told("b", 3, radio("stopped"), false);
+    CHECK(wait([&] { return shell.host.stack().isEmpty(); }));
+    std::puts("PASS WR-09 its docked card stays as long as the radio goes on, and goes with it");
 
     // ---- A plugin plays and its view is broken: what the person can still do.
     Client player(audio.socket, "broken");

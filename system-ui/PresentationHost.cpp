@@ -527,6 +527,7 @@ void PresentationHost::sync() {
         input.features.push_back(std::move(f));
     }
     experience_->registry(input);
+    for (const auto& f : input.features) experience_->active(f.id, registry_.goesOn(QString::fromStdString(f.id)));
     static_assert(int(CarState::Parked) == int(exp::Car::Parked) && int(CarState::Driving) == int(exp::Car::Driving));
     experience_->car(static_cast<exp::Car>(registry_.car()));
     if (!shownFeature_.isEmpty() && !fullItem_) shownFeature_.clear();  // Core stopped it

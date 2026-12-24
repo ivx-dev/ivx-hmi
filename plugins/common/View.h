@@ -7,6 +7,7 @@
 #include "PgClient.hh"
 #include "TimerService.hh"
 #include "TipcTopology.hh"
+#include "lib/ivx_plugin_codecs.hh"
 
 #include <algorithm>
 #include <memory>
@@ -16,12 +17,25 @@
 namespace ivx {
 namespace rt = ::theia::runtime;
 
+// How the plugin's own service does; empty: not said, it needs none or has not tried yet.
+inline QString word(system_ivx_plugin::PluginLink l) {
+    using namespace system_ivx_plugin;
+    switch (l) {
+    case PLUGIN_LINK_WELL: return "well";
+    case PLUGIN_LINK_UNSET: return "unset";
+    case PLUGIN_LINK_UNSIGNED: return "unsigned";
+    case PLUGIN_LINK_UNREACHABLE: return "unreachable";
+    case PLUGIN_LINK_REFUSED: return "refused";
+    default: return {};
+    }
+}
+
 // What the view node of every plugin does: it takes the plugin's events, reads the
 // state when a connection is made, and makes the person's calls. `Plugin` says how:
 //
 //   using Ref, State                      the plugin's node, its state message
 //   static std::optional<State> read(Ref&)
-//   static QVariantMap map(const State&)  with State::stamp in it or not
+//   static QVariantMap map(const State&)  what the QML reads; `active` and `link` of the stamp are put to it here
 //   static std::optional<QVariantMap> act(Ref&, const ViewCall&, const Tell&)
 //                                         none: no answer. A state in the answer is told
 //
@@ -116,7 +130,12 @@ private:
         }
         link_->answered(call.id, answer.has_value(), answer.value_or(QVariantMap()));
     }
-    void tell(const State& s, bool read) { link_->told(QString::fromUtf8(s.stamp.start), s.stamp.revision, Plugin::map(s), read); }
+    void tell(const State& s, bool read) {
+        QVariantMap state = Plugin::map(s);
+        state.insert("active", s.stamp.active);
+        state.insert("link", word(s.stamp.link));
+        link_->told(QString::fromUtf8(s.stamp.start), s.stamp.revision, state, read);
+    }
     void lose() {
         ref_.reset();
         link_->reached(false);

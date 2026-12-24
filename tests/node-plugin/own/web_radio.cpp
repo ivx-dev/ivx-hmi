@@ -37,21 +37,23 @@ int main(int argc, char** argv) {
     CHECK(core->see("web-radio")["revision"] == 1);
     std::puts("PASS NP-02 both attach, and each view shows its own plugin's state; an id taken twice and another's library are refused");
 
-    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Groove Salad"));
+    const auto goesOn = [&] { return core->see("web-radio")["state"].toObject()["active"].toBool(); };
+    CHECK(!goesOn());
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Groove Salad") && goesOn());
     CHECK(mpd.playing && audio.heard("mpd.service", 1));
     CHECK(core->press("web-radio", "web-radio.next") && wait([&] { return mpd.heard().find("drone") != std::string::npos; }));
     CHECK(core->says("web-radio", "web-radio.line", "SomaFM Drone Zone"));
     audio.tell("call 60000");  // the turn is the radio's: so it is what the car takes away
-    CHECK(core->says("web-radio", "web-radio.line", "Paused by the car · SomaFM Drone Zone") && !mpd.playing);
+    CHECK(core->says("web-radio", "web-radio.line", "Paused by the car · SomaFM Drone Zone") && !mpd.playing && goesOn());
     audio.tell("end");
     CHECK(core->says("web-radio", "web-radio.line", "SomaFM Drone Zone") && mpd.playing && audio.heard("mpd.service", 1));
-    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing);
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing && !goesOn());
     std::puts("PASS NP-03 play, next and stop from the view; the sound and its turn are the radio's");
 
     const auto before = core->see("web-radio");
     CHECK(core->press("counter", "counter.play") && core->says("counter", "counter.title", "1"));
     CHECK(core->press("counter", "counter.play") && core->says("counter", "counter.title", "2"));
-    CHECK(core->see("web-radio") == before && core->see("counter")["state"].toObject() == (QJsonObject{{"count", 2}}));
+    CHECK(core->see("web-radio") == before && core->see("counter")["state"].toObject() == (QJsonObject{{"count", 2}, {"active", false}, {"link", ""}}));
     std::puts("PASS NP-04 two plugins side by side: neither view has the other's messages");
 
     CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone"));

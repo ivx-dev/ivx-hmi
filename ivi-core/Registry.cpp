@@ -386,6 +386,11 @@ const PluginProcess* Registry::process(const QString& id) const {
     return at == processes_.end() ? nullptr : &at->second;
 }
 
+std::optional<bool> Registry::goesOn(const QString& id) const {
+    const auto* entry = find(id);
+    return entry && entry->node ? entry->node->goesOn() : std::nullopt;
+}
+
 QString Registry::ninaRefuses(const QString& id) const {
     const auto* entry = find(id);
     const auto at = entry && entry->plugin ? refused_.find(entry->plugin->id) : refused_.end();
