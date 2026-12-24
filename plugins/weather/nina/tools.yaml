@@ -9,7 +9,6 @@ tools:
     description: >-
       The weather where the car is, now and for the rest of today: the temperature, the sky in words, rain and wind
       now, and today's low, high and rain. Only with the phase WEATHER_READY is there any weather in the answer.
-    read: true
     deadline_ms: 1000
   - name: weather_ahead
     request: WeatherAhead
@@ -17,5 +16,4 @@ tools:
     description: >-
       The forecast where the car is: the next steps of some hours each, and up to eight days with low, high, rain and
       the sky in words; and how many minutes old it is. Only with the phase WEATHER_READY is there any forecast.
-    read: true
     deadline_ms: 1000

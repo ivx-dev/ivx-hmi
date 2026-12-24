@@ -8,5 +8,4 @@ tools:
     description: >-
       The air in the car's cabin now, by zone: the temperature measured there, the temperature that is set, and the
       fan in percent. What a zone does not have in the answer is not known.
-    read: true
     deadline_ms: 1000

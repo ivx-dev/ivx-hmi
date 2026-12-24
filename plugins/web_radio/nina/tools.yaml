@@ -31,11 +31,9 @@ tools:
     request: RadioNow
     reply: RadioState
     description: "What the radio does now: stopped, waiting for its turn, starting, playing, or paused by the car; the station; and what went wrong last."
-    read: true
     deadline_ms: 1000
   - name: radio_stations
     request: RadioList
     reply: RadioStations
     description: "The stations it has: each one's id, name and genre, and whether it was set aside because it gave no sound."
-    read: true
     deadline_ms: 1000

@@ -12,11 +12,9 @@ tools:
       publisher: {description: "only this one's stories, by its name; leave it out for all of them"}
       words: {description: "only stories that have all of these words; the stories are in English, so give English words, one or two"}
       top: {description: "how many, 1 to 10; leave it out for five"}
-    read: true
     deadline_ms: 1000
   - name: feeds_publishers
     request: FeedsNow
     reply: FeedsState
     description: "Whose news the car has, how the last reading of each one ended, and how many minutes ago each was last read."
-    read: true
     deadline_ms: 1000
