@@ -132,7 +132,8 @@ top bar is hidden, two signs stand in the upper corners: Home, which asks for on
 is asked, the car, the call and the card that is up, and `setPane` their answer. It is in a build that has the rules' engine: Bazel's, and
 CMake's with `-DIVX_PANE_RULES=ON`, which is off as it stands and needs metis' runtime (meta-ivx `metis-rt`). The rules are read from
 `/usr/share/ivx/experience.rules`, or `--rules FILE`. Without them, and in a build without the engine, nobody answers: there is neither
-sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. Not tried: a guest, a real finger.
+sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. In the emulator F8 and F9 are two fingers on the pane ([`dials`](../dials/README.md)), by the
+compositor's own road. Not tried: a real finger.
 Nina does not ask for the pane yet: nothing tells the System UI of her tools (`Pane::claim`).
 
 Two fingers on Nina's window are hers to read, and on another program's

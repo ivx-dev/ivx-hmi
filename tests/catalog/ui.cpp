@@ -227,6 +227,11 @@ int main(int argc, char** argv) {
         open->setProperty("foldable", true);
         QTest::qWait(50);
         CHECK(visual("Agenda.fold", open)->isVisible() && visual("Agenda.fold", open)->mapToItem(open, QPointF()).x() < visual("Agenda.close", open)->mapToItem(open, QPointF()).x() - 34);
+        // Between the shell's own two signs, when it has them there: 34 wide, 8 from the edge.
+        open->setProperty("cornered", true);
+        QTest::qWait(50);
+        CHECK(visual("Agenda.name", open)->mapToItem(open, QPointF()).x() > 42 + 38 && visual("Agenda.close", open)->mapRectToItem(open, visual("Agenda.close", open)->boundingRect()).right() <= 632 - 42);
+        open->setProperty("cornered", false);
         open->setProperty("headless", true);
         QTest::qWait(50);
         CHECK(!visual("Agenda.head", open)->isVisible() && visual("Agenda.close", open)->isVisible() && visual("Agenda.close", open)->mapToItem(open, QPointF()).x() > 560);

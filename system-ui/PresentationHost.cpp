@@ -744,6 +744,7 @@ void PresentationHost::refreshPane() {
             for (const char* sign : {"closable", "foldable"})
                 if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled());
         }
+        if (paneItem_ && paneItem_->metaObject()->indexOfProperty("cornered") >= 0) paneItem_->setProperty("cornered", paneSize_ == PaneSize::Over);
         if (paneItem_) registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
     }
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);

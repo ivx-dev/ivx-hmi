@@ -21,6 +21,7 @@ Q.Rectangle {
     property bool closable: false
     property bool foldable: false
     property bool configurable: false
+    property bool cornered: false       // whoever placed it has signs of its own in the two upper corners: its head stands between them
     signal expand()
     signal close()
     signal fold()           // of a pane: away to the edge
@@ -106,9 +107,10 @@ Q.Rectangle {
         z: 1
         width: parent.width - 2 * x
         height: frame.compact ? parent.height : Look.px(38)
+        readonly property real corner: frame.cornered ? Look.px(38) : 0
         Q.Rectangle {
             id: round
-            x: frame.compact ? Look.px(8) : 0
+            x: frame.compact ? Look.px(8) : head.corner
             y: frame.compact ? words.y + (words.height - height) / 2 : 0
             width: Look.px(frame.compact ? 26 : 38)
             height: width
@@ -152,7 +154,7 @@ Q.Rectangle {
         }
         Q.Row {
             id: buttons
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: head.corner; verticalCenter: parent.verticalCenter }
             visible: !frame.compact
             spacing: Look.px(6)
             Button {
@@ -209,7 +211,7 @@ Q.Rectangle {
         objectName: visible ? frame.plugin + ".close" : ""
         readonly property bool low: frame.kind === "pane" && frame.whole
         visible: frame.noHead && frame.closable
-        anchors { top: low ? undefined : parent.top; bottom: low ? parent.bottom : undefined; right: parent.right; margins: low ? 1 : Look.px(12) }
+        anchors { top: low ? undefined : parent.top; bottom: low ? parent.bottom : undefined; right: parent.right; margins: low ? 1 : Look.px(12); rightMargin: low ? 1 : Look.px(12) + head.corner }
         z: 3
         width: Look.px(low ? 30 : 34)
         height: width
@@ -221,7 +223,7 @@ Q.Rectangle {
         id: place
         anchors {
             fill: parent
-            leftMargin: frame.wordless ? Look.px(42) : frame.inLine ? parent.width - frame.sides - frame.content.across : frame.sides
+            leftMargin: frame.wordless ? Look.px(42) : frame.inLine ? parent.width - frame.sides - frame.content.across : frame.sides + (frame.noHead && !frame.whole ? head.corner : 0)     // its own head begins beside the sign
             rightMargin: frame.sides
             topMargin: frame.inLine ? Math.max(0, (parent.height - frame.needed) / 2) : frame.above
             bottomMargin: frame.upper ? frame.ends + frame.row + Look.px(4) : frame.ends
