@@ -72,6 +72,21 @@ cc_library(
     includes = ["."],
 )
 
+# A profile's settings (ProfileSettings.h): no plugin uses them yet.
+cc_library(
+    name = "profile_settings",
+    hdrs = ["ProfileSettings.h"],
+    includes = ["."],
+    deps = [":plugin"],
+)
+
+cc_test(
+    name = "profile_settings_test",
+    size = "small",
+    srcs = ["profile_settings_test.cc"],
+    deps = [":profile_settings"],
+)
+
 cc_test(
     name = "settings_test",
     size = "small",
