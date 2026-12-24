@@ -1,0 +1,18 @@
+// Made by plugins/generate from system/fm_radio/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_fm_radio;
+
+import "system/fm_radio/fm_radio.proto";
+
+service FmControl {
+    rpc Now(FmNow) returns (FmState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Band(FmBandGet) returns (FmBand) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Tune(FmTune) returns (FmAnswer);
+    rpc Seek(FmSeek) returns (FmAnswer);
+    rpc CancelSeek(FmCancelSeek) returns (FmAnswer);
+    rpc SavePreset(FmSave) returns (FmAnswer);
+    rpc RecallPreset(FmRecall) returns (FmAnswer);
+    rpc Play(FmPlay) returns (FmAnswer);
+    rpc Stop(FmStop) returns (FmAnswer);
+    rpc Profile(FmProfile) returns (FmAnswer);
+}

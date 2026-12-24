@@ -1,0 +1,130 @@
+// The FM radio (IVX-INF 4.2), the service alone: one owner of one tuner, its band plan, tuning and seeking, what it
+// hears (level, stereo and the station's name, each valid on its own), presets of a profile, and its turn of sound
+// asked of the audio service as the web radio asks it. Its tuner is a stand-in of invented stations: there is no
+// receiver (the RTL-SDR port is open, BLOCKED). No view, not in an image, and nothing of Nina: it works without her.
+// After a change: plugins/generate plugins/fm_radio (README.md).
+package system.fm_radio
+
+import system.ivx_plugin.*
+import system.ivxaudio.*
+
+enum FmPhase {
+    FM_PHASE_UNKNOWN = 0
+    FM_PHASE_STARTING = 1       // it reads where the tuner is: no input yet
+    FM_PHASE_TUNING = 2         // asked, not answered: pending, never tuned
+    FM_PHASE_SEEKING = 3
+    FM_PHASE_TUNED = 4          // the tuner said there is a station
+    FM_PHASE_NO_STATION = 5
+    FM_PHASE_UNAVAILABLE = 6    // no tuner
+}
+enum FmProblem {
+    FM_PROBLEM_NONE = 0
+    FM_PROBLEM_NO_STATION = 1
+    FM_PROBLEM_NOTHING_FOUND = 2
+    FM_PROBLEM_TUNER_GONE = 3
+    FM_PROBLEM_TUNER_UNAVAILABLE = 4
+    FM_PROBLEM_OTHER_SOURCE = 5
+    FM_PROBLEM_AUDIO_NO_ANSWER = 6
+    FM_PROBLEM_AUDIO_GONE = 7
+    FM_PROBLEM_TURN_RAN_OUT = 8
+}
+enum FmReason {
+    FM_REASON_UNKNOWN = 0
+    FM_REASON_PENDING = 1       // taken: what comes of it is in the state, later
+    FM_REASON_DONE = 2
+    FM_REASON_INVALID = 3       // off the band or its grid, or no such slot: the tuner never hears of it
+    FM_REASON_STALE = 4         // made at a tuning revision that is gone
+    FM_REASON_CONFLICT = 5      // its id was used with other arguments
+    FM_REASON_REFUSED = 6
+    FM_REASON_BUSY = 7          // it is starting
+    FM_REASON_UNAVAILABLE = 8
+    FM_REASON_NOT_KEPT = 9      // the presets were not stored: as before
+}
+
+message FmBand {                // describeBand()
+    string plan [max_size:16]
+    uint32 least_hz
+    uint32 most_hz
+    uint32 step_hz
+    uint32 deemphasis_us
+    bool stereo                 // each only with its own evidence
+    bool rds
+}
+message FmState {
+    PluginStamp stamp
+    uint64 tuning               // a request names the one it saw
+    FmPhase phase
+    uint32 confirmed_hz         // 0: none
+    uint32 pending_hz           // 0: none
+    bool level_known
+    uint32 level                // 0..100
+    bool stereo_known
+    bool stereo
+    bool name_known
+    string name [max_size:16]   // the RDS programme service name
+    bool wanted
+    bool audible                // a station, the turn, the gate open, and sound heard since
+    FmProblem problem
+    string profile [max_size:32]
+    repeated uint32 presets_hz [max_count:6]     // 0: empty
+    string tuner [max_size:16]  // "stand-in", or the receiver's name
+}
+message FmNow { }
+message FmBandGet { }
+message FmTune {
+    uint32 frequency_hz
+    string id [max_size:32]     // the same id is done once
+    uint64 expected             // the tuning it was made at; 0: none
+}
+message FmSeek {
+    int32 direction             // 1 up, -1 down
+    string id [max_size:32]
+    uint64 expected
+}
+message FmCancelSeek { }
+message FmSave {                // the station tuned now, into a slot of this profile
+    uint32 slot                 // 0..5
+    string id [max_size:32]
+    uint64 expected
+}
+message FmRecall {
+    uint32 slot
+    string id [max_size:32]
+    uint64 expected
+}
+message FmPlay { }
+message FmStop { }
+message FmProfile { string name [max_size:32] }     // a stand-in: who chooses the profile is not decided (ProfileSettings.h)
+message FmAnswer {
+    FmReason reason
+    FmState state
+}
+
+interface senderReceiver FmEvents { data FmState fm_state }
+interface clientServer FmControl {
+    operation Now(in request: FmNow) returns FmState     // reads
+    operation Band(in request: FmBandGet) returns FmBand     // reads
+    operation Tune(in request: FmTune) returns FmAnswer
+    operation Seek(in request: FmSeek) returns FmAnswer
+    operation CancelSeek(in request: FmCancelSeek) returns FmAnswer
+    operation SavePreset(in request: FmSave) returns FmAnswer
+    operation RecallPreset(in request: FmRecall) returns FmAnswer
+    operation Play(in request: FmPlay) returns FmAnswer
+    operation Stop(in request: FmStop) returns FmAnswer
+    operation Profile(in request: FmProfile) returns FmAnswer
+}
+
+node atomic FmRadioPlugin {
+    tipc type=0xd0495301 instance=21
+    requires_timers
+    reporting = true
+    ports {
+        server control provides FmControl
+        sender events provides FmEvents
+        client audio requires AudioFocus
+        receiver decisions requires AudioDecisions
+    }
+    params {
+        handler_limit_ms: uint32 = 3000
+    }
+}

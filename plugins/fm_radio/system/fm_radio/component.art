@@ -1,0 +1,16 @@
+package system.fm_radio
+
+import system.ivx_plugin.*
+import system.ivxaudio.*
+
+composition FmRadioPlugin { prototype FmRadioPlugin fm_radio_plugin }    // a process
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition FmRadioWiring {
+    prototype FmRadioPlugin process
+    prototype AudioPort     ivx_audiod
+    connect process.audio to ivx_audiod.focus
+}
+
+// What is deployed. It has no view: nothing draws it yet (package.art).
+cluster Applications { composition FmRadioPlugin fm_radio }

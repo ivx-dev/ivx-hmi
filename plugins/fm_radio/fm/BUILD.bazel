@@ -1,0 +1,21 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# What the FM radio does: plain C++, no Theia and no Qt. The plugin's node calls it. Its tuner is the stand-in
+# (StandIn.h); the receiver's port (RtlSdr.h) is open, BLOCKED: there is none.
+cc_library(
+    name = "fm",
+    srcs = ["Fm.cpp", "StandIn.cpp"],
+    hdrs = ["Fm.h", "RtlSdr.h", "StandIn.h"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)
+
+# INF-T02, INF-T03, INF-T04, INF-T07 (the stand-in's half), HMI-T10, FM-01, FM-02, on a test clock.
+cc_test(
+    name = "fm_test",
+    size = "small",
+    srcs = ["fm_test.cpp"],
+    copts = ["-std=c++17"],
+    deps = [":fm"],
+)

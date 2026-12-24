@@ -1,0 +1,25 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
+# The FM radio's process alone, with the audio service's fixture and nothing of Nina: it has no view
+# (plugins/fm_radio/README.md). Its library's own test is @fm_radio//fm:fm_test.
+cc_test(
+    name = "fm_radio_test",
+    size = "small",
+    srcs = ["fm_radio_test.cc"],
+    args = [
+        "$(rootpath @fm_radio//apps/FmRadioPlugin/main:fm_radio)",
+        "$(rootpath @fm_radio//:config/fm_radio.json)",
+        "$(rootpath //audiod:ivx-audiod-fixture)",
+        "$(rootpath @fm_radio//:plugin.yaml)",
+    ],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = [
+        "//audiod:ivx-audiod-fixture",
+        "@fm_radio//:config/fm_radio.json",
+        "@fm_radio//:plugin.yaml",
+        "@fm_radio//apps/FmRadioPlugin/main:fm_radio",
+    ],
+    # TIPC's names are the namespace's: nothing outside is met, and no Nina.
+    tags = ["block-network", "resources:tipc:1"],
+    deps = ["@fm_radio//apps/FmRadioPlugin/lib:fm_radio_lib"],
+)

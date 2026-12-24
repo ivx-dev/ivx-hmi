@@ -1,0 +1,15 @@
+{
+  "package": "system.fm_radio",
+  "nodes": {
+    "fm_radio_plugin": {
+      "handler_limit_ms": 3000
+    },
+    "process": {
+      "handler_limit_ms": 3000
+    }
+  },
+  "aliases": {
+    "process": "fm_radio_plugin",
+    "ivx_audiod": "audio_port"
+  }
+}

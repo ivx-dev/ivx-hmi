@@ -1,0 +1,14 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/fm_radio.json", "plugin.yaml"])
+
+# fm-radio.tar: the folder as it would be installed. It has no view, and no image installs it (README.md).
+plugin_folder(
+    name = "fm-radio",
+    package = "fm_radio",
+    plugin = "fm-radio",
+    protos = [
+        "//proto/system/fm_radio:fm_radio.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+)
