@@ -640,14 +640,17 @@ int main(int argc, char** argv) {
     std::puts("PASS NINA-P05 a stalled component is restarted; L8 settles degraded; no stale decision replayed");
 
     // After a restart nothing from the previous process counts: a withheld
-    // first answer leaves the placement pending until the watchdog acts.
+    // first answer leaves the placement pending until the watchdog acts. The
+    // first one has as long as her ready line had: her window is still being made.
     const auto beforeKill = nina.pid();
     CHECK(mode("silent") && ::kill(beforeKill, SIGKILL) == 0);
     CHECK(wait([&] { return nina.ready() && nina.pid() != beforeKill; }));
-    QTest::qWait(200);
-    CHECK(nina.placement() == Placement::Pending && nina.appliedRevision() == 0 && !nina.shown());
+    const auto withheld = nina.pid();
+    QTest::qWait(1000);  // longer than timing.place
+    CHECK(nina.placement() == Placement::Pending && nina.appliedRevision() == 0 && !nina.shown() && nina.pid() == withheld);
     CHECK(mode("ok"));
-    CHECK(wait([&] { return healthy() && nina.shown(); }));
+    CHECK(wait([&] { return healthy() && nina.shown() && nina.pid() != withheld; }, 6000));
+    CHECK(nina.error().contains("not answered in 2000 ms"));
     std::puts("PASS NINA-P06 restart evidence is per process; a withheld answer is not confirmed");
 
     // Crashing right after ready: the backoff doubles to 4 s and resets only

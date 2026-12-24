@@ -46,7 +46,7 @@ PersonaComponent::PersonaComponent(QObject* parent) : QObject(parent) {
     });
     connect(&placeTimeout_, &QTimer::timeout, this, [this] {
         if (placement() == Placement::Pending)
-            violation(QString("placement %1 not answered in %2 ms").arg(revision_).arg(timing_.place));
+            violation(QString("placement %1 not answered in %2 ms").arg(revision_).arg(placeTimeout_.interval()));
     });
     connect(&healthy_, &QTimer::timeout, this, [this] { failures_ = 0; });  // stayed up: backoff resets
     connect(&process_, &QProcess::readyReadStandardOutput, this, &PersonaComponent::readLines);
@@ -281,7 +281,7 @@ quint64 PersonaComponent::sync() {
                           .arg(rect.width()).arg(rect.height()).arg(visible ? 1 : 0);
     if (process_.write(line.toUtf8()) < 0) violation("cannot write place: " + process_.errorString());
     else if (process_.bytesToWrite() > MaxBacklog) violation("not reading its input");
-    else if (!placeTimeout_.isActive()) placeTimeout_.start(timing_.place);
+    else if (!placeTimeout_.isActive()) placeTimeout_.start(confirmed_ || failed_ ? timing_.place : timing_.ready);  // the first: her window is still being made
     emit changed();
     return revision_;
 }

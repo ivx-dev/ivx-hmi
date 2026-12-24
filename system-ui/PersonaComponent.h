@@ -71,7 +71,7 @@ public:
     static constexpr auto Contract = "ivx.persona/1";
     // The latest placement, as this process of the component answered it.
     enum class Placement { Down, Pending, Applied, Failed };
-    struct Timing { int ready = 10000, place = 2000, healthy = 10000; };  // ms
+    struct Timing { int ready = 10000, place = 2000, healthy = 10000; };  // ms; a process's first placement has as long as its ready line
 
     explicit PersonaComponent(QObject* parent = nullptr);
     ~PersonaComponent() override;
