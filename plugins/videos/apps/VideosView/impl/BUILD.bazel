@@ -24,7 +24,6 @@ cc_library(
     copts = ["-std=c++17", "-fPIC"],
     deps = [
         "//proto:platform_protos",
-        "//:settings",
         "@ivx_hmi//plugins/common:view",
         "@pero_theia//platform/runtime:node_library_headers",
     ],
