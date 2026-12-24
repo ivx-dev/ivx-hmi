@@ -20,6 +20,14 @@ for check in $checks; do scripts/bazel run --script_path="$tmp/$check" "//tests/
 unpack "$package" "$tmp"
 [ -n "$served" ] || readable "$package" "$tmp"  # her own reader, on what is installed
 for check in $checks; do
-    TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
-        "$tmp/$check" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$personality"
+    {
+        ended=0
+        TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
+            "$tmp/$check" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$personality" || ended=$?
+        echo "$ended" >"$tmp/ended"
+    } 2>&1 | tee "$tmp/log"
+    ended=$(cat "$tmp/ended")
+    [ "$ended" = 0 ] || exit "$ended"
+    # Else a question that did not end as the test says is seen by nobody.
+    ! grep -q '^FAIL' "$tmp/log" || { echo "$check passed and printed FAIL" >&2; exit 1; }
 done
