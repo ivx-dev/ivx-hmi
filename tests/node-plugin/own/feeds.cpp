@@ -60,9 +60,9 @@ int main(int argc, char** argv) {
     std::puts("PASS FE-04 a publisher that is switched off is gone at once and after a crash, and comes back when it is switched on");
 
     const QString all = R"(call feeds settings_set {"bbc":%1,"dw":%1,"guardian":%1,"npr":%1})";
-    CHECK(link("well") && core->ask(all.arg("false")).contains("true") && link("unset"));
+    CHECK(link("well") && core->ask(all.arg("false")).contains("true") && link(""));
     CHECK(core->ask(all.arg("true")).contains("true") && link("well"));
-    std::puts("PASS FE-08 the shared stamp: its service is well while one publisher can be read, and not set up with none chosen");
+    std::puts("PASS FE-08 the shared stamp: its service is well while one publisher can be read, and nothing is said of it with none chosen");
 
     // It hangs: the screen says so and keeps what it had, until the supervisor has set another in its place.
     const int hung = Rig::pid(feeds);

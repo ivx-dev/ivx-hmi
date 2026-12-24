@@ -71,7 +71,7 @@ system_ivx_plugin::PluginLink serviceOf(Phase p) {
     case Phase::Loading: return PLUGIN_LINK_UNKNOWN;
     case Phase::Ready: return PLUGIN_LINK_WELL;
     case Phase::Offline: return PLUGIN_LINK_UNREACHABLE;
-    case Phase::NoneOn: return PLUGIN_LINK_UNSET;
+    case Phase::NoneOn: return PLUGIN_LINK_UNKNOWN;  // not UNSET, "never set up": the person switched them off, and the phase says so
     }
     return PLUGIN_LINK_UNKNOWN;
 }

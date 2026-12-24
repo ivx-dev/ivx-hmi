@@ -29,6 +29,15 @@ int main(int argc, char** argv) {
     CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));
     std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
 
+    const QString all = R"(call feeds settings_set {"bbc":%1,"dw":%1,"guardian":%1,"npr":%1})";
+    CHECK(rig.core->ask(all.arg("false")).contains("true"));
+    std::tie(right, said) = rig.ask("the news, with every publisher off", "feeds_news", "{}", "ok");
+    CHECK(right && said.contains("FEEDS_NONE_ON"));
+    std::tie(right, said) = rig.ask("whose news, with every publisher off", "feeds_publishers", "{}", "ok");
+    CHECK(right && said.contains("FEEDS_SWITCHED_OFF") && !said.contains("never set up"));
+    CHECK(rig.core->ask(all.arg("true")).contains("true") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
+    std::puts("PASS NF-05 the person has switched every publisher off: she is told that, and not that the news was never set up");
+
     // It hangs, and so does the supervisor, or another process would answer.
     const int hung = Rig::pid(feeds), over = rig.supervisor->process.processId();
     CHECK(hung && ::kill(over, SIGSTOP) == 0 && ::kill(hung, SIGSTOP) == 0);
@@ -42,6 +51,8 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(feeds) && rig.attached(3) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge") && !said.contains("BBC"));
+    std::tie(right, said) = rig.ask("whose news, without a net", "feeds_publishers", "{}", "ok");
+    CHECK(right && said.contains("does not answer at the moment"));
     std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");
 
     CHECK(rig.supervisor->end());

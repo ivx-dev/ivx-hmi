@@ -41,7 +41,7 @@ M = [
  (WATCH, "the supervisor's word: a change is not told", "    if (now == last_) return;\n", "    if (now.size() == last_.size()) return;\n"),
  (WATCH, "the supervisor's word: starting again is not asked for", "        wanted_.insert(id);\n", ""),
  (FEEDS, "the news' stamp: no word on its service", "    m.stamp.link = serviceOf(s.news->phase());", "    // "),
- (FEEDS, "the news' stamp: none chosen is a fault", "return PLUGIN_LINK_UNSET;", "return PLUGIN_LINK_UNREACHABLE;"),
+ (FEEDS, "the news' stamp: none chosen is never set up", "case Phase::NoneOn: return PLUGIN_LINK_UNKNOWN;", "case Phase::NoneOn: return PLUGIN_LINK_UNSET;"),
  (FEEDS, "the news' stamp: none reachable is well", "return PLUGIN_LINK_UNREACHABLE;", "return PLUGIN_LINK_WELL;"),
  (FEEDS, "the news' stamp: still reading is a fault", "case Phase::Loading: return PLUGIN_LINK_UNKNOWN;", "case Phase::Loading: return PLUGIN_LINK_UNREACHABLE;"),
  (CHECK, "every plugin's entry starts the first one's process", "{p.program}, env", "{plugins[0].program}, env"),
