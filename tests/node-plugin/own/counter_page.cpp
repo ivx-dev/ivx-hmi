@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
         return so;
     };
     const auto count = [&] { return QString::number(core.see("counter")["state"].toObject()["count"].toInt()); };
-    const auto Shown = "document.getElementById('add').textContent";
+    const auto Shown = "document.getElementById('add')?.textContent";
     CHECK(says("counter", Shown, count()) && says("counter", "ivx.kind", "card"));
     CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
     CHECK(rig.wait([&] { return core.ask("tall counter page") == "120"; }));
@@ -80,9 +80,14 @@ int main(int argc, char** argv) {
     const auto was = count().toInt();
     CHECK(core.press("counter", "page") && says("counter", Shown, QString::number(was + 1)));
     CHECK(says("counter", "globalThis.answered?.done", "true"));
-    // More at once than Core takes from one panel: some are not made, and the page is told.
+    // More at once than the 8 that Core takes from one panel: the others are not made, and the page is told. The plugin stands
+    // still meanwhile, or a slow page could have each answered before it makes the next.
+    const int still = Rig::pid(counter);
+    CHECK(still && ::kill(still, SIGSTOP) == 0);
     js("counter", "(globalThis.wrong = 0, Array.from({length: 40}, () => ivx.call('now').catch(e => wrong += e.message === 'no answer')), 1)");
-    CHECK(says("counter", "wrong > 0", "true") && says("counter", "globalThis.answered?.done", "true"));
+    CHECK(says("counter", "wrong >= 32", "true") && says("counter", "globalThis.answered?.done", "true"));
+    ::kill(still, SIGCONT);     // if the supervisor has not set another in its place
+    CHECK(rig.wait([&] { return Rig::pid(counter) != 0; }) && says("counter", "ivx.available", "true"));
     std::puts("PASS WP-03 a finger on the page: the plugin's node is called, the page has its answer and the new state");
 
     CHECK(rig.show(air, "full") && says("test-air", "ivx.state.zones.length", "3"));

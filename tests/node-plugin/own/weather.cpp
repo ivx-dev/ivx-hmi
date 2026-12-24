@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     CHECK(live(".src").startsWith("Forecast: Stand-in: not a real forecast.") && live(".scroll").contains(" mm"));
     CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true");
     // Its words are in Live's order, "Thu 24", and the head does not say the card's first line again.
-    CHECK(live(".scroll").contains(QLocale(QLocale::English).toString(QDate::currentDate(), "ddd d")) && core->ask("text weather weather.line") == "");
+    CHECK(live(".scroll").contains(QLocale(QLocale::English).toString(QDate::currentDate(), "ddd d")) && core->says("weather", "weather.line", ""));
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
     for (const auto& pid : Rig::renderers())
