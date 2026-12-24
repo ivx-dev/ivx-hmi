@@ -98,6 +98,14 @@ python3 audio/mutate.py   # by hand; about a minute
   - After a manual pause, the restore notice carries `resume = false`.
 - **L8 activity context** is recorded for correlation only and never acted on.
 
+## Who may hear the microphone
+
+`Capture` (IVX-AUD §9) is the policy alone, against a simulated microphone: a route is given for a purpose, to a registered
+program that the person has turned to, and counts when it is open; a ring, the person's switch or an unplugged device takes it,
+and nothing gives it back by itself; a call hears only when the others are known to have stopped. `state()` says who really
+hears. **Nothing links it**: Nina's own microphone in the car does not go through it, and there is no backend that cuts a route
+off, no telephone, no word to a client. So its tests (AUD-T16, T17, T18, T21, T22, T23) say that the rules hold, not that the car does.
+
 ## In the System UI
 
 `audiod/` runs this core as the audio service, and the System UI is its client.

@@ -12,6 +12,23 @@ cc_library(
     visibility = ["//visibility:public"],
 )
 
+# Who may hear the microphone (IVX-AUD 9). Policy and its test; nothing links it, no image has it.
+cc_library(
+    name = "capture",
+    srcs = ["Capture.cpp"],
+    hdrs = ["Capture.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = [":audio"],
+)
+
+cc_test(
+    name = "capture_test",
+    size = "small",
+    srcs = ["capture_test.cpp"],
+    deps = [":capture"],
+)
+
 # The simulated backend: the graph AUD drives in tests and in host runs.
 cc_library(
     name = "simulated",
