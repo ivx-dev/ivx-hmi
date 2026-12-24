@@ -226,10 +226,11 @@ int main() {
     write(table + "wrong.yaml", "name: mpd\nunit: x.service\nsocket: unix:///x\n");
     write(table + "extra.yaml", "name: extra\nunit: x.service\nsocket: unix:///x\nuser: root\n");
     write(table + "nina.yaml", "name: nina\nunit: nina-car-core.service\naudio: {role: Assistant}\n");
+    write(table + "page.yaml", "name: page\nunit: ivx-system-ui.service\naudio: {role: Music}\n");
     write(table + "nosocket.yaml", "name: nosocket\nunit: x.service\naudio: {role: Music}\n");
     write(table + "nounit.yaml", "name: nounit\nunit: /bin/sh\nsocket: unix:///x\n");
     auto platform = ivx::readPlatform(table, {"ivx-view/1"});
-    CHECK(platform.services.size() == 3 && platform.services["nina"].role == "Assistant" && platform.services["mpd"].unit == "mpd.service" &&
+    CHECK(platform.services.size() == 4 && platform.services["page"].role == "Music" && platform.services["page"].socket.isEmpty() && platform.services["nina"].role == "Assistant" && platform.services["mpd"].unit == "mpd.service" &&
           platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].role == "Music");
     CHECK(platform.refused.size() == 4 && platform.refused.join(' ').contains("nosocket.yaml: socket is missing"));
     CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&

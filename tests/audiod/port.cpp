@@ -30,8 +30,8 @@ int main(int argc, char** argv) {
         CHECK(write(root + "/installed/silent/plugin.yaml", "name: silent" + asks));
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
         CHECK(installed.config.validate().empty());
-        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "headless", "added"}));
-        CHECK(installed.config.services.size() == 3);
+        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "films", "headless", "added"}));
+        CHECK(installed.config.services.size() == 4);
         CHECK(installed.config.services.at("nina").clients == std::set<std::string>({"Nina"}));
         CHECK(installed.config.services.at("mpd").clients == std::set<std::string>({"web-radio", "jukebox", "added"}));
         CHECK(installed.problems.size() == 5);  // mimic, that would be Nina, odd's role, twin's unit, wrong's role, silent's name

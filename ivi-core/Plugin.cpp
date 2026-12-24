@@ -247,8 +247,8 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
             const auto name = string(s, "name", "", Name);
             if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
             const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service"), plays = role(s, "");
-            // A plugin reaches a system part by its socket. Nina's voice is no plugin's.
-            const bool none = plays == Assistant && !s.contains("socket");
+            // A plugin reaches a system part by its socket. Nina's voice is no plugin's, and the pages run in our own process.
+            const bool none = (plays == Assistant || unit == Pages) && !s.contains("socket");
             out.services[name] = {unit, none ? QString() : string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), plays};
         } catch (const Refusal& refusal) {
             out.refused.append(file.fileName() + ": " + refusal.what());

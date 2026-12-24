@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
         CHECK(write(root + "/installed/another/plugin.yaml", "name: another\nid: 1" + asks));
         CHECK(write(root + "/installed/wrong-id/plugin.yaml", "name: wrong-id\nid: 0" + asks));
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
-        CHECK(installed.ids == (std::map<uint32_t, QString>{{1, "web-radio"}, {2, "jukebox"}, {3, "talker"}}));
+        CHECK(installed.ids == (std::map<uint32_t, QString>{{1, "web-radio"}, {2, "jukebox"}, {3, "talker"}, {4, "films"}}));
         CHECK(installed.problems.contains("plugin another: id 1 is already web-radio's"));
         CHECK(installed.problems.contains("plugin wrong-id: id must be a whole number, 1 to 65535"));
     }
@@ -281,6 +281,32 @@ int main(int argc, char** argv) {
     }
     CHECK(service.heard("mpd.service", 0));
     std::puts("PASS two plugins: neither touches the other's; one that is killed loses its leases and its service");
+
+    // ---- A plugin whose sound is made by its page, in the System UI's own processes.
+    {
+        radio = std::make_unique<Plugin>(1, "p");
+        CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && service.heard("mpd.service", 1));
+        service.tell("play ivx-system-ui.service");
+        Plugin films(4, "f"), jukebox(2, "j");
+        CHECK(service.heard("ivx-system-ui.service", 0) && service.heard("mpd.service", 1));  // not before it is asked for
+        CHECK(jukebox.request("page", Gain).reason == UnknownService);                         // its manifest does not name it
+        CHECK(films.request("page", Gain).state == Pending && films.granted());
+        CHECK(radio->hears(Revoked, Loss, Preempted) && service.heard("mpd.service", 0) && service.heard("ivx-system-ui.service", 1));
+        service.tell("prompt");
+        CHECK(films.hears(Active, LossCanDuck, Ok) && service.heard("ivx-system-ui.service", 0.25));
+        service.tell("end");
+        CHECK(films.hears(Active, Restored, Ok, true) && service.heard("ivx-system-ui.service", 1));
+        // The player closes its sound while it is paused, and opens another.
+        service.tell("stop ivx-system-ui.service");
+        service.tell("play ivx-system-ui.service");
+        CHECK(service.heard("ivx-system-ui.service", 1));
+        CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && films.hears(Revoked, Loss, Preempted));
+        CHECK(service.heard("ivx-system-ui.service", 0) && service.heard("mpd.service", 1));
+        service.tell("stop ivx-system-ui.service");
+        radio->kill();
+        CHECK(service.heard("mpd.service", 0));
+    }
+    std::puts("PASS what a page plays is its plugin's: silent until it asks, lowered and ended like the radio, the radio ends for it");
 
     // ---- A plugin that starts again.
     {

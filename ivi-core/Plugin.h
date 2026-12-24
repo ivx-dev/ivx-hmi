@@ -15,9 +15,10 @@ namespace ivx {
 // What the platform says about a system part, one file per service:
 // <services.d>/<name>.yaml with name, unit, socket and audio: {role}.
 struct Service {
-    QString unit, socket, role;  // role empty: it makes no sound
+    QString unit, socket, role;  // role empty: it makes no sound; no socket: Nina's voice, and what our pages play
 };
 constexpr auto Assistant = "Assistant";  // the role of Nina's own voice: no plugin may ask for it
+constexpr auto Pages = "ivx-system-ui.service";  // whose processes play what a plugin's page plays (ivi-core/web)
 
 // What this device offers. A plugin's `needs` and `system.services` are checked
 // against it at discovery and again at each activation.

@@ -30,10 +30,11 @@ inline bool installAudio(const QString& root) {
                      "\nsocket: unix:///run/" + name + "/socket\naudio: {role: " + role + "}\n");
     };
     return plugin("web-radio", "mpd", "Music", "id: 1\n") && plugin("jukebox", "mpd", "Music", "id: 2\n") &&
-           plugin("talker", "speech", "Navigation", "id: 3\n") && plugin("wrong", "mpd", "Navigation") &&
+           plugin("talker", "speech", "Navigation", "id: 3\n") && plugin("films", "page", "Music", "id: 4\n") && plugin("wrong", "mpd", "Navigation") &&
            service("mpd", "mpd.service", "Music") && service("speech", "speech.service", "Navigation") &&
            service("twin", "mpd.service", "Music") && service("odd", "odd.service", "Disco") &&
-           // As audiod/README.md gives it.
+           // As audiod/README.md gives them.
+           write(root + "/services/page.yaml", "name: page\nunit: ivx-system-ui.service\naudio: {role: Music}\n") &&
            write(root + "/services/nina.yaml", "name: nina\nunit: nina-car-core.service\naudio: {role: Assistant}\n") && plugin("mimic", "nina", "Assistant") &&
            // No view, and it may still make a sound; one without a system part has no business here.
            write(root + "/plugins/headless/plugin.yaml", "name: headless\ntargets: [ivx]\nneeds: [audio-focus/1]\n"

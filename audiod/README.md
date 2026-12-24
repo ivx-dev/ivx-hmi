@@ -52,6 +52,16 @@ and by the installer. Her entry, `services.d/nina.yaml`, which needs no `socket`
     unit: nina-car-core.service
     audio: {role: Assistant}
 
+What a plugin's page plays (`ivi-core/web`) comes from the web engine's processes, which are the System UI's. Its
+entry, `services.d/page.yaml`, needs no `socket` either:
+
+    name: page
+    unit: ivx-system-ui.service
+    audio: {role: Music}
+
+A plugin that names `page` in its `plugin.yaml` asks for the turn like any other. All pages are this one part: two of
+them cannot be told apart, so the second plugin is told `InUse`. And one sound of it is let through at a time.
+
 ## The port, version 1
 
 `/run/ivx/audio.sock`, `SOCK_SEQPACKET`, one JSON object per packet: at most 4 KB
