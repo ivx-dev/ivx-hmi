@@ -4,6 +4,7 @@
 #include "AudioHost.h"
 #include "Dials.h"
 #include "FeatureModel.h"
+#include "Keyboard.h"
 #include "LayoutManager.h"
 #ifdef IVX_PANE_RULES
 #include "PaneKeeper.h"
@@ -79,6 +80,7 @@ struct Shell {
     bool hasPersona = false;
     QQmlApplicationEngine engine;
     QQuickWindow* window = nullptr;
+    std::unique_ptr<Keyboard> keyboard;
 
     // The persona component's manifest (contract ivx.persona/1). Optional only
     // for tests of the System UI alone; the product always has one. A refused
@@ -111,6 +113,7 @@ struct Shell {
         window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         if (!window) return false;
         host.attach(window->contentItem());
+        keyboard = std::make_unique<Keyboard>(host, layout, core);
         if (hasPersona) {
             persona.bind(window, find(window->contentItem(), "persona.region"));
             host.setPersona(&persona);

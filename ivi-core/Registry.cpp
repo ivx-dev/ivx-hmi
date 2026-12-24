@@ -389,6 +389,10 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
             notify();
         }, Qt::QueuedConnection);
     };
+    nodes_->dictated = [this](const QString& text, bool final) {
+        QMetaObject::invokeMethod(this, [this, text, final] { emit dictated(text, final); }, Qt::QueuedConnection);
+    };
+    nodes_->dictation = [this](bool on) { QMetaObject::invokeMethod(this, [this, on] { emit dictation(on); }, Qt::QueuedConnection); };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
     nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {
         QMetaObject::invokeMethod(this, [this, wish, answer = std::move(answer)]() mutable {

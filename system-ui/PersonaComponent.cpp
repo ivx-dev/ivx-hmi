@@ -263,7 +263,8 @@ void PersonaComponent::readLines() {
 
 QRect PersonaComponent::region() const {
     if (!window_ || !region_ || !window_->isVisible() || !region_->isVisible() || region_->width() <= 0) return {};
-    const auto scene = region_->mapRectToScene(QRectF(0, 0, region_->width(), region_->height())).toRect();
+    // Not on the screen: she stays where she is when the on-screen keyboard lifts the page beside her.
+    const auto scene = region_->mapRectToItem(window_->contentItem(), QRectF(0, 0, region_->width(), region_->height())).toRect();
     return scene.translated(window_->position());
 }
 

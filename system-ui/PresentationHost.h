@@ -179,6 +179,7 @@ private:
     bool down_ = false, taken_ = false;  // a finger; the one that is told that it is gone
     int swipe_ = 0;  // while the fingers of one are down: the step it is
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
+    QPointer<QObject> window_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
     QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen
 };

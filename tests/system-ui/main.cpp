@@ -39,8 +39,31 @@ static bool hasPrefix(const QList<QByteArray>& vars, const QByteArray& prefix) {
     return false;
 }
 
+// In place of the on-screen keyboard: what the shell says to it, and what it says.
+class Keys : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QSizeF room MEMBER room)
+    Q_PROPERTY(bool allowed MEMBER allowed)
+    Q_PROPERTY(bool voiceAllowed MEMBER voiceAllowed)
+    Q_PROPERTY(bool secret MEMBER secret)
+    Q_PROPERTY(bool voiceOn MEMBER voiceOn WRITE setVoiceOn)
+
+public:
+    void setVoiceOn(bool on) { if (std::exchange(voiceOn, on) != on) emit voiceRequested(on); }
+    Q_INVOKABLE void voiceText(const QString& text, bool final) { said << (final ? "=" : "~") + text; }
+    QSizeF room;
+    bool allowed = true, voiceAllowed = true, secret = false, voiceOn = false;
+    QStringList said;
+
+signals:
+    void voiceRequested(bool on);
+    void voiceEnabledChanged();
+};
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    Keys keys;
+    app.setProperty("openVirtualKeyboard", QVariant::fromValue<QObject*>(&keys));
     CHECK(argc == 13);
     const QString out = qEnvironmentVariable("OUT");
     ivx::ui::Shell shell;
@@ -462,6 +485,8 @@ int main(int argc, char** argv) {
             void know(const ivx::PluginManifest&) override {}
             bool serve(QString*) override { return true; }
             std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
+            void hear(ivx::Hearing wanted) override { heard << int(wanted); }
+            QList<int> heard;
         };
         auto made = std::make_unique<Nodes>();
         auto* nodes = made.get();
@@ -475,10 +500,39 @@ int main(int argc, char** argv) {
             return model && model->property("typing").toBool();
         };
         CHECK(typing());
+        {   // The on-screen keyboard: parked only, beside Nina's panel; its voice key is her core's hearing.
+            constexpr auto Off = ivx::Hearing::Off, On = ivx::Hearing::On, None = ivx::Hearing::None;
+            CHECK(keys.allowed && keys.voiceAllowed && keys.room == QSizeF(910, 200));
+            const auto asked = [&](ivx::Hearing last) { return !nodes->heard.isEmpty() && nodes->heard.takeLast() == int(last); };
+            keys.setVoiceOn(true);
+            CHECK(asked(On));
+            nodes->dictated("Buy milk", false);
+            nodes->dictated("Buy milk.", true);
+            nodes->dictated("And bread.", true);
+            CHECK(wait([&] { return keys.said.size() == 3; }) && keys.said == QStringList({"~Buy milk", "=Buy milk.", "= And bread."}));
+            nodes->dictation(false);  // she says that nobody hears any more
+            CHECK(wait([&] { return !keys.voiceOn; }) && asked(Off));
+            keys.secret = true;
+            emit keys.voiceEnabledChanged();
+            CHECK(asked(None));
+            keys.secret = false;
+            emit keys.voiceEnabledChanged();
+            CHECK(asked(Off));
+            host.minimize();
+            CHECK(wait([&] { return keys.room == QSizeF(1280, 200); }));
+            host.restore();
+            CHECK(wait([&] { return keys.room == QSizeF(910, 200) && !projection().pendingPersona; }));
+            // It lifts the page for a field; what the shell measures, and her window, stay where they are.
+            const auto place = shell.persona.region();
+            shell.window->contentItem()->setY(-120);
+            const auto lifted = shell.layout.measure();
+            CHECK(!place.isEmpty() && shell.persona.region() == place && lifted.application.y() == shell.layout.application().y());
+            shell.window->contentItem()->setY(0);
+        }
         shell.replaceExperience();
         CHECK(home() && host.textAllowed());
         nodes->car(ivx::CarState::Unknown);
-        CHECK(wait([&] { return !host.textAllowed(); }) && !typing());
+        CHECK(wait([&] { return !host.textAllowed(); }) && !typing() && !keys.allowed);
     }
     std::puts("PASS the open cards on the screen: a touch keeps a card up, its time brings Home, closing stops nothing");
 
@@ -705,3 +759,5 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return core.state("radio") == State::Registered && reaped(radioPid); }));
     return 0;
 }
+
+#include "main.moc"

@@ -73,6 +73,7 @@ public:
     bool paneOver() const { return pane_ == PaneSize::Over; }
     // Folded away it keeps the width of its container.
     int paneWidth() const { return paneOver() ? room() : room() / 2; }
+    int across() const { return room(); }  // all that is beside Nina's panel
     int paneRoom() const { return paneShown() ? room() / 2 : 0; }  // what the middle gives it
     void setPane(PaneSize size) {
         if (std::exchange(pane_, size) != size) emit changed();
@@ -88,8 +89,9 @@ signals:
 
 private:
     int room() const { return expanded_ ? Width - PersonaWidth : Width; }
-    static QRect rect(QQuickItem* item) {
-        return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()).toRect() : QRect();
+    // On the root, not on the screen: the on-screen keyboard lifts the root for a field that it would cover.
+    QRect rect(QQuickItem* item) const {
+        return item && item->isVisible() ? item->mapRectToItem(root_, item->boundingRect()).toRect() : QRect();
     }
 
     void set(bool expanded) {

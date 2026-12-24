@@ -22,12 +22,13 @@ cc_library(
 
 cc_library(
     name = "node",
-    srcs = ["CoreNode.cc", "SupervisorWatch.cc", "SupervisorWatch.h"],
+    srcs = ["CoreNode.cc", "Hearing.cc", "Hearing.h", "SupervisorWatch.cc", "SupervisorWatch.h"],
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-DQT_NO_KEYWORDS"],
     deps = [
         ":car_watch",
         "//dials:node",
         "//ivi-core:nodes",
+        "//keyboard:node",
         "//plugins/common:core_port",
         "//plugins/common:plugin",
         "@pero_theia//platform/proto:platform_protos",

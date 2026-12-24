@@ -87,6 +87,8 @@ public:
     std::optional<bool> goesOn(const QString& id) const;
     // Why Nina does not take this plugin, in her words, as its process has it from her; empty: she does, or is not there.
     QString ninaRefuses(const QString& id) const;
+    // The on-screen keyboard's voice key, for Nina's core (PluginNodes.h).
+    void hear(Hearing wanted) { if (nodes_) nodes_->hear(wanted); }
     void restart(const QString& id);  // asks the supervisor to start it again
 
     // Nina's word for the screen (plugins/screen), where it is installed: the shell's to answer, on this thread.
@@ -99,6 +101,8 @@ signals:
     void changed();
     void carChanged();
     void dialed(ivx::Dial move);
+    void dictated(const QString& text, bool final);
+    void dictation(bool on);
 
 private:
     void notify();

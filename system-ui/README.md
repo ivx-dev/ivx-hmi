@@ -139,6 +139,12 @@ Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../
 Two fingers on Nina's window are hers to read, and on another program's
 window the compositor's.
 
+## The on-screen keyboard
+
+Where the image has one ([`../keyboard`](../keyboard/README.md)), [`Keyboard.h`](Keyboard.h) tells it when it may come (parked only) and how
+large it is: all that is beside Nina's panel, half of the height. For a field that it would cover it lifts the page, not Nina, and what is
+measured of the layout stays as it was. A key is no touch of what is under it; a touch of anything but the field and the keys sends it away.
+
 ## The dials
 
 [`Dials.h`](Dials.h) has the table: what a turn and a press do on Home, on a card, in settings and in a call. The

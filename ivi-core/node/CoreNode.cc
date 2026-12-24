@@ -1,5 +1,6 @@
 #include "PluginNodes.h"
 #include "CarWatch.h"
+#include "Hearing.h"
 #include "SupervisorWatch.h"
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
@@ -109,7 +110,9 @@ public:
         supervisor_.reset();
         watch_.reset();
         beat_.reset();
+        if (hearing_) hearing_->quit();
         mux_.stop();
+        hearing_.reset();
         if (turning_) dials_.stop("end");
         if (showing_) screen_.stop("end");
         if (serving_) node_.stop("end");
@@ -162,8 +165,10 @@ public:
         } else if (version_) {
             std::fprintf(stderr, "TIPC gives the screen no address: Nina shows nothing\n");
         }
+        if (dictated && dictation) hearing_ = std::make_unique<HearingLink>(mux_, dictated, dictation);
         mux_.start();
         node_.start();
+        if (hearing_) hearing_->start();
         if (shown) screen_.start();
         showing_ = shown;
         if (turned) dials_.start();
@@ -180,6 +185,10 @@ public:
             nina_ = std::make_unique<plugin::Attach>(plugin::Peer::Nina, plugin::Identity{ScreenPlugin::kTipcInstance, "screen", start_, *version_, plugin::Model});
         }
         return true;
+    }
+
+    void hear(Hearing wanted) override {
+        if (hearing_) hearing_->ask(wanted);
     }
 
     void restart(uint32_t id) override {
@@ -261,6 +270,7 @@ private:
     std::unique_ptr<plugin::Attach> nina_;  // the screen's, to her
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
     std::unique_ptr<CarWatch> watch_;
+    std::unique_ptr<HearingLink> hearing_;
     std::unique_ptr<SupervisorWatch> supervisor_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes

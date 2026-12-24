@@ -1,6 +1,8 @@
 #include "PresentationHost.h"
 #include "HomeColumn.h"
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QInputMethod>
 #include <QTouchEvent>
 #include <QJsonObject>
 #include <QPointerEvent>
@@ -38,7 +40,9 @@ void PresentationHost::rebind(exp::Experience& experience) {
 
 void PresentationHost::attach(QQuickItem* root) {
     layout_.attach(root);
-    if (root->window()) root->window()->installEventFilter(this);
+    // Before every filter of the window itself: Qt's layer for popups, which the on-screen keyboard brings, keeps a press for itself.
+    window_ = root->window();
+    if (window_) QCoreApplication::instance()->installEventFilter(this);
     layout_.measure();
     homeSlot_ = find(root, "home");
     fullSlot_ = find(root, "fullSlot");
@@ -318,7 +322,21 @@ void PresentationHost::fingers(QEvent* event) {
     }
 }
 
-bool PresentationHost::eventFilter(QObject*, QEvent* event) {
+bool PresentationHost::eventFilter(QObject* to, QEvent* event) {
+    if (to != window_) return false;
+    // The on-screen keyboard is over the page: a key is no touch of what is under it, but a use of the card that is typed in.
+    if (event->isPointerEvent() && !down_) {
+        const auto* keys = QGuiApplication::inputMethod();
+        const auto& points = static_cast<QPointerEvent*>(event)->points();
+        if (keys->isVisible() && !points.isEmpty() && keys->keyboardRectangle().contains(points.first().position())) {
+            if (static_cast<QPointerEvent*>(event)->isBeginEvent()) use();
+            return false;
+        }
+        // Whoever turns to something else is done with the field; in a page, the page says so itself.
+        const auto* field = qobject_cast<QQuickItem*>(QGuiApplication::focusObject());
+        if (keys->isVisible() && !points.isEmpty() && static_cast<QPointerEvent*>(event)->isBeginEvent() && !(field && field->contains(field->mapFromScene(points.first().position()))))
+            QGuiApplication::inputMethod()->hide();
+    }
     if (!taken_) fingers(event);
     switch (event->type()) {
     case QEvent::TouchBegin:

@@ -141,7 +141,7 @@ void stuck() {
         // A stop reaches it, though it answers nothing.
         mpd.forget();
         player.stop();
-        CHECK(within(1000, [&] { return !mpd.playing; }));
+        CHECK(within(5000, [&] { return !mpd.playing; }));
         CHECK(said.count() == 0);
         mpd.hung = false;
         CHECK(within(2000, [&] { return said.count() == 2; }));

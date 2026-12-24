@@ -1,0 +1,18 @@
+#!/bin/sh
+# The class of the System UI's node that hears for its keyboard, made anew from ivx's manifests/keyboard.art, on its main.
+# THEIA_ROOT and `artheia` on PATH as for plugins/generate. The files are committed. The messages are plugins/common's.
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+for name in keyboard nina_page ivx_plugin; do
+    mkdir -p "$tmp/system/$name"
+    curl -sSf --max-time 30 -o "$tmp/system/$name/package.art" "https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/$name.art"
+done
+# The process is the System UI, which Theia does not build: of its composition only the class is taken.
+printf 'package system.keyboard\n\ncomposition SystemUi { prototype KeyboardEar keyboard_ear }\n' > "$tmp/system/keyboard/component.art"
+(cd "$tmp" && artheia gen-fc system/keyboard/component.art --composition SystemUi --out apps --proto-out proto)
+rm -rf lib proto
+mkdir -p lib proto/system/keyboard
+for f in KeyboardEar.hh Log.hh keyboard_codecs.hh; do cp "$tmp/apps/SystemUi/lib/$f" lib/; done
+cp "$tmp"/proto/system/keyboard/keyboard.* proto/system/keyboard/

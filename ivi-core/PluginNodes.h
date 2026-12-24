@@ -22,6 +22,9 @@ struct PluginProcess {
     }
 };
 
+// What Nina's ear is for while the on-screen keyboard is up: for her as always, for the field in focus (its voice key), or for nobody (a secret).
+enum class Hearing { Off, On, None };
+
 // IVI Core on Theia's transport: its own node, that plugins attach to, and the view
 // nodes it loads. No Theia shows here: node/ is the other side, and a build without it
 // has no such plugins. Called on the Qt thread.
@@ -41,6 +44,9 @@ public:
     // Null with the reason.
     virtual std::unique_ptr<View> load(const PluginManifest& plugin, ViewLink* link, QString* error) = 0;
 
+    // Asked of Nina's core; returns at once.
+    virtual void hear(Hearing) {}
+
     // The supervisor is asked to start this plugin's process again.
     virtual void restart(uint32_t id) = 0;
 
@@ -51,6 +57,10 @@ public:
     std::function<void(uint32_t id, const QString& start, const QString& nina)> attached;  // nina: why she does not take it
     // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.
     std::function<void(CarState)> car;
+    // On threads of their own, once this serves: what was heard for the field, the sentence so far or (final) all of it; and that the
+    // hearing for it has ended, or could not begin.
+    std::function<void(const QString& text, bool final)> dictated;
+    std::function<void(bool on)> dictation;
     // On a node's thread, once this serves: a dial was moved.
     std::function<void(Dial)> dial;
     // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.

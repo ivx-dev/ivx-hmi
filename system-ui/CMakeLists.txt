@@ -11,7 +11,7 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
-    Contracts.h FeatureModel.h FeatureModel.cpp LayoutManager.h
+    Contracts.h FeatureModel.h FeatureModel.cpp Keyboard.h Keyboard.cpp LayoutManager.h
     PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp ScreenByWord.h ScreenByWord.cpp Shell.h
     AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
