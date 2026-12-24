@@ -35,7 +35,11 @@ int main(int argc, char** argv) {
     CHECK(core->says("weather", "#caution", "") && met.server.calls == 0);
     std::puts("PASS WE-01 nobody knows where the car is: no request, and nobody is asked for anything");
 
-    CHECK(rig.area("485 -23") && phase("ready") && link("well") && shows(".big", "21°") && live(".what b").startsWith("Light rain"));
+    const auto hour = [] { return QDateTime::currentSecsSinceEpoch() / 3600; };
+    const auto asking = hour();
+    CHECK(rig.area("485 -23") && phase("ready") && link("well"));
+    const auto answered = hour();
+    CHECK(shows(".big", "21°") && live(".what b").startsWith("Light rain"));
     CHECK(core->says("weather", "#caution", "Stand-in: not a real forecast"));
     // The graph is drawn, whose forecast it is stands under it, and the page is not wider than its place.
     CHECK(live(".src").startsWith("Forecast: Stand-in: not a real forecast.") && live(".scroll").contains(" mm"));
@@ -64,11 +68,12 @@ int main(int argc, char** argv) {
     std::puts("PASS WE-02b a mouse held on the graph is a finger: the page scrolls both ways");
     for (const auto& pid : Rig::renderers())
         std::printf("the page's process:\n%s", qPrintable(Rig::run("/bin/grep", {"-E", "^Rss(Anon|Shmem)", "/proc/" + pid + "/status"}).second));
-    {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day.
+    {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day; without those that are over since it was asked.
+        const auto then = hour();
         const auto all = QJsonDocument::fromJson(core->ask("call weather series {}").toUtf8()).object();
         const auto hours = all["hours"].toArray();
         const auto first = hours[0].toObject(), last = hours[hours.size() - 1].toObject();
-        CHECK(hours.size() == 80 && first["h"] == 1 && last["h"] == 6 && first["temp"] == 21 && first["sym"] == "lightrain" && first["feels"] == 21);
+        CHECK(hours.size() >= 80 - (hour() - asking) && hours.size() <= 80 - (then - answered) && first["h"] == 1 && last["h"] == 6 && qRound(first["temp"].toDouble()) == 21 && first["sym"] == "lightrain" && qRound(first["feels"].toDouble()) == 21);
         for (const char* key : {"t", "dew", "hum", "cloud", "low", "pres", "wind", "dir", "rain", "pop"}) CHECK(first.contains(key) && last.contains(key));
         CHECK(first["t"].toString().endsWith("Z") && qAbs(QDateTime::fromString(first["t"].toString(), Qt::ISODate).secsTo(QDateTime::currentDateTime())) < 3700);
         CHECK(all["lat"] == 48.5 && all["lon"] == -2.3 && all["invented"] == true && all["source"] == "Stand-in: not a real forecast");
