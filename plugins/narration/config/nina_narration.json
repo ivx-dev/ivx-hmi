@@ -1,0 +1,8 @@
+{
+  "package": "system.nina_narration",
+  "nodes": {},
+  "aliases": {
+    "process": "narration_plugin",
+    "view": "narration_view"
+  }
+}

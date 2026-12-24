@@ -14,9 +14,11 @@ tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 checks=${package}_with_nina
 [ ! -f "tests/node-plugin/own/${package}_nina.cpp" ] || checks="$checks ${package}_own_with_nina"
+served=$(grep '^served_by: *nina' "$(folder "$package")/plugin.yaml" || true)
+[ -z "$served" ] || checks=${package}_own_with_nina  # she has its node: nothing of it is read by her, and nothing else to kill
 for check in $checks; do scripts/bazel run --script_path="$tmp/$check" "//tests/node-plugin:$check"; done
 unpack "$package" "$tmp"
-readable "$package" "$tmp"  # her own reader, on what is installed
+[ -n "$served" ] || readable "$package" "$tmp"  # her own reader, on what is installed
 for check in $checks; do
     TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
         "$tmp/$check" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$personality"

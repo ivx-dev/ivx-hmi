@@ -77,6 +77,7 @@ struct Rig {
             return QJsonArray{QJsonObject{{"name", name}, {"reporting", true}, {"tipc_type", type}, {"tipc_instance", QString::number(instance)}}};
         };
         for (const auto& p : plugins) {
+            if (hers(p)) continue;
             QJsonObject env{{"THEIA_CONFIG", p.config}, {"IVX_PLUGIN_RUN", root + "/run"}, {"IVX_PLUGIN_STATE", root + "/state"}};
             for (const auto& key : p.env.keys()) env[key] = p.env[key];
             // As in the image: a group of its own, which gives up alone.
@@ -100,7 +101,7 @@ struct Rig {
         manifest["machine"] = "m";
         if (!write(root + "/executor.json", QJsonDocument(manifest).toJson())) return false;
         supervisor = std::make_unique<Supervisor>(args_[0], root);
-        return wait([&] { return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return pid(p); }); }) && startCore();
+        return wait([&] { return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return hers(p) || pid(p); }); }) && startCore();
     }
     bool startCore() {
         core.reset();
@@ -115,6 +116,7 @@ struct Rig {
 
     // ---- One plugin.
     static int pid(const Plugin& p) { return pidOf(p.program); }
+    bool hers(const Plugin& p) const { return p.manifest.served && withNina(); }  // she has its node; else its stand-in
     static QStringList kinds(const Plugin& p) {
         QStringList out;
         for (const auto& one : p.manifest.ui["presentations"].toArray()) out << one.toObject()["kind"].toString();

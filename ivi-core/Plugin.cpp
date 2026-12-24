@@ -148,6 +148,13 @@ PluginRead readPlugin(const QString& directory) {
             m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
             return {PluginRead::Skipped, "a persona: Nina reads it", m};
         }
+        if (root.contains("served_by")) {
+            string(root, "served_by", "", "nina");
+            if (!m.id) throw Refusal("served_by: id is missing");
+            for (const auto* part : {"module", "system", "hosts", "settings", "skill"})
+                if (root.contains(part)) throw Refusal(QString("served_by: it has no process, and so no ") + part);
+            m.served = true;
+        }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
             const auto system = object(root["system"], "system", {"services", "folders", "memory_mb"});

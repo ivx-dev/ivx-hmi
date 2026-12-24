@@ -4,3 +4,4 @@ plugins/weather
 plugins/feeds
 plugins/hvac
 tests/plugins/test_air
+plugins/narration

@@ -10,6 +10,9 @@ The last makes a new plugin from plugins/template, id 12 (ivx's manifests/addres
 repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
 may have files already: they stay as they are.
 
+A card that Nina serves (`served_by: nina` in its plugin.yaml) has its model from nina-car's main: the package is
+nina_NAME, its nodes are NAMEPlugin, in her process, and NAMEView.
+
 THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
 on PATH is the one that belongs to it. The files are committed: a build needs neither.
 """
@@ -65,6 +68,8 @@ if name == "common":
                 shutil.copyfile(f, to)
     sys.exit()
 
+served = not new and re.search(r"^served_by: *nina\b", (here / "plugin.yaml").read_text(), re.M)
+package = f"nina_{name}" if served else name
 Node = "".join(w.capitalize() for w in name.split("_"))
 template = top / "plugins/template"
 fresh = []
@@ -79,7 +84,7 @@ if new:
     fresh = ["--id", new, "--node-type", "0xd0495301", "--view-type", "0xd0495302", "--template", str(template)]
 
 # The scaffold's own, but changed by hand.
-hand = [here / f for f in ("MODULE.bazel", "README.md", ".gitignore", "proto/BUILD.bazel", f"proto/system/{name}/BUILD.bazel")]
+hand = [here / f for f in ("MODULE.bazel", "README.md", ".gitignore", "proto/BUILD.bazel", f"proto/system/{package}/BUILD.bazel")]
 fill = {"@NAME@": name, "@PACKAGE@": name.replace("_", "-"), "@CLS@": Node, "@ID@": new or ""}
 def written(f):
     if not new or f.exists():
@@ -89,8 +94,16 @@ def written(f):
         text = text.replace(k, v)
     return text.encode()
 kept = {f: written(f) for f in hand}
-subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name, *fresh],
-               cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)
+if served:
+    # The scaffold names the nodes by the package, and hers are named otherwise; so its last two steps alone.
+    with urllib.request.urlopen(f"https://raw.githubusercontent.com/nina-ai-dev/nina-car/main/core/carcore/port/model/system/{package}/package.art", timeout=30) as r:
+        (here / f"system/{package}/package.art").write_bytes(r.read())
+    for process, library in ((f"{Node}Plugin", []), (f"{Node}View", ["--library"])):
+        subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
+                        "--composition", process, *library], cwd=here, stdout=subprocess.DEVNULL, check=True)
+else:
+    subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name, *fresh],
+                   cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)
 for f, data in kept.items():
     f.write_bytes(data)
 
@@ -102,9 +115,9 @@ for f in here.glob("apps/*/*/BUILD.bazel"):
         f.write_text("".join(line for line in f.read_text().splitlines(True) if not odd.search(line)))
 
 (here / "config").mkdir(exist_ok=True)
-subprocess.run(["artheia", "gen-params", f"system/{name}/component.art", "--out", f"config/{name}.json"], cwd=here, check=True)
-model = (here / f"system/{name}/package.art").read_text()
-(here / "config/operations.proto").write_text(operations.services(model, name))
+subprocess.run(["artheia", "gen-params", f"system/{package}/component.art", "--out", f"config/{package}.json"], cwd=here, check=True)
+model = (here / f"system/{package}/package.art").read_text()
+(here / "config/operations.proto").write_text(operations.services(model, package))
 table = here / "config/settings.hh"
 declared = re.search(r"^settings:", (here / "plugin.yaml").read_text(), re.M)  # else the model's are its own affair
 limits = declared and settings_table.table(model, name, Node)

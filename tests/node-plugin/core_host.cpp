@@ -7,9 +7,9 @@
 //   restart NAME         asks the supervisor to start it again
 //   see NAME             {available, link, start, revision, state} of what its view is given
 //   call NAME OPERATION JSON     what its panel would call; the reply, or "no answer"
-//   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |
+//   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |; | for a new line
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
-//   press NAME ITEM      a finger on it
+//   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
@@ -95,11 +95,16 @@ int main(int argc, char** argv) {
             if (!held.property("made").toBool()) return "not made " + held.toString();
             return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
-        if (w[0] == "text") return item(name, part) ? words(item(name, part)) : "nothing";
+        if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);
             if (!at || !at->isVisible() || !at->isEnabled()) return "not to be pressed";
+            for (auto* over = at->parentItem(); over; over = over->parentItem()) {
+                if (!over->property("contentY").isValid()) continue;
+                const double y = at->mapToItem(over, QPointF()).y(), below = y + at->height() - over->height();
+                if (y < 0 || below > 0) over->setProperty("contentY", over->property("contentY").toDouble() + (y < 0 ? y : below));
+            }
             QTest::mouseClick(&window, Qt::LeftButton, {}, at->mapToScene(QPointF(at->width() / 2, at->height() / 2)).toPoint());
             return "ok";
         }

@@ -166,6 +166,15 @@ int main() {
     const auto asNode = read(QByteArray(node).replace(module, ""));
     CHECK(asNode.outcome == PluginRead::Loaded && asNode.manifest.node && asNode.manifest.id == 7 && asNode.manifest.routes.isEmpty());
     CHECK(ivx::viewProblem(asNode.manifest).contains("comes with the image"));  // so nothing installs it
+    // Its node is in Nina's process: it has none, and nothing that is a process's.
+    const auto hers = [&](const QByteArray& more, const QByteArray& of = "id: 7\n") {
+        QByteArray text = QByteArray(node).replace(module, "").replace("id: 7\n", of + more);
+        return read(text.replace("hosts: [api.example.org, 1a.example.org]\n", "").left(text.indexOf("system:")));
+    };
+    CHECK(!asNode.manifest.served && hers("served_by: nina\n").outcome == PluginRead::Loaded && hers("served_by: nina\n").manifest.served);
+    CHECK(hers("served_by: radio\n").reason.contains("served_by") && hers("served_by: nina\n", "").reason.contains("id is missing"));
+    CHECK(hers("served_by: nina\nhosts: [a.example]\n").reason.contains("no process, and so no hosts"));
+    CHECK(read(QByteArray(node).replace(module, "").replace("id: 7\n", "id: 7\nserved_by: nina\n")).reason.contains("so no system"));
     CHECK(read(node).outcome == PluginRead::Loaded && !read(node).manifest.node && !m.node);  // it has a module as well
     CHECK(read(QByteArray(good).replace(module, "")).outcome == PluginRead::Refused);  // neither
     CHECK(read(QByteArray(node).replace(module, "").replace("  order: 31\n", "  order: 31\n  ui: []\n")).reason.contains("a node has no routes"));

@@ -4,6 +4,7 @@
 #   ivx_plugin(web-radio PACKAGE web_radio NODE WebRadio QML WebRadio.View
 #              SOURCES radio/Mpd.cpp ... IMPORTS ivx_plugin USES ivxaudio)
 #
+# SERVED: another process has its node (`served_by` in plugin.yaml): it has a view and no process.
 # IMPORTS: the packages that its .proto imports. USES: those of others whom its process calls;
 # Nina does not have them, and refuses a bounds.options that names their fields.
 #
@@ -17,7 +18,7 @@
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
 set(IVX_PLUGIN_USER theia CACHE STRING "The user of the plugins' processes")
 function(ivx_plugin name)
-    cmake_parse_arguments(P "" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
+    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
     set(out ${CMAKE_CURRENT_BINARY_DIR})
     set(message system/${P_PACKAGE}/${P_PACKAGE})
@@ -55,11 +56,15 @@ function(ivx_plugin name)
         DEPENDS ${protos} ${options} ${here}/config/operations.proto ${libraries} VERBATIM)
 
     # The process.
-    set(app ${here}/apps/${P_NODE}Plugin)
-    file(GLOB handlers ${app}/impl/*.cc)
-    add_executable(${P_PACKAGE} ${app}/main/main.cc ${handlers} ${P_SOURCES} ${out}/model/model.h)
-    target_include_directories(${P_PACKAGE} PRIVATE ${app} ${here}/config ${out}/model ${P_INCLUDES})
-    target_link_libraries(${P_PACKAGE} PRIVATE ${P_PACKAGE}_pb plugin_process theia::runtime theia::tombstone)
+    if(NOT P_SERVED)
+        set(app ${here}/apps/${P_NODE}Plugin)
+        file(GLOB handlers ${app}/impl/*.cc)
+        add_executable(${P_PACKAGE} ${app}/main/main.cc ${handlers} ${P_SOURCES} ${out}/model/model.h)
+        target_include_directories(${P_PACKAGE} PRIVATE ${app} ${here}/config ${out}/model ${P_INCLUDES})
+        target_link_libraries(${P_PACKAGE} PRIVATE ${P_PACKAGE}_pb plugin_process theia::runtime theia::tombstone)
+        install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+        install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+    endif()
 
     # The view: it brings no runtime of its own, and nothing that keeps it in the process
     # after an unload. The same two checks as Theia's node_library.bzl.
@@ -83,8 +88,6 @@ function(ivx_plugin name)
         install(DIRECTORY ${here}/nina/ DESTINATION ${folder}/nina)
         install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)
     endif()
-    install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
-    install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
 
     # In this one form, so that no reader of YAML is needed; IVI Core checks the rest.
     file(STRINGS ${here}/plugin.yaml folders REGEX "^ *folders:")

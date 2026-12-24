@@ -1,0 +1,4 @@
+module Narration.View
+Panel 1.0 Panel.qml
+Card 1.0 Card.qml
+Trace 1.0 Trace.qml

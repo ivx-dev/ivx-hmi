@@ -3,14 +3,15 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-def _parts(package, node):
+def _parts(package, node, model = None):
+    model = model or package
     return [
         "@%s//:%s.tar" % (package, package.replace("_", "-")),
-        "@%s//apps/%sPlugin/main:%s" % (package, node, package),
-        "@%s//:config/%s.json" % (package, package),
+        "@%s//apps/%sPlugin/main:%s" % (package, node, model),
+        "@%s//:config/%s.json" % (package, model),
     ]
 
-def node_plugin(package, node, nina = False, beside = {}, vehicle = False):
+def node_plugin(package, node, nina = False, beside = {}, vehicle = False, served = False):
     """<package>_test, the general check; and what else there is:
 
     own/<package>.cpp makes <package>_own_test. With `nina`, <package>_with_nina is the general check
@@ -21,14 +22,18 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False):
       node: the scaffold's name for it, web_radio's is WebRadio.
       nina: it has a folder nina/.
       beside: package and node of others that run beside it in its own tests.
+      served: Nina has its node, and its package is nina_<package>. Without her its stand-in runs (Rig.h), which the
+        general check kills; so with her there is only own/<package>_nina.cpp.
       vehicle: it asks the Vehicle Observer, so its stand-in runs too (//vehicle).
     """
     own = native.glob(["own/*.cpp"])
-    alone = _parts(package, node)
+    alone = _parts(package, node, "nina_" + package if served else package)
     more = alone + [part for p, n in beside.items() for part in _parts(p, n)]
     checks = [(sh_test, package + "_test", ":plugin_check", alone)]
     if "own/%s.cpp" % package in own:
         checks.append((sh_test, package + "_own_test", ":%s_check" % package, more))
+    if served:
+        checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, more))
     if nina:
         checks.append((sh_binary, package + "_with_nina", ":plugin_check", alone))
         if "own/%s_nina.cpp" % package in own:

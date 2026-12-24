@@ -1,0 +1,10 @@
+// Made by plugins/generate from system/nina_narration/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_nina_narration;
+
+import "system/nina_narration/nina_narration.proto";
+
+service NarrationControl {
+    rpc Now(NarrationNow) returns (NarrationState);
+    rpc Earlier(NarrationBefore) returns (NarrationState);
+}

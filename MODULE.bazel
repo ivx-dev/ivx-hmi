@@ -129,3 +129,9 @@ local_path_override(
     module_name = "test_air",
     path = "tests/plugins/test_air",
 )
+
+bazel_dep(name = "narration", version = "0.1.0")
+local_path_override(
+    module_name = "narration",
+    path = "plugins/narration",
+)
