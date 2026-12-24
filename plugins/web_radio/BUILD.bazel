@@ -14,4 +14,5 @@ plugin_folder(
         "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
     ],
     view = "//apps/WebRadioView/library:WebRadioView",
+    web = glob(["web/**"]),  # the open card: Nina Live's Radio card as a page (web/page.js)
 )

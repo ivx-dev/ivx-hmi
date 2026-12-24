@@ -9,7 +9,8 @@ mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state
 | `system/web_radio/` | the model: six operations (`Now`, `List`, `Play`, `Next`, `Stop`, `Like`) and one event, `RadioState` |
 | `apps/WebRadioPlugin/` | the process: messages in, messages out |
 | `apps/WebRadioView/` | the library that IVI Core loads |
-| `qml/` | what the person sees |
+| `qml/` | what the person sees: the small card, native |
+| `web/` | the card opened: Nina Live's Radio card as a page (`web/page.js`, `web/NOTICE`): its stations, find by name, favourites and the ones played lately (the radio's) |
 | `nina/` | what Nina reads: her tools, the rules her Director loads, and what she must know of the radio |
 
 Only `impl/` in `apps/` is written by hand; the rest is `plugins/generate plugins/web_radio`.

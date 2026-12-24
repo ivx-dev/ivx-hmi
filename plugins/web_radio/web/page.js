@@ -1,0 +1,137 @@
+// The radio's page, opened: Nina Live's Radio card (live/, NOTICE), unchanged, over this car's radio and not her panel. What
+// the card asks her panel for (her "view" lines music.now and music.stations; /api/do music, music_play, music_play_id,
+// music_search, music_fav) is answered here from the radio's own view (ivx.state, ivx.call list, play, next, stop, like).
+// Only the radio's own stations play (it reaches its hosts alone), so a station found by its name is one of them. The
+// person's favourites (liked) and the stations played lately are the radio's, kept by its process across starts (a page
+// keeps nothing: its profile is off the record): they order the tiles, favourites first, as Live's do.
+const Tiles = 12
+
+let stations = []               // the radio's: {id, name, genre, aside}
+const favourites = () => ivx.state.liked || []   // station ids, as the radio keeps them
+const lately = () => ivx.state.lately || []       // station ids, the last played first
+let search = null                // {query, found: [ids]} while a search is shown
+let warned = null                // the radio's problem as Live's warning: {at, station, why}
+
+const byId = id => stations.find(s => s.id === id)
+const named = name => {
+    const n = String(name || "").trim().toLowerCase()
+    return stations.find(s => s.name.toLowerCase() === n) || stations.find(s => s.id.toLowerCase() === n)
+}
+
+// The radio's state in Live's words: what plays and how (music.now), and its stations as tiles (music.stations).
+function phase() {
+    return ({playing: "playing", starting: "opening", waiting: "opening", paused: "paused"})[ivx.state.state] || "off"
+}
+function tile(s) {
+    const playing = s.id === ivx.state.station && phase() !== "off"
+    return {id: s.id, text: s.name, genre: s.genre, playing, recent: lately().includes(s.id), fav: favourites().includes(s.id)}
+}
+function lines() {
+    const on = byId(ivx.state.station)
+    const now = {station: on?.name || ivx.state.name || "", state: phase(), prev: !!byId(ivx.state.before),
+                 fav: !!on && favourites().includes(on.id)}
+    if (warned) now.warn = warned
+    if (search) {
+        now.query = search.query
+        now.found = search.found.map(id => tile(byId(id)))
+    }
+    const liked = favourites(), late = lately()
+    const order = [...liked, ...late.filter(id => !liked.includes(id)),
+                   ...stations.map(s => s.id).filter(id => !liked.includes(id) && !late.includes(id))]
+    const items = order.map(byId).filter(s => s && !s.aside).slice(0, Tiles).map(tile)
+    return [{key: "music.now", text: now.station, items: [now]}, {key: "music.stations", text: "Stations", items}]
+}
+
+// Her panel's stream, as Live's card hears it: "up" when the radio is there, "ev" with her view lines.
+const panel = new EventTarget()
+const tell = () => panel.dispatchEvent(new MessageEvent("ev", {data: JSON.stringify({ev: "view", lines: lines()})}))
+
+async function play(id) {
+    if (!byId(id)) return {error: "music: not one of this car's stations"}
+    const answer = await ivx.call("play", {station: id})
+    return answer.done ? {ok: true} : {error: "music: " + (answer.problem || "it did not play")}
+}
+async function favourite(on, name) {
+    const s = name.trim() ? named(name) : byId(ivx.state.station)
+    if (!s) return {error: "music: not one of this car's stations"}
+    return done(await ivx.call("like", {station: s.id, on}))     // the radio's state tells it back
+}
+// A station by its name: the car's stations whose name, or genre, has the words. One found plays, as Live's does;
+// several are shown in place of the stations until the search is cleared.
+async function find(query) {
+    const q = query.trim().toLowerCase()
+    if (!q) { search = null; tell(); return {ok: true} }
+    const found = stations.filter(s => (s.name + " " + s.genre).toLowerCase().includes(q))
+    if (!found.length) return {error: `music: no station of this car is called “${query.trim()}”`}
+    if (found.length === 1) { search = null; tell(); return play(found[0].id) }
+    search = {query: query.trim(), found: found.map(s => s.id)}
+    tell()
+    return {ok: true}
+}
+async function verb(v) {
+    if (v === "stop") return done(await ivx.call("stop"))
+    if (v === "next") return done(await ivx.call("next"))
+    if (v === "prev") return play(ivx.state.before)
+    if (v === "again") return play(byId(ivx.state.station) ? ivx.state.station : byId(ivx.state.before) ? ivx.state.before
+        : (favourites().find(byId) || stations[0]?.id))
+    return {error: "not in this car"}
+}
+const done = answer => answer.done ? {ok: true} : {error: "music: " + (answer.problem || "the radio refused")}
+
+globalThis.__ninaTransport = {
+    stream: () => panel,
+    call: async (_, path, body) => {
+        if (path === "/api/state") return {facts: {view: {lines: lines()}}}
+        if (path !== "/api/do") return {error: "not in this car"}
+        const arg = String(body?.arg ?? "")
+        switch (body?.action) {
+        case "music": return verb(arg)
+        case "music_play": { const s = named(arg); return s ? play(s.id) : {error: `music: no station of this car is called “${arg}”`} }
+        case "music_play_id": return play(arg)
+        case "music_search": return find(arg)
+        case "music_fav": { const [on, ...name] = arg.split(" "); return favourite(on === "on", name.join(" ")) }
+        }
+        return {error: "not in this car"}
+    },
+    socket: () => { throw new Error("no sound here") },
+}
+
+// The radio's problem as Live's warning, for ten minutes.
+ivx.addEventListener("state", () => {
+    const s = ivx.state
+    warned = s.problem ? {at: new Date().toISOString(), station: s.about || s.name || s.station, why: why(s.problem)} : null
+    if (ivx.available && !stations.length) list()
+    tell()
+})
+function why(problem) {     // Live's warning reads its words: what a radio of hers says of the same
+    return ({playerNotReachable: "player not reachable", playerNoAnswer: "player not reachable", noSuchStation: "not found",
+             stoppedPlaying: "stopped", wentQuiet: "went quiet", stoppedAtOnce: "stopped"})[problem] || "no sound"
+}
+
+let listing = false
+async function list() {
+    if (listing) return
+    listing = true
+    try {
+        const answer = await ivx.call("list")
+        if (answer.done) { stations = answer.stations || []; tell() }
+    } catch { /* asked again at the next state */ } finally { listing = false }
+}
+
+await import("./live/nina-icons.js")
+await import("./live/nina-domain-card.js")
+const card = document.createElement("nina-domain-card")
+card.setConfig({scene: "music", title: "Radio", subtitle: "a station, or one found by its name", icon: "mdi:radio",
+                view: "^music\\.", empty: "The radio's stations come when it is there."})
+// The car has no mute, quieter or louder of the radio's own (the car's volume is the car's): those buttons are not shown.
+// The scene behind is the Frame's (Live's card draws its own). Live's card opens large by its icon; here the page is the
+// large one.
+const car = new CSSStyleSheet()
+car.replaceSync(`.mbtns button:is([aria-label="Mute"], [aria-label="Sound on"], [aria-label="Quieter"], [aria-label="Louder"]) { display: none }
+    .fold, .bg img { display: none }`)
+card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, car]
+document.querySelector("main").addEventListener("click", event => {
+    if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()
+}, true)
+document.querySelector("main").replaceChildren(card)
+if (ivx.available) list()
