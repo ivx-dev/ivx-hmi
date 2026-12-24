@@ -607,6 +607,8 @@ void Registry::leavePane(const QString& id) {
     auto* entry = find(id);
     if (!entry || !entry->aside) return;
     const auto guard = entry->model->dispatch();
+    // Hidden while it still has a window: the engine tells a page that it is not seen only then.
+    if (entry->moving && entry->aside->isAncestorOf(entry->moving.get())) entry->moving->setVisible(false);
     entry->aside.reset();
     entry->park();
     entry->model->fold(false);

@@ -284,6 +284,18 @@ int main(int argc, char** argv) {
     CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));     // and this one is
     CHECK(rig.core->ask("unhide videos") == "ok");
+    // Its pane is closed while another page covers Home: no frame has it (Settings), or its card has it and nobody sees that.
+    for (const char* then : {"", "move videos card covered"}) {
+        CHECK(rig.core->ask("show videos pane") == "ok" && rig.core->ask("size videos 455 400") == "ok" && says(card + ".playing", "true"));
+        js("(globalThis.left = Date.now(), globalThis.quiet = 0, setInterval(() => { if (!quiet && !" + card + ".playing) quiet = Date.now() }, 100), 1)");
+        CHECK(rig.core->ask("leave videos") == "ok" && (!*then || rig.core->ask(then) == "ok"));
+        Rig::wait([] { return false; }, 5000);
+        CHECK(rig.core->ask("move videos card covered") == "ok");
+        const auto after = js("quiet && quiet - left").toInt();
+        if (!after || after > 3000) qCritical() << "it plays on:" << then << after << js("[document.hidden, ivx.kind, ivx.seen, ivx.folded].join()");
+        CHECK(after && after < 3000);
+    }
+    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && says(card + ".playing", "true"));
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
 
     // Behind an opened card it waits with its turn of the sound. The radio takes that: the film is put away and stays so.

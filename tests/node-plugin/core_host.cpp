@@ -3,6 +3,7 @@
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
 //   move NAME KIND [MS]  ok: shown before, it is shown so now, and was hidden on the way for a moment, or for MS
+//   move NAME KIND covered   ok: it stands there now, and another page is over all of that
 //   leave NAME           ok: its pane is taken from it, and it is shown nowhere
 //   size NAME W H        so large, with its cross
 //   fold NAME yes|no     its pane is folded away, or back
@@ -129,8 +130,8 @@ int main(int argc, char** argv) {
             return "ok";
         }
         if (w[0] == "move") {  // as the System UI: into a place that is shown when the panel is in it
-            if (!views[name]) return "not shown";
-            if (part == "card") views[name]->setVisible(false);  // Home comes, and then its card
+            if (!views[name] && w.value(3) != "covered") return "not shown";
+            if (part == "card" && views[name]) views[name]->setVisible(false);  // Home comes, and then its card
             auto* view = core.present(name, part);
             if (!view) return "no view: " + core.error(name);
             auto* slot = new QQuickItem(window.contentItem());
@@ -139,6 +140,7 @@ int main(int argc, char** argv) {
             view->setParentItem(slot);
             view->setSize(slot->size());
             views[name] = view;
+            if (w.size() > 3 && w[3] == "covered") return "ok";
             if (w.size() > 3) QTest::qWait(w[3].toInt());
             slot->setVisible(true);
             return "ok";
