@@ -43,6 +43,17 @@ int main(int argc, char** argv) {
     CHECK(right && said.contains("do not try another way") && calls() == made);
     std::puts("PASS HN-04 what the car keeps itself is refused before anything is sent");
 
+    // HMI-T25: "Service state changes externally": "All modalities converge on authoritative state". A hand at the car's own
+    // knob, after what she had set: the open page, the card, her word for it, and what "warmer" starts from.
+    CHECK(rig.vehicle("air cabin 21 - -\nair driver - 26 60\nair passenger - 18 -\nair rear - 22 -\n"));
+    CHECK(rig.core->says("hvac", "hvac.zones.driver", "driver|set 26.0°|fan 60 %", 5000));
+    const auto known = now("and what is it set to now");
+    CHECK(known.contains("\"set_celsius\":[26]") && known.contains("\"set_celsius\":[18]") && known.contains("\"fan_percent\":[60]") && !known.contains("22.5"));
+    CHECK(rig.show(hvac, "card") && rig.core->says("hvac", "hvac.numbers", "26.0°|18.0°", 5000));
+    std::tie(right, said) = rig.ask("a bit warmer", "hvac_warmer", R"({"zone":"driver"})", "confirmed");
+    CHECK(right && zone("driver")["set"] == 27 && rig.core->says("hvac", "hvac.numbers", "27.0°|18.0°", 5000));
+    std::puts("PASS HMI-T25 the car changes it by itself: the page, the card and Nina all have the new value, and the next deed starts from it");
+
     CHECK(rig.vehicle("air driver - 19 40\ngateway silent\n") && Rig::wait([&] { return zone("driver")["set"] == 19; }));
     std::tie(right, said) = rig.ask("set the driver's side to 25", "hvac_set", R"({"zone":"driver","celsius":25})", "unknown");
     CHECK(right && zone("driver")["set"] == 19 && said.contains("cannot be seen"));
