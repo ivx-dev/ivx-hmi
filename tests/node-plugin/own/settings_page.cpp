@@ -30,6 +30,7 @@ int main(int argc, char** argv) {
     CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0', '.adv', '.reset')") == "11111000");
     CHECK(js("shown('persona', '.who', '.pvoice', '.hold')") == "110" && js("shown('bubble', '.plan', '.hear', '.plus', '.d', '.reset')") == "11000");
     CHECK(says("shown('models', '.m', '.save', '.think', '.refresh')", "1100") && js("shown('plugins', '.pl', '.plugsw', '.pl button', '.from', '.refresh')") == "11000");
+    CHECK(js("(r => r.height > 180 && r.height < 200 && r.width < 400)(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan').getBoundingClientRect())") == "true");
     std::puts("PASS NS-06 five cards in Live's order, and of each what she says that she does");
 
     // What a list is chosen from is in the page: the engine's own is not in the window's picture.

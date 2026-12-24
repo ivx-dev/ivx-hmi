@@ -13,9 +13,10 @@ const Cards = [
         ".dndspans, .row:has(.dndadd)": "dnd_spans", ".row:has(.greetw)": "greet",
         ".row:has(input[type=range]), .reset, .content > .note:last-child": "temperament"}},
     // Her voice in a car, and not the music: the car's sound is its own.
-    {tag: "nina-bubble-card", from: s => s.prefs?.bubble_slope, needs: ["bubble"], config: {room: 2.5}, parts: {
+    {tag: "nina-bubble-card", from: s => s.prefs?.bubble, needs: ["bubble"], config: {room: 2.5}, parts: {
         ".minus": "quieter", ".plus": "louder", ".hear": "sample", ".row:has(.d)": "bubble_here", ".reset": "bubble_reset"},
-        words: {".sub": "how far her voice carries", ".content > .note:last-child": "Drag the bubble's edge: her voice carries to it."}},
+        words: {".sub": "how far her voice carries", ".content > .note:last-child": "Drag the bubble's edge, or − and +: her voice carries to it. To calibrate, size it until she is comfortable where you sit, then Save. The music has the volume in the bar."},
+        style: ".plan { width: auto !important; height: 190px; margin: 0 auto; }"},     // beside it the page is dragged,
     {tag: "nina-models-card", from: s => s.facts?.settings?.task_models, needs: ["task_models"], parts: {
         ".refresh": "task_models_refresh", ".think": "task_thinking"}},
 ]
@@ -27,7 +28,7 @@ const call = panel.call
 panel.call = (at, path, ...more) => path === "/api/recent" ? Promise.resolve([]) : call(at, path, ...more)
 
 let drawn = 0
-function made({tag, config, parts, words, icon}, does) {
+function made({tag, config, parts, words, icon, style: own = ""}, does) {
     const card = document.createElement(tag)
     card.setConfig(config || {})
     const at = card.shadowRoot, not = Object.keys(parts).filter(part => !does.includes(parts[part]))
@@ -39,7 +40,7 @@ function made({tag, config, parts, words, icon}, does) {
     for (const [part, said] of Object.entries(words || {})) at.querySelector(part).textContent = said
     if (icon) at.querySelector(".icon ha-icon").setAttribute("icon", icon)     // Live's own is not in its drawings
     const style = document.createElement("style")
-    style.textContent = not.map(part => `:is(${part}) { display: none !important; }`).join("\n")
+    style.textContent = own + not.map(part => `:is(${part}) { display: none !important; }`).join("\n")
     at.append(style)
     return card
 }
@@ -50,8 +51,8 @@ async function draw() {
     const state = await panel.call("", "/api/state").catch(() => null)
     if (mine !== drawn) return
     const does = Array.isArray(state?.does) ? state.does : Before
-    const there = state ? Cards.filter(({from, needs}) => from(state) && needs.every(one => does.includes(one))) : []
-    // Just started, she answers before she has her settings: then again, until there is a card.
+    const there = state?.facts?.settings ? Cards.filter(({from, needs}) => from(state) && needs.every(one => does.includes(one))) : []
+    // Just started, she answers before she has her settings: then again, until all that she has is there.
     if (!there.length) return void setTimeout(() => mine === drawn && ivx.available && draw(), 1000)
     main.replaceChildren(...there.map(card => made(card, does)))
 }

@@ -40,6 +40,20 @@ int main(int argc, char** argv) {
     };
     CHECK(refused("/api/do", "{action: 'temperament', arg: '{}'}") && refused("/api/do", "{action: 'play', arg: ''}") && refused("/api/guest", "{}"));
     std::puts("PASS HS-03 what a car's settings do not have is refused with a word");
+    // The sound bubble, as she keeps it: by a button, by a drag of its edge, and the point that the person saves.
+    const auto of = [](const char* name) { return QString("document.querySelector('nina-bubble-card').shadowRoot.querySelector('%1')").arg(name); };
+    const auto metres = [&](const char* want) { return says(of(".r") + ".textContent.split(' ')[0]", want); };
+    CHECK(metres("1.0"));  // nina-car-try's file has none: her dialogue's own. A car starts at 2 (car.yaml)
+    js("(" + of(".plus") + ".click(), 1)");
+    CHECK(metres("1.4"));
+    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = {pointerId: 1, clientX: r.x + (.1 + .25 + 1) * k, clientY: r.y + r.height / 2};"
+       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e)); plan.dispatchEvent(new PointerEvent('pointerup', e)) })(" + of(".plan") + ")");
+    CHECK(metres("1.0"));
+    js("(" + of(".d") + ".value = '1.2', " + of(".here") + ".click(), 1)");
+    CHECK(metres("1.2") && says(of(".pts") + ".children.length", "1"));
+    js("(" + of(".reset") + ".click(), 1)");
+    CHECK(metres("1.0") && says(of(".pts") + ".children.length", "0"));
+    std::puts("PASS HS-04 the sound bubble: she keeps what a button, a drag and Save make of it");
     CHECK(rig.supervisor->end());
     return 0;
 }
