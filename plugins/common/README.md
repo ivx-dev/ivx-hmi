@@ -96,8 +96,11 @@ That is a whole plugin: a number and a button, tested with all its processes, ki
 from `plugins/template`; `tests/plugins/counter` is the template filled in, and the workflow `Generated files` holds the
 two together, so change both. The folder's `README.md` says which files are yours. Then:
 
-1. The model: your state, with `PluginStamp stamp` first, and your operations; one that only reads
-   ends in `// reads`, and without it Nina takes it for a deed (`plugins/operations.py`). `plugins/generate plugins/my_radio` after it.
+1. The model: your state, with `PluginStamp stamp` first, and your operations. `plugins/generate plugins/my_radio`
+   after it. An operation that only reads ends in `// reads` (`plugins/operations.py`). Without the mark Nina takes it
+   for a deed, which is safe. **The mark on an operation that changes something is the one fault nobody outside your
+   process can see**: she would do it unasked. So a plugin's certification looks at this line of the model first; it is
+   under the hash that the process says when it attaches.
 2. The process: the state broadcast at each change and to who begins to listen. Nothing in a handler waits.
 3. The view: how a state becomes a `QVariantMap`, and an operation a call; `qml/` with `Panel.qml` and, for Home,
    `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`. Only the elements of `ivi-core/catalog` (its README lists
