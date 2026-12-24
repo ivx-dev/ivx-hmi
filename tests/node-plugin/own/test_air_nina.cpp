@@ -2,6 +2,8 @@
 // about one zone, and ends as that zone's part of the state says.
 #include "Rig.h"
 
+// Her core has a stand-in judge of such deeds, who lets the driver's zone go on: so it is the driver's that is set here, and
+// test_air_judge_nina.cpp has the judge itself.
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
@@ -20,8 +22,11 @@ int main(int argc, char** argv) {
 
     auto [right, said] = set("driver", 23, "confirmed");
     CHECK(right && zone(0)["set"] == 23 && zone(1)["set"] == 21 && zone(2)["setPhase"] == "none");
-    std::tie(right, said) = set("rear", 24, "confirmed");
-    CHECK(right && zone(2)["set"] == 24 && zone(0)["set"] == 23);
+    CHECK(done(R"(hand {"zone":"rear","celsius":24})") && zone(2)["set"] == 24);
+    std::tie(right, said) = set("driver", 22, "confirmed");
+    CHECK(right && zone(0)["set"] == 22 && zone(2)["set"] == 24);
+    std::tie(right, said) = set("driver", 23, "confirmed");
+    CHECK(right && zone(0)["set"] == 23);
     std::puts("PASS TN-01 she sets one zone: sent, then confirmed by that zone's part of the state; the others stay");
 
     auto made = calls();
@@ -47,11 +52,11 @@ int main(int argc, char** argv) {
     std::puts("PASS TN-05 somebody's hand while hers is open: overtaken, and the hand's value stays");
 
     CHECK(done(R"(car {"takes":"confirmed"})"));
-    std::tie(right, said) = rig.ask("turn the air off in the back", "air_off", R"({"zone":"rear"})", "confirmed");
-    CHECK(right && !zone(2)["on"].toBool() && zone(0)["on"].toBool());
+    std::tie(right, said) = rig.ask("turn the driver's air off", "air_off", R"({"zone":"driver"})", "confirmed");
+    CHECK(right && !zone(0)["on"].toBool() && zone(2)["on"].toBool());
     made = calls();
-    std::tie(right, said) = rig.ask("turn the air off in the back", "air_off", R"({"zone":"rear"})", "refused");
-    CHECK(right && calls() == made);
+    std::tie(right, said) = rig.ask("turn the driver's air off", "air_off", R"({"zone":"driver"})", "refused");
+    CHECK(right && said.contains("own rules") && calls() == made);
     std::puts("PASS TN-06 one zone off; off once more is refused by its rules, of that zone's own state");
     CHECK(rig.supervisor->end());
     return 0;

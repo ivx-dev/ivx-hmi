@@ -25,6 +25,9 @@ int main(int argc, char** argv) {
     CHECK(came);
     const auto sent = find("driver", "sent");
     CHECK(sent["who"] == "owner" && !sent["why"].toArray().isEmpty() && !sent["why"].toArray()[0].toObject()["rule"].toString().isEmpty());
+    QStringList rules;
+    for (const auto& why : sent["why"].toArray()) rules << why.toObject()["rule"].toString();
+    CHECK(rules.size() == 2 && rules[0] == "judge steward" && rules[1].startsWith("admit["));  // whoever judged it, and then her own
     const auto number = QString::number(sent["number"].toInteger());
     CHECK(rig.core->ask("press narration narration.step." + number) == "ok");
     CHECK(rig.core->ask("text narration narration.row").contains("Row " + number + " "));

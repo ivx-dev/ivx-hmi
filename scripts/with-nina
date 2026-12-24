@@ -16,9 +16,13 @@ checks=${package}_with_nina
 [ ! -f "tests/node-plugin/own/${package}_nina.cpp" ] || checks="$checks ${package}_own_with_nina"
 served=$(grep '^served_by: *nina' "$(folder "$package")/plugin.yaml" || true)
 [ -z "$served" ] || checks=${package}_own_with_nina  # she has its node: nothing of it is read by her, and nothing else to kill
-if [ -f "tests/node-plugin/own/${package}_judge_nina.cpp" ]; then
-    # A core that takes a judge from a folder is a bench build, which no product has: this test alone runs with it.
-    checks="$checks ${package}_judge_with_nina"
+[ ! -f "tests/node-plugin/own/${package}_judge_nina.cpp" ] || checks="$checks ${package}_judge_with_nina"
+# These own tests ask for a deed that is judged first in a car (heating), so her core has nina-car's stand-in judge in them.
+# A core that takes a judge from a folder is a bench build, which no product has: every other check runs without.
+judged="test_air_judge_with_nina test_air_own_with_nina narration_own_with_nina"
+bench=
+for check in $checks; do case " $judged " in *" $check "*) bench=1 ;; esac; done
+if [ -n "$bench" ]; then
     mkdir -p "$cache/bench"
     programs_as bench "$cache/bench/" nina-car-core
 fi
@@ -27,7 +31,7 @@ unpack "$package" "$tmp"
 [ -n "$served" ] || readable "$package" "$tmp"  # her own reader, on what is installed
 for check in $checks; do
     core=$cache/bin/nina-car-core judge=
-    case $check in *_judge_with_nina) core=$cache/bench/nina-car-core judge=$car/core/carcore/port/testjudge/steward/rules/build ;; esac
+    case " $judged " in *" $check "*) core=$cache/bench/nina-car-core judge=$car/core/carcore/port/testjudge/steward/rules/build ;; esac
     {
         ended=0
         JUDGE=$judge TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \

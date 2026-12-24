@@ -59,7 +59,7 @@ variable of your shell. The radio and the news have it:
 DRIVE=/path/to/count.sh DRIVE_SECONDS=3600 scripts/with-nina web_radio
 ```
 
-`own/NAME_judge_nina.cpp` runs with a judge of the plugin's deeds in her core: nina-car's stand-in `steward`, in a bench build of
+`own/NAME_judge_nina.cpp`, and the other tests that `judged` in `scripts/with-nina` names, run with a judge of the plugin's deeds in her core: nina-car's stand-in `steward`, in a bench build of
 her (`-judge`, which no product has), with the vehicle's stand-in to say who sits where. `test_air`'s has the driver's zone,
 which goes on whoever sits in the rear, and the rear's, which does not.
 
