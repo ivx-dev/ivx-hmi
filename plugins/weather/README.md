@@ -2,7 +2,7 @@
 
 The forecast of the car's area from MET Norway. Nobody is asked for it: the owner's decision of 2026-12-24. At every query
 the car's area is taken as it is then.
-In work (s-c79583d8): not in an image yet.
+In the emulator's image, and its page seen there on 2026-12-24 (s-5d62e618).
 
 | Written by hand | What |
 |---|---|
@@ -11,15 +11,12 @@ In work (s-c79583d8): not in an image yet.
 | `apps/WeatherPlugin/impl/` | the process |
 | `apps/WeatherView/impl/` | the view's node: the plugin's messages as the state |
 | `web/` | the panels, a page (ivi-core/README.md): Nina Live's weather card as it is (`live/`, NOTICE), and Live's one line for Home |
-| `qml/` | the native panels from before; nothing shows them any more, and they go when the page is seen in a guest |
 | `tests/node-plugin/own/weather.cpp` | its own test, beside the check that every plugin has |
 
 Not there yet, and what each waits for:
 
 - the car's own place: the Vehicle Observer (s-e069938d) is a design; `//vehicle` has its stand-in, and `stand_in` in the
   state says so to the screen and to Nina
-- an image: `add_subdirectory(plugins/weather)` in the top `CMakeLists.txt` comes with its package. It needs libcurl,
-  nlohmann-json, the certificates, and in the emulator `-DIVX_VEHICLE_STANDIN=ON` with an entry for `vehicle-standin`
 
 Nina reads the weather with two tools (`nina/`, by nina-controller) and has no deed in it, so there are no rules.
 `scripts/with-nina weather` tries it with her.

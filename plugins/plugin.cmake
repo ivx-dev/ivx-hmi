@@ -74,9 +74,11 @@ function(ivx_plugin name)
     add_library(${view} MODULE ${app}/library/library.cc ${handlers})
     target_include_directories(${view} PRIVATE ${app} ${here}/config)
     target_link_libraries(${view} PRIVATE ${P_PACKAGE}_pb plugin_view theia::view_node Qt6::Core)
-    string(REPLACE . / prefix ${P_QML})
-    file(GLOB qml ${here}/qml/*.qml ${here}/qml/qmldir)
-    qt_add_resources(${view} ${P_PACKAGE}_qml PREFIX /qt/qml/${prefix} BASE ${here}/qml FILES ${qml})
+    if(P_QML)  # else its panels are a page
+        string(REPLACE . / prefix ${P_QML})
+        file(GLOB qml ${here}/qml/*.qml ${here}/qml/qmldir)
+        qt_add_resources(${view} ${P_PACKAGE}_qml PREFIX /qt/qml/${prefix} BASE ${here}/qml FILES ${qml})
+    endif()
     add_custom_command(TARGET ${view} POST_BUILD VERBATIM COMMAND sh -euc
         "syms=$('${CMAKE_READELF}' -W --dyn-syms \"$1\"); bad=$(echo \"$syms\" | awk '($5 == \"GLOBAL\" && $7 != \"UND\" && $8 ~ /^_ZN5theia7runtime/) || $5 == \"UNIQUE\" {print $8}' | head -n 3); [ -z \"$bad\" ] || { echo \"$1 has a runtime of its own or could never be unloaded: $bad\" >&2; exit 1; }"
         sh $<TARGET_FILE:${view}>)

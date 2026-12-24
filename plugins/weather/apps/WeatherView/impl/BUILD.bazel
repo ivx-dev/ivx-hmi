@@ -43,6 +43,5 @@ cc_library(
     ],
     deps = [
         "//apps/WeatherView/lib:weather_lib",
-        "//qml:resources",
     ],
 )
