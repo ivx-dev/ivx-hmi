@@ -13,9 +13,20 @@ enum PluginReason {
     PluginReason_PLUGIN_OTHER_MODEL = 5;
 }
 
+enum PluginLink {
+    PluginLink_PLUGIN_LINK_UNKNOWN = 0;
+    PluginLink_PLUGIN_LINK_WELL = 1;
+    PluginLink_PLUGIN_LINK_UNSET = 2;
+    PluginLink_PLUGIN_LINK_UNSIGNED = 3;
+    PluginLink_PLUGIN_LINK_UNREACHABLE = 4;
+    PluginLink_PLUGIN_LINK_REFUSED = 5;
+}
+
 message PluginStamp {
     string start = 1;
     uint64 revision = 2;
+    bool active = 3;
+    PluginLink link = 4;
 }
 
 message PluginAttach {
@@ -24,10 +35,12 @@ message PluginAttach {
     string start = 3;
     string version = 4;
     string model = 5;
+    string nina = 6;
 }
 
 message PluginAttached {
     PluginReason reason = 1;
+    string why = 2;
 }
 
 message PluginChanged {
