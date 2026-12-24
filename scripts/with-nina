@@ -17,6 +17,7 @@ checks=${package}_with_nina
 served=$(grep '^served_by: *nina' "$(folder "$package")/plugin.yaml" || true)
 [ -z "$served" ] || checks=${package}_own_with_nina  # she has its node: nothing of it is read by her, and nothing else to kill
 [ ! -f "tests/node-plugin/own/${package}_judge_nina.cpp" ] || checks="$checks ${package}_judge_with_nina"
+[ ! -f "tests/node-plugin/own/${package}_product_nina.cpp" ] || checks="$checks ${package}_product_with_nina"
 # These own tests ask for a deed that is judged first in a car (heating), so her core has nina-car's stand-in judge in them.
 # A core that takes a judge from a folder is a bench build, which no product has: every other check runs without.
 judged="test_air_judge_with_nina test_air_own_with_nina narration_own_with_nina"

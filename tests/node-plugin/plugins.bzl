@@ -17,7 +17,8 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
     own/<package>.cpp makes <package>_own_test. With `nina`, <package>_with_nina is the general check
     with her, and own/<package>_nina.cpp makes <package>_own_with_nina: for scripts/with-nina. So does
     own/<package>_judge_nina.cpp <package>_judge_with_nina, with a stand-in judge of its deeds in her core and the
-    vehicle's stand-in, which says who sits where.
+    vehicle's stand-in, which says who sits where; and own/<package>_product_nina.cpp <package>_product_with_nina, with
+    her core as a product has it, without a judge.
 
     Args:
       package: the last word of its Artheia package, and its module's name in MODULE.bazel.
@@ -42,6 +43,8 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
             checks.append((sh_binary, package + "_own_with_nina", ":%s_nina_check" % package, alone))
     if "own/%s_judge_nina.cpp" % package in own:
         checks.append((sh_binary, package + "_judge_with_nina", ":%s_judge_nina_check" % package, alone + ([] if vehicle else ["//vehicle:vehicle-standin"])))
+    if "own/%s_product_nina.cpp" % package in own:
+        checks.append((sh_binary, package + "_product_with_nina", ":%s_product_nina_check" % package, alone))
     for rule, name, check, plugins in checks:
         parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins + (["//vehicle:vehicle-standin"] if vehicle else [])
         rule(
