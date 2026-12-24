@@ -6,6 +6,9 @@
   [hidden] { display: none !important; }
   p { margin: 0 0 10px; }
   #caution { position: absolute; z-index: 1; top: 12px; right: 68px; margin: 0; font-size: 12px; font-weight: 500; color: #ffcf8a; }
+  @media (max-width: 600px) {     /* beside the left pane: under the words, where the day's numbers are else */
+    #caution { top: 17px; left: 126px; right: 56px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
 </style>
 <script src="/-/ivx.js"></script>
 <main hidden>

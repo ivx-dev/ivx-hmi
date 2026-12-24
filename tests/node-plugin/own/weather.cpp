@@ -54,7 +54,14 @@ int main(int argc, char** argv) {
     CHECK(core->ask("grab weather forecast") == "ok");
     CHECK(core->ask("size weather 890 323") == "ok");  // the room that the car has beside Nina's panel
     QTest::qWait(1000);
-    CHECK(core->ask("grab weather forecast-car") == "ok" && core->ask("size weather 800 500") == "ok");
+    CHECK(core->ask("grab weather forecast-car") == "ok");
+    // Beside the left pane, at half that width: its words are whole, the caution is under them, and neither is under the cross.
+    CHECK(core->ask("size weather 437 323") == "ok");
+    QTest::qWait(1000);
+    CHECK(core->ask("grab weather forecast-beside") == "ok");
+    CHECK(core->ask("page weather (b => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth - 50)(document.querySelector('nina-weather-card').shadowRoot.querySelector('.what b'))") == "true");
+    CHECK(core->ask("page weather ((c, b) => c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= innerWidth - 50 && c.getBoundingClientRect().top >= b.getBoundingClientRect().bottom - 2 && Math.abs(c.getBoundingClientRect().left - b.getBoundingClientRect().left) < 2)(document.querySelector('#caution'), document.querySelector('nina-weather-card').shadowRoot.querySelector('.what b'))") == "true");
+    CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true" && core->ask("size weather 800 500") == "ok");
     QTest::qWait(500);
     // A finger on the graph: up, the rest of the page comes; to the left, the later days.
     const auto number = [&](const char* what) { return core->ask(QString("page weather Math.round(") + what + ")").toInt(); };

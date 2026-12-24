@@ -80,8 +80,10 @@ async function graph() {
         const both = new CSSStyleSheet()
         both.replaceSync(`.scroll { touch-action: pan-x pan-y !important } .now { height: 34px; box-sizing: border-box; padding: 0 270px 0 10px; gap: 10px }
             .now .ic svg { display: block; width: 34px; height: 34px } .now .big { font-size: 30px; line-height: 1 }
-            .now .what { white-space: nowrap; overflow: hidden } .now .what :is(b, span) { overflow: hidden; text-overflow: ellipsis } .now .what b { font-size: 14px; line-height: 17px } .now .what span { display: block; line-height: 16px }`)
+            .now .what { white-space: nowrap; overflow: hidden } .now .what :is(b, span) { overflow: hidden; text-overflow: ellipsis } .now .what b { font-size: 14px; line-height: 17px } .now .what span { display: block; line-height: 16px }
+            @media (max-width: 600px) { .now { padding-right: 56px } .now .big { width: 62px } :host([marked]) .now .what span { visibility: hidden } }`)
         card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, both]
+        mark()
         get("live").replaceChildren(card)       // it asks by itself
     } else {
         askSeries()
@@ -94,7 +96,9 @@ function show() {
     ivx.look({line: trouble()})      // the forecast is the card's to say
     get("caution").textContent = ready() && invented ? "Stand-in: not a real forecast" : standIn ? "Stand-in: not the car's place" : ""
     get("caution").hidden = !get("caution").textContent
+    mark()
 }
+const mark = () => card?.toggleAttribute("marked", !get("caution").hidden)     // on a narrow page the caution has a line of the card's
 document.querySelector("main").hidden = !full
 
 ivx.addEventListener("state", () => {
