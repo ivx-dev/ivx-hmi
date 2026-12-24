@@ -1,0 +1,12 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["nina_timers.options", "nina_timers.proto"])
+
+node_messages(
+    name = "nina_timers",
+    package = "nina_timers",
+    options = "nina_timers.options",
+    proto = "nina_timers.proto",
+    imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//plugins/common:messages"],
+)

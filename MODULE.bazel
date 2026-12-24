@@ -162,3 +162,9 @@ local_path_override(
     module_name = "settings",
     path = "plugins/settings",
 )
+
+bazel_dep(name = "timers", version = "0.1.0")
+local_path_override(
+    module_name = "timers",
+    path = "plugins/timers",
+)

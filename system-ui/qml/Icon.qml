@@ -32,6 +32,7 @@ Canvas {
         case "news": case "feeds": c.strokeRect(3, 3, 16, 16); line(7, 8, 15, 8); line(7, 11.5, 15, 11.5); line(7, 15, 12, 15); break
         case "thermometer": c.beginPath(); c.arc(11, 16, 4, -Math.PI / 4, 5 * Math.PI / 4); c.lineTo(8.2, 5); c.arc(11, 5, 2.8, Math.PI, 0); c.closePath(); c.stroke(); line(11, 9, 11, 15); dot(11, 16, 1.6); break
         case "message": c.beginPath(); c.moveTo(3, 19); c.lineTo(3, 3); c.lineTo(19, 3); c.lineTo(19, 15); c.lineTo(8, 15); c.closePath(); c.stroke(); line(7, 7.5, 15, 7.5); line(7, 11, 12, 11); break
+        case "timer": line(5, 2, 17, 2); line(5, 20, 17, 20); line(6, 2, 16, 20); line(16, 2, 6, 20); break
         default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
         }
     }

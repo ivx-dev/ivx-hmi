@@ -1,0 +1,9 @@
+// Made by plugins/generate from system/nina_timers/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_nina_timers;
+
+import "system/nina_timers/nina_timers.proto";
+
+service TimersControl {
+    rpc Now(TimersNow) returns (TimersState);
+}

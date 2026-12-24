@@ -39,6 +39,7 @@ if(IVX_THEIA)
     add_subdirectory(plugins/feeds)
     add_subdirectory(plugins/hvac)
     add_subdirectory(plugins/narration)
+    add_subdirectory(plugins/timers)
 endif()
 # Plugins whose panels are pages (ivi-core/web), where the target has Qt WebEngine.
 find_package(Qt6 6.12 QUIET OPTIONAL_COMPONENTS WebEngineQuick)

@@ -1,0 +1,8 @@
+{
+  "package": "system.nina_timers",
+  "nodes": {},
+  "aliases": {
+    "process": "timers_plugin",
+    "view": "timers_view"
+  }
+}
