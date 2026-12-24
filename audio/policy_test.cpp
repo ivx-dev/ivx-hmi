@@ -1,5 +1,5 @@
 // IVX-AUD step 2: the playback-focus policy core against the simulated backend,
-// with a fake clock. Acceptance scenarios AUD-T01/T02/T04/T05/T06/T07/T12/T13/T15/T33
+// with a fake clock. Acceptance scenarios AUD-T01 to T07, T12 to T15 and T33
 // (IVX-AUD §16), the §7 example, and the enforcement rules of §5/§8 and the
 // step-1 review (bounds, second writer, backend restart, binding, unbound streams).
 #include "Policy.h"
@@ -406,6 +406,44 @@ int t06PauseDuringCall() {
     }
     std::puts("PASS AUD-T06 user pauses during call: no automatic resume");
     std::puts("PASS HMI-T12 manual pause before interruption: playback remains paused");
+    return 0;
+}
+
+int t03NavigationOverHerVoice() {
+    Rig r;
+    App nina = r.app(200, "nina"), nav = r.app(300, "navigation");
+    const Response t = r.ask(nina, FocusMode::GainTransientMayDuck);
+    r.settle();
+    CHECK(r.state(t.lease) == LeaseState::Active && r.eff(nina) > 0);
+    const Response n = r.ask(nav, FocusMode::GainTransientMayDuck);
+    r.settle();
+    // She is told first, and nothing of the prompt is heard while she still sounds.
+    CHECK(r.state(t.lease) == LeaseState::Suspended && r.count(t.lease, Notice::LossTransient) == 1);
+    CHECK(r.state(n.lease) != LeaseState::Active && r.muted(nav));
+    r.sim.setRunning(nina.node, false);
+    r.settle();
+    CHECK(r.state(n.lease) == LeaseState::Active && !r.muted(nav));
+    const Response again = r.ask(nina, FocusMode::GainTransientMayDuck);  // she begins anew under the prompt
+    r.settle();
+    CHECK(r.state(again.lease) != LeaseState::Active);
+    std::puts("PASS AUD-T03 navigation overlaps TTS: she stops, then the prompt; never both");
+    return 0;
+}
+
+int t14ClaimedRole() {
+    Rig r(withCall());
+    App radio = r.app(100, "radio");
+    const Response m = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    // The role is the configuration's by who the client is, whatever it calls its stream.
+    const Registered none = r.aud.registerStream({700, "browser"}, "call");
+    CHECK(none.reason != Reason::None && none.role.empty() && none.token.empty());
+    const Registered plain = r.aud.registerStream({701, "mediaplayer"}, "call");
+    CHECK(plain.reason == Reason::None && plain.role == "media");
+    CHECK(r.aud.request({700, "browser"}, none.stream, none.token, r.aud.epoch(), FocusMode::GainTransient, 0).state == LeaseState::Denied);
+    r.settle();
+    CHECK(r.state(m.lease) == LeaseState::Active && near(r.eff(radio), 0.65));
+    std::puts("PASS AUD-T14 unauthorized client claims call role: denied");
     return 0;
 }
 
@@ -984,7 +1022,7 @@ int systemPart() {
 int main() {
     int failed = 0;
     for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
-                      t04TwoDucks, t05VolumeWhileDucked, t06PauseDuringCall, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
+                      t04TwoDucks, t05VolumeWhileDucked, t03NavigationOverHerVoice, t06PauseDuringCall, t14ClaimedRole, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
                       backendRestart, bindingAndUnbound, controlAndContext, tokens,
                       units, systemPart})
