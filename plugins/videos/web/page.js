@@ -13,7 +13,7 @@ const main = document.querySelector("main")
 const films = await (await fetch("films.json")).json()
 const chosen = films.playlist ? {playlist: films.playlist} : films.video ? {video: films.video} : null
 
-let card = null, playing = false, said = 0, done = null, answered = false, begun = 0, trouble = ""
+let card = null, playing = false, said = 0, done = ivx.state.number ?? null, answered = false, begun = 0, trouble = ""
 const frame = () => card.shadowRoot.querySelector("iframe")
 const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "stop" comes when nobody answers it
 
@@ -38,7 +38,7 @@ function show() {
     ivx.look({line: !chosen ? "No film is chosen yet" : !ivx.typing ? "Films are shown while the car is parked" : trouble})
 }
 
-addEventListener("message", event => {     // after the card's own, which keeps `playing`
+addEventListener("message", event => setTimeout(() => {     // after the card's own, which keeps `playing`: it listens later than this
     if (!card || event.source !== frame().contentWindow) return
     let told
     try { told = JSON.parse(event.data) } catch { return }
@@ -47,7 +47,7 @@ addEventListener("message", event => {     // after the card's own, which keeps 
     else if (card.playing) trouble = ""
     if (card.playing !== playing) say((playing = card.playing) ? "playing" : "paused")
     show()
-})
+}))
 ivx.addEventListener("state", () => {
     show()
     const {order, number} = ivx.state

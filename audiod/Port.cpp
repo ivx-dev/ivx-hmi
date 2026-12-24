@@ -58,7 +58,7 @@ std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins
 Installed readInstalled(const QStringList& pluginRoots, const QString& servicesDir) {
     Installed out;
     out.config = Config::reference();
-    const auto platform = readPlatform(servicesDir, {"ivx-view/1", "ivx-view/2", "audio-focus/1"});
+    const auto platform = readPlatform(servicesDir, {"ivx-view/1", "ivx-view/2", "web-view/1", "audio-focus/1"});
     for (const auto& file : platform.refused) out.problems << "platform table: " + file;
     QSet<QString> units;
     for (const auto& [name, service] : platform.services) {

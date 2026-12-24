@@ -112,9 +112,12 @@ int main(int argc, char** argv) {
     const QString card = "document.querySelector('nina-video-card')";
     const auto button = [&](const char* f) { return js("(" + card + ".shadowRoot.querySelector('[data-f=" + f + "]').click(), 1)"); };
     const auto number = [&] { return rig.core->see("videos")["state"].toObject()["number"].toInt(); };
+    CHECK(js("(r => r.width > 300 && r.height > 200 && r.bottom <= innerHeight)(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())") == "true");
+    CHECK(js("(r => r.top >= 0 && r.bottom <= innerHeight)(" + card + ".shadowRoot.querySelector('[data-f=play]').getBoundingClientRect())") == "true");
+    std::puts("PASS VI-03b the film and its buttons are on the screen");
     button("play");
     CHECK(says(card + ".playing", "true"));
-    Rig::wait([] { return false; }, 1500);
+    Rig::wait([] { return false; }, 12000);  // the page asks for its turn again after ten seconds
     CHECK(number() == 0 && js(card + ".playing") == "true");
     std::puts("PASS VI-04 the person plays it, and it has its turn");
 
