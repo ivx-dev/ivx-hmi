@@ -20,20 +20,24 @@ const frame = () => card.shadowRoot.querySelector("iframe")
 const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "stop" comes when nobody answers it
 
 // The film is as large as its shape allows: over one row with its buttons, or on a wide place in the middle, and they stand at its
-// right. Nothing lies on it; the Frame's cross is in the corner of the row, or beside the film.
+// right. In the small pane (356 wide) it is at the top, and they are larger. Nothing lies on it; the Frame's cross is in the corner of the row, or beside the film.
 const Row = 40, Aside = 64
 const ours = new CSSStyleSheet()
 ours.replaceSync(`ha-card { background: #0d0a09 !important; border: 0 !important; border-radius: 0 !important }
     iframe { inset: auto !important; left: var(--x) !important; top: var(--y) !important; width: var(--w) !important; height: var(--t) !important }
     .ctl { top: auto; height: ${Row}px !important; background: none !important } .ctl button { height: ${Row - 4}px !important; line-height: ${Row - 4}px !important }
+    :host([small]) .ctl { top: var(--t) !important; bottom: auto; height: 64px !important }
+    :host([small]) .ctl button { width: 56px; height: 48px !important; line-height: 48px !important }
     :host([beside]) .ctl { left: calc(var(--x) + var(--w)) !important; top: 0; height: auto !important; flex-direction: column }
     :host([beside]) .ctl button { width: 48px; height: 44px !important; line-height: 44px !important }`)
 function fit() {
     if (!card) return
     const under = Math.min(innerWidth * 9 / 16, innerHeight - Row), beside = Math.min(innerHeight, (innerWidth - 2 * Aside) * 9 / 16)
     const aside = beside > under, high = Math.round(aside ? beside : under), wide = Math.min(innerWidth, Math.round(high * 16 / 9))
+    const small = !aside && innerWidth < 400
     card.toggleAttribute("beside", aside)
-    const at = {x: (innerWidth - wide) / 2, y: (innerHeight - (aside ? 0 : Row) - high) / 2, w: wide, t: high}
+    card.toggleAttribute("small", small)
+    const at = {x: (innerWidth - wide) / 2, y: small ? 0 : (innerHeight - (aside ? 0 : Row) - high) / 2, w: wide, t: high}
     for (const [name, px] of Object.entries(at)) card.style.setProperty("--" + name, px + "px")
 }
 addEventListener("resize", fit)

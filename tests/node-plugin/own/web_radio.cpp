@@ -175,7 +175,7 @@ int main(int argc, char** argv) {
 
     // In the left pane: nothing is cut at the sides, and a finger scrolls to what is below.
     CHECK(core->ask("show web-radio pane") == "ok");
-    for (const char* size : {"455 400", "640 400", "910 400"}) {
+    for (const char* size : {"356 400", "455 400", "640 400", "910 400"}) {
         CHECK(core->ask(QString("size web-radio ") + size) == "ok" && page("document.querySelector('nina-domain-card') !== null", "true"));
         QTest::qWait(700);
         core->ask(QString("grab web-radio radio-pane-") + QString(size).section(' ', 0, 0));

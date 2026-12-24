@@ -25,6 +25,7 @@ The rest is generated: `plugins/generate plugins/videos`. The tests have a stand
 by hand: it needs the network.
 
 **In the left pane** (`kind: pane`) and opened it is the same page, from edge to edge: the film as large as its shape allows, its
-buttons in one row under it, or beside it where the place is wide, and the cross never on it. YouTube allows nothing in front of its
+buttons in one row under it, or beside it where the place is wide, and the cross never on it. In the
+small pane, 356 wide, the player is 356 x 200 at the top and plays on: it is shown (YouTube's least is 200 x 200). YouTube allows nothing in front of its
 player, and no sound of a film that is not shown. So a film that is hidden is paused; when a fold paused it, it goes on as the pane comes
 back.

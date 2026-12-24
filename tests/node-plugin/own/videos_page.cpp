@@ -142,10 +142,10 @@ int main(int argc, char** argv) {
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen");
 
-    // In the left pane, in its three sizes: the film and its buttons are there whole, and nothing of ours lies over the film.
+    // In the left pane, in its four sizes: the film and its buttons are there whole, and nothing of ours lies over the film.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
-    for (const char* size : {"455 400", "640 400", "910 400", "1280 400"}) {
+    for (const char* size : {"356 400", "455 400", "640 400", "910 400", "1280 400"}) {
         CHECK(rig.core->ask(QString("size videos ") + size) == "ok" && says(card + " !== null", "true"));
         Rig::wait([] { return false; }, 700);
         rig.core->ask(QString("grab videos videos-pane-") + QString(size).section(' ', 0, 0));
@@ -155,9 +155,13 @@ int main(int argc, char** argv) {
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('iframe, [data-f]')].every(at => (r => r.right <= innerWidth - 40 || r.bottom <= innerHeight - 40)(at.getBoundingClientRect()))") == "true");
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('[data-f]')].every(b => (r => !r.width || r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(b.getBoundingClientRect()))") == "true");
     }
+    // The small one: the player at the top, no smaller than YouTube allows (200 x 200), and its buttons right under it.
+    CHECK(rig.core->ask("size videos 356 400") == "ok" && says("(r => [r.x, r.y, r.width, r.height].join())(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())", "0,0,356,200"));
+    CHECK(js("(r => r.top >= 200 && r.bottom <= 264)(" + card + ".shadowRoot.querySelector('[data-f=play]').getBoundingClientRect())") == "true");
     CHECK(says("told.length > 0", "true"));
     button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 455 400") == "ok" && js(card + ".playing") == "true");
+    CHECK(rig.core->ask("size videos 356 400") == "ok" && says("innerWidth", "356") && js(card + ".playing + ' ' + document.hidden") == "true false");
     CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok" && says(card + ".playing", "true"));
     // Paused by the person, it stays so.
     button("play");
