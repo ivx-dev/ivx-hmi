@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
     CHECK(frame && frame->property("content").value<QQuickItem*>());
     const auto own = frame->property("content");
     QQmlComponent of(qmlEngine(shell.window));
-    of.setData("import QtQuick\nimport IVX.Catalog\nContent { property bool dials: false; property rect mark; property string told\n"
+    of.setData("import QtQuick\nimport IVX.Catalog\nContent { property bool dials: false; property rect mark; property point rest: Qt.point(1, 1); property string told\n"
                "function dial(which: string, by: int) { told += which + by + ' ' } }", {});
     std::unique_ptr<QObject> made(of.createWithInitialProperties({{"model", frame->property("model")}}));
     auto* paged = qobject_cast<QQuickItem*>(made.get());
@@ -209,8 +209,13 @@ int main(int argc, char** argv) {
     paged->setProperty("mark", QRectF(5, 10, 100, 30));
     emit shell.host.markedChanged();
     CHECK(shell.host.markedAt() == QRectF(5, frame->y() + 50, 100, 30));
-    turn(Dial::RightPressed);
-    CHECK(told() == "out0 " && shell.host.marked() == frame && shell.host.mode() == "settings");
+    paged->setProperty("rest", QPointF(0, 0));
+    turn(Dial::RightForward);  // nothing is after it
+    CHECK(told().isEmpty() && shell.host.marked() == frame);
+    turn(Dial::RightBack);
+    CHECK(told() == "out0 " && shell.host.marked() == plugins);
+    turn(Dial::RightForward);
+    CHECK(told() == "in1 ");
     paged->setProperty("dials", true);  // touched
     for (const auto move : {Dial::LeftForward, Dial::LeftBack, Dial::RightPressed, Dial::RightForward}) turn(move);
     CHECK(told() == "left1 left-1 right0 right1 " && gain() == loud && shell.host.mode() == "settings");
@@ -225,9 +230,18 @@ int main(int argc, char** argv) {
     turn(Dial::LeftBack);
     CHECK(told().isEmpty() && wait([&] { return gain() == loud; }));
     frame->setProperty("content", own);
-    made.reset();
+    paged->setParentItem(nullptr);
     shell.host.unmark();
-    std::puts("PASS UI-PL-07 the dials in a page: the right one is its, both while it asks for both, none in a call");
+    // Right pressed leads out of the settings at once: there was no going into the page.
+    CHECK(frame->setProperty("content", QVariant::fromValue(paged)));
+    turn(Dial::RightForward);
+    turn(Dial::RightForward);
+    CHECK(shell.host.marked() == frame);
+    turn(Dial::RightPressed);
+    frame->setProperty("content", own);
+    CHECK(wait([&] { return shell.host.mode() == "home"; }));
+    CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
+    std::puts("PASS UI-PL-08 the dials in a page: the right one is its, both while it asks for both, none in a call");
 
     // The supervisor's word on the plugin's process comes before what the plugin itself says.
     const auto word = [&](const char* name) { return shell.item(name)->isVisible() ? shell.item(name)->property("text").toString() : QString(); };

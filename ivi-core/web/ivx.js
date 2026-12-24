@@ -6,11 +6,13 @@
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
-//   "dial" {detail: {dial, by}}       the car's dials, on the settings page once the person has gone into this page by the left
-//                                     one, else while look({dials: true}): dial "right" or "left", by -1 or 1, 0 is pressed;
-//                                     "in" and "out" say that the dial came and went
-//   ivx.look({dials, mark})           both dials are for this page (else left is the volume, and right pressed leads out);
-//                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it
+//   "dial" {detail: {dial, by}}       the car's dials, on the settings page while the dial stands in this page, else while
+//                                     look({dials: true}): dial "right" or "left", by -1 or 1, 0 is pressed; "in" and "out"
+//                                     say that the dial came (by 1 from above, -1 from below) and went
+//   ivx.look({dials, mark, rest})         both dials are for this page (else left is the volume, and right pressed leads out);
+//                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it.
+//                                     rest: how many places are before it and after it, [n, n]; past them the dial goes on
+//                                     to what is beside the page
 //   ivx.kind                          card or full
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
@@ -22,7 +24,7 @@ globalThis.ivx = new class extends EventTarget {
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}
-    #look = {line: "", standIn: false, height: 0, dials: false, mark: null}
+    #look = {line: "", standIn: false, height: 0, dials: false, mark: null, rest: null}
 
     async #post(path, body) {
         const answer = await fetch("/-/" + path, {method: "POST", body: JSON.stringify(body)})
@@ -103,5 +105,17 @@ globalThis.ivx = new class extends EventTarget {
             new ResizeObserver(() => this.look({height: Math.ceil(document.body.getBoundingClientRect().height)})).observe(document.body)
         })
         addEventListener("load", () => this.#post("ready", {}))
+        // A page as high as its content scrolls nothing: a finger and a wheel scroll what it stands in, but for a place in
+        // the page that takes them.
+        if (this.kind === "full") return
+        const own = event => event.composedPath().some(at => {
+            if (!(at instanceof Element)) return false
+            if (at.localName === "input" && at.type === "range") return true
+            const style = getComputedStyle(at)
+            return event.type !== "wheel" && !/auto|manipulation|pan-y/.test(style.touchAction) ||
+                   /auto|scroll/.test(style.overflowY) && at.scrollHeight > at.clientHeight + 1 && at !== document.documentElement && at !== document.body
+        })
+        addEventListener("touchstart", event => this.#post("touch", {own: event.touches.length > 1 || own(event)}), {capture: true, passive: true})
+        addEventListener("wheel", event => own(event) || event.ctrlKey || this.#post("wheel", {by: event.deltaY}), {capture: true, passive: true})
     }
 }

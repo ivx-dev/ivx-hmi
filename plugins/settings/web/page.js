@@ -81,7 +81,8 @@ let stands = -1, held = false, unused = 0
 const cards = () => [...main.children]
 function mark() {
     const card = held ? bubble : cards()[stands], box = card?.getBoundingClientRect()
-    ivx.look({dials: held, mark: box ? [box.x, box.y, box.width, box.height] : null})
+    ivx.look({dials: held, mark: box ? [box.x, box.y, box.width, box.height] : null,
+              rest: box ? [stands, cards().length - 1 - stands] : null})
 }
 function hold(on) {
     clearTimeout(unused)
@@ -95,7 +96,7 @@ function hold(on) {
 }
 ivx.addEventListener("dial", ({detail: {dial, by}}) => {
     if (dial === "in" || dial === "out") {
-        stands = dial === "in" ? 0 : -1
+        stands = dial === "out" ? -1 : by < 0 ? cards().length - 1 : 0
         return hold(false)
     }
     if (held) {

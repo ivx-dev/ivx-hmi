@@ -17,6 +17,7 @@ Content {
     readonly property Item view: web                    // WebPages.cpp bounds what its process uses
     // The car's dials (system-ui/Dials.h): whether both are the page's now, where in it the dial stands, and a move for it.
     readonly property bool dials: !stopped && link.dials
+    readonly property point rest: stopped ? Qt.point(0, 0) : link.rest
     readonly property rect mark: stopped ? Qt.rect(0, 0, 0, 0) : link.mark
     function dial(which: string, by: int) {
         if (listens) web.runJavaScript("ivx.turned(" + link.text({dial: which, by: by}) + ")")
@@ -74,6 +75,7 @@ Content {
                 content.listens = false
                 content.link.dials = false
                 content.link.mark = Qt.rect(0, 0, 0, 0)
+                content.link.rest = Qt.point(0, 0)
             }
             if (info.status === WebEngineView.LoadFailedStatus) console.warn("the page did not load:", info.url, info.errorString)
         }

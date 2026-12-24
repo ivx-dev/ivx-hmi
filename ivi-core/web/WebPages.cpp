@@ -109,6 +109,7 @@ class PageLink : public QObject {
     Q_PROPERTY(double height MEMBER height NOTIFY looked FINAL)
     Q_PROPERTY(bool dials MEMBER dials NOTIFY looked FINAL)
     Q_PROPERTY(QRectF mark MEMBER mark NOTIFY looked FINAL)
+    Q_PROPERTY(QPoint rest MEMBER rest NOTIFY looked FINAL)
 
 public:
     using QObject::QObject;
@@ -125,6 +126,7 @@ public:
     double height = 0;
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
+    QPoint rest;         // how many of its places are before that one and after it
 
     void call(Job* job, const QJsonObject& asked) {
         const auto id = ++last_;
@@ -145,6 +147,8 @@ public:
 
 signals:
     void ready();
+    void touched(bool own);  // what began now is for the page itself: a slider, a list that scrolls
+    void rolled(double by);  // a wheel that is not
     void looked();
     void called(qint64 id, const QString& operation, const QVariantMap& arguments);
 
@@ -186,7 +190,13 @@ public:
                 link->dials = asked["dials"].toBool();
                 const auto mark = asked["mark"].toArray();
                 link->mark = mark.size() == 4 ? QRectF(mark[0].toDouble(), mark[1].toDouble(), mark[2].toDouble(), mark[3].toDouble()) : QRectF();
+                const auto rest = asked["rest"].toArray();
+                link->rest = {rest[0].toInt(), rest[1].toInt()};
                 emit link->looked();
+            } else if (path == "/-/touch") {
+                emit link->touched(asked["own"].toBool());
+            } else if (path == "/-/wheel") {
+                emit link->rolled(asked["by"].toDouble());
             } else if (path == "/-/ready") {
                 emit link->ready();
             } else {
@@ -242,9 +252,15 @@ private:
 
 // A mouse on a page is a finger, as it is on every other panel: Chromium scrolls by a touch and not by a held mouse. Its
 // press and what follows go to the window as the touches of a screen of our own.
+// A page that is as high as its content has nothing to scroll, yet the engine keeps a finger that is on it. So a drag up or
+// down that is not for something in the page (the page says so as it begins, ivx.js) scrolls what the page stands in.
 class Finger final : public QObject {
 public:
-    Finger(QQuickItem* view, QObject* parent) : QObject(parent), view_(view) {
+    Finger(QQuickItem* view, PageLink* link, QObject* parent) : QObject(parent), view_(view) {
+        connect(link, &PageLink::touched, this, [this](bool own) { free_ = !own; });
+        connect(link, &PageLink::rolled, this, [this](double by) {
+            if (auto* list = around()) scroll(list, list->property("contentY").toDouble() + by);
+        });
         connect(view, &QQuickItem::windowChanged, this, [this](QQuickWindow* window) { on(window); });
         on(view->window());
     }
@@ -266,8 +282,64 @@ private:
             if (over->clip() && !over->contains(over->mapFromScene(scene))) return false;
         return true;
     }
+    QQuickItem* around() const {  // what scrolls and has the page in it
+        for (auto* over = view_ ? view_->parentItem() : nullptr; over; over = over->parentItem())
+            if (over->property("interactive").toBool() && over->property("contentHeight").toDouble() > over->height() + 1) return over;
+        return nullptr;
+    }
+    static void scroll(QQuickItem* list, double to) {
+        QMetaObject::invokeMethod(list, "cancelFlick");
+        list->setProperty("contentY", std::clamp(to, 0., std::max(0., list->property("contentHeight").toDouble() - list->height())));
+    }
+    bool touch(QQuickWindow* window, QTouchEvent* event) {
+        if (event->pointCount() != 1) return false;
+        const auto& point = event->point(0);
+        const auto at = point.scenePosition();
+        if (event->type() == QEvent::TouchBegin) {
+            free_ = false;
+            list_ = nullptr;
+            on_ = under(at);
+            from_ = at;
+            return false;
+        }
+        if (!on_ || away_) return false;
+        const bool up = event->type() == QEvent::TouchEnd;
+        if (!list_) {
+            const auto by = at - from_;
+            if (up || !free_ || std::abs(by.y()) < Slop || std::abs(by.y()) < std::abs(by.x()) || !(list_ = around())) return false;
+            start_ = at.y();
+            was_ = list_->property("contentY").toDouble();
+            last_ = {double(event->timestamp()), at.y()};
+            speed_ = 0;
+            // The page sees it go far away and then its end: no press of anything.
+            const auto away = at + QPointF(0, by.y() < 0 ? -200 : 200);
+            const auto* device = event->pointingDevice();
+            const auto id = point.id();
+            QMetaObject::invokeMethod(this, [this, window = QPointer(window), device, id, away] {
+                if (!window) return;
+                away_ = true;
+                qt_handleTouchEventv2(window, device, {QEventPoint(id, QEventPoint::Updated, away, window->mapToGlobal(away))}, {});
+                away_ = false;
+            }, Qt::QueuedConnection);
+            return true;
+        }
+        if (const double time = event->timestamp(); time > last_.x()) {
+            speed_ = 0.5 * speed_ + 0.5 * (at.y() - last_.y()) / (time - last_.x()) * 1000;
+            if (time - last_.x() > 100) speed_ = 0;  // it rested
+            last_ = {time, at.y()};
+        }
+        scroll(list_, was_ - (at.y() - start_));
+        if (up) {
+            if (std::abs(speed_) > 100) QMetaObject::invokeMethod(list_, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, speed_));
+            on_ = false;
+        }
+        return !up;
+    }
     bool eventFilter(QObject* window, QEvent* event) override {
         const auto type = event->type();
+        if (type == QEvent::TouchBegin || type == QEvent::TouchUpdate || type == QEvent::TouchEnd)
+            return touch(static_cast<QQuickWindow*>(window), static_cast<QTouchEvent*>(event));
+        if (type == QEvent::TouchCancel) on_ = false;
         if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease && type != QEvent::MouseButtonDblClick)
             return false;
         const auto* mouse = static_cast<QMouseEvent*>(event);
@@ -287,6 +359,11 @@ private:
     QPointer<QQuickItem> view_;
     QPointer<QQuickWindow> window_;
     bool down_ = false;
+    static constexpr double Slop = 10;
+    bool on_ = false, free_ = false, away_ = false;  // a touch began on the page; it is not for the page; it is seen to go
+    QPointF from_, last_;                              // last: when, and how high
+    double start_ = 0, was_ = 0, speed_ = 0;
+    QPointer<QQuickItem> list_;  // that is scrolled now
 };
 
 class WebEnginePages final : public WebPages {
@@ -325,7 +402,7 @@ public:
         }
         link.release()->setParent(item);
         shown_.emplace_back(item);
-        if (auto* view = item->property("view").value<QQuickItem*>()) new Finger(view, item);
+        if (auto* view = item->property("view").value<QQuickItem*>()) new Finger(view, item->property("link").value<PageLink*>(), item);
         made.release();
         return item;
     }

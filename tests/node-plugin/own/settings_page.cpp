@@ -49,6 +49,25 @@ int main(int argc, char** argv) {
     CHECK(middle(voice) && js(list + " !== null") == "true" && core.ask("touch settings 5 5") == "ok" && says(list + " === null", "true") && js("changed") == "Kore");
     std::puts("PASS NS-08 a list opens under the finger, in the page, and one of it is taken; a touch beside it takes none");
 
+    // As high as its cards, in a page of the shell's: a finger on a card scrolls that, and presses nothing.
+    CHECK(core.ask("within settings 300") == "ok");
+    const auto place = [&](const QString& of) { return js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(" + of + ".getBoundingClientRect())"); };
+    const auto at = [&] { return core.ask("scrolled settings").toInt(); };
+    const auto pull = [&](int by, const QString& of) { return core.ask("drag settings page 0 " + QString::number(by) + " " + place(of)) == "ok"; };
+    CHECK(at() == 0 && pull(-150, "document.querySelector('nina-plugins-card')") && rig.wait([&] { return at() > 100; }, 2000));
+    const int far = at();
+    js("(globalThis.clicked = 0, addEventListener('click', () => ++clicked, true), 1)");
+    rig.wait([] { return false; }, 500);
+    CHECK(at() == far && far < 200);  // it rested before it was let go
+    const QString plan = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan')";
+    for (int i = 0; i < 12 && js(plan + ".getBoundingClientRect().bottom").toDouble() > at() + 290; ++i)
+        CHECK(core.ask("drag settings page 0 -120 60 " + QString::number(at() + 200)) == "ok");
+    const int there = at();
+    CHECK(there > far && js(plan + ".getBoundingClientRect().bottom").toDouble() <= there + 300 && js("clicked") == "0");
+    CHECK(pull(-60, plan) && at() == there);  // the bubble's own
+    CHECK(core.ask("drag settings page 0 100 60 " + QString::number(there + 150)) == "ok" && rig.wait([&] { return at() < there - 60; }, 2000) && js("clicked") == "0");
+    std::puts("PASS NS-09 a finger on her cards scrolls the settings and presses nothing; on the bubble it is the bubble's");
+
     js("(" + part(".dndw", "click()") + ", 1)");
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");
     js("(" + part(".greetw", "click()") + ", 1)");

@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     QQuickWindow window;
     window.resize(1600, 600);
     window.show();
-    std::map<QString, QPointer<QQuickItem>> views;
+    std::map<QString, QPointer<QQuickItem>> views, lists;
     const auto item = [&](const QString& name, const QString& part) -> QQuickItem* {
         // What is drawn: the items of a list or a loader are nobody's QObject children.
         const std::function<QQuickItem*(QQuickItem*)> look = [&](QQuickItem* at) -> QQuickItem* {
@@ -133,6 +133,22 @@ int main(int argc, char** argv) {
             }
             return said.join('|');
         }
+        if (w[0] == "within") {  // NAME HEIGHT: as high as its content, in a page of the shell's that scrolls
+            if (!views[name]) return "not shown";
+            QQmlComponent list(qmlEngine(views[name]));
+            list.setData("import QtQuick\nFlickable { width: 800; contentWidth: 800; boundsBehavior: Flickable.StopAtBounds; clip: true\n"
+                         "property Item card; contentHeight: card ? card.height : 0; Binding { target: card; property: 'height'; value: card.implicitHeight } }", {});
+            auto* scrolls = qobject_cast<QQuickItem*>(list.create(qmlContext(views[name])));
+            if (!scrolls) return list.errorString();
+            scrolls->setParent(&window);
+            scrolls->setParentItem(window.contentItem());
+            scrolls->setHeight(part.toDouble());
+            views[name]->setParentItem(scrolls->property("contentItem").value<QQuickItem*>());
+            scrolls->setProperty("card", QVariant::fromValue(views[name].data()));
+            lists[name] = scrolls;
+            return "ok";
+        }
+        if (w[0] == "scrolled") return lists[name] ? QString::number(qRound(lists[name]->property("contentY").toDouble())) : "nothing";
         if (w[0] == "hide") return views[name] ? (views[name]->setVisible(false), "ok") : "not shown";   // as Home does with a panel that is left
         if (w[0] == "process") {
             const auto* p = core.process(name);
@@ -179,9 +195,10 @@ int main(int argc, char** argv) {
             return "ok";
         }
         if (w[0] == "drag") {  // the button held, as the emulator's window has it
+            const bool place = w.size() == 7;  // NAME page BY-X BY-Y X Y: from that place in the page
             auto* at = item(name, part);
             if (!at || !at->isVisible()) return "not there";
-            const auto from = at->mapToScene(QPointF(at->width() / 2, at->height() / 2));
+            const auto from = at->mapToScene(place ? QPointF(w[5].toDouble(), w[6].toDouble()) : QPointF(at->width() / 2, at->height() / 2));
             const QPointF by(w.value(3).toDouble(), w.value(4).toDouble());
             QTest::mousePress(&window, Qt::LeftButton, {}, from.toPoint());
             for (int step = 1; step <= 20; ++step) {

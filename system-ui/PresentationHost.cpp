@@ -144,6 +144,19 @@ bool PresentationHost::toPage(Dial event) {
     auto* page = dialled();
     const bool both = page && page->property("dials").toBool();
     if (!page || (!both && (event == Dial::LeftBack || event == Dial::LeftForward || event == Dial::RightPressed))) return false;
+    if (!both && event != Dial::LeftPressed) {  // past the page's last place, or its first: to the card beside it, if there is one
+        const int by = event == Dial::RightForward ? 1 : -1;
+        const auto rest = page->property("rest").toPointF();
+        if ((by > 0 ? rest.y() : rest.x()) < 1) {
+            inside_ = false;
+            const auto stops = settingsStops();
+            const auto to = stops.indexOf(settingsCard_.data()) + by;
+            inside_ = true;
+            if (to < 0 || to >= stops.size()) return true;
+            leaveMarked();
+            return false;
+        }
+    }
     const bool left = event == Dial::LeftBack || event == Dial::LeftPressed || event == Dial::LeftForward;
     const int by = event == Dial::LeftBack || event == Dial::RightBack ? -1 : event == Dial::LeftForward || event == Dial::RightForward ? 1 : 0;
     tellDial(page, left ? "left" : "right", by);
@@ -188,6 +201,11 @@ void PresentationHost::mark(int by) {
         const auto at = stops.indexOf(marked());
         auto* now = stops[at < 0 ? 0 : std::clamp<qsizetype>(at + by, 0, stops.size() - 1)];
         (inside_ ? control_ : settingsCard_) = now;
+        if (auto* page = inside_ ? nullptr : pageIn(now)) {  // its places are among the cards
+            inside_ = true;
+            control_ = nullptr;
+            tellDial(page, "in", by);
+        }
         emit markedChanged();
         return;
     }
@@ -233,11 +251,12 @@ void PresentationHost::expandMarked() {
 
 bool PresentationHost::leaveMarked() {
     if (!inside_) return false;
-    if (auto* page = pageIn(settingsCard_)) tellDial(page, "out");
+    auto* page = pageIn(settingsCard_);
+    if (page) tellDial(page, "out");
     inside_ = false;
     control_ = nullptr;
     emit markedChanged();
-    return true;
+    return !page;  // there was no going into it
 }
 
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
