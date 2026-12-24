@@ -103,21 +103,32 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(counter) && says("counter", "ivx.available", "true") && says("counter", Shown, count()));
     std::puts("PASS WP-05 the plugin's process is killed: the page is told, and has the state of the new one");
 
-    // The engine's own processes start the renderers: those with one of them as the parent.
-    const auto renderers = [&] {
-        const auto all = Rig::run("/usr/bin/pgrep", {"-f", "QtWebEngineProcess --type="}).second.split('\n', Qt::SkipEmptyParts);
-        return all.isEmpty() ? all : Rig::run("/usr/bin/pgrep", {"-P", all.join(',')}).second.split('\n', Qt::SkipEmptyParts);
-    };
-    const auto before = renderers();
+    const auto before = Rig::renderers();
     if (before.size() != 1) qCritical() << before;
     CHECK(before.size() == 1 && ::kill(before[0].toInt(), SIGKILL) == 0);
-    CHECK(rig.wait([&] { const auto now = renderers(); return now.size() == 1 && now != before; }, 15000));
+    CHECK(rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != before; }, 15000));
     CHECK(says("counter", Shown, count()) && says("test-air", "ivx.state.zones.length", "3"));
     std::puts("PASS WP-06 two pages, one renderer; it is killed, and both pages are there again by themselves");
 
     CHECK(core.ask("close counter") == "gone" && core.ask("close test-air") == "gone");
     CHECK(rig.show(counter, "full") && says("counter", "ivx.kind", "full") && says("counter", Shown, count()));
     std::puts("PASS WP-07 closed, the views are unloaded; shown again, whole");
+
+    // 320 MiB of its own, after the answer to this.
+    const auto eat = [&] { js("counter", "(setTimeout(() => globalThis.eaten = Array.from({length: 40}, () => new Float64Array(1 << 20).fill(1)), 50), 1)"); };
+    for (int time = 1; time <= 3; ++time) {
+        const auto old = Rig::renderers();
+        CHECK(old.size() == 1);
+        eat();
+        CHECK(rig.wait([&] { return !Rig::renderers().contains(old[0]); }, 15000));
+        if (time < 3) CHECK(rig.wait([&] { return Rig::renderers().size() == 1; }, 15000) && says("counter", Shown, count()));
+    }
+    CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "Its page has stopped"; }));
+    QTest::qWait(3000);
+    CHECK(Rig::renderers().isEmpty() && core.see("counter")["available"].toBool() && core.ask("grab counter counter-stopped") == "ok");
+    CHECK(core.press("counter", "page.start") && says("counter", Shown, count()));
+    CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
+    std::puts("PASS WP-08 a page that takes too much is ended; the third time it stays away and says so, until a person starts it again");
     CHECK(rig.supervisor->end());
     return 0;
 }

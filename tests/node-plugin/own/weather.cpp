@@ -52,6 +52,8 @@ int main(int argc, char** argv) {
     CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true");
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
+    for (const auto& pid : Rig::renderers())
+        std::printf("the page's process:\n%s", qPrintable(Rig::run("/bin/grep", {"-E", "^Rss(Anon|Shmem)", "/proc/" + pid + "/status"}).second));
     {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day.
         const auto all = QJsonDocument::fromJson(core->ask("call weather series {}").toUtf8()).object();
         const auto hours = all["hours"].toArray();

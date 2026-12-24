@@ -3,7 +3,8 @@ import QtWebEngine
 import IVX.Catalog
 
 // A plugin's page as the content of its Frame. A card is as high as the page says; a page that is shown whole has all
-// the room and scrolls by itself.
+// the room and scrolls by itself. When its process ends it is loaded again; the third time within a minute it stays away,
+// and a person can start it again.
 Content {
     id: content
     required property QtObject link      // WebPages.cpp PageLink
@@ -11,10 +12,13 @@ Content {
     required property url address
     required property bool whole
     property bool listens: false
-    line: link.line
-    standIn: link.standIn
+    property var ends: []                               // of its process, ms, those of the last minute
+    readonly property bool stopped: ends.length >= 3
+    readonly property Item view: web                    // WebPages.cpp bounds what its process uses
+    line: stopped ? qsTr("Its page has stopped") : link.line
+    standIn: !stopped && link.standIn
     interactive: false
-    contentHeight: whole ? Math.max(link.height, 1) : web.height
+    contentHeight: stopped ? start.height : whole ? Math.max(link.height, 1) : web.height
 
     function tell() {
         if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link}) + ")")
@@ -31,9 +35,17 @@ Content {
                 content.link.answered(id, false, {})
         }
     }
+    Button {
+        id: start
+        objectName: "page.start"
+        visible: content.stopped
+        text: qsTr("Start again")
+        onPressed: { content.ends = []; web.reload() }
+    }
     WebEngineView {
         id: web
         objectName: "page"
+        visible: !content.stopped
         parent: content.contentItem
         width: content.width
         height: content.whole ? content.height : Math.max(content.link.height, 1)
@@ -54,9 +66,11 @@ Content {
         }
         onJavaScriptConsoleMessage: (level, message, number, source) => console.warn(source + ":" + number + ":", message)
         onRenderProcessTerminated: (status, code) => {
-            console.warn("the page's process ended, it is loaded again:", content.address, status, code)
+            const now = Date.now()
             content.listens = false
-            again.start()
+            content.ends = content.ends.filter(at => now - at < 60000).concat(now)
+            console.warn("the page's process ended,", content.stopped ? "too often:" : "it is loaded again:", content.address, status, code)
+            if (!content.stopped) again.start()
         }
     }
     Timer {

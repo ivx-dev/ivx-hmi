@@ -115,6 +115,12 @@ struct Rig {
     bool area(const char* words) const { return vehicle(QByteArray("area ") + words + "\n"); }
     int vehiclePid() const { return pidOf(vehicle_); }
 
+    // The processes that have the plugins' pages: the engine's own start them, so those with one of them as the parent.
+    static QStringList renderers() {
+        const auto all = run("/usr/bin/pgrep", {"-f", "QtWebEngineProcess --type="}).second.split('\n', Qt::SkipEmptyParts);
+        return all.isEmpty() ? all : run("/usr/bin/pgrep", {"-P", all.join(',')}).second.split('\n', Qt::SkipEmptyParts);
+    }
+
     // ---- One plugin.
     static int pid(const Plugin& p) { return pidOf(p.program); }
     bool hers(const Plugin& p) const { return p.manifest.served && withNina(); }  // she has its node; else its stand-in

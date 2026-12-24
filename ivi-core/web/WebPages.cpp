@@ -17,6 +17,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QTimer>
 #include <QWebEngineUrlRequestInfo>
 #include <QWebEngineUrlRequestInterceptor>
 #include <QWebEngineUrlRequestJob>
@@ -25,6 +26,8 @@
 #include <QtWebEngineQuick/qquickwebengineprofile.h>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 #include <map>
+#include <set>
+#include <signal.h>
 
 static void resources() { Q_INIT_RESOURCE(web); }
 
@@ -33,6 +36,7 @@ namespace {
 
 constexpr auto Scheme = "ivx-card";
 constexpr qint64 MaxAsked = 65536;
+constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages; looked at each second
 using Job = QWebEngineUrlRequestJob;
 
 QByteArray type(const QString& file) {
@@ -41,6 +45,15 @@ QByteArray type(const QString& file) {
         {"webp", "image/webp"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"woff2", "font/woff2"}};
     const auto at = types.find(QFileInfo(file).suffix());
     return at == types.end() ? QByteArray() : at->second;
+}
+
+// RssAnon: what the process has for itself. Pictures it shares with the engine's others are not in it.
+qint64 ownKiB(int pid) {
+    QFile status(QString("/proc/%1/status").arg(pid));
+    if (!status.open(QIODevice::ReadOnly)) return 0;
+    for (const auto& line : status.readAll().split('\n'))
+        if (line.startsWith("RssAnon:")) return line.mid(8).simplified().split(' ')[0].toLongLong();
+    return 0;
 }
 
 void answer(Job* job, const QJsonObject& with) {
@@ -159,6 +172,8 @@ public:
         if (!profile_ || !profile_->isOffTheRecord()) qFatal("no profile for the plugins' pages: %s", qPrintable(made.errorString()));
         profile_->installUrlSchemeHandler(Scheme, &pages_);
         profile_->setUrlRequestInterceptor(&shut_);
+        QObject::connect(&look_, &QTimer::timeout, [this] { bound(); });
+        look_.start(1000);
     }
 
     QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, QString* error) override {
@@ -179,11 +194,30 @@ public:
             return nullptr;
         }
         link.release()->setParent(item);
+        shown_.emplace_back(item);
         made.release();
         return item;
     }
 
 private:
+    // Which page it is that takes so much is not known: they have one process, and all are loaded again (Page.qml).
+    void bound() {
+        shown_.removeIf([](const auto& item) { return !item; });
+        std::set<int> processes;
+        for (const auto& item : shown_) {  // asked each time: a binding to it stays at the first one
+            const auto* view = item->property("view").value<QQuickItem*>();
+            if (view) processes.insert(int(view->property("renderProcessPid").toLongLong()));
+        }
+        for (const int pid : processes) {
+            const auto own = pid > 1 ? ownKiB(pid) : 0;
+            if (own <= MaxPagesKiB) continue;
+            qWarning("the pages' process %d has %lld MiB, more than %lld: it is ended", pid, own / 1024, MaxPagesKiB / 1024);
+            ::kill(pid, SIGKILL);
+        }
+    }
+
+    QList<QPointer<QQuickItem>> shown_;
+    QTimer look_;
     Pages pages_;
     Shut shut_;
     QQmlEngine own_;

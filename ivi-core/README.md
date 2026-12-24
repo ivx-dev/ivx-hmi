@@ -134,7 +134,9 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
   leaves the process, and a page reaches no other plugin's. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
-- All pages are in one renderer. When it ends, each is loaded again. What a page may use of memory is not bounded yet.
+- All pages are in one renderer. When it ends, each is loaded again; the third time within a minute a page stays
+  away, says so and has "Start again". Core ends the renderer when it has more than 200 MiB of its own (`RssAnon`, looked at each second);
+  what it shares with the engine's other processes, drawn pictures above all, is not counted.
 - A build without the engine offers no `web-view/1`, and refuses such a plugin by that name. The rest runs.
 
 `tests/node-plugin/own/counter_page.cpp` tries all of it.
