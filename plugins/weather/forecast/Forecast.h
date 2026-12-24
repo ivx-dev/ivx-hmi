@@ -57,7 +57,7 @@ struct Day {
     int64_t at = 0;                    // a moment of it
     double low = 0, high = 0;
     double rain = 0;                   // mm, of the steps that begin on this day
-    std::string_view condition;        // about noon, else the most frequent
+    std::string_view condition;        // of the step nearest to 13:00, as the page draws the day
 };
 // Today, from now on, and the days after it; at most `count`.
 std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count);

@@ -159,9 +159,14 @@ int main(int argc, char** argv) {
         CHECK(d[1].day == 24 && d[1].low == 0 && d[1].high == 5 && d[1].rain == 2 && d[1].condition == "fog");
         CHECK(d[2].day == 25 && d[2].condition.empty());
         CHECK(days(s, kNoon, 2).size() == 2 && days(s, kNoon, 0).empty());
-        // In the evening no noon is left: the most frequent, by hours.
+        // The day's word is the page's picture: of the step nearest to 13:00, a six-hour one by its middle, the first of two.
+        const std::vector<Step> f{at(-1, 1, 1, "fog", 0), at(0, 1, 1, "cloudy", 0), at(1, 1, 1, "rain", 1), at(2, 1, 1, "fog", 0)};
+        CHECK(days(f, kNoon - kHour, 7)[0].condition == "rain");
+        CHECK(days({f[0], f[1], f[3]}, kNoon - kHour, 7)[0].condition == "cloudy");
+        CHECK(days({at(-6, 1, 6, "rain", 1), at(0, 1, 6, "fog", 0)}, kNoon - 6 * kHour, 7)[0].condition == "fog");
+        // In the evening it is the first that is left.
         const std::vector<Step> e{at(4, 1, 1, "fog", 0), at(5, 1, 6, "rain", 0)};
-        CHECK(days(e, kNoon + 4 * kHour, 7)[0].condition == "rain");
+        CHECK(days(e, kNoon + 4 * kHour, 7)[0].condition == "fog");
         // A step from before midnight that still holds is today's.
         const std::vector<Step> n{at(8, 1, 6, "rain", 1), at(14, 2, 6, "rain", 1)};
         const auto after = days(n, kNoon + 13 * kHour, 7);

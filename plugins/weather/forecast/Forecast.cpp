@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 
 #include <nlohmann/json.hpp>
@@ -166,8 +167,7 @@ std::string_view when(int64_t at, int64_t now) {
 std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count) {
     struct Sum {
         Day day;
-        std::vector<std::pair<std::string_view, int>> seen;  // in the order of the day: the first of equals wins
-        std::string_view noon;
+        int away = 99;  // hours from 13:00 of the step whose sky the day has
     };
     std::vector<Sum> sums;
     for (size_t i = 0; i < steps.size(); ++i) {
@@ -186,18 +186,14 @@ std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count)
         sum.day.rain += step.rain.value_or(0);
         const std::string_view words = condition(step.symbol);
         if (words.empty()) continue;
-        if (sum.noon.empty() && t.tm_hour >= 11 && t.tm_hour <= 13) sum.noon = words;
-        const auto it = std::find_if(sum.seen.begin(), sum.seen.end(), [&](auto& s) { return s.first == words; });
-        if (it == sum.seen.end()) sum.seen.emplace_back(words, std::max(step.hours, 1));
-        else it->second += std::max(step.hours, 1);
+        // The page's rule for its picture of the day (web/live/nina-weather.js, days): one day, one sky, said and drawn.
+        const int away = std::abs(local(step.at).tm_hour + (step.hours == 6 ? 3 : 0) - 13);
+        if (away >= sum.away) continue;
+        sum.away = away;
+        sum.day.condition = words;
     }
     std::vector<Day> out;
-    for (Sum& sum : sums) {
-        const auto most = std::max_element(sum.seen.begin(), sum.seen.end(),
-                                           [](auto& a, auto& b) { return a.second < b.second; });
-        sum.day.condition = !sum.noon.empty() ? sum.noon : most != sum.seen.end() ? most->first : std::string_view();
-        out.push_back(sum.day);
-    }
+    for (const Sum& sum : sums) out.push_back(sum.day);
     return out;
 }
 
