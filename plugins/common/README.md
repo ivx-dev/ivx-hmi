@@ -109,6 +109,12 @@ two together, so change both. The folder's `README.md` says which files are your
    my_radio`, in the gate, says in a minute whether she would take it. A plugin that acts, and not only reads, has
    `nina/rules` too; `plugins/build-rules my_radio` makes `nina/rules/build` from it.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
+   **More than one of a thing** (a zone, a lamp), for her from nina-car 203a8be on: the things are one repeated message
+   of the state, with a key (a bounded string or an enum). In `tools.yaml`: `things: {field: zones, key: name}` at the
+   top, and `thing: zone` on every deed, the field of its request that names one; its `sent` and `say` then speak of that
+   thing. Each setting that she can change has an enum of its own beside the value, which your process sets: none, asked,
+   confirmed, refused, not_seen. A hand that changes it before it is confirmed makes it not_seen, which stands in
+   `sent`'s list `unknown`. No plugin here has such a deed yet: none goes through before revisor has read her part.
 6. For an image: `add_subdirectory(plugins/my_radio)` in the top-level `CMakeLists.txt`, at the same time as its package
    in the image's recipe (meta-ivx), which refuses files that no package has.
 
