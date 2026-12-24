@@ -22,3 +22,7 @@ playlist or one film by YouTube's id: Nina's own playlist, as Nina Live shows it
 The rest is generated: `plugins/generate plugins/videos`. The tests have a stand-in for YouTube
 (`tests/node-plugin/own/videos_page.cpp`) and ask nothing of the real one; `own/videos_real.cpp` plays the real one's film,
 by hand: it needs the network.
+
+**In the left pane** (`kind: pane`) it is the same page: the film at half the width, or over the middle, with its buttons under it and the
+cross above it, never on it: YouTube allows nothing in front of its player, and no sound of a film that is not shown. So a film that is
+hidden, also by a fold, is paused.

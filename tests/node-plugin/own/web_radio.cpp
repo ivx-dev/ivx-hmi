@@ -173,6 +173,20 @@ int main(int argc, char** argv) {
     CHECK(core->ask("parked no") == "ok" && core->ask(R"(call web-radio play {"station": "drone-zone"})").contains("true") && plays("drone-zone"));
     std::puts("PASS NP-12 a station found by its name in the directory plays, is kept with a star, and is there after a restart; without the directory that is said");
 
+    // In the left pane: nothing is cut at the sides, and a finger scrolls to what is below.
+    CHECK(core->ask("show web-radio pane") == "ok");
+    for (const char* size : {"455 400", "640 400", "910 400"}) {
+        CHECK(core->ask(QString("size web-radio ") + size) == "ok" && page("document.querySelector('nina-domain-card') !== null", "true"));
+        QTest::qWait(700);
+        core->ask(QString("grab web-radio radio-pane-") + QString(size).section(' ', 0, 0));
+        std::printf("the radio in a pane of %s: %s\n", size, qPrintable(core->ask("page web-radio [innerWidth, innerHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight].join()")));
+        CHECK(core->ask("page web-radio document.documentElement.scrollWidth <= innerWidth") == "true");
+    }
+    // As with more stations than there is room for.
+    core->ask("page web-radio (document.body.style.paddingBottom = '600px', 1)");
+    CHECK(page("document.scrollingElement.scrollTop", "0") && core->ask("drag web-radio page 0 -150") == "ok" && page("document.scrollingElement.scrollTop > 50", "true"));
+    std::puts("PASS NP-13 in the left pane it is whole in every size, and a finger scrolls it");
+
     const auto closed = core->ask("close web-radio");
     if (closed != "gone") qCritical() << closed;
     CHECK(closed == "gone" && mpd.playing && core->press("counter", "counter.play") && core->says("counter", "counter.title", "3"));

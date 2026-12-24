@@ -22,4 +22,4 @@ view:
   library: libVideosView.so
   web: true                # Nina Live's video card: web/
   order: 45
-  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: stays}]

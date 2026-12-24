@@ -12,7 +12,7 @@
 namespace {
 
 // Its frame also tries what it may not do, and says how that went.
-const char Player[] = R"(<!doctype html><script>
+const char Player[] = R"(<!doctype html><body style="background: #246"><script>
 let state = -1, deaf = true
 const tell = more => parent.postMessage(JSON.stringify({event: "infoDelivery", info: {playerState: state, muted: false}, ...more}), "*")
 const tried = what => what.then(() => "came", () => "refused")
@@ -140,6 +140,25 @@ int main(int argc, char** argv) {
     CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen");
+
+    // In the left pane, in its three sizes: the film and its buttons are there whole, and nothing of ours lies over the film.
+    CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
+    for (const char* size : {"455 400", "640 400", "910 400"}) {
+        CHECK(rig.core->ask(QString("size videos ") + size) == "ok" && says(card + " !== null", "true"));
+        Rig::wait([] { return false; }, 700);
+        rig.core->ask(QString("grab videos videos-pane-") + QString(size).section(' ', 0, 0));
+        std::printf("the film in a pane of %s: %s\n", size, qPrintable(js("(r => [r.x, r.y, r.width, r.height, innerWidth, innerHeight].join())(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())")));
+        CHECK(js("(r => r.width >= 200 && r.height >= 200 && r.x >= 0 && r.right <= innerWidth)(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())") == "true");
+        CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('[data-f]')].every(b => (r => !r.width || r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(b.getBoundingClientRect()))") == "true");
+    }
+    CHECK(says("told.length > 0", "true"));
+    button("play");
+    CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 455 400") == "ok" && js(card + ".playing") == "true");
+    CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok");
+    std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, and never unseen");
+    CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
 
     CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));
     CHECK(says("told.length > 0", "true"));
