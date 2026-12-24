@@ -19,8 +19,8 @@ def qt_build(name, srcs, outs, args = "", project = "CMakeLists.txt", visibility
                 -DCMAKE_MAKE_PROGRAM=$$top/$(execpath @ninja) \\
                 -DCMAKE_CXX_COMPILER=$$top/$(CC) \\
                 -DCMAKE_CXX_STANDARD_LIBRARIES='-l:libstdc++.a -lm' \\
-                -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -Wl,-rpath-link,$$lib -Wl,-rpath-link,$$qt/lib" \\
-                -DCMAKE_MODULE_LINKER_FLAGS="-static-libgcc" {args} -DCMAKE_BUILD_TYPE=Release \\
+                -DCMAKE_EXE_LINKER_FLAGS="-shared-libgcc -Wl,-rpath-link,$$lib -Wl,-rpath-link,$$qt/lib" \\
+                -DCMAKE_MODULE_LINKER_FLAGS="-shared-libgcc" {args} -DCMAKE_BUILD_TYPE=Release \\
                 -DCMAKE_PREFIX_PATH=$$qt \\
                 -DCMAKE_LIBRARY_PATH=$$lib \\
                 -DCMAKE_INCLUDE_PATH=$$root/usr/include \\

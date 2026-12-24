@@ -8,6 +8,9 @@ test --test_env=PYTHONDONTWRITEBYTECODE=1
 # exports its symbols (a host of node libraries) must not put its copy before the
 # one Qt uses, and a library that exports unique symbols is never unloaded.
 build --linkopt=-Wl,--exclude-libs,libstdc++.a
+# One libgcc_s for the program and its node libraries, as on the car. With a copy in each, an exception that
+# crosses from one to the other (a plugin killed while its view asks it something) ends the program.
+build --linkopt=-l:libgcc_s.so.1
 
 # TIPC's names are the network namespace's. block-network gives a test one of its own, but only
 # where Bazel has its linux-sandbox (not on GitHub's runners): so one such test at a time.
