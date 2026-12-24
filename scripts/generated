@@ -54,6 +54,11 @@ make("made", "ivi-core/node/generate")
 # The counter from nothing: a tree that never had it.
 put("template", [f for f in files if not f.startswith(COUNTER)])
 make("template", "plugins/generate", COUNTER.rstrip("/"), "--id", "32001")  # Theia takes none above 32766
+# And one whose panel is a page: that it can be made, and has what a page needs in place of the QML.
+make("template", "plugins/generate", "tests/plugins/paged", "--id", "32002", "--web")
+paged = copy / "template/tests/plugins/paged"
+if not (paged / "web/index.html").is_file() or (paged / "qml").exists() or "  web: true\n" not in (paged / "plugin.yaml").read_text():
+    sys.exit(f"plugins/generate --web did not make a page: {paged}")
 for f in (copy / "template" / COUNTER).rglob("*"):
     if f.is_file() and not f.is_symlink() and b"32001" in f.read_bytes():
         f.write_bytes(f.read_bytes().replace(b"32001", b"65001"))

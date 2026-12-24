@@ -4,9 +4,10 @@ system/<package>/*.art. What a person writes (impl/, the model) is left alone.
 
     THEIA_ROOT=<checkout> plugins/generate plugins/web_radio
     THEIA_ROOT=<checkout> plugins/generate plugins/common      # IVI Core's port, the shared messages
-    THEIA_ROOT=<checkout> plugins/generate plugins/my_radio --id 12
+    THEIA_ROOT=<checkout> plugins/generate plugins/my_radio --id 12 [--web]
 
-The last makes a new plugin from plugins/template, id 12 (ivx's manifests/addresses.yaml), and enters it in this
+The last makes a new plugin from plugins/template, with --web one whose panel is a page (web/ from plugins/template-web in place of
+qml/; ivi-core/README.md), id 12 (ivx's manifests/addresses.yaml), and enters it in this
 repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
 may have files already: they stay as they are.
 
@@ -72,6 +73,25 @@ served = not new and re.search(r"^served_by: *nina\b", (here / "plugin.yaml").re
 package = f"nina_{name}" if served else name
 Node = "".join(w.capitalize() for w in name.split("_"))
 template = top / "plugins/template"
+if new and sys.argv[4:] == ["--web"]:
+    paged = tempfile.TemporaryDirectory()  # until the end of this program
+    template = pathlib.Path(paged.name) / "template"
+    shutil.copytree(top / "plugins/template", template, ignore=shutil.ignore_patterns("qml"))
+    shutil.copytree(top / "plugins/template-web", template / "web")
+    for file, old, now in (
+            ("plugin.yaml", "qml: @CLS@.View", "web: true"),
+            ("plugin.yaml", "needs: [ivx-view/2]", "needs: [ivx-view/2, web-view/1]"),
+            ("BUILD.bazel.tmpl", 'library:@CLS@View",\n', 'library:@CLS@View",\n    web = glob(["web/**"]),\n'),
+            ("CMakeLists.txt", " QML @CLS@.View", ""),
+            ("README.md", "what the QML reads", "what the page reads"),
+            ("README.md", "| `qml/` | what the person sees |", "| `web/` | what the person sees, a page (`ivi-core/README.md`) |"),
+            ("apps/@CLS@View/impl/BUILD.bazel.tmpl", '        "//qml:resources",\n', "")):
+        text = (template / file).read_text()
+        if old not in text:
+            sys.exit(f"plugins/template/{file} has no {old!r} any more")
+        (template / file).write_text(text.replace(old, now))
+elif sys.argv[2:] and (not new or len(sys.argv) != 4):
+    sys.exit(__doc__)
 fresh = []
 if new:
     if not re.fullmatch("[a-z][a-z0-9]*(_[a-z0-9]+)*", name):

@@ -139,7 +139,7 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
   what it shares with the engine's other processes, drawn pictures above all, is not counted.
 - A build without the engine offers no `web-view/1`, and refuses such a plugin by that name. The rest runs.
 
-`tests/node-plugin/own/counter_page.cpp` tries all of it.
+`plugins/generate plugins/NAME --id N --web` starts such a plugin. `tests/node-plugin/own/counter_page.cpp` tries all of it.
 
 What Core expects of the plugin host: the headers of `GET /ui/events` sent at once
 (Core reads the state only after them, and gives up after 3 s), and each event one
