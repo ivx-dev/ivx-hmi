@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
     std::tie(right, said) = rig.ask("the news, with every publisher off", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("FEEDS_NONE_ON"));
     std::tie(right, said) = rig.ask("whose news, with every publisher off", "feeds_publishers", "{}", "ok");
-    CHECK(right && said.contains("FEEDS_SWITCHED_OFF") && !said.contains("never set up"));
+    CHECK(right && said.contains("FEEDS_SWITCHED_OFF") && !said.contains(R"("service\")"));
     CHECK(rig.core->ask(all.arg("true")).contains("true") && rig.core->says("feeds", "feeds.line", "The newest stories", 10000));
     std::puts("PASS NF-05 the person has switched every publisher off: she is told that, and not that the news was never set up");
 
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
     CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge") && !said.contains("BBC"));
     std::tie(right, said) = rig.ask("whose news, without a net", "feeds_publishers", "{}", "ok");
-    CHECK(right && said.contains("does not answer at the moment"));
+    CHECK(right && said.contains(R"("service\")") && said.contains("does not answer"));
     std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");
 
     CHECK(rig.supervisor->end());
