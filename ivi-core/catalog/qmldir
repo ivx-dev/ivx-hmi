@@ -25,3 +25,4 @@ internal Ground Ground.qml
 internal Line Line.qml
 internal Words Words.qml
 internal Symbol Symbol.qml
+internal Tap Tap.qml

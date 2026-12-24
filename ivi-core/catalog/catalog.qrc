@@ -22,6 +22,7 @@
     <file>Slider.qml</file>
     <file>Switch.qml</file>
     <file>Symbol.qml</file>
+    <file>Tap.qml</file>
     <file>Text.qml</file>
     <file>Toggle.qml</file>
     <file>Trouble.qml</file>

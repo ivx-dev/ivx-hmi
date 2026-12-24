@@ -133,11 +133,11 @@ Q.Rectangle {
                 Ground { objectName: frame.compact ? "" : frame.plugin + ".ground"; words: under; visible: frame.marked }
             }
         }
-        Q.MouseArea {
+        Tap {
             id: touch
             anchors.fill: parent
             enabled: frame.expandable
-            onClicked: frame.expand()
+            onTapped: frame.expand()
         }
         Q.Row {
             id: buttons

@@ -38,12 +38,13 @@ int main(int argc, char** argv) {
         return QString("none");
     };
     CHECK(core->says("feeds", "feeds.missing", "Could not be read: The Guardian, NPR"));
+    CHECK(core->ask("drag feeds " + key("Trains run again") + " 150 0") == "ok" && core->ask("text feeds feeds.title") != "Trains run again");
     CHECK(core->press("feeds", key("Trains run again")) && core->says("feeds", "feeds.title", "Trains run again"));
     CHECK(core->says("feeds", "feeds.summary", "The strike is over.") && core->says("feeds", "feeds.publisher", "Deutsche Welle · 20 min"));
     CHECK(core->press("feeds", "feeds.back") && core->press("feeds", key("Rain in the north")));
     CHECK(core->says("feeds", "feeds.title", "Rain in the north") && core->says("feeds", "feeds.summary", "The publisher gives no more than the title."));
     CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "BBC News: Bridge opens") && rig.show(feeds, "full"));
-    std::puts("PASS FE-05 a story is opened and closed by touch, and says what its publisher wrote and whose it is");
+    std::puts("PASS FE-05 a story is opened and closed by touch, not by a drag, and says what its publisher wrote and whose it is");
 
     CHECK(rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));

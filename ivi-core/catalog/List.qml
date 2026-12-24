@@ -80,10 +80,10 @@ Q.Flow {
                 width: visible ? implicitWidth : 0
                 text: thing.modelData.mark ?? ""
             }
-            Q.MouseArea {
+            Tap {
                 id: touch
                 anchors.fill: parent
-                onClicked: list.chosen(thing.modelData.key)
+                onTapped: list.chosen(thing.modelData.key)
             }
         }
     }
