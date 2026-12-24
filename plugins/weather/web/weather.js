@@ -10,13 +10,12 @@ const words = (list, by) => list.filter(s => s).join(by)
 
 const ready = () => ivx.state.phase === "ready"
 const now = () => ivx.state.celsius === undefined ? "No forecast for now" : words([degrees(ivx.state.celsius), ivx.state.words], ", ")
-function line() {
+function trouble() {     // why there is no forecast
     const s = ivx.state
     return ({
         notSetUp: "The weather service is not set up in this car",
         noPlace: "The car does not know where it is",
         loading: "Asking for the forecast…",
-        ready: s.low === undefined ? "" : `Today ${Math.round(s.low)} to ${degrees(s.high)}`,
         unreachable: s.link === "refused" ? "The weather service refuses to answer" : "The weather service does not answer",
     })[s.phase] ?? ""
 }
@@ -71,9 +70,9 @@ async function graph() {
 }
 
 function show() {
-    const {phase, invented, standIn} = ivx.state
-    if (!full) return ivx.look({line: ready() ? sentence() : line(), standIn: ready() && invented === true})
-    ivx.look({line: line()})
+    const {invented, standIn} = ivx.state
+    if (!full) return ivx.look({line: ready() ? sentence() : trouble(), standIn: ready() && invented === true})
+    ivx.look({line: trouble()})      // the forecast is the card's to say
     get("caution").textContent = ready() && invented ? "Stand-in: not a real forecast" : standIn ? "Stand-in: not the car's place" : ""
     get("caution").hidden = !get("caution").textContent
 }

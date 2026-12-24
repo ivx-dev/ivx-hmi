@@ -292,7 +292,7 @@ int main(int argc, char** argv) {
     CHECK(sent("unit", "KM"));
     model.typing = true;
     emit model.changed();
-    std::puts("PASS CA-07 text is typed only while the car is known to be parked; what was begun is not kept, and the rest can be set");
+    std::puts("PASS CA-08 text is typed only while the car is known to be parked; what was begun is not kept, and the rest can be set");
     model.answers = false;
     click("x.set.loud");
     CHECK(QTest::qWaitFor([&] { return content->property("trouble").toString().startsWith("No answer"); }, 3000));

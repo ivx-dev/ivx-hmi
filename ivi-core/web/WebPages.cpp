@@ -232,8 +232,9 @@ void prepareWebPages() {
     scheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
     scheme.setFlags(QWebEngineUrlScheme::SecureScheme | QWebEngineUrlScheme::CorsEnabled | QWebEngineUrlScheme::FetchApiAllowed);
     QWebEngineUrlScheme::registerScheme(scheme);
-    // All pages in one renderer: a car has not the memory for one each.
-    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1").trimmed());
+    // All pages in one renderer: a car has not the memory for one each. Their language is Live's, "Thu 24" and 24 hours,
+    // whatever the device's is, until the car has a setting for it.
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1 --lang=en-GB").trimmed());
     QtWebEngineQuick::initialize();
 }
 
