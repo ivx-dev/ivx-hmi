@@ -14,7 +14,7 @@ class FeatureModel : public QAbstractListModel {
     Q_PROPERTY(int count READ count NOTIFY revisionChanged FINAL)
 
 public:
-    enum Role { Id = Qt::UserRole + 1, Name, Icon, Launcher, State, Available, Full, Card, Error, Process, NinaRefuses, Version };
+    enum Role { Id = Qt::UserRole + 1, Name, Icon, Launcher, State, Available, Full, Card, Error };
 
     explicit FeatureModel(Registry& registry);
 
@@ -26,7 +26,6 @@ public:
     int revision() const { return int(snapshot_.revision); }
     int count() const { return int(snapshot_.applications.size()); }
     void refresh();
-    Q_INVOKABLE void restart(const QString& id) { registry_.restart(id); }  // a plugin's process, when it is stopped
 
 signals:
     void revisionChanged();

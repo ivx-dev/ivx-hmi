@@ -1,6 +1,8 @@
 name: hvac
 id: 3                      # ivx manifests/addresses.yaml
 version: 0.1.0
+category: management/devices
+description: how warm it is at each seat, the fan and the air
 targets: [ivx]
 needs: [ivx-view/2]
 view:

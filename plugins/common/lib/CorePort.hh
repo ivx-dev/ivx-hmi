@@ -44,6 +44,11 @@ namespace system_ivi_core {
 // signatures readable.
 using PluginAttach = system_ivx_plugin_PluginAttach;
 using PluginAttached = system_ivx_plugin_PluginAttached;
+using CarPluginsNow = system_ivi_core_CarPluginsNow;
+using CarPlugins = system_ivi_core_CarPlugins;
+using CarPluginRestart = system_ivi_core_CarPluginRestart;
+using CarPluginAnswer = system_ivi_core_CarPluginAnswer;
+using CarPluginConfigure = system_ivi_core_CarPluginConfigure;
 
 
 
@@ -174,6 +179,15 @@ public:
 
 
     PluginAttached handle_call(const PluginAttach& req,
+                                            CorePortState& s);
+
+    CarPlugins handle_call(const CarPluginsNow& req,
+                                            CorePortState& s);
+
+    CarPluginAnswer handle_call(const CarPluginRestart& req,
+                                            CorePortState& s);
+
+    CarPluginAnswer handle_call(const CarPluginConfigure& req,
                                             CorePortState& s);
 
 

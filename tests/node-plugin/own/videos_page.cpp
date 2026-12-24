@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
     CHECK(says("mine", "refused") && std::none_of(asked.begin(), asked.end(), [](const auto& a) { return a.startsWith("elsewhere"); }));
     // Another plugin's page, beside it, reaches none of them.
     CHECK(rig.show(rig.plugin("counter"), "full"));
+    CHECK(Rig::wait([&] { return rig.core->ask("page counter globalThis.ivx?.available + document.readyState") == "truecomplete"; }, 15000));  // else the page that comes forgets it
     rig.core->ask("page counter (globalThis.mine = '', fetch('https://www.youtube-nocookie.com/own', {mode: 'no-cors'}).then(() => mine = 'came', () => mine = 'refused'), 1)");
     CHECK(Rig::wait([&] { return rig.core->ask("page counter mine") == "refused"; }));
     // Two of ours in one process, the player in another.

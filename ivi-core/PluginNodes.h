@@ -22,6 +22,12 @@ struct PluginProcess {
     }
 };
 
+// A plugin of this car as the Plugins card of the settings page has it (ivx manifests/ivi_core.art, CarPlugin).
+struct CarPlugin {
+    QString name, version, category, about, state, why;
+    bool process = false, settings = false;
+};
+
 // What Nina's ear is for while the on-screen keyboard is up: for her as always, for the field in focus (its voice key), or for nobody (a secret).
 enum class Hearing { Off, On, None };
 
@@ -66,6 +72,9 @@ public:
     // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.
     std::function<void(const Screen::Wish&, Screen::Answer)> asked;
     virtual void screen(const Screen&) {}  // what stands there, at each change
+    virtual void plugins(const std::vector<CarPlugin>&) {}  // the car's plugins, at each change
+    // On the node's thread, once this serves: a person asked it on the Plugins card; else than to configure: to restart.
+    std::function<void(const QString& plugin, bool configure)> pluginAsked;
 };
 
 // Null in a build without Theia.

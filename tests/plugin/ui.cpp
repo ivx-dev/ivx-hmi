@@ -20,6 +20,12 @@ struct Said : ivx::PluginNodes {
     bool serve(QString*) override { return true; }
     std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
     void restart(uint32_t id) override { restarted.push_back(id); }
+    void plugins(const std::vector<ivx::CarPlugin>& now) override { all = now; }
+    std::vector<ivx::CarPlugin> all;
+    ivx::CarPlugin of(const QString& name) const {
+        for (const auto& one : all) if (one.name == name) return one;
+        return {};
+    }
 };
 
 int main(int argc, char** argv) {
@@ -41,7 +47,7 @@ int main(int argc, char** argv) {
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");
-    text += "version: 0.1.0\nid: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
+    text += "version: 0.1.0\ndescription: a radio for the tests\nhosts: [radio.example]\nid: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
@@ -240,18 +246,19 @@ int main(int argc, char** argv) {
     CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
     std::puts("PASS UI-PL-13 its tab asks for the pane when somebody answers for it; no size changes under a finger, but one that may not wait");
 
-    // Settings: the Plugins card, then one card per plugin that has some; Configure leads to it.
+    // Settings: one card per plugin that has some; Configure, on Live's Plugins card (plugins/settings), leads to it.
     shell.host.settings();
     CHECK(wait([&] { return shell.host.mode() == "settings" && shell.host.configurable() == QStringList{"test-radio"}; }));
     CHECK(shell.item("settings")->isVisible() && !shell.item("home")->isVisible() && !shell.host.card("test-radio"));
-    CHECK(wait([&] { return shell.item("plugins.test-radio") && shell.item("plugins.test-radio")->property("text") == "ready"; }));
-    CHECK(shell.item("plugins.test-radio.version")->property("text") == "0.1.0" && !shell.item("plugins.radio.version")->isVisible());
-    CHECK(!shell.item("plugins.radio.configure")->isVisible());  // it has none
+    CHECK(wait([&] { return supervisor->of("test-radio").settings; }));
+    const auto one = supervisor->of("test-radio");
+    CHECK(one.state == "ready" && one.version == "0.1.0" && one.why.isEmpty() && !one.process);
+    CHECK(one.category == "services" && one.about == "a radio for the tests" && supervisor->all.size() == 1);  // it names no branch, and reaches outside
     QTest::qWait(100);
     shot("plugin-settings");
     auto* theirs = shell.item("test-radio.head");
-    CHECK(theirs && theirs->mapToScene(QPointF()).y() > shell.item("plugins.test-radio")->mapToScene(QPointF()).y());
-    CHECK(click("plugins.test-radio.configure"));
+    CHECK(theirs);
+    supervisor->pluginAsked("test-radio", true);
     CHECK(wait([&] { return shell.item("settings.mark")->isVisible(); }));
     CHECK(shell.item("settings.mark")->y() == theirs->parentItem()->y());
     auto* page = shell.item("settings.page");
@@ -289,25 +296,20 @@ int main(int argc, char** argv) {
         return item && shell.host.marked() == item && mark->isVisible() &&
                mark->mapRectToScene(mark->boundingRect()) == item->mapRectToScene(item->boundingRect()).adjusted(-around, -around, around, around);
     };
-    auto* plugins = shell.item("plugins.test-radio.configure");
-    while (plugins->parentItem() != shell.item("settings.cards")) plugins = plugins->parentItem();
     turn(Dial::LeftPressed);
     CHECK(!shell.host.marked() && !shell.item("settings.mark")->isVisible());  // nothing to go into
     turn(Dial::RightForward);
-    CHECK(stands(plugins));
+    CHECK(stands(card));
     turn(Dial::RightBack);
-    CHECK(stands(plugins));
-    turn(Dial::LeftPressed);
-    CHECK(stands(shell.item("plugins.test-radio.configure"), 6));
-    shot("dials-settings-control");
-    turn(Dial::LeftPressed);  // Configure: the dial stands at the card it leads to
-    CHECK(wait([&] { return stands(card); }) && shell.host.mode() == "settings");
+    CHECK(stands(card));
+    supervisor->pluginAsked("test-radio", true);  // Configure: the dial stands at the card it leads to
     QTest::qWait(2000);
-    CHECK(stands(card));  // longer than the outline of Configure alone
+    CHECK(stands(card) && shell.host.mode() == "settings");  // longer than the outline of Configure alone
     turn(Dial::RightForward);
     CHECK(stands(card));
     turn(Dial::LeftPressed);
     CHECK(stands(shell.item("few.choice.a"), 6));
+    shot("dials-settings-control");
     turn(Dial::RightForward);
     turn(Dial::LeftPressed);
     CHECK(stands(shell.item("few.choice.b"), 6) && did() == "chose b ");
@@ -329,9 +331,9 @@ int main(int argc, char** argv) {
     CHECK(shell.host.marked() == card);
     turn(Dial::RightForward);
     turn(Dial::RightForward);
-    CHECK(click("plugins.test-radio") && !shell.host.marked());  // a finger takes the mark away
+    CHECK(click("test-radio.head") && !shell.host.marked());  // a finger takes the mark away
     turn(Dial::RightForward);
-    CHECK(shell.host.marked() == plugins);
+    CHECK(shell.host.marked() == card);
     turn(Dial::RightPressed);
     CHECK(wait([&] { return shell.host.mode() == "home"; }) && !shell.host.marked());
     CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
@@ -341,7 +343,15 @@ int main(int argc, char** argv) {
     CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
     std::puts("PASS UI-PL-05 the dials on the settings page: cards, into one, its controls, out again");
 
-    // A page (ivi-core/web/Page.qml) in that card: what it is told, and when both dials are its own.
+    // A page (ivi-core/web/Page.qml) in that card: what it is told, and when both dials are its own. Another card is before it.
+    QQmlComponent plain(&shell.engine);
+    plain.setData("import QtQuick\nItem { width: 100; height: 40 }", {});
+    std::unique_ptr<QObject> before(plain.create());
+    auto* other = qobject_cast<QQuickItem*>(before.get());
+    CHECK(other);
+    other->setParentItem(shell.item("settings.cards"));
+    other->stackBefore(shell.item("test-radio.head")->parentItem());
+    QTest::qWait(50);
     turn(Dial::RightForward);
     turn(Dial::RightForward);
     QPointer<QQuickItem> frame = shell.host.marked();
@@ -371,7 +381,7 @@ int main(int argc, char** argv) {
     turn(Dial::RightForward);  // nothing is after it
     CHECK(told().isEmpty() && shell.host.marked() == frame);
     turn(Dial::RightBack);
-    CHECK(told() == "out0 " && shell.host.marked() == plugins);
+    CHECK(told() == "out0 " && shell.host.marked() == other);
     turn(Dial::RightForward);
     CHECK(told() == "in1 ");
     paged->setProperty("dials", true);  // touched
@@ -402,18 +412,19 @@ int main(int argc, char** argv) {
     std::puts("PASS UI-PL-08 the dials in a page: the right one is its, both while it asks for both, none in a call");
 
     // The supervisor's word on the plugin's process comes before what the plugin itself says.
-    const auto word = [&](const char* name) { return shell.item(name)->isVisible() ? shell.item(name)->property("text").toString() : QString(); };
-    const auto reads = [&](const char* pill, const char* line) {
-        if (wait([&] { return word("plugins.test-radio") == pill && word("plugins.test-radio.process") == line; }, 2000)) return true;
-        qCritical() << word("plugins.test-radio") << word("plugins.test-radio.process");
+    const auto reads = [&](const char* state, const char* why) {
+        const auto now = [&] { return supervisor->of("test-radio"); };
+        if (wait([&] { return now().state == state && now().why == why; }, 2000)) return true;
+        qCritical() << now().state << now().why;
         return false;
     };
-    CHECK(reads("ready", "") && !shell.item("plugins.test-radio.start")->isVisible());
+    CHECK(reads("ready", ""));
     supervisor->processes({{77, {true, 4, false}}, {78, {true, 9, true}}});
     CHECK(reads("stopped", "It failed 4 times."));
-    CHECK(!shell.item("plugins.radio.start")->isVisible());
     shot("plugin-stopped");
-    CHECK(click("plugins.test-radio.start") && supervisor->restarted == std::vector<uint32_t>{77});
+    CHECK(supervisor->of("test-radio").process);
+    supervisor->pluginAsked("test-radio", false);
+    CHECK(wait([&] { return supervisor->restarted == std::vector<uint32_t>{77}; }));
     supervisor->processes({{77, {true, 5, true}}});
     CHECK(reads("stopped", "It failed 5 times, the last time because it used more memory than it may."));
     shot("plugin-stopped-memory");
@@ -422,19 +433,17 @@ int main(int argc, char** argv) {
     supervisor->processes({{77, {true, 0, false}}});
     CHECK(reads("stopped", ""));
     supervisor->processes({{77, {false, 0, true}}});
-    CHECK(reads("ready", "It used more memory than it may, and was started again.") && !shell.item("plugins.test-radio.start")->isVisible());
+    CHECK(reads("ready", ""));  // Live has no word for that
     supervisor->processes({});
     CHECK(reads("ready", ""));
-    std::puts("PASS UI-PL-06 a plugin that the supervisor stopped: how often it failed, its memory, and Start again");
+    std::puts("PASS UI-PL-06 a plugin that the supervisor stopped: how often it failed, its memory, and Restart");
 
     supervisor->attached(77, "a", "Made for a <b>newer</b> Nina.");
-    const auto nina = [&](const char* pill, const char* line) {
-        return wait([&] { return word("plugins.test-radio") == pill && word("plugins.test-radio.nina") == line; }, 2000);
-    };
+    const auto nina = reads;
     CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
     shot("plugin-nina-refuses");
     supervisor->processes({{77, {true, 4, false}}});  // the supervisor's word goes first
-    CHECK(nina("stopped", ""));
+    CHECK(nina("stopped", "It failed 4 times."));
     supervisor->processes({});
     CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
     supervisor->attached(77, "a", "");
@@ -442,13 +451,13 @@ int main(int argc, char** argv) {
     std::puts("PASS UI-PL-07 a plugin that Nina does not take: her words, under what the supervisor says");
 
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.configurable().isEmpty(); }));
-    CHECK(shell.item("plugins.test-radio")->property("text") == "off" && shell.host.mode() == "settings");
+    CHECK(reads("off", "") && !supervisor->of("test-radio").settings && shell.host.mode() == "settings");
     CHECK(shell.core.setEnabled("test-radio", true) && wait([&] { return shell.host.configurable().size() == 1; }));
     CHECK(click("launcher.test-radio") && wait([&] { return shell.host.active() == "test-radio.full"; }));
     CHECK((shell.host.settings("test-radio"), wait([&] { return shell.host.mode() == "settings"; })));
     CHECK((shell.host.close(), wait([&] { return shell.host.active() == "test-radio.full"; })));  // back to what was there
     CHECK(click("launcher.home") && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
-    std::puts("PASS UI-PL-04 the settings page: Plugins, a card per plugin with settings, Configure, and back");
+    std::puts("PASS UI-PL-04 the settings page: a card per plugin with settings, Configure, and back; what the Plugins card is told");
 
     // Gone from the device: refused at activation, in words, and only this one.
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.core.state("test-radio") == State::Disabled; }));

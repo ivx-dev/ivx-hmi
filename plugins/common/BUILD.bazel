@@ -35,9 +35,11 @@ cc_library(
 # IVI Core's own node, as generated; its handlers are in //ivi-core/node.
 node_messages(
     name = "core_messages",
+    imports = ["proto/system/ivx_plugin/ivx_plugin.proto"],
     options = "proto/system/ivi_core/ivi_core.options",
     package = "ivi_core",
     proto = "proto/system/ivi_core/ivi_core.proto",
+    deps = [":messages"],
 )
 
 cc_library(
@@ -126,6 +128,14 @@ cc_library(
     hdrs = ["PageView.h"],
     includes = ["."],
     deps = [":page_messages", ":view"],
+)
+
+# And of a page that shows the car's plugins (CarPluginsCard.h): Nina's settings.
+cc_library(
+    name = "car_plugins_card",
+    hdrs = ["CarPluginsCard.h"],
+    includes = ["."],
+    deps = [":core_messages", ":page_view"],
 )
 
 # For a process that reads from the internet: plain C++ on libcurl, no Theia.

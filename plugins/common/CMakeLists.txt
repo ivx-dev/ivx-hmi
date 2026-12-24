@@ -7,6 +7,7 @@ foreach(name ivx_plugin ivi_core nina_page)
     set_target_properties(${name}_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endforeach()
 target_link_libraries(nina_page_pb PUBLIC ivx_plugin_pb)
+target_link_libraries(ivi_core_pb PUBLIC ivx_plugin_pb)
 set_target_properties(ivx_plugin_pb nina_page_pb PROPERTIES IVX_PROTO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/proto)
 
 # For a plugin's process, and for its view: the view gets headers only, no runtime.

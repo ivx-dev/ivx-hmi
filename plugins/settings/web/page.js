@@ -3,9 +3,9 @@
 // she does what it asks for: `does`, the names of the actions and preferences that she takes in this car. So this page
 // needs no change when she learns one. `needs`: what a card is nothing without; `parts`: a piece of it, and its action.
 const Cards = [
-    {tag: "nina-plugins-card", from: s => s.facts?.settings?.market, needs: [], parts: {
-        ".plugsw": "plugin_enable", ".pl button, .pl select": "plugin_install", ".mk button": "plugin_market_remove",
-        ".add, .add + .note": "plugin_market_add", ".refresh": "plugin_market_update"}},
+    {tag: "nina-plugins-card", from: () => true, needs: [], parts: {
+        ".plugsw": "plugin_enable", ".pl:not([data-car]) :is(button:not(.conf), select)": "plugin_install", ".mk button": "plugin_market_remove",
+        ".add, .add + .note, h4:has(+ .mks:empty)": "plugin_market_add", ".refresh": "plugin_market_update"}},
     {tag: "nina-persona-card", from: s => s.facts?.personas, needs: ["persona"], icon: "mdi:account-multiple", parts: {
         ".row:has(.pvoice)": "persona_voice", ".row:has(.hold)": "persona_hold", ".attire-row": "persona_attire"}},
     {tag: "nina-settings-card", from: s => s.facts?.settings, needs: [], parts: {
@@ -119,6 +119,77 @@ addEventListener("pointerdown", event => {
 }, true)
 document.addEventListener("visibilitychange", () => { if (document.hidden) { stands = -1; hold(false) } })
 
+// The Plugins card lists what Nina says of herself; the car's own plugins are IVI Core's to say. Both stand in the one card, the
+// car's in the fields that Live has for an installed one, under Live's branches (its marketplace's words).
+const Branches = [
+    {name: "persons", title: "Persons", description: "who stands in for her"},
+    {name: "skills", title: "Skills", description: "what she knows to do", groups: [{name: "home", title: "Home"}, {name: "office", title: "Office"}]},
+    {name: "services", title: "Services", description: "what she reaches outside",
+     groups: [{name: "google", title: "Google"}, {name: "messaging", title: "Messaging"}, {name: "information", title: "Information"}]},
+    {name: "management", title: "Management", description: "the devices and machines she runs",
+     groups: [{name: "devices", title: "Devices"}, {name: "machines", title: "Machines"}]},
+]
+const Down = {stopped: "It does not run.", failed: "It has failed.", "not answering": "It does not answer."}
+let list = null, car = [], hers
+const ofCar = name => car.find(one => one.name === name)
+function joined(market) {
+    const others = of => (of || []).filter(one => !ofCar(one.name))
+    return {...market, categories: market?.categories?.length ? market.categories : Branches,
+        available: [...others(market?.available), ...car.map(({name, about, category}) => ({name, description: about, category, installed: true}))],
+        installed: [...others(market?.installed), ...car.map(({name, version, state, why}) =>
+            ({name, identity: name, version, state, off: state === "off", error: state in Down ? why || Down[state] : ""}))]}
+}
+function plugins(card) {
+    const take = card.take, act = card.act
+    list = card
+    card.take = market => {
+        hers = market
+        take.call(card, joined(market))
+        for (const row of card.shadowRoot.querySelectorAll(".pl")) {
+            const one = ofCar(row.querySelector("b").textContent)
+            if (!one) continue
+            row.dataset.car = ""      // it came with the car: there is nothing to install, and it has no switch
+            for (const button of row.querySelectorAll(".plugsw, select, button:not(.conf)"))
+                if (button.textContent !== "Restart" || !one.process) button.remove()
+            if (!one.why || one.state in Down) continue
+            const why = document.createElement("div")      // it runs, so Live's own line for that is not for it
+            why.className = "why"
+            why.style.color = "#f3a39b"
+            why.textContent = one.why
+            row.querySelector(".what").append(why)
+        }
+    }
+    card.act = async (action, name, wait) => {
+        if (action !== "plugin_restart" || !ofCar(name)) return act.call(card, action, name, wait)
+        const msg = card.shadowRoot.querySelector(".msg")
+        msg.textContent = wait
+        const {done} = await ivx.call(action, {name}).catch(() => ({}))
+        msg.textContent = done ? "" : `${name} was not restarted`
+    }
+}
+// Configure leads to the element of this name; a car plugin's card of settings is beside this page, and the car goes there.
+function signs() {
+    for (const {name, settings} of car) {
+        const id = "config-" + name, there = document.getElementById(id)
+        if (settings && name !== "settings" && !there) {
+            const sign = document.createElement("i")
+            sign.id = id
+            sign.hidden = true
+            sign.scrollIntoView = () => ivx.call("plugin_configure", {name}).catch(() => {})
+            document.body.append(sign)
+        } else if (!settings) there?.remove()
+    }
+}
+async function look() {
+    const now = (await ivx.call("plugins").catch(() => ({}))).plugins
+    if (!now || JSON.stringify(now) === JSON.stringify(car)) return
+    car = now
+    signs()
+    list?.take(hers)
+}
+setInterval(() => document.hidden || look(), 2000)
+document.addEventListener("visibilitychange", () => document.hidden || look())
+
 let drawn = 0
 function made({tag, config, parts, words, after, icon, style: own = ""}, does) {
     const card = document.createElement(tag)
@@ -137,6 +208,7 @@ function made({tag, config, parts, words, after, icon, style: own = ""}, does) {
     const style = document.createElement("style")
     style.textContent = own + not.map(part => `:is(${part}) { display: none !important; }`).join("\n")
     at.append(style)
+    if (tag === "nina-plugins-card") plugins(card)
     if (tag === "nina-bubble-card") {
         bubble = card
         dot(card)
@@ -154,6 +226,8 @@ async function draw() {
     // Just started, she answers before she has her settings: then again, until all that she has is there.
     if (!there.length) return void setTimeout(() => mine === drawn && ivx.available && draw(), 1000)
     bubble = null
+    await look()
+    if (mine !== drawn) return
     if (held) hold(false)
     main.replaceChildren(...there.map(card => made(card, does)))
 }

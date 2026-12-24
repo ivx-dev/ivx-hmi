@@ -36,7 +36,6 @@ void FeatureModel::refresh() {
         app.icon = ui["icon"].toString();
         app.order = ui["order"].toInt(100);
         app.number = registry_.manifest(id)["number"].toInt();
-        app.version = registry_.manifest(id)["version"].toString();
         app.launcher = ui["launcher"].toBool(true);
         app.mandatory = ui["mandatory"].toBool(false);
         app.state = stateName(registry_.state(id));
@@ -78,16 +77,10 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case Id: return app.id;
     case Name: return app.name;
     case Icon: return app.icon;
-    case Version: return app.version;
     case Launcher: return app.launcher;
     case State: return app.state;
     case Available: return app.available;
     case Error: return app.error;
-    case Process: {  // the supervisor's word, for the Plugins card
-        const auto* p = registry_.process(app.id);
-        return QVariantMap{{"stopped", p && p->stopped}, {"failures", p ? p->failures : 0u}, {"overMemory", p && p->overMemory}};
-    }
-    case NinaRefuses: return registry_.ninaRefuses(app.id);
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
     }
@@ -95,9 +88,9 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> FeatureModel::roleNames() const {
-    return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Version, "version"}, {Launcher, "launcher"},
+    return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Launcher, "launcher"},
             {State, "state"}, {Available, "available"}, {Full, "fullPresentation"},
-            {Card, "cardPresentation"}, {Error, "error"}, {Process, "process"}, {NinaRefuses, "ninaRefuses"}};
+            {Card, "cardPresentation"}, {Error, "error"}};
 }
 
 }  // namespace ivx::ui

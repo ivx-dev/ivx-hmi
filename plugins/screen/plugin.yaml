@@ -2,7 +2,8 @@
 name: screen
 id: 18                     # ivx manifests/addresses.yaml
 version: 0.1.0
-category: information
+category: skills
+description: Nina opens an application on the screen, folds it away or makes it larger
 targets: [ivx]
 needs: [ivx-view/2]
 served_by: ivi-core        # its node is in the System UI's process, while this folder is installed; it has no view

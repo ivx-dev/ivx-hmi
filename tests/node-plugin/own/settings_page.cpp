@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
     CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble,models");
     CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0', '.adv', '.reset')") == "11111000");
     CHECK(js("shown('persona', '.who', '.pvoice', '.hold')") == "110" && js("shown('bubble', '.plan', '.hear', '.plus', '.d', '.reset')") == "11000");
-    CHECK(says("shown('models', '.m', '.save', '.think', '.refresh')", "1100") && js("shown('plugins', '.pl', '.plugsw', '.pl button', '.from', '.refresh')") == "11000");
+    CHECK(says("shown('models', '.m', '.save', '.think', '.refresh')", "1100") && js("shown('plugins', '.br', '.pl', '.from', '.refresh', 'h4:has(+ .mks)')") == "10000");
     CHECK(js("(r => r.height > 180 && r.height < 200 && r.width < 400)(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan').getBoundingClientRect())") == "true");
     // Live's words, word for word; the car's dials after Live's note, not in its place.
     const QString of = "document.querySelector('nina-%1-card').shadowRoot.querySelector('%2').textContent";
@@ -53,6 +53,31 @@ int main(int argc, char** argv) {
     CHECK(middle(list + ".shadowRoot.querySelectorAll('button')[1]") && js("changed + ' ' + (" + list + " === null) + ' ' + " + voice + ".value") == "Kore true Kore");
     CHECK(middle(voice) && js(list + " !== null") == "true" && core.ask("touch settings 5 5") == "ok" && says(list + " === null", "true") && js("changed") == "Kore");
     std::puts("PASS NS-08 a list opens under the finger, in the page, and one of it is taken; a touch beside it takes none");
+
+    // The one Plugins card: what Nina says of herself and, from IVI Core, the plugins of the car, in Live's rows.
+    js("(globalThis.plugs = document.querySelector('nina-plugins-card').shadowRoot, globalThis.row = name => [...plugs.querySelectorAll('.pl')].find(r => r.querySelector('b').textContent === name),"
+       " globalThis.told = name => (r => r && [...r.querySelectorAll('.pill, .what > div, button, .plugsw')].map(e => e.textContent || 'switch').join('|'))(row(name)), 1)");
+    CHECK(js("document.querySelectorAll('nina-plugins-card').length") == "1");
+    CHECK(says("[...plugs.querySelectorAll('.br > summary')].map(s => s.innerText.replace(/\\s+/g, ' ').trim()).join('|')", "Skills what she knows to do 1 of 1 in use|Other no category given 1 of 1 in use"));
+    CHECK(says("told('settings')", "installed|ready|Nina's own settings|settings · 0.1.0"));
+    js("(plugs.querySelectorAll('.br > summary').forEach(s => s.click()), 1)");
+    CHECK(says("[...plugs.querySelectorAll('.pl')].map(r => +r.checkVisibility()).join('')", "11"));
+    rig.wait([] { return false; }, 300);
+    CHECK(core.ask("grab settings nina-plugins") == "ok");
+    js("(globalThis.real = ivx.call.bind(ivx), globalThis.asked = [], globalThis.one = more => ({name: 'feeds', version: '0.2.0', category: 'services/information', about: 'news', state: 'ready', why: '', process: true, settings: true, ...more}),"
+       " globalThis.cars = [one()], ivx.call = (what, given) => what === 'plugins' ? Promise.resolve({plugins: cars}) : what.startsWith('plugin_') ? (asked.push(what + ' ' + given.name), Promise.resolve({done: given.name === 'feeds'})) : real(what, given), 1)");
+    CHECK(says("told('feeds')", "installed|ready|news|feeds · 0.2.0|Configure|Restart") && js("told('settings') === undefined") == "true");
+    js("([...row('feeds').querySelectorAll('button')].forEach(b => b.click()), 1)");
+    CHECK(says("asked.join()", "plugin_configure feeds,plugin_restart feeds") && says("plugs.querySelector('.msg').textContent", ""));
+    js("(cars = [one({state: 'stopped', why: 'It failed 4 times.', settings: false})], 1)");
+    CHECK(says("told('feeds')", "installed|stopped|news|feeds · 0.2.0|It failed 4 times.|Restart") && says("plugs.querySelector('.tally').textContent", "1 of 1 in use · 1 not running"));
+    js("(cars = [one({state: 'Nina does not take it', why: 'Made for a <b>newer</b> Nina.', process: false})], 1)");
+    CHECK(says("told('feeds')", "installed|Nina does not take it|news|feeds · 0.2.0|Made for a <b>newer</b> Nina.|Configure") && js("plugs.querySelector('.tally').textContent") == "1 of 1 in use");
+    js("(cars = [one({state: 'off'})], 1)");
+    CHECK(says("plugs.querySelector('.tally').textContent", "0 of 1 in use"));
+    js("(ivx.call = real, 1)");
+    CHECK(says("told('settings')", "installed|ready|Nina's own settings|settings · 0.1.0"));
+    std::puts("PASS NS-11 one Plugins card, Live's: the car's plugins in its rows and branches, with Configure and Restart, and no button for what cannot be done");
 
     // As high as its cards, in a page of the shell's: a finger on a card scrolls that, and presses nothing.
     CHECK(core.ask("within settings 300") == "ok");
@@ -88,7 +113,8 @@ int main(int argc, char** argv) {
     const auto now = wide;
     const int back = at();
     CHECK(drag(60, on(2.2, now.toDouble() < 1.6 ? 0 : -0.8)) && rig.wait([&] { return at() < back - 30; }, 2000) && !moved());
-    CHECK(drag(-100, "60 " + QString::number(at() + 200)));  // so that what is under the drawing is in sight
+    for (int i = 0; i < 4 && js(plan + ".getBoundingClientRect().bottom").toDouble() > at() + 270; ++i)  // what is under the drawing is in sight
+        CHECK(drag(-100, "60 " + QString::number(at() + 200)));
     const int up = at();
     CHECK(drag(-200, js("(r => [r.x + r.width / 2, r.bottom + 12].join(' '))(" + plan + ".getBoundingClientRect())")) && rig.wait([&] { return at() > up + 60; }, 2000) && !moved());
     std::puts("PASS NS-09 a finger on her cards scrolls the settings and presses nothing; on the bubble's edge it is the bubble's, across the drawing not");

@@ -95,6 +95,9 @@ public:
     std::function<void(const Screen::Wish&, Screen::Answer)> screenAsked;
     void tellScreen(const Screen& now);
 
+    // The plugins as the Plugins card has them, by their names.
+    std::vector<CarPlugin> carPlugins() const;
+
 signals:
     // Queued, coalesced invalidation for membership, lifecycle and model
     // changes. Re-read ids(), state() and available() on delivery.
@@ -103,6 +106,7 @@ signals:
     void dialed(ivx::Dial move);
     void dictated(const QString& text, bool final);
     void dictation(bool on, const QString& why);
+    void configure(const QString& id);  // asked on the Plugins card: to the plugin's card of settings
 
 private:
     void notify();
@@ -121,6 +125,7 @@ private:
     CarState car_ = CarState::Unknown;
     bool typing_ = false;
     Screen screen_;
+    std::vector<PluginManifest> own_;  // those whose node is in this process, without a view
     std::map<uint32_t, PluginProcess> processes_;
     QString halted(uint32_t id) const;  // for NodeModel's link
 

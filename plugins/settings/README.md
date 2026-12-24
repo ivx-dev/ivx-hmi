@@ -10,4 +10,9 @@ answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes
 | `apps/SettingsView/impl/` | nothing of its own: `plugins/common/PageView.h` |
 | `apps/SettingsPlugin/impl/` | the stand-in for Nina's node, for the tests |
 
+The Plugins card is Live's one: `page.js` adds the plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`,
+ivx `manifests/ivi_core.art`), to what Nina says of herself, in the fields and branches of Live's rows. A plugin names its branch in
+its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under Services when it has `hosts`,
+else under Skills. Its `description` is the line under its name. What the car cannot do from there (install, switch off) has no button.
+
 The rest is generated: `plugins/generate plugins/settings`.

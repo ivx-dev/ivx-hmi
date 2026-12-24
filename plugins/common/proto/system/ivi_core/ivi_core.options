@@ -6,3 +6,13 @@
 # Defaults: max_size 64, max_count 16;
 # override per field with an .art `[max_size:N]` / `[max_count:N]` option
 # (also: fixed_count, fixed_length, int_size, type:FT_*).
+
+system_ivi_core.CarPlugin.name   max_size:48
+system_ivi_core.CarPlugin.version   max_size:24
+system_ivi_core.CarPlugin.category   max_size:48
+system_ivi_core.CarPlugin.about   max_size:200
+system_ivi_core.CarPlugin.state   max_size:32
+system_ivi_core.CarPlugin.why   max_size:200
+system_ivi_core.CarPlugins.plugins   max_count:32
+system_ivi_core.CarPluginRestart.name   max_size:48
+system_ivi_core.CarPluginConfigure.name   max_size:48

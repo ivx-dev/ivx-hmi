@@ -64,10 +64,6 @@ Window {
                     anchors.topMargin: 0
                     anchors.bottomMargin: Theme.px(12)
                     visible: false
-                    PluginsCard {
-                        features: window.features
-                        host: window.host
-                    }
                 }
                 Item {
                     objectName: "fullSlot"

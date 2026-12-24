@@ -55,7 +55,7 @@ QList<PluginDir> pluginDirs(const QStringList& roots);
 QStringList pluginRoots(const QString& image, const QString& installed, const Device& device);
 
 struct PluginManifest {
-    QString name, version, category;
+    QString name, version, category, about;  // about: `description`
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
     bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
     QString web;        // the folder web/ of its page (WebPages.h); which of `ui.presentations` are the page: `web`. Empty: all are QML

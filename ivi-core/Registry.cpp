@@ -291,6 +291,7 @@ void Registry::notify() {
     notificationPending_ = true;
     QTimer::singleShot(0, this, [this] {
         notificationPending_ = false;
+        if (nodes_) nodes_->plugins(carPlugins());
         emit changed();
     });
 }
@@ -358,7 +359,10 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
             else entries_.emplace(plugin.name, std::move(entry));
             if (plugin.node && read.outcome == PluginRead::Loaded) nodes_->know(plugin);
         }
-        if (plugin.own && nodes_ && read.outcome == PluginRead::Skipped) nodes_->know(plugin);
+        if (plugin.own && nodes_ && read.outcome == PluginRead::Skipped) {
+            nodes_->know(plugin);
+            own_.push_back(plugin);
+        }
         found.append({dir.name, read.outcome, read.reason});
     }
     // All of them are known when the first can attach.
@@ -394,6 +398,9 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     };
     nodes_->dictation = [this](bool on, const QString& why) {
         QMetaObject::invokeMethod(this, [this, on, why] { emit dictation(on, why); }, Qt::QueuedConnection);
+    };
+    nodes_->pluginAsked = [this](const QString& id, bool configured) {
+        QMetaObject::invokeMethod(this, [this, id, configured] { configured ? emit configure(id) : restart(id); }, Qt::QueuedConnection);
     };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
     nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {
@@ -431,6 +438,43 @@ QString Registry::ninaRefuses(const QString& id) const {
     const auto* entry = find(id);
     const auto at = entry && entry->plugin ? refused_.find(entry->plugin->id) : refused_.end();
     return at == refused_.end() ? QString() : at->second;
+}
+
+std::vector<CarPlugin> Registry::carPlugins() const {
+    std::vector<CarPlugin> all;
+    const auto add = [&](const PluginManifest& m) -> CarPlugin& {
+        // A plugin that names no branch of the card: it is under Services when it reaches outside, else under Skills.
+        const auto category = !m.category.isEmpty() ? m.category : m.hosts.isEmpty() ? QStringLiteral("skills") : QStringLiteral("services");
+        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false});
+    };
+    for (const auto& m : own_) add(m);
+    for (const auto& [id, entry] : entries_) {
+        if (!entry->plugin) continue;
+        auto& p = add(*entry->plugin);
+        const auto* now = process(id);
+        p.process = now && (!entry->plugin->served || now->stopped);  // to restart Nina for one of her cards is not for this card
+        const bool shown = entry->state == State::Ready || entry->state == State::Active;
+        if (now && now->stopped) {
+            p.state = "stopped";
+            if (now->failures) p.why = (now->failures == 1 ? tr("It failed once") : tr("It failed %1 times").arg(now->failures)) + (now->overMemory ? tr(", the last time because it used more memory than it may.") : ".");
+        } else if (entry->state == State::Failed) {
+            p.state = "failed";
+            p.why = error(id);
+        } else if (entry->state == State::Disabled) {
+            p.state = "off";
+        } else if (!shown) {
+            p.state = "starting";
+        } else if (!available(id)) {
+            p.state = "not answering";
+        } else if (const auto why = ninaRefuses(id); !why.isEmpty()) {  // it works by touch all the same
+            p.state = "Nina does not take it";
+            p.why = why;
+        }
+        p.settings = shown && !entry->plugin->settings.isEmpty();  // Core draws the card of these
+        for (const auto& one : entry->plugin->ui["presentations"].toArray()) p.settings |= shown && one.toObject()["kind"] == "settings";
+    }
+    std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
+    return all;
 }
 
 QString Registry::halted(uint32_t id) const {

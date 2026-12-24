@@ -168,6 +168,8 @@ PluginRead readPlugin(const QString& directory) {
             m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
             return {PluginRead::Skipped, "a persona: Nina reads it", m};
         }
+        m.category = root["category"].toString();
+        m.about = root["description"].toString().simplified();
         if (root.contains("served_by")) {
             m.own = string(root, "served_by", "", "nina|ivi-core") == "ivi-core";
             if (!m.id) throw Refusal("served_by: id is missing");
@@ -211,7 +213,6 @@ PluginRead readPlugin(const QString& directory) {
         if (!keys.isEmpty() && !m.folders.contains("state"))
             throw Refusal("settings are kept in the folder state, which system.folders does not name");
         m.version = root["version"].toString();
-        m.category = root["category"].toString();
         m.rules = root.contains("skill");
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};

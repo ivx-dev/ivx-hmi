@@ -4,3 +4,36 @@
 syntax = "proto3";
 package system_ivi_core;
 
+import "system/ivx_plugin/ivx_plugin.proto";
+
+message CarPlugin {
+    string name = 1;
+    string version = 2;
+    string category = 3;
+    string about = 4;
+    string state = 5;
+    string why = 6;
+    bool process = 7;
+    bool settings = 8;
+}
+
+message CarPluginsNow {
+    // empty body
+}
+
+message CarPlugins {
+    repeated CarPlugin plugins = 1;
+}
+
+message CarPluginRestart {
+    string name = 1;
+}
+
+message CarPluginConfigure {
+    string name = 1;
+}
+
+message CarPluginAnswer {
+    system_ivx_plugin.PluginReason reason = 1;
+}
+

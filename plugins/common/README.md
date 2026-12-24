@@ -13,6 +13,7 @@ the QML, which IVI Core loads. Theia's scaffold writes both; this is IVX's part 
 | `//bazel:plugin.bzl` | the build | `NAME.tar`, the folder as it is installed, and `Model`, what the process says of its messages |
 | `ViewLink.h` | view and Core | all that crosses between them: states, calls, answers, as Qt's own types |
 | `View.h` | the view's node | takes the plugin's events, reads the state on a new connection, makes the person's calls |
+| `CarPluginsCard.h` | the view's node | a page that shows and asks for the car's plugins (settings) |
 | `lib/`, `proto/` | the build | made by Theia from the models |
 
 The messages (`system.ivx_plugin`), IVI Core's node (`system.ivi_core`) and Nina's (`system.nina_port`) are declared in ivx, in `manifests/*.art` on its

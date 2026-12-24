@@ -15,6 +15,7 @@
 #include "TimerService.hh"
 #include "TipcMux.hh"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <future>
@@ -34,6 +35,15 @@ PluginAttached CorePort::handle_call(const PluginAttach& m, CorePortState& s) {
                        : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_NO_SUCH;
     return out;
 }
+
+static CarPluginAnswer asked(bool known) {
+    CarPluginAnswer out{};
+    out.reason = known ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_NO_SUCH;
+    return out;
+}
+CarPlugins CorePort::handle_call(const CarPluginsNow&, CorePortState& s) { return s.plugins(); }
+CarPluginAnswer CorePort::handle_call(const CarPluginRestart& m, CorePortState& s) { return asked(s.plugin(m.name, false)); }
+CarPluginAnswer CorePort::handle_call(const CarPluginConfigure& m, CorePortState& s) { return asked(s.plugin(m.name, true)); }
 
 }  // namespace system_ivi_core
 
@@ -85,6 +95,33 @@ public:
                 if (at == names_.end() || at->second != name) return false;
             }
             attached(id, QString::fromUtf8(start), QString::fromUtf8(nina));
+            return true;
+        };
+        node_.state().plugins = [this] {
+            const std::lock_guard lock(mutex_);
+            system_ivi_core_CarPlugins m{};
+            for (const auto& p : plugins_) {
+                if (m.plugins_count == std::size(m.plugins)) break;
+                auto& to = m.plugins[m.plugins_count++];
+                put(to.name, p.name);
+                put(to.version, p.version);
+                put(to.category, p.category);
+                put(to.about, p.about);
+                put(to.state, p.state);
+                put(to.why, p.why);
+                to.process = p.process;
+                to.settings = p.settings;
+            }
+            return m;
+        };
+        node_.state().plugin = [this](const char* name, bool configure) {
+            const auto id = QString::fromUtf8(name);
+            {
+                const std::lock_guard lock(mutex_);
+                const auto at = std::find_if(plugins_.begin(), plugins_.end(), [&](const auto& p) { return p.name == id; });
+                if (at == plugins_.end() || !(configure ? at->settings : at->process)) return false;
+            }
+            if (pluginAsked) pluginAsked(id, configure);
             return true;
         };
         dials_.state().moved = [this](system_dials_DialMove move) {
@@ -152,6 +189,9 @@ public:
             return false;
         }
         mux_.register_call<system_ivx_plugin_PluginAttach, system_ivx_plugin_PluginAttached>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginsNow, system_ivi_core_CarPlugins>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginRestart, system_ivi_core_CarPluginAnswer>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginConfigure, system_ivi_core_CarPluginAnswer>(bound, node_);
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
         if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
         else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");
@@ -193,6 +233,11 @@ public:
 
     void restart(uint32_t id) override {
         if (supervisor_) supervisor_->start(id);
+    }
+
+    void plugins(const std::vector<CarPlugin>& now) override {
+        const std::lock_guard lock(mutex_);
+        plugins_ = now;
     }
 
     void screen(const Screen& now) override {
@@ -274,6 +319,7 @@ private:
     std::unique_ptr<SupervisorWatch> supervisor_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
+    std::vector<CarPlugin> plugins_;
     std::optional<std::string> version_;     // of the plugin `screen`; none: it is not installed
     std::string start_;
     Screen stands_;

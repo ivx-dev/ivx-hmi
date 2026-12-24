@@ -475,7 +475,7 @@ int main(int argc, char** argv) {
         host.next();
         CHECK(wait([&] { return host.active() == "radio.full"; }));
         host.settings();
-        CHECK(wait([&] { return host.mode() == "settings" && !projection().pending; }) && item("plugins.radio")->isVisible());
+        CHECK(wait([&] { return host.mode() == "settings" && !projection().pending; }) && item("settings")->isVisible());
         host.close();  // out of settings: what was there before
         CHECK(wait([&] { return host.active() == "radio.full"; }) && host.stack().size() == 1);
         host.close();

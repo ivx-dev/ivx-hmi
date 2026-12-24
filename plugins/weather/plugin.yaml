@@ -1,6 +1,8 @@
 name: weather
 id: 5                  # ivx manifests/addresses.yaml
 version: 0.1.0
+category: services/information
+description: the forecast of the car's area
 targets: [ivx]
 hosts: [api.met.no]
 needs: [ivx-view/2, web-view/1]
