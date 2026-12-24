@@ -7,15 +7,16 @@ mkdir -p "$cache/bin"
 get() {  # REPOSITORY COMMIT-OR-BRANCH
     at=$cache/${1#*/}
     [ -d "$at" ] || git clone -q "https://github.com/$1.git" "$at"
+    git -C "$at" remote set-url origin "https://github.com/$1.git"     # one that has moved
     git -C "$at" fetch -q origin "$2"
     git -C "$at" -c advice.detachedHead=false checkout -q FETCH_HEAD
 }
 car=${NINA_CAR:-}
-[ -n "$car" ] || { get nina-ai-dev/nina-car main; car=$cache/nina-car; }
+[ -n "$car" ] || { get ivx-dev/nina-car main; car=$cache/nina-car; }
 echo "nina-car $(git -C "$car" rev-parse HEAD), ivx-hmi $(git rev-parse HEAD)"
 pin() { sed -n "s/^ *$1: *//p" "$car/.github/workflows/ci.yml"; }
 get metis-lang-dev/metis-lang "$(pin PIN_METIS_LANG)"
-get nina-ai-dev/nina-car-personality-plugin "$(pin PIN_CAR_PERSONALITY)"
+get ivx-dev/nina-car-personality-plugin "$(pin PIN_CAR_PERSONALITY)"
 get nina-ai-dev/nina-narratives "$(pin PIN_NARRATIVES)"  # the rules have links into it
 personality=$cache/nina-car-personality-plugin
 
