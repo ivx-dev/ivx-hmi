@@ -1,0 +1,63 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# What is in front, as rules (README.md). Held to ../Reference.cpp; nothing asks them yet but these tests.
+
+COPTS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-O2"]
+
+cc_library(
+    name = "rules",
+    hdrs = ["Rules.h"],
+    deps = ["@metis//:metis_rt"],
+)
+
+cc_test(
+    name = "rules_test",
+    size = "small",
+    srcs = ["rules_test.cpp"],
+    args = [
+        "$(location experience.rules)",
+        "$(location sim/ends.txt)",
+        "$(locations :scenes)",
+    ],
+    copts = COPTS,
+    data = [
+        "experience.rules",
+        "sim/ends.txt",
+        ":scenes",
+    ],
+    deps = [":rules"],
+)
+
+filegroup(
+    name = "scenes",
+    srcs = glob(["sim/*.repl"]),
+)
+
+cc_binary(
+    name = "replay",
+    testonly = True,
+    srcs = ["replay.cpp"],
+    copts = COPTS,
+    deps = [":rules"],
+)
+
+sh_test(
+    name = "replay_test",
+    size = "medium",
+    srcs = ["replay_test.sh"],
+    args = [
+        "$(location :replay)",
+        "$(location experience.rules)",
+        "$(location differences.txt)",
+        "$(location //experience:reference_test)",
+        "$(location //experience:cards_test)",
+    ],
+    data = [
+        "differences.txt",
+        "experience.rules",
+        ":replay",
+        "//experience:cards_test",
+        "//experience:reference_test",
+    ],
+)

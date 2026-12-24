@@ -1,0 +1,27 @@
+# Where the rules (experience.llp) answer otherwise than the reference, on every recorded case of reference_test and
+# cards_test: how often, the input, what was asked of what, both answers. replay_test holds this list exactly; for the
+# first case of each, with both states, run it and look at its log. All but one time come from cards_test's random run.
+#
+# 1. A claim while the settings are asked for and not up yet, or while they are up and something else is asked for:
+#    the reference goes by what is asked for, the rules by what L7 has confirmed. Not in the rules yet.
+# 2. ask(F) of the card that is up, after another decision that was waiting: the reference makes it the person's, the
+#    rules leave whose it was, as the reference does itself when nothing was waiting.
+# 3. switch(F) to a card whose glyph is gone: the reference opens it, no rule does.
+# 4. switch(F) to the card that is up: its time starts anew in the reference, no rule says `kept`. The `rested` at the
+#    end is that same one: it comes too early after it.
+    37 times: claim: claim of a card that is docked, the settings asked for and not up yet: the reference: done, the rules: pending
+    47 times: claim: claim of a card that is docked, the settings up, another decision waits for L7: the reference: pending, the rules: done
+    28 times: claim: claim of a card that is shut, the settings asked for and not up yet: the reference: done, the rules: pending
+    35 times: claim: claim of a card that is shut, the settings up, another decision waits for L7: the reference: pending, the rules: done
+     7 times: claim: claim of a card that is up, the settings asked for and not up yet: the reference: done, the rules: pending
+   109 times: feedback: ask of a card that is up: another state
+    23 times: feedback: switch of a card that is shut: another state
+   656 times: submit: switch of a card that is shut, another decision waits for L7: the reference: pending, the rules: denied
+    22 times: submit: switch of a card that is shut, the settings asked for and not up yet: the reference: pending, the rules: denied
+    31 times: submit: switch of a card that is shut, the settings up, another decision waits for L7: the reference: pending, the rules: denied
+     1 times: submit: switch of a card that is shut, the settings up, the settings asked for and not up yet: the reference: pending, the rules: denied
+   135 times: submit: switch of a card that is shut, the settings up: the reference: pending, the rules: denied
+  3107 times: submit: switch of a card that is shut: the reference: pending, the rules: denied
+  1351 times: submit: switch of a card that is up, another decision waits for L7: the reference: pending, the rules: denied
+    57 times: submit: switch of a card that is up, the settings asked for and not up yet: the reference: pending, the rules: denied
+   502 times: tick: rested of a card that is up: the reference: none, the rules: pending

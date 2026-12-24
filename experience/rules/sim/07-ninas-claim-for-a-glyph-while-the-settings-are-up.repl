@@ -1,0 +1,11 @@
+% her answer for a card that is docked, the settings up: it stays a glyph and is hers, the newest (theia's finding)
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(weather)
+do +ask(weather)
+run
+do +settings_asked
+run
+do +claim(weather)
+run

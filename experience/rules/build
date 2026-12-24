@@ -1,0 +1,26 @@
+#!/bin/sh
+# experience.rules, which the Experience loads, made anew from experience.llp:
+#   experience/rules/build
+#   experience/rules/build --check    changes nothing; exit 1 when what is committed is not made from it
+# The file is committed: a build of ivx-hmi needs no compiler of rules. The compiler is of the same commit as the
+# engine in MODULE.bazel; its sources stay in ~/.cache/ivx/metis (or METIS_CACHE).
+# Needs: git, make and ocamlopt.
+set -eu
+cd "$(dirname "$0")"
+commit=$(sed -n 's|^ *strip_prefix = "metis-lang-\(.*\)/runtime",$|\1|p' ../../MODULE.bazel)
+[ -n "$commit" ] || { echo "no engine in MODULE.bazel" >&2; exit 1; }
+at=${METIS_CACHE:-$HOME/.cache/ivx/metis}/$commit
+if [ ! -x "$at/src/metisc" ]; then
+    mkdir -p "$at"
+    [ -d "$at/.git" ] || git clone -q --filter=blob:none --no-checkout https://github.com/metis-lang-dev/metis-lang.git "$at"
+    git -C "$at" -c advice.detachedHead=false checkout -q "$commit"
+    make -s -C "$at/src" metisc 2>/dev/null
+fi
+made=$(mktemp)
+trap 'rm "$made"' EXIT
+"$at/src/metisc" --rules experience.llp > "$made"
+if [ "${1:-}" = --check ]; then
+    diff "$made" experience.rules || { echo "experience.rules is not made from experience.llp: experience/rules/build" >&2; exit 1; }
+else
+    cat "$made" > experience.rules
+fi

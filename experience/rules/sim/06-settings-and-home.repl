@@ -1,0 +1,14 @@
+% the settings take the screen from a card, which keeps its glyph; Home from there
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +settings_asked
+run
+do +able(weather)
+do +claim(weather)
+run
+do +home_asked
+run

@@ -1,0 +1,7 @@
+% a call has the screen: her card does not come up
+member feature radio weather hvac
+do +front(home)
+do +call
+do +able(weather)
+do +claim(weather)
+run

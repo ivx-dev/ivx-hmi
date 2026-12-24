@@ -22,11 +22,23 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# What an implementation is asked and answers, as lines, for rules/.
+cc_library(
+    name = "recorder",
+    testonly = True,
+    hdrs = ["Recorder.h"],
+    deps = [":experience"],
+)
+
 cc_test(
     name = "reference_test",
     size = "small",
     srcs = ["reference_test.cpp"],
-    deps = [":experience"],
+    visibility = ["//experience/rules:__pkg__"],
+    deps = [
+        ":experience",
+        ":recorder",
+    ],
 )
 
 # The record of the open cards (IVX-HMI 20.5, 20.12).
@@ -34,5 +46,9 @@ cc_test(
     name = "cards_test",
     size = "small",
     srcs = ["cards_test.cpp"],
-    deps = [":experience"],
+    visibility = ["//experience/rules:__pkg__"],
+    deps = [
+        ":experience",
+        ":recorder",
+    ],
 )

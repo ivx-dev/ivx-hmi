@@ -1,0 +1,11 @@
+% a call has the screen and her answer is for the card that was up: it is hers now, and nothing moves (theia's finding)
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(weather)
+do +ask(weather)
+run
+do -no_call
+do +call
+do +claim(weather)
+run

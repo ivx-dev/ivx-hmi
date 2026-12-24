@@ -1,0 +1,9 @@
+% Home, and no glyph of it stays
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +gone(radio)
+run

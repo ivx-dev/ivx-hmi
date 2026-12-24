@@ -1,0 +1,8 @@
+01-a-card-opens-and-another-over-it: open_away[F=radio,P=home] open_over[F=weather,G=radio] -> able(radio) able(weather) by(radio,person) by(weather,person) docked(radio) front(card) no_call shut(hvac) up(weather)
+02-ninas-card-in-a-call-is-a-glyph: claim_call[F=weather] -> able(weather) by(weather,nina) call docked(weather) front(home) shut(hvac) shut(radio)
+03-ninas-card-over-the-persons-then-its-time-is-over: open_away[F=radio,P=home] claim_over[F=weather,G=radio] rest[F=weather] -> able(radio) able(weather) by(radio,person) by(weather,nina) docked(radio) docked(weather) front(home) no_call shut(hvac)
+04-closed-and-one-that-cannot-be-shown: open_away[F=radio,P=home] close_up[F=radio,W=person] ask_unable[F=hvac] -> able(radio) front(home) no_call shut(hvac) shut(radio) shut(weather) unable(hvac)
+05-the-plugin-whose-card-is-up-is-removed: open_away[F=radio,P=home] gone_up[F=radio,W=person] -> able(radio) front(home) no_call shut(hvac) shut(radio) shut(weather)
+06-settings-and-home: open_away[F=radio,P=home] settings_card[G=radio] claim_settings[F=weather] home_settings -> able(radio) able(weather) by(radio,person) by(weather,nina) docked(radio) docked(weather) front(home) no_call shut(hvac)
+07-ninas-claim-for-a-glyph-while-the-settings-are-up: open_away[F=weather,P=home] settings_card[G=weather] claim_settings_again[F=weather,W=person] -> able(weather) by(weather,nina) docked(weather) front(settings) no_call shut(hvac) shut(radio)
+08-ninas-claim-for-the-card-that-is-up-in-a-call: open_away[F=weather,P=home] claim_same[F=weather,W=person] -> able(weather) by(weather,nina) call front(card) shut(hvac) shut(radio) up(weather)

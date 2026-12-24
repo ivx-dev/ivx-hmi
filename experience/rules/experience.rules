@@ -1,0 +1,63 @@
+# metis rule-wire artifact — catalog experience v1; GENERATED, do not edit.
+M 1
+N 1 0
+G act
+T feature - open
+T place - closed card
+T away place closed home settings
+T who - closed person nina
+P shut feature
+P docked feature
+P up feature
+P front place
+P by feature who
+P able feature
+P unable feature
+P call
+P no_call
+P ask feature
+P switch feature
+P claim feature
+P home_asked
+P close feature
+P settings_asked
+P rested feature
+P faded feature
+P gone feature
+P denied feature
+P kept feature
+R 0 -1 1 ask_unable ; v F feature ; c ask(F) ; o denied(F) ; p unable(F)
+R 0 -1 1 ask_same ; v F feature ; c ask(F) ; o kept(F) ; p able(F) up(F)
+R 0 -1 1 open_away ; v F feature P away ; c ask(F) shut(F) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
+R 0 -1 1 open_over ; v F feature G feature ; c ask(F) shut(F) up(G) ; o up(F) by(F,person) docked(G) ; p able(F)
+R 0 -1 1 again_away ; v F feature W who P away ; c ask(F) docked(F) by(F,W) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
+R 0 -1 1 again_over ; v F feature W who G feature ; c ask(F) docked(F) by(F,W) up(G) ; o up(F) by(F,person) docked(G) ; p able(F)
+R 0 -1 1 switch_unable ; v F feature ; c switch(F) ; o denied(F) ; p unable(F)
+R 0 -1 1 switch_away ; v F feature P away ; c switch(F) docked(F) front(P) ; o up(F) front(card) ; p able(F)
+R 0 -1 1 switch_over ; v F feature G feature ; c switch(F) docked(F) up(G) ; o up(F) docked(G) ; p able(F)
+R 0 -1 1 claim_unable ; v F feature ; c claim(F) ; o denied(F) ; p unable(F)
+R 0 -1 1 claim_call ; v F feature ; c claim(F) shut(F) ; o docked(F) by(F,nina) ; p able(F) call
+R 0 -1 1 claim_call_again ; v F feature W who ; c claim(F) docked(F) by(F,W) ; o docked(F) by(F,nina) ; p able(F) call
+R 0 -1 1 claim_settings ; v F feature ; c claim(F) shut(F) ; o docked(F) by(F,nina) ; p able(F) no_call front(settings)
+R 0 -1 1 claim_settings_again ; v F feature W who ; c claim(F) docked(F) by(F,W) ; o docked(F) by(F,nina) ; p able(F) no_call front(settings)
+R 0 -1 1 claim_same ; v F feature W who ; c claim(F) by(F,W) ; o by(F,nina) kept(F) ; p able(F) up(F)
+R 0 -1 1 claim_home ; v F feature ; c claim(F) shut(F) front(home) ; o up(F) by(F,nina) front(card) ; p able(F) no_call
+R 0 -1 1 claim_over ; v F feature G feature ; c claim(F) shut(F) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call
+R 0 -1 1 claim_again_home ; v F feature W who ; c claim(F) docked(F) by(F,W) front(home) ; o up(F) by(F,nina) front(card) ; p able(F) no_call
+R 0 -1 1 claim_again_over ; v F feature W who G feature ; c claim(F) docked(F) by(F,W) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call
+R 0 -1 1 home_card ; v G feature ; c home_asked up(G) front(card) ; o docked(G) front(home)
+R 0 -1 1 home_settings ; c home_asked front(settings) ; o front(home)
+R 0 -1 1 home_same ; c home_asked ; p front(home)
+R 0 -1 1 settings_card ; v G feature ; c settings_asked up(G) front(card) ; o docked(G) front(settings)
+R 0 -1 1 settings_home ; c settings_asked front(home) ; o front(settings)
+R 0 -1 1 settings_same ; c settings_asked ; p front(settings)
+R 0 -1 1 close_up ; v F feature W who ; c close(F) up(F) by(F,W) front(card) ; o shut(F) front(home)
+R 0 -1 1 close_docked ; v F feature W who ; c close(F) docked(F) by(F,W) ; o shut(F)
+R 0 -1 1 close_shut ; v F feature ; c close(F) ; o denied(F) ; p shut(F)
+R 0 -1 1 rest ; v F feature ; c rested(F) up(F) front(card) ; o docked(F) front(home)
+R 0 -1 1 fade ; v F feature W who ; c faded(F) docked(F) by(F,W) ; o shut(F)
+R 0 -1 1 gone_up ; v F feature W who ; c gone(F) up(F) by(F,W) front(card) ; o shut(F) front(home)
+R 0 -1 1 gone_docked ; v F feature W who ; c gone(F) docked(F) by(F,W) ; o shut(F)
+A shut(F) 1
+I
+S 0

@@ -1,4 +1,5 @@
 // The record of the open cards: IVX-HMI 20.5, 20.6, 20.8 and the lines of 20.12 that need no screen.
+#include "Recorder.h"
 #include "Reference.h"
 
 #include <cstdio>
@@ -15,7 +16,7 @@ static Feature plugin(const std::string& id, uint64_t gen = 1, Eligibility e = E
 
 struct Rig {
     uint64_t now = 1000, requests = 0, registry = 0;
-    Reference l8{[this] { return now; }};
+    Recorder<Reference> l8{[this] { return now; }};
     Projection p;
     std::vector<Decision> made;
     bool answers = true;  // L7 applies each decision at once
@@ -341,14 +342,16 @@ static void any() {  // any order of anything
     std::puts("PASS 200000 things in any order: at most four, at most one up, and it is what L7 shows");
 }
 
+#define RUN(f) Recorder<Reference>::of(#f), f()
+
 int main() {
-    opened();
-    turned();
-    dials();
-    timed();
-    claimed();
-    refused();
-    first();
-    five();
-    any();
+    RUN(opened);
+    RUN(turned);
+    RUN(dials);
+    RUN(timed);
+    RUN(claimed);
+    RUN(refused);
+    RUN(first);
+    RUN(five);
+    RUN(any);
 }

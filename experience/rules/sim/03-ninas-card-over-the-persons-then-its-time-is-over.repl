@@ -1,0 +1,12 @@
+% her answer comes up over the person's card; unused for its time it goes home and keeps its glyph
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +able(weather)
+do +claim(weather)
+run
+do +rested(weather)
+run

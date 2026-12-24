@@ -1,6 +1,7 @@
 // L8 contract tests (Foundation v0.1 §7, L8-P01/P03/P04/P05) against the
 // reference implementation, with no Qt at all. The same tests are meant to run
 // against a Metis Director adapter before ownership switches to it.
+#include "Recorder.h"
 #include "Reference.h"
 #include <cstdio>
 
@@ -13,7 +14,8 @@ static Feature feature(const std::string& id, uint64_t gen = 1, Eligibility e = 
 }
 
 int main() {
-    Reference l8;
+    Recorder<Reference>::of("reference");
+    Recorder<Reference> l8;
     std::vector<Decision> published;
     Projection seen;
     l8.connect([&](const Decision& d) { published.push_back(d); }, [&](const Projection& p) { seen = p; });
@@ -103,7 +105,7 @@ int main() {
     // Session and decision identity are independent of projection revisions.
     const auto epoch = seen.epoch;
     const auto revision = seen.revision;
-    Reference replacement;
+    Recorder<Reference> replacement;
     const auto foreign = replacement.projection().epoch;
     CHECK(epoch != foreign);
     const auto keep = l8.submit({++request, "launcher", IntentKind::Home, {}, true, epoch});
@@ -152,7 +154,7 @@ int main() {
     CHECK(seen.appliedValid && seen.applied.empty() && !seen.pending && !seen.appliedPersona);
     {   // Observed audio (IVX-AUD §19.2): independent of visual attention, never a
         // decision; a stale delta is ignored, a snapshot replaces.
-        Reference l;
+        Recorder<Reference> l;
         std::vector<Decision> made;
         Projection p;
         l.connect([&](const Decision& d) { made.push_back(d); }, [&](const Projection& q) { p = q; });

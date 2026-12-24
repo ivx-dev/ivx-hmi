@@ -1,0 +1,10 @@
+% the person opens the radio, then the weather: the radio goes to its glyph
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +able(weather)
+do +ask(weather)
+run

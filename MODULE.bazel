@@ -79,6 +79,27 @@ http_archive(
     urls = ["https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.1.tar.gz"],
 )
 
+# The engine that the rules in experience/rules run on (Apache-2.0): the commit of nina-car's PIN_METIS_LANG and of
+# meta-ivx's metis-rt, which is what an image has. experience/rules/build takes the compiler from it too.
+# Its own build file leaves out rules.hpp.
+http_archive(
+    name = "metis",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+cc_library(
+    name = "metis_rt",
+    srcs = ["c/metis_rt.cpp"] + glob(["include/metis/*.hpp"]),
+    hdrs = ["c/metis_rt.h"],
+    copts = ["-std=c++17", "-O2"],  # a replay is two million lines
+    includes = ["c", "include"],
+    visibility = ["//visibility:public"],
+)
+""",
+    sha256 = "4cb0c79879ad3962cf420ab1e0eecd287546826a7d3176d6af80e0719bf56304",
+    strip_prefix = "metis-lang-ff9f8af65408ac86c07d464e632c35f1d78cc15f/runtime",
+    urls = ["https://github.com/metis-lang-dev/metis-lang/archive/ff9f8af65408ac86c07d464e632c35f1d78cc15f.tar.gz"],
+)
+
 # A plugin is a module of its own, as Theia's scaffold writes it: its labels are its
 # own, and its MODULE.bazel's overrides do not count here.
 bazel_dep(name = "web_radio", version = "0.1.0")

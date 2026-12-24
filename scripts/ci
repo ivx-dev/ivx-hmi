@@ -11,7 +11,7 @@ case "${1:-host}" in
     # shellcheck disable=SC2086
     scripts/bazel test --lockfile_mode=error //... $plugins
     # Her own check of the plugins; on GitHub it is a job beside this one (nina.yml), which has 20 minutes.
-    [ -n "${GITHUB_ACTIONS:-}" ] || scripts/nina-check
+    [ -n "${GITHUB_ACTIONS:-}" ] || { scripts/nina-check && experience/rules/build --check; }
     # So is this (generated.yml). It needs Theia's generator: without it, that is said and not passed over.
     if [ -n "${THEIA_ROOT:-}" ]; then
         scripts/generated
@@ -25,6 +25,7 @@ case "${1:-host}" in
     install -m 0644 bazel-testlogs/tests/lifecycle/lifecycle_test/test.log reports/lifecycle.log
     install -m 0644 bazel-testlogs/tools/feature/generator_test/test.log reports/generator.log
     install -m 0644 bazel-testlogs/experience/reference_test/test.log reports/experience.log
+    install -m 0644 bazel-testlogs/experience/rules/replay_test/test.log reports/experience-rules.log
     install -m 0644 bazel-testlogs/audio/policy_test/test.log reports/audio.log
     install -m 0644 bazel-testlogs/audio/pipewire_test/test.log reports/audio-pipewire.log
     install -m 0644 bazel-testlogs/tests/system-ui/audio_ui_test/test.log reports/audio-ui.log

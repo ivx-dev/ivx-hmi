@@ -48,6 +48,8 @@ The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_te
 - Whether the car is parked (`car`) decides one thing here: `text`, whether text may be typed.
 - It has no timer of its own: L7 calls `tick` each second and `use` at a touch.
 
+The policy as rules, held to this implementation and asked by nothing yet: [`rules`](rules/README.md).
+
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this
 implementation behind the same interface. When it does, run the same contract

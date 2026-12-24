@@ -1,0 +1,12 @@
+% the card that is up is closed: Home. A plugin that cannot be shown is denied and nothing moves
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +close(radio)
+run
+do +unable(hvac)
+do +ask(hvac)
+run
