@@ -49,6 +49,7 @@ message FeedsStories {
     PluginReason reason             // PLUGIN_NO_SUCH: that publisher is not on the list, or switched off
     FeedsPhase phase
     repeated FeedsStory stories [max_count:10]
+    repeated string can_be_read [max_size:48 max_count:8]   // the publishers there is news of now, by name
 }
 message FeedsNow { }
 message FeedsShow { }
@@ -81,7 +82,7 @@ message FeedsSettingsAnswer {
 // The first three read what is there. None of them waits for the network.
 interface clientServer FeedsControl {
     operation Now(in request: FeedsNow) returns FeedsState   // reads
-    operation Show(in request: FeedsShow) returns FeedsPage
+    operation Show(in request: FeedsShow) returns FeedsPage   // reads
     operation News(in request: FeedsNews) returns FeedsStories   // reads
     operation SettingsGet(in request: FeedsSettingsGet) returns FeedsSettingsNow   // reads
     operation SettingsSet(in request: FeedsSettingsSet) returns FeedsSettingsAnswer

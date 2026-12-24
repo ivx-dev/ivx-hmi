@@ -54,6 +54,7 @@ message FeedsStories {
     system_ivx_plugin.PluginReason reason = 1;
     FeedsPhase phase = 2;
     repeated FeedsStory stories = 3;
+    repeated string can_be_read = 4;
 }
 
 message FeedsNow {

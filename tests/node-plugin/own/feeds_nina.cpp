@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
 
     std::tie(right, said) = rig.ask("the news of the Daily Bugle", "feeds_news", R"({"publisher":"The Daily Bugle"})", "ok");
     CHECK(said.contains("PLUGIN_NO_SUCH") && !said.contains("Bridge"));
+    CHECK(said.contains(R"(can_be_read\":[\"BBC News\",\"Deutsche Welle\"])"));  // and not the two that could not be read
     std::tie(right, said) = rig.ask("whose news do you have", "feeds_publishers", "{}", "ok");
     CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));
     std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
@@ -40,7 +41,7 @@ int main(int argc, char** argv) {
     press.closed();
     CHECK(rig.kill(feeds) && rig.attached(3) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     std::tie(right, said) = rig.ask("the news please", "feeds_news", "{}", "ok");
-    CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge"));
+    CHECK(right && said.contains("FEEDS_OFFLINE") && !said.contains("Bridge") && !said.contains("BBC"));
     std::puts("PASS NF-03 no publisher can be reached: she is told that, and not that there is no news");
 
     CHECK(rig.supervisor->end());

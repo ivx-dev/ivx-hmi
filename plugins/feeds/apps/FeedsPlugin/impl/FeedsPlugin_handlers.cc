@@ -198,6 +198,14 @@ FeedsStories FeedsPlugin::handle_call(const FeedsNews& m, FeedsPluginState& s) {
     const auto found = s.news->stories(a);
     out.reason = found ? system_ivx_plugin::PLUGIN_OK : system_ivx_plugin::PLUGIN_NO_SUCH;
     if (found) stories(out, *found, *s.news);
+    // Read well the last time, or its stories are still here: whom she may offer.
+    for (size_t i = 0; i < s.news->list().size() && out.can_be_read_count < std::size(out.can_be_read); ++i) {
+        const auto& name = s.news->list()[i].name;
+        Asked of = asked(1, 0);
+        of.publisher = name;
+        const auto held = s.news->stories(of);
+        if (wire(s.news->source(i)) == FEEDS_READ || (held && !held->empty())) put(out.can_be_read[out.can_be_read_count++], name);
+    }
     return out;
 }
 
