@@ -54,8 +54,12 @@ ivx.addEventListener("state", () => {
     if (done === null || !number) return void (done = number ?? null)       // an order from before this page is nobody's
     if (number === done) return
     done = number
-    if (card) card.cmd(order === "play" ? "playVideo" : "pauseVideo")
+    if (!card) return
+    if (order === "play" && document.hidden) return say("paused")   // what had interrupted it is over, and the panel was left
+    card.cmd(order === "play" ? "playVideo" : "pauseVideo")
 })
+// A panel that is left is hidden, not closed: a film that nobody sees, and nobody can pause, is paused.
+document.addEventListener("visibilitychange", () => { if (document.hidden && card && playing) card.cmd("pauseVideo") })
 setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready

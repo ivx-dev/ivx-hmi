@@ -126,6 +126,7 @@ int main(int argc, char** argv) {
             }
             return said.join('|');
         }
+        if (w[0] == "hide") return views[name] ? (views[name]->setVisible(false), "ok") : "not shown";   // as Home does with a panel that is left
         if (w[0] == "process") {
             const auto* p = core.process(name);
             if (!p) return "unknown";

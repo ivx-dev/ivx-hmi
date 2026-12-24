@@ -130,6 +130,13 @@ int main(int argc, char** argv) {
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     std::puts("PASS VI-06 a player that takes too much memory is ended, and comes back; the other pages stay");
 
+    CHECK(says("told.length > 0", "true"));
+    button("play");
+    CHECK(says(card + ".playing", "true") && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
+    CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
+    std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen");
+
     CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));
     CHECK(says("told.length > 0", "true"));
     CHECK(rig.core->ask("parked no") == "ok" && says("document.querySelector('nina-video-card') === null", "true") && line("Films are shown while the car is parked"));
