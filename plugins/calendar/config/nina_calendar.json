@@ -1,8 +1,0 @@
-{
-  "package": "system.nina_calendar",
-  "nodes": {},
-  "aliases": {
-    "process": "calendar_plugin",
-    "view": "calendar_view"
-  }
-}

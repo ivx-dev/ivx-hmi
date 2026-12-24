@@ -67,6 +67,8 @@ extern "C" void* theia_node_load(uint32_t instance, void* host) {
     mux->register_cast<platform_runtime_LogLevelPush>(l->binding, l->node);
     mux->register_cast<platform_runtime_TraceControlPush>(l->binding, l->node);
     mux->register_cast<system_nina_agenda_AgendaState>(l->binding, l->node);
+    mux->register_cast<system_nina_page_PageState>(l->binding, l->node);
+    mux->register_cast<system_nina_page_PageEvent>(l->binding, l->node);
     l->node.pg_attach(kName, l->binding, Node::kTipcType, instance);
     if (!mux->open(l->binding)) { down(l, false); return nullptr; }
     l->user = ::system_nina_agenda::node_loaded(l->node, host);

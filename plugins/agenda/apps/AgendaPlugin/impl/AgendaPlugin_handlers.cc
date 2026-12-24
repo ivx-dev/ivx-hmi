@@ -1,10 +1,12 @@
 // The stand-in for Nina's node, for the tests: what IVX_AGENDA_STANDIN's file has, told when it changes. Its first line is the
 // account's number; each after it is one that is coming: its kind's number, when (Unix s; 0: no time), its end, 1 if it is
-// all day, what it is, with | between.
+// all day, what it is, with | between. A line that begins with { is another thing: the event for the page that answers the
+// action in its "for". An action without one is not known here. What was asked last is in the file's neighbour, .asked.
 #include "lib/AgendaPlugin.hh"
 
 #include "model.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -29,6 +31,7 @@ AgendaState now(const State& s) {
     std::string line;
     if (std::getline(lines, line)) m.account = AgendaAccount(std::atoi(line.c_str()));
     while (std::getline(lines, line)) {
+        if (line[0] == '{') continue;
         if (m.coming_count == std::size(m.coming)) {
             ++m.more;
             continue;
@@ -78,5 +81,45 @@ void AgendaPlugin::handle_info(const char* info, State& s) {
 }
 
 AgendaState AgendaPlugin::handle_call(const AgendaNow&, State& s) { return now(s); }
+
+PageState AgendaPlugin::handle_call(const PageNow&, State& s) {
+    PageState m{};
+    m.has_stamp = true;
+    m.stamp = now(s).stamp;
+    m.plugin = kTipcInstance;
+    return m;
+}
+
+PageAnswer AgendaPlugin::handle_call(const PageCall& m, State& s) {
+    const auto fill = [](auto& to, std::string_view from) { to.size = pb_size_t(from.copy(reinterpret_cast<char*>(to.bytes), sizeof to.bytes)); };
+    const std::string body(reinterpret_cast<const char*>(m.body.bytes), m.body.size);
+    // What the page sends is JSON in a string of JSON.
+    const auto part = [&](const std::string& name) {
+        const auto key = "\\\"" + name + "\\\":", rest = body.substr(std::min(body.size(), body.find(key) + key.size()));
+        const auto from = rest.find_first_not_of("\\\"");
+        return from == rest.npos ? std::string{} : rest.substr(from, rest.find_first_of("\\,}", from) - from);
+    };
+    PageAnswer out{};
+    out.status = 404;
+    if (!s.file.empty()) std::ofstream(s.file + ".asked") << body;
+    std::istringstream lines(s.text);
+    for (std::string line; std::getline(lines, line);) {
+        const std::string mark = "{\"for\":\"";
+        if (line.compare(0, mark.size(), mark) != 0) continue;
+        if (body.find("\"action\":\"" + line.substr(mark.size(), line.find('"', mark.size()) - mark.size()) + "\"") == body.npos) continue;
+        if (body.find("\\\"from\\\"") != body.npos)  // the days that it is about, or the card drops it
+            line.insert(1, "\"from\":\"" + part("from") + "\",\"days\":" + part("days") + ",");
+        auto e = std::make_unique<PageEvent>();
+        e->plugin = kTipcInstance;
+        put(e->start, s.start);
+        e->number = ++s.told;
+        put(e->name, "ev");
+        fill(e->body, line);
+        broadcast_told_page_event(*e);
+        out.status = 200;
+        fill(out.body, "{\"ok\":true}");
+    }
+    return out;
+}
 
 }  // namespace system_nina_agenda

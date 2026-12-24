@@ -53,8 +53,6 @@ node_plugin("timers", "Timers", served = True)
 
 node_plugin("agenda", "Agenda", served = True)
 
-node_plugin("calendar", "Calendar", served = True)
-
 node_plugin("videos", "Videos", beside = {"counter": "Counter"})
 
 # Their cards together, as Home has them.

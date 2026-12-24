@@ -43,11 +43,13 @@ QVariantMap AgendaInView::map(const State& s) {
     return {{"coming", coming}, {"more", int(s.more)}, {"account", word(s.account)}};
 }
 
-// Her model has no operation that changes one of them.
-std::optional<QVariantMap> AgendaInView::act(Ref&, const ivx::ViewCall&, const Tell&) { return QVariantMap{{"done", false}}; }
+// Only what the page asks.
+std::optional<QVariantMap> AgendaInView::act(Ref& nina, const ivx::ViewCall& call, const Tell&) { return ivx::PageCard<Ref>::act(nina, call, {}); }
 
 void AgendaView::init(AgendaViewState& s) { s.view.init(*this); }
 void AgendaView::handle_cast(const AgendaState& m, AgendaViewState& s) { s.view.event(m); }
+void AgendaView::handle_cast(const PageState&, AgendaViewState&) {}  // the Agenda's own says it
+void AgendaView::handle_cast(const PageEvent& m, AgendaViewState& s) { s.view.event(m); }
 void AgendaView::handle_info(const char* info, AgendaViewState& s) { s.view.info(*this, info); }
 
 }  // namespace system_nina_agenda

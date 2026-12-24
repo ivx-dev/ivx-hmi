@@ -35,7 +35,6 @@ Canvas {
         case "timer": line(5, 2, 17, 2); line(5, 20, 17, 20); line(6, 2, 16, 20); line(16, 2, 6, 20); break
         case "video": c.strokeRect(2, 4, 18, 14); c.beginPath(); c.moveTo(9, 8); c.lineTo(14, 11); c.lineTo(9, 14); c.closePath(); c.fill(); break
         case "agenda": c.strokeRect(2, 4, 18, 15); line(2, 9, 20, 9); line(7, 2, 7, 6); line(15, 2, 15, 6); dot(11, 14, 2); break
-        case "calendar": c.strokeRect(2, 4, 18, 15); line(2, 9, 20, 9); line(7, 2, 7, 6); line(15, 2, 15, 6); dot(7, 12.5, 1); dot(11, 12.5, 1); dot(15, 12.5, 1); dot(7, 16, 1); dot(11, 16, 1); break
         default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
         }
     }

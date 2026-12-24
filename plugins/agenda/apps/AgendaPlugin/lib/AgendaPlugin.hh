@@ -44,6 +44,11 @@ namespace system_nina_agenda {
 // signatures readable.
 using AgendaNow = system_nina_agenda_AgendaNow;
 using AgendaState = system_nina_agenda_AgendaState;
+using PageNow = system_nina_page_PageNow;
+using PageState = system_nina_page_PageState;
+using PageCall = system_nina_page_PageCall;
+using PageAnswer = system_nina_page_PageAnswer;
+using PageEvent = system_nina_page_PageEvent;
 
 
 
@@ -176,6 +181,12 @@ public:
     AgendaState handle_call(const AgendaNow& req,
                                             AgendaPluginState& s);
 
+    PageState handle_call(const PageNow& req,
+                                            AgendaPluginState& s);
+
+    PageAnswer handle_call(const PageCall& req,
+                                            AgendaPluginState& s);
+
 
     // ---- OTP init/1 — body in impl (AgendaPlugin_handlers.cc) ----------
     //
@@ -196,6 +207,10 @@ public:
     // ---- send helpers — bodies in impl (the broadcast fan-out)
 
     void broadcast_events_agenda_state(const AgendaState& msg);
+
+    void broadcast_told_page_state(const PageState& msg);
+
+    void broadcast_told_page_event(const PageEvent& msg);
 
 
 private:
@@ -225,6 +240,40 @@ inline void AgendaPlugin::broadcast_events_agenda_state(const AgendaState& msg) 
                   "bound its repeated fields / strings smaller, or send it over RDS");
 #endif
     pg_.encode_broadcast_members<AgendaState>(msg);
+}
+
+inline void AgendaPlugin::broadcast_told_page_state(const PageState& msg) {
+    // Ensure we're monitoring the group (OTP pg:monitor — idempotent), then cast
+    // `msg` to EACH watched member. group identity = msg_type_name<PageState>().
+    // The impl can call pg_members<PageState>() first to skip work when the list
+    // is empty (e.g. logcat stop-tailing) — this default just fans out to all.
+    pg_watch<PageState>();
+    // encode into the thread's pg buffer + cast to each member; a drop is counted,
+    // never silent, and a type too big for the wire does not build (PgClient.hh)
+#ifdef system_nina_page_PageState_size
+    // nanopb's max encoded size: a type the wire cannot carry does not build
+    static_assert(system_nina_page_PageState_size <= ::theia::runtime::kMaxPgPayload,
+                  "pg: PageState: nanopb max encoded size > kMaxPgPayload (65000 B): "
+                  "bound its repeated fields / strings smaller, or send it over RDS");
+#endif
+    pg_.encode_broadcast_members<PageState>(msg);
+}
+
+inline void AgendaPlugin::broadcast_told_page_event(const PageEvent& msg) {
+    // Ensure we're monitoring the group (OTP pg:monitor — idempotent), then cast
+    // `msg` to EACH watched member. group identity = msg_type_name<PageEvent>().
+    // The impl can call pg_members<PageEvent>() first to skip work when the list
+    // is empty (e.g. logcat stop-tailing) — this default just fans out to all.
+    pg_watch<PageEvent>();
+    // encode into the thread's pg buffer + cast to each member; a drop is counted,
+    // never silent, and a type too big for the wire does not build (PgClient.hh)
+#ifdef system_nina_page_PageEvent_size
+    // nanopb's max encoded size: a type the wire cannot carry does not build
+    static_assert(system_nina_page_PageEvent_size <= ::theia::runtime::kMaxPgPayload,
+                  "pg: PageEvent: nanopb max encoded size > kMaxPgPayload (65000 B): "
+                  "bound its repeated fields / strings smaller, or send it over RDS");
+#endif
+    pg_.encode_broadcast_members<PageEvent>(msg);
 }
 
 

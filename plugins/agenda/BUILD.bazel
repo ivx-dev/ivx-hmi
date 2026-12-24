@@ -10,6 +10,7 @@ plugin_folder(
     protos = [
         "//proto/system/nina_agenda:nina_agenda.proto",
         "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+        "@ivx_hmi//plugins/common:proto/system/nina_page/nina_page.proto",
     ],
     view = "//apps/AgendaView/library:AgendaView",
     web = glob(["web/**"]),

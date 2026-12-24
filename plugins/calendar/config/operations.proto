@@ -1,5 +1,0 @@
-// Made by plugins/generate from system/nina_calendar/package.art. NO_SIDE_EFFECTS: it only reads.
-syntax = "proto3";
-package system_nina_calendar;
-
-import "system/nina_calendar/nina_calendar.proto";

@@ -38,11 +38,13 @@ template <class R> struct PageCard {
     }
 };
 
-template <class R> class PageView : public View<PageCard<R>> {
-    using Base = View<PageCard<R>>;
+// `Card` is another than PageCard for a view that has a state of its own beside its page: its act() gives `page` to PageCard's.
+template <class R, class Card = PageCard<R>> class PageView : public View<Card> {
+    using Base = View<Card>;
     using Event = system_nina_page_PageEvent;
 
 public:
+    using Base::event;
     // Those of every such card come here.
     void event(const system_nina_page_PageState& s) {
         if (s.plugin == R::tipc_instance) Base::event(s);

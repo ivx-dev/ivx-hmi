@@ -2,7 +2,7 @@
 #include "lib/AgendaView_netgraph.hh"
 #include "system/nina_agenda/nina_agenda.pb.h"
 
-#include "View.h"
+#include "PageView.h"
 
 namespace system_nina_agenda {
 
@@ -17,7 +17,7 @@ struct AgendaInView {
 };
 
 struct AgendaViewState {
-    ivx::View<AgendaInView> view;
+    ivx::PageView<netgraph::AgendaPluginRef, AgendaInView> view;
 };
 
 }  // namespace system_nina_agenda

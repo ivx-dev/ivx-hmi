@@ -44,6 +44,11 @@ namespace system_nina_agenda {
 // signatures readable.
 using AgendaNow = system_nina_agenda_AgendaNow;
 using AgendaState = system_nina_agenda_AgendaState;
+using PageNow = system_nina_page_PageNow;
+using PageState = system_nina_page_PageState;
+using PageCall = system_nina_page_PageCall;
+using PageAnswer = system_nina_page_PageAnswer;
+using PageEvent = system_nina_page_PageEvent;
 
 
 
@@ -174,6 +179,10 @@ public:
     // request type, not by port.
 
     void handle_cast(const AgendaState& msg, AgendaViewState& s);
+
+    void handle_cast(const PageState& msg, AgendaViewState& s);
+
+    void handle_cast(const PageEvent& msg, AgendaViewState& s);
 
 
 

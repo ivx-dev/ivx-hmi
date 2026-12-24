@@ -15,6 +15,7 @@ namespace system_nina_agenda {
 struct AgendaPluginState {
     std::string start, file, text;  // the file has what is coming; without it nothing is
     uint32_t revision = 1;
+    uint64_t told = 0;  // the number of the last event for the page
     std::unique_ptr<ivx::plugin::Attach> core;
     std::thread clock;  // her model asks for no timers of Theia's, so its node has none
 };

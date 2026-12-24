@@ -26,6 +26,7 @@
 #include "RemoteCodec.hh"   // THEIA_DECLARE_REMOTE_CODEC
 #include "system/nina_agenda/nina_agenda.pb.h"
 
+#include "system/nina_page/nina_page.pb.h"
 
 
 
@@ -33,9 +34,29 @@
 #define THEIA_CODEC_system_nina_agenda_AgendaState
 THEIA_DECLARE_REMOTE_CODEC(system_nina_agenda_AgendaState)
 #endif
+#ifndef THEIA_CODEC_system_nina_page_PageState
+#define THEIA_CODEC_system_nina_page_PageState
+THEIA_DECLARE_REMOTE_CODEC(system_nina_page_PageState)
+#endif
+#ifndef THEIA_CODEC_system_nina_page_PageEvent
+#define THEIA_CODEC_system_nina_page_PageEvent
+THEIA_DECLARE_REMOTE_CODEC(system_nina_page_PageEvent)
+#endif
 #ifndef THEIA_CODEC_system_nina_agenda_AgendaNow
 #define THEIA_CODEC_system_nina_agenda_AgendaNow
 THEIA_DECLARE_REMOTE_CODEC(system_nina_agenda_AgendaNow)
+#endif
+#ifndef THEIA_CODEC_system_nina_page_PageNow
+#define THEIA_CODEC_system_nina_page_PageNow
+THEIA_DECLARE_REMOTE_CODEC(system_nina_page_PageNow)
+#endif
+#ifndef THEIA_CODEC_system_nina_page_PageCall
+#define THEIA_CODEC_system_nina_page_PageCall
+THEIA_DECLARE_REMOTE_CODEC(system_nina_page_PageCall)
+#endif
+#ifndef THEIA_CODEC_system_nina_page_PageAnswer
+#define THEIA_CODEC_system_nina_page_PageAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_nina_page_PageAnswer)
 #endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
