@@ -10,7 +10,7 @@ The last makes a new plugin from plugins/template, id 12 (ivx's manifests/addres
 repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
 may have files already: they stay as they are.
 
-A card that Nina serves (`served_by: nina` in its plugin.yaml) has its model from nina-car's main: the package is
+A card that Nina serves (`served_by: nina` in its plugin.yaml) has its model from ivx's main (manifests/nina_NAME.art), as the shared packages: it is
 nina_NAME, its nodes are NAMEPlugin, in her process, and NAMEView.
 
 THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
@@ -96,7 +96,7 @@ def written(f):
 kept = {f: written(f) for f in hand}
 if served:
     # The scaffold names the nodes by the package, and hers are named otherwise; so its last two steps alone.
-    with urllib.request.urlopen(f"https://raw.githubusercontent.com/nina-ai-dev/nina-car/main/core/carcore/port/model/system/{package}/package.art", timeout=30) as r:
+    with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
         (here / f"system/{package}/package.art").write_bytes(r.read())
     for process, library in ((f"{Node}Plugin", []), (f"{Node}View", ["--library"])):
         subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",

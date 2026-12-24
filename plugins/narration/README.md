@@ -7,8 +7,8 @@ ended. A press opens it: the rules that concluded it, each in its own sentence a
 row in her log on disk. No model tells any of it, and the card adds nothing: a step without a rule has none in her log.
 
 **Nina serves it** (`served_by: nina` in `plugin.yaml`). The node is in her process, which offers it where this folder is
-installed; the plugin has a view and no process, and nothing in `nina/`. Its model is nina-car's
-(`core/carcore/port/model/system/nina_narration/package.art`); `plugins/generate plugins/narration` takes it from her main.
+installed; the plugin has a view and no process, and nothing in `nina/`. Its model is Nina's to change
+and has its home in ivx (`manifests/nina_narration.art`); `plugins/generate plugins/narration` fetches it.
 While she is away the card says that this may be old, as for any plugin.
 
 | | |

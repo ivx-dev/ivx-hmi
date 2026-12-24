@@ -140,8 +140,8 @@ two together, so change both. The folder's `README.md` says which files are your
 
 Some cards show what Nina herself has: her steps, her timers. Their node is in her process, which offers it where the card is
 installed. `served_by: nina` in `plugin.yaml` says so; the plugin is then a view and nothing else (no `system`, `hosts` or
-`settings`, no `nina/`), and IVI Core refuses one that asks for more. `plugins/narration` is the first. Its model is nina-car's,
-package `nina_NAME` with the nodes `NAMEPlugin` and `NAMEView`, and `plugins/generate` takes it from her main. For the tests
+`settings`, no `nina/`), and IVI Core refuses one that asks for more. `plugins/narration` is the first. Its model is Nina's to
+change and has its home in ivx, `manifests/nina_NAME.art`: package `nina_NAME` with the nodes `NAMEPlugin` and `NAMEView`, and `plugins/generate` fetches it. For the tests
 `apps/NAMEPlugin` is a stand-in for her node: `served = True` in `tests/node-plugin/BUILD.bazel`; with `scripts/with-nina` it
 is not started, and `own/NAME_nina.cpp` runs against her own. `SERVED` in its `CMakeLists.txt` keeps the stand-in out of an image.
 
