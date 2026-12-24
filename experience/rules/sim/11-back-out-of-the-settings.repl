@@ -1,0 +1,12 @@
+% the settings over the radio's card; Close there goes back to the card that was up before them
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +settings_asked
+run
+do +was(radio)
+do +close_asked
+run

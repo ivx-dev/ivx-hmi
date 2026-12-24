@@ -7,5 +7,6 @@ do +ask(weather)
 run
 do +settings_asked
 run
+do +at_settings
 do +claim(weather)
 run

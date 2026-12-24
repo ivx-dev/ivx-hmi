@@ -8,6 +8,7 @@ run
 do +settings_asked
 run
 do +able(weather)
+do +at_settings
 do +claim(weather)
 run
 do +home_asked

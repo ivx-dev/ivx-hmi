@@ -1,0 +1,11 @@
+% Dock: the card that is up goes to its glyph and Home is up; with no card up nothing takes the request
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +dock_asked
+run
+do +dock_asked
+run

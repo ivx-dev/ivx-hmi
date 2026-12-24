@@ -141,7 +141,12 @@ private:
 
     // ---- A request that is decided. The rules are asked, and what they made of it is taken back until L7 has shown it.
     void decide(const std::string& request, const std::string& feature) {
-        const auto r = readings(feature);
+        auto r = readings(feature);
+        const bool claimed = request.rfind("claim(", 0) == 0;
+        // The settings count for her claim when they are asked for, and no longer when something else is.
+        const bool settings = pending_ ? pending_->request == "settings_asked" : front_ == "settings";
+        if (claimed) r.push_back(settings ? "at_settings" : "not_at_settings");
+        if (request == "close_asked") r.push_back(plugins_.count(before_) ? "was(" + before_ + ")" : "was_none");
         about(request, feature);
         const auto before = rules_.snapshot();
         const auto up = up_, front = front_;
@@ -151,12 +156,11 @@ private:
         rules_.restore(before);
         read();
         order_ = order;
-        const bool claimed = request.rfind("claim(", 0) == 0;
         if (a.denied) said_ = "denied";
-        else if (a.kept) said_ = pending_ && !(claimed && call_) ? "pending" : claimed ? "done" : "denied";  // to a person: it is there already
+        else if (a.kept) said_ = pending_ && !(claimed && (call_ || settings)) ? "pending" : claimed ? "done" : "denied";  // to a person: it is there already
         else said_ = moves ? "pending" : "done";
         doubtful_ = said_ != expected_;
-        if (expected_ == "pending") pending_ = Pending{request, number_, request.rfind("home", 0) == 0 || request.rfind("close", 0) == 0 ? "" : feature, r, doubtful_};
+        if (expected_ == "pending") pending_ = Pending{request, number_, request.rfind("home", 0) == 0 || request.rfind("close(", 0) == 0 ? "" : feature, r, doubtful_};
         else if (said_ == "done") commit(request, feature, r);
         else if (expected_ == "done") left_[feature] = now_, went_[feature] |= goes(feature) == "goes";  // a difference: the clock is the reference's
         if (expected_ != "pending" && feature == up_ && (a.kept || claimed)) used_ = now_;  // its time starts anew
@@ -233,12 +237,12 @@ private:
         std::string owner, shape;
         for (const auto& [id, p] : plugins_) if (const auto i = p.presentations.find(target); i != p.presentations.end()) owner = id, shape = i->second;
         if (kind == "home") return decide("home_asked", "");
-        if (kind == "dock") return up_.empty() ? host("denied") : decide("home_asked", "");
+        if (kind == "dock") return decide("dock_asked", "");
         if (kind == "settings") return !target.empty() && !plugins_.count(target) ? host("denied") : decide("settings_asked", "");
         if (kind == "close") {
-            if (target.empty() && front_ == "settings") return open_.count(before_) ? decide("switch(" + before_ + ")", before_) : decide("home_asked", "");
-            const auto f = target.empty() ? up_ : owner;
-            return f.empty() ? host("denied") : decide("close(" + f + ")", f);
+            // With no card named: what is up, and in the settings back to the card that was up before them.
+            if (target.empty()) return decide("close_asked", front_ == "settings" && open_.count(before_) ? before_ : "");
+            return owner.empty() ? host("denied") : decide("close(" + owner + ")", owner);
         }
         if (kind == "next" || kind == "previous") {  // Home is before the first and after the last
             if (order_.empty()) return host("denied");

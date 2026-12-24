@@ -29,6 +29,24 @@ cc_test(
     deps = [":rules"],
 )
 
+# The rules under a small host beside the reference, in random walks: the same open cards and the same answer.
+cc_test(
+    name = "equal_test",
+    size = "medium",
+    srcs = ["equal.cpp"],
+    args = [
+        "$(location experience.rules)",
+        "300",
+        "500",
+    ],
+    copts = COPTS,
+    data = ["experience.rules"],
+    deps = [
+        ":rules",
+        "//experience",
+    ],
+)
+
 filegroup(
     name = "scenes",
     srcs = glob(["sim/*.repl"]),

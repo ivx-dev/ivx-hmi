@@ -1,0 +1,9 @@
+% its own glyph is pressed while the card is up: nothing moves, and its time starts anew
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +switch(radio)
+run

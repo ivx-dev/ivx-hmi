@@ -6,6 +6,7 @@ do +able(radio)
 do +ask(radio)
 run
 do +able(weather)
+do +not_at_settings
 do +claim(weather)
 run
 do +rested(weather)

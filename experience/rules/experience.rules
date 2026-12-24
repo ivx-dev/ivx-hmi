@@ -15,11 +15,17 @@ P able feature
 P unable feature
 P call
 P no_call
+P at_settings
+P not_at_settings
+P was feature
+P was_none
 P ask feature
 P switch feature
 P claim feature
 P home_asked
+P dock_asked
 P close feature
+P close_asked
 P settings_asked
 P rested feature
 P faded feature
@@ -33,27 +39,35 @@ R 0 -1 1 open_over ; v F feature G feature ; c ask(F) shut(F) up(G) ; o up(F) by
 R 0 -1 1 again_away ; v F feature W who P away ; c ask(F) docked(F) by(F,W) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
 R 0 -1 1 again_over ; v F feature W who G feature ; c ask(F) docked(F) by(F,W) up(G) ; o up(F) by(F,person) docked(G) ; p able(F)
 R 0 -1 1 switch_unable ; v F feature ; c switch(F) ; o denied(F) ; p unable(F)
+R 0 -1 1 switch_same ; v F feature ; c switch(F) ; o kept(F) ; p able(F) up(F)
+R 0 -1 1 switch_new_away ; v F feature P away ; c switch(F) shut(F) front(P) ; o up(F) by(F,person) front(card) ; p able(F)
+R 0 -1 1 switch_new_over ; v F feature G feature ; c switch(F) shut(F) up(G) ; o up(F) by(F,person) docked(G) ; p able(F)
 R 0 -1 1 switch_away ; v F feature P away ; c switch(F) docked(F) front(P) ; o up(F) front(card) ; p able(F)
 R 0 -1 1 switch_over ; v F feature G feature ; c switch(F) docked(F) up(G) ; o up(F) docked(G) ; p able(F)
 R 0 -1 1 claim_unable ; v F feature ; c claim(F) ; o denied(F) ; p unable(F)
 R 0 -1 1 claim_call ; v F feature ; c claim(F) shut(F) ; o docked(F) by(F,nina) ; p able(F) call
 R 0 -1 1 claim_call_again ; v F feature W who ; c claim(F) docked(F) by(F,W) ; o docked(F) by(F,nina) ; p able(F) call
-R 0 -1 1 claim_settings ; v F feature ; c claim(F) shut(F) ; o docked(F) by(F,nina) ; p able(F) no_call front(settings)
-R 0 -1 1 claim_settings_again ; v F feature W who ; c claim(F) docked(F) by(F,W) ; o docked(F) by(F,nina) ; p able(F) no_call front(settings)
+R 0 -1 1 claim_settings ; v F feature ; c claim(F) shut(F) ; o docked(F) by(F,nina) ; p able(F) no_call at_settings
+R 0 -1 1 claim_settings_again ; v F feature W who ; c claim(F) docked(F) by(F,W) ; o docked(F) by(F,nina) ; p able(F) no_call at_settings
 R 0 -1 1 claim_same ; v F feature W who ; c claim(F) by(F,W) ; o by(F,nina) kept(F) ; p able(F) up(F)
-R 0 -1 1 claim_home ; v F feature ; c claim(F) shut(F) front(home) ; o up(F) by(F,nina) front(card) ; p able(F) no_call
-R 0 -1 1 claim_over ; v F feature G feature ; c claim(F) shut(F) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call
-R 0 -1 1 claim_again_home ; v F feature W who ; c claim(F) docked(F) by(F,W) front(home) ; o up(F) by(F,nina) front(card) ; p able(F) no_call
-R 0 -1 1 claim_again_over ; v F feature W who G feature ; c claim(F) docked(F) by(F,W) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call
+R 0 -1 1 claim_away ; v F feature P away ; c claim(F) shut(F) front(P) ; o up(F) by(F,nina) front(card) ; p able(F) no_call not_at_settings
+R 0 -1 1 claim_over ; v F feature G feature ; c claim(F) shut(F) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call not_at_settings
+R 0 -1 1 claim_again_away ; v F feature W who P away ; c claim(F) docked(F) by(F,W) front(P) ; o up(F) by(F,nina) front(card) ; p able(F) no_call not_at_settings
+R 0 -1 1 claim_again_over ; v F feature W who G feature ; c claim(F) docked(F) by(F,W) up(G) ; o up(F) by(F,nina) docked(G) ; p able(F) no_call not_at_settings
 R 0 -1 1 home_card ; v G feature ; c home_asked up(G) front(card) ; o docked(G) front(home)
 R 0 -1 1 home_settings ; c home_asked front(settings) ; o front(home)
 R 0 -1 1 home_same ; c home_asked ; p front(home)
+R 0 -1 1 dock_card ; v G feature ; c dock_asked up(G) front(card) ; o docked(G) front(home)
 R 0 -1 1 settings_card ; v G feature ; c settings_asked up(G) front(card) ; o docked(G) front(settings)
 R 0 -1 1 settings_home ; c settings_asked front(home) ; o front(settings)
 R 0 -1 1 settings_same ; c settings_asked ; p front(settings)
 R 0 -1 1 close_up ; v F feature W who ; c close(F) up(F) by(F,W) front(card) ; o shut(F) front(home)
 R 0 -1 1 close_docked ; v F feature W who ; c close(F) docked(F) by(F,W) ; o shut(F)
 R 0 -1 1 close_shut ; v F feature ; c close(F) ; o denied(F) ; p shut(F)
+R 0 -1 1 close_front ; v F feature W who ; c close_asked up(F) by(F,W) front(card) ; o shut(F) front(home)
+R 0 -1 1 close_back ; v F feature ; c close_asked docked(F) front(settings) ; o up(F) front(card) ; p was(F)
+R 0 -1 1 close_settings ; c close_asked front(settings) ; o front(home) ; p was_none
+R 0 -1 1 close_gone ; v F feature ; c close_asked front(settings) ; o front(home) ; p was(F) shut(F)
 R 0 -1 1 rest ; v F feature ; c rested(F) up(F) front(card) ; o docked(F) front(home)
 R 0 -1 1 fade ; v F feature W who ; c faded(F) docked(F) by(F,W) ; o shut(F)
 R 0 -1 1 gone_up ; v F feature W who ; c gone(F) up(F) by(F,W) front(card) ; o shut(F) front(home)

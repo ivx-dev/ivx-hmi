@@ -1,0 +1,8 @@
+% the settings are asked for and the layout has not shown them yet: her answer is a glyph already
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(weather)
+do +at_settings
+do +claim(weather)
+run

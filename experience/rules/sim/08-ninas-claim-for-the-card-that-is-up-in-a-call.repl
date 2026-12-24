@@ -7,5 +7,6 @@ do +ask(weather)
 run
 do -no_call
 do +call
+do +not_at_settings
 do +claim(weather)
 run

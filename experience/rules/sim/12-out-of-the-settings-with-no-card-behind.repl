@@ -1,0 +1,9 @@
+% the settings from Home; Close there is Home
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +settings_asked
+run
+do +was_none
+do +close_asked
+run

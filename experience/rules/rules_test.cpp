@@ -12,10 +12,11 @@
 using ivx::experience::Rules;
 using Atoms = Rules::Atoms;
 
-// The kinds of case that no rule takes: the host answers "denied". They are `faded` of a card that is not a glyph,
-// `gone` of a shut one, `rested` of one that is not up, `switch` to one that is not a glyph. Another number is a rule
-// that was forgotten, or one more that is there: look which (they are printed), then write the number here.
-constexpr size_t NoRule = 60;
+// The kinds of case that no rule takes: the host answers "denied". They are `faded` of a card that is not a glyph (16),
+// `gone` of a shut one (12), `rested` of one that is not up (24), and with no card up `dock_asked` (4) and, at Home,
+// `close_asked` (6). Another number is a rule that was forgotten, or one more that is there: look which (they are
+// printed), then write the number here.
+constexpr size_t NoRule = 62;
 
 static int bad = 0;
 static void check(bool ok, const std::string& what) {
@@ -65,15 +66,29 @@ static void walk(const std::string& image) {
         const auto at = todo.back();
         todo.pop_back();
         for (const std::string call : {"call", "no_call"}) for (const std::string can : {"able", "unable"}) {
-            std::vector<std::pair<std::string, std::string>> requests;
-            for (const char* r : {"ask", "switch", "claim", "close", "rested", "faded", "gone"}) for (const auto& p : plugins) requests.emplace_back(r, p);
-            if (can == "able") requests.emplace_back("home_asked", ""), requests.emplace_back("settings_asked", "");
-            for (const auto& [name, p] : requests) {
+            struct Ask {
+                std::string name, p;  // the request, the plugin it is about
+                Atoms readings;       // what goes with it, beside the call
+            };
+            std::vector<Ask> requests;
+            for (const auto& p : plugins) {
+                for (const char* r : {"ask", "switch", "close", "rested", "faded", "gone"}) requests.push_back({r, p, {can + "(" + p + ")"}});
+                for (const char* settings : {"at_settings", "not_at_settings"}) requests.push_back({"claim", p, {can + "(" + p + ")", settings}});
+            }
+            if (can == "able") {  // of what is about no plugin: once
+                for (const char* r : {"home_asked", "settings_asked", "dock_asked"}) requests.push_back({r, "", {}});
+                requests.push_back({"close_asked", "", {"was_none"}});
+                for (const auto& p : plugins) requests.push_back({"close_asked", p, {"was(" + p + ")"}});
+            }
+            for (const auto& [name, p, with] : requests) {
                 rules.restore(seen.at(at));
-                const auto request = p.empty() ? name : name + "(" + p + ")";
-                const auto a = rules.ask(request, p.empty() ? Atoms{call} : Atoms{call, can + "(" + p + ")"});
+                const bool about = !p.empty() && name != "close_asked";
+                const auto request = about ? name + "(" + p + ")" : name;
+                Atoms readings{call};
+                readings.insert(readings.end(), with.begin(), with.end());
+                const auto a = rules.ask(request, readings);
                 const auto now = rules.state();
-                const auto say = request + ", " + call + ", " + can + ", in " + at + " -> " + join(now);
+                const auto say = request + ", " + join(readings) + ", in " + at + " -> " + join(now);
                 ++asked;
                 check(a.could <= 1, "more than one rule can take " + say);
                 const auto n = [&](const std::string& atom) { return std::count(now.begin(), now.end(), atom); };
@@ -89,7 +104,7 @@ static void walk(const std::string& image) {
                     check(join(now) == at, "no rule took it and something changed: " + say);
                     const auto is = p.empty() ? "" : at.find("shut(" + p) != std::string::npos ? " shut" : at.find("up(" + p) != std::string::npos ? " up" : " docked";
                     const auto from = at.find("front(");
-                    left.insert(name + is + ", " + at.substr(from, at.find(')', from) - from + 1) + ", " + call + ", " + can);
+                    left.insert(name + (name == "close_asked" ? std::string(p.empty() ? ", none was up before" : ", what was up before is") : "") + is + ", " + at.substr(from, at.find(')', from) - from + 1) + ", " + call + (about ? ", " + can : ""));
                 }
                 if (seen.emplace(join(now), rules.snapshot()).second) todo.push_back(join(now));
             }

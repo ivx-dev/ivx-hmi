@@ -1,0 +1,10 @@
+% the settings are up and Home is asked for: her answer comes up
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +settings_asked
+run
+do +able(weather)
+do +not_at_settings
+do +claim(weather)
+run

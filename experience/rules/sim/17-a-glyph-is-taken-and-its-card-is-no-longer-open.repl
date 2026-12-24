@@ -1,0 +1,7 @@
+% the dial or a glyph asks for a card that is not open: it comes up as the person's
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +switch(radio)
+run

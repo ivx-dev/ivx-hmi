@@ -1,0 +1,10 @@
+% Close with no card named closes the card that is up
+member feature radio weather hvac
+do +front(home)
+do +no_call
+do +able(radio)
+do +ask(radio)
+run
+do +was_none
+do +close_asked
+run

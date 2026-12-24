@@ -1,5 +1,6 @@
-% IVI Experience (L8), step 1: what is in front. A sketch for the design (s-9421bfa0 steps/experience-composition.md),
-% run in the metis shell; not built into anything.
+% IVX Experience (L8): what is in front, as rules. A composition of its own: it is not Nina's and none of her
+% rules are in it. README.md says what the rules decide and what their host keeps, and how they are held to
+% ../Reference.cpp. experience.rules is made from this file (experience/rules/build) and is committed.
 catalog experience 1.
 layers (dyn).
 stages (act).
@@ -15,17 +16,25 @@ pred docked(feature) : exp.             % its card is open and is a glyph
 pred up(feature) : exp.                 % its card has the screen
 pred front(place) : exp.
 pred by(feature, who) : exp.            % who opened the card that is open
-% READINGS, the host's, exactly one of each pair with every request.
+% READINGS, the host's: put with a request and taken away after it, exactly one of a pair. call or no_call with
+% every request; able or unable with a request for a plugin's card; at_settings or not_at_settings with claim; was or
+% was_none with close_asked.
 pred able(feature) : exp.               % it can be shown
 pred unable(feature) : exp.             % disabled, failed, or with nothing to show: the reason is the host's word
 pred call : exp.                        % a call has the screen
 pred no_call : exp.
+pred at_settings : exp.                 % the settings have the screen, or are asked for and not shown yet
+pred not_at_settings : exp.             % neither; so also: they are up, and something else is asked for
+pred was(feature) : exp.                % with close_asked: the card that was up before the settings
+pred was_none : exp.                    % with close_asked: none was
 % REQUESTS, one at a time.
 pred ask(feature) : exp.                % the person opens its card
 pred switch(feature) : exp.             % the person goes to an open card (its glyph, the dial)
 pred claim(feature) : exp.              % Nina: a tool that shows its card was called and succeeded
 pred home_asked : exp.
+pred dock_asked : exp.                  % the card that is up is put away
 pred close(feature) : exp.
+pred close_asked : exp.                 % Close with no card named: what is up; in the settings, back out of them
 pred settings_asked : exp.
 pred rested(feature) : exp.             % the card that is up was not used for its time
 pred faded(feature) : exp.              % a glyph's time is over, or what went on in it has ended, or the row is full
@@ -49,6 +58,12 @@ stage act {
   again_over [dyn] : ask(F) * $able(F) * docked(F) * by(F, W) * up(G) -o up(F) * by(F, person) * docked(G).
   %% {F} cannot be shown.
   switch_unable [dyn] : switch(F) * $unable(F) -o denied(F).
+  %% {F}'s card is up already.
+  switch_same [dyn] : switch(F) * $able(F) * $up(F) -o kept(F).
+  %% {F}'s card comes up: it was not open when its glyph was taken.
+  switch_new_away [dyn] : switch(F) * $able(F) * shut(F) * front(P) * P : away -o up(F) * by(F, person) * front(card).
+  %% {F}'s card comes up: it was not open when its glyph was taken; and {G}'s goes to its glyph.
+  switch_new_over [dyn] : switch(F) * $able(F) * shut(F) * up(G) -o up(F) * by(F, person) * docked(G).
   %% To {F}'s open card.
   switch_away [dyn] : switch(F) * $able(F) * docked(F) * front(P) * P : away -o up(F) * front(card).
   %% To {F}'s open card, and {G}'s goes to its glyph.
@@ -60,20 +75,20 @@ stage act {
   claim_call [dyn] : claim(F) * $able(F) * $call * shut(F) -o docked(F) * by(F, nina).
   %% A call has the screen: {F}'s glyph is Nina's newest.
   claim_call_again [dyn] : claim(F) * $able(F) * $call * docked(F) * by(F, W) -o docked(F) * by(F, nina).
-  %% The settings are up: Nina's card of {F} is a glyph.
-  claim_settings [dyn] : claim(F) * $able(F) * $no_call * $front(settings) * shut(F) -o docked(F) * by(F, nina).
-  %% The settings are up: {F}'s glyph is Nina's newest.
-  claim_settings_again [dyn] : claim(F) * $able(F) * $no_call * $front(settings) * docked(F) * by(F, W) -o docked(F) * by(F, nina).
+  %% The settings are up or asked for: Nina's card of {F} is a glyph.
+  claim_settings [dyn] : claim(F) * $able(F) * $no_call * $at_settings * shut(F) -o docked(F) * by(F, nina).
+  %% The settings are up or asked for: {F}'s glyph is Nina's newest.
+  claim_settings_again [dyn] : claim(F) * $able(F) * $no_call * $at_settings * docked(F) * by(F, W) -o docked(F) * by(F, nina).
   %% {F}'s card is up already: it is Nina's answer now. (In a call too: theia's walk of every state, 2026-12-24.)
   claim_same [dyn] : claim(F) * $able(F) * $up(F) * by(F, W) -o by(F, nina) * kept(F).
   %% Nina's card of {F} comes up.
-  claim_home [dyn] : claim(F) * $able(F) * $no_call * shut(F) * front(home) -o up(F) * by(F, nina) * front(card).
+  claim_away [dyn] : claim(F) * $able(F) * $no_call * $not_at_settings * shut(F) * front(P) * P : away -o up(F) * by(F, nina) * front(card).
   %% Nina's card of {F} comes up, and {G}'s goes to its glyph.
-  claim_over [dyn] : claim(F) * $able(F) * $no_call * shut(F) * up(G) -o up(F) * by(F, nina) * docked(G).
+  claim_over [dyn] : claim(F) * $able(F) * $no_call * $not_at_settings * shut(F) * up(G) -o up(F) * by(F, nina) * docked(G).
   %% Nina's card of {F} comes up again from its glyph.
-  claim_again_home [dyn] : claim(F) * $able(F) * $no_call * docked(F) * by(F, W) * front(home) -o up(F) * by(F, nina) * front(card).
+  claim_again_away [dyn] : claim(F) * $able(F) * $no_call * $not_at_settings * docked(F) * by(F, W) * front(P) * P : away -o up(F) * by(F, nina) * front(card).
   %% Nina's card of {F} comes up again from its glyph, and {G}'s goes to its glyph.
-  claim_again_over [dyn] : claim(F) * $able(F) * $no_call * docked(F) * by(F, W) * up(G) -o up(F) * by(F, nina) * docked(G).
+  claim_again_over [dyn] : claim(F) * $able(F) * $no_call * $not_at_settings * docked(F) * by(F, W) * up(G) -o up(F) * by(F, nina) * docked(G).
 
   %% Home: {G}'s card goes to its glyph.
   home_card [dyn] : home_asked * up(G) * front(card) -o docked(G) * front(home).
@@ -81,6 +96,8 @@ stage act {
   home_settings [dyn] : home_asked * front(settings) -o front(home).
   %% Home is up already.
   home_same [dyn] : home_asked * $front(home) -o ().
+  %% {G}'s card is put away: Home.
+  dock_card [dyn] : dock_asked * up(G) * front(card) -o docked(G) * front(home).
   %% The settings: {G}'s card goes to its glyph.
   settings_card [dyn] : settings_asked * up(G) * front(card) -o docked(G) * front(settings).
   %% The settings.
@@ -93,6 +110,14 @@ stage act {
   close_docked [dyn] : close(F) * docked(F) * by(F, W) -o shut(F).
   %% No card of {F} is open.
   close_shut [dyn] : close(F) * $shut(F) -o denied(F).
+  %% The card that is up is closed: Home.
+  close_front [dyn] : close_asked * up(F) * by(F, W) * front(card) -o shut(F) * front(home).
+  %% Out of the settings, back to {F}'s card, which was up before them.
+  close_back [dyn] : close_asked * $was(F) * docked(F) * front(settings) -o up(F) * front(card).
+  %% Out of the settings: Home.
+  close_settings [dyn] : close_asked * $was_none * front(settings) -o front(home).
+  %% Out of the settings, and {F}'s card, which was up before them, is no longer open: Home.
+  close_gone [dyn] : close_asked * $was(F) * $shut(F) * front(settings) -o front(home).
 
   %% {F}'s card was not used for its time: Home, and it keeps its glyph.
   rest [dyn] : rested(F) * up(F) * front(card) -o docked(F) * front(home).
