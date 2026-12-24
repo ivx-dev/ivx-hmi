@@ -5,6 +5,9 @@
 #include "Dials.h"
 #include "FeatureModel.h"
 #include "LayoutManager.h"
+#ifdef IVX_PANE_RULES
+#include "PaneKeeper.h"
+#endif
 #include "PersonaComponent.h"
 #include "PresentationHost.h"
 #include "Registry.h"
@@ -63,6 +66,13 @@ struct Shell {
     bool audioLinked = (audio.setExperience(experience.get()), true);
     Dials dials{host, audio};
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
+#ifdef IVX_PANE_RULES
+    std::unique_ptr<PaneKeeper> pane;  // the left pane's rules; none: its plugins open in the middle
+    bool usePane(const QString& rules, double seconds = 10) {  // before load()
+        pane = std::make_unique<PaneKeeper>(host, features, rules, seconds);
+        return pane->stands();
+    }
+#endif
     PersonaComponent persona;  // Nina: mandatory, started with L8, not discovered by Core
     bool hasPersona = false;
     QQmlApplicationEngine engine;

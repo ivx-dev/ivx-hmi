@@ -1,7 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Support.h", "run.sh", "ui.cpp"])
+exports_files(["Support.h", "pane.cpp", "run.sh", "ui.cpp"])
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
@@ -17,7 +17,7 @@ UI = [
 qt_build(
     name = "native",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["ui.cpp"]) + [
+    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["pane.cpp", "ui.cpp"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
@@ -55,4 +55,23 @@ sh_test(
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in UI],
     data = UI,
+)
+
+# The left pane under its rules in the System UI, by touch.
+PANE = [
+    "//system-ui:pane_ui_check",
+    ":fake_host",
+    ":libtest-view.so",
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+    "//experience/rules:experience.rules",
+]
+
+sh_test(
+    name = "pane_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in PANE],
+    data = PANE,
 )

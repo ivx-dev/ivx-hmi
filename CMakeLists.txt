@@ -24,6 +24,9 @@ if(IVX_THEIA)
     find_package(TheiaNode CONFIG REQUIRED)
 endif()
 
+# The left pane (IVX-HMI 20.11a) under Experience's rules. Needs metis' runtime (meta-ivx's recipe metis-rt).
+option(IVX_PANE_RULES "Let the rules decide of the left pane" OFF)
+
 add_subdirectory(experience)
 add_subdirectory(audio)      # ivx-plugin's
 add_subdirectory(audiod)     # ivx-plugin's

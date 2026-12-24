@@ -128,9 +128,15 @@ told that they are gone); `paneClosed()` and `paneHidden()`, the cross and the f
 down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it. One finger never asks for a size, but at the largest one, where the
 top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
 
-Not there yet: nothing in the product calls `setPane` or answers these, so there is neither sign, and such a plugin opens in the middle. Whose the pane is, its fold and its return are Experience's to
-decide. Two fingers on Nina's window are hers to read, and on another program's
-window the compositor's. The tests call it.
+[`PaneKeeper`](PaneKeeper.h) answers these from the rules of Experience ([`../experience/Pane.h`](../experience/Pane.h)): it gives them what
+is asked, the car, the call and the card that is up, and `setPane` their answer. It is in a build that has the rules' engine: Bazel's, and
+CMake's with `-DIVX_PANE_RULES=ON`, which is off as it stands and needs metis' runtime (meta-ivx `metis-rt`). The rules are read from
+`/usr/share/ivx/experience.rules`, or `--rules FILE`. Without them, and in a build without the engine, nobody answers: there is neither
+sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. Not tried: a guest, a real finger.
+Nina does not ask for the pane yet: nothing tells the System UI of her tools (`Pane::claim`).
+
+Two fingers on Nina's window are hers to read, and on another program's
+window the compositor's.
 
 ## The dials
 

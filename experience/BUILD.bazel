@@ -18,7 +18,7 @@ cc_static_library(
 
 filegroup(
     name = "headers",
-    srcs = ["Experience.h", "Reference.h"],
+    srcs = ["Experience.h", "Pane.h", "Reference.h"],
     visibility = ["//visibility:public"],
 )
 
@@ -64,6 +64,13 @@ cc_library(
         ":experience",
         "//experience/rules",
     ],
+)
+
+# The same for the System UI's CMake build, with the rules' engine in it.
+cc_static_library(
+    name = "libpane",
+    deps = [":pane"],
+    visibility = ["//visibility:public"],
 )
 
 cc_test(

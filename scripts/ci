@@ -34,7 +34,7 @@ case "${1:-host}" in
     install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.log reports/system-ui.log
     mkdir -p reports/system-ui
     install -m 0644 bazel-testlogs/tests/system-ui/system_ui_test/test.outputs/*.png reports/system-ui/
-    for test in manifest plugin plugin_ui; do
+    for test in manifest plugin plugin_ui pane_ui; do
         install -m 0644 "bazel-testlogs/tests/plugin/${test}_test/test.log" "reports/$test.log"
     done
     for test in audio_port audio_node audio_service_ui; do

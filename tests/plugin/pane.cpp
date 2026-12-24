@@ -1,0 +1,135 @@
+// The left pane under its rules in the System UI (IVX-HMI 20.11a): what a person does there, and what the car and a call do.
+// The rules' two times are a second here, not ten.
+#include "Shell.h"
+#include "Support.h"
+#include <QElapsedTimer>
+#include <QGuiApplication>
+#include <QTest>
+#include <QtQml/qqmlextensionplugin.h>
+#include <cstdio>
+
+Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
+
+using Size = ivx::ui::PaneSize;
+using Car = ivx::CarState;
+
+// IVI Core's node without Theia: what State Management says of the car is the test's.
+struct Said : ivx::PluginNodes {
+    QString problem(const ivx::PluginManifest&) const override { return "no nodes here"; }
+    void know(const ivx::PluginManifest&) override {}
+    bool serve(QString*) override { return true; }
+    std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
+    void restart(uint32_t) override {}
+};
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    CHECK(argc == 7);
+    const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
+    const auto out = qEnvironmentVariable("OUT");
+    auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
+    auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
+    text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays, parked: true}");
+    CHECK(install(root, "test-radio", argv[2], text));
+    Host host(argv[1], run + "/test-radio/ui.sock");
+    CHECK(host.start(state("a", 1, "stopped")));
+
+    {   // Rules that are not there: the shell is as without them.
+        ivx::ui::Shell none;
+        CHECK(!none.usePane("/nowhere/experience.rules"));
+        std::puts("PASS UI-PR-01 no rules: no pane, and the shell stands");
+    }
+    ivx::ui::Shell shell;
+    auto nodes = std::make_unique<Said>();
+    auto* vehicle = nodes.get();
+    shell.core.useNodes(std::move(nodes));
+    CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
+    CHECK(shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })[0].outcome == ivx::PluginRead::Loaded);
+    CHECK(shell.usePane(argv[6], 1));
+    CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
+    std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
+    const auto at = [&](const char* name) {
+        auto* item = shell.item(name);
+        return item && item->isVisible() ? item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint() : QPoint(-1, -1);
+    };
+    const auto tap = [&](const char* name) {
+        const auto p = at(name);
+        if (p.x() < 0) return false;
+        QTest::touchEvent(shell.window, screen.get()).press(0, p);
+        QTest::touchEvent(shell.window, screen.get()).release(0, p);
+        return true;
+    };
+    const auto swipe = [&](int by) {
+        const QPoint a(200, 150), b(200, 250), way(by * 120, 0);
+        for (int i = 0; i <= 4; ++i) {
+            auto touch = QTest::touchEvent(shell.window, screen.get());
+            i ? touch.move(0, a + way * i / 4).move(1, b + way * i / 4) : touch.press(0, a).press(1, b);
+        }
+        QTest::touchEvent(shell.window, screen.get()).release(0, a + way).release(1, b + way);
+    };
+    const auto sign = [&](const char* name) { return QMetaObject::invokeMethod(shell.item("pane")->childItems().last(), name); };  // of its frame
+    const auto is = [&](Size size) { return wait([&] { return shell.layout.pane() == size; }, 600); };
+    const auto stays = [&](Size size, int ms) { QTest::qWait(ms); return shell.layout.pane() == size; };
+    const auto parked = [&](Car car) { vehicle->car(car); };
+    auto shot = [&](const char* name) {
+        QTest::qWait(50);
+        if (!out.isEmpty()) shell.window->grabWindow().save(out + "/" + name + ".png");
+    };
+    CHECK(wait([&] { return shell.host.card("test-radio") && shell.host.card("radio"); }));
+    CHECK(wait([&] { return shell.inject("radio", 1, 100900000); }));
+    parked(Car::Parked);
+    CHECK(wait([&] { return shell.host.textAllowed(); }));
+
+    CHECK(shell.host.pane().isEmpty() && tap("launcher.test-radio") && is(Size::Container));
+    CHECK(shell.host.pane() == "test-radio" && shell.host.mode() == "home" && shell.host.stack().isEmpty());
+    shot("rules-container");
+    swipe(1);
+    CHECK(is(Size::Over));
+    swipe(-1);
+    CHECK(is(Size::Container));
+    CHECK(sign("fold") && is(Size::Folded) && stays(Size::Folded, 1500));
+    CHECK(tap("launcher.test-radio") && is(Size::Container));
+    std::puts("PASS UI-PR-02 its tab opens it beside the middle; two fingers, the fold sign and the tab move it by one size");
+
+    swipe(1);
+    CHECK(is(Size::Over) && stays(Size::Over, 1200));
+    shell.host.select("radio.full", "persona");  // a card in answer to the person
+    CHECK(is(Size::Container) && wait([&] { return shell.host.active() == "radio.full"; }));
+    shot("rules-card");
+    for (int i = 0; i < 4; ++i) {  // it is used: the pane waits
+        QTest::qWait(500);
+        QTest::touchEvent(shell.window, screen.get()).press(0, {680, 380});
+        QTest::touchEvent(shell.window, screen.get()).release(0, {680, 380});
+        CHECK(shell.layout.pane() == Size::Container);
+    }
+    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2000) && shell.host.active() == "radio.full");  // under it, still open
+    shell.host.close({}, "persona");
+    CHECK(wait([&] { return shell.host.mode() == "home"; }) && stays(Size::Over, 300));
+    shell.host.settings();
+    CHECK(is(Size::Container));
+    shell.host.home();
+    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500));
+    std::puts("PASS UI-PR-03 over the middle it makes room for a card and for the settings, and comes back when they are left alone");
+
+    shell.experience->call(true);
+    CHECK(is(Size::Container) && stays(Size::Container, 1500));
+    shell.experience->call(false);
+    CHECK(is(Size::Over));
+    const QPoint finger(200, 200);
+    QTest::touchEvent(shell.window, screen.get()).press(0, finger);
+    parked(Car::Driving);
+    CHECK(is(Size::Folded));  // under the finger too
+    QTest::touchEvent(shell.window, screen.get()).release(0, finger);
+    CHECK(tap("launcher.test-radio") && stays(Size::Folded, 300) && shell.host.pane() == "test-radio");
+    parked(Car::Parked);
+    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2000));
+    std::puts("PASS UI-PR-04 a call holds it beside the middle; a picture for a parked car is away at once when it moves, and back");
+
+    swipe(-1);
+    CHECK(is(Size::Container) && sign("close") && is(Size::Folded) && shell.host.pane().isEmpty());
+    CHECK(tap("launcher.test-radio") && is(Size::Container) && shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.pane().isEmpty(); }));
+    CHECK(shell.core.setEnabled("test-radio", true));
+    CHECK(wait([&] { return shell.host.card("test-radio") != nullptr; }) && tap("launcher.test-radio") && is(Size::Container));
+    std::puts("PASS UI-PR-05 the cross ends it, and so does its plugin turned off; its tab opens it anew");
+    return 0;
+}

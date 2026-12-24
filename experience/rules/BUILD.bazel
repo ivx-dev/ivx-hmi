@@ -5,7 +5,7 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 COPTS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-O2"]
 
-exports_files(["experience.rules"])
+exports_files(["experience.rules"], visibility = ["//visibility:public"])
 
 cc_library(
     name = "rules",

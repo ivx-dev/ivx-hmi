@@ -1,6 +1,6 @@
 // IVX System UI, host SITL:
 //   ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR]
-//                 [--platform FILE] [--services DIR] [--sockets DIR]
+//                 [--platform FILE] [--services DIR] [--sockets DIR] [--rules experience.rules]
 //                 (<app.so> <backend> <manifest.json>)...
 // --sitl feeds each radio-provider feature a fixed sample (a labelled provider fixture).
 // Plugins (IVX-HMI 19) are read from the image's directory and, where the image's
@@ -47,8 +47,9 @@ int main(int argc, char** argv) {
     const auto device = ivx::readDevice(directory("--platform", ivx::DeviceFile));
     const auto services = directory("--services", "/etc/ivx/services.d");
     const auto sockets = directory("--sockets", "/run/nina-plugins");
+    const auto rules = directory("--rules", "/usr/share/ivx/experience.rules");  // the left pane's, where this build has their engine
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] [--rules FILE] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
     if (!device.problem.isEmpty())
@@ -80,6 +81,9 @@ int main(int argc, char** argv) {
         if (!shell.usePersona(personaManifest, &error))  // degraded, not the shell-only mode
             std::fprintf(stderr, "persona component invalid, running without it: %s\n", qPrintable(error));
     }
+#ifdef IVX_PANE_RULES
+    shell.usePane(rules);  // it says why not
+#endif
     if (!shell.load()) return 1;
     // One line on stdout when Home is on the screen: its first frame drawn and,
     // under agl-compositor, the compositor told the shell is ready (the rig and

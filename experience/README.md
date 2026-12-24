@@ -55,7 +55,7 @@ IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the m
 the pane does not come back by itself after a step of theirs. Only that way back waits: a card in answer to the person, a
 picture that may not be shown and a call act at once. Each new answer,
 whose the pane is and its size, goes to one sink; the finger that is down is the shell's. `pane_host_test` walks it scene
-by scene and at random. **The System UI does not use it yet.**
+by scene and at random. The System UI asks it by [`PaneKeeper`](../system-ui/PaneKeeper.h).
 
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this
