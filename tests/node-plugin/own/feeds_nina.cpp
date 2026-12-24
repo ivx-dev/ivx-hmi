@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NF-01 the news, a subject, and one publisher's: she has the title, the first words and whose they are");
 
     std::tie(right, said) = rig.ask("the news of the Daily Bugle", "feeds_news", R"({"publisher":"The Daily Bugle"})", "ok");
-    CHECK(said.contains("PLUGIN_NO_SUCH") && !said.contains("Bridge"));
+    CHECK(right && said.contains("PLUGIN_NO_SUCH") && !said.contains("Bridge"));
     CHECK(said.contains(R"(can_be_read\":[\"BBC News\",\"Deutsche Welle\"])"));  // and not the two that could not be read
     std::tie(right, said) = rig.ask("whose news do you have", "feeds_publishers", "{}", "ok");
     CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));

@@ -32,8 +32,8 @@ int main(int argc, char** argv) {
     std::puts("PASS NR-02 stop and next while quiet: refused by the radio's rules, and no call reaches the radio");
 
     // A name that she made up: she is told what there is, and nothing is started.
-    std::tie(right, said) = ask("play some rock", "radio_play", R"({"station":"Rock standard"})", "refused");
-    CHECK(said.contains("RADIO_NO_SUCH_STATION") && !mpd.playing);
+    std::tie(right, said) = ask("play some rock", "radio_play", R"({"station":"Rock standard"})", "failed");
+    CHECK(right && said.contains("RADIO_NO_SUCH_STATION") && !mpd.playing);
     for (const char* id : {"groove-salad", "drone-zone", "secret-agent", "radio-paradise", "swiss-jazz"}) CHECK(said.contains(id));
     std::puts("PASS NR-06 a station that does not exist: the answer has those that do");
 
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return !log("plugin_unloaded").isEmpty(); }));
     const auto calls = log("plugin_call").size();
     std::tie(right, said) = ask("put Groove Salad on", "radio_play", R"({"station":"SomaFM Groove Salad"})", "refused");
-    CHECK(said.contains("is not running at the moment") && log("plugin_call").size() == calls);
+    CHECK(right && said.contains("is not running at the moment") && log("plugin_call").size() == calls);
     mpd.forget();
     CHECK(::kill(rig.supervisor->process.processId(), SIGCONT) == 0);
     CHECK(wait([&] { return Rig::pid(radio) && Rig::pid(radio) != old; }) && rig.attached(2));
