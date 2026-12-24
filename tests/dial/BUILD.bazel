@@ -24,20 +24,27 @@ qt_build(
     srcs = [
         "bridge.hh",
         "main.cpp",
+        "presenter.cpp",
         ":dial_sitl",
+        "//experience:liboffer",
+        "//experience:offer_headers",
         "//features/radio:scaffold",
         "//framework:wire",
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["dial_host"],
+    outs = [
+        "dial_host",
+        "presenter",
+    ],
     args = " ".join([
         "-DSCAFFOLD=$$top/$(execpath //features/radio:scaffold)",
         "-DWIRE=$$top/$(execpath //framework:wire)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DDIAL_SITL=$$top/$(execpath :dial_sitl)",
+        "-DOFFER=$$top/$(execpath //experience:liboffer)",
     ]),
 )
 
@@ -70,4 +77,16 @@ sh_test(
     srcs = ["run.sh"],
     args = ARGS + ["--shortcut"],
     data = DATA,
+)
+
+# PLT-COM-T03: a fake Presenter in a process of its own, beside the same dial and radio.
+sh_test(
+    name = "presenter_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ARGS + [
+        "--presenter",
+        "$(rootpath :presenter)",
+    ],
+    data = DATA + [":presenter"],
 )

@@ -1,5 +1,5 @@
 #!/bin/sh
-# run.sh <dial_host> <libradio-app.so> <scaffold> <radio-backend> [--shortcut]
+# run.sh <dial_host> <libradio-app.so> <scaffold> <radio-backend> [--shortcut | --presenter <presenter>]
 # With --shortcut the host must fail, and at the check of the acknowledged
 # request: any other failure is not the control's.
 set -eu
@@ -8,6 +8,10 @@ host() {
     timeout 30 env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" \
         QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$@"
 }
+if [ "${5:-}" = --presenter ]; then
+    host "$1" "$PWD/$2" "$3/manifest.json" "$PWD/$4" --presenter "$PWD/$6"
+    exit
+fi
 if [ "${5:-}" != --shortcut ]; then
     host "$1" "$PWD/$2" "$3/manifest.json" "$PWD/$4"
     exit

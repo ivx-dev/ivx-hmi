@@ -27,6 +27,11 @@ the outcome's revision is the station's.
 - `:dial_test`: a turn each way is confirmed and shown; a repeated turn, an acknowledged but unconfirmed request and
   a turn after the grant's end never move the frequency to the requested one.
 - `:shortcut_test`: the control. The presenter shows the requested frequency at once, and the same checks fail.
+- `:presenter_test`: PLT-COM-T03. A fake Presenter, a process of its own ([`presenter.cpp`](presenter.cpp)), offers a choice in
+  the same window, by [`Offer`](../../experience/Offer.h) and [`Choices`](../../experience/Choices.h): the view or its decision
+  first, options that change under a finger, a press that is still in the queue, the Presenter hung, killed and there again.
+  The dial tunes the radio all the while. No Nina is behind it and the lines are not her wire; the options are plain
+  rectangles, no screen of the car; `Offer` and `Choices` are linked by this test alone.
 
 By hand, after `scripts/bazel build //tests/dial/...`, with a display (`$libs` is the binary's own RUNPATH, as in
 `run.sh`; `f=bazel-bin/features/radio`):

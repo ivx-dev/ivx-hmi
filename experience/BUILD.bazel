@@ -97,6 +97,33 @@ cc_library(
     hdrs = ["Choices.h"],
 )
 
+# What the Presenter shows, joined with what L8 decided about it (IVX-PLT-002 4). In no image: nothing links it.
+cc_library(
+    name = "offer",
+    srcs = ["Offer.cpp"],
+    hdrs = ["Offer.h"],
+    deps = [":choices"],
+)
+
+cc_static_library(
+    name = "liboffer",
+    deps = [":offer"],
+    visibility = ["//tests/dial:__pkg__"],
+)
+
+filegroup(
+    name = "offer_headers",
+    srcs = ["Choices.h", "Offer.h"],
+    visibility = ["//tests/dial:__pkg__"],
+)
+
+cc_test(
+    name = "offer_test",
+    size = "small",
+    srcs = ["offer_test.cpp"],
+    deps = [":offer"],
+)
+
 cc_test(
     name = "choices_test",
     size = "small",

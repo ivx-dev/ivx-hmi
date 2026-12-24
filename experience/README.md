@@ -64,6 +64,10 @@ Begun, and used by nothing in the car yet:
 - [`Choices.h`](Choices.h): a choice that a service offers the person, chosen by voice, touch or a dial with the same id
   and admitted once (EXP-T15); expired or another person's it is refused and nobody is told (EXP-T16). No screen shows
   one, and no dial or voice is bound to it.
+- [`Offer.h`](Offer.h): what the Presenter shows, joined with what L8 decided about it, whichever comes first
+  (IVX-PLT-002 4). Options can be pressed only while both are there and are about the same presentation, session, activity,
+  person, policy and revision; a press names the face it was made on. The decision comes from `Choices`. Its test with a
+  window and a Presenter's process is PLT-COM-T03 in [`tests/dial`](../tests/dial/README.md).
 
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this
