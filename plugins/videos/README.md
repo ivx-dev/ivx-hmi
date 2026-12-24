@@ -3,7 +3,8 @@
 Films of YouTube's, id 17, in Nina Live's video card: the player is YouTube's own, embedded. What is shown is in `web/films.json`, a
 playlist or one film by YouTube's id: Nina's own playlist, as Nina Live shows it. Choosing by voice or by search is not here.
 
-- **Only while the car is known to be parked** is there a film on the screen.
+- **Only while the car is known to be parked** is there a film on the screen. When it moves the film is gone from the screen at once
+  and paused; parked again, it goes on where it was, if it was playing. A player that does not pause within two seconds is ended.
 - **The network:** the page and the player's frame in it reach the `hosts` of `plugin.yaml`, by https, and nothing else; no other
   plugin's page reaches them (`ivi-core/README.md`).
 - **YouTube's player refuses to play when it is not told who shows it.** `IVX_PAGES_ADDRESS` of the System UI's service says it.

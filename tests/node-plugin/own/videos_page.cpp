@@ -27,7 +27,8 @@ addEventListener("message", async ({data}) => {
     }
     if (func === "grow") globalThis.much = Array.from({length: 550}, () => new Uint8Array(1 << 20).fill(7))
     if (func === "playVideo") state = 1
-    if (func === "pauseVideo") state = 2
+    if (func === "deaf") globalThis.stubborn = true
+    if (func === "pauseVideo" && !globalThis.stubborn) state = 2
     if (func) tell({func})
 })
 </script>)";
@@ -175,8 +176,32 @@ int main(int argc, char** argv) {
 
     CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));
     CHECK(says("told.length > 0", "true"));
+    const auto unseen = [&] { return says("getComputedStyle(" + card + ").visibility", "hidden") && line("Films are shown while the car is parked"); };
+    const auto seen = [&] { return says("getComputedStyle(" + card + ").visibility", "visible") && line(""); };
+    js("(" + card + ".same = 1)");
+    button("play");
+    CHECK(says(card + ".playing", "true") && rig.core->ask("parked no") == "ok" && unseen() && says(card + ".playing", "false"));
+    Rig::wait([] { return false; }, 2500);
+    CHECK(rig.core->ask("parked yes") == "ok" && seen() && says(card + ".playing", "true") && js(card + ".same") == "1");
+    // Paused by the person before, it stays so.
+    button("play");
+    CHECK(says(card + ".playing", "false") && rig.core->ask("parked no") == "ok" && unseen() && rig.core->ask("parked yes") == "ok" && seen());
+    Rig::wait([] { return false; }, 1500);
+    CHECK(js(card + ".playing") == "false");
+    std::puts("PASS VI-05 the car moves: no film is seen or heard; parked again it goes on where it was, if it was playing");
+    // Its pane is folded away too: it waits for both, whichever ends first.
+    CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
+    CHECK(says("told.length > 0", "true"));
+    button("play");
+    CHECK(says(card + ".playing", "true") && rig.core->ask("parked no") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos yes") == "ok" && says("document.hidden", "true"));
+    CHECK(rig.core->ask("parked yes") == "ok" && says("getComputedStyle(" + card + ").visibility", "visible"));
+    Rig::wait([] { return false; }, 1000);
+    CHECK(js(card + ".playing") == "false" && rig.core->ask("fold videos no") == "ok" && says(card + ".playing", "true"));
+    // A player that does not pause is ended.
+    js("(" + card + ".cmd('deaf'), 1)");
     CHECK(rig.core->ask("parked no") == "ok" && says("document.querySelector('nina-video-card') === null", "true") && line("Films are shown while the car is parked"));
-    std::puts("PASS VI-05 the car moves: no film");
+    std::puts("PASS VI-09 folded away while the car moves it waits for both; a player that does not pause is ended");
     CHECK(rig.supervisor->end());
     return 0;
 }
