@@ -14,7 +14,8 @@ namespace ivx {
 //
 //   state      the plugin's last whole state. Kept while the plugin is away, when
 //              `available` is false: what is shown may be old.
-//   link       connecting (no state yet), up, or away
+//   link       connecting (no state yet), up, or away; and by the supervisor's word stopped, or failed when it
+//              gave the process up: it does not come back by itself
 //   call       call(operation, arguments, answer). False: not made (nobody there, 8
 //              under way). Otherwise answer(came, reply) is called once; `came` false:
 //              nobody knows whether it was done. The state that a call led to is there
@@ -33,8 +34,9 @@ public:
     ~NodeModel() override { halt(); }
 
     void attached(const QString& start);
+    void halted(const QString& how);  // stopped, failed, or empty: it runs, or nobody knows
     bool available() const override { return !revoked_ && reached_ && !attached_.isEmpty() && latest_.start == attached_; }
-    QString link() const { return available() ? "up" : seen_ ? "away" : "connecting"; }
+    QString link() const { return available() ? "up" : !halted_.isEmpty() ? halted_ : seen_ ? "away" : "connecting"; }
     QVariantMap state() const { return state_; }
     const QString& start() const { return latest_.start; }  // of the plugin's process, for tests
     quint64 revision() const { return revision_; }  // of the shown state
@@ -87,7 +89,7 @@ private:
 
     std::map<quint64, Waiting> waiting_;
     quint64 lastCall_ = 0;
-    QString attached_;
+    QString attached_, halted_;
     bool reached_ = false, seen_ = false;
     Told latest_;
     QVariantMap state_;

@@ -20,10 +20,13 @@ Q.Rectangle {
     signal expand()
     signal close()
     signal configure()
+    signal restart()        // IVI Core's own: it asks the supervisor
 
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool here: model.available
-    readonly property string said: here ? content.line : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
+    readonly property bool halted: !here && (model.link === "stopped" || model.link === "failed")
+    readonly property string said: here ? content.line : model.link === "failed" ? qsTr("Stopped: it kept failing") : halted ? qsTr("Stopped")
+        : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
     readonly property bool marked: here && content.standIn
     readonly property real sides: Look.px(compact ? 6 : 14)
     readonly property real ends: Look.px(compact ? 4 : 12)
@@ -137,6 +140,13 @@ Q.Rectangle {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             visible: !frame.compact
             spacing: Look.px(6)
+            Button {
+                objectName: frame.plugin + ".start"
+                visible: frame.halted
+                height: Look.px(34)
+                text: qsTr("Start again")
+                onPressed: frame.restart()
+            }
             Button {
                 objectName: frame.plugin + ".configure"
                 visible: frame.configurable

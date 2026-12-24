@@ -61,7 +61,8 @@ The scenes are Nina's (NOTICE). Only their edges are darkened: put no ground of 
 ## What IVI Core adds
 
 `Registry::present(id, kind)` gives a `Frame` with the plugin's `Content` in it: the ground, the icon, the title, the
-line, and "Starting…" or "Not answering. This may be old." while the process is not there. Whoever places it sets
+line, and "Starting…" or "Not answering. This may be old." while the process is not there. When the supervisor has
+stopped it, the head says so and has "Start again" (`NAME.start`; not on a compact card), for a person. Whoever places it sets
 `expandable`, `closable` and `configurable`, and takes the signals `expand()`, `close()` and `configure()`; without
 them the head does nothing. Its parts are `NAME.head`, `NAME.name`, `NAME.line`, `NAME.configure` and `NAME.close`.
 

@@ -172,6 +172,7 @@ struct Registry::Entry : QObject {
         const auto at = owner.starts_.find(plugin->id);
         auto next = std::make_unique<NodeModel>(at == owner.starts_.end() ? QString() : at->second);
         node = next.get();
+        node->halted(owner.halted(plugin->id));
         begin(std::move(next));
         QTimer::singleShot(0, node, [this] {
             if (state != State::Starting) return;
@@ -362,7 +363,12 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
         QMetaObject::invokeMethod(this, [this, now] { car_ = now; emit carChanged(); }, Qt::QueuedConnection);
     };
     nodes_->processes = [this](const std::map<uint32_t, PluginProcess>& now) {
-        QMetaObject::invokeMethod(this, [this, now] { processes_ = now; notify(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, now] {
+            processes_ = now;
+            for (const auto& [name, entry] : entries_)
+                if (entry->node) entry->node->halted(halted(entry->plugin->id));
+            notify();
+        }, Qt::QueuedConnection);
     };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
 }
@@ -378,6 +384,14 @@ const PluginProcess* Registry::process(const QString& id) const {
     const auto at = entry && entry->plugin && entry->plugin->id ? processes_.find(entry->plugin->id) : processes_.end();
     return at == processes_.end() ? nullptr : &at->second;
 }
+
+QString Registry::halted(uint32_t id) const {
+    const auto at = processes_.find(id);
+    return at == processes_.end() || !at->second.stopped ? QString() : at->second.failures ? "failed" : "stopped";
+}
+
+// A person pressed it in the head that Core draws.
+void Registry::restartPressed() { restart(sender()->property("plugin").toString()); }
 
 void Registry::restart(const QString& id) {
     if (process(id)) nodes_->restart(find(id)->plugin->id);
@@ -506,6 +520,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             entry->fail(around.errorString());
             return nullptr;
         }
+        connect(frame, SIGNAL(restart()), this, SLOT(restartPressed()));
         object.release()->setParent(frame);
         object = std::move(made);
         item = frame;

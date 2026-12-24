@@ -145,7 +145,17 @@ int main(int argc, char** argv) {
     content->setProperty("standIn", false);
     model.link = "connecting";
     emit model.changed();
-    CHECK(line() == "Starting…");
+    CHECK(line() == "Starting…" && !visual("x.start")->isVisible());
+    QSignalSpy restarts(frame, SIGNAL(restart()));
+    model.link = "stopped";
+    emit model.changed();
+    CHECK(line() == "Stopped");
+    model.link = "failed";
+    emit model.changed();
+    QTest::qWait(50);
+    click("x.start");
+    CHECK(line() == "Stopped: it kept failing" && restarts.size() == 1);
+    shot("stopped");
     model.available = true, model.link = "up";
     emit model.changed();
     CHECK(line() == "Everything" && !visual("x.close")->isVisible() && !visual("x.configure")->isVisible());

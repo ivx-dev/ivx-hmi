@@ -95,6 +95,10 @@ private:
     PlatformSource platform_;
     CarState car_ = CarState::Unknown;
     std::map<uint32_t, PluginProcess> processes_;
+    QString halted(uint32_t id) const;  // for NodeModel's link
+
+private slots:
+    void restartPressed();
 };
 
 }  // namespace ivx

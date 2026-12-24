@@ -57,6 +57,11 @@ void NodeModel::drain() {
     }
 }
 
+void NodeModel::halted(const QString& how) {
+    const auto guard = dispatch();
+    if (!revoked_ && std::exchange(halted_, how) != how) emit changed();
+}
+
 bool NodeModel::take(Told next) {
     if (next.start == latest_.start ? next.revision <= latest_.revision : !next.read) return false;
     latest_ = std::move(next);

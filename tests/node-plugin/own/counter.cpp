@@ -55,5 +55,9 @@ int main(int argc, char** argv) {
     CHECK(fail(10) && says(true, 21));
     CHECK(core->ask("restart counter") == "ok" && says(false, 0) && rig.available(counter));
     std::puts("PASS CO-05 started again from IVI Core it is as before, and has all its attempts again");
+
+    CHECK(fail(10) && core->says("counter", "counter.line", "Stopped: it kept failing"));
+    CHECK(core->press("counter", "counter.start") && rig.available(counter) && core->says("counter", "counter.line", "") && value("step") == step);
+    std::puts("PASS CO-06 its own card says that it was stopped, and a person starts it again there");
     return 0;
 }
