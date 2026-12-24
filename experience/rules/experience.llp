@@ -10,6 +10,12 @@ type away < place {home settings}.
 type who {person nina}.
 type car {parked}.                      % what is known of the car, from State Management
 type unparked < car {ready driving not_known}.
+type size {folded}.                     % how much of the screen the left pane has: none; its own place; the middle too
+type out < size {beside over}.
+type kind {returns stays}.              % what its occupant does when the person makes it smaller (plugin.yaml)
+type sight {anytime parked_only}.       % when its picture may be shown (plugin.yaml)
+type way {larger smaller hide forth}.   % a step of the person's: the two swipes, the fold button or word, its own tab
+type reason {wanted barred in_call attention}.
 namespace exp produce (dyn).
 % STATE. Of every plugin exactly one of shut, docked, up; of the screen exactly one front; at most one plugin is up,
 % and one is up exactly when front(card).
@@ -51,6 +57,37 @@ pred dials(place) : exp.                % the dials are for Home, for the settin
 pred dials_none : exp.                  % they are for nothing
 pred typing : exp.
 pred no_typing : exp.
+% THE LEFT PANE (ivx-docs HMI 20.11a). STATE, when the host has put pane_none and not_attending beside front(home): exactly
+% one of pane_none and pane(F, K, V), and its occupant F is none of shut, docked, up; wants(S) exactly with an
+% occupant; exactly one of attending and not_attending. Only a person's request changes wants.
+pred pane_none : exp.
+pred pane(feature, kind, sight) : exp.  % F has the left pane
+pred wants(size) : exp.                 % the size the person wants it to have
+pred attending : exp.                   % the person's attention is in the middle: on a card, the settings or Home
+pred not_attending : exp.
+% READINGS for the pane: kind_is and sight_is with ask_pane and claim_pane, from the plugin's descriptor; car_is with
+% ask_pane, step and pane_asked; with claim_pane also all that goes with claim.
+pred kind_is(kind) : exp.
+pred sight_is(sight) : exp.
+% REQUESTS for the pane.
+pred ask_pane(feature) : exp.           % the person opens an application that asks for the pane, or taps its tab
+pred claim_pane(feature) : exp.         % Nina: a tool of such an application was called and succeeded
+pred step(way) : exp.                   % the person: two fingers on the pane, its fold button, or a word to Nina
+pred turned : exp.                      % the person touched the middle or spoke of it, or a card came up there for them
+pred turned_back : exp.                 % the card they turned to is closed, or nothing of that for the host's time
+pred pane_asked : exp.                  % whose is the pane and how large is it shown? Asked after a change
+% CONCLUSIONS for the pane.
+pred shows(feature, size) : exp.
+pred shows_none : exp.
+pred why(reason) : exp.                 % why it is shown so: wanted so, or what holds it under what is wanted
+pred moved : exp.                       % the step was taken
+pred unmoved : exp.                     % it was not: nothing would be seen of it, or it is not a swipe's to do
+% Between two rules of one request; none is left when the rules rest.
+pred coming(feature) : exp.
+pred look : exp.
+pred free(feature) : exp.
+pred stepping(way) : exp.
+pred unheed : exp.
 #init shut(F) 1
 stage act {
   %% {F} cannot be shown.
@@ -145,4 +182,106 @@ stage act {
   typing_parked [dyn] : typing_asked * $car_is(parked) -o typing.
   %% The car is not known to be parked: no text is typed.
   typing_not [dyn] : typing_asked * $car_is(C) * C : unparked -o no_typing.
+
+  %% {F} cannot be shown.
+  pane_unable [dyn] : ask_pane(F) * $unable(F) -o denied(F).
+  %% {F} is on its way into the pane.
+  pane_from_shut [dyn] : ask_pane(F) * $able(F) * shut(F) -o coming(F) * by(F, person).
+  %% {F} leaves its glyph for the pane.
+  pane_from_glyph [dyn] : ask_pane(F) * $able(F) * docked(F) * by(F, W) -o coming(F) * by(F, person).
+  %% {F} leaves the middle for the pane: Home.
+  pane_from_card [dyn] : ask_pane(F) * $able(F) * up(F) * by(F, W) * front(card) -o coming(F) * by(F, person) * front(home).
+  %% {F} has the pane already: the person asks for it again.
+  pane_same [dyn] : ask_pane(F) * $able(F) * $pane(F, K, V) * by(F, W) -o by(F, person) * stepping(forth) * look.
+  %% {F} has the pane, beside the middle.
+  seat_free [dyn] : coming(F) * pane_none * $kind_is(K) * $sight_is(V) -o pane(F, K, V) * wants(beside).
+  %% {F} has the pane, which the person gave it: {G}, which had it, has ended.
+  seat_taken [dyn] : coming(F) * pane(G, K2, V2) * by(G, W) * wants(S) * $kind_is(K) * $sight_is(V) -o pane(F, K, V) * wants(beside) * shut(G).
+
+  %% {F} cannot be shown.
+  claim_pane_unable [dyn] : claim_pane(F) * $unable(F) -o denied(F).
+  %% {F} has the pane already: it is Nina's now, and as large as the person wants it.
+  claim_pane_same [dyn] : claim_pane(F) * $able(F) * $pane(F, K, V) * by(F, W) -o by(F, nina) * kept(F).
+  %% Nina's {F} is on its way into the pane, which is free.
+  claim_pane_shut [dyn] : claim_pane(F) * $able(F) * $pane_none * shut(F) -o coming(F) * by(F, nina).
+  %% Nina's {F} leaves its glyph for the pane, which is free.
+  claim_pane_glyph [dyn] : claim_pane(F) * $able(F) * $pane_none * docked(F) * by(F, W) -o coming(F) * by(F, nina).
+  %% Nina's {F} leaves the middle for the pane, which is free: Home.
+  claim_pane_card [dyn] : claim_pane(F) * $able(F) * $pane_none * up(F) * by(F, W) * front(card) -o coming(F) * by(F, nina) * front(home).
+  %% {G} has the pane and nothing takes it by itself: Nina's {F} is a card in the middle.
+  claim_pane_taken [dyn] : claim_pane(F) * $able(F) * $pane(G, K, V) * F <> G -o claim(F).
+
+  %% {F} is closed: the pane is nobody's.
+  close_pane [dyn] : close(F) * pane(F, K, V) * by(F, W) * wants(S) -o shut(F) * pane_none.
+  %% {F} is gone: the pane is nobody's.
+  gone_pane [dyn] : gone(F) * pane(F, K, V) * by(F, W) * wants(S) -o shut(F) * pane_none.
+
+  %% The person's attention is in the middle.
+  turn [dyn] : turned * not_attending -o attending.
+  %% It is there already.
+  turn_again [dyn] : turned * $attending -o ().
+  %% Their attention has left the middle.
+  turn_back [dyn] : turned_back * attending -o not_attending.
+  %% It had left already.
+  turn_back_again [dyn] : turned_back * $not_attending -o ().
+
+  %% What does the pane show?
+  pane_look [dyn] : pane_asked -o look.
+  %% The pane is nobody's.
+  look_none [dyn] : look * $pane_none -o shows_none.
+  %% {F}'s picture is shown only while the car is known to be parked, and it is not: folded away, at once.
+  look_barred [dyn] : look * $pane(F, K, parked_only) * $car_is(C) * C : unparked -o shows(F, folded) * why(barred).
+  %% {F}'s picture may be shown: the car is parked.
+  look_parked [dyn] : look * $pane(F, K, parked_only) * $car_is(parked) -o free(F).
+  %% {F}'s picture may be shown at any time.
+  look_anytime [dyn] : look * $pane(F, K, anytime) -o free(F).
+  %% {F} is folded away, as the person wants.
+  see_folded [dyn] : free(F) * $wants(folded) -o shows(F, folded) * why(wanted).
+  %% {F} is beside the middle, as the person wants.
+  see_beside [dyn] : free(F) * $wants(beside) -o shows(F, beside) * why(wanted).
+  %% {F} is wanted over the middle, and a call has it: beside it while the call lasts.
+  see_call [dyn] : free(F) * $wants(over) * $call -o shows(F, beside) * why(in_call).
+  %% {F} is wanted over the middle, where the person's attention is: beside it until that has left.
+  see_attention [dyn] : free(F) * $wants(over) * $no_call * $attending -o shows(F, beside) * why(attention).
+  %% {F} is over the middle, as the person wants.
+  see_over [dyn] : free(F) * $wants(over) * $no_call * $not_attending -o shows(F, over) * why(wanted).
+
+  %% A step of the person's is a step from what they see.
+  step_begin [dyn] : step(D) * $pane(F, K, V) -o stepping(D) * look.
+  %% {F}'s picture may not be shown now: no step brings it.
+  step_barred [dyn] : stepping(D) * shows(F, S) * why(barred) -o unmoved.
+  %% {F} was folded away: beside the middle.
+  larger_folded [dyn] : stepping(larger) * shows(F, folded) * why(wanted) * wants(folded) -o wants(beside) * moved.
+  %% {F} was beside the middle: over it, and the person's attention is with it.
+  larger_beside [dyn] : stepping(larger) * shows(F, beside) * why(wanted) * wants(beside) * $no_call -o wants(over) * unheed.
+  %% {F} is beside the middle and a call has the middle: it stays.
+  larger_beside_call [dyn] : stepping(larger) * shows(F, beside) * why(wanted) * $call -o unmoved.
+  %% {F} stepped aside for what was in the middle: the person calls it back over it.
+  larger_attention [dyn] : stepping(larger) * shows(F, beside) * why(attention) -o unheed.
+  %% {F} stepped aside for a call: it stays there while the call lasts.
+  larger_call [dyn] : stepping(larger) * shows(F, beside) * why(in_call) -o unmoved.
+  %% {F} is over the middle: there is nothing larger.
+  larger_over [dyn] : stepping(larger) * shows(F, over) * why(wanted) -o unmoved.
+  %% Their attention is with the pane now.
+  unheed_attending [dyn] : unheed * attending -o not_attending * moved.
+  %% Their attention was not in the middle.
+  unheed_not [dyn] : unheed * $not_attending -o moved.
+  %% {F} was over the middle and stays as it is put: beside the middle.
+  smaller_over_stays [dyn] : stepping(smaller) * shows(F, over) * why(wanted) * $pane(F, stays, V) * wants(over) -o wants(beside) * moved.
+  %% {F} was over the middle and returns: not now. It is beside the middle until the person's attention has left that.
+  smaller_over_returns [dyn] : stepping(smaller) * shows(F, over) * why(wanted) * $pane(F, returns, V) * not_attending -o attending * moved.
+  %% {F} was beside the middle and stays as it is put: folded away.
+  smaller_beside_stays [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, stays, V) * wants(S) -o wants(folded) * moved.
+  %% {F} returns: no swipe takes it off the screen.
+  smaller_beside_returns [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, returns, V) -o unmoved.
+  %% {F} is folded away: there is nothing smaller.
+  smaller_folded [dyn] : stepping(smaller) * shows(F, folded) * why(wanted) -o unmoved.
+  %% {F} is folded away, by its button or the person's word.
+  hide_out [dyn] : stepping(hide) * shows(F, S) * S : out * why(R) * wants(S2) -o wants(folded) * moved.
+  %% {F} is folded away already.
+  hide_folded [dyn] : stepping(hide) * shows(F, folded) * why(wanted) -o unmoved.
+  %% {F} was folded away and the person asks for it: beside the middle.
+  forth_folded [dyn] : stepping(forth) * shows(F, folded) * why(wanted) * wants(folded) -o wants(beside) * moved.
+  %% {F} is on the screen already.
+  forth_out [dyn] : stepping(forth) * shows(F, S) * S : out * why(R) -o kept(F).
 }

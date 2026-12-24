@@ -1,0 +1,20 @@
+% the radio has the pane: the film that Nina starts is a card in the middle; the film that the person opens takes the pane, and the radio has ended
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(parked)
+do +not_at_settings
+do +able(radio)
+do +kind_is(stays)
+do +sight_is(anytime)
+do +ask_pane(radio)
+run
+do -sight_is(anytime)
+do +sight_is(parked_only)
+do +able(film)
+do +claim_pane(film)
+run
+do +ask_pane(film)
+run

@@ -1,0 +1,24 @@
+% a film is over the middle; the car moves: folded away at once, no step brings it; parked again: as the person wanted it
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(parked)
+do +able(film)
+do +kind_is(stays)
+do +sight_is(parked_only)
+do +ask_pane(film)
+run
+do +step(larger)
+run
+do -car_is(parked)
+do +car_is(driving)
+do +pane_asked
+run
+do +step(larger)
+run
+do -car_is(driving)
+do +car_is(parked)
+do +pane_asked
+run

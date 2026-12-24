@@ -1,0 +1,24 @@
+% navigation made smaller is "not now": beside the middle; a second swipe does not take it off the screen; its button does, and its tab brings it back
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(driving)
+do +able(nav)
+do +kind_is(returns)
+do +sight_is(anytime)
+do +ask_pane(nav)
+run
+do +step(larger)
+run
+do +step(smaller)
+run
+do +pane_asked
+run
+do +step(smaller)
+run
+do +step(hide)
+run
+do +ask_pane(nav)
+run

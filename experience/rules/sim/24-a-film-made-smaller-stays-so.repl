@@ -1,0 +1,22 @@
+% a film made smaller stays so: beside the middle though nothing holds it, then folded away
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(parked)
+do +able(film)
+do +kind_is(stays)
+do +sight_is(parked_only)
+do +ask_pane(film)
+run
+do +step(larger)
+run
+do +step(smaller)
+run
+do +pane_asked
+run
+do +step(smaller)
+run
+do +pane_asked
+run

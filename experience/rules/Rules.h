@@ -20,9 +20,9 @@ public:
         Atoms fired;          // the rules, with what they were about
         bool denied = false;  // a rule said so, or no rule took the request
         bool kept = false;
-        Atoms said;           // what else the rules concluded: dials(card), dials_none, typing, no_typing
+        Atoms said;           // what else the rules concluded: dials(card), typing; of the pane shows(F,S), why(R), moved
         bool taken = false;   // a rule took the request
-        size_t could = 0;     // how many rules could have taken it: more than one would be a draw
+        size_t could = 0;     // how many rules could fire at once, at any step: more than one would be a draw
     };
 
     explicit Rules(const std::string& image) : rt_(metis_rt_new(), &metis_rt_free) {
@@ -41,8 +41,10 @@ public:
         for (const auto& r : readings) in.push_back("+" + r), out.push_back("-" + r);
         put(in);
         Answer a;
-        ok(metis_rt_enabled(rt(), nullptr, nullptr, 0, &a.could));
         for (metis_rt_step_result result;;) {
+            size_t could = 0;
+            ok(metis_rt_enabled(rt(), nullptr, nullptr, 0, &could));
+            a.could = std::max(a.could, could);
             metis_rt_event event;
             ok(metis_rt_step(rt(), &result, &event));
             if (result != METIS_RT_FIRED) break;
@@ -52,7 +54,8 @@ public:
         a.taken = true;
         for (const auto& atom : state()) {
             const bool denied = begins(atom, "denied("), kept = begins(atom, "kept("), left = atom == request;
-            const bool said = !left && (begins(atom, "dials(") || atom == "dials_none" || atom == "typing" || atom == "no_typing");
+            const bool said = !left && (begins(atom, "dials(") || atom == "dials_none" || atom == "typing" || atom == "no_typing" || begins(atom, "shows(") ||
+                                        atom == "shows_none" || begins(atom, "why(") || atom == "moved" || atom == "unmoved");
             a.denied |= denied || left;
             a.kept |= kept;
             a.taken &= !left;
@@ -91,7 +94,7 @@ public:
     }
 
 private:
-    static constexpr size_t Most = 20;  // one request is one rule today
+    static constexpr size_t Most = 20;  // one request is one rule, or a few in a row for the pane
     static bool begins(const std::string& s, const char* with) { return s.rfind(with, 0) == 0; }
     metis_rt* rt() const { return rt_.get(); }
     void ok(metis_rt_status s) const {

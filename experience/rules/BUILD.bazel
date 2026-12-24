@@ -29,6 +29,17 @@ cc_test(
     deps = [":rules"],
 )
 
+# The left pane's rules alone, held to what always holds of it (ivx-docs HMI 20.11a).
+cc_test(
+    name = "pane_test",
+    size = "medium",
+    srcs = ["pane_test.cpp"],
+    args = ["$(location experience.rules)"],
+    copts = COPTS,
+    data = ["experience.rules"],
+    deps = [":rules"],
+)
+
 # The rules under a small host beside the reference, in random walks: the same open cards and the same answer.
 cc_test(
     name = "equal_test",
