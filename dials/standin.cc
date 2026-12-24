@@ -1,5 +1,6 @@
 // A stand-in for the car's two dials (README.md): six keys of the keyboards that are plugged in, whichever window has them.
-// It is given every key that is typed, so nothing here says or keeps one.
+// It is given every key that is typed, so nothing here says or keeps one. It opens no device by itself: which ones, the unit
+// of the emulator's image says (IVX_DIALS_STANDIN_FROM, IVX_DIALS_STANDIN_FINGERS). On a desk a touch screen made here is the desk's.
 #include "Drag.hh"
 #include "lib/DialSource.hh"
 
@@ -63,12 +64,16 @@ private:
     unsigned held_ = 0;
 };
 
-// Two fingers for a person who has a mouse: a touch screen that is not there (/dev/uinput). They come down on the left pane, go
+// Two fingers for a person who has a mouse: a touch screen that is not there, made by /dev/uinput, or a test's pipe that gets what
+// the screen would say. They come down on the left pane, go
 // sideways and are lifted, by the road that any finger takes. The places are the emulator's screen's, 1280 by 400.
 class Fingers {
 public:
-    Fingers() : fd_(::open("/dev/uinput", O_WRONLY | O_CLOEXEC)) {
-        if (fd_ < 0) return;
+    Fingers() {
+        const char* to = std::getenv("IVX_DIALS_STANDIN_FINGERS");
+        struct stat s;
+        if (!to || (fd_ = ::open(to, O_WRONLY | O_NONBLOCK | O_CLOEXEC)) < 0) return;
+        if (!::fstat(fd_, &s) && S_ISFIFO(s.st_mode)) return;
         uinput_setup screen{};
         screen.id = {BUS_VIRTUAL, 0, 0, 1};
         std::snprintf(screen.name, sizeof screen.name, "IVX stand-in: two fingers");
@@ -128,7 +133,7 @@ private:
         [[maybe_unused]] const auto n = ::write(fd_, &e, sizeof e);
     }
 
-    int fd_;
+    int fd_ = -1;
     int next_ = 1;
     bool down_ = false;
 };
@@ -169,10 +174,11 @@ private:
 
     void look() {
         const char* from = std::getenv("IVX_DIALS_STANDIN_FROM");
+        if (!from) return;
         std::error_code none;
         bool refused = false;
         const auto before = open_.size();
-        for (const auto& file : std::filesystem::directory_iterator(from ? from : "/dev/input", none)) {
+        for (const auto& file : std::filesystem::directory_iterator(from, none)) {
             const auto path = file.path().string();
             if (file.path().filename().string().rfind("event", 0) || open_.count(path)) continue;
             const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -233,7 +239,8 @@ private:
     }
 
     void run() {
-        node_.log().info(fingers_.there() ? "two fingers on the left pane: F8 smaller, F9 larger; anywhere: Ctrl and a drag of the mouse" : "no /dev/uinput: F8, F9 and Ctrl with the mouse are for nothing");
+        if (!std::getenv("IVX_DIALS_STANDIN_FROM")) node_.log().error("IVX_DIALS_STANDIN_FROM names no folder of keyboards: no dial here");
+        node_.log().info(fingers_.there() ? "two fingers on the left pane: F8 smaller, F9 larger; anywhere: Ctrl and a drag of the mouse" : "IVX_DIALS_STANDIN_FINGERS names no /dev/uinput: F8, F9 and Ctrl with the mouse are for nothing");
         for (;;) {
             look();
             for (const auto next = std::chrono::steady_clock::now() + std::chrono::seconds(2); std::chrono::steady_clock::now() < next;) {

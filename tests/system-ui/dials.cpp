@@ -9,15 +9,30 @@
 #include <QtQml/qqmlextensionplugin.h>
 #include <csignal>
 #include <cstdio>
+#include <filesystem>
 #include <fcntl.h>
 #include <linux/input.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 #define CHECK(condition) do { if (!(condition)) { qCritical() << "Failed at" << __LINE__ << #condition; return 1; } } while (false)
+
+// A device of the machine that this test runs on: a touch screen made there is the desk's, and a mouse taken is the person's.
+static bool touchesTheDesk(pid_t pid) {
+    std::error_code gone;
+    for (const auto& fd : std::filesystem::directory_iterator("/proc/" + std::to_string(pid) + "/fd", gone)) {
+        const auto to = std::filesystem::read_symlink(fd.path(), gone).string();
+        if (to.rfind("/dev/input", 0) == 0 || to.rfind("/dev/uinput", 0) == 0) {
+            qCritical("the stand-in has %s of this machine open", to.c_str());
+            return true;
+        }
+    }
+    return bool(gone);
+}
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
@@ -38,9 +53,28 @@ int main(int argc, char** argv) {
     QObject::connect(&shell.core, &ivx::Registry::dialed, [&] { ++moves; });
     shell.core.discoverPlugins({}, {}, [] { return ivx::Platform{}; });
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
-    if (!fork()) {
+    const auto touch = (folder + "/../fingers").toLocal8Bit();  // the touch screen's place: a pipe
+    int fingers = -1;
+    CHECK(!::mkfifo(touch, 0600) && (fingers = ::open(touch, O_RDWR | O_NONBLOCK | O_CLOEXEC)) >= 0);
+    qunsetenv("IVX_DIALS_STANDIN_FROM");
+    qunsetenv("IVX_DIALS_STANDIN_FINGERS");
+    if (const pid_t bare = fork(); !bare) {  // told of no device, it opens none
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        qunsetenv("LD_LIBRARY_PATH");
+        execl(argv[12], argv[12], nullptr);
+        std::_Exit(127);
+    } else {
+        QTest::qWait(700);
+        const bool bad = touchesTheDesk(bare);
+        ::kill(bare, SIGKILL);
+        ::waitpid(bare, nullptr, 0);
+        CHECK(!bad);
+    }
+    const pid_t standin = fork();
+    if (!standin) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);
         qputenv("IVX_DIALS_STANDIN_FROM", folder.toLocal8Bit());
+        qputenv("IVX_DIALS_STANDIN_FINGERS", touch);
         qunsetenv("LD_LIBRARY_PATH");
         execl(argv[12], argv[12], nullptr);
         std::_Exit(127);
@@ -73,6 +107,29 @@ int main(int argc, char** argv) {
     CHECK(!mark->isVisible());
     key(Left);
     CHECK(made.isEmpty());
+    CHECK(!touchesTheDesk(standin));
+    const auto swipe = [&](int code) {  // how far each finger went, of what the touch screen would say
+        input_event e[64];
+        while (::read(fingers, e, sizeof e) > 0) {}
+        int slot = 0, first[2] = {-1, -1}, last[2] = {-1, -1}, down = 0, up = 0;
+        give(code, 1), give(code, 0);
+        QTest::qWaitFor([&] {
+            for (ssize_t n; (n = ::read(fingers, e, sizeof e)) > 0;)
+                for (size_t i = 0; i < size_t(n) / sizeof *e; ++i) {
+                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_SLOT) slot = e[i].value;
+                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_TRACKING_ID) ++(e[i].value < 0 ? up : down);
+                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_POSITION_X) {
+                        if (first[slot] < 0) first[slot] = e[i].value;
+                        last[slot] = e[i].value;
+                    }
+                }
+            return up == 2;
+        }, 4000);
+        return down == 2 && up == 2 && last[0] - first[0] == last[1] - first[1] ? last[0] - first[0] : 0;
+    };
+    CHECK(swipe(KEY_F9) == 140);
+    CHECK(swipe(KEY_F8) == -140);
+    std::puts("PASS DIAL-00 F9 and F8 are two fingers side by side; no device of this machine is opened, named or not");
     key(RightForward);
     CHECK(on("one"));
     key(RightBack);
