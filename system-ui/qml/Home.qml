@@ -20,7 +20,7 @@ Item {
             objectName: "home.cards"
             width: page.width
         }
-        Rectangle {  // where the right dial stands, on the card's edge
+        Rectangle {  // where the right dial stands: Live's outline of a card that is pointed at (side.html, .pointed)
             id: mark
             objectName: "home.mark"
             readonly property Item card: home.host.marked
@@ -30,7 +30,8 @@ Item {
             width: card?.width ?? 0
             height: card?.height ?? 0
             color: "transparent"
-            border { color: Theme.accent; width: Theme.px(2) }
+            radius: Theme.px(14)
+            border { color: "#f2e87a54"; width: Theme.px(2) }
             onYChanged: show()
             onCardChanged: show()
             function show() {  // the page follows it
