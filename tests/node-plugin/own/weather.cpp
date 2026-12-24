@@ -41,15 +41,24 @@ int main(int argc, char** argv) {
     // The hours and the days are there, and the days are three from today on.
     const auto there = [&](const char* item) { return Rig::wait([&] { return core->ask(QString("text weather ") + item) != "nothing"; }, 3000); };
     CHECK(there("weather.hours.0") && there("weather.hours.11") && there("weather.days.1") && core->ask("grab weather full") == "ok");
+    {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day.
+        const auto all = QJsonDocument::fromJson(core->ask("call weather series {}").toUtf8()).object();
+        const auto hours = all["hours"].toArray();
+        const auto first = hours[0].toObject(), last = hours[hours.size() - 1].toObject();
+        CHECK(hours.size() == 80 && first["h"] == 1 && last["h"] == 6 && first["temp"] == 21 && first["sym"] == "lightrain" && first["feels"] == 21);
+        for (const char* key : {"t", "dew", "hum", "cloud", "low", "pres", "wind", "dir", "rain", "pop"}) CHECK(first.contains(key) && last.contains(key));
+        CHECK(first["t"].toString().endsWith("Z") && qAbs(QDateTime::fromString(first["t"].toString(), Qt::ISODate).secsTo(QDateTime::currentDateTime())) < 3700);
+        CHECK(all["lat"] == 48.5 && all["lon"] == -2.3 && all["invented"] == true && all["source"] == "Stand-in: not a real forecast");
+    }
     CHECK(rig.show(weather, "card") && Rig::wait([&] {  // Nina Live's line: now; today and the next two days, each with what is known of it
-        static const QRegularExpression line("^Stand-in: 21 °C, light rain; today light rain 21/\\d+ °C \\S+ mm, \\S+ light rain \\d+/36 °C \\S+ mm");
+        static const QRegularExpression line("^Stand-in: 21 °C, light rain; today [a-z ]+ 21/\\d+ °C( \\S+ mm)?, \\S+ [a-z ]+ \\d+/36 °C \\S+ mm");
         return line.match(core->ask("text weather weather.line")).hasMatch();
     }, 5000));
     std::printf("the card: %s\n", qPrintable(core->ask("text weather weather.line")));
     CHECK(core->ask("grab weather card") == "ok");
     CHECK(rig.show(weather, "full"));
     const auto request = QString::fromStdString(met.last());
-    CHECK(met.server.calls == 1 && request.startsWith("GET /weatherapi/locationforecast/2.0/compact?lat=48.5&lon=-2.3 HTTP/1.1\r\n"));
+    CHECK(met.server.calls == 1 && request.startsWith("GET /weatherapi/locationforecast/2.0/complete?lat=48.5&lon=-2.3 HTTP/1.1\r\n"));
     CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1 weather@example.org\r\n") && !request.contains("ookie"));
     std::puts("PASS WE-03 the forecast of the area, asked once and with nothing else in the question; the screen says stand-in");
 

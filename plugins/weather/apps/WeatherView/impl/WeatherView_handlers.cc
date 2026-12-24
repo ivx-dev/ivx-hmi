@@ -2,6 +2,8 @@
 #include "lib/WeatherView.hh"
 
 #include "SettingsView.h"
+#include <QDateTime>
+#include <QTimeZone>
 #include "lib/ivx_plugin_codecs.hh"
 #include "settings.hh"
 
@@ -20,6 +22,37 @@ QString word(WeatherPhase p) {
     case WEATHER_NOT_SET_UP: return "notSetUp";
     default: return {};  // of a later weather
     }
+}
+
+// What Nina Live's weather card reads (nina-kiosk nina-weather.js, the event weather_series): its names, and a value that
+// is not known is not there. Snow in cm is not Met.no's to give.
+std::optional<QVariantMap> series(WeatherInView::Ref& plugin) {
+    const auto r = rt::call<WeatherSeries>(plugin, WeatherSeriesGet{}, 0, 1000);
+    if (r.tag != rt::CallTag::Reply) return std::nullopt;
+    QVariantList hours;
+    for (size_t i = 0; i < r.reply.points_count; ++i) {
+        const auto& p = r.reply.points[i];
+        QVariantMap h{{"t", QDateTime::fromSecsSinceEpoch(qint64(p.at), QTimeZone::UTC).toString(Qt::ISODate)}, {"temp", p.celsius}, {"feels", p.feels}};
+        if (p.hours) h["h"] = p.hours;
+        if (*p.symbol) h["sym"] = QString::fromUtf8(p.symbol);
+        if (p.dew_count) h["dew"] = p.dew[0];
+        if (p.humidity_count) h["hum"] = p.humidity[0];
+        if (p.cloud_count) h["cloud"] = p.cloud[0];
+        if (p.low_count) h["low"] = p.low[0];
+        if (p.pressure_count) h["pres"] = p.pressure[0];
+        if (p.wind_count) h["wind"] = p.wind[0];
+        if (p.from_count) h["dir"] = p.from[0];
+        if (p.rain_count) h["rain"] = p.rain[0];
+        if (p.chance_count) h["pop"] = p.chance[0];
+        hours.append(h);
+    }
+    QVariantMap out{{"done", true}, {"hours", hours}, {"invented", r.reply.invented}, {"standIn", r.reply.stand_in},
+                    {"source", r.reply.invented ? "Stand-in: not a real forecast" : "MET Norway (api.met.no), CC BY 4.0"}};
+    if (r.reply.place_count) {
+        out["lat"] = r.reply.place[0].latitude_tenths / 10.0;
+        out["lon"] = r.reply.place[0].longitude_tenths / 10.0;
+    }
+    return out;
 }
 
 }  // namespace
@@ -47,6 +80,7 @@ QVariantMap WeatherInView::map(const State& s) {
 std::optional<QVariantMap> WeatherInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell&) {
     if (ivx::isSettings(call))
         return ivx::settings<WeatherSettingsGet, WeatherSettingsSet, WeatherSettingsNow, WeatherSettingsAnswer>(plugin, call);
+    if (call.operation == QLatin1String("series")) return series(plugin);
     if (call.operation != QLatin1String("ahead")) return QVariantMap{{"done", false}};
     const auto r = rt::call<WeatherForecast>(plugin, WeatherAhead{}, 0, 1000);
     if (r.tag != rt::CallTag::Reply) return std::nullopt;

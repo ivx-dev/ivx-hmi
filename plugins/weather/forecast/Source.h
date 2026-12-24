@@ -56,6 +56,7 @@ public:
     State state(int64_t now) const;
     // Empty unless the state is Ready.
     const std::vector<Step>& steps(int64_t now) const;
+    const std::optional<Area>& of() const { return of_; }  // what the steps are the forecast of
     // Seconds since the service last stood by this forecast.
     int64_t age(int64_t now) const { return now - confirmed_; }
     Service service() const { return service_; }  // as its last answer was, since the yes

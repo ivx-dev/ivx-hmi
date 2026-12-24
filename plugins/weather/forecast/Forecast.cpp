@@ -1,6 +1,7 @@
 #include "Forecast.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 
@@ -81,6 +82,12 @@ std::vector<Step> read(const std::string& body, std::string& why) {
             return {};
         }
         Step step{.at = *at, .celsius = *celsius, .wind = number(details, "wind_speed", 0, 150)};
+        step.from = number(details, "wind_from_direction", 0, 360);
+        step.dew = number(details, "dew_point_temperature", -120, 60);
+        step.humidity = number(details, "relative_humidity", 0, 105);  // a little over 100 is measured, too
+        step.cloud = number(details, "cloud_area_fraction", 0, 100);
+        step.low = number(details, "cloud_area_fraction_low", 0, 100);
+        step.pressure = number(details, "air_pressure_at_sea_level", 800, 1100);
         for (const auto& [name, hours] : {std::pair{"next_1_hours", 1}, std::pair{"next_6_hours", 6}}) {
             const Json* next = member(data, name);
             if (!next) continue;
@@ -88,6 +95,7 @@ std::vector<Step> read(const std::string& body, std::string& why) {
             if (const Json* symbol = member(member(next, "summary"), "symbol_code"); symbol && symbol->is_string())
                 step.symbol = symbol->get<std::string>();
             step.rain = number(member(next, "details"), "precipitation_amount", 0, 1000);
+            step.chance = number(member(next, "details"), "probability_of_precipitation", 0, 100);
             break;
         }
         steps.push_back(std::move(step));
@@ -114,6 +122,29 @@ const Step* current(const std::vector<Step>& steps, int64_t now) {
     for (size_t i = 0; i < steps.size(); ++i)
         if (now >= steps[i].at && now < end(steps, i)) return &steps[i];
     return nullptr;
+}
+
+std::vector<Step> ahead(const std::vector<Step>& steps, int64_t now, size_t count) {
+    size_t first = 0;
+    while (first < steps.size() && end(steps, first) <= now) ++first;
+    const auto from = steps.begin() + first;
+    return {from, from + std::min(count, steps.size() - first)};
+}
+
+double feels(const Step& step) {
+    const double t = step.celsius, wind = step.wind.value_or(0) * 3.6;  // km/h
+    if (t <= 10 && wind > 4.8) {  // Environment Canada and the US NWS, 2001
+        const double v = std::pow(wind, 0.16);
+        return 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v;
+    }
+    if (t >= 27 && step.humidity) {  // Rothfusz, NWS SR 90-23, in °F; it holds from 40 % on, and never cools
+        const double f = t * 1.8 + 32, h = *step.humidity;
+        if (h < 40) return t;
+        const double index = -42.379 + 2.04901523 * f + 10.14333127 * h - 0.22475541 * f * h - 6.83783e-3 * f * f -
+                             5.481717e-2 * h * h + 1.22874e-3 * f * f * h + 8.5282e-4 * f * h * h - 1.99e-6 * f * f * h * h;
+        return std::max(t, (index - 32) / 1.8);
+    }
+    return t;
 }
 
 Moment moment(int64_t at) {

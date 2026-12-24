@@ -14,9 +14,14 @@ struct Step {
     int64_t at = 0;               // Unix seconds
     double celsius = 0;
     std::optional<double> wind;   // m/s
+    std::optional<double> from;   // degrees, where the wind comes from
+    std::optional<double> dew;    // °C
+    std::optional<double> humidity, cloud, low;  // %; low: the clouds near the ground
+    std::optional<double> pressure;  // hPa at sea level
     int hours = 0;                // what symbol and rain cover from `at` on: 1, 6, or 0 when there is neither
     std::string symbol;           // Met.no's, "lightrainshowers_day"
     std::optional<double> rain;   // mm over these hours
+    std::optional<double> chance; // % that there is any; Met.no gives it for some places only
 };
 
 inline constexpr size_t kMaxBody = 1024 * 1024;
@@ -30,6 +35,13 @@ std::string_view condition(std::string_view symbol);
 
 // The step that holds now; nullptr when the forecast does not reach now (or the clock is wrong).
 const Step* current(const std::vector<Step>& steps, int64_t now);
+
+// From the step that holds now on, at most `count`: what a graph draws. Empty when the forecast ends before now.
+std::vector<Step> ahead(const std::vector<Step>& steps, int64_t now, size_t count);
+
+// What it feels like: the wind chill where that is defined (10 °C and less, wind over 4.8 km/h), the heat index from
+// 27 °C on, else the temperature.
+double feels(const Step& step);
 
 struct Moment {
     int month = 0, day = 0, hour = 0, minute = 0;  // of the car's time zone

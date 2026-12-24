@@ -57,6 +57,37 @@ message WeatherForecast {
     repeated WeatherDay days = 7;
 }
 
+message WeatherPoint {
+    uint64 at = 1;
+    uint32 hours = 2;
+    float celsius = 3;
+    float feels = 4;
+    repeated float dew = 5;
+    repeated float humidity = 6;
+    repeated float cloud = 7;
+    repeated float low = 8;
+    repeated float pressure = 9;
+    repeated float wind = 10;
+    repeated float from = 11;
+    repeated float rain = 12;
+    repeated float chance = 13;
+    string symbol = 14;
+}
+
+message WeatherPlace {
+    sint32 latitude_tenths = 1;
+    sint32 longitude_tenths = 2;
+}
+
+message WeatherSeries {
+    system_ivx_plugin.PluginStamp stamp = 1;
+    WeatherPhase phase = 2;
+    bool stand_in = 3;
+    bool invented = 4;
+    repeated WeatherPlace place = 5;
+    repeated WeatherPoint points = 6;
+}
+
 message WeatherSettings {
     bool send_area = 1;
 }
@@ -78,6 +109,10 @@ message WeatherNow {
 }
 
 message WeatherAhead {
+    // empty body
+}
+
+message WeatherSeriesGet {
     // empty body
 }
 

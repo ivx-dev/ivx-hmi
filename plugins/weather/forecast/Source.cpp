@@ -68,7 +68,7 @@ std::optional<Request> Source::due(int64_t now) {
     asking_ = area_;
     asked_ = now;
     Request out{.number = ++number_,
-                .url = "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=" + degrees(area_->latitude) +
+                .url = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=" + degrees(area_->latitude) +
                        "&lon=" + degrees(area_->longitude)};
     if (kept(now) && of_ == area_) out.modifiedSince = modified_;
     return out;

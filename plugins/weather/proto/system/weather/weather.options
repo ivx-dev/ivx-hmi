@@ -15,5 +15,17 @@ system_weather.WeatherState.now   max_count:1
 system_weather.WeatherState.today   max_count:1
 system_weather.WeatherForecast.steps   max_count:12
 system_weather.WeatherForecast.days   max_count:8
+system_weather.WeatherPoint.dew   max_count:1
+system_weather.WeatherPoint.humidity   max_count:1
+system_weather.WeatherPoint.cloud   max_count:1
+system_weather.WeatherPoint.low   max_count:1
+system_weather.WeatherPoint.pressure   max_count:1
+system_weather.WeatherPoint.wind   max_count:1
+system_weather.WeatherPoint.from   max_count:1
+system_weather.WeatherPoint.rain   max_count:1
+system_weather.WeatherPoint.chance   max_count:1
+system_weather.WeatherPoint.symbol   max_size:48
+system_weather.WeatherSeries.place   max_count:1
+system_weather.WeatherSeries.points   max_count:120
 system_weather.WeatherSettingsNow.set_back   max_size:32 max_count:4
 system_weather.WeatherSettingsAnswer.wrong   max_size:32

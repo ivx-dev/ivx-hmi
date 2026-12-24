@@ -40,7 +40,7 @@ int main() {
         s.place(kOslo, 0);
         const auto r = s.due(0);
         CHECK(r && s.state(0) == State::Loading);
-        CHECK(r->url == "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=59.9&lon=10.8");
+        CHECK(r->url == "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=59.9&lon=10.8");
         CHECK(r->modifiedSince.empty());
         CHECK(!s.due(0));  // one at a time
     }

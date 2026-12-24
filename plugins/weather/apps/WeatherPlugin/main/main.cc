@@ -185,6 +185,8 @@ int main(int argc, char** argv) {
             weather_plugin_cfg, weather_plugin);
         config_mux.register_call<WeatherAhead, WeatherForecast>(
             weather_plugin_cfg, weather_plugin);
+        config_mux.register_call<WeatherSeriesGet, WeatherSeries>(
+            weather_plugin_cfg, weather_plugin);
         config_mux.register_call<WeatherSettingsGet, WeatherSettingsNow>(
             weather_plugin_cfg, weather_plugin);
         config_mux.register_call<WeatherSettingsSet, WeatherSettingsAnswer>(

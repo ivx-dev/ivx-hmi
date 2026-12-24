@@ -33,6 +33,13 @@ M = [
  (F, "one day too many", "sums.size() == count", "sums.size() == count + 1"),
  (F, "any trace is rain", "value_or(0) >= 0.1", "value_or(0) > 0"),
  (F, "rain past the hours asked for", "if (steps[i].at >= now + int64_t{hours} * 3600) break;", ""),
+ (F, "calm air chills", "t <= 10 && wind > 4.8", "t <= 10"),
+ (F, "wind chills a warm day", "t <= 10 && wind > 4.8", "wind > 4.8"),
+ (F, "dry heat by a formula for damp", "if (h < 40) return t;", ""),
+ (F, "damp heat that cools", "std::max(t, (index - 32) / 1.8)", "(index - 32) / 1.8 - 1"),
+ (F, "the graph begins in the past", "while (first < steps.size() && end(steps, first) <= now) ++first;", ""),
+ (F, "low clouds are all clouds", '"cloud_area_fraction_low"', '"cloud_area_fraction"'),
+ (F, "the chance is not read", 'step.chance = number(', 'if (false) step.chance = number('),
  # due() asks for the yes a second time; with the place gone that changes nothing, so it has no entry.
  (S, "a place kept without the yes", "if (!allowed_ || (area && !valid(*area))) return;", "if (area && !valid(*area)) return;"),
  (S, "a no keeps the place", "if (!yes) area_.reset();", ""),

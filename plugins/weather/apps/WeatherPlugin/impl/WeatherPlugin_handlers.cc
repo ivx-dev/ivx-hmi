@@ -252,6 +252,36 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     return m;
 }
 
+WeatherSeries WeatherPlugin::handle_call(const WeatherSeriesGet&, WeatherPluginState& s) {
+    WeatherSeries m{};
+    stamp(m, s);
+    m.phase = phase(s);
+    m.stand_in = s.standIn;
+    m.invented = s.invented;
+    const auto one = [](auto& to, pb_size_t& count, const std::optional<double>& from) {
+        if (from) to[count++] = static_cast<float>(*from);
+    };
+    for (const auto& step : w::ahead(s.source.steps(running()), std::time(nullptr), std::size(m.points))) {
+        auto& p = m.points[m.points_count++];
+        p.at = static_cast<uint64_t>(step.at);
+        p.hours = static_cast<uint32_t>(step.hours);
+        p.celsius = static_cast<float>(step.celsius);
+        p.feels = static_cast<float>(w::feels(step));
+        one(p.dew, p.dew_count, step.dew);
+        one(p.humidity, p.humidity_count, step.humidity);
+        one(p.cloud, p.cloud_count, step.cloud);
+        one(p.low, p.low_count, step.low);
+        one(p.pressure, p.pressure_count, step.pressure);
+        one(p.wind, p.wind_count, step.wind);
+        one(p.from, p.from_count, step.from);
+        one(p.rain, p.rain_count, step.rain);
+        one(p.chance, p.chance_count, step.chance);
+        put(p.symbol, step.symbol);
+    }
+    if (const auto& of = s.source.of(); m.points_count && of) m.place[m.place_count++] = {of->latitude, of->longitude};
+    return m;
+}
+
 WeatherSettingsNow WeatherPlugin::handle_call(const WeatherSettingsGet&, WeatherPluginState& s) { return set(s); }
 
 WeatherSettingsAnswer WeatherPlugin::handle_call(const WeatherSettingsSet& m, WeatherPluginState& s) {

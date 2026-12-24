@@ -52,6 +52,35 @@ message WeatherForecast {
     repeated WeatherStep steps [max_count:12]
     repeated WeatherDay days [max_count:8]
 }
+// The whole forecast from now on, as the graph draws it: hours for two or three days, then steps of six.
+message WeatherPoint {
+    uint64 at                       // Unix s
+    uint32 hours                    // that symbol, rain and chance are for: 1 or 6; 0: there are none
+    float celsius
+    float feels                     // like: wind chill or heat index, else the same
+    repeated float dew [max_count:1]        // °C
+    repeated float humidity [max_count:1]   // %
+    repeated float cloud [max_count:1]      // %, all of them
+    repeated float low [max_count:1]        // %, those near the ground
+    repeated float pressure [max_count:1]   // hPa at sea level
+    repeated float wind [max_count:1]       // m/s
+    repeated float from [max_count:1]       // degrees, where the wind comes from
+    repeated float rain [max_count:1]       // mm over these hours
+    repeated float chance [max_count:1]     // % that there is any
+    string symbol [max_size:48]     // Met.no's, "lightrainshowers_day"; empty: not known
+}
+message WeatherPlace {              // the area's middle, for sunrise and sunset; never finer than it is sent
+    sint32 latitude_tenths
+    sint32 longitude_tenths
+}
+message WeatherSeries {
+    PluginStamp stamp
+    WeatherPhase phase
+    bool stand_in
+    bool invented
+    repeated WeatherPlace place [max_count:1]
+    repeated WeatherPoint points [max_count:120]    // only with WEATHER_READY; Met.no gives about 90
+}
 // What a person can set; the words for the person are in plugin.yaml. It is the car's yes, whoever sits in it.
 message WeatherSettings {
     bool send_area = false          // the car's area, about 11 km wide, may go to the weather service
@@ -68,13 +97,15 @@ message WeatherSettingsAnswer {
 }
 message WeatherNow { }
 message WeatherAhead { }
+message WeatherSeriesGet { }
 message WeatherSettingsGet { }
 message WeatherSettingsSet { WeatherSettings settings }
 
-// Nina reads the first two. The settings are the person's.
+// Nina reads the first two. The series is the card's, the settings are the person's.
 interface clientServer WeatherControl {
     operation Now(in request: WeatherNow) returns WeatherState   // reads
     operation Ahead(in request: WeatherAhead) returns WeatherForecast   // reads
+    operation Series(in request: WeatherSeriesGet) returns WeatherSeries   // reads
     operation SettingsGet(in request: WeatherSettingsGet) returns WeatherSettingsNow   // reads
     operation SettingsSet(in request: WeatherSettingsSet) returns WeatherSettingsAnswer
 }

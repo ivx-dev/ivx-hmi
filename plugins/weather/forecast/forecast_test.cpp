@@ -100,6 +100,28 @@ int main(int argc, char** argv) {
         CHECK(good(all(many)).size() == kMaxSteps);
     }
 
+    // What the graph draws: each number of its own field, and what is not given is not there.
+    {
+        const auto s = good(all(step(t12, R"("air_temperature":2,"wind_speed":5,"wind_from_direction":270,"dew_point_temperature":-1.5,)"
+                                          R"("relative_humidity":80,"cloud_area_fraction":90,"cloud_area_fraction_low":60,"air_pressure_at_sea_level":1021)",
+                                     R"(,"next_1_hours":{"summary":{"symbol_code":"rain"},"details":{"precipitation_amount":0.4,"probability_of_precipitation":70}})") + "," +
+                                step(t13, R"("air_temperature":2,"wind_from_direction":361,"relative_humidity":-1,"cloud_area_fraction":101,"air_pressure_at_sea_level":0)")));
+        CHECK(s[0].from == 270 && s[0].dew == -1.5 && s[0].humidity == 80 && s[0].cloud == 90 && s[0].low == 60 && s[0].pressure == 1021 && s[0].chance == 70);
+        CHECK(!s[1].from && !s[1].dew && !s[1].humidity && !s[1].cloud && !s[1].low && !s[1].pressure && !s[1].chance);
+        CHECK(ahead(s, kNoon, 9).size() == 2 && ahead(s, kNoon + kHour - 1, 9).size() == 2 && ahead(s, kNoon + kHour, 9).size() == 1);
+        CHECK(ahead(s, kNoon + kHour, 9)[0].at == kNoon + kHour && ahead(s, kNoon + 2 * kHour, 9).empty() && ahead(s, kNoon, 1).size() == 1);
+        CHECK(ahead(s, 0, 9).size() == 2 && ahead({}, 0, 9).empty());
+    }
+    // As the two weather services' own tables have it, to a degree.
+    {
+        const auto near = [](const Step& s, double c) { return std::abs(feels(s) - c) < 0.6; };
+        CHECK(near({.celsius = -10, .wind = 20 / 3.6}, -18) && near({.celsius = 0, .wind = 30 / 3.6}, -6.5) && near({.celsius = 10, .wind = 40 / 3.6}, 6));
+        CHECK(near({.celsius = 32.2, .humidity = 70}, 41.1) && near({.celsius = 30, .humidity = 90}, 40.6));
+        CHECK(feels({.celsius = 11, .wind = 20}) == 11 && feels({.celsius = 5, .wind = 1}) == 5 && feels({.celsius = 5}) == 5);
+        CHECK(feels({.celsius = 26, .humidity = 90}) == 26 && feels({.celsius = 40}) == 40 && feels({.celsius = 38, .humidity = 35}) == 38);
+        CHECK(feels({.celsius = 27, .humidity = 40}) >= 27);
+    }
+
     // The words.
     CHECK(condition("clearsky_night") == "clear" && condition("fair_day") == "mostly clear");
     CHECK(condition("partlycloudy_polartwilight") == "partly cloudy" && condition("cloudy") == "cloudy");

@@ -7,6 +7,7 @@ import "system/weather/weather.proto";
 service WeatherControl {
     rpc Now(WeatherNow) returns (WeatherState) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc Ahead(WeatherAhead) returns (WeatherForecast) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Series(WeatherSeriesGet) returns (WeatherSeries) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc SettingsGet(WeatherSettingsGet) returns (WeatherSettingsNow) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc SettingsSet(WeatherSettingsSet) returns (WeatherSettingsAnswer);
 }

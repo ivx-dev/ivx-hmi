@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     const auto now = rig.read("and now", "weather_now");
     CHECK(now.contains("WEATHER_READY") && now.contains("\"stand_in\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
     const auto ahead = rig.read("and later", "weather_ahead");
-    CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":32") && ahead.contains("\"days\""));
+    CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":35.74") && ahead.contains("\"days\""));
     std::puts("PASS WN-04 she reads the forecast, and that the place is a stand-in's");
 
     // No forecast, and why: in her core's words, from the plugin's link.
