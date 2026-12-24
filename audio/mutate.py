@@ -40,6 +40,7 @@ M = [
  ("own stream unmuted before the others are confirmed", "mute = l->state == LeaseState::Pending && !othersReady(*l);", "mute = false;"),
  ("duck readiness against the last desired value", "same(p->second.confirmed, config_.trim(s.role) * duck(s));", "(!p->second.desired || same(p->second.confirmed, *p->second.desired));"),
  ("relative steps from the confirmed value", "    if (base_) {\n        current = *base_;  // where AUD is taking it", "    if (false) {\n        current = *base_;  // where AUD is taking it"),
+ ("a manual pause undone when the interruption ends (AUD-T06, HMI-T12)", "            l->restored && playing);", "            l->restored);"),
  ("ducks stack multiplicatively", "g = std::min(g, gain);", "g = g * gain;"),
  ("a service's stream known by any unit", "if (s.unit != n.info.unit) continue;", ""),
  ("a service for any caller", "|| !s->second.clients.count(client.app)", ""),

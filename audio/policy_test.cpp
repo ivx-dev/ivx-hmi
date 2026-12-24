@@ -1,5 +1,5 @@
 // IVX-AUD step 2: the playback-focus policy core against the simulated backend,
-// with a fake clock. Acceptance scenarios AUD-T01/T02/T04/T05/T07/T12/T13/T15/T33
+// with a fake clock. Acceptance scenarios AUD-T01/T02/T04/T05/T06/T07/T12/T13/T15/T33
 // (IVX-AUD §16), the §7 example, and the enforcement rules of §5/§8 and the
 // step-1 review (bounds, second writer, backend restart, binding, unbound streams).
 #include "Policy.h"
@@ -351,6 +351,61 @@ int t07SourceChange() {
         CHECK(!r.last(m.lease)->resume);
     }
     std::puts("PASS AUD-T07 source changed during an interruption: the old source is not resumed");
+    return 0;
+}
+
+// A call is no role of the car's yet (IVX-AUD §6): the test gives it one, that pauses all else.
+Config withCall() {
+    Config c = Config::reference();
+    for (const auto& role : c.roles) {
+        c.rules.push_back({"call", role, Action::Pause, 1.0});
+        c.rules.push_back({role, "call", Action::Delay, 1.0});
+    }
+    c.roles.push_back("call");
+    c.rules.push_back({"call", "call", Action::Delay, 1.0});
+    c.registrations["phone"] = "call";
+    return c;
+}
+
+int t06PauseDuringCall() {
+    for (const bool before : {false, true}) {  // paused in the call, or before it
+        Rig r(withCall());
+        App radio = r.app(100, "radio"), phone = r.app(400, "phone");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        CHECK(r.state(m.lease) == LeaseState::Active);
+        const auto pause = [&] {
+            CHECK(r.aud.reportIntent(radio.id, radio.reg.stream, Intent::Paused) == Reason::None);
+            return 0;
+        };
+        if (before) {
+            if (pause()) return 1;
+            r.sim.setRunning(radio.node, false);
+            r.settle();
+        }
+        const Response c = r.ask(phone, FocusMode::GainTransient);
+        r.sim.setRunning(radio.node, false);
+        r.settle();
+        CHECK(r.state(c.lease) == LeaseState::Active && r.state(m.lease) == LeaseState::Suspended);
+        if (!before && pause()) return 1;
+        r.drop(phone, c);
+        r.settle();
+        CHECK(r.last(m.lease)->notice == Notice::Restored && !r.last(m.lease)->resume);
+    }
+    {   // The control: nobody paused it, so it may go on.
+        Rig r(withCall());
+        App radio = r.app(100, "radio"), phone = r.app(400, "phone");
+        const Response m = r.ask(radio, FocusMode::Gain);
+        r.settle();
+        const Response c = r.ask(phone, FocusMode::GainTransient);
+        r.sim.setRunning(radio.node, false);
+        r.settle();
+        r.drop(phone, c);
+        r.settle();
+        CHECK(r.last(m.lease)->notice == Notice::Restored && r.last(m.lease)->resume);
+    }
+    std::puts("PASS AUD-T06 user pauses during call: no automatic resume");
+    std::puts("PASS HMI-T12 manual pause before interruption: playback remains paused");
     return 0;
 }
 
@@ -929,7 +984,7 @@ int systemPart() {
 int main() {
     int failed = 0;
     for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
-                      t04TwoDucks, t05VolumeWhileDucked, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
+                      t04TwoDucks, t05VolumeWhileDucked, t06PauseDuringCall, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
                       backendRestart, bindingAndUnbound, controlAndContext, tokens,
                       units, systemPart})
