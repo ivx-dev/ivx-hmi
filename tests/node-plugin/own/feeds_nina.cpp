@@ -41,9 +41,8 @@ int main(int argc, char** argv) {
     // It hangs, and so does the supervisor, or another process would answer.
     const int hung = Rig::pid(feeds), over = rig.supervisor->process.processId();
     CHECK(hung && ::kill(over, SIGSTOP) == 0 && ::kill(hung, SIGSTOP) == 0);
-    std::tie(right, said) = rig.ask("the news, while it hangs", "feeds_news", "{}", "failed");
-    // Her words, not `right`: nina-car-try takes "failed" for a deed's alone, and looks for a judgement.
-    CHECK(said.contains(R"("status":"failed","text":"News did not answer. Say so.")") && !said.contains("Bridge"));
+    // The whole answer, so no old news is in it.
+    CHECK(rig.without("the news, while it hangs", "feeds_news", "{}", "failed").contains(R"("status":"failed","text":"News did not answer. Say so."})"));
     CHECK(::kill(hung, SIGKILL) == 0 && ::kill(over, SIGCONT) == 0 && rig.attached(2));
     std::puts("PASS NF-04 it does not answer: she is told that, and no old news");
 
