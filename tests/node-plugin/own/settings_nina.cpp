@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     std::printf("her state: %s\n", qPrintable(js("JSON.stringify(state)")));
     Rig::wait([] { return false; }, 2500);  // its picture comes up
     rig.core->ask("grab settings nina-settings-real");  // with TEST_UNDECLARED_OUTPUTS_DIR
-    CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble,models");
+    CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble");  // her car core has no task runner: no card of her models
     CHECK(says("document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('.pl').length", "1"));
     CHECK(js("[...document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('button, input, select')].filter(at => at.checkVisibility()).length") == "0");
     js("(document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('details').forEach(at => at.open = true), 1)");
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     // Its two values by the two dials, as the System UI tells of them.
     const auto dial = [&](const char* which, int by) { js(QString("(ivx.turned({dial: '%1', by: %2}), 1)").arg(which).arg(by)); };
     const auto where = [&](const char* want) { return says(of(".d") + ".value", want); };
-    const QString held = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.content > .note:last-child').textContent.startsWith('The dials')";
+    const QString held = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.dials').classList.contains('held')";
     CHECK(where("1.0") && says(of(".who") + ".cx.baseVal.value.toFixed(2)", "1.25"));
     dial("in", 0);
     for (int i = 0; i < 9 && js("document.querySelector('main').children[" + QString::number(i) + "].localName") != "nina-bubble-card"; ++i) dial("right", 1);

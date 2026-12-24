@@ -15,9 +15,11 @@ const Cards = [
     // Her voice in a car, and not the music: the car's sound is its own.
     {tag: "nina-bubble-card", from: s => s.prefs?.bubble, needs: ["bubble"], config: {room: 2.5}, parts: {
         ".minus": "quieter", ".plus": "louder", ".hear": "sample", ".row:has(.d)": "bubble_here", ".reset": "bubble_reset"},
-        words: {".sub": "how far her voice carries", ".content > .note:last-child": "Drag the bubble's edge, or − and +: her voice carries to it. The dot is you: put it where you sit, size the bubble until she is comfortable, then Save. The music has the volume in the bar."},
-        style: ".plan { width: auto !important; height: 190px; margin: 0 auto; }"},     // beside it the page is dragged,
-    {tag: "nina-models-card", from: s => s.facts?.settings, needs: [], parts: {     // without a task runner it says that there is none
+        // Live's words; after them the car's dials, which Live does not have.
+        after: "The dials: left, where you sit; right, how far she carries. Press left to save, right to leave.",
+        style: ".plan { width: auto !important; height: 190px; margin: 0 auto; } .dials.held { color: var(--accent, #d97757); }"},     // beside it the page is dragged,
+    // Without a task runner Live's card says so in its one line: here a card is shown for what she answers for, so it is not.
+    {tag: "nina-models-card", from: s => s.facts?.settings?.task_models, needs: [], parts: {
         ".where, .lm, .save, .content > .note:last-child": "task_models",
         ".refresh": "task_models_refresh", ".think": "task_thinking"}},
 ]
@@ -92,10 +94,7 @@ function mark() {
 function hold(on) {
     clearTimeout(unused)
     if (on) unused = setTimeout(() => hold(false), 30000)
-    if (on !== held && bubble) {
-        const note = bubble.shadowRoot.querySelector(".content > .note:last-child")
-        note.textContent = on ? "The dials: left, where you sit; right, how far she carries. Press left to save, right to leave." : note.said
-    }
+    bubble?.shadowRoot.querySelector(".dials")?.classList.toggle("held", on)
     held = on
     mark()
 }
@@ -121,24 +120,25 @@ addEventListener("pointerdown", event => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) { stands = -1; hold(false) } })
 
 let drawn = 0
-function made({tag, config, parts, words, icon, style: own = ""}, does) {
+function made({tag, config, parts, words, after, icon, style: own = ""}, does) {
     const card = document.createElement(tag)
     card.setConfig(config || {})
     const at = card.shadowRoot, not = Object.keys(parts).filter(part => !does.includes(parts[part]))
-    if (tag === "nina-settings-card") {
-        if (!does.includes("look") && !does.includes("temperament")) not.push(".save")
-        if (!does.includes("look")) words = {".sub": "when she keeps quiet"}
-        else if (!does.includes("temperament")) words = {".sub": "her look, and when she keeps quiet"}
-    }
+    // Live's titles as Live has them: what she does not do here is left out, and the title stays.
+    if (tag === "nina-settings-card" && !does.includes("look") && !does.includes("temperament")) not.push(".save")
     for (const [part, said] of Object.entries(words || {})) at.querySelector(part).textContent = said
+    if (after) {
+        const note = document.createElement("div")
+        note.className = "note dials"
+        note.textContent = after
+        at.querySelector(".content").append(note)
+    }
     if (icon) at.querySelector(".icon ha-icon").setAttribute("icon", icon)     // Live's own is not in its drawings
     const style = document.createElement("style")
     style.textContent = own + not.map(part => `:is(${part}) { display: none !important; }`).join("\n")
     at.append(style)
     if (tag === "nina-bubble-card") {
         bubble = card
-        const note = at.querySelector(".content > .note:last-child")
-        note.said = note.textContent
         dot(card)
     }
     return card

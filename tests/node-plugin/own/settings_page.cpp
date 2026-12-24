@@ -31,7 +31,12 @@ int main(int argc, char** argv) {
     CHECK(js("shown('persona', '.who', '.pvoice', '.hold')") == "110" && js("shown('bubble', '.plan', '.hear', '.plus', '.d', '.reset')") == "11000");
     CHECK(says("shown('models', '.m', '.save', '.think', '.refresh')", "1100") && js("shown('plugins', '.pl', '.plugsw', '.pl button', '.from', '.refresh')") == "11000");
     CHECK(js("(r => r.height > 180 && r.height < 200 && r.width < 400)(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan').getBoundingClientRect())") == "true");
-    std::puts("PASS NS-06 five cards in Live's order, and of each what she says that she does");
+    // Live's words, word for word; the car's dials after Live's note, not in its place.
+    const QString of = "document.querySelector('nina-%1-card').shadowRoot.querySelector('%2').textContent";
+    CHECK(js(of.arg("settings", ".sub")) == "her look and her temperament" && js(of.arg("bubble", ".sub")) == "how far her voice and the music carry");
+    CHECK(js(of.arg("bubble", ".content > .note:nth-last-child(2)")).startsWith("Drag the bubble's edge, or − and +: her voice and the music carry to it.")
+          && js(of.arg("bubble", ".content > .note:last-child")).startsWith("The dials: left, where you sit"));
+    std::puts("PASS NS-06 five cards in Live's order and Live's words, and of each what she says that she does");
 
     // What a list is chosen from is in the page: the engine's own is not in the window's picture.
     const auto middle = [&](const QString& of) {
@@ -122,6 +127,10 @@ int main(int argc, char** argv) {
     CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,settings,models") && js("shown('models', '.ml', '.where', '.save', '.think', '.refresh')") == "10000");
     CHECK(js("shown('settings', '.persona', '.dndw', '.dndadd', '.greetw', '.save', '.w0')") == "011000");
     std::puts("PASS NS-07 a Nina that does not say what she does: do not disturb, as before");
+    // Her models are a card only where she has a task runner: else Live's one line, "no task runner", is not shown.
+    js("(__ninaTransport.call = async (...a) => { const s = await before(...a); if (s?.facts?.settings) delete s.facts.settings.task_models; return s }, __ninaTransport.stream().dispatchEvent(new Event('up')), 1)");
+    CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,persona,settings,bubble"));
+    std::puts("PASS NS-10 without a task runner there is no card of her models");
     CHECK(rig.supervisor->end());
     return 0;
 }
