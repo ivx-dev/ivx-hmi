@@ -35,5 +35,23 @@ int main(int argc, char** argv) {
     const auto ahead = rig.ask("and later", "weather_ahead", "{}", "ok").second.remove('\\');
     CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":32") && ahead.contains("\"days\""));
     std::puts("PASS WN-04 she reads the forecast, and that the place is a stand-in's");
+
+    // No forecast, and why: in her core's words, from the plugin's link.
+    const auto anew = [&](int status) {
+        met.status = status;
+        return rig.show(weather, "settings") && rig.core->press("weather", "weather.set.send_area") &&
+               Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "off"; }) &&
+               rig.show(weather, "full") && rig.core->press("weather", "weather.play") &&
+               Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "unreachable"; });
+    };
+    const auto why = [&](const char* line, const char* words) {
+        const auto [right, said] = rig.ask(line, "weather_now", "{}", "ok");
+        if (!said.contains(words)) qCritical() << said;
+        return right && said.contains("WEATHER_UNREACHABLE") && said.contains(words);
+    };
+    CHECK(!now.contains("\"service\""));
+    CHECK(anew(500) && why("and today", "no answer: its service does not answer"));
+    CHECK(anew(403) && why("and this evening", "refused: its service says no"));
+    std::puts("PASS WN-05 why there is no forecast: no answer, or a no; and nothing of it while all is well");
     return 0;
 }

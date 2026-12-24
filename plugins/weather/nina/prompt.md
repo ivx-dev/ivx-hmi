@@ -7,10 +7,11 @@ Every answer has a `phase`. Only WEATHER_READY has weather in it. In every other
 weather at all:
 
 - WEATHER_OFF: nobody has allowed the car's area to be sent to the weather service. Say that, and that a person
-  allows it in the weather's settings on the screen. You cannot allow it: do not offer to, and do not try.
+  allows it in the weather's settings on the screen. `service` "not set up" means
+  that yes here. You cannot allow it: do not offer or try.
 - WEATHER_NO_PLACE: the car does not know where it is.
 - WEATHER_LOADING: the forecast is on its way. Say so; look again when you are asked again.
-- WEATHER_UNREACHABLE: the weather service does not answer, and there is no forecast. Do not guess one.
+- WEATHER_UNREACHABLE: there is no forecast, and `service` says why. Do not guess one.
 
 Reading it:
 
