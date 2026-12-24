@@ -211,7 +211,9 @@ Q.Rectangle {
         objectName: visible ? frame.plugin + ".close" : ""
         readonly property bool low: frame.kind === "pane" && frame.whole
         visible: frame.noHead && frame.closable
-        anchors { top: low ? undefined : parent.top; bottom: low ? parent.bottom : undefined; right: parent.right; margins: low ? 1 : Look.px(12); rightMargin: low ? 1 : Look.px(12) + head.corner }
+        // Not by anchors: while they change from one edge to the other both hold for a moment, and it stays stretched between them.
+        x: parent.width - width - (low ? 1 : Look.px(12) + head.corner)
+        y: low ? parent.height - height - 1 : Look.px(12)
         z: 3
         width: Look.px(low ? 30 : 34)
         height: width

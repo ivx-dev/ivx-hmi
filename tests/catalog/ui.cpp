@@ -246,6 +246,14 @@ int main(int argc, char** argv) {
         open->setHeight(400);
         CHECK(cross->mapToItem(open, QPointF()).x() > 580 && cross->mapToItem(open, QPointF()).y() > 350 && cross->height() < 40);
         CHECK(at(fold).left() < 5 && at(fold).y() == at(cross).y());     // across from it
+        // A line comes ("loading…") and goes: the signs are where they were.
+        const QRectF stood[] = {at(cross), at(fold)};
+        auto* says = open->property("content").value<QObject*>();
+        for (const char* line : {"loading…", "", "YouTube does not answer", ""}) {
+            CHECK(says && says->setProperty("line", QString(line)));
+            QTest::qWait(50);
+        }
+        CHECK(at(cross) == stood[0] && at(fold) == stood[1]);
         QSignalSpy folds(open, SIGNAL(fold()));
         CHECK(QMetaObject::invokeMethod(fold, "use") && folds.size() == 1);
         open->setVisible(false);
