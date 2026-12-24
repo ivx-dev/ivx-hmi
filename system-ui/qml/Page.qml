@@ -44,7 +44,7 @@ Item {
             border { color: "#f2e87a54"; width: Theme.px(2) }
             onAtChanged: show()
             function show() {
-                if (visible) scroll.contentY = Math.min(Math.max(scroll.contentY, at.y + at.height - scroll.height), Math.max(at.y, 0))
+                if (at.width > 0) scroll.contentY = Math.min(Math.max(scroll.contentY, at.y + at.height - scroll.height), Math.max(at.y, 0))
             }
             Timer { id: moment; interval: 1800; onTriggered: mark.pointed = null }
         }

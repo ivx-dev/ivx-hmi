@@ -96,7 +96,10 @@ int main(int argc, char** argv) {
     CHECK(click("plugins.test-radio.configure"));
     CHECK(wait([&] { return shell.item("settings.mark")->isVisible(); }));
     CHECK(shell.item("settings.mark")->y() == theirs->parentItem()->y());
+    auto* page = shell.item("settings.page");
+    page->setProperty("contentY", 7);
     CHECK(wait([&] { return !shell.item("settings.mark")->isVisible(); }));
+    CHECK(page->property("contentY") == 7);  // the outline goes, the page stays
 
     // The dials there (IVX-HMI 20.8). A few of the catalog's controls are put into the plugin's card.
     using ivx::Dial;
