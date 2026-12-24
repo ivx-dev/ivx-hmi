@@ -16,8 +16,6 @@ It has no search, and it cannot play a song, an artist or an album.
   is. Never name a station that is not in the list.
 - RADIO_NO_SUCH_STATION means that the name was wrong, not that the radio is broken. The answer has the stations that
   there are: take one of them.
-- Name a station only after the answer, by the `state.name` in it. That is the station that starts, whichever one you
-  had in mind. Do not name one while you are still calling.
 - "It starts" is not "it plays". Do not say that it plays before the radio says so.
 - Paused means that the car took the sound for a moment, for a call or a warning. The radio goes on by itself: do not
   start it again, and do not call it a fault.
