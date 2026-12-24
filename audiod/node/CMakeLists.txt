@@ -13,7 +13,15 @@ target_include_directories(ivxaudio_pb PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ivxaudio_pb PUBLIC theia::view_node)
 set_target_properties(ivxaudio_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Which seat a turn was heard from: ../heard, whose files are committed.
+set(heard system/heard_from/heard_from)
+theia_nanopb(${CMAKE_CURRENT_SOURCE_DIR}/../heard/proto ${heard} ${CMAKE_CURRENT_BINARY_DIR})
+add_library(heard_from_pb STATIC ${heard}.pb.c)
+target_include_directories(heard_from_pb PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(heard_from_pb PUBLIC theia::view_node)
+set_target_properties(heard_from_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(audio_node STATIC AudioNode.cc ${gen}/${lib}/AudioPort.hh)
-target_include_directories(audio_node PUBLIC . ../../audio PRIVATE ${gen}/apps/Audiod)
-target_link_libraries(audio_node PUBLIC ivxaudio_pb theia::runtime)
+target_include_directories(audio_node PUBLIC . ../../audio PRIVATE ${gen}/apps/Audiod ../heard)
+target_link_libraries(audio_node PUBLIC ivxaudio_pb heard_from_pb theia::runtime)
 set_target_properties(ivxaudio_pb PROPERTIES IVX_PROTO_ROOT ${gen}/proto)

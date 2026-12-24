@@ -1,7 +1,10 @@
 #include "NodePort.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
+#include <ctime>
+#include <fstream>
 #include <future>
 #include <utility>
 
@@ -18,8 +21,8 @@ PluginAnswer refused(Reason reason) { return {reason}; }
 
 }  // namespace
 
-NodePort::NodePort(AudioService& service, std::map<uint32_t, QString> plugins, QObject* parent)
-    : QObject(parent), service_(service), plugins_(std::move(plugins)) {
+NodePort::NodePort(AudioService& service, std::map<uint32_t, QString> plugins, std::string seatFile, QObject* parent)
+    : QObject(parent), service_(service), plugins_(std::move(plugins)), seatFile_(std::move(seatFile)) {
     connect(&service_, &AudioService::delivered, this, [this](const FocusEvent& e) { focus(e); });
 }
 
@@ -53,6 +56,22 @@ std::optional<PluginAnswer> NodePort::asked(const PluginAsk& ask) {
     }, Qt::QueuedConnection);
     if (answered.wait_for(Patience) != std::future_status::ready && !q->taken.exchange(true)) return std::nullopt;
     return answered.get();
+}
+
+// Nothing here touches the policy, waits, or goes to the log.
+Heard NodePort::heard(uint64_t begins, uint64_t ends) {
+    if (seatFile_.empty()) return {};
+    timespec t{};
+    ::clock_gettime(CLOCK_MONOTONIC, &t);
+    const auto now = uint64_t(t.tv_sec) * 1000 + uint64_t(t.tv_nsec) / 1000000;
+    if (!begins || begins > ends || ends > now) return {Heard::NotDetermined, true};
+    errno = 0;
+    std::ifstream file(seatFile_);
+    if (!file) return {errno == ENOENT ? Heard::Driver : Heard::NotDetermined, true};
+    std::string word;
+    file >> word;
+    return {word == "driver" ? Heard::Driver : word == "passenger" ? Heard::FrontPassenger : word == "rear" ? Heard::Rear
+                                                                                             : Heard::NotDetermined, true};
 }
 
 void NodePort::gone(uint32_t plugin) {

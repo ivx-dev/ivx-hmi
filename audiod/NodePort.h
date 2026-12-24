@@ -18,8 +18,9 @@ namespace ivx::audio {
 // table, when another start of the plugin asks, or when it cannot be told.
 class NodePort : public QObject, private AudioNode::Host {
 public:
-    // `plugins`: the installed ones that may ask, by id.
-    NodePort(AudioService& service, std::map<uint32_t, QString> plugins, QObject* parent = nullptr);
+    // `plugins`: the installed ones that may ask, by id. `seatFile`: what stands in for a microphone that knows where a
+    // voice comes from (README.md); empty: nothing does, and no seat is ever determined.
+    NodePort(AudioService& service, std::map<uint32_t, QString> plugins, std::string seatFile = {}, QObject* parent = nullptr);
     ~NodePort() override;
     bool listen(QString* error);
 
@@ -36,6 +37,7 @@ private:
     };
 
     std::optional<PluginAnswer> asked(const PluginAsk& ask) override;  // the node's thread
+    Heard heard(uint64_t begins, uint64_t ends) override;              // a second node's
     void gone(uint32_t plugin) override;                               // another one
     PluginAnswer answer(const PluginAsk& ask);
     PluginAnswer request(Client& client, const PluginAsk& ask);
@@ -46,6 +48,7 @@ private:
 
     AudioService& service_;
     const std::map<uint32_t, QString> plugins_;
+    const std::string seatFile_;
     std::map<uint32_t, Client> clients_;            // by plugin
     std::set<uint32_t> before_;  // of these the process before is still to leave the name table
     std::vector<std::unique_ptr<Teller>> leaving_;  // closed; their last message may be under way

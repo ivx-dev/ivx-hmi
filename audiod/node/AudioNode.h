@@ -26,6 +26,12 @@ struct PluginAnswer {
     LeaseState state = LeaseState::Requested;
 };
 
+// Which seat a turn was heard from.
+struct Heard {
+    enum Seat { NotDetermined, Driver, FrontPassenger, Rear } seat = NotDetermined;
+    bool standIn = false;  // no microphone says it
+};
+
 // What the service decides, on its way to one process of one plugin.
 class Teller {
 public:
@@ -41,6 +47,8 @@ public:
         virtual ~Host() = default;
         // On the node's thread. None: the service did not get to it, nothing was done.
         virtual std::optional<PluginAnswer> asked(const PluginAsk& ask) = 0;
+        // On a third thread, whatever `asked` waits for. A turn's begin and end, ms of CLOCK_MONOTONIC. It returns at once.
+        virtual Heard heard(uint64_t begins, uint64_t ends) = 0;
         // On a thread of its own: the address of this plugin's node has gone.
         virtual void gone(uint32_t plugin) = 0;
     };

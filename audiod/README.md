@@ -10,8 +10,9 @@ stays muted until its client has registered and asked again.
 | `AudioService` | the policy core and its backend on one event loop |
 | `Port` | the socket: who a caller is, what it may ask, what it is told |
 | `Wire` | the names and values on the socket |
+| `heard/` | the model's files of the node that says which seat a turn was heard from; `heard/generate` makes them from ivx's `manifests/heard_from.art` |
 | `NodePort`, `node/` | the port for plugins that are Theia nodes: its model, its node, and its way to the policy |
-| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]`, on PipeWire |
+| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]`, on PipeWire |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
 | `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
 
@@ -128,6 +129,18 @@ the two tables above say of modes, states and notices holds here too.
 If the address is taken or the kernel has no TIPC, the service says so on stderr and
 goes on with the socket. An image built with the target's SDK has the socket only,
 until Theia's runtime is in that SDK.
+
+## Which seat a turn was heard from
+
+Nina's core asks `HeardFrom` at `0xd0495308`, instance 0, when a turn has ended: its begin and end in ms of
+CLOCK_MONOTONIC. She waits 100 ms at most, and no answer is `HEARD_NOT_DETERMINED`. The seat gives the turn its role: the
+driver is the owner, the front passenger a member, the rear and what is not determined a guest (IVX-AI section 10). It is
+a node of its own, so a plugin's question that waits for a busy service does not hold hers up, and the log has nothing of it.
+
+No microphone here knows it yet: without a stand-in the answer is always not determined, and everybody a guest. In
+the emulator `--heard-from-standin FILE` names a file, by agreement `/etc/ivx/heard-from`, that is read again at each
+question: one word, `driver`, `passenger`, `rear` or `unknown`. No file is the driver, any other word is unknown, and
+each answer says that it is a stand-in's.
 
 ## Tests
 

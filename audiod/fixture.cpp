@@ -4,7 +4,7 @@
 // and one whose first packet is anything else is the System UI. It refuses the
 // product's directory, and it is never packaged.
 //
-//   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR [--node]
+//   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR [--node] [--heard-from-standin FILE]
 //
 // --node: also the port for plugins that are Theia nodes, at the product's own
 // address. Only in a network namespace of the test's own.
@@ -74,7 +74,7 @@ struct Inner {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
-    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}});
+    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}, {"heard-from-standin", "", "file"}});
     options.process(app);
     const auto path = options.value("socket");
     const auto directory = QFileInfo(path).dir().canonicalPath();
@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
     }
 
 #ifdef IVX_AUDIO_NODE
-    NodePort node(service, installed.ids);
+    NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     if (options.isSet("node") && !node.listen(&error)) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;

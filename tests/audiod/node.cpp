@@ -21,6 +21,9 @@ enum Intent { Playing = 1, Paused, Stopped, SourceChanged };
 enum Reason { Ok, UnknownPlugin, UnknownService, UnknownLease, InUse, Invalid, NotCompatible, QueueFull, Expired, Preempted,
               User, GivenBack, Superseded, AudioFailed, NoAnswer, Silence = 99 };
 
+// Which seat a turn was heard from.
+enum Seat { NotDetermined, Driver, FrontPassenger, Rear };
+
 QString Program;
 
 struct Answer {
@@ -65,6 +68,13 @@ struct Plugin {
     int reason(const QString& command) { return ask(command).reason; }
     Answer request(const char* service, Mode mode, int ms = 0) {
         return ask(QString("request %1 %2 %3").arg(service).arg(int(mode)).arg(ms));
+    }
+    // Nina's question; -1: no answer in her 100 ms. `ms`: how long it took, connecting included.
+    int seat(const QString& turn = "3000 500", bool standIn = true, int* ms = nullptr) {
+        const auto a = ask("heard " + turn);
+        if (a.reason == Silence) return -1;
+        if (ms) *ms = a.state;
+        return bool(a.lease) == standIn ? a.reason : -2;
     }
     // The next decision is this one, and newer than the one before it.
     bool hears(State state, Notice notice, Reason why, bool resume = false) {
@@ -163,6 +173,7 @@ int main(int argc, char** argv) {
         Plugin radio(1, "a"), stranger(9, "a");
         CHECK(QTest::qWaitFor([&] { return radio.reason("renew 1") == UnknownLease; }, 3000));
         CHECK(stranger.request("mpd", Gain).reason == UnknownPlugin);
+        CHECK(radio.seat("3000 500", false) == NotDetermined);  // no microphone here knows, and no stand-in was asked for
         CHECK(installAudio(root + "/second"));
         Service second(argv[2], root + "/second");
         second.launch();
@@ -176,8 +187,38 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS ivx-audiod serves plugins' nodes, a second one does not; it stops cleanly");
 
-    Service service(argv[1], root, {"--node"});
+    const QString said = root + "/heard-from";
+    Service service(argv[1], root, {"--node", "--heard-from-standin", said});
     CHECK(service.start());
+
+    // ---- Which seat a turn was heard from, as the emulator's stand-in has it.
+    {
+        Plugin nina(9, "n");
+        CHECK(nina.seat() == Driver);  // nothing is said: whoever sits at the desk
+        for (const auto& [word, seat] : {std::pair{"passenger\n", FrontPassenger}, {"rear", Rear}, {"unknown\n", NotDetermined},
+                                         {"driver\n", Driver}, {"boot\n", NotDetermined}, {"", NotDetermined}, {"rear\n", Rear}})
+            CHECK(write(said, word) && nina.seat() == seat);
+        // It ends before it begins; it has not ended yet; it has no times.
+        CHECK(nina.seat("500 3000") == NotDetermined && nina.seat("500 -60000") == NotDetermined && nina.seat("0 0") == NotDetermined);
+        // The service is busy, and a plugin's question waits for it: hers does not.
+        Plugin radio(1, "q");
+        service.process->write("hold 600\n");
+        QTest::qWait(50);
+        radio.write("request mpd 1 0");
+        QTest::qWait(50);
+        int worst = 0;
+        for (int i = 0; i < 20; ++i) {
+            int ms = 0;
+            CHECK(nina.seat("3000 500", true, &ms) == Rear);
+            worst = std::max(worst, ms);
+        }
+        CHECK(radio.answers.isEmpty());  // it did wait all the while
+        std::printf("     asked 20 times while the service was busy: at most %d ms\n", worst);
+        CHECK(radio.answer().reason == NoAnswer && QTest::qWaitFor([&] { return service.seen.contains("held"); }, 3000));
+        CHECK(!service.errors.contains("rear") && !service.errors.contains("heard"));
+        CHECK(QFile::remove(said));
+    }
+    std::puts("PASS the seat a turn was heard from: the stand-in's word at each question, at once also when the service is busy, never in its log");
     service.tell("play mpd.service");
     CHECK(service.heard("mpd.service", 0));
 

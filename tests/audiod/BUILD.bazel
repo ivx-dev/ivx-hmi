@@ -45,7 +45,7 @@ cc_binary(
     name = "audio-plugin",
     testonly = True,
     srcs = ["plugin.cc"],
-    deps = ["//audiod/node:messages"],
+    deps = ["//audiod/heard:node", "//audiod/node:messages"],
 )
 
 # The port for plugins that are Theia nodes, with processes that are killed and frozen.

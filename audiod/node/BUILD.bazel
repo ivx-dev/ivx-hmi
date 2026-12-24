@@ -47,6 +47,7 @@ cc_library(
     name = "interface",
     hdrs = ["AudioNode.h"],
     includes = ["."],
+    visibility = ["//visibility:public"],
     deps = ["//audio"],
 )
 
@@ -54,7 +55,7 @@ cc_library(
     name = "node",
     srcs = ["AudioNode.cc"],
     copts = ["-Wall", "-Wextra"],
-    deps = [":interface", ":messages"],
+    deps = [":interface", ":messages", "//audiod/heard:node"],
 )
 
 cc_static_library(

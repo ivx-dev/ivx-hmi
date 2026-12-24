@@ -1,7 +1,7 @@
 // ivx-audiod: the car's audio service. The policy core on the live graph, and the
 // port its clients speak (README.md).
 //
-//   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR]
+//   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -49,7 +49,8 @@ int main(int argc, char** argv) {
                         {"plugins", "The image's plugins.", "dir", ivx::ImagePlugins},
                         {"installed", "Installed plugins, where the image allows them.", "dir", ivx::InstalledPlugins},
                         {"platform", "What the image says of itself.", "file", ivx::DeviceFile},
-                        {"services", "The platform's table.", "dir", "/etc/ivx/services.d"}});
+                        {"services", "The platform's table.", "dir", "/etc/ivx/services.d"},
+                        {"heard-from-standin", "In the emulator: the file that says which seat a turn is heard from.", "file"}});
     options.process(app);
 
     // Before any thread starts, so that none of them takes the signal.
@@ -76,7 +77,7 @@ int main(int argc, char** argv) {
     }
 #ifdef IVX_AUDIO_NODE
     // Beside the socket: without it the car still has its sound.
-    ivx::audio::NodePort node(service, installed.ids);
+    ivx::audio::NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     if (!node.listen(&error)) std::fprintf(stderr, "no port for plugin nodes: %s\n", qPrintable(error));
 #endif
     return app.exec();

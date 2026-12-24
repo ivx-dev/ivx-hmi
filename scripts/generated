@@ -48,6 +48,7 @@ for system in sorted([*(copy / "made/plugins").glob("*/system"), *(copy / "made/
         make("made", "plugins/generate", plugin)
 make("made", "vehicle/generate")
 make("made", "dials/generate")
+make("made", "audiod/heard/generate")
 make("made", "ivi-core/node/generate")
 
 # The counter from nothing: a tree that never had it.

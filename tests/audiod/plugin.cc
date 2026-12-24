@@ -4,12 +4,16 @@
 //   audio-plugin ID START [--no-address]
 //   request SERVICE MODE MS | renew LEASE | release LEASE | intent SERVICE INTENT
 //     -> "answer REASON LEASE STATE", or "none" when there was no answer
+//   heard BEGAN ENDED     Nina's question, of a turn that began and ended so many ms ago (0 0: no times at all)
+//     -> "answer SEAT STAND_IN MS", or "none" within 100 ms, connecting included, as she waits
 //   told REVISION LEASE STATE NOTICE REASON RESUME      as decisions come
 // Modes, intents, states and reasons are the model's numbers (audiod/node/model).
 #include "lib/AudioPort.hh"
+#include "lib/SeatPort.hh"
 
 #include "TipcMux.hh"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -76,6 +80,25 @@ int main(int argc, char** argv) {
         std::puts("none");
         std::fflush(stdout);
     };
+    // As her core asks: a connection for each question.
+    const auto heard = [&](long long began, long long ended) {
+        const auto since = std::chrono::steady_clock::now();
+        const auto spent = [&] { return int(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - since).count()); };
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(since.time_since_epoch()).count();  // CLOCK_MONOTONIC
+        system_heard_from::HeardFrom m{};
+        if (began || ended) m.begins = uint64_t(now - began), m.ends = uint64_t(now - ended);
+        rt::RemoteRef<system_heard_from::SeatPort, system_heard_from::SeatPort::kTipcType, 0> seat;
+        if (seat.connect(100)) {
+            const auto r = rt::call<system_heard_from::HeardAnswer>(seat, m, 0, std::max(1, 100 - spent()));
+            if (r.tag == rt::CallTag::Reply) {
+                std::printf("answer %d %d %d\n", int(r.reply.seat), int(r.reply.stand_in), spent());
+                std::fflush(stdout);
+                return;
+            }
+        }
+        std::puts("none");
+        std::fflush(stdout);
+    };
     std::puts("ready");
     std::fflush(stdout);
     for (std::string line; std::getline(std::cin, line);) {
@@ -97,6 +120,10 @@ int main(int argc, char** argv) {
             FocusRelease m{};
             in >> m.lease;
             ask(m);
+        } else if (what == "heard") {
+            long long began = 0, ended = 0;
+            in >> began >> ended;
+            heard(began, ended);
         } else if (what == "intent") {
             FocusIntent m{};
             int intent = 0;

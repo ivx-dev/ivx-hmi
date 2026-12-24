@@ -1,6 +1,7 @@
 #include "AudioNode.h"
 
 #include "lib/AudioPort.hh"
+#include "lib/SeatPort.hh"
 
 #include "TipcMux.hh"
 #include "TipcTopology.hh"
@@ -153,10 +154,33 @@ FocusAnswer AudioPort::handle_call(const FocusIntent& m, AudioPortState& s) {
 
 }  // namespace system_ivxaudio
 
+namespace system_heard_from {
+
+void SeatPort::init(SeatPortState&) {}
+void SeatPort::handle_info(const char*, SeatPortState&) {}
+
+HeardAnswer SeatPort::handle_call(const HeardFrom& m, SeatPortState& s) {
+    const auto heard = s.host->heard(m.begins, m.ends);
+    HeardAnswer out{};
+    out.stand_in = heard.standIn;
+    switch (heard.seat) {
+    case ivx::audio::Heard::Driver: out.seat = system_heard_from_HeardSeat_HeardSeat_HEARD_DRIVER; break;
+    case ivx::audio::Heard::FrontPassenger: out.seat = system_heard_from_HeardSeat_HeardSeat_HEARD_FRONT_PASSENGER; break;
+    case ivx::audio::Heard::Rear: out.seat = system_heard_from_HeardSeat_HeardSeat_HEARD_REAR; break;
+    case ivx::audio::Heard::NotDetermined: break;
+    }
+    return out;
+}
+
+}  // namespace system_heard_from
+
 namespace ivx::audio {
 namespace {
 
 using namespace system_ivxaudio;
+using system_heard_from::HeardAnswer;
+using system_heard_from::HeardFrom;
+using system_heard_from::SeatPort;
 
 // The lower nodes of all plugins: one type, the instance is the plugin's id
 // (ivx manifests/addresses.yaml, role `plugin`).
@@ -239,10 +263,11 @@ private:
 
 class TheiaNode : public AudioNode {
 public:
-    explicit TheiaNode(Host& host) { node_.state().host = &host; }
+    explicit TheiaNode(Host& host) { node_.state().host = seat_.state().host = &host; }
     ~TheiaNode() override {
         plugins_.stop();
         mux_.stop();
+        seat_.stop();
         node_.stop();
     }
     bool open(std::string* error) {
@@ -254,7 +279,8 @@ public:
         }
         ::theia::runtime::set_process_mux(&mux_);
         auto* bound = mux_.bind_node(node_, AudioPort::kTipcType, AudioPort::kTipcInstance);
-        if (!bound) {
+        auto* heard = mux_.bind_node(seat_, SeatPort::kTipcType, SeatPort::kTipcInstance);
+        if (!bound || !heard) {
             *error = "TIPC gives no address here (is the kernel's module loaded?)";
             return false;
         }
@@ -262,6 +288,7 @@ public:
         mux_.register_call<FocusRenew, FocusAnswer>(bound, node_);
         mux_.register_call<FocusRelease, FocusAnswer>(bound, node_);
         mux_.register_call<FocusIntent, FocusAnswer>(bound, node_);
+        mux_.register_call<HeardFrom, HeardAnswer>(heard, seat_);
         plugins_.subscribe(PluginType, 1, ~0u);
         // One that leaves, also while another process has the same address.
         if (!plugins_.start([host = node_.state().host, there = std::map<uint32_t, uint32_t>()](const auto& e) mutable {
@@ -272,6 +299,7 @@ public:
         }
         mux_.start();
         node_.start();
+        seat_.start();
         return true;
     }
     std::unique_ptr<Teller> teller(uint32_t plugin, std::function<void()> lost) override {
@@ -281,6 +309,7 @@ public:
 private:
     ::theia::runtime::TipcMux mux_;
     AudioPort node_;
+    SeatPort seat_;
     ::theia::runtime::TipcTopology plugins_;
 };
 

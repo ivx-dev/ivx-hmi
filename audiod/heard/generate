@@ -1,0 +1,16 @@
+#!/bin/sh
+# The class and messages of the node that says which seat a turn was heard from, made anew from ivx's
+# manifests/heard_from.art, on its main. THEIA_ROOT and `artheia` on PATH as for plugins/generate. The files are committed.
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+model=$tmp/system/heard_from
+mkdir -p "$model"
+curl -sSf --max-time 30 -o "$model/package.art" https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/heard_from.art
+printf 'package system.heard_from\n\ncomposition Heard { prototype SeatPort seat_port }\n' > "$model/component.art"
+(cd "$tmp" && artheia gen-fc system/heard_from/component.art --composition Heard --out apps --proto-out proto)
+rm -rf lib proto
+mkdir -p lib proto/system/heard_from
+for f in SeatPort.hh Log.hh heard_from_codecs.hh; do cp "$tmp/apps/Heard/lib/$f" lib/; done
+cp "$tmp"/proto/system/heard_from/heard_from.* proto/system/heard_from/
