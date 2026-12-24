@@ -23,6 +23,7 @@ let back = false     // it was playing when it went out of sight or the car move
                      // of the sound: whoever takes that meanwhile (the radio) has it, and the film stays paused
 let asked = 0        // when it was told to play, until it does
 let wish = 0, anew = false   // since when it is to run and does not; the player was loaded a second time for that
+let ran = false              // this player has played
 let held = "", since = 0     // why nobody may see it or does: it is paused; since when
 let unseen = false, away = 0 // nobody sees it; the moment between two places of a page that is moved does not count
 const frame = () => card.shadowRoot.querySelector("iframe")
@@ -67,7 +68,7 @@ function open() {
         anew = false
     })
     main.replaceChildren(card)
-    playing = answered = false
+    playing = answered = ran = false
     begun = Date.now()
     trouble = ""
 }
@@ -113,6 +114,15 @@ function revive() {
         open()
         start = anew = true
     }
+    show()
+}
+// YouTube ends a film that plays when it does not trust who asks (seen after 44 s, "ump.spsrejectfailure"): its player stays
+// black, and nothing but a new one plays again. That is said, and the person's press loads it; by itself it does not try again.
+function ended() {
+    const large = !small
+    close()
+    if (large) open()
+    trouble = "YouTube stopped the film"
     show()
 }
 function turn() {
@@ -184,7 +194,8 @@ addEventListener("message", event => setTimeout(() => {     // after the card's 
     }
     const state = told.info?.playerState
     if (state === 1 || state === 2 || told.event === "onError") wish = 0        // 3, it loads: not yet
-    if (state === 1) anew = false
+    if (state === 1) { anew = false; ran = true }
+    if (ran && told.info?.videoData?.errorCode) return ended()
     if (told.event === "onError") trouble = "YouTube does not play this film here"
     else if (card.playing) trouble = ""
     if (card.playing) asked = 0

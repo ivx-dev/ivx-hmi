@@ -34,6 +34,10 @@ addEventListener("message", async ({data}) => {
         state = globalThis.stuck ?? 1       // the server's word: it never comes to play
     }
     if (func === "deaf") globalThis.stubborn = true
+    if (func === "cut") {           // as YouTube's told it on 24 December 2026, after 44 s of a film
+        state = -1
+        return tell({info: {playerState: state, videoData: {title: "Escape Velocity", isPlayable: true, errorCode: "ump.spsrejectfailure"}}})
+    }
     if (func === "pauseVideo" && !globalThis.stubborn) state = 2
     if (func) tell({func})
     if (func === "playVideo") parent.postMessage(JSON.stringify({event: "infoDelivery", info: {videoData: {title: "Escape Velocity"}}}), "*")
@@ -361,6 +365,19 @@ int main(int argc, char** argv) {
     stuck.clear();
     CHECK(rig.core->ask("press videos videos.act") == "ok" && Rig::wait([&] { return loads() == first + 3; }, 20000) && says(card + ".playing", "true"));
     std::puts("PASS VI-12 a player that stays black is loaded once more; if that does not help it is said, and the next press tries again");
+    // YouTube ends a film that plays: no black picture stays, it is said, nothing is loaded by itself, and a press plays it anew.
+    const auto cut = loads();
+    js("(" + card + ".cmd('cut'), 1)");
+    CHECK(line("YouTube stopped the film") && rig.core->ask("sign videos videos.act") == "play" && Rig::wait([&] { return tall() < 2; }));
+    Rig::wait([] { return false; }, 10000);
+    CHECK(loads() == cut && line("YouTube stopped the film"));
+    CHECK(rig.core->ask("press videos videos.act") == "ok" && says(card + "?.playing", "true") && loads() == cut + 1 && line("Escape Velocity"));
+    CHECK(rig.core->ask("show videos full") == "ok" && rig.core->ask("size videos 890 323") == "ok" && says(card + ".playing", "true"));
+    js("(" + card + ".cmd('cut'), 1)");
+    CHECK(line("YouTube stopped the film") && says(card + "?.playing", "false") && Rig::wait([&] { return loads() == cut + 2; }));
+    Rig::wait([] { return false; }, 10000);
+    CHECK(loads() == cut + 2 && js(card + ".playing") == "false");
+    std::puts("PASS VI-13 a film that YouTube ends in the middle: that is said, no black player stays, and a press plays it anew");
     CHECK(rig.supervisor->end());
     return 0;
 }
