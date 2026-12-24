@@ -81,3 +81,25 @@ cc_test(
     data = ["//experience/rules:experience.rules"],
     deps = [":pane"],
 )
+
+# EXP-T33, this layer's half: nothing calls `shown` in the car yet, the System UI is one process with L8.
+cc_test(
+    name = "screen_lost_test",
+    size = "small",
+    srcs = ["screen_lost_test.cpp"],
+    deps = [":experience"],
+)
+
+# A choice offered to the person, and its one answer (EXP-T15, EXP-T16). In no image: nothing links it.
+cc_library(
+    name = "choices",
+    srcs = ["Choices.cpp"],
+    hdrs = ["Choices.h"],
+)
+
+cc_test(
+    name = "choices_test",
+    size = "small",
+    srcs = ["choices_test.cpp"],
+    deps = [":choices"],
+)

@@ -57,6 +57,14 @@ picture that may not be shown and a call act at once. Each new answer,
 whose the pane is and its size, goes to one sink; the finger that is down is the shell's. `pane_host_test` walks it scene
 by scene and at random. The System UI asks it by [`PaneKeeper`](../system-ui/PaneKeeper.h).
 
+Begun, and used by nothing in the car yet:
+- `shown(false)` and `shown(true)`: L7's process is away, or there again (EXP-T33, [`screen_lost_test.cpp`](screen_lost_test.cpp)).
+  Nothing counts as shown and no request is taken until the new one has shown Home. The System UI is still one process
+  with L8, so nobody says it; the rules do not know it.
+- [`Choices.h`](Choices.h): a choice that a service offers the person, chosen by voice, touch or a dial with the same id
+  and admitted once (EXP-T15); expired or another person's it is refused and nobody is told (EXP-T16). No screen shows
+  one, and no dial or voice is bound to it.
+
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this
 implementation behind the same interface. When it does, run the same contract

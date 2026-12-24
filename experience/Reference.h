@@ -32,6 +32,7 @@ public:
     void use(const std::string& feature) override;
     void call(bool hasScreen) override;
     void car(Car state) override;
+    void shown(bool there) override;
     void tick() override;
 
 private:
@@ -39,6 +40,7 @@ private:
     const Feature* owner(const std::string& presentation, const Presentation** found = nullptr) const;
     Decision decide(const Intent& intent);
     Decision home(uint64_t request, std::string reason);
+    Decision persona(uint64_t request, bool visible);
     void publish(const Decision& decision);
     void changed();
     void fence(const std::string& why);
@@ -76,6 +78,7 @@ private:
     RegistryInput registry_;
     Projection state_;
     uint64_t sequence_ = 0;
+    bool blind_ = false;       // L7 is away, or new and has shown nothing yet
     std::optional<Decision> pending_;  // presentation decision awaiting feedback
     std::optional<Decision> persona_;  // persona decision awaiting feedback
     std::string appliedFeature_;

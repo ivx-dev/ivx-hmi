@@ -56,7 +56,7 @@ void Reference::changed() {
         state_.settings = settings;
         ++state_.record;
     }
-    state_.dials = state_.call ? Dials::None : settings ? Dials::Settings : up_.empty() ? Dials::Home : Dials::Card;
+    state_.dials = state_.call || blind_ ? Dials::None : settings ? Dials::Settings : up_.empty() ? Dials::Home : Dials::Card;
     if (projections_) {
         const auto snapshot = state_;
         projections_(snapshot);
@@ -92,6 +92,21 @@ Decision Reference::home(uint64_t request, std::string reason) {
     return d;
 }
 
+Decision Reference::persona(uint64_t request, bool visible) {
+    Decision d;
+    d.decision = ++sequence_;
+    d.request = request;
+    d.epoch = state_.epoch;
+    d.kind = IntentKind::Persona;
+    d.personaVisible = visible;
+    d.mode = state_.applied.empty() ? Mode::Home : Mode::Full;
+    d.target = state_.applied;
+    persona_ = d;
+    state_.pendingPersona = d.decision;
+    state_.desiredPersona = visible;
+    return d;
+}
+
 Decision Reference::decide(const Intent& intent) {
     Decision d;
     d.request = intent.request;
@@ -109,6 +124,7 @@ Decision Reference::decide(const Intent& intent) {
     if (intent.epoch != state_.epoch) return deny("foreign experience session");
     if (intent.record && *intent.record != state_.record && intent.kind != IntentKind::Persona)
         return deny("the screen has changed");
+    if (blind_) return deny("the screen is not there yet");
 
     switch (intent.kind) {
     case IntentKind::Home:
@@ -160,14 +176,7 @@ Decision Reference::decide(const Intent& intent) {
     case IntentKind::Persona:
         // A layout intent, independent of the selected presentation: it neither
         // fences a pending selection nor stops anything, and grants no capture.
-        d.decision = ++sequence_;
-        d.personaVisible = intent.personaVisible;
-        d.mode = state_.applied.empty() ? Mode::Home : Mode::Full;
-        d.target = state_.applied;
-        persona_ = d;
-        state_.pendingPersona = d.decision;
-        state_.desiredPersona = intent.personaVisible;
-        return d;
+        return persona(intent.request, intent.personaVisible);
     case IntentKind::Select:
         break;
     }
@@ -323,7 +332,7 @@ Decision Reference::claim(const Claim& c) {
     if (p == f->presentations.end()) return deny(c.feature + " has nothing to show");
     const Effect effect{Effect::Claimed, {}};
     const bool settings = pending_ ? pending_->mode == Mode::Settings : state_.settings;
-    if (state_.call || settings || (up_ == f->id && !pending_)) {  // a call and settings come first: her card is a glyph
+    if (blind_ || state_.call || settings || (up_ == f->id && !pending_)) {  // a call and settings come first: her card is a glyph
         put(*f, p->id, effect, false);
         used_ = up_ == f->id ? clock_() : used_;
         d.target = p->id;
@@ -350,6 +359,27 @@ void Reference::car(Car state) {
     if (state_.car == state) return;
     state_.car = state;
     state_.text = state == Car::Parked;
+    changed();
+}
+
+void Reference::shown(bool there) {
+    if (there) {
+        if (!blind_) shown(false);  // it was not missed: the one before is gone all the same
+        publish(home(0, {}));
+        publish(persona(0, state_.desiredPersona));
+        return changed();
+    }
+    if (blind_ && !pending_) return;
+    blind_ = true;
+    fence({});
+    persona_.reset();
+    state_.pendingPersona.reset();
+    state_.appliedValid = state_.appliedPersona = false;
+    state_.desired.clear();
+    state_.activity.clear();
+    appliedFeature_.clear();
+    docked(std::exchange(up_, std::string()));
+    ++state_.record;  // what was asked of the screen before is asked of nothing
     changed();
 }
 
@@ -408,6 +438,7 @@ void Reference::feedback(const Feedback& fb) {
     state_.pendingTarget.clear();
     if (fb.outcome == Outcome::Applied) {
         state_.appliedValid = true;
+        blind_ = false;
         state_.applied = *fb.presentation;
         state_.desired = state_.applied;
         const auto was = std::exchange(up_, std::string());

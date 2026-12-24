@@ -186,6 +186,9 @@ public:
     virtual void use(const std::string& feature) = 0;  // the person uses its card: its time starts anew
     virtual void call(bool hasScreen) = 0;
     virtual void car(Car state) = 0;
+    // L7's process is away, or there again. Away: nothing is known to be shown. There again: it is told what to show, and
+    // until it has shown that nobody's hand is taken for anything (EXP-T33). One that never says so is there.
+    virtual void shown(bool there) { (void)there; }
     virtual void tick() = 0;  // about each second: cards go home, glyphs go
 };
 
