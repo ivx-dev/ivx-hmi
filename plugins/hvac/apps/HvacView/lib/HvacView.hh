@@ -44,6 +44,11 @@ namespace system_hvac {
 // signatures readable.
 using HvacNow = system_hvac_HvacNow;
 using HvacState = system_hvac_HvacState;
+using HvacSet = system_hvac_HvacSet;
+using HvacAnswer = system_hvac_HvacAnswer;
+using HvacWarmer = system_hvac_HvacWarmer;
+using HvacCooler = system_hvac_HvacCooler;
+using HvacFan = system_hvac_HvacFan;
 
 
 

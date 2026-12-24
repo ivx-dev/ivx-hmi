@@ -1,0 +1,18 @@
+# metis ground-wire artifact — catalog hvac v1; GENERATED, do not edit.
+N 1 0
+E 0 -1 1 set ; c cmd(set) 1 ; o done(set) 1 ; p free 1
+E 0 -1 1 set_fixed ; c cmd(set) 1 ; o refused(set) 1 ; p fixed 1
+E 0 -1 1 set_unseen ; c cmd(set) 1 ; o refused(set) 1 ; p unseen 1
+E 0 -1 1 warmer ; c cmd(warmer) 1 ; o done(warmer) 1 ; p free 1
+E 0 -1 1 warmer_end ; c cmd(warmer) 1 ; o refused(warmer) 1 ; p at_end 1
+E 0 -1 1 warmer_fixed ; c cmd(warmer) 1 ; o refused(warmer) 1 ; p fixed 1
+E 0 -1 1 warmer_unseen ; c cmd(warmer) 1 ; o refused(warmer) 1 ; p unseen 1
+E 0 -1 1 cooler ; c cmd(cooler) 1 ; o done(cooler) 1 ; p free 1
+E 0 -1 1 cooler_end ; c cmd(cooler) 1 ; o refused(cooler) 1 ; p at_end 1
+E 0 -1 1 cooler_fixed ; c cmd(cooler) 1 ; o refused(cooler) 1 ; p fixed 1
+E 0 -1 1 cooler_unseen ; c cmd(cooler) 1 ; o refused(cooler) 1 ; p unseen 1
+E 0 -1 1 fan ; c cmd(fan) 1 ; o done(fan) 1 ; p free 1
+E 0 -1 1 fan_fixed ; c cmd(fan) 1 ; o refused(fan) 1 ; p fixed 1
+E 0 -1 1 fan_unseen ; c cmd(fan) 1 ; o refused(fan) 1 ; p unseen 1
+I 
+S 0

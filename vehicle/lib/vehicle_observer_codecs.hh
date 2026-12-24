@@ -53,6 +53,22 @@ THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinSeatsGet)
 #define THEIA_CODEC_system_vehicle_observer_CabinSeats
 THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinSeats)
 #endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
+#define THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCansGet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCans
+#define THEIA_CODEC_system_vehicle_observer_CabinAirCans
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCans)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirSet
+#define THEIA_CODEC_system_vehicle_observer_CabinAirSet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirSet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
+#define THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirAnswer)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `CarAreaSource` / `CAR_AREA_SOURCE_UNKNOWN`
@@ -70,4 +86,10 @@ using SeatOccupancy = system_vehicle_observer_SeatOccupancy;
 inline constexpr SeatOccupancy SEAT_NOT_KNOWN = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_NOT_KNOWN;
 inline constexpr SeatOccupancy SEAT_TAKEN = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_TAKEN;
 inline constexpr SeatOccupancy SEAT_EMPTY = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_EMPTY;
+using CabinAirTaken = system_vehicle_observer_CabinAirTaken;
+inline constexpr CabinAirTaken CABIN_AIR_TAKEN_UNKNOWN = system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN_UNKNOWN;
+inline constexpr CabinAirTaken CABIN_AIR_TAKEN = system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN;
+inline constexpr CabinAirTaken CABIN_AIR_READ_ONLY = system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_READ_ONLY;
+inline constexpr CabinAirTaken CABIN_AIR_INVALID = system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_INVALID;
+inline constexpr CabinAirTaken CABIN_AIR_UNAVAILABLE = system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_UNAVAILABLE;
 }  // namespace system_vehicle_observer

@@ -1,0 +1,38 @@
+{
+  "format": "metis-image/1",
+  "name": "hvac",
+  "composition_key": null,
+  "toolchain": {
+    "metisc": "metisc",
+    "spec": [15, 16, 17]
+  },
+  "one_member": true,
+  "planner": null,
+  "director": null,
+  "members": [
+    {
+      "name": "hvac",
+      "role": "package",
+      "bundle": "members/hvac",
+      "bundle_key": "d2cb21d6c56b",
+      "wire_key": "beb291a6d83cdedad7412e9e19ac19454c18deee698bee767ec602bf6828e5a4",
+      "source_key": "c9da3bff19ec7f9f9eea546704ee7208fee7e619e0f82e24ea69b68eddd18db9",
+      "program": "hvac.llp",
+      "extensions": [],
+      "host": null,
+      "clock": {
+        "beats": "1"
+      },
+      "display": "the climate",
+      "line": "climate: the cabin's air by zone",
+      "voice": "line"
+    }
+  ],
+  "ports": [],
+  "world": {
+    "out": [],
+    "in": []
+  },
+  "response": null,
+  "priority": []
+}

@@ -1,4 +1,5 @@
 // A stand-in for the Vehicle Observer (README.md): it reads no vehicle and says so in every answer.
+#include "lib/CapabilityGateway.hh"
 #include "lib/VehicleObserver.hh"
 
 #include "TimerService.hh"
@@ -9,11 +10,15 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <string_view>
@@ -39,6 +44,26 @@ std::string said(const std::string& what) {
     return "";
 }
 
+// What the gateway was asked for, for the observer to find a little later, as in a vehicle. Whatever is written into the file
+// after it is somebody's own hand, and counts.
+struct Asked {
+    std::string file, before, now;  // the file's word when it was asked; what was reported then; what was asked for
+    std::chrono::steady_clock::time_point from;
+};
+std::mutex asking;
+std::map<std::string, Asked> asked;  // "driver set", "driver fan"
+
+std::map<std::string, std::string> written;  // the file's own word, at the last look
+
+std::string latest(const std::string& what, const std::string& word) {
+    std::lock_guard lock(asking);
+    written[what] = word;
+    const auto one = asked.find(what);
+    if (one == asked.end()) return word;
+    if (one->second.file != word) return asked.erase(one), word;
+    return std::chrono::steady_clock::now() < one->second.from ? one->second.before : one->second.now;
+}
+
 // Lines "air ZONE MEASURED SET FAN", "-" for what is not known; "air none": nothing is. No more than the observer may
 // read of a vehicle (s-e069938d models/vehicle/allowlist.yaml): measured is the cabin alone, the one fan is the driver's.
 CabinAir air() {
@@ -54,6 +79,8 @@ CabinAir air() {
     for (std::string line; std::getline(in, line) && m.zone_count < std::size(m.zone);) {
         std::string zone, celsius, set, fan;
         if (!(std::istringstream(line) >> zone >> celsius >> set >> fan)) continue;
+        set = latest(zone + " set", set);
+        fan = latest(zone + " fan", fan);
         const bool seat = zone == "driver" || zone == "passenger" || zone == "rear";
         if (!seat && zone != "cabin") continue;
         auto& z = m.zone[m.zone_count++];
@@ -129,8 +156,31 @@ CabinSeats simulatedSeats(const ivx::vehicle::Broker& broker) {
     }
     return m;
 }
-std::unique_ptr<ivx::vehicle::Broker> theBroker;
+std::atomic<ivx::vehicle::Broker*> theBroker{};  // as long as the process; the observer makes it, both nodes use it
 #endif
+
+// By the file, what may be set: as of a vehicle's Databroker (Readings.h, `settable`).
+bool settable(const std::string& zone, bool fan) { return said("gateway") != "refuses" && (zone == "driver" || (zone == "passenger" && !fan)); }
+
+// What the vehicle reports as set follows in 300 ms; "gateway refuses", "away" or "silent" (it takes it, and nothing follows).
+CabinAirTaken take(const std::string& zone, bool fan, float value) {
+    const auto how = said("gateway");
+    if (!settable(zone, fan)) return CABIN_AIR_READ_ONLY;
+    if (how == "away") return CABIN_AIR_UNAVAILABLE;
+    if (how == "silent") return CABIN_AIR_TAKEN;
+    char word[16];
+    std::snprintf(word, sizeof word, "%g", double(value));
+    air();  // what the file says now
+    const auto what = zone + (fan ? " fan" : " set");
+    std::lock_guard lock(asking);
+    const auto is = written.find(what);
+    if (is == written.end()) return CABIN_AIR_UNAVAILABLE;
+    const auto last = asked.find(what);
+    const auto now = std::chrono::steady_clock::now();
+    const auto reported = last == asked.end() ? is->second : now < last->second.from ? last->second.before : last->second.now;
+    asked[what] = {is->second, reported, word, now + std::chrono::milliseconds(300)};
+    return CABIN_AIR_TAKEN;
+}
 
 }  // namespace
 
@@ -141,8 +191,9 @@ void VehicleObserver::init(VehicleObserverState& s) {
 #ifdef IVX_VEHICLE_BROKER
     const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
     if (const auto address = set("IVX_VEHICLE_BROKER"); !address.empty())
-        theBroker = std::make_unique<ivx::vehicle::Broker>(
-            ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN")},
+        theBroker = new ivx::vehicle::Broker(
+            ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN"),
+                                      set("IVX_VEHICLE_BROKER_ACTUATE")},
             [this](const std::string& words) { log().info(words.c_str()); });
 #endif
     log().warn("STAND-IN: no vehicle is read here. The car's area, state and air are set by hand, for tests and the emulator");
@@ -184,6 +235,57 @@ CabinSeats VehicleObserver::handle_call(const CabinSeatsGet&, VehicleObserverSta
     if (theBroker) return simulatedSeats(*theBroker);
 #endif
     return seats(s);
+}
+
+void CapabilityGateway::init(CapabilityGatewayState&) {}
+void CapabilityGateway::handle_info(const char*, CapabilityGatewayState&) {}
+
+CabinAirCans CapabilityGateway::handle_call(const CabinAirCansGet&, CapabilityGatewayState&) {
+    CabinAirCans m{};
+    for (const std::string zone : {"driver", "passenger", "rear"}) {
+        auto& z = m.zone[m.zone_count];
+        z = {};
+        z.zone[zone.copy(z.zone, sizeof z.zone - 1)] = '\0';
+#ifdef IVX_VEHICLE_BROKER
+        if (const char* address = std::getenv("IVX_VEHICLE_BROKER"); address && *address) {
+            const auto broker = theBroker.load();
+            for (size_t i = 0; broker && i < ivx::vehicle::Rows.size(); ++i) {
+                const auto& row = ivx::vehicle::Rows[i];
+                if (row.zone != zone || !broker->settable(i)) continue;
+                (row.use == ivx::vehicle::Use::Fan ? z.fan : z.celsius) = true;
+            }
+        } else
+#endif
+        {
+            z.celsius = settable(zone, false);
+            z.fan = settable(zone, true);
+        }
+        if (z.celsius || z.fan) ++m.zone_count;
+    }
+    return m;
+}
+
+// It sends to a simulated vehicle, or into the stand-in, and to nothing else: this program is in no car.
+CabinAirAnswer CapabilityGateway::handle_call(const CabinAirSet& m, CapabilityGatewayState&) {
+    const bool fan = m.fan_percent_count;
+    const float value = fan ? float(m.fan_percent[0]) : m.set_celsius_count ? m.set_celsius[0] : NAN;
+    if (fan == bool(m.set_celsius_count) || !(value >= 0 && value <= (fan ? 100 : 50))) return {CABIN_AIR_INVALID};
+#ifdef IVX_VEHICLE_BROKER
+    if (const char* address = std::getenv("IVX_VEHICLE_BROKER"); address && *address) {
+        const auto broker = theBroker.load();
+        if (!broker) return {CABIN_AIR_UNAVAILABLE};
+        using Sent = ivx::vehicle::Broker::Sent;
+        for (size_t i = 0; i < ivx::vehicle::Rows.size(); ++i) {
+            const auto& row = ivx::vehicle::Rows[i];
+            if (row.zone != m.zone || row.use != (fan ? ivx::vehicle::Use::Fan : ivx::vehicle::Use::Set)) continue;
+            const auto sent = broker->set(i, value);
+            return {sent == Sent::Taken ? CABIN_AIR_TAKEN : sent == Sent::ReadOnly ? CABIN_AIR_READ_ONLY
+                    : sent == Sent::Unavailable ? CABIN_AIR_UNAVAILABLE : CABIN_AIR_TAKEN_UNKNOWN};
+        }
+        return {CABIN_AIR_READ_ONLY};
+    }
+#endif
+    return {take(m.zone, fan, value)};
 }
 
 }  // namespace system_vehicle_observer

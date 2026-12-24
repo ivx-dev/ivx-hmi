@@ -11,8 +11,10 @@ composition HvacWiring {
     prototype HvacPlugin process
     prototype HvacView   view
     prototype VehicleObserver vehicle
+    prototype CapabilityGateway gateway
     connect view.control to process.control
     connect process.air to vehicle.air
+    connect process.vehicle to gateway.capability
 }
 
 // What is deployed. The view is not: the process that loads it is another system's.

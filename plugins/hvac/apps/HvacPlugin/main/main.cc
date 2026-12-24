@@ -183,6 +183,14 @@ int main(int argc, char** argv) {
         // ops → register_call; senderReceiver `in` data → register_cast.
         config_mux.register_call<HvacNow, HvacState>(
             hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacSet, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacWarmer, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacCooler, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacFan, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its

@@ -17,15 +17,16 @@ struct Row {
     Use use;
     std::string_view zone;  // or the seat
     float low, high;  // outside: not a reading
+    bool settable = false;  // may be asked for, with the gateway's own token (allowlist, `capabilities`)
 };
 
 // The rows for the cabin of s-e069938d models/vehicle/allowlist.yaml, revision 1. A row more is a wider read grant.
 inline constexpr std::array<Row, 8> Rows{{
     {"Vehicle.Cabin.HVAC.AmbientAirTemperature", Use::Measured, "cabin", -60, 100},
-    {"Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature", Use::Set, "driver", 0, 50},
-    {"Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature", Use::Set, "passenger", 0, 50},
+    {"Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature", Use::Set, "driver", 0, 50, true},
+    {"Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature", Use::Set, "passenger", 0, 50, true},
     {"Vehicle.Cabin.HVAC.Station.Row2.Driver.Temperature", Use::Set, "rear", 0, 50},
-    {"Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed", Use::Fan, "driver", 0, 100},
+    {"Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed", Use::Fan, "driver", 0, 100, true},
     {"Vehicle.Cabin.Seat.Row1.DriverSide.OccupancyStatus", Use::Seat, "driver_seat", 0, 1},  // 1: taken
     {"Vehicle.Cabin.Seat.Row1.PassengerSide.OccupancyStatus", Use::Seat, "front_seat", 0, 1},
     {"Vehicle.Cabin.Seat.Row2.DriverSide.OccupancyStatus", Use::Seat, "rear_seat", 0, 1},

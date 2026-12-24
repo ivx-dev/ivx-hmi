@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     CHECK(card("Stand-in: cabin – · driver fan off"));
     CHECK(rig.show(hvac, "full") && core->says("hvac", "hvac.standIn", "Stand-in: not this car's air"));
     const auto zones = core->see("hvac")["state"].toObject()["zones"].toArray();
-    CHECK(zones.size() == 3 && zones[0].toObject().size() == 1 && zones[2].toObject().size() == 1);
+    for (const int at : {0, 2}) CHECK(zones.size() == 3 && !zones[at].toObject().contains("set") && !zones[at].toObject().contains("fan") && !zones[at].toObject().contains("celsius"));
     CHECK(!zones[1].toObject().contains("celsius") && zones[1].toObject()["set"].toDouble() == 21 && zones[1].toObject()["fan"].toInt(-1) == 0);
     std::puts("PASS HV-02 what is not known, cannot be or is not read in a vehicle is absent, not 0; a fan at 0 is off");
 
@@ -41,5 +41,60 @@ int main(int argc, char** argv) {
     CHECK(observer && ::kill(observer, SIGSTOP) == 0 && card("no sensor yet"));
     CHECK(card("Stand-in: cabin 19.0°", 20000) && rig.vehiclePid() != observer);
     std::puts("PASS HV-04 an observer that is silent leaves no number behind, and the next one is asked");
+
+    // ---- What is set.
+    const QByteArray car = "air cabin 21 - -\nair driver - 21 40\nair passenger - 20 -\nair rear - 22 -\n";
+    const auto zone = [&](const char* name) {
+        for (const auto& one : core->see("hvac")["state"].toObject()["zones"].toArray())
+            if (one.toObject()["name"] == name) return one.toObject();
+        return QJsonObject();
+    };
+    const auto done = [&](const QString& what) { return core->ask("call hvac " + what) == R"({"done":true})"; };
+    const auto becomes = [&](const char* name, const char* key, const char* phase, double value, int ms = 5000) {
+        const bool ok = Rig::wait([&] { return zone(name)[QString(key) + "Phase"] == phase && zone(name)[key].toDouble(-1) == value; }, ms);
+        if (!ok) qCritical() << zone(name) << "not" << key << phase << value;
+        return ok;
+    };
+    CHECK(rig.vehicle(car) && Rig::wait([&] { return zone("rear")["set"] == 22; }));
+    const auto passenger = zone("passenger");
+    CHECK(done(R"(set {"zone":"driver","celsius":23.5})") && zone("driver")["setPhase"] == "asked" && zone("driver")["set"] == 21);
+    CHECK(becomes("driver", "set", "confirmed", 23.5) && zone("driver")["fanPhase"] == "none" && zone("passenger") == passenger);
+    CHECK(done(R"(fan {"zone":"driver","percent":0})") && becomes("driver", "fan", "confirmed", 0) && zone("driver")["setPhase"] == "confirmed");
+    CHECK(done(R"(set {"zone":"driver","celsius":23.5})") && becomes("driver", "set", "confirmed", 23.5));  // it is so already
+    std::puts("PASS HV-05 asked before it is answered, confirmed when the vehicle reports it; of that zone and setting alone");
+
+    CHECK(done(R"(set {"zone":"rear","celsius":20})") && becomes("rear", "set", "refused", 22) && zone("rear")["setReach"] == "fixed" && zone("driver")["setReach"] == "between");
+    CHECK(rig.vehicle(car + "gateway refuses\n") && done(R"(set {"zone":"driver","celsius":19})") && becomes("driver", "set", "refused", 23.5) &&
+          Rig::wait([&] { return zone("driver")["setReach"] == "fixed" && zone("driver")["fanReach"] == "fixed"; }));
+    CHECK(rig.vehicle(car + "gateway away\n") && done(R"(set {"zone":"driver","celsius":19})") &&
+          becomes("driver", "set", "refused", 23.5) && Rig::wait([&] { return zone("driver")["setReach"] == "between"; }));
+    CHECK(rig.vehicle(car + "gateway silent\n") && done(R"(set {"zone":"driver","celsius":19})") && zone("driver")["setPhase"] == "asked");
+    CHECK(becomes("driver", "set", "notSeen", 23.5));
+    CHECK(rig.vehicle(car) && done(R"(set {"zone":"driver","celsius":19})") && becomes("driver", "set", "confirmed", 19));
+    std::puts("PASS HV-06 what this car does not let set, nobody who carries it out, and silence: each says so, and nothing changes");
+
+    CHECK(done(R"(set {"zone":"driver","celsius":20})") && done(R"(set {"zone":"driver","celsius":24})") && becomes("driver", "set", "confirmed", 24));
+    QByteArray hand = car;
+    CHECK(rig.vehicle(hand.replace("driver - 21 40", "driver - 18 40")) && becomes("driver", "set", "overtaken", 18));  // later
+    CHECK(rig.vehicle(hand + "gateway silent\n") && done(R"(set {"zone":"driver","celsius":25})"));
+    CHECK(rig.vehicle(hand.replace("driver - 18 40", "driver - 17 40") + "gateway silent\n") && becomes("driver", "set", "overtaken", 17, 2500));  // meanwhile
+    QTest::qWait(3500);
+    CHECK(zone("driver")["setPhase"] == "overtaken" && zone("passenger")["setPhase"] == "none");
+    std::puts("PASS HV-07 of two requests the last one counts; a hand overtakes it, while it is open and after");
+
+    CHECK(rig.vehicle(car) && becomes("driver", "set", "overtaken", 21) && done(R"(set {"zone":"driver","celsius":26.5})") && becomes("driver", "set", "confirmed", 26.5));
+    CHECK(done(R"(warmer {"zone":"driver"})") && done(R"(warmer {"zone":"driver"})") && becomes("driver", "set", "confirmed", 28));  // from what was asked
+    CHECK(zone("driver")["setReach"] == "highest" && core->ask(R"(call hvac warmer {"zone":"driver"})") == R"({"done":false})");
+    CHECK(done(R"(cooler {"zone":"driver"})") && becomes("driver", "set", "confirmed", 27) && zone("driver")["setReach"] == "between");
+    CHECK(done(R"(fan {"zone":"driver","percent":0})") && becomes("driver", "fan", "confirmed", 0) && zone("driver")["fanReach"] == "lowest");
+    CHECK(zone("passenger")["fanReach"] == "fixed" && zone("cabin")["setReach"] == "fixed");
+    std::puts("PASS HV-09 a degree warmer or cooler, from what is asked for already, and no further than its end");
+
+    const auto same = core->see("hvac");
+    for (const char* wrong : {R"(set {"zone":"driver","celsius":15.9})", R"(set {"zone":"driver","celsius":28.1})", R"(set {"zone":"boot","celsius":20})",
+                              R"(set {"zone":"driver"})", R"(fan {"zone":"driver","percent":101})", R"(fan {"zone":"driver","percent":-1})", R"(off {"zone":"driver"})"})
+        CHECK(core->ask(QString("call hvac ") + wrong) == R"({"done":false})");
+    CHECK(core->see("hvac") == same);
+    std::puts("PASS HV-08 a zone or a value that there is not: no, and nothing changes");
     return 0;
 }

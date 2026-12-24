@@ -4,6 +4,7 @@
   "aliases": {
     "process": "hvac_plugin",
     "view": "hvac_view",
-    "vehicle": "vehicle_observer"
+    "vehicle": "vehicle_observer",
+    "gateway": "capability_gateway"
   }
 }

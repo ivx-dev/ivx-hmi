@@ -1,6 +1,7 @@
 # The vehicle, as IVX's parts see it
 
-The Vehicle Observer (IVX-VEH §4.0) is not built yet. Here are its messages and a stand-in.
+The Vehicle Observer (IVX-VEH §4.0) and the capability gateway, the way back, are not built yet. Here are their messages and a
+stand-in for both, one process.
 
 `vehicle-standin` answers at the observer's address (ivx `manifests/addresses.yaml`) for tests and the emulator. It reads
 no vehicle: each answer says `CAR_AREA_STAND_IN`, its log begins with that, and who shows the place says so too. **It is
@@ -17,6 +18,8 @@ air driver - 21.5 40
                     and the driver has the one fan; anything else is left out
 seat front_seat taken
                     or empty; driver_seat and rear_seat as well. Another word, or no line: nobody knows
+gateway refuses     how it takes what is asked for of the air: nobody may set anything; `away`: nobody is there who carries
+                    it out; `silent`: taken, and nothing follows. No such line: the zone has it 300 ms later
 car parked          or ready, or driving. Anything else, or no such line: nobody knows
 ```
 
@@ -30,6 +33,11 @@ listened, for five seconds (a seat for three), none when the Databroker is away 
 | `IVX_VEHICLE_BROKER` | `host:port` |
 | `IVX_VEHICLE_BROKER_CA`, `_NAME` | the certificate's file and the name in it; without a file it is in the clear, for tests |
 | `IVX_VEHICLE_BROKER_TOKEN` | the file of the token, which reads the eight paths and nothing else |
+| `IVX_VEHICLE_BROKER_ACTUATE` | the file of the token that may `actuate` the three settable paths and nothing else (`Readings.h`, `settable`). Without it nothing may be set |
+
+What is asked for of the air (`AirSet`) goes to whoever provides that path in the Databroker, and the answer says only
+whether it was handed on. What came of it is what the provider then publishes. Whatever the zone, only the driver's and the
+passenger's temperature and the driver's fan can be set. On a real vehicle nothing is, until there is a gateway for one.
 
 CMake builds it with `-DIVX_VEHICLE_BROKER=ON` (gRPC, Protobuf). The car's state and its place are not read
 of the Databroker yet: the observer of a real car (M1).

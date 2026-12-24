@@ -1,0 +1,14 @@
+verbs:
+  - {verb: HVAC_SET, meaning: "set a zone's temperature to a number (zone, celsius)"}
+  - {verb: HVAC_WARMER, meaning: "make a zone a step warmer (zone)"}
+  - {verb: HVAC_COOLER, meaning: "make a zone a step cooler (zone)"}
+  - {verb: HVAC_FAN, meaning: "set a zone's fan (zone, percent)"}
+slots:
+  zone: string
+  celsius: string
+  percent: string
+map:
+  - {verb: HVAC_SET, atom: "cmd(set)", act: set}
+  - {verb: HVAC_WARMER, atom: "cmd(warmer)", act: warmer}
+  - {verb: HVAC_COOLER, atom: "cmd(cooler)", act: cooler}
+  - {verb: HVAC_FAN, atom: "cmd(fan)", act: fan}

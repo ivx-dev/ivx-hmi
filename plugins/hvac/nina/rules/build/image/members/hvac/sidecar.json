@@ -1,0 +1,567 @@
+{
+ "format": "metis-sidecar/1",
+ "catalog": "hvac",
+ "key": "beb291a6d83cdedad7412e9e19ac19454c18deee698bee767ec602bf6828e5a4",
+ "extensions": [],
+ "init": {},
+ "steps": 0,
+ "stages": [
+  "serve"
+ ],
+ "events": [
+  {
+   "i": 0,
+   "canon": 7,
+   "name": "set",
+   "rule": "set",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The zone's temperature is set."
+  },
+  {
+   "i": 1,
+   "canon": 8,
+   "name": "set_fixed",
+   "rule": "set_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps that zone's temperature itself: it cannot be set from here."
+  },
+  {
+   "i": 2,
+   "canon": 9,
+   "name": "set_unseen",
+   "rule": "set_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say what that zone can be set to now."
+  },
+  {
+   "i": 3,
+   "canon": 10,
+   "name": "warmer",
+   "rule": "warmer",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The zone goes a step warmer."
+  },
+  {
+   "i": 4,
+   "canon": 11,
+   "name": "warmer_end",
+   "rule": "warmer_end",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone is as warm as it can be set."
+  },
+  {
+   "i": 5,
+   "canon": 12,
+   "name": "warmer_fixed",
+   "rule": "warmer_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps that zone's temperature itself: it cannot be made warmer from here."
+  },
+  {
+   "i": 6,
+   "canon": 13,
+   "name": "warmer_unseen",
+   "rule": "warmer_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say what that zone can be set to now."
+  },
+  {
+   "i": 7,
+   "canon": 0,
+   "name": "cooler",
+   "rule": "cooler",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The zone goes a step cooler."
+  },
+  {
+   "i": 8,
+   "canon": 1,
+   "name": "cooler_end",
+   "rule": "cooler_end",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone is as cool as it can be set."
+  },
+  {
+   "i": 9,
+   "canon": 2,
+   "name": "cooler_fixed",
+   "rule": "cooler_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps that zone's temperature itself: it cannot be made cooler from here."
+  },
+  {
+   "i": 10,
+   "canon": 3,
+   "name": "cooler_unseen",
+   "rule": "cooler_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say what that zone can be set to now."
+  },
+  {
+   "i": 11,
+   "canon": 4,
+   "name": "fan",
+   "rule": "fan",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The zone's fan is set."
+  },
+  {
+   "i": 12,
+   "canon": 5,
+   "name": "fan_fixed",
+   "rule": "fan_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps that zone's fan itself: it cannot be set from here."
+  },
+  {
+   "i": 13,
+   "canon": 6,
+   "name": "fan_unseen",
+   "rule": "fan_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say what that zone's fan can be set to now."
+  }
+ ],
+ "cards": [
+  {
+   "name": "hvac",
+   "text": "design: the car's climate on Nina's ontology, as a plugin of Nina Live is written (the owner, 2026-12-24)",
+   "relation": "served",
+   "moves": [],
+   "effects": [],
+   "slots": [
+    "verb"
+   ]
+  }
+ ],
+ "queries": [],
+ "script": [
+  {
+   "name": "hvac",
+   "relation": "served",
+   "text": "design: the car's climate on Nina's ontology, as a plugin of Nina Live is written (the owner, 2026-12-24)",
+   "clauses": [
+    {
+     "name": "set",
+     "stage": "serve",
+     "doc": "The zone's temperature is set.",
+     "premises": [
+      {
+       "atom": "cmd(set)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "free",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(set)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "set_fixed",
+     "stage": "serve",
+     "doc": "This car keeps that zone's temperature itself: it cannot be set from here.",
+     "premises": [
+      {
+       "atom": "cmd(set)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "fixed",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(set)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "set_unseen",
+     "stage": "serve",
+     "doc": "The car does not say what that zone can be set to now.",
+     "premises": [
+      {
+       "atom": "cmd(set)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "unseen",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(set)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer",
+     "stage": "serve",
+     "doc": "The zone goes a step warmer.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "free",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer_end",
+     "stage": "serve",
+     "doc": "That zone is as warm as it can be set.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "at_end",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer_fixed",
+     "stage": "serve",
+     "doc": "This car keeps that zone's temperature itself: it cannot be made warmer from here.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "fixed",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer_unseen",
+     "stage": "serve",
+     "doc": "The car does not say what that zone can be set to now.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "unseen",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler",
+     "stage": "serve",
+     "doc": "The zone goes a step cooler.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "free",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler_end",
+     "stage": "serve",
+     "doc": "That zone is as cool as it can be set.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "at_end",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler_fixed",
+     "stage": "serve",
+     "doc": "This car keeps that zone's temperature itself: it cannot be made cooler from here.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "fixed",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler_unseen",
+     "stage": "serve",
+     "doc": "The car does not say what that zone can be set to now.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "unseen",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fan",
+     "stage": "serve",
+     "doc": "The zone's fan is set.",
+     "premises": [
+      {
+       "atom": "cmd(fan)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "free",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fan_fixed",
+     "stage": "serve",
+     "doc": "This car keeps that zone's fan itself: it cannot be set from here.",
+     "premises": [
+      {
+       "atom": "cmd(fan)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "fixed",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fan_unseen",
+     "stage": "serve",
+     "doc": "The car does not say what that zone's fan can be set to now.",
+     "premises": [
+      {
+       "atom": "cmd(fan)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "unseen",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    }
+   ],
+   "atoms": [
+    {
+     "name": "cmd",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    },
+    {
+     "name": "free",
+     "doc": "",
+     "args": []
+    },
+    {
+     "name": "at_end",
+     "doc": "",
+     "args": []
+    },
+    {
+     "name": "fixed",
+     "doc": "",
+     "args": []
+    },
+    {
+     "name": "unseen",
+     "doc": "",
+     "args": []
+    },
+    {
+     "name": "done",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    },
+    {
+     "name": "refused",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    }
+   ],
+   "missing": {
+    "clause_doc": [],
+    "atom_doc": [
+     "cmd",
+     "free",
+     "at_end",
+     "fixed",
+     "unseen",
+     "done",
+     "refused"
+    ]
+   }
+  }
+ ],
+ "ir": null
+}

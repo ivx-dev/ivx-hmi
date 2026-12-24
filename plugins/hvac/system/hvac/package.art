@@ -1,10 +1,28 @@
-// The cabin's air: what the Vehicle Observer reads of it, for the screen and for Nina. It sets nothing: a deed on the
-// air waits for her rules and the vehicle's gateway (s-c79583d8 steps/cabin-deeds.md). After a change here:
-// plugins/generate plugins/hvac (README.md).
+// The cabin's air: what the Vehicle Observer reads of it, for the screen and for Nina, and a zone's temperature and fan set
+// through the vehicle's gateway. A request is done when the vehicle reports it, not when it was sent.
+// After a change here: plugins/generate plugins/hvac (README.md).
 package system.hvac
 
 import system.ivx_plugin.*
 import system.vehicle_observer.*
+
+// What became of the last request on one setting. Every end comes of what the vehicle says.
+enum HvacPhase {
+    HVAC_NONE = 0
+    HVAC_ASKED = 1          // the vehicle does not report it yet. So it is before the request is answered
+    HVAC_CONFIRMED = 2      // the vehicle reports it as set
+    HVAC_REFUSED = 3        // it was not taken, or nobody is there who carries it out
+    HVAC_NOT_SEEN = 4       // three seconds, and it is not reported: nobody knows
+    HVAC_OVERTAKEN = 5      // something else was set since, by a hand or another part of the car
+}
+// How far one setting of a zone can still be moved from here.
+enum HvacReach {
+    HVAC_REACH_UNKNOWN = 0  // the car does not say: then nothing is asked of it either
+    HVAC_FIXED = 1          // the car keeps it itself: it is read, and nobody sets it from here
+    HVAC_LOWEST = 2
+    HVAC_BETWEEN = 3
+    HVAC_HIGHEST = 4
+}
 
 // A number that is not known is in no element: absent, never 0.
 message HvacZone {
@@ -12,6 +30,10 @@ message HvacZone {
     repeated float celsius [max_count:1]        // measured
     repeated float set_celsius [max_count:1]    // what the car says is set. Not what the air is
     repeated uint32 fan_percent [max_count:1]   // 0: it is off
+    HvacReach set_reach
+    HvacPhase set_phase
+    HvacReach fan_reach
+    HvacPhase fan_phase
 }
 message HvacState {
     PluginStamp stamp
@@ -19,9 +41,18 @@ message HvacState {
     repeated HvacZone zones [max_count:8]       // none: the car tells nothing of its air
 }
 message HvacNow { }
+message HvacAnswer { PluginReason reason  HvacState state }
+message HvacSet { string zone [max_size:16]  float celsius }    // 16 to 28, to a tenth
+message HvacWarmer { string zone [max_size:16] }                // a degree more than it is set to, and not above 28
+message HvacCooler { string zone [max_size:16] }
+message HvacFan { string zone [max_size:16]  uint32 percent }   // 0 to 100; 0 turns it off
 
 interface clientServer HvacControl {
     operation Now(in request: HvacNow) returns HvacState   // reads
+    operation Set(in request: HvacSet) returns HvacAnswer
+    operation Warmer(in request: HvacWarmer) returns HvacAnswer
+    operation Cooler(in request: HvacCooler) returns HvacAnswer
+    operation Fan(in request: HvacFan) returns HvacAnswer
 }
 interface senderReceiver HvacEvents {
     data HvacState hvac_state
@@ -35,6 +66,7 @@ node atomic HvacPlugin {
         server control provides HvacControl
         sender events provides HvacEvents
         client air requires CabinClimate
+        client vehicle requires VehicleCapability
     }
 }
 

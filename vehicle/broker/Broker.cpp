@@ -159,4 +159,31 @@ std::array<std::optional<Reading>, Rows.size()> Broker::now() const {
     return out;
 }
 
+bool Broker::settable(size_t row) const { return Rows.at(row).settable && !content(impl_->to.actuate).empty(); }
+
+Broker::Sent Broker::set(size_t row, float value) const {
+    const auto token = content(impl_->to.actuate);
+    if (!Rows.at(row).settable || token.empty()) return Sent::ReadOnly;
+    const auto stub = kuksa::VAL::NewStub(impl_->connect());  // gRPC gives the connection that there is
+    grpc::ClientContext context;
+    context.AddMetadata("authorization", "Bearer " + token);
+    context.set_deadline(std::chrono::system_clock::now() + 500ms);
+    kuksa::ActuateRequest request;
+    request.mutable_signal_id()->set_path(std::string(Rows[row].path));
+    if (Rows[row].use == Use::Fan) request.mutable_value()->set_uint32(uint32_t(value));
+    else request.mutable_value()->set_float_(value);
+    kuksa::ActuateResponse response;
+    const auto status = stub->Actuate(&context, request, &response);
+    if (status.ok()) return Sent::Taken;
+    impl_->log("Databroker " + impl_->to.address + ": " + std::string(Rows[row].path) + " was not taken: " + status.error_message());
+    switch (status.error_code()) {
+        case grpc::StatusCode::PERMISSION_DENIED:
+        case grpc::StatusCode::UNAUTHENTICATED: return Sent::ReadOnly;
+        case grpc::StatusCode::DEADLINE_EXCEEDED:
+        case grpc::StatusCode::CANCELLED:
+        case grpc::StatusCode::DATA_LOSS: return Sent::Lost;
+        default: return Sent::Unavailable;
+    }
+}
+
 }  // namespace ivx::vehicle

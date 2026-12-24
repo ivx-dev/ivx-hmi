@@ -1,7 +1,8 @@
 form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
-# Nina's tool of the cabin's air: one operation of system.hvac.HvacControl, named by its two messages. It only reads.
-# There is no deed here yet, so no nina/rules and no readings.yaml: they come with revisor's rules (s-c79583d8).
-state: {request: HvacNow, reply: HvacState}   # what she reads after Attach and after PluginChanged
+# Nina's tools of the cabin's air: the operations of system.hvac.HvacControl, each named by its two messages. A deed
+# says which zone it is about and is settled against that zone's part of the state.
+state: {request: HvacNow, reply: HvacState}
+things: {field: zones, key: name, kind: hvac_zone}
 tools:
   - name: hvac_now
     request: HvacNow
@@ -10,3 +11,51 @@ tools:
       The air in the car's cabin now, by zone: the temperature measured there, the temperature that is set, and the
       fan in percent. What a zone does not have in the answer is not known.
     deadline_ms: 1000
+  - name: hvac_set
+    request: HvacSet
+    reply: HvacAnswer
+    description: Set the temperature of one zone to a number of degrees Celsius.
+    thing: zone
+    fields:
+      zone: {required: true, description: "which zone, by its name in hvac_now"}
+      celsius: {required: true, description: "16 to 28 degrees Celsius"}
+    deadline_ms: 1000
+    sent: &temperature
+      while: {set_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {set_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {set_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {set_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_warmer
+    request: HvacWarmer
+    reply: HvacAnswer
+    description: Make one zone a step warmer than it is set.
+    thing: zone
+    fields:
+      zone: {required: true, description: "which zone, by its name in hvac_now"}
+    deadline_ms: 1000
+    sent: *temperature
+  - name: hvac_cooler
+    request: HvacCooler
+    reply: HvacAnswer
+    description: Make one zone a step cooler than it is set.
+    thing: zone
+    fields:
+      zone: {required: true, description: "which zone, by its name in hvac_now"}
+    deadline_ms: 1000
+    sent: *temperature
+  - name: hvac_fan
+    request: HvacFan
+    reply: HvacAnswer
+    description: Set the fan of one zone, in percent. 0 is off.
+    thing: zone
+    fields:
+      zone: {required: true, description: "which zone, by its name in hvac_now"}
+      percent: {required: true, description: "0 to 100"}
+    deadline_ms: 1000
+    sent:
+      while: {fan_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {fan_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {fan_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {fan_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000

@@ -1,0 +1,7 @@
+readings:
+  tool: hvac_readings
+  verbs:
+    HVAC_SET: [[free], [fixed], [unseen]]
+    HVAC_WARMER: [[free], [at_end], [fixed], [unseen]]
+    HVAC_COOLER: [[free], [at_end], [fixed], [unseen]]
+    HVAC_FAN: [[free], [fixed], [unseen]]

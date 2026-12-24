@@ -74,5 +74,24 @@ using VehicleObserverRef =
     ::theia::runtime::RemoteRef<VehicleObserver_peer, 0xd0495201u, 0u>;
 
 
+// Peer CapabilityGateway (reached from HvacPlugin's outbound connects).
+//
+// Cast (fire-and-forget): cast(*this, msg, netgraph::capabilitygateway).
+inline constexpr ::theia::runtime::TipcAddr capabilitygateway = {
+    0xd0495202u, 0u, "gateway"
+};
+// Call (sync request/reply): a RemoteRef the caller declares + connect()s,
+//   netgraph::CapabilityGatewayRef ref; ref.connect();
+//   auto r = ::theia::runtime::call<Reply>(ref, req, act, timeout_ms);
+// RemoteRef tags its trace with the peer's kNodeName only, so a tiny
+// local peer-tag suffices — no need to pull in the peer node's full lib
+// header (which, cross-process, isn't even in this app's tree).
+struct CapabilityGateway_peer {
+    static constexpr const char* kNodeName = "gateway";
+};
+using CapabilityGatewayRef =
+    ::theia::runtime::RemoteRef<CapabilityGateway_peer, 0xd0495202u, 0u>;
+
+
 
 }  // namespace system_hvac::netgraph

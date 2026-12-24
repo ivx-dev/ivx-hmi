@@ -6,4 +6,8 @@ import "system/hvac/hvac.proto";
 
 service HvacControl {
     rpc Now(HvacNow) returns (HvacState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Set(HvacSet) returns (HvacAnswer);
+    rpc Warmer(HvacWarmer) returns (HvacAnswer);
+    rpc Cooler(HvacCooler) returns (HvacAnswer);
+    rpc Fan(HvacFan) returns (HvacAnswer);
 }

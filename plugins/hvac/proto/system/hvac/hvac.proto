@@ -6,11 +6,32 @@ package system_hvac;
 
 import "system/ivx_plugin/ivx_plugin.proto";
 
+enum HvacPhase {
+    HvacPhase_HVAC_NONE = 0;
+    HvacPhase_HVAC_ASKED = 1;
+    HvacPhase_HVAC_CONFIRMED = 2;
+    HvacPhase_HVAC_REFUSED = 3;
+    HvacPhase_HVAC_NOT_SEEN = 4;
+    HvacPhase_HVAC_OVERTAKEN = 5;
+}
+
+enum HvacReach {
+    HvacReach_HVAC_REACH_UNKNOWN = 0;
+    HvacReach_HVAC_FIXED = 1;
+    HvacReach_HVAC_LOWEST = 2;
+    HvacReach_HVAC_BETWEEN = 3;
+    HvacReach_HVAC_HIGHEST = 4;
+}
+
 message HvacZone {
     string name = 1;
     repeated float celsius = 2;
     repeated float set_celsius = 3;
     repeated uint32 fan_percent = 4;
+    HvacReach set_reach = 5;
+    HvacPhase set_phase = 6;
+    HvacReach fan_reach = 7;
+    HvacPhase fan_phase = 8;
 }
 
 message HvacState {
@@ -21,5 +42,28 @@ message HvacState {
 
 message HvacNow {
     // empty body
+}
+
+message HvacAnswer {
+    system_ivx_plugin.PluginReason reason = 1;
+    HvacState state = 2;
+}
+
+message HvacSet {
+    string zone = 1;
+    float celsius = 2;
+}
+
+message HvacWarmer {
+    string zone = 1;
+}
+
+message HvacCooler {
+    string zone = 1;
+}
+
+message HvacFan {
+    string zone = 1;
+    uint32 percent = 2;
 }
 

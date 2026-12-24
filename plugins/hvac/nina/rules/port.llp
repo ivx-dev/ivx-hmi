@@ -1,0 +1,19 @@
+catalog hvac_port 1.
+include "ontology/port/terms.llp".
+% A zone of the cabin's air is a thing of her class climate: it warms and it cools.
+type hvac_zone < individual open.
+is_a(X, climate) :- X : hvac_zone.
+type hvac_verb < offered {hvac_set hvac_warmer hvac_cooler hvac_fan}.
+does(hvac_set, set, X) :- X : hvac_zone.
+does(hvac_warmer, raise, X) :- X : hvac_zone.
+does(hvac_cooler, lower, X) :- X : hvac_zone.
+does(hvac_fan, set, X) :- X : hvac_zone.
+persons(hvac_set).                    % a person's only: she changes nobody's air on an idea of her own
+persons(hvac_warmer).
+persons(hvac_cooler).
+persons(hvac_fan).
+type hvac_command < command {set warmer cooler fan}.
+runs(hvac_set, set).
+runs(hvac_warmer, warmer).
+runs(hvac_cooler, cooler).
+runs(hvac_fan, fan).

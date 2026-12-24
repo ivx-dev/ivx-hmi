@@ -1,4 +1,5 @@
-// The cabin's air with Nina, all real but her language model (scripts/with-nina hvac): she reads it and has no deed in it.
+// The cabin's air with Nina, all real but her language model (scripts/with-nina hvac): she reads it, and sets
+// one zone at a time; what became of it is what the vehicle reports.
 #include "Rig.h"
 
 int main(int argc, char** argv) {
@@ -19,7 +20,32 @@ int main(int argc, char** argv) {
     CHECK(!now("and now").contains("celsius\""));
     std::puts("PASS HN-02 the car tells nothing of its air: no old number is hers");
 
-    CHECK(rig.noTool("make it warmer", "hvac_warmer", R"({"zone":"driver"})"));
-    std::puts("PASS HN-03 she has no deed on the air");
+    CHECK(rig.vehicle("air cabin 21 - -\nair driver - 21 40\nair passenger - 20 -\nair rear - 22 -\n"));
+    const auto zone = [&](const char* name) {
+        for (const auto& one : rig.core->see("hvac")["state"].toObject()["zones"].toArray())
+            if (one.toObject()["name"] == name) return one.toObject();
+        return QJsonObject();
+    };
+    CHECK(Rig::wait([&] { return zone("rear")["set"] == 22; }));
+    const auto calls = [&] { return rig.log("plugin_call").size(); };
+    auto [right, said] = rig.ask("set the driver's side to 22 and a half", "hvac_set", R"({"zone":"driver","celsius":22.5})", "confirmed");
+    CHECK(right && zone("driver")["set"] == 22.5 && zone("passenger")["set"] == 20);
+    std::tie(right, said) = rig.ask("I'm cold", "hvac_warmer", R"({"zone":"driver"})", "confirmed");
+    CHECK(right && zone("driver")["set"] == 23.5);
+    std::tie(right, said) = rig.ask("now cooler", "hvac_cooler", R"({"zone":"driver"})", "confirmed");
+    CHECK(right && zone("driver")["set"] == 22.5);
+    std::tie(right, said) = rig.ask("fan off", "hvac_fan", R"({"zone":"driver","percent":0})", "confirmed");
+    CHECK(right && zone("driver")["fan"] == 0);
+    std::puts("PASS HN-03 a number, warmer, cooler and the fan: sent, then confirmed by what the vehicle reports");
+
+    const auto made = calls();
+    std::tie(right, said) = rig.ask("set the rear to 20", "hvac_set", R"({"zone":"rear","celsius":20})", "refused");
+    CHECK(right && said.contains("own rules") && calls() == made);
+    std::puts("PASS HN-04 what the car keeps itself is refused before anything is sent");
+
+    CHECK(rig.vehicle("air driver - 19 40\ngateway silent\n") && Rig::wait([&] { return zone("driver")["set"] == 19; }));
+    std::tie(right, said) = rig.ask("set the driver's side to 25", "hvac_set", R"({"zone":"driver","celsius":25})", "unknown");
+    CHECK(right && zone("driver")["set"] == 19 && said.contains("cannot be seen"));
+    std::puts("PASS HN-05 the vehicle says nothing: not known, and not said to be done");
     return 0;
 }

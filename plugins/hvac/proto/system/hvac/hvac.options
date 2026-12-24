@@ -12,3 +12,7 @@ system_hvac.HvacZone.celsius   max_count:1
 system_hvac.HvacZone.set_celsius   max_count:1
 system_hvac.HvacZone.fan_percent   max_count:1
 system_hvac.HvacState.zones   max_count:8
+system_hvac.HvacSet.zone   max_size:16
+system_hvac.HvacWarmer.zone   max_size:16
+system_hvac.HvacCooler.zone   max_size:16
+system_hvac.HvacFan.zone   max_size:16

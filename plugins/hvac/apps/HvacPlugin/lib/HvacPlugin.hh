@@ -44,8 +44,17 @@ namespace system_hvac {
 // signatures readable.
 using HvacNow = system_hvac_HvacNow;
 using HvacState = system_hvac_HvacState;
+using HvacSet = system_hvac_HvacSet;
+using HvacAnswer = system_hvac_HvacAnswer;
+using HvacWarmer = system_hvac_HvacWarmer;
+using HvacCooler = system_hvac_HvacCooler;
+using HvacFan = system_hvac_HvacFan;
 using CabinAirGet = system_vehicle_observer_CabinAirGet;
 using CabinAir = system_vehicle_observer_CabinAir;
+using CabinAirCansGet = system_vehicle_observer_CabinAirCansGet;
+using CabinAirCans = system_vehicle_observer_CabinAirCans;
+using CabinAirSet = system_vehicle_observer_CabinAirSet;
+using CabinAirAnswer = system_vehicle_observer_CabinAirAnswer;
 
 
 
@@ -176,6 +185,18 @@ public:
 
 
     HvacState handle_call(const HvacNow& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacSet& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacWarmer& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacCooler& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacFan& req,
                                             HvacPluginState& s);
 
 

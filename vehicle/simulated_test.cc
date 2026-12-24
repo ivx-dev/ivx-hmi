@@ -2,6 +2,7 @@
 #include "Databroker.h"
 #include "NodeRef.hh"
 #include "TipcMux.hh"
+#include "lib/CapabilityGateway.hh"
 #include "lib/VehicleObserver.hh"
 
 #include <thread>
@@ -15,6 +16,25 @@ static test::Databroker* databroker = nullptr;
 
 struct Observer { static constexpr const char* kNodeName = "vehicle_observer"; };
 
+struct Gateway { static constexpr const char* kNodeName = "capability_gateway"; };
+static int asks(const char* zone, float celsius, int fan = -1) {  // the answer; -1: none
+    rt::RemoteRef<Gateway, 0xD0495202u, 0u> gateway;
+    CabinAirSet m{};
+    std::snprintf(m.zone, sizeof m.zone, "%s", zone);
+    if (fan < 0) m.set_celsius[m.set_celsius_count++] = celsius;
+    else m.fan_percent[m.fan_percent_count++] = uint32_t(fan);
+    if (!gateway.connect(500)) return -1;
+    const auto r = rt::call<CabinAirAnswer>(gateway, m, 0, 1000);
+    return r.tag == rt::CallTag::Reply ? int(r.reply.taken) : -1;
+}
+static std::string can() {  // as "driver 11|passenger 10|": the temperature, the fan
+    rt::RemoteRef<Gateway, 0xD0495202u, 0u> gateway;
+    if (!gateway.connect(500)) return "nobody";
+    const auto r = rt::call<CabinAirCans>(gateway, CabinAirCansGet{}, 0, 1000);
+    std::string out = r.tag == rt::CallTag::Reply ? "" : "no answer";
+    for (size_t i = 0; i < r.reply.zone_count; ++i) out += std::string(r.reply.zone[i].zone) + (r.reply.zone[i].celsius ? " 1" : " 0") + (r.reply.zone[i].fan ? "1|" : "0|");
+    return out;
+}
 static std::string said() {  // as "simulated|cabin 21.5 - -|driver - 22 0"
     rt::RemoteRef<Observer, 0xD0495201u, 0u> observer;
     if (!observer.connect(500)) return "nobody";
@@ -75,6 +95,7 @@ int main(int, char** argv) {
     std::ofstream(file) << "air cabin 30 - -\narea 485 23\nseat driver_seat taken\n";
     setenv("IVX_VEHICLE_STANDIN", file.c_str(), 1);
     setenv("IVX_VEHICLE_BROKER", itself.address().c_str(), 1);
+    setenv("IVX_VEHICLE_BROKER_ACTUATE", (itself.data + "/actuate.token").c_str(), 1);
     setenv("IVX_VEHICLE_BROKER_TOKEN", (itself.data + "/reader.token").c_str(), 1);
     standin = fork();
     if (!standin) {
@@ -94,6 +115,15 @@ int main(int, char** argv) {
     }
     CHECK(right);
     std::puts("PASS the emulator's vehicle: each zone once, with what is measured, set and the fan, and that it is simulated");
+    CHECK(can() == "driver 11|passenger 10|");
+    CHECK(asks("driver", 23) == CABIN_AIR_UNAVAILABLE);
+    {
+        test::Carrier vehicle(provider);
+        CHECK(vehicle.ready && all() && asks("driver", 23.5f) == CABIN_AIR_TAKEN && asks("driver", 0, 70) == CABIN_AIR_TAKEN);
+        CHECK(asks("passenger", 19) == CABIN_AIR_TAKEN && says("simulated|cabin 21.5 - -|driver - 23.5 70|passenger - 19 -", 2000));
+        CHECK(asks("rear", 20) == CABIN_AIR_READ_ONLY && asks("passenger", 0, 30) == CABIN_AIR_READ_ONLY && asks("cabin", 20) == CABIN_AIR_READ_ONLY);
+    }
+    std::puts("PASS the way back: what is asked for is what the vehicle then reports, and only its three settings");
     uint64_t first = 0, second = 0, third = 0;
     const std::string driver_in = "simulated|driver_seat taken|front_seat empty|rear_seat ?";
     const auto sit = [&](const char* who) { return [&, who] { CHECK(provider.seat("Row1.DriverSide", who) && provider.seat("Row1.PassengerSide", "EMPTY")); }; };
@@ -109,6 +139,7 @@ int main(int, char** argv) {
     CHECK(seats(&third) == driver_in && third > second);
     std::puts("PASS the seats: taken, empty or not known, and another stay after each gap");
     itself.end(SIGKILL);
+    CHECK(asks("driver", 23) == CABIN_AIR_UNAVAILABLE);
     CHECK(says("simulated", 1000) && seats() == "simulated|driver_seat ?|front_seat ?|rear_seat ?");
     std::puts("PASS without the Databroker no number, and nothing of the file");
     kill(standin, SIGKILL);

@@ -38,6 +38,26 @@ THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacNow)
 #define THEIA_CODEC_system_hvac_HvacState
 THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacState)
 #endif
+#ifndef THEIA_CODEC_system_hvac_HvacSet
+#define THEIA_CODEC_system_hvac_HvacSet
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacSet)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacAnswer
+#define THEIA_CODEC_system_hvac_HvacAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacAnswer)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacWarmer
+#define THEIA_CODEC_system_hvac_HvacWarmer
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacWarmer)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacCooler
+#define THEIA_CODEC_system_hvac_HvacCooler
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacCooler)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacFan
+#define THEIA_CODEC_system_hvac_HvacFan
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacFan)
+#endif
 #ifndef THEIA_CODEC_system_vehicle_observer_CabinAirGet
 #define THEIA_CODEC_system_vehicle_observer_CabinAirGet
 THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirGet)
@@ -46,3 +66,41 @@ THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirGet)
 #define THEIA_CODEC_system_vehicle_observer_CabinAir
 THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAir)
 #endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
+#define THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCansGet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCans
+#define THEIA_CODEC_system_vehicle_observer_CabinAirCans
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCans)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirSet
+#define THEIA_CODEC_system_vehicle_observer_CabinAirSet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirSet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
+#define THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirAnswer)
+#endif
+
+// FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
+// impl code writes the readable `HvacPhase` / `HVAC_NONE`
+// instead of nanopb's double-prefixed name
+// (system_hvac_<Enum>_<Enum>_<VALUE>). Emitted ONCE here (this header
+// is #pragma once + included by every node header) — NOT per-node, so two node
+// headers in one TU don't redefine them.
+namespace system_hvac {
+using HvacPhase = system_hvac_HvacPhase;
+inline constexpr HvacPhase HVAC_NONE = system_hvac_HvacPhase_HvacPhase_HVAC_NONE;
+inline constexpr HvacPhase HVAC_ASKED = system_hvac_HvacPhase_HvacPhase_HVAC_ASKED;
+inline constexpr HvacPhase HVAC_CONFIRMED = system_hvac_HvacPhase_HvacPhase_HVAC_CONFIRMED;
+inline constexpr HvacPhase HVAC_REFUSED = system_hvac_HvacPhase_HvacPhase_HVAC_REFUSED;
+inline constexpr HvacPhase HVAC_NOT_SEEN = system_hvac_HvacPhase_HvacPhase_HVAC_NOT_SEEN;
+inline constexpr HvacPhase HVAC_OVERTAKEN = system_hvac_HvacPhase_HvacPhase_HVAC_OVERTAKEN;
+using HvacReach = system_hvac_HvacReach;
+inline constexpr HvacReach HVAC_REACH_UNKNOWN = system_hvac_HvacReach_HvacReach_HVAC_REACH_UNKNOWN;
+inline constexpr HvacReach HVAC_FIXED = system_hvac_HvacReach_HvacReach_HVAC_FIXED;
+inline constexpr HvacReach HVAC_LOWEST = system_hvac_HvacReach_HvacReach_HVAC_LOWEST;
+inline constexpr HvacReach HVAC_BETWEEN = system_hvac_HvacReach_HvacReach_HVAC_BETWEEN;
+inline constexpr HvacReach HVAC_HIGHEST = system_hvac_HvacReach_HvacReach_HVAC_HIGHEST;
+}  // namespace system_hvac

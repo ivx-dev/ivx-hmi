@@ -83,6 +83,25 @@ int main(int, char** argv) {
     CHECK(within(3000, [&] { return provider.number(Cabin, 24.f) && (std::this_thread::sleep_for(100ms), broker->now()[0] == 24.f); }));
     std::puts("PASS VO-04 the Databroker hangs: the question a second notices");
 
+    {
+        using Sent = Broker::Sent;
+        CHECK(broker->set(1, 23.5f) == Sent::ReadOnly);  // no token for it
+        const auto both = std::make_unique<Broker>(Broker::To{databroker->address(), "", "", databroker->data + "/reader.token", databroker->data + "/actuate.token"},
+                                                   [](const std::string&) {});
+        CHECK(both->set(1, 23.5f) == Sent::Unavailable);  // nobody provides it
+        {
+            test::Carrier vehicle(provider);
+            CHECK(vehicle.ready && within(5000, [&] { return provider.fan(10) && (std::this_thread::sleep_for(100ms), both->now()[4] == 10.f); }));
+            CHECK(both->set(1, 23.5f) == Sent::Taken && within(1000, [&] { return both->now()[1] == 23.5f; }));
+            CHECK(both->set(4, 60) == Sent::Taken && within(1000, [&] { return both->now()[4] == 60.f; }));
+            CHECK(both->set(3, 20) == Sent::ReadOnly && both->set(0, 20) == Sent::ReadOnly);  // the rear; what is measured
+            ::kill(databroker->pid, SIGSTOP);
+            CHECK(both->set(1, 19) == Sent::Lost);
+            ::kill(databroker->pid, SIGCONT);
+        }
+        CHECK(within(3000, [&] { return both->set(1, 21) == Sent::Unavailable; }));  // the vehicle is gone again
+        std::puts("PASS VO-06 a setting is handed to whoever provides it; without a token, a provider or a grant the answer says so");
+    }
     broker.reset();  // ends, with the stream open
     start_log();
     broker = listener("/no/token");

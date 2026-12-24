@@ -13,8 +13,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
+#include <thread>
+#include <vector>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -73,6 +76,48 @@ struct Provider {
     bool fan(uint32_t v) { return put("Station.Row1.Driver.FanSpeed", [&](auto& p) { p.mutable_value()->set_uint32(v); }); }
     bool seat(const std::string& which, const std::string& v) { return put("Seat." + which + ".OccupancyStatus", [&](auto& p) { p.mutable_value()->set_string(v); }); }
     bool none(const std::string& path) { return put(path, [](auto&) {}); }
+};
+
+// The vehicle that carries out what is asked for of the driver's and the passenger's air: it publishes the value.
+struct Carrier {
+    Provider& provider;
+    grpc::ClientContext context;
+    std::unique_ptr<grpc::ClientReaderWriter<kuksa_v2::OpenProviderStreamRequest, kuksa_v2::OpenProviderStreamResponse>> stream;
+    std::map<int32_t, std::string> paths;  // it asks by number
+    std::thread thread;
+    bool ready = false;
+
+    explicit Carrier(Provider& p) : provider(p) {
+        context.AddMetadata("authorization", "Bearer " + p.token);
+        stream = p.stub->OpenProviderStream(&context);
+        kuksa_v2::OpenProviderStreamRequest claim;
+        for (const char* leaf : {"Driver.Temperature", "Passenger.Temperature", "Driver.FanSpeed"}) {
+            grpc::ClientContext one;
+            one.AddMetadata("authorization", "Bearer " + p.token);
+            kuksa_v2::ListMetadataRequest what;
+            what.set_root(std::string("Vehicle.Cabin.HVAC.Station.Row1.") + leaf);
+            kuksa_v2::ListMetadataResponse is;
+            if (p.stub->ListMetadata(&one, what, &is).ok() && is.metadata_size()) paths[is.metadata(0).id()] = std::string("Station.Row1.") + leaf;
+            claim.mutable_provide_actuation_request()->add_actuator_identifiers()->set_path(what.root());
+        }
+        kuksa_v2::OpenProviderStreamResponse answer;
+        ready = stream->Write(claim) && stream->Read(&answer) && answer.has_provide_actuation_response();
+        if (!ready) {
+            std::fprintf(stderr, "the vehicle: %s\n", stream->Finish().error_message().c_str());
+            return;
+        }
+        thread = std::thread([this] {
+            for (kuksa_v2::OpenProviderStreamResponse m; stream->Read(&m);)
+                for (const auto& one : m.batch_actuate_stream_request().actuate_requests())
+                    provider.put(paths[one.signal_id().id()], [&](auto& point) { *point.mutable_value() = one.value(); });
+        });
+    }
+    ~Carrier() {
+        if (!ready) return;
+        context.TryCancel();
+        thread.join();
+        stream->Finish();
+    }
 };
 
 }  // namespace test
