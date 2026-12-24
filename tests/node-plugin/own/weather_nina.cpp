@@ -12,9 +12,9 @@ int main(int argc, char** argv) {
     weather.env["IVX_WEATHER_FROM"] = QString::fromStdString(met.env());
     CHECK(rig.area("none") && rig.start() && rig.show(weather, "full") && rig.attached(1));
     const auto says = [&](const char* line, const char* tool, const char* phase) {
-        const auto [right, said] = rig.ask(line, tool, "{}", "ok");
+        auto [right, said] = rig.ask(line, tool, "{}", "ok");
         if (!right || !said.contains(phase)) qCritical() << said;
-        return right && said.contains(phase) && !said.contains("celsius");
+        return right && said.contains(phase) && !said.contains("celsius") && !said.remove('\\').contains("\"service\"");
     };
 
     CHECK(says("what is the weather", "weather_now", "WEATHER_OFF") && says("and tomorrow", "weather_ahead", "WEATHER_OFF"));
@@ -53,5 +53,14 @@ int main(int argc, char** argv) {
     CHECK(anew(500) && why("and today", "no answer: its service does not answer"));
     CHECK(anew(403) && why("and this evening", "refused: its service says no"));
     std::puts("PASS WN-05 why there is no forecast: no answer, or a no; and nothing of it while all is well");
+
+    // An image that names nobody whom the service could reach.
+    rig.core.reset();
+    CHECK(rig.supervisor->end());
+    weather.env.remove("IVX_WEATHER_FROM");
+    const auto before = rig.log("plugin_loaded").size();
+    CHECK(rig.start() && rig.show(weather, "full") && Rig::wait([&] { return rig.log("plugin_loaded").size() > before; }, 20000));
+    CHECK(why("is there weather now", "not set up: something it needs is missing"));
+    std::puts("PASS WN-06 not set up: she is told so");
     return 0;
 }

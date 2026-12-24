@@ -59,9 +59,9 @@ void put(system_weather_WeatherDay& to, const w::Day& from) {
     put(to.words, from.condition);
 }
 
-// Without the person's yes or somebody to name there is nothing to be reached: that is no fault of the service.
+// Without somebody to name, the service cannot be asked, whatever the person says. A yes that is missing is the phase's to say.
 PluginLink link(const WeatherPluginState& s) {
-    if (!s.get || !s.settings->now().send_area) return PLUGIN_LINK_UNSET;
+    if (!s.get) return PLUGIN_LINK_UNSET;
     switch (s.source.service()) {
     case w::Service::Untried: return PLUGIN_LINK_UNKNOWN;
     case w::Service::Well: return PLUGIN_LINK_WELL;

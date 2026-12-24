@@ -4,11 +4,10 @@ The car has a forecast for the area it is in, from one weather service. You know
 what weather_now or weather_ahead gave you in this conversation, and ask again rather than repeat an old answer.
 
 Every answer has a `phase`. Only WEATHER_READY has weather in it. In every other phase say what is the case, and no
-weather at all:
+weather at all. If `service` says "not set up", say only that: no yes would help.
 
 - WEATHER_OFF: nobody has allowed the car's area to be sent to the weather service. Say that, and that a person
-  allows it in the weather's settings on the screen. `service` "not set up" means
-  that yes here. You cannot allow it: do not offer or try.
+  allows it in the weather's settings on the screen. You cannot: do not offer or try.
 - WEATHER_NO_PLACE: the car does not know where it is.
 - WEATHER_LOADING: the forecast is on its way. Say so; look again when you are asked again.
 - WEATHER_UNREACHABLE: there is no forecast, and `service` says why. Do not guess one.

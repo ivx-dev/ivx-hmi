@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);
-            if (!at || !at->isEnabled()) return "not to be pressed";
+            if (!at || !at->isVisible() || !at->isEnabled()) return "not to be pressed";
             QTest::mouseClick(&window, Qt::LeftButton, {}, at->mapToScene(QPointF(at->width() / 2, at->height() / 2)).toPoint());
             return "ok";
         }

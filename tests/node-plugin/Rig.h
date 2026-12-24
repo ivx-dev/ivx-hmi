@@ -88,7 +88,8 @@ struct Rig {
         if (!vehicle_.isEmpty())
             children << worker("vehicle_observer", {vehicle_}, {{"IVX_VEHICLE_STANDIN", root + "/vehicle"}}, {{"nodes", node("vehicle_observer", "0xD0495201", 0)}});
         if (withNina()) {
-            if (run(her_[1], {"-setup", "-home", home}).first != 0) return false;
+            if (!setUp_ && run(her_[1], {"-setup", "-home", home}).first != 0) return false;
+            setUp_ = true;
             nina_ = QFileInfo(her_[0]).canonicalFilePath();
             children << worker("nina_car_core", {nina_, "-home", home, "-grpc", "unix:" + sock, "-rules", her_[2], "-plugins", root + "/plugins",
                                                  "-platform", root + "/platform.yaml"},
@@ -198,4 +199,5 @@ struct Rig {
 private:
     QStringList args_, her_;
     QString nina_, vehicle_;
+    bool setUp_ = false;  // her home, once
 };
