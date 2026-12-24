@@ -460,10 +460,16 @@ int main(int argc, char** argv) {
         CHECK(!host.textAllowed());
         nodes->car(ivx::CarState::Parked);
         CHECK(wait([&] { return host.textAllowed(); }));
+        const auto typing = [&] {  // as the panels have it, through Core
+            auto* card = host.card("radio");
+            auto* model = card ? card->property("model").value<QObject*>() : nullptr;
+            return model && model->property("typing").toBool();
+        };
+        CHECK(typing());
         shell.replaceExperience();
         CHECK(home() && host.textAllowed());
         nodes->car(ivx::CarState::Unknown);
-        CHECK(wait([&] { return !host.textAllowed(); }));
+        CHECK(wait([&] { return !host.textAllowed(); }) && !typing());
     }
     std::puts("PASS the open cards on the screen: a touch keeps a card up, its time brings Home, closing stops nothing");
 

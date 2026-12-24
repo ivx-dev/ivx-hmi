@@ -6,6 +6,7 @@ static const QByteArray Page = R"(<!doctype html><meta charset="utf-8">
 <style>body { margin: 0; color: white } button { display: block; width: 100%; height: 120px }</style>
 <script src="/-/ivx.js"></script>
 <button id="add">?</button>
+<div id="more" hidden></div>
 <script type="module" src="page.js"></script>
 )";
 static const QByteArray Script = R"(
@@ -114,6 +115,17 @@ int main(int argc, char** argv) {
     CHECK(rig.show(counter, "full") && says("counter", "ivx.kind", "full") && says("counter", Shown, count()));
     std::puts("PASS WP-07 closed, the views are unloaded; shown again, whole");
 
+    // A field for text, in a component's own tree as Live's cards have theirs.
+    js("counter", "(globalThis.changes = 0, more.hidden = false, more.attachShadow({mode: 'open'}).innerHTML = '<input value=old style=\"width: 100%; height: 60px\">',"
+                  " globalThis.input = more.shadowRoot.firstChild, input.onchange = () => ++changes, 1)");
+    CHECK(core.press("counter", "#more") && core.ask("type abc") == "ok");
+    QTest::qWait(300);
+    CHECK(js("counter", "ivx.typing + input.value + (more.shadowRoot.activeElement === input)") == "falseoldfalse");
+    CHECK(core.ask("parked yes") == "ok" && says("counter", "ivx.typing", "true") && core.press("counter", "#more") && core.ask("type abc") == "ok");
+    CHECK(says("counter", "input.value.includes('abc')", "true"));
+    CHECK(core.ask("parked no") == "ok" && says("counter", "ivx.typing + input.value + changes + (more.shadowRoot.activeElement === input)", "falseold0false"));
+    std::puts("PASS WP-08 text is typed only while the car is known to be parked; what was begun is not kept");
+
     // 320 MiB of its own, after the answer to this.
     const auto eat = [&] { js("counter", "(setTimeout(() => globalThis.eaten = Array.from({length: 40}, () => new Float64Array(1 << 20).fill(1)), 50), 1)"); };
     for (int time = 1; time <= 3; ++time) {
@@ -128,7 +140,7 @@ int main(int argc, char** argv) {
     CHECK(Rig::renderers().isEmpty() && core.see("counter")["available"].toBool() && core.ask("grab counter counter-stopped") == "ok");
     CHECK(core.press("counter", "page.start") && says("counter", Shown, count()));
     CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
-    std::puts("PASS WP-08 a page that takes too much is ended; the third time it stays away and says so, until a person starts it again");
+    std::puts("PASS WP-09 a page that takes too much is ended; the third time it stays away and says so, until a person starts it again");
     CHECK(rig.supervisor->end());
     return 0;
 }

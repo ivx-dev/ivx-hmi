@@ -84,6 +84,11 @@ Content {
                     : one.is?.kind === "url" ? qsTr("An address begins with https:// or http://.") : qsTr("This cannot be taken.")
             }
             Note {
+                objectName: one.name + ".parked"
+                visible: !panel.model.typing && (one.is?.kind === "text" || one.is?.kind === "url")
+                text: qsTr("It can be typed when the car is parked.")
+            }
+            Note {
                 visible: panel.setBack.includes(one.key)
                 text: qsTr("Set back to its default after an update.")
             }
@@ -101,7 +106,7 @@ Content {
                 }
             }
             Q.Component { id: choice; Choice { objectName: one.name; width: parent.room; options: one.is.options; value: one.is.value; onChosen: key => panel.set(one.key, key) } }
-            Q.Component { id: typed; Field { objectName: one.name; kind: one.is.kind; value: one.is.value; onChanged: value => panel.set(one.key, value) } }
+            Q.Component { id: typed; Field { objectName: one.name; allowed: panel.model.typing; kind: one.is.kind; value: one.is.value; onChanged: value => panel.set(one.key, value) } }
         }
     }
 }

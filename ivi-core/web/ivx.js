@@ -1,6 +1,8 @@
 // What a plugin's page has of its plugin: <script src="/-/ivx.js"></script>, before its own scripts.
 //
 //   ivx.state, .available, .link      as a QML panel's `model` (ivi-core/NodeModel.h); the event "state" at each change
+//   ivx.typing                        text may be typed: the car is known to be parked. Else no field for text keeps the focus,
+//                                     and what was begun in one is gone
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   ivx.kind                          card or full
@@ -9,7 +11,9 @@ globalThis.ivx = new class extends EventTarget {
     state = {}
     available = false
     link = "connecting"
+    typing = false
     kind = new URLSearchParams(location.search).get("kind")
+    #field = null   // for text, with the focus: {at, was}
     #look = {line: "", standIn: false, height: 0}
 
     async #post(path, body) {
@@ -29,10 +33,25 @@ globalThis.ivx = new class extends EventTarget {
     }
     told(what) {   // IVI Core's
         Object.assign(this, what)
+        if (!this.typing) this.#leave()
         this.dispatchEvent(new Event("state"))
+    }
+    #leave() {
+        const field = this.#field
+        this.#field = null
+        if (!field) return
+        if ("value" in field.at) field.at.value = field.was     // so there is no "change" of it
+        field.at.blur()
     }
     constructor() {
         super()
+        const others = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]
+        addEventListener("focusin", event => {
+            const at = event.composedPath()[0]      // also in a component's own tree
+            const text = at.isContentEditable || at.localName === "textarea" || at.localName === "input" && !others.includes(at.type)
+            this.#field = text ? {at, was: at.value} : null
+            if (!this.typing) this.#leave()
+        }, true)
         addEventListener("DOMContentLoaded", () => {
             new ResizeObserver(() => this.look({height: Math.ceil(document.body.getBoundingClientRect().height)})).observe(document.body)
         })

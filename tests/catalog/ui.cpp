@@ -21,6 +21,8 @@ struct Model : QObject {
 public:
     bool available = true;
     QString link = "up";
+    bool typing = true;
+    Q_PROPERTY(bool typing MEMBER typing NOTIFY changed)
     quint64 revision = 1;
     // What SettingsView.h answers for a plugin with a setting of each kind.
     QVariantMap values{{"unit", "KM"}, {"loud", false}, {"far", 40}, {"place", "Bern"}, {"feed", ""}};
@@ -271,7 +273,27 @@ int main(int argc, char** argv) {
     QTest::qWait(100);
     shot("settings-wrong");
     CHECK(content->property("wrong") == "feed" && content->property("setBack").toStringList() == QStringList{"place"});
-    model.wrong.clear(), model.answers = false;
+    model.wrong.clear();
+    // The car is no longer known to be parked, while something is being typed.
+    auto* place = visual("x.set.place")->findChild<QQuickItem*>("x.set.place.input");
+    click("x.set.place");
+    QTest::keyClick(&window, Qt::Key_Z);
+    CHECK(place && place->property("text").toString().contains('z') && !visual("x.set.place.parked")->isVisible());
+    model.last.clear();
+    model.typing = false;
+    emit model.changed();
+    CHECK(place->property("text") == "Bern" && !place->hasActiveFocus() && visual("x.set.place.parked")->isVisible());
+    click("x.set.place");
+    for (const auto key : {Qt::Key_Q, Qt::Key_Return}) QTest::keyClick(&window, key);
+    QTest::qWait(100);
+    shot("settings-driving");
+    CHECK(place->property("text") == "Bern" && !model.last.contains("place") && model.values["place"] == "Bern");
+    click("x.set.unit.KM");
+    CHECK(sent("unit", "KM"));
+    model.typing = true;
+    emit model.changed();
+    std::puts("PASS CA-07 text is typed only while the car is known to be parked; what was begun is not kept, and the rest can be set");
+    model.answers = false;
     click("x.set.loud");
     CHECK(QTest::qWaitFor([&] { return content->property("trouble").toString().startsWith("No answer"); }, 3000));
     if (!warnings.isEmpty()) qCritical() << warnings;

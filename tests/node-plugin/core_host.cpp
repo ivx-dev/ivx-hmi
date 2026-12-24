@@ -13,6 +13,8 @@
 //                        ITEM of a panel that is a page: #ID, an element in it (text, press)
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
+//   parked yes|no        whether the car is known to be parked, for what may be typed
+//   type TEXT            keys, to whatever has the focus
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
@@ -96,6 +98,11 @@ int main(int argc, char** argv) {
             return QJsonDocument(QJsonObject{{"stopped", p->stopped}, {"failures", int(p->failures)}, {"overMemory", p->overMemory}}).toJson(QJsonDocument::Compact);
         }
         if (w[0] == "nina") return core.ninaRefuses(name);
+        if (w[0] == "parked") return core.allowTyping(name == "yes"), "ok";
+        if (w[0] == "type") {
+            for (const auto letter : name) QTest::keyClick(&window, letter.toLatin1());
+            return "ok";
+        }
         if (w[0] == "restart") return core.restart(name), "ok";
         if (w[0] == "see") {
             auto* model = views[name] ? qobject_cast<ivx::NodeModel*>(views[name]->property("model").value<QObject*>()) : nullptr;

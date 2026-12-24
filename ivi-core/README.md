@@ -132,7 +132,7 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
 
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Every other address is blocked before it
   leaves the process, and a page reaches no other plugin's. Nothing of a page is kept.
-- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
+- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - All pages are in one renderer. When it ends, each is loaded again; the third time within a minute a page stays
   away, says so and has "Start again". Core ends the renderer when it has more than 200 MiB of its own (`RssAnon`, looked at each second);

@@ -163,6 +163,7 @@ struct Registry::Entry : QObject {
 
     void begin(std::unique_ptr<HostModel> next) {
         model = std::move(next);
+        model->allowTyping(owner.typing_);
         connect(model.get(), &HostModel::changed, &owner, &Registry::notify);
         error.clear();
         transition(State::Starting);
@@ -357,6 +358,12 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
     if (QString why; nodes_ && !nodes_->serve(&why)) qCritical("plugins' nodes: %s", qPrintable(why));
     notify();
     return found;
+}
+
+void Registry::allowTyping(bool yes) {
+    if (std::exchange(typing_, yes) == yes) return;
+    for (const auto& [name, entry] : entries_)
+        if (entry->model) entry->model->allowTyping(yes);
 }
 
 void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {

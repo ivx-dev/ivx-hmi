@@ -56,6 +56,7 @@ void PresentationHost::attach(QQuickItem* root) {
 void PresentationHost::project(const exp::Projection& p) {
     if (!p.status.empty() && p.status != projection_.status) qInfo("ivx-system-ui: %s", p.status.c_str());
     projection_ = p;
+    registry_.allowTyping(p.text);
     emit changed();
 }
 

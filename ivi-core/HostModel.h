@@ -13,10 +13,15 @@ namespace ivx {
 class HostModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY changed FINAL)
+    Q_PROPERTY(bool typing READ typing NOTIFY changed FINAL)  // text may be typed now: the car is known to be parked
 
 public:
     virtual bool available() const = 0;
     virtual void revoke() = 0;
+    bool typing() const { return typing_; }
+    void allowTyping(bool yes) {
+        if (std::exchange(typing_, yes) != yes) emit changed();
+    }
 
 signals:
     void changed();
@@ -34,6 +39,7 @@ protected:
     virtual void halt() = 0;  // Stop timers and input. No signals.
 
     bool revoked_ = false;
+    bool typing_ = false;
 
 private:
     void retire(std::function<void()> schedule) {

@@ -73,6 +73,8 @@ public:
 
     // Whether the car stands, from Theia's State Management; Unknown without a node of Core's.
     CarState car() const { return car_; }
+    // Whether text may be typed in the panels, from who decides it (Experience); not until it is said.
+    void allowTyping(bool yes);
 
     // A plugin's process, from Theia's supervisor. Null: the supervisor does not have it, or has not said.
     const PluginProcess* process(const QString& id) const;
@@ -104,6 +106,7 @@ private:
     QStringList withheld_;
     PlatformSource platform_;
     CarState car_ = CarState::Unknown;
+    bool typing_ = false;
     std::map<uint32_t, PluginProcess> processes_;
     QString halted(uint32_t id) const;  // for NodeModel's link
 

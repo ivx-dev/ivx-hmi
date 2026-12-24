@@ -1,19 +1,22 @@
 import QtQuick as Q
 
 // Text, a number or an address, typed. `changed` comes when the person has finished, and only
-// for something new; what is being typed is kept when the state behind it changes.
+// for something new; what is being typed is kept when the state behind it changes. Not `allowed` (the car is not known
+// to be parked): nothing can be typed, and what was begun is gone.
 Q.Rectangle {
     id: field
     property string value
     property string kind: "text"    // text, number, url, secret
     property string hint
+    property bool allowed: true
     signal changed(string value)
     implicitWidth: Math.min(Look.px(300), parent?.room ?? Look.px(300))
     implicitHeight: Look.px(35)
     radius: Look.px(10)
     color: Look.field
     border.color: input.activeFocus ? Look.accent : Look.line
-    opacity: enabled ? 1 : Look.off
+    opacity: enabled && allowed ? 1 : Look.off
+    onAllowedChanged: if (!allowed) input.text = value
     onValueChanged: if (!input.activeFocus) input.text = value
     Q.Component.onCompleted: input.text = value
 
@@ -23,13 +26,14 @@ Q.Rectangle {
         anchors { fill: parent; leftMargin: Look.px(10); rightMargin: Look.px(10) }
         verticalAlignment: Q.TextInput.AlignVCenter
         clip: true
+        enabled: field.allowed
         color: Look.text
         selectionColor: Look.accent
         font.pixelSize: Look.px(16)
         echoMode: field.kind === "secret" ? Q.TextInput.Password : Q.TextInput.Normal
         inputMethodHints: field.kind === "number" ? Q.Qt.ImhFormattedNumbersOnly : field.kind === "url" ? Q.Qt.ImhUrlCharactersOnly : Q.Qt.ImhNone
         onAccepted: focus = false
-        onEditingFinished: if (text !== field.value) field.changed(text)
+        onEditingFinished: if (field.allowed && text !== field.value) field.changed(text)
     }
     Words {
         anchors.fill: input

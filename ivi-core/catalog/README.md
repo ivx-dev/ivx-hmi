@@ -28,7 +28,7 @@ Content {
 | `Switch`, `Toggle` | `on`: at once, or saved with its form | `toggled(on)` |
 | `Choice` | one of a few: `options` (words or `{key, text}`), `value` | `chosen(key)` |
 | `Slider` | `value`, `from`, `to`, `step`, `unit` | `moved(value)`, once, when the finger is lifted |
-| `Field` | `value`, `kind` (text, number, url, secret), `hint` | `changed(value)`, when the typing has ended |
+| `Field` | `value`, `kind` (text, number, url, secret), `hint`, `allowed` (a panel gives it `model.typing`) | `changed(value)`, when the typing has ended |
 | `Pill` | a state beside a name: `text`, `tone` | |
 | `List` | `items` of `{key, name, words, time, mark, on, warn}`, `tiles`, `choosable` | `chosen(key)` |
 | `Image` | `from`: the plugin's resources or `data:`, never the network | |
@@ -68,5 +68,6 @@ them the head does nothing. Its parts are `NAME.head`, `NAME.name`, `NAME.line`,
 
 `present(id, "settings")` gives the settings of any plugin that declares `settings:` in its `plugin.yaml`
 (`Settings.qml`); the plugin writes no QML for it. A change is sent at once, alone; its parts are `NAME.set.KEY`.
+Text is typed only while `model.typing`: the car is known to be parked.
 
 `//tests/catalog:catalog_test` has every element; its pictures are in the test's outputs.
