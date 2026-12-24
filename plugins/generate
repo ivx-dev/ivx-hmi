@@ -58,8 +58,8 @@ if name == "common":
         subprocess.run(["artheia", "gen-fc-lib", "system/ivx_plugin/package.art", "--out", "words", "--proto-out", "words/proto"],
                        cwd=out, check=True)
         shutil.copyfile(out / "words/lib/ivx_plugin_codecs.hh", here / "lib/ivx_plugin_codecs.hh")
-        for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*")]:
-            to = here / ("lib" if f.suffix == ".hh" else f.parent.relative_to(out)) / f.name
+        for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*"), *out.glob("words/proto/system/ivx_plugin/*")]:
+            to = here / ("lib" if f.suffix == ".hh" else pathlib.Path("proto/system", f.parent.name)) / f.name
             if f.name not in ("CorePort_netgraph.hh", "BUILD.bazel"):  # it calls nobody; ours are in BUILD.bazel here
                 to.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, to)
