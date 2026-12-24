@@ -136,10 +136,13 @@ int main(int argc, char** argv) {
     std::puts("PASS CA-03 no markup, and no picture from the network");
 
     const auto line = [&] { return item("x.line")->property("text").toString(); };
-    CHECK(line() == "Everything");
+    CHECK(line() == "Everything" && !visual("x.ground")->isVisible());
+    content->setProperty("standIn", true);
+    CHECK(visual("x.ground")->isVisible() && visual("x.ground")->width() > visual("x.line")->property("contentWidth").toReal());
     model.available = false, model.link = "away";
     emit model.changed();
-    CHECK(line() == "Not answering. This may be old.");
+    CHECK(line() == "Not answering. This may be old." && !visual("x.ground")->isVisible());  // the frame's own words
+    content->setProperty("standIn", false);
     model.link = "connecting";
     emit model.changed();
     CHECK(line() == "Starting…");
@@ -192,12 +195,13 @@ int main(int argc, char** argv) {
         return made;
     };
     const auto* small = card("Timers", "app", "line: 'none running'", "45% 78%", 312);
-    const auto* controls = card("Radio", "radio", "line: 'SomaFM Groove Salad'\nControls { Button { icon: 'previous'; ghost: true; enabled: false } Button { icon: 'play' } Button { icon: 'next'; ghost: true } }", "92% 55%", 632);
-    auto* least = card("Weather", "weather", "line: 'fog, 4 °C; today <i>partlycloudy</i> 1/7 °C 1.2 mm, Fri cloudy 4/6 °C 0.3 mm, Sat partlycloudy 2/6 °C, Sun fog 1/3 °C'", "12% 18%", 632);
+    auto* controls = card("Radio", "radio", "line: 'SomaFM Groove Salad'\nControls { Button { icon: 'previous'; ghost: true; enabled: false } Button { icon: 'play' } Button { icon: 'next'; ghost: true } }", "92% 55%", 632);
+    auto* least = card("Weather", "weather", "standIn: true; line: 'fog, 4 °C; today <i>partlycloudy</i> 1/7 °C 1.2 mm, Fri cloudy 4/6 °C 0.3 mm, Sat partlycloudy 2/6 °C, Sun fog 1/3 °C'", "12% 18%", 632);
     CHECK(small->height() == 70);           // 12 + 38 + 8 + 12, as Live's
     CHECK(controls->height() == 126);       // 12 + 38 + 8 + 12 + 44 + 12
     CHECK(least->height() == 64 && !visual("Weather.name", least)->isVisible());  // two lines of 20, and at least 64
     CHECK(visual("Weather.line", least)->property("text").toString().startsWith("fog") && visual("Weather.line", least)->height() == 40);
+    CHECK(visual("Weather.ground", least)->isVisible() && !visual("Radio.ground", controls)->isVisible());
     auto* ground = [&](const QQuickItem* in) { for (auto* i : in->childItems()) if (i->objectName() == "Radio.scene.0") return i; return static_cast<QQuickItem*>(nullptr); }(controls);
     CHECK(ground && ground->width() == 632 && qRound(ground->height()) == qRound(632 * 1402. / 1122));
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));

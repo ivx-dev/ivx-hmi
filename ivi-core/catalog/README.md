@@ -19,7 +19,7 @@ Content {
 
 | Element | For | Says |
 |---|---|---|
-| `Content` | the root: `model`, `line`; its elements stand under each other and scroll | |
+| `Content` | the root: `model`, `line`, `standIn` (what `line` says is not the car's own: it gets a dark ground); its elements stand under each other and scroll | |
 | `Controls` | the row of round buttons under the head | |
 | `Trouble` | `text`: one short line, what went wrong with what was asked | |
 | `Row` | a `label` and elements beside each other; they do not wrap | |

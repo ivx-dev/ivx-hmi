@@ -21,6 +21,7 @@ Code 1.0 Code.qml
 Frame 1.0 Frame.qml
 Settings 1.0 Settings.qml
 singleton Look 1.0 Look.qml
+internal Ground Ground.qml
 internal Line Line.qml
 internal Words Words.qml
 internal Symbol Symbol.qml

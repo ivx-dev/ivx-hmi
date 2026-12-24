@@ -6,6 +6,7 @@ Q.Item {
     id: line
     property string name
     property string text
+    property bool marked: false
     function plain(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     implicitHeight: both.height
     Q.Text {
@@ -22,5 +23,6 @@ Q.Item {
         wrapMode: Q.Text.Wrap
         maximumLineCount: 2
         elide: Q.Text.ElideRight
+        Ground { objectName: line.objectName && line.objectName.replace(/line$/, "ground"); words: both; visible: line.marked }
     }
 }

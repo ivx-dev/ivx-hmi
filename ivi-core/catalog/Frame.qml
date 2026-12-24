@@ -24,6 +24,7 @@ Q.Rectangle {
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool here: model.available
     readonly property string said: here ? content.line : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
+    readonly property bool marked: here && content.standIn
     readonly property real sides: Look.px(compact ? 6 : 14)
     readonly property real ends: Look.px(compact ? 4 : 12)
     readonly property real needed: content.contentHeight
@@ -114,6 +115,7 @@ Q.Rectangle {
                 elide: Q.Text.ElideRight
             }
             Words {
+                id: under
                 objectName: frame.compact ? "" : frame.plugin + ".line"
                 width: parent.width
                 visible: text !== ""
@@ -121,6 +123,7 @@ Q.Rectangle {
                 color: Look.second
                 font.pixelSize: Look.px(13.6)
                 elide: Q.Text.ElideRight
+                Ground { objectName: frame.compact ? "" : frame.plugin + ".ground"; words: under; visible: frame.marked }
             }
         }
         Q.MouseArea {
@@ -176,5 +179,6 @@ Q.Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: frame.sides; rightMargin: Look.px(40); topMargin: frame.ends + Look.px(4) }
         name: frame.title
         text: frame.said
+        marked: frame.marked
     }
 }

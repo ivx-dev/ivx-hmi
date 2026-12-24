@@ -9,6 +9,7 @@
     <file>Empty.qml</file>
     <file>Field.qml</file>
     <file>Frame.qml</file>
+    <file>Ground.qml</file>
     <file>Heading.qml</file>
     <file>Image.qml</file>
     <file>Line.qml</file>

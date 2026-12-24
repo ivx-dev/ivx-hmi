@@ -6,6 +6,7 @@ Q.Flickable {
     id: content
     required property Q.QtObject model
     property string line            // what is so now, in a few words: it stands under the title
+    property bool standIn: false    // what `line` says is not the car's own: it gets a ground, to be read on any picture
     default property alias elements: column.data
 
     clip: true

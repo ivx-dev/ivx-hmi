@@ -60,6 +60,8 @@ Q.Flow {
                     text: thing.modelData.name
                     font.pixelSize: Look.px(list.tiles ? 13.8 : 16)
                     font.weight: Q.Font.DemiBold
+                    wrapMode: list.tiles ? Q.Text.Wrap : Q.Text.NoWrap
+                    maximumLineCount: list.tiles ? 2 : 1    // a tile is narrow, and names begin alike
                     elide: Q.Text.ElideRight
                 }
                 Words {
