@@ -138,7 +138,9 @@ int main() {
         CHECK(s.service() == Service::Well);
         s.place(Area{500, 0}, 1);  // another place, the same service
         CHECK(s.service() == Service::Well);
-        s.take(s.due(1)->number, good(), 1);
+        const auto there = s.due(1);
+        CHECK(there);
+        s.take(there->number, good(), 1);
         s.take(s.due(3700)->number, status(500), 3700);
         CHECK(s.state(3700) == State::Ready && s.service() == Service::Unreachable);
         s.take(s.due(3800)->number, status(403), 3800);
