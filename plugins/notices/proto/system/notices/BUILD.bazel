@@ -1,0 +1,12 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["notices.options", "notices.proto"])
+
+node_messages(
+    name = "notices",
+    package = "notices",
+    options = "notices.options",
+    proto = "notices.proto",
+    imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//plugins/common:messages"],
+)

@@ -1,0 +1,8 @@
+package system.notices
+
+import system.ivx_plugin.*
+
+composition NoticesPlugin { prototype NoticesPlugin notices_plugin }    // a process
+
+// What is deployed. It has no view: nothing shows it yet (package.art).
+cluster Applications { composition NoticesPlugin notices }

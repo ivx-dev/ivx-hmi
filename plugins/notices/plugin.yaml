@@ -1,0 +1,6 @@
+# Notices (IVX-INF 4.6): no view, and not in an image yet. README.md
+name: notices
+id: 19                     # ivx manifests/addresses.yaml
+version: 0.1.0
+targets: [ivx]
+needs: [ivx-view/2]

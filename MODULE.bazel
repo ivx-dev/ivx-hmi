@@ -186,3 +186,9 @@ local_path_override(
     module_name = "screen",
     path = "plugins/screen",
 )
+
+bazel_dep(name = "notices", version = "0.1.0")
+local_path_override(
+    module_name = "notices",
+    path = "plugins/notices",
+)

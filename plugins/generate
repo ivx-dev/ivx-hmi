@@ -11,6 +11,8 @@ qml/; ivi-core/README.md), id 12 (ivx's manifests/addresses.yaml), and enters it
 repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
 may have files already: they stay as they are.
 
+A plugin whose model has no composition of a view (plugins/notices) has its process made anew, and nothing else.
+
 A card that Nina serves (`served_by: nina` in its plugin.yaml) has its model from ivx's main (manifests/nina_NAME.art), as the shared packages: it is
 nina_NAME, its nodes are NAMEPlugin, in her process, and NAMEView.
 
@@ -125,6 +127,10 @@ if served:
     for process, library in ((f"{Node}Plugin", []), (f"{Node}View", ["--library"])):
         subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
                         "--composition", process, *library], cwd=here, stdout=subprocess.DEVNULL, check=True)
+elif not new and not re.search(rf"^composition\s+{Node}View\b", (here / f"system/{package}/component.art").read_text(), re.M):
+    # It has no view (its model says so: no composition of one): its process alone, of the scaffold's last steps.
+    subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
+                    "--composition", f"{Node}Plugin"], cwd=here, stdout=subprocess.DEVNULL, check=True)
 else:
     subprocess.run([sys.executable, theia / "tools/theia.py", "init", "--kind", "plugin", "--name", name, *fresh],
                    cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)

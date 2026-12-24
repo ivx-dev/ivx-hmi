@@ -1,0 +1,14 @@
+// Made by plugins/generate from system/notices/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_notices;
+
+import "system/notices/notices.proto";
+
+service NoticesControl {
+    rpc Now(NoticesNow) returns (NoticesState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Next(NoticeNext) returns (NoticePresent) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Publish(NoticePublish) returns (NoticesAnswer);
+    rpc Dismiss(NoticeDismiss) returns (NoticesAnswer);
+    rpc Withdraw(NoticeWithdraw) returns (NoticesAnswer);
+    rpc Profile(NoticeProfile) returns (NoticesAnswer);
+}
