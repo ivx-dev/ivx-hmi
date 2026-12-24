@@ -8,7 +8,7 @@
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
-//   POST /-/look     {line, standIn, height, act, off, dials, mark}: for the Frame and the car's dials
+//   POST /-/look     {line, standIn, height, act, on, off, dials, mark}: for the Frame and the car's dials
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
 #include "WebPages.h"
 
@@ -115,6 +115,7 @@ class PageLink : public QObject {
     Q_PROPERTY(bool standIn MEMBER standIn NOTIFY looked FINAL)
     Q_PROPERTY(double height MEMBER height NOTIFY looked FINAL)
     Q_PROPERTY(QString act MEMBER act NOTIFY looked FINAL)
+    Q_PROPERTY(bool on MEMBER on NOTIFY looked FINAL)
     Q_PROPERTY(bool off MEMBER off NOTIFY looked FINAL)
     Q_PROPERTY(bool dials MEMBER dials NOTIFY looked FINAL)
     Q_PROPERTY(QRectF mark MEMBER mark NOTIFY looked FINAL)
@@ -134,6 +135,7 @@ public:
     bool standIn = false;
     double height = 0;
     QString act;         // the sign of the one button at the end of a compact card's line; empty: none
+    bool on = false;     // something goes on in it
     bool off = false;    // it cannot be pressed now
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
@@ -236,6 +238,7 @@ public:
                 link->standIn = asked["standIn"].toBool();
                 link->height = qBound(0., asked["height"].toDouble(), 20000.);
                 link->act = asked["act"].toString().left(20);
+                link->on = asked["on"].toBool();
                 link->off = asked["off"].toBool();
                 link->dials = asked["dials"].toBool();
                 const auto mark = asked["mark"].toArray();

@@ -6,9 +6,11 @@
 //   ivx.folded                        it is in the left pane, and that is folded away: not seen (document.hidden), and not left
 //   ivx.look({act: "play"})           a compact card: one button of IVI Core's at the end of its line, with this sign, and the page
 //                                     stands over the line and not under it. The event "act" when it is pressed. As the page
-//                                     grows, the card is brought into view. "": no button; off: true: it cannot be pressed now
-//   ivx.seen                          of a page with such a button: all of it is on the screen. While its button says "pause" it is
-//                                     brought into view when a person comes back to it, and not when they scroll it away
+//                                     grows, the card is brought into view. "": no button; off: true: it cannot be pressed now;
+//                                     on: true: something goes on in it
+//   ivx.seen                          of a page with such a button: all of it is on the screen. While something goes on in it, it is
+//                                     brought into view when a person comes back to it, and not when they scroll it
+//                                     away; pressed with the sign "play", in any case
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
@@ -33,7 +35,7 @@ globalThis.ivx = new class extends EventTarget {
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}
-    #look = {line: "", standIn: false, height: 0, act: "", off: false, dials: false, mark: null, rest: null}
+    #look = {line: "", standIn: false, height: 0, act: "", on: false, off: false, dials: false, mark: null, rest: null}
 
     async #post(path, body) {
         const answer = await fetch("/-/" + path, {method: "POST", body: JSON.stringify(body)})

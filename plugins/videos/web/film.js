@@ -94,7 +94,7 @@ function turn() {
     main.classList.toggle("small", small)
     if (small) return fit()
     main.style.height = ""
-    ivx.look({act: "", off: false})
+    ivx.look({act: "", on: false, off: false})
     fit()
 }
 function show() {
@@ -116,15 +116,17 @@ function show() {
     }
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
-        ivx.look({act: !chosen ? "" : goes() ? "pause" : "play", off: !ivx.available || !ivx.typing,
+        ivx.look({act: !chosen ? "" : goes() && !waits() ? "pause" : "play", on: goes(), off: !ivx.available || !ivx.typing,
                   line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : trouble || name || "Nina's own films"})
     } else {
         ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : trouble})
     }
 }
 const goes = () => on && (playing || start || back || asked > 0)
+const waits = () => small && held !== "" && unseen && !document.hidden      // scrolled away: pressed it is brought into view, and goes on
 // The one button. What the person paused in the player itself stays in its place.
 ivx.addEventListener("act", () => {
+    if (goes() && waits()) return
     if (goes()) {
         on = start = false
         asked = 0

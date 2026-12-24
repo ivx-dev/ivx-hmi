@@ -22,6 +22,7 @@
 //   drag NAME ITEM DX DY a finger from its middle, so far
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
+//   sign NAME ITEM       the sign on a button
 //   parked yes|no        whether the car is known to be parked, for what may be typed
 //   type TEXT            keys, to whatever has the focus
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -249,6 +250,7 @@ int main(int argc, char** argv) {
         }
         if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";
         if (w[0] == "tall") return item(name, part) ? QString::number(item(name, part)->height()) : "nothing";
+        if (w[0] == "sign") return item(name, part) ? item(name, part)->property("icon").toString() : "nothing";
         if (w[0] == "page") return onPage(name, w.mid(2).join(' '));
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {

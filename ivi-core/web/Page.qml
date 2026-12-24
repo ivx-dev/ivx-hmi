@@ -34,7 +34,12 @@ Content {
         icon: content.link.act
         enabled: !content.link.off
         visible: content.over
-        onPressed: if (content.listens) web.runJavaScript("ivx.acted()")
+        width: Look.px(content.link.height > 1 ? 38 : 44)       // under what it plays a smaller one: at Home's end all of that is seen
+        height: width
+        onPressed: {
+            if (content.link.act === "play") grown.restart()
+            if (content.listens) web.runJavaScript("ivx.acted()")
+        }
     }
     property bool seen: true
     contentHeight: stopped ? start.height : whole ? Math.max(link.height, 1) : web.height
@@ -55,7 +60,7 @@ Content {
                 content.link.answered(id, false, {})
         }
     }
-    // Where it is scrolled to is told by nobody. A page that has something going on (its button says "pause") is brought into view
+    // Where it is scrolled to is told by nobody. A page that has something going on is brought into view
     // as it grows and when a person comes back to it; where a person scrolls it, it stays, and cut off it is not seen.
     property int coming: 0          // so many looks more it counts as just come back
     Timer {
@@ -65,7 +70,7 @@ Content {
         onTriggered: {
             const whole = content.link.seen(web), rests = content.link.rests(web)
             if (whole) content.coming = 0
-            else if (content.coming > 0 && content.coming-- && rests && content.link.act === "pause" && !content.link.pointed(web)) {
+            else if (content.coming > 0 && content.coming-- && rests && content.link.on && !content.link.pointed(web)) {
                 content.coming = 0
                 return content.link.bring(content.parent.parent)
             }

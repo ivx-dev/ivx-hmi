@@ -228,6 +228,12 @@ int main(int argc, char** argv) {
         CHECK(rig.core->ask("scrolled videos") == by && js(card + ".playing") == "false");
         CHECK(rig.core->ask("scroll videos 0") == "ok" && says(card + ".playing", "true"));
     }
+    // At Home's end, where the last line of 55 stands under it with a gap of 10 in a page of 323, all of the player is seen.
+    CHECK(rig.core->ask("tall videos videos.head").toDouble() <= 323 - 65 + 5);
+    // While it waits, cut off, its button says what a press does: in view it goes on. One more press puts it away.
+    CHECK(rig.core->ask("scroll videos 100") == "ok" && says(card + ".playing", "false") && Rig::wait([&] { return rig.core->ask("sign videos videos.act") == "play"; }));
+    CHECK(rig.core->ask("press videos videos.act") == "ok" && Rig::wait([&] { return rig.core->ask("scrolled videos") == "0"; }) && says(card + ".playing", "true"));
+    CHECK(Rig::wait([&] { return rig.core->ask("sign videos videos.act") == "pause"; }) && tall() == 200);
     // Scrolled away it is paused and left there; who goes elsewhere and comes Home again finds it in view, and it goes on.
     CHECK(rig.core->ask("scroll videos 280") == "ok" && says(card + ".playing", "false"));
     Rig::wait([] { return false; }, 2500);
