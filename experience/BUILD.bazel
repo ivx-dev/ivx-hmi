@@ -146,3 +146,20 @@ cc_test(
     copts = ["-std=c++17"],
     deps = [":lease"],
 )
+
+# Which activity is in front (IVX-EXP 5.1): the cut before the ranking of attention/. Linked by nothing in an image.
+cc_library(
+    name = "attention",
+    srcs = ["Attention.cpp"],
+    hdrs = ["Attention.h"],
+    copts = ["-std=c++17"],
+    deps = ["//experience/attention:policy"],
+)
+
+cc_test(
+    name = "attention_test",
+    size = "small",
+    srcs = ["attention_test.cpp"],
+    copts = ["-std=c++17"],
+    deps = [":attention"],
+)

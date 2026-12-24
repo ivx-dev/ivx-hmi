@@ -71,9 +71,14 @@ Begun, and used by nothing in the car yet:
 - [`Lease.h`](Lease.h): whose a dial is: the native thing's in front, or for a bounded while Nina's (IVX-EXP 7.4). A dial that
   the person keeps, a call or a background task gives her none (EXP-T10); when she dies or the person cancels it is at once
   for what is in front then (EXP-T12, T13). That a turn waits for the dial's face is the next step's, not its.
+- [`Attention.h`](Attention.h): which activity is in front when several want to be (IVX-EXP 5.1): each source's claims in
+  their order, frozen at a tick and ranked by `attention/`. A policy gives each kind of claim its rank and says who may make
+  it; an unknown rank is refused and the policy before stays (EXP-T35). A source holds eight claims at most, so a flood
+  takes no other's place (EXP-T34). After an interruption the latest native activity that is still there is in front, else
+  Home (EXP-T14). What was chosen may end before it is shown: `holds` is asked just before.
 
-What it does not do: preemption, audio focus, control binding, ontology. Those
-are left for the Metis Director adapter, which will replace this
+What the reference does not do: preemption (begun: `Attention`), control binding (begun: `Lease`), ontology. Audio focus
+is the audio service's; it is only observed here. The rest is left for the Metis Director adapter, which will replace this
 implementation behind the same interface. When it does, run the same contract
 tests against it.
 
