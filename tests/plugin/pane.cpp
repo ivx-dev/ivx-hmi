@@ -7,6 +7,7 @@
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cstdio>
+#include <optional>
 
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
@@ -20,6 +21,8 @@ struct Said : ivx::PluginNodes {
     bool serve(QString*) override { return true; }
     std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
     void restart(uint32_t) override {}
+    void screen(const ivx::Screen& now) override { stands = now; }
+    ivx::Screen stands;  // as Nina is told
 };
 
 int main(int argc, char** argv) {
@@ -131,5 +134,46 @@ int main(int argc, char** argv) {
     CHECK(shell.core.setEnabled("test-radio", true));
     CHECK(wait([&] { return shell.host.card("test-radio") != nullptr; }) && tap("launcher.test-radio") && is(Size::Container));
     std::puts("PASS UI-PR-05 the cross ends it, and so does its plugin turned off; its tab opens it anew");
+
+    // Nina's word (plugins/screen): what a finger does, and the answer says what came of it.
+    using Wish = ivx::Screen::Wish;
+    using Outcome = ivx::Screen::Outcome;
+    using Place = ivx::Screen::Place;
+    std::optional<Outcome> outcome;
+    ivx::Screen after;
+    const auto word = [&](Wish wish, Outcome want) {
+        outcome.reset();
+        vehicle->asked(wish, [&](Outcome o, const ivx::Screen& s) { outcome = o; after = s; });
+        const bool so = wait([&] { return outcome.has_value(); }, 2500) && *outcome == want;
+        if (!so) qCritical() << "the answer" << (outcome ? int(*outcome) : -1) << "not" << int(want);
+        return so;
+    };
+    const auto place = [](const ivx::Screen& s, const char* id) {
+        for (const auto& a : s.apps) if (a.id == id) return a.place;
+        return Place::Nowhere;
+    };
+    CHECK(sign("close") && is(Size::Folded) && shell.host.pane().isEmpty());
+    CHECK(word({Wish::Fold}, Outcome::NothingThere) && word({Wish::Larger}, Outcome::NothingThere));
+    CHECK(word({Wish::Show, "test-radio"}, Outcome::Done) && shell.layout.pane() == Size::Container && place(after, "test-radio") == Place::Left);
+    CHECK(word({Wish::Larger}, Outcome::Done) && shell.layout.pane() == Size::Over && word({Wish::Larger}, Outcome::AtItsLargest));
+    CHECK(place(vehicle->stands, "test-radio") == Place::LeftLarge && !vehicle->stands.home);
+    CHECK(word({Wish::Show, " RADIO "}, Outcome::Done) && shell.host.active() == "radio.full" && shell.layout.pane() == Size::Container);
+    CHECK(place(after, "radio") == Place::Middle && place(after, "test-radio") == Place::Left);
+    CHECK(word({Wish::Show, "Settings"}, Outcome::Done) && shell.host.mode() == "settings");
+    CHECK(word({Wish::Show, "home"}, Outcome::Done) && shell.host.mode() == "home" && after.home);
+    CHECK(word({Wish::Fold}, Outcome::Done) && shell.layout.pane() == Size::Folded && place(after, "test-radio") == Place::LeftFolded);
+    CHECK(word({Wish::Show, "map"}, Outcome::NoSuchApp));
+    std::puts("PASS UI-PR-06 by a word: shown at the left or in the middle, larger, folded, Home; what is not there is said");
+    parked(Car::Driving);
+    CHECK(wait([&] { return !shell.host.textAllowed(); }));
+    CHECK(word({Wish::Show, "test-radio"}, Outcome::OnlyParked) && word({Wish::Show, "radio"}, Outcome::Done));
+    parked(Car::Parked);
+    CHECK(stays(Size::Folded, 1500) && word({Wish::Show, "test-radio"}, Outcome::Done));
+    // A call holds the size, and she is not told that it is done.
+    shell.experience->call(true);
+    QTest::qWait(200);
+    CHECK(word({Wish::Larger}, Outcome::NotSeen) && shell.layout.pane() == Size::Container);
+    shell.experience->call(false);
+    std::puts("PASS UI-PR-07 by a word: no film while the car drives, nor later by itself; what did not come about is not said to be there");
     return 0;
 }

@@ -1,0 +1,8 @@
+catalog screen_port 1.
+include "ontology/port/terms.llp".
+% What stands on the screen is easily taken back, and no deed of hers on a class: her own verbs, which she does not weigh.
+type screen_verb < own {screen_show screen_fold screen_size}.
+type screen_command < command {show fold size}.
+runs(screen_show, show).
+runs(screen_fold, fold).
+runs(screen_size, size).

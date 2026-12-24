@@ -1,0 +1,6 @@
+package system.screen
+
+import system.ivx_plugin.*
+
+// Not built as a process: of it the node's class alone is taken (plugins/screen/generate).
+composition ScreenPlugin { prototype ScreenPlugin screen_plugin }

@@ -145,5 +145,7 @@ change and has its home in ivx, `manifests/nina_NAME.art`: package `nina_NAME` w
 `apps/NAMEPlugin` is a stand-in for her node: `served = True` in `tests/node-plugin/BUILD.bazel`; with `scripts/with-nina` it
 is not started, and `own/NAME_nina.cpp` runs against her own. `SERVED` in its `CMakeLists.txt` keeps the stand-in out of an image.
 
+`served_by: ivi-core` is the third way: a plugin of files for Nina alone, whose node is IVI Core's. There is one, `plugins/screen`.
+
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
 the workflow `Generated files` makes them again and compares.

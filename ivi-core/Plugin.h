@@ -60,6 +60,7 @@ struct PluginManifest {
     bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
     QString web;        // the folder web/ of its page (WebPages.h); which of `ui.presentations` are the page: `web`. Empty: all are QML
     bool served = false;  // `served_by: nina`: the node is in her process, and the plugin has none
+    bool own = false;     // `served_by: ivi-core`: the node is IVI Core's, and the plugin has files for Nina only (plugins/screen)
     QString persona;     // `kind: persona`: whom it lets stand in for Nina. Files only; Nina reads them, Core shows nothing
     bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory

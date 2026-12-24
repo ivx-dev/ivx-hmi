@@ -180,3 +180,9 @@ local_path_override(
     module_name = "videos",
     path = "plugins/videos",
 )
+
+bazel_dep(name = "screen", version = "0.1.0")
+local_path_override(
+    module_name = "screen",
+    path = "plugins/screen",
+)

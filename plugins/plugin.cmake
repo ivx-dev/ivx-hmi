@@ -17,8 +17,10 @@
 # The process, nina/messages.binpb and nina/bounds.options are of one build: the process says the
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
 set(IVX_PLUGIN_USER theia CACHE STRING "The user of the plugins' processes")
-function(ivx_plugin name)
-    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
+
+# <package>_pb, the plugin's messages; and what Nina makes her calls from, with the word of it (model/model.h) for its node.
+function(ivx_plugin_messages P_PACKAGE)
+    cmake_parse_arguments(P "" "" "IMPORTS;USES" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
     set(out ${CMAKE_CURRENT_BINARY_DIR})
     set(message system/${P_PACKAGE}/${P_PACKAGE})
@@ -54,6 +56,13 @@ function(ivx_plugin name)
         COMMAND sh -euc "cat \"$@\" | sed '/^#/d;/^ *$/d' | LC_ALL=C sort > '${out}/bounds.options'" sh ${options}
         COMMAND sh -euc "mkdir -p '${out}/model'; printf '#pragma once\\nnamespace ivx::plugin {\\ninline constexpr const char* Model = \"%s\";\\n}\\n' $(cat '${out}/messages.binpb' '${out}/bounds.options' | sha256sum | cut -c1-16) > '${out}/model/model.h'"
         DEPENDS ${protos} ${options} ${here}/config/operations.proto ${libraries} VERBATIM)
+endfunction()
+
+function(ivx_plugin name)
+    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
+    set(here ${CMAKE_CURRENT_SOURCE_DIR})
+    set(out ${CMAKE_CURRENT_BINARY_DIR})
+    ivx_plugin_messages(${P_PACKAGE} IMPORTS ${P_IMPORTS} USES ${P_USES})
 
     # The process.
     if(NOT P_SERVED)

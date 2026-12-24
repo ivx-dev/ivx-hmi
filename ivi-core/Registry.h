@@ -2,6 +2,7 @@
 
 #include "Plugin.h"
 #include "PluginNodes.h"
+#include "Screen.h"
 #include "SnapshotModel.h"
 #include "WebPages.h"
 #include <QJsonObject>
@@ -88,6 +89,10 @@ public:
     QString ninaRefuses(const QString& id) const;
     void restart(const QString& id);  // asks the supervisor to start it again
 
+    // Nina's word for the screen (plugins/screen), where it is installed: the shell's to answer, on this thread.
+    std::function<void(const Screen::Wish&, Screen::Answer)> screenAsked;
+    void tellScreen(const Screen& now);
+
 signals:
     // Queued, coalesced invalidation for membership, lifecycle and model
     // changes. Re-read ids(), state() and available() on delivery.
@@ -111,6 +116,7 @@ private:
     PlatformSource platform_;
     CarState car_ = CarState::Unknown;
     bool typing_ = false;
+    Screen screen_;
     std::map<uint32_t, PluginProcess> processes_;
     QString halted(uint32_t id) const;  // for NodeModel's link
 

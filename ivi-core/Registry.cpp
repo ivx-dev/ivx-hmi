@@ -358,6 +358,7 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
             else entries_.emplace(plugin.name, std::move(entry));
             if (plugin.node && read.outcome == PluginRead::Loaded) nodes_->know(plugin);
         }
+        if (plugin.own && nodes_ && read.outcome == PluginRead::Skipped) nodes_->know(plugin);
         found.append({dir.name, read.outcome, read.reason});
     }
     // All of them are known when the first can attach.
@@ -389,6 +390,17 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
         }, Qt::QueuedConnection);
     };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
+    nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {
+        QMetaObject::invokeMethod(this, [this, wish, answer = std::move(answer)]() mutable {
+            screenAsked ? screenAsked(wish, std::move(answer)) : answer(Screen::Outcome::NotSeen, {});
+        }, Qt::QueuedConnection);
+    };
+    nodes_->screen(screen_);
+}
+
+void Registry::tellScreen(const Screen& now) {
+    screen_ = now;
+    if (nodes_) nodes_->screen(now);
 }
 
 void Registry::attached(uint32_t id, const QString& start, const QString& nina) {

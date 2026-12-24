@@ -22,6 +22,7 @@ served=$(grep '^served_by: *nina' "$(folder "$package")/plugin.yaml" || true)
 # A core that takes a judge from a folder is a bench build, which no product has: every other check runs without.
 judged="test_air_judge_with_nina test_air_own_with_nina narration_own_with_nina"
 bench=
+! grep -q '^served_by: *ivi-core' "$(folder "$package")/plugin.yaml" || checks=${package}_own_with_nina  # its node is in IVI Core: there is no process to kill
 for check in $checks; do case " $judged " in *" $check "*) bench=1 ;; esac; done
 if [ -n "$bench" ]; then
     mkdir -p "$cache/bench"

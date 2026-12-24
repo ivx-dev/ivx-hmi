@@ -1,0 +1,7 @@
+# metis ground-wire artifact — catalog screen v1; GENERATED, do not edit.
+N 1 0
+E 0 -1 1 show ; c cmd(show) 1 ; o done(show) 1
+E 0 -1 1 fold ; c cmd(fold) 1 ; o done(fold) 1
+E 0 -1 1 size ; c cmd(size) 1 ; o done(size) 1
+I 
+S 0

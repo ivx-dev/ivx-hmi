@@ -1,0 +1,12 @@
+// Made by plugins/generate from system/screen/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_screen;
+
+import "system/screen/screen.proto";
+
+service ScreenControl {
+    rpc Now(ScreenNow) returns (ScreenState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Show(ScreenShow) returns (ScreenAnswer);
+    rpc Fold(ScreenFold) returns (ScreenAnswer);
+    rpc Size(ScreenSize) returns (ScreenAnswer);
+}

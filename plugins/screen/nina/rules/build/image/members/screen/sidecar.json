@@ -1,0 +1,146 @@
+{
+ "format": "metis-sidecar/1",
+ "catalog": "screen",
+ "key": "59f6b523637cb9fcca1714462f2f9463d3a58b234d4fafd8d8c46b1febf0d652",
+ "extensions": [],
+ "init": {},
+ "steps": 0,
+ "stages": [
+  "serve"
+ ],
+ "events": [
+  {
+   "i": 0,
+   "canon": 1,
+   "name": "show",
+   "rule": "show",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "An application is brought onto the screen. Whether it may be seen now is the car's to say."
+  },
+  {
+   "i": 1,
+   "canon": 0,
+   "name": "fold",
+   "rule": "fold",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "What stands at the left is folded away."
+  },
+  {
+   "i": 2,
+   "canon": 2,
+   "name": "size",
+   "rule": "size",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "What stands at the left is made larger or smaller."
+  }
+ ],
+ "cards": [
+  {
+   "name": "screen",
+   "text": "design: the car's screen by Nina's word (ivx-hmi plugins/screen)",
+   "relation": "served",
+   "moves": [],
+   "effects": [],
+   "slots": [
+    "verb"
+   ]
+  }
+ ],
+ "queries": [],
+ "script": [
+  {
+   "name": "screen",
+   "relation": "served",
+   "text": "design: the car's screen by Nina's word (ivx-hmi plugins/screen)",
+   "clauses": [
+    {
+     "name": "show",
+     "stage": "serve",
+     "doc": "An application is brought onto the screen. Whether it may be seen now is the car's to say.",
+     "premises": [
+      {
+       "atom": "cmd(show)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(show)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fold",
+     "stage": "serve",
+     "doc": "What stands at the left is folded away.",
+     "premises": [
+      {
+       "atom": "cmd(fold)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(fold)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "size",
+     "stage": "serve",
+     "doc": "What stands at the left is made larger or smaller.",
+     "premises": [
+      {
+       "atom": "cmd(size)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(size)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    }
+   ],
+   "atoms": [
+    {
+     "name": "cmd",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    },
+    {
+     "name": "done",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    }
+   ],
+   "missing": {
+    "clause_doc": [],
+    "atom_doc": [
+     "cmd",
+     "done"
+    ]
+   }
+  }
+ ],
+ "ir": null
+}

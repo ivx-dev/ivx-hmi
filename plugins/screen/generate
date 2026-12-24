@@ -1,0 +1,20 @@
+#!/bin/sh
+# The node's class, its messages and the list of its operations, made anew from system/screen/package.art. THEIA_ROOT and
+# `artheia` on PATH as for plugins/generate. The files are committed.
+set -eu
+cd "$(dirname "$0")"
+here=$PWD
+mkdir -p ../common/system/ivx_plugin
+curl -sSf --max-time 30 -o ../common/system/ivx_plugin/package.art https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/ivx_plugin.art
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+cp -rL system "$tmp/system"
+(cd "$tmp" && artheia gen-fc system/screen/component.art --composition ScreenPlugin --out apps --proto-out proto)
+rm -rf lib proto/system
+mkdir -p lib proto/system/screen config
+for f in ScreenPlugin.hh Log.hh screen_codecs.hh; do cp "$tmp/apps/ScreenPlugin/lib/$f" lib/; done
+cp "$tmp"/proto/system/screen/screen.proto "$tmp"/proto/system/screen/screen.options proto/system/screen/
+cd .. && python3 -c '
+import pathlib, sys, operations
+here = pathlib.Path(sys.argv[1])
+(here / "config/operations.proto").write_text(operations.services((here / "system/screen/package.art").read_text(), "screen"))' "$here"

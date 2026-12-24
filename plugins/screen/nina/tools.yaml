@@ -1,0 +1,34 @@
+form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
+# Nina's tools of the screen: each is one operation of system.screen.ScreenControl, named by its two messages.
+state: {request: ScreenNow, reply: ScreenState}
+tools:
+  - name: screen_now
+    request: ScreenNow
+    reply: ScreenState
+    description: >-
+      What stands on the car's screen now: every application by its id and its name, and where it is: at the left,
+      at the left and large, at the left but folded away, open in the middle, or nowhere.
+    deadline_ms: 1000
+  - name: screen_show
+    request: ScreenShow
+    reply: ScreenAnswer
+    description: >-
+      Bring one application onto the screen, as a tap on its tab does: the film, the radio, the weather. The car
+      decides the place. "home" shows Home, and closes nothing. It only shows: it starts no film and no music.
+    fields:
+      app: {required: true, description: "its id or its name in screen_now, or home"}
+    deadline_ms: 2500
+  - name: screen_fold
+    request: ScreenFold
+    reply: ScreenAnswer
+    description: >-
+      Fold away what stands at the left of the screen. It goes on as it is, and screen_show brings it back.
+    deadline_ms: 2500
+  - name: screen_size
+    request: ScreenSize
+    reply: ScreenAnswer
+    description: >-
+      Make what stands at the left of the screen one size larger or smaller. Its largest is the whole screen beside you.
+    fields:
+      larger: {required: true, description: "true: larger; false: smaller"}
+    deadline_ms: 2500

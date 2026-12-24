@@ -23,6 +23,8 @@
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
 //   sign NAME ITEM       the sign on a button
+//   wished               what Nina asked last of the screen (plugins/screen), which a stand-in for the shell answered:
+//                        web-radio can be shown, videos only while the car is parked, and only the radio can be folded or sized
 //   parked yes|no        whether the car is known to be parked, for what may be typed
 //   type TEXT            keys, to whatever has the focus
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -67,6 +69,26 @@ int main(int argc, char** argv) {
         if (!loaded) refused[f.name] = f.reason;
         std::printf("%s: %s\n", qPrintable(f.name), loaded ? "loaded" : qPrintable(f.reason));
     }
+    ivx::Screen screen{true, {{"videos", "Videos"}, {"web-radio", "Radio"}}};
+    QString wished;
+    bool standing = false;
+    core.tellScreen(screen);
+    core.screenAsked = [&](const ivx::Screen::Wish& wish, ivx::Screen::Answer answer) {
+        using Outcome = ivx::Screen::Outcome;
+        wished = QString::number(wish.what) + " " + wish.app;
+        auto& radio = screen.apps[1].place;
+        auto outcome = Outcome::Done;
+        if (wish.what != ivx::Screen::Wish::Show) {
+            if (radio == ivx::Screen::Place::Nowhere) outcome = Outcome::NothingThere;
+            else if (wish.what == ivx::Screen::Wish::Larger) radio = ivx::Screen::Place::LeftLarge;
+            else radio = ivx::Screen::Place::LeftFolded;
+        } else if (wish.app == "web-radio") radio = ivx::Screen::Place::Left;
+        else if (wish.app == "videos") outcome = standing ? Outcome::Done : Outcome::OnlyParked;
+        else if (wish.app == "never") return;  // the shell hangs
+        else outcome = Outcome::NoSuchApp;
+        core.tellScreen(screen);
+        answer(outcome, screen);
+    };
     QQuickWindow window;
     window.resize(1600, 600);
     window.show();
@@ -93,6 +115,7 @@ int main(int argc, char** argv) {
     };
     const auto carryOut = [&](const QStringList& w) -> QString {
         const auto name = w.value(1), part = w.value(2);
+        if (w[0] == "wished") return wished.isEmpty() ? "nothing" : wished;
         if (w[0] == "show") {
             if (core.state(name) == State::Registered && !core.initialize(name)) return core.error(name);
             if (!QTest::qWaitFor([&] { return core.state(name) != State::Starting; }, 5000)) return "slow";
@@ -193,7 +216,7 @@ int main(int argc, char** argv) {
             return QJsonDocument(QJsonObject{{"stopped", p->stopped}, {"failures", int(p->failures)}, {"overMemory", p->overMemory}}).toJson(QJsonDocument::Compact);
         }
         if (w[0] == "nina") return core.ninaRefuses(name);
-        if (w[0] == "parked") return core.allowTyping(name == "yes"), "ok";
+        if (w[0] == "parked") return core.allowTyping(standing = name == "yes"), "ok";
         if (w[0] == "type") {
             for (const auto letter : name) QTest::keyClick(&window, letter.toLatin1());
             return "ok";

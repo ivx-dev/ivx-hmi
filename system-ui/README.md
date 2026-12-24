@@ -134,7 +134,7 @@ CMake's with `-DIVX_PANE_RULES=ON`, which is off as it stands and needs metis' r
 `/usr/share/ivx/experience.rules`, or `--rules FILE`. Without them, and in a build without the engine, nobody answers: there is neither
 sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. In the emulator F8 and F9 are two fingers on the pane ([`dials`](../dials/README.md)), by the
 compositor's own road. Not tried: a real finger.
-Nina does not ask for the pane yet: nothing tells the System UI of her tools (`Pane::claim`).
+Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../plugins/screen`](../plugins/screen)), as a finger does, where that is installed.
 
 Two fingers on Nina's window are hers to read, and on another program's
 window the compositor's.

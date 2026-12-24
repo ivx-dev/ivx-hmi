@@ -1,3 +1,4 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//bazel:qt.bzl", "qt_build")
 load(":plugins.bzl", "home_test", "node_plugin")
 
@@ -54,6 +55,26 @@ node_plugin("timers", "Timers", served = True)
 node_plugin("agenda", "Agenda", served = True)
 
 node_plugin("videos", "Videos", beside = {"counter": "Counter"})
+
+# It has no process and no view: its node is IVI Core's, and Nina calls it there. Another plugin stands beside it, for the rig.
+SCREEN = [
+    ":screen_nina_check",
+    "@pero_theia//platform/supervisor/main:supervisor",
+    "//audiod:ivx-audiod-fixture",
+    ":core_host",
+    "@counter//:counter.tar",
+    "@counter//apps/CounterPlugin/main:counter",
+    "@counter//:config/counter.json",
+    "@screen//:screen.tar",
+]
+
+sh_binary(
+    name = "screen_own_with_nina",
+    testonly = True,
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath %s)" % p for p in SCREEN],
+    data = SCREEN + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+)
 
 # Their cards together, as Home has them.
 home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "hvac": "", "videos": "", "weather": "", "web_radio": ""}, {

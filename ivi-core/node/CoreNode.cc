@@ -5,15 +5,21 @@
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
 #include "lib/CorePort.hh"
 #include "lib/DialPort.hh"
+#include "lib/ScreenPlugin.hh"
+#include "Attach.h"
+#include "model.h"
 
 #include "HeartbeatPublisher.hh"
 #include "NodeLibrary.hh"
 #include "TimerService.hh"
 #include "TipcMux.hh"
 
+#include <chrono>
 #include <cstdio>
+#include <future>
 #include <map>
 #include <mutex>
+#include <optional>
 
 namespace system_ivi_core {
 
@@ -38,12 +44,31 @@ void DialPort::handle_cast(const DialMoved& m, DialPortState& s) { s.moved(m.mov
 
 }  // namespace system_dials
 
+namespace system_screen {
+
+void ScreenPlugin::init(ScreenPluginState&) {}
+void ScreenPlugin::handle_info(const char*, ScreenPluginState&) {}
+ScreenState ScreenPlugin::handle_call(const ScreenNow&, ScreenPluginState& s) { return s.now(); }
+ScreenAnswer ScreenPlugin::handle_call(const ScreenShow& m, ScreenPluginState& s) { return s.ask({ivx::Screen::Wish::Show, QString::fromUtf8(m.app)}); }
+ScreenAnswer ScreenPlugin::handle_call(const ScreenFold&, ScreenPluginState& s) { return s.ask({ivx::Screen::Wish::Fold}); }
+ScreenAnswer ScreenPlugin::handle_call(const ScreenSize& m, ScreenPluginState& s) { return s.ask({m.larger ? ivx::Screen::Wish::Larger : ivx::Screen::Wish::Smaller}); }
+
+}  // namespace system_screen
+
 namespace ivx {
 namespace {
 
 namespace rt = ::theia::runtime;
 using system_ivi_core::CorePort;
 using system_dials::DialPort;
+using system_screen::ScreenPlugin;
+
+template <size_t N> void put(char (&to)[N], const QString& from) {
+    auto text = from.toUtf8();
+    size_t n = std::min(size_t(text.size()), N - 1);
+    while (n && n < size_t(text.size()) && (text[qsizetype(n)] & 0xC0) == 0x80) --n;  // never half a character
+    to[text.toStdString().copy(to, n)] = '\0';
+}
 
 std::string consumer(const QString& name) { return name.toStdString() + IVX_VIEW_NODE(""); }
 
@@ -73,13 +98,20 @@ public:
             default: return;
             }
         };
+        screen_.state().now = [this] {
+            const std::lock_guard lock(mutex_);
+            return wire(stands_);
+        };
+        screen_.state().ask = [this](const Screen::Wish& wish) { return ask(wish); };
     }
     ~CoreNode() override {
+        nina_.reset();
         supervisor_.reset();
         watch_.reset();
         beat_.reset();
         mux_.stop();
         if (turning_) dials_.stop("end");
+        if (showing_) screen_.stop("end");
         if (serving_) node_.stop("end");
     }
 
@@ -97,6 +129,10 @@ public:
 
     void know(const PluginManifest& plugin) override {
         const std::lock_guard lock(mutex_);
+        if (plugin.own) {  // there is one node of ours for Nina
+            if (plugin.id == ScreenPlugin::kTipcInstance && plugin.name == "screen") version_ = plugin.version.toStdString();
+            return;
+        }
         names_[plugin.id] = plugin.name.toStdString();
     }
 
@@ -116,8 +152,20 @@ public:
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
         if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
         else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");
+        auto* shown = asked && version_ ? mux_.bind_node(screen_, ScreenPlugin::kTipcType, ScreenPlugin::kTipcInstance) : nullptr;
+        if (shown) {
+            using namespace system_screen;
+            mux_.register_call<system_screen_ScreenNow, system_screen_ScreenState>(shown, screen_);
+            mux_.register_call<system_screen_ScreenShow, system_screen_ScreenAnswer>(shown, screen_);
+            mux_.register_call<system_screen_ScreenFold, system_screen_ScreenAnswer>(shown, screen_);
+            mux_.register_call<system_screen_ScreenSize, system_screen_ScreenAnswer>(shown, screen_);
+        } else if (version_) {
+            std::fprintf(stderr, "TIPC gives the screen no address: Nina shows nothing\n");
+        }
         mux_.start();
         node_.start();
+        if (shown) screen_.start();
+        showing_ = shown;
         if (turned) dials_.start();
         turning_ = turned;
         serving_ = true;
@@ -127,11 +175,25 @@ public:
         // group and says nothing is stopped by the supervisor.
         beat_ = std::make_unique<rt::HeartbeatPublisher>(CorePort::kNodeName);
         if (beat_->open()) beat_->start(1000);
+        if (shown) {
+            start_ = plugin::newStart();
+            nina_ = std::make_unique<plugin::Attach>(plugin::Peer::Nina, plugin::Identity{ScreenPlugin::kTipcInstance, "screen", start_, *version_, plugin::Model});
+        }
         return true;
     }
 
     void restart(uint32_t id) override {
         if (supervisor_) supervisor_->start(id);
+    }
+
+    void screen(const Screen& now) override {
+        uint64_t revision;
+        {
+            const std::lock_guard lock(mutex_);
+            stands_ = now;
+            revision = ++revision_;
+        }
+        if (nina_) nina_->changed(revision);
     }
 
     std::unique_ptr<View> load(const PluginManifest& plugin, ViewLink* link, QString* error) override {
@@ -154,16 +216,59 @@ public:
     }
 
 private:
+    // With mutex_ held.
+    system_screen_ScreenState wire(const Screen& now) const {
+        system_screen_ScreenState m{};
+        m.has_stamp = true;
+        put(m.stamp.start, QString::fromStdString(start_));
+        m.stamp.revision = revision_;
+        m.home = now.home;
+        for (const auto& app : now.apps) {
+            if (m.apps_count == std::size(m.apps)) break;
+            auto& to = m.apps[m.apps_count++];
+            put(to.app, app.id);
+            put(to.name, app.name);
+            to.place = system_screen_ScreenPlace(int(app.place));
+        }
+        return m;
+    }
+    // On the node's thread. The Qt thread has its own limit, below ours, and may be waiting for this one to end.
+    system_screen_ScreenAnswer ask(const Screen::Wish& wish) {
+        using Told = std::pair<Screen::Outcome, Screen>;
+        const auto told = std::make_shared<std::promise<Told>>();
+        auto answer = told->get_future();
+        asked(wish, [told](Screen::Outcome outcome, const Screen& after) { told->set_value({outcome, after}); });
+        system_screen_ScreenAnswer m{};
+        m.has_state = true;
+        const bool came = answer.wait_for(std::chrono::milliseconds(1800)) == std::future_status::ready;
+        const auto [outcome, after] = came ? answer.get() : Told{Screen::Outcome::NotSeen, {}};
+        m.outcome = system_screen_ScreenOutcome(int(outcome) + 1);
+        m.reason = outcome == Screen::Outcome::Done        ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK
+                   : outcome == Screen::Outcome::NoSuchApp ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_NO_SUCH
+                                                           : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
+        const std::lock_guard lock(mutex_);
+        m.state = wire(came ? after : stands_);
+        return m;
+    }
+    static_assert(int(Screen::Place::Middle) == system_screen_ScreenPlace_ScreenPlace_SCREEN_MIDDLE);
+    static_assert(int(Screen::Outcome::AtItsLargest) + 1 == system_screen_ScreenOutcome_ScreenOutcome_SCREEN_AT_ITS_LARGEST);
+
     rt::TimerService timers_;
     rt::TipcMux mux_;
     CorePort node_;
     DialPort dials_;
+    ScreenPlugin screen_;
+    std::unique_ptr<plugin::Attach> nina_;  // the screen's, to her
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
     std::unique_ptr<CarWatch> watch_;
     std::unique_ptr<SupervisorWatch> supervisor_;
     std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
-    bool serving_ = false, turning_ = false;
+    std::optional<std::string> version_;     // of the plugin `screen`; none: it is not installed
+    std::string start_;
+    Screen stands_;
+    uint64_t revision_ = 1;
+    bool serving_ = false, turning_ = false, showing_ = false;
 };
 
 }  // namespace

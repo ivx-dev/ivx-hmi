@@ -1,0 +1,6 @@
+display: the screen
+line: "screen: what stands on the car's screen"
+voice: line
+program: screen.llp
+clock: {beats: 1}
+world: {in: [], out: [cmd]}

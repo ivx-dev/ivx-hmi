@@ -1,0 +1,8 @@
+# What stands on the screen, by Nina's word. README.md
+name: screen
+id: 18                     # ivx manifests/addresses.yaml
+version: 0.1.0
+category: information
+targets: [ivx]
+needs: [ivx-view/2]
+served_by: ivi-core        # its node is in the System UI's process, while this folder is installed; it has no view

@@ -1,0 +1,33 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# screen.tar: what is installed below /usr/share/ivx/plugins.
+plugin_folder(
+    name = "screen",
+    nina = glob(["nina/**"]),
+    package = "screen",
+    plugin = "screen",
+    protos = [
+        "proto/system/screen/screen.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+)
+
+node_messages(
+    name = "pb",
+    imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    options = "proto/system/screen/screen.options",
+    package = "screen",
+    proto = "proto/system/screen/screen.proto",
+    deps = ["@ivx_hmi//plugins/common:messages"],
+)
+
+# The node's class, for //ivi-core/node, whose process it is in.
+cc_library(
+    name = "node",
+    hdrs = glob(["lib/*.hh", "impl/*.hh"]),
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = [":model", ":pb", "@ivx_hmi//ivi-core:nodes", "@pero_theia//platform/runtime"],
+)

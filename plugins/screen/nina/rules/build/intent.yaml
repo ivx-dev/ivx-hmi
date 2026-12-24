@@ -1,0 +1,11 @@
+verbs:
+  - {verb: SCREEN_SHOW, meaning: "show an application (app)"}
+  - {verb: SCREEN_FOLD, meaning: "fold away what is at the left"}
+  - {verb: SCREEN_SIZE, meaning: "make what is at the left larger or smaller (larger)"}
+slots:
+  app: string
+  larger: string
+map:
+  - {verb: SCREEN_SHOW, atom: "cmd(show)", act: show}
+  - {verb: SCREEN_FOLD, atom: "cmd(fold)", act: fold}
+  - {verb: SCREEN_SIZE, atom: "cmd(size)", act: size}

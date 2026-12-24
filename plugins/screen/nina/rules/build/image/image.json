@@ -1,0 +1,38 @@
+{
+  "format": "metis-image/1",
+  "name": "screen",
+  "composition_key": null,
+  "toolchain": {
+    "metisc": "metisc",
+    "spec": [15, 16, 17]
+  },
+  "one_member": true,
+  "planner": null,
+  "director": null,
+  "members": [
+    {
+      "name": "screen",
+      "role": "package",
+      "bundle": "members/screen",
+      "bundle_key": "f96f0a980a07",
+      "wire_key": "59f6b523637cb9fcca1714462f2f9463d3a58b234d4fafd8d8c46b1febf0d652",
+      "source_key": "348a154165ee4e3ebf48a07dfefaa67b003b226891a0e8047d7cc638f7b79e87",
+      "program": "screen.llp",
+      "extensions": [],
+      "host": null,
+      "clock": {
+        "beats": "1"
+      },
+      "display": "the screen",
+      "line": "screen: what stands on the car's screen",
+      "voice": "line"
+    }
+  ],
+  "ports": [],
+  "world": {
+    "out": [],
+    "in": []
+  },
+  "response": null,
+  "priority": []
+}

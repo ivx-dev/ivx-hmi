@@ -3,6 +3,7 @@
 #include "Car.h"
 #include "Dial.h"
 #include "Plugin.h"
+#include "Screen.h"
 #include "../plugins/common/ViewLink.h"
 
 #include <functional>
@@ -52,6 +53,9 @@ public:
     std::function<void(CarState)> car;
     // On a node's thread, once this serves: a dial was moved.
     std::function<void(Dial)> dial;
+    // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.
+    std::function<void(const Screen::Wish&, Screen::Answer)> asked;
+    virtual void screen(const Screen&) {}  // what stands there, at each change
 };
 
 // Null in a build without Theia.

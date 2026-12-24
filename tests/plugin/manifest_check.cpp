@@ -185,6 +185,10 @@ int main() {
     CHECK(hers("served_by: radio\n").reason.contains("served_by") && hers("served_by: nina\n", "").reason.contains("id is missing"));
     CHECK(hers("served_by: nina\nhosts: [a.example]\n").reason.contains("no process, and so no hosts"));
     CHECK(read(QByteArray(node).replace(module, "").replace("id: 7\n", "id: 7\nserved_by: nina\n")).reason.contains("so no system"));
+    // Its node is IVI Core's own: files for Nina, and no view.
+    const auto own = read("name: test-radio\nid: 7\nversion: 0.1.0\ntargets: [ivx]\nserved_by: ivi-core\n");
+    CHECK(own.outcome == PluginRead::Skipped && own.manifest.own && !own.manifest.served && own.manifest.version == "0.1.0" && own.reason.contains("IVI Core's own"));
+    CHECK(hers("served_by: ivi-core\n").reason.contains("without a view") && !hers("served_by: nina\n").manifest.own);
     CHECK(read(node).outcome == PluginRead::Loaded && !read(node).manifest.node && !m.node);  // it has a module as well
     CHECK(read(QByteArray(good).replace(module, "")).outcome == PluginRead::Refused);  // neither
     CHECK(read(QByteArray(node).replace(module, "").replace("  order: 31\n", "  order: 31\n  ui: []\n")).reason.contains("a node has no routes"));

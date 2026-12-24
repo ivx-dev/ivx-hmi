@@ -11,6 +11,7 @@
 #include "PersonaComponent.h"
 #include "PresentationHost.h"
 #include "Registry.h"
+#include "ScreenByWord.h"
 // The SITL radio feature (feature apps given on the command line) needs ivx's
 // generated wire library and the Radio scaffold; the shipped shell starts with
 // no feature apps and is built without it (IVX_FEATURE_RADIO off).
@@ -66,6 +67,7 @@ struct Shell {
     bool audioLinked = (audio.setExperience(experience.get()), true);
     Dials dials{host, audio};
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
+    ScreenByWord screen{core, host, features, layout};
 #ifdef IVX_PANE_RULES
     std::unique_ptr<PaneKeeper> pane;  // the left pane's rules; none: its plugins open in the middle
     bool usePane(const QString& rules, double seconds = 10) {  // before load()

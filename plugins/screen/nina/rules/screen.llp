@@ -1,0 +1,16 @@
+catalog screen 1.
+provenance text "design: the car's screen by Nina's word (ivx-hmi plugins/screen)" "2026-12-24".
+layers (dyn).
+stages (serve).
+namespace screen produce (dyn).
+type verb {show fold size}.
+pred cmd(verb) : screen.
+pred done(verb) : screen.
+stage serve {
+  %% An application is brought onto the screen. Whether it may be seen now is the car's to say.
+  show [dyn] : cmd(show) -o done(show).
+  %% What stands at the left is folded away.
+  fold [dyn] : cmd(fold) -o done(fold).
+  %% What stands at the left is made larger or smaller.
+  size [dyn] : cmd(size) -o done(size).
+}

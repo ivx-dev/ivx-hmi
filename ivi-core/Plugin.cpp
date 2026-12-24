@@ -169,10 +169,15 @@ PluginRead readPlugin(const QString& directory) {
             return {PluginRead::Skipped, "a persona: Nina reads it", m};
         }
         if (root.contains("served_by")) {
-            string(root, "served_by", "", "nina");
+            m.own = string(root, "served_by", "", "nina|ivi-core") == "ivi-core";
             if (!m.id) throw Refusal("served_by: id is missing");
             for (const auto* part : {"module", "system", "hosts", "settings", "skill"})
                 if (root.contains(part)) throw Refusal(QString("served_by: it has no process, and so no ") + part);
+            if (m.own) {
+                if (root.contains("view")) throw Refusal("served_by: ivi-core is of a plugin without a view");
+                m.version = root["version"].toString();
+                return {PluginRead::Skipped, "its node is IVI Core's own", m};
+            }
             m.served = true;
         }
         // `system` is checked for every plugin of this target, with a view or not.

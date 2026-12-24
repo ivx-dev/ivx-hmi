@@ -1,0 +1,60 @@
+// What stands on the car's screen, for Nina: she opens an application as a person does by its tab, and folds the left
+// pane away or makes it larger. The node is in the System UI's process; there is no process of the plugin's own and no card.
+// After a change here: plugins/screen/generate (README.md).
+package system.screen
+
+import system.ivx_plugin.*
+
+enum ScreenPlace {
+    SCREEN_NOWHERE = 0
+    SCREEN_LEFT = 1                 // in the left pane, beside the rest
+    SCREEN_LEFT_LARGE = 2           // in the left pane, over the rest
+    SCREEN_LEFT_FOLDED = 3          // it has the left pane, which is folded away
+    SCREEN_MIDDLE = 4               // open in the middle
+}
+enum ScreenOutcome {
+    SCREEN_OUTCOME_UNKNOWN = 0
+    SCREEN_DONE = 1                 // it is so on the screen now
+    SCREEN_NO_SUCH_APP = 2
+    SCREEN_ONLY_PARKED = 3          // its picture is shown only while the car is parked, and it is not
+    SCREEN_NOT_SEEN = 4             // it was asked, and the screen did not come to it: a call, a finger, an app that has failed
+    SCREEN_NOTHING_THERE = 5        // to fold or to size: nothing stands in the left pane
+    SCREEN_AT_ITS_LARGEST = 6
+}
+message ScreenApp {
+    string app [max_size:48]        // its id
+    string name [max_size:48]       // as it stands on its tab
+    ScreenPlace place
+}
+message ScreenState {
+    PluginStamp stamp
+    bool home                       // nothing is open in the middle
+    repeated ScreenApp apps [max_count:24]
+}
+message ScreenAnswer {
+    PluginReason reason
+    ScreenOutcome outcome
+    ScreenState state               // after it, also with a refusal
+}
+message ScreenNow { }
+message ScreenShow {
+    string app [max_size:48]        // an id, a name in the person's words, or "home"
+}
+message ScreenFold { }
+message ScreenSize {
+    bool larger                     // false: one size smaller; smaller than half is folded away
+}
+
+interface clientServer ScreenControl {
+    operation Now(in request: ScreenNow) returns ScreenState   // reads
+    operation Show(in request: ScreenShow) returns ScreenAnswer
+    operation Fold(in request: ScreenFold) returns ScreenAnswer
+    operation Size(in request: ScreenSize) returns ScreenAnswer
+}
+
+node atomic ScreenPlugin {
+    tipc type=0xd0495301 instance=18
+    ports {
+        server control provides ScreenControl
+    }
+}

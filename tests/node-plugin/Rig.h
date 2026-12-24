@@ -2,7 +2,7 @@
 
 // Plugins that are nodes, whole, at the product's addresses: Theia's supervisor with their
 // processes, the audio service, IVI Core with their views and, if she is given, the real Nina.
-//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar PROCESS CONFIG.json)... [VEHICLE-STANDIN] [NINA-CORE NINA-TRY HER-RULES]
+//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar [PROCESS CONFIG.json])... [VEHICLE-STANDIN] [NINA-CORE NINA-TRY HER-RULES]
 // Only in a network namespace of its own. A plugin gets what its plugin.yaml asks for and
 // nothing else: its system parts are in the platform's table, its folders are made.
 #include "Processes.h"
@@ -35,8 +35,12 @@ struct Rig {
         for (int i = 1; i < argc; ++i) args_ << argv[i];
         need(QDir().mkpath(root + "/plugins") && QDir().mkpath(root + "/run") && QDir().mkpath(root + "/state"));
         qsizetype i = 3;
-        for (; i + 2 < args_.size() && args_[i].endsWith(".tar"); i += 3) {
+        for (; i < args_.size() && args_[i].endsWith(".tar"); i += 3) {
             need(run("/bin/tar", {"-C", root + "/plugins", "-xf", args_[i]}).first == 0);
+            if (i + 2 >= args_.size() || !args_[i + 2].endsWith(".json")) {  // `served_by: ivi-core`: a folder and no process
+                i -= 2;
+                continue;
+            }
             Plugin p;
             p.program = QFileInfo(args_[i + 1]).canonicalFilePath();
             p.config = QFileInfo(args_[i + 2]).canonicalFilePath();

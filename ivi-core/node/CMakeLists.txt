@@ -6,4 +6,4 @@ theia_nanopb(${CMAKE_CURRENT_SOURCE_DIR}/proto ${supervisor} ${CMAKE_CURRENT_BIN
 add_library(core_node STATIC CoreNode.cc CarWatch.cc SupervisorWatch.cc ${sm}.pb.c ${supervisor}.pb.c)
 target_compile_definitions(core_node PRIVATE QT_NO_KEYWORDS)
 target_include_directories(core_node PRIVATE . .. ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb dials_pb theia::node_library Qt6::Core)
+target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb dials_pb screen_pb plugin_process theia::node_library Qt6::Core)
