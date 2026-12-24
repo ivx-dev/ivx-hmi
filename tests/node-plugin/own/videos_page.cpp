@@ -98,7 +98,6 @@ int main(int argc, char** argv) {
     CHECK(asked.contains("www.youtube-nocookie.com /embed/videoseries") && shows == "https://car.example/" && line(""));
     std::puts("PASS VI-02 a film is there only while the car is parked, and the player is told who shows it");
 
-    qCritical() << js("JSON.stringify(told[0])") << asked;
     CHECK(says("told[0].own + told[0].film", "camecame") && js("told[0].other + told[0].core") == "refusedrefused");
     js("(globalThis.mine = '', fetch('https://elsewhere.example/', {mode: 'no-cors'}).then(() => mine = 'came', () => mine = 'refused'), 1)");
     CHECK(says("mine", "refused") && std::none_of(asked.begin(), asked.end(), [](const auto& a) { return a.startsWith("elsewhere"); }));
@@ -106,7 +105,9 @@ int main(int argc, char** argv) {
     CHECK(rig.show(rig.plugin("counter"), "full"));
     rig.core->ask("page counter (globalThis.mine = '', fetch('https://www.youtube-nocookie.com/own', {mode: 'no-cors'}).then(() => mine = 'came', () => mine = 'refused'), 1)");
     CHECK(Rig::wait([&] { return rig.core->ask("page counter mine") == "refused"; }));
-    std::puts("PASS VI-03 the player reaches the plugin's hosts, and neither another nor IVI Core; nor does the page; another plugin's reaches none");
+    // Two of ours in one process, the player in another.
+    CHECK(Rig::renderers().size() == 2);
+    std::puts("PASS VI-03 the player reaches the plugin's hosts, and neither another nor IVI Core; nor does the page; another plugin's reaches none, and it is in a process apart");
 
     const QString card = "document.querySelector('nina-video-card')";
     const auto button = [&](const char* f) { return js("(" + card + ".shadowRoot.querySelector('[data-f=" + f + "]').click(), 1)"); };

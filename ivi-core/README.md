@@ -138,7 +138,7 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.
-- All pages are in one renderer. When it ends, each is loaded again; the third time within a minute a page stays
+- All pages are in one renderer; YouTube's player, from outside, has one of its own, which nothing bounds yet. When it ends, each is loaded again; the third time within a minute a page stays
   away, says so and has "Start again". Core ends the renderer when it has more than 200 MiB of its own (`RssAnon`, looked at each second);
   what it shares with the engine's other processes, drawn pictures above all, is not counted.
 - A build without the engine offers no `web-view/1`, and refuses such a plugin by that name. The rest runs.
