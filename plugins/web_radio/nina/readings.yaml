@@ -1,6 +1,7 @@
 # What the radio's rules read of its state before a deed (rules/host.yaml names the atoms).
 RADIO_STOP: &on {field: phase, atoms: {RadioPhase_RADIO_STOPPED: [quiet], "*": [sounding]}}
 RADIO_NEXT: *on
-# When it is heard, and when the music that her rules begin and end goes on.
-sounds: {phase: [RadioPhase_RADIO_PLAYING]}
-going: {music: {phase: [RadioPhase_RADIO_PLAYING]}}
+sounds: {phase: [RadioPhase_RADIO_PLAYING]}   # when it is heard
+# While the music that her rules begin and end goes on: also in a call that pauses it, and in the moment of its start
+# again or of another station. Else a call would end what she played, and "stop that" after it would find no deed.
+going: {music: {phase: [RadioPhase_RADIO_PLAYING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED]}}

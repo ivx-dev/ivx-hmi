@@ -157,8 +157,8 @@ struct Rig {
         return prompt.open(QIODevice::ReadOnly) && wait([&] { return hers.exists(); }) && hers.open(QIODevice::ReadOnly) &&
                hers.readAll().contains(prompt.readAll().trimmed());
     }
-    std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want) const {
-        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want});
+    std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want, const QString& act = "request") const {
+        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want, "-act", act});
         std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
         return {code == 0, said};
     }

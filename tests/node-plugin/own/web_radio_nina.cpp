@@ -82,6 +82,24 @@ int main(int argc, char** argv) {
     CHECK(right && core.says("web-radio", "web-radio.line", "SomaFM Drone Zone") && mpd.playing);
     std::puts("PASS NR-07 next while it plays: the station after it, confirmed");
 
+    // The car takes the sound for a call and gives it back: it is still what the person had her play.
+    std::tie(right, said) = ask("play Radio Paradise", "radio_play", R"({"station":"Radio Paradise"})", "confirmed");
+    CHECK(right);
+    QTest::qWait(1500);  // she has read the state after it
+    const auto told = log("package-going").size();
+    audio.tell("call 60000");
+    CHECK(core.says("web-radio", "web-radio.line", "Paused by the car · Radio Paradise") && !mpd.playing);
+    QTest::qWait(1500);
+    audio.tell("end");
+    CHECK(core.says("web-radio", "web-radio.line", "Radio Paradise") && mpd.playing);
+    CHECK(core.press("web-radio", "web-radio.station.swiss-jazz") && core.says("web-radio", "web-radio.line", "Radio Swiss Jazz") && mpd.playing);
+    QTest::qWait(1500);
+    for (const auto& row : log("package-going").mid(told)) qCritical() << "told of the call:" << qPrintable(row);
+    CHECK(log("package-going").size() == told);
+    std::tie(right, said) = rig.ask("stop that", "radio_stop", "{}", "confirmed", "withdrawal");
+    CHECK(right && core.says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing);
+    std::puts("PASS NR-08 a call pauses what she played, and a finger takes another station: for her it goes on, and 'stop that' after it finds her deed");
+
     CHECK(rig.supervisor->end());
     return 0;
 }
