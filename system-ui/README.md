@@ -122,8 +122,14 @@ away, 1 in its container, 2 over the middle, which keeps its place under it. Fol
 `model.folded` (a page: `ivx.folded`) before it is hidden, so that it can tell this from being left. Its tab has an outline while
 it has the pane. A plugin that is off or has failed leaves no hole.
 
-Not there yet: nothing in the product calls `setPane`. Whose the pane is, its fold and its return are Experience's to decide, and its buttons, the
-two-finger swipe and the two signs over the largest size come with that. The tests call it.
+What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, two fingers that go sideways on the
+pane, one size smaller toward the screen's edge or one larger away from it, said when the last finger is lifted (what they had touched is
+told that they are gone); and `paneClosed()`, the cross in its frame. One finger never asks for a size, but at the largest one, where the
+top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
+
+Not there yet: nothing in the product calls `setPane` or answers these two. Whose the pane is, its fold and its return are Experience's to
+decide. Two fingers on Nina's window are hers to read, and on another program's
+window the compositor's. The tests call it.
 
 ## The dials
 

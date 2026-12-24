@@ -98,4 +98,34 @@ Window {
         clip: true
         MouseArea { anchors.fill: parent }  // at its largest the middle is under it
     }
+    // Over the middle it hides the top bar: Home, and Nina while she is small, are two signs in its upper corners, within 100 by 60.
+    // An occupant that may have nothing over it (a film) leaves them free.
+    Rectangle {
+        objectName: "pane.home"
+        visible: window.layout.pane === 2
+        x: Theme.gap
+        y: Theme.gap
+        width: Theme.px(34)
+        height: width
+        radius: height / 2
+        color: Theme.background     // whatever is under it
+        Icon {
+            anchors.centerIn: parent
+            width: Theme.px(18)
+            height: Theme.px(18)
+            name: "home"
+            color: Theme.text
+        }
+        MouseArea { anchors.fill: parent; onClicked: window.host.paneStep(-1) }  // the middle is there again
+    }
+    Orb {
+        objectName: "pane.nina"
+        visible: window.layout.pane === 2 && !window.layout.personaExpanded
+        x: window.layout.paneWidth - width - Theme.gap
+        y: Theme.gap
+        width: Theme.px(34)
+        height: width
+        mood: window.persona?.mood ?? ""
+        onClicked: window.host.restore()
+    }
 }

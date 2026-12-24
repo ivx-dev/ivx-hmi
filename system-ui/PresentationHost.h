@@ -103,6 +103,11 @@ public:
     Q_INVOKABLE void restore() { persona(true, "orb"); }
 
 signals:
+    // What a person asks of the left pane by touch; Experience is to answer it with setPane. Two fingers that go sideways on the
+    // pane: one size smaller toward the screen's edge, one larger away from it, said when the last finger is lifted. And the
+    // cross in its frame.
+    void paneStep(int by);
+    void paneClosed();
     void changed();
     void markedChanged();
     void decided(const ivx::experience::Decision& decision);
@@ -130,6 +135,7 @@ private:
     void sync();
     void refreshCards();
     void refreshPane();
+    bool swiped(QTouchEvent* event);  // true: it is the swipe's, and nobody else's
     void place(QQuickItem* item, QQuickItem* slot);
     void showSettings(const exp::Decision& decision);
     void refreshSettings();
@@ -160,6 +166,7 @@ private:
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QString paneFeature_;
     int paneSize_ = 0;
+    int swipe_ = 0;  // while the fingers of one are down: the step it is
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
     QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen

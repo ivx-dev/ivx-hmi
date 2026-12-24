@@ -136,21 +136,68 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.host.mode() == "home"; }));
     std::puts("PASS UI-PL-10 folded away it goes on and comes back as it was; a card and the settings open beside it");
 
+    // Two fingers on it, sideways, ask for a size; one, or a pinch, or two that came down beside it, do not.
+    QList<int> steps;
+    int crosses = 0;
+    const auto noted = QObject::connect(&shell.host, &ivx::ui::PresentationHost::paneStep, [&](int by) { steps << by; });
+    const auto crossed = QObject::connect(&shell.host, &ivx::ui::PresentationHost::paneClosed, [&] { ++crosses; });
+    std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
+    QQmlComponent area(&shell.engine);
+    area.setData("import QtQuick; MouseArea { anchors.fill: parent; property int lost: 0; onCanceled: ++lost }", {});
+    std::unique_ptr<QObject> under(area.create());
+    auto* touched = qobject_cast<QQuickItem*>(under.get());
+    CHECK(touched);
+    touched->setParentItem(box);
+    const auto swipe = [&](QPoint a, QPoint b, QPoint wayA, QPoint wayB, bool two = true) {
+        const auto before = steps.size();
+        for (int i = 0; i <= 4; ++i) {
+            auto touch = QTest::touchEvent(shell.window, screen.get());
+            i ? touch.move(0, a + wayA * i / 4) : touch.press(0, a);
+            if (two) i ? touch.move(1, b + wayB * i / 4) : touch.press(1, b);
+        }
+        if (two) QTest::touchEvent(shell.window, screen.get()).release(0, a + wayA).stationary(1);
+        const bool early = steps.size() != before;  // a finger is still down
+        two ? QTest::touchEvent(shell.window, screen.get()).release(1, b + wayB) : QTest::touchEvent(shell.window, screen.get()).release(0, a + wayA);
+        return early ? 99 : steps.size() == before ? 0 : steps.last();
+    };
+    CHECK(swipe({200, 150}, {200, 250}, {120, 10}, {110, -5}) == 1 && !touched->property("pressed").toBool() && touched->property("lost") == 1);
+    CHECK(swipe({200, 150}, {200, 250}, {-120, 10}, {-90, 0}) == -1);
+    CHECK(swipe({200, 150}, {}, {-120, 0}, {}, false) == 0);
+    CHECK(swipe({200, 150}, {260, 150}, {-120, 0}, {120, 0}) == 0);
+    CHECK(swipe({200, 150}, {260, 150}, {60, 100}, {60, 100}) == 0);
+    CHECK(swipe({200, 150}, {600, 150}, {120, 0}, {120, 0}) == 0);
+    CHECK(swipe({200, 150}, {200, 250}, {120, 0}, {120, 0}) == 1 && steps == QList<int>({1, -1, 1}));
+    under.reset();
+    CHECK(QMetaObject::invokeMethod(box, "close") && wait([&] { return crosses == 1; }) && same == box && shell.layout.pane() == 1);
+    QObject::disconnect(noted);
+    QObject::disconnect(crossed);
+    std::puts("PASS UI-PL-12 two fingers on the pane ask for a size when they are lifted, and its cross for its end; nothing is decided");
+
     shell.host.setPane("test-radio", 2);
     CHECK(wait([&] { return rect("pane") == QRect(0, 0, 910, 400) && box->width() == 910; }));
     CHECK(rect("application") == QRect(455, 62, 455, 338) && rect("persona") == Nina);  // it keeps its place, under it
     shot("pane-full");
+    const auto sign = [&](const char* name) { return shell.item(name)->isVisible() ? rect(name) : QRect(); };
+    CHECK(QRect(0, 0, 100, 60).contains(sign("pane.home")) && sign("pane.nina").isEmpty());
+    CHECK(minimized(true) && wait([&] { return box->width() == 1280 && QRect(1180, 0, 100, 60).contains(sign("pane.nina")); }));
+    shot("pane-full-nina-small");
+    CHECK(click("pane.nina") && wait([&] { return box->width() == 910 && rect("persona") == Nina; }));
+    int smaller = 0;
+    const auto noticed = QObject::connect(&shell.host, &ivx::ui::PresentationHost::paneStep, [&](int by) { smaller += by; });
+    CHECK(click("pane.home") && smaller == -1 && shell.layout.pane() == 2);
+    QObject::disconnect(noticed);
     const auto stack = shell.host.stack().size();
     QTest::mouseClick(shell.window, Qt::LeftButton, {}, rect("launcher.radio").center());
     QTest::qWait(200);
     CHECK(shell.host.mode() == "home" && shell.host.stack().size() == stack);  // nor does a finger reach it
     shell.host.setPane("test-radio", 1);
+    CHECK(wait([&] { return sign("pane.home").isEmpty() && sign("pane.nina").isEmpty(); }));
     CHECK(shell.core.setEnabled("test-radio", false) && laidOut({}, {0, 62, 910, 338}, Nina) && !box);
     CHECK(shell.core.setEnabled("test-radio", true) && laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina));
     shell.host.setPane({}, 1);
     CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
     CHECK(shell.item("pane")->childItems().size() == 1);
-    std::puts("PASS UI-PL-11 over the middle too; an occupant that is off leaves no hole; left, its card is on Home again");
+    std::puts("PASS UI-PL-11 over the middle too, with a sign for Home and one for Nina; an occupant that is off leaves no hole; left, its card is on Home again");
 
     // Settings: the Plugins card, then one card per plugin that has some; Configure leads to it.
     shell.host.settings();

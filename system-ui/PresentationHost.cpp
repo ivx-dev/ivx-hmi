@@ -1,5 +1,7 @@
 #include "PresentationHost.h"
 #include "HomeColumn.h"
+#include <QCoreApplication>
+#include <QTouchEvent>
 #include <QJsonObject>
 #include <QPointerEvent>
 #include <QQuickWindow>
@@ -260,7 +262,41 @@ bool PresentationHost::leaveMarked() {
     return !page;  // there was no going into it
 }
 
+bool PresentationHost::swiped(QTouchEvent* event) {
+    constexpr double Far = 48;  // how far both fingers go
+    if (swipe_) {
+        if (event->type() == QEvent::TouchEnd) emit paneStep(std::exchange(swipe_, 0));
+        else if (event->type() == QEvent::TouchCancel) swipe_ = 0;
+        return true;
+    }
+    if (event->type() != QEvent::TouchUpdate || !pane_ || !pane_->isVisible() || event->pointCount() != 2) return false;
+    int by = 0;
+    for (const auto& point : event->points()) {
+        const auto way = point.position() - point.pressPosition();
+        const int to = way.x() > 0 ? 1 : -1;
+        if (!pane_->contains(pane_->mapFromScene(point.pressPosition())) || std::abs(way.x()) < Far ||
+            std::abs(way.x()) < 2 * std::abs(way.y()) || (by && by != to))
+            return false;
+        by = to;
+    }
+    // Whatever the fingers had touched is told that they are gone.
+    QTouchEvent gone(QEvent::TouchCancel, event->pointingDevice());
+    QCoreApplication::sendEvent(pane_->window(), &gone);
+    swipe_ = by;
+    return true;
+}
+
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+        if (swiped(static_cast<QTouchEvent*>(event))) return true;
+        break;
+    default:
+        break;
+    }
     if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
     if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && layout_.pane() < 2)
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
@@ -654,8 +690,11 @@ void PresentationHost::refreshPane() {
     if (!paneFeature_.isEmpty() && registry_.isPlugin(paneFeature_)) {
         const auto state = registry_.state(paneFeature_);
         if (state == State::Registered) registry_.initialize(paneFeature_);
-        if (!paneItem_ && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane")))
+        if (!paneItem_ && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane"))) {
             place(paneItem_, pane_);
+            if (paneItem_ && paneItem_->metaObject()->indexOfSignal("close()") >= 0)
+                connect(paneItem_, SIGNAL(close()), this, SIGNAL(paneClosed()), Qt::QueuedConnection);  // it may be deleted by this
+        }
         registry_.fold(paneFeature_, paneSize_ == 0);  // before it is out of sight
     }
     layout_.setPane(paneItem_ ? paneSize_ : 0);
