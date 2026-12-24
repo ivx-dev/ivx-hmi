@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:  # a newer push ends the run of the older one
+concurrency:  # on main a run that has begun ends, and of those that wait the newest stays; elsewhere a newer push ends the older run
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   nina:
     runs-on: ubuntu-24.04
