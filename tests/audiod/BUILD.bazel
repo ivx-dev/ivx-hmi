@@ -48,6 +48,13 @@ cc_binary(
     deps = ["//audiod/heard:node", "//audiod/node:messages"],
 )
 
+cc_binary(
+    name = "page-plugin",
+    testonly = True,
+    srcs = ["page.cc"],
+    deps = ["//audiod/node:messages", "//plugins/common:page_sound"],
+)
+
 # The port for plugins that are Theia nodes, with processes that are killed and frozen.
 sh_test(
     name = "audio_node_test",
@@ -58,10 +65,12 @@ sh_test(
         "$(rootpath //audiod:ivx-audiod-fixture)",
         "$(rootpath //audiod:ivx-audiod)",
         "$(rootpath :audio-plugin)",
+        "$(rootpath :page-plugin)",
     ],
     data = [
         ":audio-plugin",
         ":node_check",
+        ":page-plugin",
         "//audiod:ivx-audiod",
         "//audiod:ivx-audiod-fixture",
         "@noble_pipewire//:ROOT",

@@ -57,6 +57,14 @@ cc_library(
     deps = [":messages", ":settings_fields", ":words", "@pero_theia//platform/runtime"],
 )
 
+# For the process of a plugin whose page plays.
+cc_library(
+    name = "page_sound",
+    hdrs = ["PageSound.h"],
+    includes = ["."],
+    deps = ["//audiod/node:pb", "@pero_theia//platform/runtime"],
+)
+
 # For both: what config/settings.hh of a plugin is written in.
 cc_library(
     name = "settings_fields",

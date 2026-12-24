@@ -1,6 +1,6 @@
 // The audio port for plugins that are Theia nodes: what port.cpp holds for the
 // socket, by typed messages and with real processes that are killed and frozen.
-//   node_check IVX-AUDIOD-FIXTURE IVX-AUDIOD AUDIO-PLUGIN
+//   node_check IVX-AUDIOD-FIXTURE IVX-AUDIOD AUDIO-PLUGIN PAGE-PLUGIN
 // At the product's own addresses, so only in a network namespace of its own.
 #include "Fixture.h"
 #include "Port.h"
@@ -97,6 +97,34 @@ struct Plugin {
     }
 };
 
+// The process of a plugin whose page plays (page.cc).
+struct PagePlugin {
+    QProcess process;
+    QByteArrayList lines;
+    explicit PagePlugin(const char* program) {
+        QObject::connect(&process, &QProcess::readyReadStandardOutput, &process, [this] {
+            while (process.canReadLine()) lines << process.readLine().trimmed();
+        });
+        process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        process.start(program, {"4"});
+        if (!next("ready")) qFatal("no page plugin");
+    }
+    ~PagePlugin() {
+        process.kill();
+        process.waitForFinished();
+    }
+    bool next(const QByteArray& line, int ms = 3000) {
+        if (QTest::qWaitFor([this] { return !lines.isEmpty(); }, ms) && lines.first() == line) return lines.removeFirst(), true;
+        qCritical() << "expected" << line << "got" << lines;
+        return false;
+    }
+    bool page(const QByteArray& word, int turn) {  // enum Turn { None, Asked, Mine, Held }
+        process.write(word + "\n");
+        return next("turn " + QByteArray::number(turn));
+    }
+    bool quiet() { QTest::qWait(300); return lines.isEmpty(); }
+};
+
 // Another holder of a plugin's address, on top of whoever has it: it takes every
 // connection that TIPC gives it, and says nothing.
 class Guest {
@@ -147,7 +175,7 @@ void knock(uint32_t plugin) {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
-    CHECK(argc == 4);
+    CHECK(argc == 5);
     Program = argv[3];
     const QString root = qEnvironmentVariable("RUN");
     CHECK(installAudio(root));
@@ -302,6 +330,24 @@ int main(int argc, char** argv) {
         CHECK(service.heard("ivx-system-ui.service", 1));
         CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && films.hears(Revoked, Loss, Preempted));
         CHECK(service.heard("ivx-system-ui.service", 0) && service.heard("mpd.service", 1));
+        // As plugins/common/PageSound.h does it for a plugin.
+        films.kill();
+        PagePlugin film(argv[4]);
+        const char* const it = "ivx-system-ui.service";
+        CHECK(film.page("playing", 1) && radio->hears(Revoked, Loss, Preempted) && service.heard(it, 1) && service.heard("mpd.service", 0));
+        CHECK(film.page("playing", 2) && film.quiet());  // it says so again and again: one turn
+        service.tell("call");
+        CHECK(film.next("say pause") && film.page("paused", 3));
+        film.process.write("playing\n");  // pressed during the call: not now
+        CHECK(film.next("say pause") && film.next("turn 3"));
+        service.tell("end");
+        CHECK(film.next("say play") && film.page("playing", 2) && service.heard(it, 1));
+        CHECK(film.page("paused", 0) && film.quiet() && service.heard(it, 0));       // the person: the turn is given back
+        CHECK(film.page("playing", 1) && service.heard(it, 1));
+        CHECK(radio->request("mpd", Gain).state == Pending && radio->granted() && film.next("say stop") && service.heard(it, 0));
+        CHECK(film.page("playing", 1) && radio->hears(Revoked, Loss, Preempted) && service.heard(it, 1));
+        CHECK(QTest::qWaitFor([&] { return service.heard(it, 0); }, 6000) && film.quiet());  // the page has said nothing for so long
+        CHECK(film.page("playing", 1) && service.heard(it, 1) && film.page("stopped", 0) && service.heard(it, 0));
         service.tell("stop ivx-system-ui.service");
         radio->kill();
         CHECK(service.heard("mpd.service", 0));
