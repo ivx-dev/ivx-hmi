@@ -68,6 +68,9 @@ Begun, and used by nothing in the car yet:
   (IVX-PLT-002 4). Options can be pressed only while both are there and are about the same presentation, session, activity,
   person, policy and revision; a press names the face it was made on. The decision comes from `Choices`. Its test with a
   window and a Presenter's process is PLT-COM-T03 in [`tests/dial`](../tests/dial/README.md).
+- [`Lease.h`](Lease.h): whose a dial is: the native thing's in front, or for a bounded while Nina's (IVX-EXP 7.4). A dial that
+  the person keeps, a call or a background task gives her none (EXP-T10); when she dies or the person cancels it is at once
+  for what is in front then (EXP-T12, T13). That a turn waits for the dial's face is the next step's, not its.
 
 What it does not do: preemption, audio focus, control binding, ontology. Those
 are left for the Metis Director adapter, which will replace this

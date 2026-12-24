@@ -130,3 +130,19 @@ cc_test(
     srcs = ["choices_test.cpp"],
     deps = [":choices"],
 )
+
+# Whose a dial is, the native thing's or for a while Nina's (EXP-T10, EXP-T12, EXP-T13). In no image: nothing links it.
+cc_library(
+    name = "lease",
+    srcs = ["Lease.cpp"],
+    hdrs = ["Lease.h"],
+    copts = ["-std=c++17"],
+)
+
+cc_test(
+    name = "lease_test",
+    size = "small",
+    srcs = ["lease_test.cpp"],
+    copts = ["-std=c++17"],
+    deps = [":lease"],
+)
