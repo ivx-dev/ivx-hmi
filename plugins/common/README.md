@@ -28,6 +28,11 @@ main, and changed there. `plugins/generate` fetches them into `system/`, which G
 - **Core and Nina know nothing of each other here**, but for one sentence: why she does not take the plugin, which
   `Attach` passes on to IVI Core for the Plugins card. Each has its own `Attach`, on its own thread: one that is away or
   hangs changes nothing for the other, nor for what the plugin does.
+  A limit: `PluginAttach.nina` is empty when she takes the plugin and also when she has not answered yet, and Core does
+  not wait for her. So the Plugins card says "ready", which is true for a finger, until her refusal comes: 5.0, 5.3 and
+  8.1 s in three runs with her process starved (one processor with 12 busy loops, niceness 19); without the niceness she
+  answered within her 300 ms. A field `nina_answered` closes it, with the next change of `ivx_plugin.art` that is made
+  for another reason, since each changes every plugin's `model`.
 - **Nina is told that the state changed, not what it is.** She asks. Only the newest revision is told when several come at once.
 - **Nothing of the library stays with Core after an unload.** So no `QStringLiteral` in what is handed over.
 
