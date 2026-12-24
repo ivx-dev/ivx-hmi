@@ -14,6 +14,7 @@ Q.Rectangle {
     property list<string> scene         // the pictures of its ground, one after the other; none: plain
     property string cutAt               // of a card: where the picture is cut, "92% 55%" (CSS object-position)
     property bool compact: false        // Live's smallest card: no head, its words alone, its icon in the corner
+    property bool page: false           // its content brings its own heads and grounds: the frame is seen only when something is wrong
     property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
     property bool configurable: false
@@ -28,12 +29,13 @@ Q.Rectangle {
     readonly property string said: here ? content.line : model.link === "failed" ? qsTr("Stopped: it kept failing") : halted ? qsTr("Stopped")
         : model.link === "connecting" ? qsTr("Starting…") : qsTr("Not answering. This may be old.")
     readonly property bool marked: here && content.standIn
-    readonly property real sides: Look.px(compact ? 6 : 14)
-    readonly property real ends: Look.px(compact ? 4 : 12)
+    readonly property bool bare: page && here && said === ""
+    readonly property real sides: bare ? 0 : Look.px(compact ? 6 : 14)
+    readonly property real ends: bare ? 0 : Look.px(compact ? 4 : 12)
     readonly property real needed: content.contentHeight
-    readonly property real above: ends + (compact ? Look.px(4) + words.height : head.height) + Look.px(compact ? 4 : 8)
+    readonly property real above: bare ? 0 : ends + (compact ? Look.px(4) + words.height : head.height) + Look.px(compact ? 4 : 8)
     implicitHeight: Math.max(Look.px(64), above + needed + ends)
-    color: Look.ground
+    color: bare ? "transparent" : Look.ground
     clip: true
 
     // Its ground: one of Nina's scenes, the first picture and after a pause the next, held on the last.
@@ -53,6 +55,7 @@ Q.Rectangle {
             height: 1402 * cover
             x: (frame.width - width) * frame.cut[0]
             y: (frame.height - height) * frame.cut[1]
+            visible: !frame.bare
             opacity: index === pictures.shown ? 1 : 0
             Q.Behavior on zoom { Q.NumberAnimation { duration: 9000; easing.type: Q.Easing.OutQuad } }
             Q.Behavior on opacity { Q.NumberAnimation { duration: 1600; easing.type: Q.Easing.InOutQuad } }
@@ -66,7 +69,7 @@ Q.Rectangle {
     }
     Q.Rectangle {   // only the edges are darkened, the picture stays whole in the middle; a form is read all over
         anchors.fill: parent
-        visible: frame.scene.length > 0
+        visible: frame.scene.length > 0 && !frame.bare
         gradient: frame.kind === "settings" ? form : edges
         Q.Gradient {
             id: edges
@@ -86,6 +89,7 @@ Q.Rectangle {
     Q.Item {
         id: head
         objectName: frame.plugin + ".head"
+        visible: !frame.bare
         x: frame.compact ? 0 : frame.sides
         y: frame.compact ? 0 : frame.ends
         z: 1

@@ -581,19 +581,26 @@ void PresentationHost::arrange() {
     constexpr qreal Least = 80, Unsaid = 158;  // Live's 64 at the car's scale; a card that does not say its height
     QList<QQuickItem*> items;
     QList<HomeCard> cards;
-    if (settings)  // the page's own first
+    const auto add = [&](const auto& app) {
+        const auto* card = app.first("card");
+        auto* item = (settings ? settings_ : cards_).value(app.id).data();
+        if (!item || item->parentItem() != page) return;
+        items << item;
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, !settings && card && card->half};
+    };
+    // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
+    const auto& apps = features_.snapshot().applications;
+    if (settings)
+        for (const auto& app : apps)
+            if (app.first("settings")) add(app);
+    if (settings)
         for (auto* own : page->childItems())
             if (!settings_.values().contains(own) && own->implicitHeight() > 0) {
                 items << own;
                 cards << HomeCard{own->implicitHeight()};
             }
-    for (const auto& app : features_.snapshot().applications) {
-        const auto* card = app.first("card");
-        auto* item = (settings ? settings_ : cards_).value(app.id).data();
-        if (!item || item->parentItem() != page) continue;
-        items << item;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), Least) : Unsaid, !settings && card && card->half};
-    }
+    for (const auto& app : apps)
+        if (!settings || !app.first("settings")) add(app);
     const auto places = homeColumn(cards, page->width(), 10);
     qreal bottom = 0;
     for (qsizetype i = 0; i < places.size(); ++i) {

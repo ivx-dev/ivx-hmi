@@ -1,7 +1,7 @@
 // Pages of plugins, with Qt WebEngine. A page's address is ivx-card://NAME/, answered here from the plugin's folder web/:
 // no socket is opened, every other address is blocked, and a page reaches its own plugin alone.
 //
-//   GET  /FILE       a file of web/
+//   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
@@ -21,6 +21,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QWebEngineUrlRequestInfo>
 #include <QWebEngineUrlRequestInterceptor>
@@ -151,7 +152,10 @@ public:
             return answer(job, {});
         }
         if (job->requestMethod() != "GET") return job->fail(Job::RequestDenied);
-        const auto file = path == "/-/ivx.js" || path == "/-/nina.js" ? ":/ivx/web/" + path.mid(3) : QFileInfo(root + path).canonicalFilePath();
+        // The pictures behind Live's cards are the catalog's own: live/scenes/NAME/N.webp.
+        static const QRegularExpression scene("/scenes/([a-z]+/\\d)(\\.sm)?\\.webp$");
+        const auto drawn = QFile::exists(root + path) ? QRegularExpressionMatch() : scene.match(path);
+        const auto file = drawn.hasMatch() ? ":/qt/qml/IVX/Catalog/scenes/" + drawn.captured(1) + ".webp" : path == "/-/ivx.js" || path == "/-/nina.js" ? ":/ivx/web/" + path.mid(3) : QFileInfo(root + path).canonicalFilePath();
         const auto kind = type(file);
         if (kind.isEmpty() || (!file.startsWith(":/") && !file.startsWith(root + "/"))) return job->fail(Job::UrlNotFound);
         auto* from = new QFile(file, job);

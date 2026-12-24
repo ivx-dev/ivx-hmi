@@ -11,5 +11,5 @@ view:
   scene: explain
   library: libSettingsView.so
   web: true                # Nina Live's own cards: web/
-  order: 95
-  presentations: [{id: full, kind: full}]
+  launcher: false          # it is the first card of the settings page
+  presentations: [{id: page, kind: settings}]

@@ -506,7 +506,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         component = &*settings;
     }
     bool page = false;
-    if (entry->plugin && !entry->plugin->web.isEmpty() && kind != "settings")
+    if (entry->plugin && !entry->plugin->web.isEmpty())
         for (const auto& p : entry->meta["ui"].toObject()["presentations"].toArray()) page |= p.toObject()["kind"] == kind;
     if (!component && !page) return nullptr;
     const auto before = entry->state;
@@ -542,7 +542,8 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             if (p.toObject()["kind"] == kind) compact = p.toObject()["compact"].toBool();
         std::unique_ptr<QObject> made(around.createWithInitialProperties(
             {{"plugin", id}, {"title", ui["name"].toString()}, {"icon", ui["icon"].toString()}, {"kind", kind}, {"model", model},
-             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact}}));
+             {"content", QVariant::fromValue(item)}, {"scene", scene}, {"cutAt", ui["focus"].toString()}, {"compact", compact},
+             {"page", page && kind == "settings"}}));
         auto* frame = qobject_cast<QQuickItem*>(made.get());
         if (!frame) {
             object.reset();

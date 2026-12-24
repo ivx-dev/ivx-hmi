@@ -86,7 +86,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     for (const auto& value : array(view["presentations"], "view.presentations")) {
         const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
-        const auto kind = string(p, "kind", "view.presentations[].", "card|full");
+        const auto kind = string(p, "kind", "view.presentations[].", "card|full|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
         if (kinds.contains(kind)) throw Refusal("view.presentations: more than one " + kind);
         ids.insert(id);

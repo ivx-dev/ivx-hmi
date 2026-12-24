@@ -44,7 +44,7 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
     PageAnswer out{};
     const std::string_view path = m.path, body(reinterpret_cast<const char*>(m.body.bytes), m.body.size);
     const auto has = [&](const char* what) { return body.find(what) != body.npos; };
-    const auto tell = [&] {
+    const auto tell = [&](const std::string& more = {}) {
         auto e = std::make_unique<PageEvent>();
         put(e->start, s.start);
         put(e->name, "ev");
@@ -55,13 +55,14 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
         broadcast_events_page_event(*e);
         e->plugin = kTipcInstance;
         e->number = ++s.number;
-        fill(e->body, "{\"ev\":\"settings\"," + settings(s) + "}");
+        fill(e->body, more.empty() ? "{\"ev\":\"settings\"," + settings(s) + "}" : more);
         broadcast_events_page_event(*e);
     };
     out.status = 200;
     if (path == "/api/state" && body.empty()) {
-        fill(out.body, "{\"facts\":{\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + "}},\"prefs\":{},\"choices\":{}}");
+        fill(out.body, "{\"facts\":{\"personas\":{\"active\":\"nina\",\"voices\":[],\"list\":[{\"name\":\"nina\",\"said\":\"Nina\",\"voice\":\"Aoede\",\"moods\":[\"calm\"]}]},\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + "}},\"prefs\":{},\"choices\":{}}");
     } else if (path == "/api/do" && has("\"test_long\"")) {
+        tell("{\"ev\":\"x\",\"long\":\"" + std::string(39970, 'x') + "\"}");
         fill(out.body, "{\"long\":\"" + std::string(39980, 'x') + "\"}");
     } else if (path == "/api/do" && has("\"test_miss\"")) {
         s.greet = true;
