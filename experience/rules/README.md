@@ -112,7 +112,7 @@ where nothing would be seen of it.
 | `barred` | not taken | not taken | not taken | not taken |
 
 `ask_pane(F)` of the occupant itself (its tab) brings it beside the middle when it was folded away. A new occupant
-begins beside the middle. The person's application takes a pane that is taken, and the one that had it has ended;
+begins beside the middle. The person's application takes a pane that is taken, and the one that had it is closed;
 Nina's does not: it is a card in the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.
 
 "Not now" (20.11a, cause c) is no state of its own: navigation's step smaller says that the person's attention is in

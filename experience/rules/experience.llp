@@ -195,7 +195,7 @@ stage act {
   pane_same [dyn] : ask_pane(F) * $able(F) * $pane(F, K, V) * by(F, W) -o by(F, person) * stepping(forth) * look.
   %% {F} has the pane, beside the middle.
   seat_free [dyn] : coming(F) * pane_none * $kind_is(K) * $sight_is(V) -o pane(F, K, V) * wants(beside).
-  %% {F} has the pane, which the person gave it: {G}, which had it, has ended.
+  %% {F} has the pane, which the person gave it: {G}, which had it, is closed.
   seat_taken [dyn] : coming(F) * pane(G, K2, V2) * by(G, W) * wants(S) * $kind_is(K) * $sight_is(V) -o pane(F, K, V) * wants(beside) * shut(G).
 
   %% {F} cannot be shown.
