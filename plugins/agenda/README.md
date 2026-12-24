@@ -19,3 +19,4 @@ Its model is Nina's to change and has its home in ivx (`manifests/nina_agenda.ar
 
 The rest is generated: `plugins/generate plugins/agenda`. `//tests/node-plugin:agenda_test` is the general check and
 `agenda_page_test` the page's own, both with the stand-in.
+`scripts/with-nina agenda` is the page with her own node.
