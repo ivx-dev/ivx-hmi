@@ -9,6 +9,7 @@ Q.Rectangle {
     property bool ghost: false
     property bool busy: false
     signal pressed()
+    function use() { pressed() }    // the settings page's dial, as a finger
 
     enabled: !busy
     implicitWidth: text ? inside.width + Look.px(32) : Look.px(44)
@@ -36,6 +37,6 @@ Q.Rectangle {
     Q.MouseArea {
         id: touch
         anchors.fill: parent
-        onClicked: button.pressed()
+        onClicked: button.use()
     }
 }

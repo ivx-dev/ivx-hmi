@@ -44,7 +44,7 @@ Window {
 
                 Page {
                     objectName: "home"
-                    marked: window.host.marked
+                    marked: visible ? window.host.markedAt : Qt.rect(0, 0, 0, 0)
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
@@ -53,6 +53,7 @@ Window {
                 }
                 Page {
                     objectName: "settings"
+                    marked: visible ? window.host.markedAt : Qt.rect(0, 0, 0, 0)
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0

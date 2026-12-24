@@ -121,7 +121,7 @@ record says which of these it is (`Projection::dials`); the mark on Home is the 
 scrolled to. They come from Theia, whichever window was touched last; in the emulator six keys stand in for them
 ([`dials/`](../dials/README.md)).
 
-In settings only the right one pressed does something yet: out of them.
+In settings the dial uses buttons, switches and choices. A slider and a text field are for the finger only.
 
 ## Audio
 

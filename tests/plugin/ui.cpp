@@ -84,6 +84,89 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.item("settings.mark")->isVisible(); }));
     CHECK(shell.item("settings.mark")->y() == theirs->parentItem()->y());
     CHECK(wait([&] { return !shell.item("settings.mark")->isVisible(); }));
+
+    // The dials there (IVX-HMI 20.8). A few of the catalog's controls are put into the plugin's card.
+    using ivx::Dial;
+    QQmlComponent few(&shell.engine);
+    few.setData(R"(import QtQuick
+        import IVX.Catalog as C
+        Column {
+            property string did
+            spacing: 10
+            Row {
+                spacing: 30
+                C.Choice { width: 200; objectName: "few.choice"; options: ["a", "b"]; value: "a"; onChosen: key => { did += "chose " + key + " "; value = key } }
+            }
+            C.Slider {}
+            C.Switch { objectName: "few.switch"; onToggled: now => { did += "switched "; on = now } }
+            C.Button { objectName: "few.off"; text: "Off"; enabled: false; onPressed: did += "no " }
+            C.Button { visible: false; text: "Hidden"; onPressed: did += "no " }
+        })", {});
+    auto* controls = qobject_cast<QQuickItem*>(few.create());
+    CHECK(controls);
+    auto* card = theirs->parentItem();
+    controls->setParentItem(card);
+    controls->setPosition({20, 60});
+    QTest::qWait(50);
+    const auto turn = [&](Dial move) { shell.dials.turn(move); };
+    const auto did = [&] { return controls->property("did").toString(); };
+    const auto stands = [&](const QQuickItem* item, qreal around = 0) {
+        const auto* mark = shell.item("settings.mark");
+        return item && shell.host.marked() == item && mark->isVisible() &&
+               mark->mapRectToScene(mark->boundingRect()) == item->mapRectToScene(item->boundingRect()).adjusted(-around, -around, around, around);
+    };
+    auto* plugins = shell.item("plugins.test-radio.configure");
+    while (plugins->parentItem() != shell.item("settings.cards")) plugins = plugins->parentItem();
+    turn(Dial::LeftPressed);
+    CHECK(!shell.host.marked() && !shell.item("settings.mark")->isVisible());  // nothing to go into
+    turn(Dial::RightForward);
+    CHECK(stands(plugins));
+    turn(Dial::RightBack);
+    CHECK(stands(plugins));
+    turn(Dial::LeftPressed);
+    CHECK(stands(shell.item("plugins.test-radio.configure"), 6));
+    shot("dials-settings-control");
+    turn(Dial::LeftPressed);  // Configure: the dial stands at the card it leads to
+    CHECK(wait([&] { return stands(card); }) && shell.host.mode() == "settings");
+    QTest::qWait(2000);
+    CHECK(stands(card));  // longer than the outline of Configure alone
+    turn(Dial::RightForward);
+    CHECK(stands(card));
+    turn(Dial::LeftPressed);
+    CHECK(stands(shell.item("few.choice.a"), 6));
+    turn(Dial::RightForward);
+    turn(Dial::LeftPressed);
+    CHECK(stands(shell.item("few.choice.b"), 6) && did() == "chose b ");
+    turn(Dial::RightForward);
+    CHECK(stands(shell.item("few.switch"), 6));  // past the slider
+    turn(Dial::LeftPressed);
+    turn(Dial::LeftPressed);
+    CHECK(did() == "chose b switched switched ");
+    turn(Dial::RightForward);
+    turn(Dial::RightForward);
+    CHECK(stands(shell.item("few.off"), 6));
+    turn(Dial::LeftPressed);
+    CHECK(did() == "chose b switched switched ");
+    turn(Dial::RightPressed);
+    CHECK(stands(card) && shell.host.mode() == "settings");
+    turn(Dial::LeftPressed);
+    delete controls;  // the control it stands on goes: it is at the card, and the next turn finds what is there
+    QTest::qWait(50);
+    CHECK(shell.host.marked() == card);
+    turn(Dial::RightForward);
+    turn(Dial::RightForward);
+    CHECK(click("plugins.test-radio") && !shell.host.marked());  // a finger takes the mark away
+    turn(Dial::RightForward);
+    CHECK(shell.host.marked() == plugins);
+    turn(Dial::RightPressed);
+    CHECK(wait([&] { return shell.host.mode() == "home"; }) && !shell.host.marked());
+    CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
+    CHECK(!shell.host.marked());
+    turn(Dial::RightPressed);
+    CHECK(wait([&] { return shell.host.mode() == "home"; }));
+    CHECK((shell.host.settings(), wait([&] { return shell.host.mode() == "settings" && shell.host.configurable().size() == 1; })));
+    std::puts("PASS UI-PL-05 the dials on the settings page: cards, into one, its controls, out again");
+
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.configurable().isEmpty(); }));
     CHECK(shell.item("plugins.test-radio")->property("text") == "off" && shell.host.mode() == "settings");
     CHECK(shell.core.setEnabled("test-radio", true) && wait([&] { return shell.host.configurable().size() == 1; }));

@@ -5,6 +5,7 @@ Q.Item {
     id: control
     property bool on: false
     signal toggled(bool on)
+    function use() { toggled(!on) }
     implicitWidth: Look.px(38)
     implicitHeight: Look.px(35)     // what a finger meets; the switch itself is 22
     opacity: enabled ? 1 : Look.off
@@ -27,6 +28,6 @@ Q.Item {
     }
     Q.MouseArea {
         anchors.fill: parent
-        onClicked: control.toggled(!control.on)
+        onClicked: control.use()
     }
 }

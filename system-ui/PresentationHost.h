@@ -33,7 +33,7 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QString policy READ policy CONSTANT FINAL)
     // The open cards, the newest first: [{feature, presentation, nina, up}].
     Q_PROPERTY(QVariantList stack READ stack NOTIFY changed FINAL)
-    Q_PROPERTY(QQuickItem* marked READ marked NOTIFY markedChanged FINAL)  // Home's card that the right dial stands on
+    Q_PROPERTY(QRectF markedAt READ markedAt NOTIFY markedChanged FINAL)  // where the right dial stands on the page that is seen; empty: nowhere
     Q_PROPERTY(QStringList configurable READ configurable NOTIFY changed FINAL)  // whose settings are on the settings page
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
@@ -73,11 +73,14 @@ public:
     Q_INVOKABLE void close(const QString& presentation = {}, const QString& origin = "card");  // empty: what is up
     Q_INVOKABLE void settings(const QString& feature = {}, const QString& origin = "gear");
     // The mark on Home, the dial's place among the cards that can be expanded. It stays while a card is up; a touch,
-    // like the right dial pressed, takes it away.
-    QQuickItem* marked() const { return cards_.value(marked_); }
+    // like the right dial pressed, takes it away. On the settings page it goes from card to card, and inside a card from
+    // one control to the next: whatever has use() (the catalog's Button, Switch and Choice).
+    QQuickItem* marked() const;
+    QRectF markedAt() const;
     void mark(int by);
     void unmark();
-    void expandMarked();
+    void expandMarked();  // or, on the settings page, into the marked card; inside it the control is used
+    bool leaveMarked();   // out of the card on the settings page; false: it stands in none
     void use();  // the card that is up was used, if one is
 
     // The persona component, if any: persona decisions are acknowledged once its
@@ -141,6 +144,9 @@ private:
     void settlePersona(const exp::Decision& decision);
     bool executing_ = false, queued_ = false, again_ = false;
     QString marked_;
+    QPointer<QQuickItem> settingsCard_, control_;  // the same on the settings page; a control: inside the card
+    bool inside_ = false;
+    QList<QQuickItem*> settingsStops() const;
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item

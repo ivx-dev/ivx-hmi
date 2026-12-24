@@ -18,6 +18,7 @@ Q.Flow {
             readonly property string key: modelData.key ?? modelData
             readonly property bool on: key === choice.value
             objectName: choice.objectName + "." + key
+            function use() { if (!on) choice.chosen(key) }
             implicitWidth: mark.width + Look.px(6) + words.implicitWidth
             implicitHeight: Look.px(35)
             Q.Rectangle {
@@ -45,7 +46,7 @@ Q.Flow {
             }
             Q.MouseArea {
                 anchors.fill: parent
-                onClicked: if (!one.on) choice.chosen(one.key)
+                onClicked: one.use()
             }
         }
     }

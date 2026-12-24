@@ -12,7 +12,9 @@ void Dials::turn(Dial event) {
     case exp::Dials::None:
         return;
     case exp::Dials::Settings:
-        if (event == Dial::RightPressed) host_.close({}, "encoder");
+        if (event == Dial::LeftPressed) host_.expandMarked();
+        else if (event != Dial::RightPressed) host_.mark(event == Dial::RightForward ? 1 : -1);
+        else if (!host_.leaveMarked()) host_.close({}, "encoder");
         return;
     case exp::Dials::Home:
         if (event == Dial::LeftPressed) host_.expandMarked();

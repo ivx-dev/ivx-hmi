@@ -108,7 +108,55 @@ void PresentationHost::use() {
     if (fullSlot_ && fullSlot_->isVisible()) experience_->use(shownFeature_.toStdString());
 }
 
+namespace {
+void addControls(const QQuickItem* in, QList<QQuickItem*>& out) {
+    for (auto* child : in->childItems()) {
+        if (!child->isVisible()) continue;
+        if (child->metaObject()->indexOfMethod("use()") >= 0) out << child;
+        else addControls(child, out);
+    }
+}
+}  // namespace
+
+// What the right dial goes through on the settings page, in the order it is read in.
+QList<QQuickItem*> PresentationHost::settingsStops() const {
+    QList<QQuickItem*> out;
+    if (inside_ && settingsCard_) {
+        addControls(settingsCard_, out);
+    } else {
+        for (auto* card : settingsCards_->childItems())
+            if (card->isVisible() && card->height() > 0) out << card;
+    }
+    const auto at = [&](const QQuickItem* item) { return item->mapRectToItem(settingsCards_, QRectF({}, item->size())).center(); };
+    std::stable_sort(out.begin(), out.end(), [&](const auto* a, const auto* b) {
+        const auto p = at(a), q = at(b);
+        return std::abs(p.y() - q.y()) > 4 ? p.y() < q.y() : p.x() < q.x();
+    });
+    return out;
+}
+
+QQuickItem* PresentationHost::marked() const {
+    if (!settingsSlot_ || !settingsSlot_->isVisible()) return cards_.value(marked_);
+    return inside_ && control_ ? control_ : settingsCard_;
+}
+
+QRectF PresentationHost::markedAt() const {
+    const auto* item = marked();
+    if (!item) return {};
+    const auto at = item->mapRectToItem(item->parentItem() == homeCards_ ? homeCards_ : settingsCards_, QRectF({}, item->size()));
+    return item == control_ ? at.adjusted(-6, -6, 6, 6) : at;  // around a control, not over it
+}
+
 void PresentationHost::mark(int by) {
+    if (settingsSlot_ && settingsSlot_->isVisible()) {
+        const auto stops = settingsStops();
+        if (stops.isEmpty()) return unmark();
+        const auto at = stops.indexOf(marked());
+        auto* now = stops[at < 0 ? 0 : std::clamp<qsizetype>(at + by, 0, stops.size() - 1)];
+        (inside_ ? control_ : settingsCard_) = now;
+        emit markedChanged();
+        return;
+    }
     QStringList cards;
     for (const auto& app : features_.snapshot().applications)
         if (app.first("full") && cards_.value(app.id)) cards << app.id;
@@ -120,16 +168,38 @@ void PresentationHost::mark(int by) {
 
 void PresentationHost::unmark() {
     marked_.clear();
+    settingsCard_ = control_ = nullptr;
+    inside_ = false;
     emit markedChanged();
 }
 
 void PresentationHost::expandMarked() {
+    if (settingsSlot_ && settingsSlot_->isVisible()) {
+        if (inside_ && control_) {
+            if (control_->isVisible() && control_->isEnabled()) QMetaObject::invokeMethod(control_, "use");
+            return;
+        }
+        inside_ = settingsCard_;
+        const auto stops = settingsStops();
+        inside_ = inside_ && !stops.isEmpty();
+        control_ = inside_ ? stops.first() : nullptr;
+        emit markedChanged();
+        return;
+    }
     const auto* app = features_.snapshot().find(marked_);
     if (const auto* full = app && marked() ? app->first("full") : nullptr) select(full->id, "card");
 }
 
+bool PresentationHost::leaveMarked() {
+    if (!inside_) return false;
+    inside_ = false;
+    control_ = nullptr;
+    emit markedChanged();
+    return true;
+}
+
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
-    if (event->isPointerEvent() && !marked_.isEmpty()) unmark();
+    if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
     if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible())
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
             if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
@@ -302,7 +372,12 @@ bool PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome,
 
 void PresentationHost::front(const QQuickItem* slot) {
     for (QQuickItem* each : {homeSlot_.data(), fullSlot_.data(), settingsSlot_.data()}) each->setVisible(each == slot);
-    if (slot != settingsSlot_) settings_.clear();
+    if (slot != settingsSlot_) {
+        settings_.clear();
+        settingsCard_ = control_ = nullptr;
+        inside_ = false;
+    }
+    emit markedChanged();
 }
 
 // Core keeps one panel of a plugin: while this page is seen it is the plugin's settings, and its card
@@ -323,6 +398,10 @@ void PresentationHost::showSettings(const exp::Decision& d) {
         return;
     }
     const auto section = settings_.value(QString::fromStdString(d.section));
+    if (section && settingsCard_) {  // led there by the dial, which stands there now
+        settingsCard_ = section;
+        leaveMarked();
+    }
     if (section) QMetaObject::invokeMethod(settingsSlot_, "point", Q_ARG(QQuickItem*, section.data()));
     else if (!there) QMetaObject::invokeMethod(settingsSlot_, "toTop");
 }
@@ -521,7 +600,7 @@ void PresentationHost::arrange() {
         bottom = std::max(bottom, places[i].bottom());
     }
     page->setHeight(bottom);
-    if (!marked_.isEmpty()) emit markedChanged();  // its card is another item after it was up
+    if (!marked_.isEmpty() || settingsCard_) emit markedChanged();  // its card is another item after it was up
 }
 
 void PresentationHost::expandCard() {

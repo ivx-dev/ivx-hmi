@@ -11,7 +11,8 @@ namespace ivx::ui {
 //                    right turned                  right pressed   left pressed
 //   Home             a mark moves from card to card  the mark goes   the marked card is expanded
 //   a card is up     the next open card, then Home   it is closed    it is docked
-//   settings         -                               out of them     -
+//   settings         from card to card               out of them     into the marked card
+//   inside a card    from control to control         out of the card  the control is used
 //   none (a call)    -                               -               -
 //
 // Left turned is the volume, everywhere. A turn or a press is a use of the card that is up.

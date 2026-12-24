@@ -7,7 +7,7 @@ Item {
     default property alias own: cards.data
     // Live's outline of a card that is pointed at (.pointed, .configure); the page follows it. `marked`: where
     // the right dial stands. `point`: the card that Configure leads to, for a moment.
-    property Item marked: null
+    property rect marked
     function point(card: Item) {
         mark.pointed = card
         mark.show()
@@ -33,19 +33,18 @@ Item {
             id: mark
             objectName: page.objectName + ".mark"
             property Item pointed: null
-            readonly property Item card: page.marked ?? pointed
-            visible: card !== null
-            x: card?.x ?? 0
-            y: card?.y ?? 0
-            width: card?.width ?? 0
-            height: card?.height ?? 0
+            readonly property rect at: page.marked.width > 0 || !pointed ? page.marked : Qt.rect(pointed.x, pointed.y, pointed.width, pointed.height)
+            visible: at.width > 0
+            x: at.x
+            y: at.y
+            width: at.width
+            height: at.height
             color: "transparent"
             radius: Theme.px(14)
             border { color: "#f2e87a54"; width: Theme.px(2) }
-            onYChanged: show()
-            onCardChanged: show()
+            onAtChanged: show()
             function show() {
-                if (card) scroll.contentY = Math.min(Math.max(scroll.contentY, card.y + card.height - scroll.height), card.y)
+                if (visible) scroll.contentY = Math.min(Math.max(scroll.contentY, at.y + at.height - scroll.height), Math.max(at.y, 0))
             }
             Timer { id: moment; interval: 1800; onTriggered: mark.pointed = null }
         }
