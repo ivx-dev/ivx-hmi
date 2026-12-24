@@ -3,6 +3,7 @@
 #include "AudioHost.h"
 #include "Dial.h"
 #include "PresentationHost.h"
+#include <functional>
 
 namespace ivx::ui {
 
@@ -24,9 +25,20 @@ public:
     Dials(PresentationHost& host, AudioHost& audio) : host_(host), audio_(audio) {}
     void turn(Dial event);
 
+    // HMI-T04: a hand that is turning when the screen changes by something else than its own turn (Nina's card, a finger, a
+    // call, a new session) turns on for nothing, and presses nothing, until the dials have rested. The volume is not held.
+    // Off until somebody says so (IVX_DIALS_REST: ms).
+    void restBetween(qint64 ms, std::function<qint64()> clock = {});
+
 private:
+    bool held(Dial event);
+
     PresentationHost& host_;
     AudioHost& audio_;
+    qint64 rest_ = 0, last_ = 0;  // when the last notch was
+    std::function<qint64()> clock_;
+    bool own_ = false, moved_ = false;  // what is decided now is of a turn; something else has changed the screen since the last one
+    bool none_ = false;
 };
 
 }  // namespace ivx::ui

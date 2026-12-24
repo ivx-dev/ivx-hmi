@@ -68,6 +68,7 @@ struct Shell {
     bool audioLinked = (audio.setExperience(experience.get()), true);
     Dials dials{host, audio};
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
+    bool dialsRest = (qEnvironmentVariableIntValue("IVX_DIALS_REST") > 0 ? dials.restBetween(qEnvironmentVariableIntValue("IVX_DIALS_REST")) : void(), true);
     ScreenByWord screen{core, host, features, layout};
 #ifdef IVX_PANE_RULES
     std::unique_ptr<PaneKeeper> pane;  // the left pane's rules; none: its plugins open in the middle

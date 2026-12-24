@@ -157,6 +157,9 @@ bubble's card does.
 
 In settings the dial uses buttons, switches and choices. A slider and a text field are for the finger only.
 
+`IVX_DIALS_REST=400` (off as it stands): a hand that is turning the right dial when the screen changes by something else
+than its own turn turns on for nothing until the dials have rested that many ms (HMI-T04).
+
 ## Audio
 
 `AudioHost` is the System UI's side of AUD, chosen at start with `IVX_AUDIO_BACKEND`:

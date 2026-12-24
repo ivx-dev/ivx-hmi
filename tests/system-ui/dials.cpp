@@ -179,6 +179,79 @@ int main(int argc, char** argv) {
     CHECK(active("") && host.stack().size() == 1);
     std::puts("PASS DIAL-06 a turn is a use of the card: its three minutes start anew");
 
+    // HMI-T04: "Switch during active rotation": "No detent applied to unintended capability".
+    // EXP-T32: "L8 restart mid-card or gesture": "New epoch, snapshot reconciliation, no stale card/input".
+    int asks = 0;
+    const auto claim = [&](const char* id) {
+        shell.experience->claim({"asked", uint64_t(++asks), host.projection().epoch, id, "tool", "asked", false});
+        return active((std::string(id) + ".full").c_str());
+    };
+    const auto home = [&] {
+        host.home("system");
+        return active("");
+    };
+    // As it is without this: the notch after her card came up turns her card away.
+    key(RightForward);
+    CHECK(claim("two"));
+    key(RightForward);
+    CHECK(!active("two.full") && home());
+    qint64 t = 0;
+    shell.dials.restBetween(400, [&] { return t; });
+    const auto notch = [&](int code) { t += 100; key(code); QTest::qWait(30); };
+    notch(RightForward);
+    CHECK(claim("two"));
+    for (const auto k : {RightForward, RightForward, RightBack, Right, Left, RightForward}) notch(k);
+    CHECK(host.active() == "two.full" && host.stack().size() >= 1);
+    const auto loud = gain();
+    notch(LeftForward);  // the volume is the volume
+    CHECK(wait([&] { return gain() == loud + 5; }) && host.active() == "two.full");
+    t += 400;
+    notch(RightForward);  // it has rested: now it is meant
+    CHECK(wait([&] { return host.active() != "two.full"; }) && home());
+    // One's own turn through the cards is no such change.
+    t += 400;
+    CHECK(claim("one") && home() && claim("two") && home() && host.stack().size() == 2);
+    t += 400;
+    CHECK(claim("two"));
+    t += 400;
+    notch(RightForward);
+    CHECK(active("one.full"));
+    notch(RightForward);
+    CHECK(active(""));
+    // A call that ends while the hand turns.
+    CHECK(claim("two"));
+    t += 400;
+    shell.experience->call(true);
+    notch(RightForward);
+    shell.experience->call(false);
+    notch(RightForward);
+    CHECK(host.active() == "two.full");
+    // Another L8 comes while a card is up and the hand turns: its own session, Home, and the rest of the turn moves nothing.
+    t += 400;
+    notch(RightBack);
+    CHECK(wait([&] { return host.active() != "two.full"; }) && claim("two"));
+    t += 400;
+    const auto old = host.projection().epoch;
+    const auto was = host.projection().record;
+    key(LeftBack);
+    t += 400;
+    CHECK(home());
+    t += 400;
+    notch(RightForward);
+    auto* const at = host.marked();
+    CHECK(at && at != host.card("one"));  // there is one before it
+    auto next = std::make_unique<ivx::experience::Reference>([&] { return now; });
+    shell.dropExperience();
+    host.rebind(*next);
+    shell.experience = std::move(next);
+    notch(RightBack);
+    CHECK(active("") && host.projection().epoch != old && host.stack().isEmpty() && host.marked() == at);
+    CHECK(shell.experience->submit({1, "launcher", ivx::experience::IntentKind::Select, "two.full", true, old, was}).status == ivx::experience::DecisionStatus::Denied);
+    t += 400;
+    notch(RightBack);
+    CHECK(host.marked() != at && active(""));
+    std::puts("PASS HMI-T04 EXP-T32 the screen changes under a turning hand, or L8 starts anew: the rest of the turn is for nothing");
+
     ::close(keyboard);
     CHECK(QFile::remove(device) && plug());
     key(RightForward);
