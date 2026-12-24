@@ -220,21 +220,24 @@ int main(int argc, char** argv) {
     // Scrolled away, and hidden as by an opened card: paused, and on again when it is seen.
     CHECK(rig.core->ask("scroll videos 280") == "ok" && says(card + ".playing", "false") && tall() == 200);
     CHECK(rig.core->ask("scroll videos 0") == "ok" && says(card + ".playing", "true"));
-    // Cut off by the edge, a little or nearly all of it: it is brought back when the scrolling rests, and the film has no gap.
+    // Cut off by a person's scroll, a little or nearly all of it: paused, and Home stays where the hand left it; whole again it goes on.
     js("(() => { const card = " + card + ", cmd = card.cmd; card.pauses = 0; card.cmd = (what, ...more) => { card.pauses += what === 'pauseVideo'; return cmd.call(card, what, ...more) } })()");
     for (const char* by : {"20", "190"}) {
-        CHECK(rig.core->ask(QString("scroll videos ") + by) == "ok" && Rig::wait([&] { return rig.core->ask("scrolled videos") == "0"; }, 2500));
-        Rig::wait([] { return false; }, 700);
-        CHECK(js("ivx.seen + ' ' + " + card + ".playing + ' ' + " + card + ".pauses") == "true true 0");
+        CHECK(rig.core->ask(QString("scroll videos ") + by) == "ok" && says(card + ".playing", "false"));
+        Rig::wait([] { return false; }, 2500);
+        CHECK(rig.core->ask("scrolled videos") == by && js(card + ".playing") == "false");
+        CHECK(rig.core->ask("scroll videos 0") == "ok" && says(card + ".playing", "true"));
     }
     // Scrolled away it is paused and left there; who goes elsewhere and comes Home again finds it in view, and it goes on.
     CHECK(rig.core->ask("scroll videos 280") == "ok" && says(card + ".playing", "false"));
     Rig::wait([] { return false; }, 2500);
     CHECK(rig.core->ask("scrolled videos") == "280" && rig.core->ask("hide videos") == "ok" && rig.core->ask("unhide videos") == "ok");
     CHECK(Rig::wait([&] { return rig.core->ask("scrolled videos") == "0"; }, 1500) && says(card + ".playing", "true"));
-    // But not away from where the dial stands: then a player that is cut off is paused, and goes on when it is whole.
-    CHECK(rig.core->ask("mark videos yes") == "ok" && rig.core->ask("scroll videos 20") == "ok" && says(card + ".playing", "false") && rig.core->ask("scrolled videos") == "20");
-    CHECK(rig.core->ask("mark videos no") == "ok" && says(card + ".playing", "true") && rig.core->ask("scrolled videos") == "0");
+    // But not away from where the dial stands.
+    CHECK(rig.core->ask("mark videos yes") == "ok" && rig.core->ask("scroll videos 20") == "ok" && rig.core->ask("hide videos") == "ok" && rig.core->ask("unhide videos") == "ok");
+    Rig::wait([] { return false; }, 2500);
+    CHECK(rig.core->ask("scrolled videos") == "20" && js(card + ".playing") == "false");
+    CHECK(rig.core->ask("mark videos no") == "ok" && rig.core->ask("scroll videos 0") == "ok" && says(card + ".playing", "true"));
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
     CHECK(rig.core->ask("unhide videos") == "ok" && says(card + ".playing", "true"));
     CHECK(rig.core->ask("parked no") == "ok" && says(card + ".playing", "false") && line("while the car is parked") && rig.core->ask("press videos videos.act") == "not to be pressed" && Rig::wait([&] { return tall() < 2; }));

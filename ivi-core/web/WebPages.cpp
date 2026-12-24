@@ -152,15 +152,14 @@ public:
         waiting_.erase(at);
         if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
     }
-    // How much of it is on the screen: 0 nothing, 1 a part, 2 all of it.
-    Q_INVOKABLE static int seen(const QQuickItem* page) {
-        if (!page || !page->isVisible() || !page->window()) return 0;
+    // All of it is on the screen.
+    Q_INVOKABLE static bool seen(const QQuickItem* page) {
+        if (!page || !page->isVisible() || !page->window()) return false;
         const auto whole = page->mapRectToScene(QRectF({}, page->size()));
         auto left = whole & QRectF({}, QSizeF(page->window()->size()));
         for (const auto* over = page->parentItem(); over; over = over->parentItem())
             if (over->clip()) left &= over->mapRectToScene(QRectF({}, over->size()));
-        if (left.width() <= 0 || left.height() <= 0) return 0;
-        return left.width() >= whole.width() - 2 && left.height() >= whole.height() - 2 ? 2 : 1;
+        return left.width() >= whole.width() - 2 && left.height() >= whole.height() - 2;
     }
     // What it stands in is not being scrolled: no finger is down, and it is where it was when this was asked last.
     Q_INVOKABLE bool rests(const QQuickItem* page) {

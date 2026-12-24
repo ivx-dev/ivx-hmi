@@ -26,9 +26,9 @@ by hand: it needs the network.
 
 **Collapsed, on Home,** it is as the radio's card: its sign, the film's name and one button (IVI Core's: `ivx.look({act})`). While a
 film is on, the player is over that line, 356 x 200 (YouTube's least is 200 x 200). The button puts it on and away; put away it is
-paused and goes on where it was. It plays only while all of the player is on the screen: cut off by a small scroll the card is brought
-back when the scrolling rests, and whoever comes Home finds it in view; scrolled away, or behind an opened card, it is paused, and goes
-on when it is seen again.
+paused and goes on where it was. It plays only while all of the player is on the screen: whoever comes Home finds it whole in view;
+scrolled away or cut off by a scroll, or behind an opened card, it is paused, Home stays where the hand left it, and the film goes on
+when it is whole again.
 
 **In the left pane** (`kind: pane`) and opened it is the same page, from edge to edge: the film as large as its shape allows, its
 buttons in one row under it, or beside it where the place is wide, and the cross never on it. YouTube allows nothing in front of its
