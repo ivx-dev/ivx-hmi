@@ -25,4 +25,4 @@ by hand: it needs the network.
 
 **In the left pane** (`kind: pane`) it is the same page: the film at half the width, or over the middle, with its buttons under it and the
 cross above it, never on it: YouTube allows nothing in front of its player, and no sound of a film that is not shown. So a film that is
-hidden, also by a fold, is paused.
+hidden is paused; when a fold paused it, it goes on as the pane comes back.

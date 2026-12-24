@@ -155,8 +155,13 @@ int main(int argc, char** argv) {
     CHECK(says("told.length > 0", "true"));
     button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 455 400") == "ok" && js(card + ".playing") == "true");
-    CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok");
-    std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, and never unseen");
+    CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok" && says(card + ".playing", "true"));
+    // Paused by the person, it stays so.
+    button("play");
+    CHECK(says(card + ".playing", "false") && rig.core->ask("fold videos yes") == "ok" && says("document.hidden", "true") && rig.core->ask("fold videos no") == "ok");
+    Rig::wait([] { return false; }, 1500);
+    CHECK(js("document.hidden + ' ' + " + card + ".playing") == "false false");
+    std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, never unseen, and goes on when a fold ends that paused it");
     CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
     js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
 

@@ -14,6 +14,7 @@ const films = await (await fetch("films.json")).json()
 const chosen = !ivx.named ? null : films.playlist ? {playlist: films.playlist} : films.video ? {video: films.video} : null
 
 let card = null, playing = false, said = 0, done = ivx.state.number ?? null, answered = false, begun = 0, trouble = ""
+let back = false     // it was playing when its pane was folded away: it goes on when that is back
 const frame = () => card.shadowRoot.querySelector("iframe")
 const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "stop" comes when nobody answers it
 
@@ -27,6 +28,7 @@ function open() {
 }
 function close() {
     card = null
+    back = false
     main.replaceChildren()
     if (playing) say("closed")
     playing = false
@@ -55,11 +57,23 @@ ivx.addEventListener("state", () => {
     if (number === done) return
     done = number
     if (!card) return
-    if (order === "play" && document.hidden) return say("paused")   // what had interrupted it is over, and the panel was left
+    if (order === "play" && document.hidden) {      // what had interrupted it is over, and nobody sees it
+        back = ivx.folded
+        return say("paused")
+    }
     card.cmd(order === "play" ? "playVideo" : "pauseVideo")
 })
-// A panel that is left is hidden, not closed: a film that nobody sees, and nobody can pause, is paused.
-document.addEventListener("visibilitychange", () => { if (document.hidden && card && playing) card.cmd("pauseVideo") })
+// A panel that is left, or folded away, is hidden and not closed: a film that nobody sees is paused.
+document.addEventListener("visibilitychange", () => {
+    if (!card) return
+    if (document.hidden && playing) {
+        back = ivx.folded
+        card.cmd("pauseVideo")
+    } else if (!document.hidden && back) {
+        back = false
+        card.cmd("playVideo")
+    }
+})
 setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
