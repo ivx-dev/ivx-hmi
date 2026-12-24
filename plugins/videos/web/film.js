@@ -148,7 +148,7 @@ function show() {
         ivx.look({act: !chosen ? "" : goes() && !waits() ? "pause" : "play", on: goes(), off: !ivx.available || !ivx.typing,
                   line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : loads() ? "loading…" : trouble || name || "Nina's own films"})
     } else {
-        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : loads() ? "loading…" : trouble})
+        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : trouble})     // while it loads the player says so itself
     }
 }
 const loads = () => !held && (start || wish > 0)

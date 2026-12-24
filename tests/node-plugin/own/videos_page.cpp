@@ -169,6 +169,29 @@ int main(int argc, char** argv) {
     CHECK(says(card + ".playing", "false") && rig.core->ask("fold videos yes") == "ok" && says("document.hidden", "true") && rig.core->ask("fold videos no") == "ok");
     Rig::wait([] { return false; }, 1500);
     CHECK(js("document.hidden + ' ' + " + card + ".playing") == "false false");
+    // Play pressed, at half and at the largest: the signs and the film stay where they are, clear of each other; and they are there
+    // again after a line that came and went.
+    for (const int wide : {455, 910}) {
+        CHECK(rig.core->ask(QString("size videos %1 400").arg(wide)) == "ok" && says("innerWidth", QString::number(wide)));
+        const auto cross = [&] { return rig.core->ask("place videos videos.close"); };
+        const auto stood = cross(), film = js("innerWidth + ' ' + innerHeight");
+        const auto at = stood.split(',');
+        CHECK(at.size() == 4 && at[2] == at[3] && at[0].toDouble() + at[2].toDouble() == wide - 1 && at[1].toDouble() + at[3].toDouble() == 399);
+        const auto clear = "(r => r.right <= " + at[0] + " || r.bottom <= " + at[1] + ")(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())";
+        js("(globalThis.moves = 0, addEventListener('resize', () => ++moves), 1)");
+        button("play");
+        CHECK(says(card + ".playing", "true") && cross() == stood && js("moves") == "0" && js(clear) == "true");
+        js("(ivx.look({line: 'YouTube does not answer'}), 1)");
+        CHECK(Rig::wait([&] { return cross() != stood; }));
+        js("(ivx.look({line: ''}), 1)");
+        if (!Rig::wait([&] { return cross() == stood; }, 3000)) qCritical() << "the cross:" << cross() << "was" << stood;
+        CHECK(cross() == stood && says("innerWidth + ' ' + innerHeight", film) && js(clear) == "true");
+        button("play");
+        CHECK(says(card + ".playing", "false"));
+    }
+    CHECK(rig.core->ask("size videos 455 400") == "ok" && says("innerWidth", "455"));
+    button("play");
+    CHECK(says(card + ".playing", "true"));
     std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, never unseen, and goes on when a fold ends that paused it");
     CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
     // Opened, as low as in the car: as high as the card, and the cross at the top right is over nothing.

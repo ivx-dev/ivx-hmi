@@ -23,6 +23,7 @@
 //   drag NAME ITEM DX DY a finger from its middle, so far
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
+//   place NAME ITEM      where it is in its frame, and how large: X,Y,W,H
 //   sign NAME ITEM       the sign on a button
 //   wished               what Nina asked last of the screen (plugins/screen), which a stand-in for the shell answered:
 //                        web-radio can be shown, videos only while the car is parked, and only the radio can be folded or sized
@@ -275,6 +276,12 @@ int main(int argc, char** argv) {
         }
         if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";
         if (w[0] == "tall") return item(name, part) ? QString::number(item(name, part)->height()) : "nothing";
+        if (w[0] == "place") {
+            const auto* at = item(name, part);
+            if (!at) return "nothing";
+            const auto r = at->mapRectToItem(views[name], QRectF({}, at->size()));
+            return QString("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+        }
         if (w[0] == "sign") return item(name, part) ? item(name, part)->property("icon").toString() : "nothing";
         if (w[0] == "page") return onPage(name, w.mid(2).join(' '));
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
