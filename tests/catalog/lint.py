@@ -36,6 +36,8 @@ def signs():
         if file.parent.name == "template":
             continue
         name = file.relative_to(ROOT)
+        if not re.search(r"^view:", file.read_text(), re.M):
+            continue  # it has no card
         icon = re.search(r"^  icon: *(\S+)", file.read_text(), re.M)
         if not icon:
             yield f"{name}: no view.icon: a dot stands on its card"
