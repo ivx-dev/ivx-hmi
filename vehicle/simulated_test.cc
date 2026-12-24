@@ -95,13 +95,15 @@ int main(int, char** argv) {
     std::ofstream(file) << "air cabin 30 - -\narea 485 23\nseat driver_seat taken\n";
     setenv("IVX_VEHICLE_STANDIN", file.c_str(), 1);
     setenv("IVX_VEHICLE_BROKER", itself.address().c_str(), 1);
-    setenv("IVX_VEHICLE_BROKER_ACTUATE", (itself.data + "/actuate.token").c_str(), 1);
     setenv("IVX_VEHICLE_BROKER_TOKEN", (itself.data + "/reader.token").c_str(), 1);
-    standin = fork();
-    if (!standin) {
-        execl(argv[3], argv[3], nullptr);
-        std::_Exit(127);
-    }
+    const auto start = [&] {  // the stand-in, with what is set in the environment now
+        standin = fork();
+        if (!standin) {
+            execl(argv[3], argv[3], nullptr);
+            std::_Exit(127);
+        }
+    };
+    start();  // first with no simulator chosen: no grant to carry anything out (INF-T13's first run)
     CHECK(says("simulated"));  // before there is a Databroker, and not what the file says
     itself.start();
     test::Provider provider(itself);
@@ -115,6 +117,34 @@ int main(int, char** argv) {
     }
     CHECK(right);
     std::puts("PASS the emulator's vehicle: each zone once, with what is measured, set and the fan, and that it is simulated");
+
+    // INF-T13 (IVX-INF 4.5): "A live climate.setTemperature request reaching VehicleCapability returns UNAVAILABLE_READ_ONLY or
+    // DENIED with zero outbound writes. ... Never redirect a denied action to simulation. An explicitly selected simulator uses
+    // separate identity, endpoint, credentials and visible provenance. A simulated setpoint acknowledgement cannot confirm a
+    // measured cabin temperature." The first run: nothing chosen to carry out a setting (no actuation grant): every request is
+    // refused as read only, nothing reaches the vehicle, nothing is changed, the file's stand-in does not take it over.
+    const std::string before = "simulated|cabin 21.5 - -|driver - 22 40|passenger - 20.5 -";
+    {
+        test::Carrier vehicle(provider);
+        CHECK(vehicle.ready && all());
+        const int answers[] = {asks("driver", 23), asks("driver", 0, 70), asks("passenger", 19), asks("cabin", 20), asks("rear", 20)};
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));  // twice the time the vehicle needs to report it
+        CHECK(vehicle.actuated == 0);  // first: whatever was answered, nothing was sent
+        for (const int one : answers) CHECK(one == CABIN_AIR_READ_ONLY);
+        CHECK(said() == before && can() == "");
+    }
+    std::puts("PASS INF-T13 run 1: without a chosen simulator every setting is refused as read only, zero writes reach the vehicle, nothing changes");
+    kill(standin, SIGKILL);
+    waitpid(standin, nullptr, 0);
+    setenv("IVX_VEHICLE_BROKER_ACTUATE", (itself.data + "/actuate.token").c_str(), 1);  // the simulator, chosen by its own credential
+    start();
+    right = false;
+    for (int i = 0; i < 50 && !right; ++i) {  // it reads what is published after it subscribes
+        CHECK(all());
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        right = said() == before;
+    }
+    CHECK(right);
     CHECK(can() == "driver 11|passenger 10|");
     CHECK(asks("driver", 23) == CABIN_AIR_UNAVAILABLE);
     {
@@ -122,8 +152,12 @@ int main(int, char** argv) {
         CHECK(vehicle.ready && all() && asks("driver", 23.5f) == CABIN_AIR_TAKEN && asks("driver", 0, 70) == CABIN_AIR_TAKEN);
         CHECK(asks("passenger", 19) == CABIN_AIR_TAKEN && says("simulated|cabin 21.5 - -|driver - 23.5 70|passenger - 19 -", 2000));
         CHECK(asks("rear", 20) == CABIN_AIR_READ_ONLY && asks("passenger", 0, 30) == CABIN_AIR_READ_ONLY && asks("cabin", 20) == CABIN_AIR_READ_ONLY);
+        CHECK(vehicle.actuated == 3);  // the three taken, none of the refused
+        // Its acknowledgement is of the setpoint it was asked for, labelled simulated; the measured cabin is not touched by it.
+        CHECK(says("simulated|cabin 21.5 - -|driver - 23.5 70|passenger - 19 -", 1000));
     }
     std::puts("PASS the way back: what is asked for is what the vehicle then reports, and only its three settings");
+    std::puts("PASS INF-T13 run 2: the chosen simulator carries out its three settings, labelled simulated; the measured cabin stays its own");
     uint64_t first = 0, second = 0, third = 0;
     const std::string driver_in = "simulated|driver_seat taken|front_seat empty|rear_seat ?";
     const auto sit = [&](const char* who) { return [&, who] { CHECK(provider.seat("Row1.DriverSide", who) && provider.seat("Row1.PassengerSide", "EMPTY")); }; };

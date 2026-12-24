@@ -8,6 +8,7 @@
 
 #include <grpcpp/grpcpp.h>
 
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -90,6 +91,7 @@ struct Carrier {
     std::map<int32_t, std::string> paths;  // it asks by number
     std::thread thread;
     bool ready = false;
+    std::atomic<int> actuated{0};  // what reached the vehicle to be carried out (INF-T13 counts it)
 
     explicit Carrier(Provider& p) : provider(p) {
         context.AddMetadata("authorization", "Bearer " + p.token);
@@ -112,8 +114,10 @@ struct Carrier {
         }
         thread = std::thread([this] {
             for (kuksa_v2::OpenProviderStreamResponse m; stream->Read(&m);)
-                for (const auto& one : m.batch_actuate_stream_request().actuate_requests())
+                for (const auto& one : m.batch_actuate_stream_request().actuate_requests()) {
+                    ++actuated;
                     provider.put(paths[one.signal_id().id()], [&](auto& point) { *point.mutable_value() = one.value(); });
+                }
         });
     }
     ~Carrier() {
