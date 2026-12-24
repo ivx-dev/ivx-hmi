@@ -28,7 +28,7 @@ function tile(s) {
 }
 function lines() {
     const on = byId(ivx.state.station)
-    const now = {station: on?.name || ivx.state.name || "", state: phase(), prev: !!byId(ivx.state.before),
+    const now = {station: on?.name || ivx.state.name || "", state: phase(), prev: byId(ivx.state.before)?.name || "",
                  fav: !!on && favourites().includes(on.id)}
     if (warned) now.warn = warned
     if (search) {

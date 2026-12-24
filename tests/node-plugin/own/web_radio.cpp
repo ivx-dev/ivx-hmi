@@ -108,15 +108,22 @@ int main(int argc, char** argv) {
     CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 890 323") == "ok");
     QTest::qWait(1500);
     CHECK(core->ask("grab web-radio radio-page") == "ok");
-    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_play', arg: 'Radio Paradise'}), 1)");
-    CHECK(wait([&] { return state()["station"] == "radio-paradise" && state()["state"] == "playing"; }) && mpd.playing);
-    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_fav', arg: 'on Radio Paradise'}), 1)");
-    CHECK(wait([&] { return state()["liked"].toArray() == (QJsonArray{"swiss-jazz", "radio-paradise"}); }));
-    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_search', arg: 'soma'}).then(a => globalThis.found = a.ok), 1)");
-    CHECK(page("found", "true"));
-    core->ask("page web-radio (__ninaTransport.call('', '/api/do', {action: 'music_play', arg: 'SomaFM Drone Zone'}), 1)");
-    CHECK(wait([&] { return state()["station"] == "drone-zone" && state()["state"] == "playing"; }));
-    std::puts("PASS NP-11 opened, it is Live's card: a station plays by it, a like is the radio's, a station is found by its name");
+    // A finger on what has this label, or this text.
+    const auto finger = [&](const QString& what) {
+        const auto at = core->ask("page web-radio (e => { if (!e || e.disabled) return ''; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(' ') })"
+                                  "([..." + card + "querySelectorAll('button, input, .item, li, div')].filter(e => e.offsetParent && (e.getAttribute('aria-label') === '" + what +
+                                  "' || e.textContent.trim().startsWith('" + what + "'))).pop())");
+        if (at.isEmpty() || !at.contains(' ')) qCritical() << what << at;
+        return at.contains(' ') && core->ask("touch web-radio " + at) == "ok";
+    };
+    const auto plays = [&](const char* station) { return wait([&] { return state()["station"] == station && state()["state"] == "playing"; }) && mpd.playing; };
+    CHECK(finger("Radio Paradise") && plays("radio-paradise") && finger("The station before") && plays("drone-zone"));
+    CHECK(finger("Keep Radio Paradise as a favourite") && wait([&] { return state()["liked"].toArray() == (QJsonArray{"swiss-jazz", "radio-paradise"}); }));
+    CHECK(plays("drone-zone"));  // the star is not its tile
+    CHECK(core->ask("parked yes") == "ok" && page("ivx.typing", "true") && finger("Find a station by its name") && core->ask("type swiss") == "ok");
+    CHECK(finger("Find") && plays("swiss-jazz") && finger("Radio Paradise") && plays("radio-paradise"));
+    CHECK(finger("The station before") && plays("swiss-jazz") && finger("SomaFM Dro") && plays("drone-zone") && core->ask("parked no") == "ok");
+    std::puts("PASS NP-11 opened, it is Live's card, by a finger: a station, the one before, a star, and one found by its name");
 
     const auto closed = core->ask("close web-radio");
     if (closed != "gone") qCritical() << closed;
