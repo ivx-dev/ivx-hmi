@@ -25,6 +25,7 @@ message WeatherStep {
     string words [max_size:24]      // "light rain"; empty: not known
     repeated float rain [max_count:1]   // mm over these hours
     repeated float wind [max_count:1]   // m/s
+    string when [max_size:12]       // by the car's clock: "today", "tomorrow", then "Saturday"
 }
 message WeatherDay {
     uint32 year                     // of the car's time zone
@@ -34,6 +35,7 @@ message WeatherDay {
     float high
     float rain                      // mm; today's from now on
     string words [max_size:24]
+    string when [max_size:12]       // as a step's
 }
 message WeatherState {
     PluginStamp stamp

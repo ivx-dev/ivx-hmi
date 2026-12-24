@@ -48,8 +48,13 @@ struct Moment {
 };
 Moment moment(int64_t at);
 
+// Which day `at` is, seen from now, as people say it: "today" (also before it), "tomorrow", then "Saturday"; a week from
+// now "in a week", for its weekday is today's; after that "".
+std::string_view when(int64_t at, int64_t now);
+
 struct Day {
     int year = 0, month = 0, day = 0;  // of the car's time zone
+    int64_t at = 0;                    // a moment of it
     double low = 0, high = 0;
     double rain = 0;                   // mm, of the steps that begin on this day
     std::string_view condition;        // about noon, else the most frequent

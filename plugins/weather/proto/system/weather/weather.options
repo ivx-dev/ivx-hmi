@@ -10,7 +10,9 @@
 system_weather.WeatherStep.words   max_size:24
 system_weather.WeatherStep.rain   max_count:1
 system_weather.WeatherStep.wind   max_count:1
+system_weather.WeatherStep.when   max_size:12
 system_weather.WeatherDay.words   max_size:24
+system_weather.WeatherDay.when   max_size:12
 system_weather.WeatherState.now   max_count:1
 system_weather.WeatherState.today   max_count:1
 system_weather.WeatherForecast.steps   max_count:12

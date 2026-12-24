@@ -35,7 +35,8 @@ WeatherPhase wire(w::State s) {
     return WEATHER_PHASE_UNKNOWN;
 }
 
-void put(system_weather_WeatherStep& to, const w::Step& from) {
+void put(system_weather_WeatherStep& to, const w::Step& from, int64_t now) {
+    put(to.when, w::when(from.at, now));
     const auto begins = w::moment(from.at);
     to.month = static_cast<uint32_t>(begins.month);
     to.day = static_cast<uint32_t>(begins.day);
@@ -48,7 +49,8 @@ void put(system_weather_WeatherStep& to, const w::Step& from) {
     if (from.wind) to.wind[to.wind_count++] = static_cast<float>(*from.wind);
 }
 
-void put(system_weather_WeatherDay& to, const w::Day& from) {
+void put(system_weather_WeatherDay& to, const w::Day& from, int64_t now) {
+    put(to.when, w::when(from.at, now));
     to.year = static_cast<uint32_t>(from.year);
     to.month = static_cast<uint32_t>(from.month);
     to.day = static_cast<uint32_t>(from.day);
@@ -88,8 +90,8 @@ WeatherState whole(const WeatherPluginState& s) {
     const auto& steps = s.source.steps(running());
     const int64_t now = std::time(nullptr);
     if (const auto* step = w::current(steps, now)) {
-        put(m.now[m.now_count++], *step);
-        for (const auto& day : w::days(steps, now, 1)) put(m.today[m.today_count++], day);
+        put(m.now[m.now_count++], *step, now);
+        for (const auto& day : w::days(steps, now, 1)) put(m.today[m.today_count++], day, now);
     }
     return m;
 }
@@ -235,8 +237,8 @@ WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginSta
     const int64_t now = std::time(nullptr);
     if (const auto* first = w::current(steps, now))
         for (const auto* step = first; step != steps.data() + steps.size() && m.steps_count < std::size(m.steps); ++step)
-            put(m.steps[m.steps_count++], *step);
-    for (const auto& day : w::days(steps, now, std::size(m.days))) put(m.days[m.days_count++], day);
+            put(m.steps[m.steps_count++], *step, now);
+    for (const auto& day : w::days(steps, now, std::size(m.days))) put(m.days[m.days_count++], day, now);
     return m;
 }
 

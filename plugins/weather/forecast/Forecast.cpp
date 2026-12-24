@@ -152,6 +152,17 @@ Moment moment(int64_t at) {
     return {t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min};
 }
 
+std::string_view when(int64_t at, int64_t now) {
+    static constexpr std::string_view names[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+    const auto count = [](std::tm t) {  // by the calendar: a day of the change of the clock has not 24 hours
+        t.tm_hour = t.tm_min = t.tm_sec = 0;
+        return int64_t(timegm(&t)) / 86400;
+    };
+    const std::tm day = local(at);
+    const auto ahead = count(day) - count(local(now));
+    return ahead <= 0 ? "today" : ahead == 1 ? "tomorrow" : ahead < 7 ? names[day.tm_wday] : ahead == 7 ? "in a week" : "";
+}
+
 std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count) {
     struct Sum {
         Day day;
@@ -166,7 +177,7 @@ std::vector<Day> days(const std::vector<Step>& steps, int64_t now, size_t count)
         const std::tm t = local(std::max(step.at, now));
         if (sums.empty() || sums.back().day.day != t.tm_mday || sums.back().day.month != t.tm_mon + 1) {
             if (sums.size() == count) break;
-            sums.push_back({.day = {.year = t.tm_year + 1900, .month = t.tm_mon + 1, .day = t.tm_mday,
+            sums.push_back({.day = {.year = t.tm_year + 1900, .month = t.tm_mon + 1, .day = t.tm_mday, .at = std::max(step.at, now),
                                     .low = step.celsius, .high = step.celsius}});
         }
         Sum& sum = sums.back();

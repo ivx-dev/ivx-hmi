@@ -182,6 +182,24 @@ int main(int argc, char** argv) {
         tzset();
     }
 
+    // Which day it is, by the calendar of the car.
+    {
+        const int64_t late = kNoon + 11 * kHour + 3540;  // 23:59 on a Wednesday
+        CHECK(when(late, late) == "today" && when(late + 60, late) == "tomorrow" && when(late - 86400, late) == "today");
+        const char* names[] = {"today", "tomorrow", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "in a week", ""};
+        for (int i = 0; i < 9; ++i) CHECK(when(kNoon + i * 24 * kHour, kNoon) == names[i]);
+        std::vector<Step> s;
+        for (int i = 0; i < 8; ++i) s.push_back(at(i * 24, i, 1, "cloudy", 0));
+        for (const auto& d : days(s, kNoon, 8)) CHECK(when(d.at, kNoon) == names[d.low == 0 ? 0 : int(d.low)]);
+        setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4", 1);  // Bucharest, without its file
+        tzset();
+        CHECK(when(kNoon + 10 * kHour, kNoon) == "tomorrow" && when(kNoon + 9 * kHour, kNoon) == "today");  // midnight there is 22:00
+        const int64_t spring = 1774735200;  // 2026-03-29 00:00 there, a day of 23 hours
+        CHECK(when(spring + 23 * kHour, spring) == "tomorrow" && when(spring + 22 * kHour, spring) == "today");
+        setenv("TZ", "UTC", 1);
+        tzset();
+    }
+
     // Rain ahead.
     {
         const std::vector<Step> s{at(0, 1, 1, "rain", 5), at(1, 1, 1, "cloudy", 0), at(2, 1, 1, "cloudy", 0.05),

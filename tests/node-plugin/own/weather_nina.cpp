@@ -25,6 +25,7 @@ int main(int argc, char** argv) {
     CHECK(now.contains("WEATHER_READY") && now.contains("\"place_by_hand\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
     const auto ahead = rig.read("and later", "weather_ahead");
     CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":35.74") && ahead.contains("\"days\""));
+    CHECK(now.count("\"when\":\"today\"") == 2 && ahead.contains("\"when\":\"tomorrow\""));  // each step and day by its name
     std::puts("PASS WN-02 she reads the forecast, and that the place is a stand-in's");
 
     // No forecast, and why: in her core's words, from the plugin's link.

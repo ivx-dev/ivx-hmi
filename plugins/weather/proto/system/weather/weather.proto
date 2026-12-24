@@ -26,6 +26,7 @@ message WeatherStep {
     string words = 7;
     repeated float rain = 8;
     repeated float wind = 9;
+    string when = 10;
 }
 
 message WeatherDay {
@@ -36,6 +37,7 @@ message WeatherDay {
     float high = 5;
     float rain = 6;
     string words = 7;
+    string when = 8;
 }
 
 message WeatherState {
