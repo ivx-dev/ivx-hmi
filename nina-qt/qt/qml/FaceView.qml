@@ -29,7 +29,46 @@ Item {
         const day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
         return personas[(day * 7 + d.getFullYear()) % personas.length];
     }
-    readonly property string persona: lookOn(new Date())
+    // the look she should have: her mood's when her panel tells one that is here, else the day's
+    readonly property string wanted: personas.indexOf(Presenter.look) >= 0 ? Presenter.look : lookOn(new Date())
+    // the look that is up; empty: none yet (her orb). As Live changes it (nina-card.js swap): her face goes out, the new one
+    // comes in once it is loaded. She may be speaking: her mouth goes on over it. One just put up stays holdMs, so that two
+    // moods in a row are one change; her first waits for her panel, firstMs at most, so that it is not the day's and then hers
+    property string persona: ""
+    property double personaAt: 0
+    property bool swapping: false
+    property real fade: 1
+    property int fadeMs: 900
+    property int holdMs: 4000
+    property int firstMs: 8000
+    property bool told: Presenter.told // her panel has said how she is
+    property bool waited: false
+    onWantedChanged: dress()
+    onStandInDirChanged: dress()
+    onVisibleChanged: dress()
+    Component.onCompleted: dress()
+    onToldChanged: dress()
+    Behavior on fade { NumberAnimation { duration: face.fadeMs; easing.type: Easing.InOutQuad } }
+    Timer { interval: face.firstMs; running: !face.told && face.persona === ""; onTriggered: { face.waited = true; face.dress(); } }
+    Timer { id: hold; onTriggered: face.dress() }
+    Timer { id: out; interval: face.fadeMs; onTriggered: { face.put(); back.restart(); if (base.status === Image.Ready) face.shown(); } }
+    Timer { id: back; interval: 3000; onTriggered: face.shown() } // one that does not load does not keep her away
+    function put() { persona = wanted; personaAt = Date.now(); }
+    function shown() {
+        if (!swapping || out.running) return;
+        back.stop();
+        swapping = false; fade = 1;
+        dress(); // her mood changed again meanwhile
+    }
+    function dress() {
+        if (swapping || persona === wanted) return;
+        if (persona === "" && !told && !waited) return;
+        if (persona === "" || standInDir !== "" || !visible || base.status !== Image.Ready) { put(); return; } // nobody sees it change
+        const wait = personaAt + holdMs - Date.now();
+        if (wait > 0) { hold.interval = wait; hold.restart(); return; }
+        swapping = true; fade = 0;
+        out.restart();
+    }
     // who stands in for her now (a persona package: her core says its face's folder on this machine and the name it is
     // called by): its frames, the same six; she herself: her own look
     readonly property string standInFace: Presenter.standIn.face || ""
@@ -46,12 +85,13 @@ Item {
             ? panelWeb + "/personas/" + encodeURIComponent(Presenter.standIn.name) + "/face/" : ""
     function frame(name) {
         if (standInDir) return standInDir + name + ".webp";
+        if (persona === "") return "";
         return Presenter.assets.toString().replace(/\/?$/, "/") + "personas/" + persona + "/" + name + ".webp";
     }
 
     Rectangle { anchors.fill: parent; color: Theme.ground }
     Rectangle { // her orb, large, while her face loads or where it can't be read
-        visible: base.status !== Image.Ready
+        visible: base.status !== Image.Ready && !face.swapping
         anchors.centerIn: parent
         anchors.verticalCenterOffset: -parent.height * 0.12
         width: Math.min(parent.width, parent.height) * 0.42; height: width; radius: width / 2
@@ -181,6 +221,7 @@ Item {
         // face where the shader is not
         id: rig
         anchors.fill: parent
+        opacity: face.fade // under the shader too: a texture is taken before it
         transform: gl.on ? [] : sway
         readonly property list<QtObject> sway: [
             Rotation { origin.x: rig.width / 2; origin.y: rig.height * 0.62; angle: face.ox * 28 },
@@ -196,8 +237,10 @@ Item {
             property bool there: status === Image.Ready
         }
         Frame { id: base; objectName: "face"; source: face.frame("neutral")
-                onStatusChanged: if (status === Image.Error && face.standInFace === "" && Presenter.standIn.name)
-                                     face.noFace = Presenter.standIn.name } // her panel has no face of it: her own look
+                onStatusChanged: {
+                    if (status === Image.Ready) face.shown();
+                    if (status === Image.Error && face.standInFace === "" && Presenter.standIn.name) face.noFace = Presenter.standIn.name;
+                } } // her panel has no face of it: her own look
         Frame { id: talkA; source: face.frame("talk-a"); opacity: face.wTalkA }
         Frame { id: talkB; source: face.frame("talk-b"); opacity: face.wTalkB }
         Frame { id: smile; source: face.frame("smile"); opacity: face.wSmile }
@@ -212,6 +255,7 @@ Item {
         readonly property bool on: base.there && depth.there && status !== ShaderEffect.Error
                                    && GraphicsInfo.api !== GraphicsInfo.Software
         visible: on
+        opacity: face.fade
         // a persona without an overlay yet: the base in its place, weight 0
         property var t0: base
         property var t1: talkA.there ? talkA : base

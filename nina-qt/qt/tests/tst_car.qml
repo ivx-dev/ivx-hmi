@@ -225,6 +225,103 @@ TestCase {
         fake.setState(was); fake.drop(); fake.up();
     }
 
+    // Her mood's look (panel.v1 Mood.artwork): in place of the day's while her panel tells one that the view has; changed
+    // as Live changes it. Each test's own look is one that today is not.
+    function lookUp() { const m = String(findChild(car, "face").source).match(/\/personas\/([^/]+)\/neutral.webp$/); return m ? m[1] : ""; }
+    function otherThan(names) { return findChild(car, "view-nina").personas.find(x => names.indexOf(x) < 0); }
+    function quick() {
+        const v = findChild(car, "view-nina");
+        v.fadeMs = 60; v.holdMs = 0;
+        return v;
+    }
+    function told(st, look) { // her panel opened anew, with a look or none
+        st = JSON.parse(JSON.stringify(st));
+        st.facts = st.facts || {};
+        if (look === undefined) delete st.facts.mood; else st.facts.mood = { artwork: look, mood: "quiet" };
+        fake.setState(st); fake.drop(); fake.up();
+        tryCompare(Presenter, "look", look || "");
+    }
+    function test_9c_herMoodsLook() {
+        const was = fake.stateNow();
+        car = createTemporaryObject(carC, tc);
+        const v = quick(), day = v.lookOn(new Date()), one = otherThan([day]), two = otherThan([day, one]);
+        compare(lookUp(), day, "CONTROL: none told, the day's");
+        tryCompare(findChild(car, "face"), "status", Image.Ready);
+        fake.push({ mood: { artwork: one, mood: "bright", override: "bright" } });
+        verify(v.swapping, "her face goes out first"); compare(lookUp(), day);
+        tryCompare(v, "persona", one); compare(lookUp(), one);
+        tryVerify(() => !v.swapping && v.fade === 1, 2000, "and is there again");
+        fake.push({ mood: { artwork: "no-such-look", mood: "odd" } });
+        tryVerify(() => lookUp() === day && !v.swapping, 2000, "one that the view has not: the day's");
+        fake.push({ mood: { artwork: two, mood: "calm" } });
+        tryVerify(() => lookUp() === two && !v.swapping, 2000);
+        fake.push({ mood: { mood: "calm" } });
+        tryVerify(() => lookUp() === day && !v.swapping, 2000, "a mood without one: the day's");
+        told(was, one); // the one she is in, for a view that opens now
+        tryVerify(() => lookUp() === one && !v.swapping, 2000);
+        told(was);
+        tryVerify(() => lookUp() === day && !v.swapping, 2000, "a core without moods in its place: the day's");
+    }
+    function test_9d_twoMoodsInARowAreOneChange() {
+        const was = fake.stateNow();
+        car = createTemporaryObject(carC, tc);
+        const v = quick(), day = v.lookOn(new Date()), one = otherThan([day]), two = otherThan([day, one]), seen = [];
+        v.holdMs = 500;
+        tryCompare(findChild(car, "face"), "status", Image.Ready);
+        v.put(); // just now
+        v.personaChanged.connect(() => seen.push(v.persona));
+        fake.push({ status: { awake: true, speaking: true } }); // she speaks: it does not wait for that
+        fake.push({ mood: { artwork: one } });
+        wait(100);
+        verify(!v.swapping && v.persona === day, "held: " + v.persona);
+        fake.push({ mood: { artwork: two } });
+        tryCompare(v, "persona", two, 2000);
+        compare(seen, [two]);
+        // another while the new one comes: that one next, and she is not left faded
+        v.holdMs = 0;
+        tryVerify(() => !v.swapping, 2000);
+        fake.push({ mood: { artwork: one } });
+        verify(v.swapping);
+        wait(80);
+        fake.push({ mood: { artwork: day } });
+        tryVerify(() => v.persona === day && !v.swapping && v.fade === 1, 3000);
+        // many of them do not keep her away: she is dressed anew while they come
+        seen.length = 0;
+        for (let i = 0; i < 8; ++i) { fake.push({ mood: { artwork: i % 2 ? one : two } }); wait(30); }
+        verify(seen.length > 0, "still out");
+        tryVerify(() => v.persona === one && !v.swapping, 3000);
+        told(was);
+        fake.push({ status: liveAsleep });
+    }
+    function test_9e_aStandInsFaceComesBeforeHerMoods() {
+        const was = fake.stateNow();
+        car = createTemporaryObject(carC, tc);
+        const v = quick(), day = v.lookOn(new Date()), one = otherThan([day]);
+        const dir = String(Presenter.assets).replace(/^file:\/\//, "").replace(/\/?$/, "/") + "personas/" + otherThan([day, one]);
+        fake.push({ personas: { personas: [{ name: "elio", said: "Elio", standsIn: true, here: true, face: dir }] } });
+        const f = findChild(car, "face");
+        tryVerify(() => String(f.source) === "file://" + dir + "/neutral.webp", 2000);
+        tryCompare(f, "status", Image.Ready);
+        fake.push({ mood: { artwork: one } });
+        verify(!v.swapping, "nothing goes out under it");
+        compare(String(f.source), "file://" + dir + "/neutral.webp"); compare(v.fade, 1);
+        fake.push({ personas: { personas: [{ name: "nina", said: "Nina", here: true }] } });
+        tryVerify(() => lookUp() === one, 2000, "she again: in her mood's");
+        told(was);
+    }
+    // Her first face waits for her panel, and not for ever
+    Component { id: faceC; FaceView { width: 370; height: 400; car: true; told: false } }
+    function test_9f_herFirstFaceWaitsForHerPanel() {
+        let v = createTemporaryObject(faceC, tc, { firstMs: 60000 });
+        wait(150);
+        compare(String(findChild(v, "face").source), "", "her orb, no face");
+        v.told = true;
+        verify(v.persona === v.wanted && !v.swapping, "at once then");
+        v = createTemporaryObject(faceC, tc, { firstMs: 100 });
+        compare(v.persona, "");
+        tryVerify(() => v.persona === v.wanted, 2000, "a panel that says nothing: the day's");
+    }
+
     // ---- Nina Live's own scenarios, run against the car (ivx-controller, 24 December: the first stage is a port, and
     // Live's scenarios catch what the port got wrong). Each is nina-testing's, its steps and judgements as there; the
     // name says which. tests/status.spec.mjs:

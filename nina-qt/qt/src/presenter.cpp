@@ -79,6 +79,7 @@ void Presenter::takeState(const QJsonObject &s) {
   const QJsonObject facts = s.value("facts").toObject();
   takePlugins(facts.value("plugins").toArray());
   takePersonas(facts.value("personas").toArray());
+  takeLook(facts.value("mood").toObject());
   panel_ = facts.value("panel").toObject().toVariantMap();
   surprises_ = facts.value("surprises").toObject().toVariantMap();
   account_ = facts.value("account").toString();
@@ -160,6 +161,15 @@ void Presenter::takePersonas(const QJsonArray &ps) {
   emit whoChanged();
 }
 
+// takeLook: the mood she is in as her host tells it (Facts.mood, the event mood): its look. A host without moods tells none.
+void Presenter::takeLook(const QJsonObject &mood) {
+  const QString l = mood.value("artwork").toString();
+  if (told_ && l == look_) return;
+  told_ = true;
+  look_ = l;
+  emit lookChanged();
+}
+
 void Presenter::takeEvent(const QJsonObject &e) {
   if (e.contains("status")) { status_ = e.value("status").toObject().toVariantMap(); emit statusChanged(); }
   else if (e.contains("screen")) screen_->follow(e.value("screen").toObject());
@@ -179,6 +189,7 @@ void Presenter::takeEvent(const QJsonObject &e) {
     else codes_.insert(k, QVariantMap{{"qr", c.value("qr").toString()}, {"text", c.value("text").toString()}});
     emit cardsChanged();
   } else if (e.contains("personas")) takePersonas(e.value("personas").toObject().value("personas").toArray());
+  else if (e.contains("mood")) takeLook(e.value("mood").toObject());
   else if (e.contains("plugins")) { // her settings: her plugins, and her account when she signed in since her state
     const QJsonObject p = e.value("plugins").toObject();
     const QString a = p.value("account").toString();

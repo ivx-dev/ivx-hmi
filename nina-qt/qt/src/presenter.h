@@ -46,6 +46,8 @@ class Presenter : public QObject {
   Q_PROPERTY(QObject *pageHost READ pageHost NOTIFY stateChanged)    // her car pages' host (pagehost.h), where her core is the car's
   Q_PROPERTY(QString account READ account NOTIFY stateChanged)      // her Google account as her setup linked it (Facts.account)
   Q_PROPERTY(QVariantMap standIn READ standIn NOTIFY whoChanged)    // who stands in for her now (Persona: name, said, face…); {}: she
+  Q_PROPERTY(QString look READ look NOTIFY lookChanged)             // the look of the mood she is in (Mood.artwork); empty: her panel tells none
+  Q_PROPERTY(bool told READ told NOTIFY lookChanged)                // her panel has said how she is, once: with no look then, there is none
   Q_PROPERTY(bool hostAsks READ hostAsks WRITE setHostAsks NOTIFY hostAsksChanged) // the System UI that hosts her takes askHost (a car's; else false)
   Q_PROPERTY(QString mood READ mood NOTIFY moodChanged)             // asleep, awake, hearing, speaking, away: for what stands for her elsewhere
   Q_PROPERTY(QString profile READ profile CONSTANT)                 // the profile this window is ("": none)
@@ -92,6 +94,8 @@ public:
   void setHostAsks(bool on) { if (on != hostAsks_) { hostAsks_ = on; emit hostAsksChanged(); } }
   Q_INVOKABLE bool askHost(const QString &what);
   QString mood() const;
+  QString look() const { return look_; }
+  bool told() const { return told_; }
   Q_INVOKABLE void openSetup();
   Q_INVOKABLE void askSetup(); // her setup: in her own window when it has one (a profile's), else her panel's page
   void setNativeSetup(bool on) { nativeSetup_ = on; }
@@ -129,6 +133,7 @@ signals:
   void hostAsksChanged();
   void hostAsk(const QString &what); // askHost, while a host takes it
   void moodChanged();
+  void lookChanged();
   void pluginsChanged();
   void cardsChanged();
   void saidChanged();
@@ -195,5 +200,8 @@ private:
   void takeConversation(const QJsonArray &events);
   void takePlugins(const QJsonArray &ps);
   void takePersonas(const QJsonArray &ps);
+  void takeLook(const QJsonObject &mood);
+  QString look_;
+  bool told_ = false;
   Port::Answer answer(const QJSValue &done, const QString &what);
 };
