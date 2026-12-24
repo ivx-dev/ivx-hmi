@@ -1,8 +1,8 @@
 #pragma once
 
 // The left pane's host (IVX-HMI 20.11a): it holds the pane's state in the rules of rules/experience.llp, asks them, and
-// keeps what is a clock's: how long the person's attention stays in the middle, and how long nothing moves by itself
-// after a step of theirs. Whose the pane is and how large, the rules say. Plain C++, no Qt; one thread.
+// keeps what is a clock's: how long the person's attention stays in the middle, and how long the pane does not come
+// back by itself after a step of theirs. Whose the pane is and how large, the rules say. Plain C++, no Qt; one thread.
 // Not here: the finger that is down. The shell has it, and lays an answer out when there is none, or at once if `now`.
 
 #include "Experience.h"

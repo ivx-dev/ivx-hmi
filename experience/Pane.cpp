@@ -72,8 +72,8 @@ Pane::Pane(const std::string& rules, Sink sink, Clock clock, double seconds)
 }
 Pane::~Pane() = default;
 
-// Asks what is shown and says it, if it is another answer. What the person has not just asked for waits until they have
-// had their size for a while; a picture that may not be shown, a call and an occupant that is gone do not wait.
+// Asks what is shown and says it, if it is another answer. Only the way back to what is wanted waits, until the person
+// has had their size for a while: a card that has their attention is their doing too, and the other causes do not wait.
 void Pane::look(bool person) {
     const auto a = s_->ask("pane_asked", {s_->carIs()});
     PaneAnswer now;
@@ -85,7 +85,7 @@ void Pane::look(bool person) {
     }
     const bool same = now.feature == said_.feature;
     if (same && now.size == said_.size && (!now.now || said_.now)) return;
-    if (same && !person && !now.now && s_->stepped && s_->clock() < *s_->stepped + s_->seconds) return;  // tick asks again
+    if (same && !person && now.why == "wanted" && s_->stepped && s_->clock() < *s_->stepped + s_->seconds) return;  // tick asks again
     said_ = now;
     s_->sink(now);
 }

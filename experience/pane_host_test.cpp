@@ -62,19 +62,18 @@ int main(int argc, char** argv) try {
         CHECK(t.shows("navigation", 2));
         std::puts("PASS PH-02 a card in the middle holds it, until it is closed or not touched for ten seconds");
     }
-    {   // (4) after a step nothing moves by itself for the same time.
+    {   // (4) after a step it does not come back by itself for the same time. A card of theirs has its place at once.
         Table t(argv[1]);
         t.pane.ask("web-radio"), t.pane.step(1);
         t.pass(3);
         t.pane.middle("weather", {"weather"});
-        CHECK(t.shows("web-radio", 2));
+        CHECK(t.shows("web-radio", 1) && t.pane.answer().why == "attention" && !t.pane.answer().now);  // a finger holds it, no clock
+        t.pane.middle("", {});  // closed
         t.pass(6);
-        CHECK(t.shows("web-radio", 2));
+        CHECK(t.shows("web-radio", 1));
         t.pass(1);
-        CHECK(t.shows("web-radio", 1));  // the card still has its time
-        t.pass(3);
         CHECK(t.shows("web-radio", 2));
-        std::puts("PASS PH-03 what the person has just made so stays so for ten seconds");
+        std::puts("PASS PH-03 a card has its place at once, and the pane comes back no sooner than ten seconds after a step");
     }
     {   // Navigation's step smaller is "not now".
         Table t(argv[1]);
@@ -172,7 +171,7 @@ int main(int argc, char** argv) try {
             const auto& now = t.pane.answer();
             CHECK(now.feature != "videos" || car == Car::Parked || now.size == 0);  // no moving picture, never late
             CHECK(!call || now.size < 2);
-            if (t.said.size() > count && !person && !gone && !now.now && before.feature == now.feature) CHECK(t.time >= stepped + 10);
+            if (t.said.size() > count && !person && !gone && now.why == "wanted" && before.feature == now.feature) CHECK(t.time >= stepped + 10);
             // Left alone, it is as the person wants it: nothing more moves.
             if (i % 97 == 0) {
                 t.pass(11);

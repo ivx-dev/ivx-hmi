@@ -52,7 +52,8 @@ The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_te
 The policy as rules, held to this implementation: [`rules`](rules/README.md). Of these only the left pane's are asked, by
 [`Pane`](Pane.h): it holds the pane's state in the rules and gives them the car and the call, and it keeps the two times of
 IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the middle after its last sign, and how long
-nothing moves by itself after a step of theirs. A picture that may not be shown and a call do not wait. Each new answer,
+the pane does not come back by itself after a step of theirs. Only that way back waits: a card in answer to the person, a
+picture that may not be shown and a call act at once. Each new answer,
 whose the pane is and its size, goes to one sink; the finger that is down is the shell's. `pane_host_test` walks it scene
 by scene and at random. **The System UI does not use it yet.**
 
