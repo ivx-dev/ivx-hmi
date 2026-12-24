@@ -27,6 +27,10 @@ endif()
 # The left pane (IVX-HMI 20.11a) under Experience's rules. Needs metis' runtime (meta-ivx's recipe metis-rt).
 option(IVX_PANE_RULES "Let the rules decide of the left pane" OFF)
 
+# Nina Qt (nina-qt/, moved from nina-car with its history): her car window only (NINA_QT_CAR), with its tests,
+# while it is joined to IVI Core's loader and page host. OFF: no image takes it yet. Needs Qt Protobuf/Grpc.
+option(IVX_NINA_QT "Build Nina Qt's car window (nina-qt/qt) and its tests" OFF)
+
 add_subdirectory(experience)
 add_subdirectory(audio)      # ivx-plugin's
 add_subdirectory(audiod)     # ivx-plugin's
@@ -53,3 +57,11 @@ if(TARGET Qt6::WebEngineQuick)
     add_subdirectory(ivi-core/web)
 endif()
 add_subdirectory(system-ui)
+if(IVX_NINA_QT)
+    block() # her tests run in the build tree, so a search path there; installed, only her own ($ORIGIN, her
+            # module's folder on the target: nina-qt/qt/CMakeLists.txt), never the build machine's
+        set(CMAKE_SKIP_RPATH OFF)
+        set(NINA_QT_CAR ON CACHE BOOL "her car panel only" FORCE)
+        add_subdirectory(nina-qt/qt)
+    endblock()
+endif()
