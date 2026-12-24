@@ -148,6 +148,32 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS AUD-EXP-P01 AUD (simulated backend) wired into the System UI host; QML shows confirmed state, no audio rule");
 
+    // ---- IVX-IMP 5, M2: "Native FM/volume independent of Nina". The volume's half: she is not there, then she dies
+    // while she speaks. That a hand comes before her (EXP-T19) is not asked here: she has no operation for the volume.
+    {
+        CHECK(host.projection().audible.empty());
+        for (const auto& s : aud.snapshot().streams) CHECK(s.role != "nina");
+        Client music(aud, 110, "radio");
+        music.ask(FocusMode::Gain);
+        CHECK(wait([&] { return music.state() == LeaseState::Active && near(music.gain(), 0.5); }));
+        CHECK(step(-1) && step(-1) && wait([&] { return settled() && near(aud.baseGain(), 0.4) && near(music.gain(), 0.4); }));
+        Client her(aud, 210, "nina");
+        her.ask(FocusMode::GainTransientMayDuck, 8000);
+        CHECK(wait([&] { return her.state() == LeaseState::Active && settled() && near(music.gain(), 0.4 * 0.15); }));
+        CHECK(step(1) && wait([&] { return settled() && near(aud.baseGain(), 0.45) && near(music.gain(), 0.45 * 0.15); }));
+        sim.hold(true);
+        CHECK(step(1));
+        aud.policy().clientGone(210);
+        sim.hold(false);
+        CHECK(wait([&] { return settled() && near(aud.baseGain(), 0.5) && near(music.gain(), 0.5); }));  // the hand's, whole
+        CHECK(volumeText() == "50%");
+        aud.policy().clientGone(110);
+        sim.removeStream(music.node);
+        sim.removeStream(her.node);
+        CHECK(wait([&] { return settled() && host.projection().audible.empty(); }));
+    }
+    std::puts("PASS M2 the volume without Nina: a hand sets it when she is away, while she speaks, and as she dies");
+
     // ---- AUD-EXP-P02: Radio audible while another presentation is visually
     // foreground; Home and the Nina toggle do not change playback intent.
     Client radio(aud, 100, "radio"), nav(aud, 300, "navigation"), nina(aud, 200, "nina");
