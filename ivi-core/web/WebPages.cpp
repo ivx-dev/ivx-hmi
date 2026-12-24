@@ -13,10 +13,13 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMouseEvent>
 #include <QPointer>
+#include <QPointingDevice>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QTimer>
 #include <QWebEngineUrlRequestInfo>
 #include <QWebEngineUrlRequestInterceptor>
@@ -25,11 +28,15 @@
 #include <QWebEngineUrlSchemeHandler>
 #include <QtWebEngineQuick/qquickwebengineprofile.h>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#include <QtGui/qtestsupport_gui.h>
 #include <map>
 #include <set>
 #include <signal.h>
 
 static void resources() { Q_INIT_RESOURCE(web); }
+
+// QtGui's, exported for Qt Test: a touch as if it came from a screen. An event made by hand has no position in its window.
+Q_GUI_EXPORT bool qt_handleTouchEventv2(QWindow* window, const QPointingDevice* device, const QList<QEventPoint>& points, Qt::KeyboardModifiers mods);
 
 namespace ivx {
 namespace {
@@ -160,6 +167,55 @@ class Shut final : public QWebEngineUrlRequestInterceptor {
     }
 };
 
+// A mouse on a page is a finger, as it is on every other panel: Chromium scrolls by a touch and not by a held mouse. Its
+// press and what follows go to the window as the touches of a screen of our own.
+class Finger final : public QObject {
+public:
+    Finger(QQuickItem* view, QObject* parent) : QObject(parent), view_(view) {
+        connect(view, &QQuickItem::windowChanged, this, [this](QQuickWindow* window) { on(window); });
+        on(view->window());
+    }
+
+private:
+    static const QPointingDevice* screen() {  // known to Qt, or its touches are nobody's
+        static const auto* device = QTest::createTouchDevice();
+        return device;
+    }
+    void on(QQuickWindow* window) {
+        if (window_) window_->removeEventFilter(this);
+        window_ = window;
+        down_ = false;
+        if (window) window->installEventFilter(this);
+    }
+    bool under(QPointF scene) const {  // seen there, and not cut off by what the page is scrolled in
+        if (!view_ || !view_->isVisible() || !view_->contains(view_->mapFromScene(scene))) return false;
+        for (const auto* over = view_->parentItem(); over; over = over->parentItem())
+            if (over->clip() && !over->contains(over->mapFromScene(scene))) return false;
+        return true;
+    }
+    bool eventFilter(QObject* window, QEvent* event) override {
+        const auto type = event->type();
+        if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease && type != QEvent::MouseButtonDblClick)
+            return false;
+        const auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->source() != Qt::MouseEventNotSynthesized || mouse->deviceType() == QInputDevice::DeviceType::TouchScreen) return false;
+        if (type == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) down_ = under(mouse->scenePosition());
+        else if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) return down_;  // a press came before a double one
+        if (!down_) return false;
+        const bool up = type == QEvent::MouseButtonRelease;
+        if (up && mouse->button() != Qt::LeftButton) return true;
+        if (up) down_ = false;
+        const bool press = type == QEvent::MouseButtonPress;
+        const QEventPoint point(1, press ? QEventPoint::Pressed : up ? QEventPoint::Released : QEventPoint::Updated, mouse->scenePosition(), mouse->globalPosition());
+        qt_handleTouchEventv2(static_cast<QQuickWindow*>(window), screen(), {point}, mouse->modifiers());
+        return true;
+    }
+
+    QPointer<QQuickItem> view_;
+    QPointer<QQuickWindow> window_;
+    bool down_ = false;
+};
+
 class WebEnginePages final : public WebPages {
 public:
     WebEnginePages() {
@@ -195,6 +251,7 @@ public:
         }
         link.release()->setParent(item);
         shown_.emplace_back(item);
+        if (auto* view = item->property("view").value<QQuickItem*>()) new Finger(view, item);
         made.release();
         return item;
     }

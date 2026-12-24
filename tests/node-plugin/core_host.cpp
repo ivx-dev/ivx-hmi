@@ -11,6 +11,7 @@
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
 //                        ITEM of a panel that is a page: #ID, an element in it (text, press)
+//   drag NAME ITEM DX DY a finger from its middle, so far
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
 //   parked yes|no        whether the car is known to be parked, for what may be typed
@@ -18,9 +19,11 @@
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
+#include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
+#include <QMouseEvent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -130,6 +133,22 @@ int main(int argc, char** argv) {
                                          "(document.querySelector('" + part + "'))").split(',');
             if (at.size() != 2) return "not to be pressed";
             QTest::mouseClick(&window, Qt::LeftButton, {}, item(name, "page")->mapToScene(QPointF(at[0].toDouble(), at[1].toDouble())).toPoint());
+            return "ok";
+        }
+        if (w[0] == "drag") {  // the button held, as the emulator's window has it
+            auto* at = item(name, part);
+            if (!at || !at->isVisible()) return "not there";
+            const auto from = at->mapToScene(QPointF(at->width() / 2, at->height() / 2));
+            const QPointF by(w.value(3).toDouble(), w.value(4).toDouble());
+            QTest::mousePress(&window, Qt::LeftButton, {}, from.toPoint());
+            for (int step = 1; step <= 20; ++step) {
+                QMouseEvent move(QEvent::MouseMove, from + by * step / 20, window.mapToGlobal(from + by * step / 20), Qt::NoButton, Qt::LeftButton, {});
+                QTest::qWait(16);
+                move.setTimestamp(QDateTime::currentMSecsSinceEpoch());
+                QCoreApplication::sendEvent(&window, &move);
+            }
+            QTest::qWait(200);  // it rests, so nothing runs on
+            QTest::mouseRelease(&window, Qt::LeftButton, {}, (from + by).toPoint());
             return "ok";
         }
         if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";

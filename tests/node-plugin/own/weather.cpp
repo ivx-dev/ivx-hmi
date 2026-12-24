@@ -44,6 +44,16 @@ int main(int argc, char** argv) {
     CHECK(live(".scroll").contains(QLocale(QLocale::English).toString(QDate::currentDate(), "ddd d")) && core->says("weather", "weather.line", ""));
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
+    // A finger on the graph: up, the rest of the page comes; to the left, the later days.
+    const auto number = [&](const char* what) { return core->ask(QString("page weather Math.round(") + what + ")").toInt(); };
+    const auto down = "document.scrollingElement.scrollTop";
+    const auto right = "document.querySelector('nina-weather-card').shadowRoot.querySelector('.scroll').scrollLeft";
+    const int was = number(right);
+    CHECK(number(down) == 0 && core->ask("drag weather page 0 -150") == "ok" && Rig::wait([&] { return number(down) > 80; }, 3000) && number(right) == was);
+    QTest::qWait(500);
+    CHECK(core->ask("grab weather forecast-below") == "ok");
+    CHECK(core->ask("drag weather page -200 0") == "ok" && Rig::wait([&] { return number(right) > was + 100; }, 3000));
+    std::puts("PASS WE-02b a mouse held on the graph is a finger: the page scrolls both ways");
     for (const auto& pid : Rig::renderers())
         std::printf("the page's process:\n%s", qPrintable(Rig::run("/bin/grep", {"-E", "^Rss(Anon|Shmem)", "/proc/" + pid + "/status"}).second));
     {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day.
@@ -55,8 +65,8 @@ int main(int argc, char** argv) {
         CHECK(first["t"].toString().endsWith("Z") && qAbs(QDateTime::fromString(first["t"].toString(), Qt::ISODate).secsTo(QDateTime::currentDateTime())) < 3700);
         CHECK(all["lat"] == 48.5 && all["lon"] == -2.3 && all["invented"] == true && all["source"] == "Stand-in: not a real forecast");
     }
-    CHECK(rig.show(weather, "card") && Rig::wait([&] {  // Nina Live's line: now; today and the next two days, each with what is known of it
-        static const QRegularExpression line("^Stand-in: 21 °C, light rain; today [a-z ]+ 21/\\d+ °C( \\S+ mm)?, \\S+ [a-z ]+ \\d+/36 °C \\S+ mm");
+    CHECK(rig.show(weather, "card") && Rig::wait([&] {  // one line: now, and today
+        static const QRegularExpression line("^Stand-in: 21 °C, light rain; today 21 to \\d+ °C, \\S+ mm$");
         return line.match(core->ask("text weather weather.line")).hasMatch();
     }, 5000));
     std::printf("the card: %s\n", qPrintable(core->ask("text weather weather.line")));

@@ -5,7 +5,6 @@ const full = ivx.kind === "full"
 
 const degrees = value => Math.round(value) + " °C"
 const wet = step => step.rain > 0 ? step.rain.toFixed(1) + " mm" : ""
-const dayName = (day, at) => at ? new Date(day.year, day.month - 1, day.day).toLocaleDateString([], {weekday: "short"}) : "today"
 const words = (list, by) => list.filter(s => s).join(by)
 
 const ready = () => ivx.state.phase === "ready"
@@ -34,11 +33,11 @@ function asking(operation, take) {
     }
 }
 
-// Home: now; today and the next two days.
-let ahead = []
-const askAhead = asking("ahead", answer => { ahead = answer.days ?? []; show() })
-const sentence = () => (ivx.state.invented ? "Stand-in: " : "") + words([now(), ahead.slice(0, 3).map((d, i) =>
-    words([dayName(d, i), d.words, `${Math.round(d.low)}/${Math.round(d.high)} °C`, wet(d)], " ")).join(", ")], "; ")
+// Home: now and today, in one line.
+let today = null
+const askAhead = asking("ahead", answer => { today = answer.days?.[0]; show() })
+const sentence = () => (ivx.state.invented ? "Stand-in: " : "") + words([now(),
+    today && words([`today ${Math.round(today.low)} to ${degrees(today.high)}`, wet(today)], ", ")], "; ")
 
 // Live's card asks its panel for a series, and hears the answer as an event of the panel's.
 const panel = new EventTarget()
@@ -63,6 +62,10 @@ async function graph() {
     } else if (!card) {
         card = document.createElement("nina-weather-card")
         card.setConfig({panel: "car"})
+        // Live's graph takes a finger sideways alone; on this low screen it is most of what a finger finds.
+        const both = new CSSStyleSheet()
+        both.replaceSync(".scroll { touch-action: pan-x pan-y !important }")
+        card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, both]
         get("live").replaceChildren(card)       // it asks by itself
     } else {
         askSeries()
