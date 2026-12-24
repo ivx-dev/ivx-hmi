@@ -16,8 +16,8 @@ const Bound Media{"media", "browse", "albums"}, Radio{"radio", "tune", "fm"}, He
 
 struct Rig {
     uint64_t now = 1000;
-    Lease lease{7, [this] { return now; }};
-    Rig() {
+    Lease lease;
+    explicit Rig(uint64_t longest = 60000) : lease(7, [this] { return now; }, longest) {
         lease.profile("ada");
         lease.session("s1");
         for (const char* one : {"browse", "tune", "choose"}) lease.available(one, true);
@@ -103,9 +103,9 @@ static void ends() {
     CHECK(r.ask(r.of("a")) == Lent::Deferred);
     r.lease.call(false);
     auto longer = r.of("a");
-    longer.until = r.now + 10 * Lease::Longest;
-    CHECK(r.lease.offer(longer).until == r.now + Lease::Longest);
-    r.now += Lease::Longest - 1;
+    longer.until = r.now + 600000;
+    CHECK(r.lease.offer(longer).until == r.now + 60000);
+    r.now += 60000 - 1;
     CHECK(r.ask(longer) == Lent::Granted && r.hers());
     ++r.now;
     CHECK(r.native(Media));  // offered again and again it is not hers for ever
@@ -124,6 +124,8 @@ static void ends() {
     bens.profile = "ben";
     CHECK(r.ask(bens) == Lent::Granted);
     r.lease.profile("ada");
+    Rig brief(2000);  // as the configuration says
+    CHECK(brief.lease.offer(brief.of("a")).until == brief.now + 2000);
     auto ben = r.of("x");
     ben.profile = "ben";
     CHECK(r.ask(ben) == Lent::Denied);

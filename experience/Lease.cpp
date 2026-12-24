@@ -78,7 +78,7 @@ Lease::Answer Lease::offer(const DialOffer& o) {
     if (call_) return no(Lent::Deferred, "a call");
     if (turning_) return no(Lent::Deferred, "the dial is being turned");
     if (lent_ && lent_->id != o.id) end();  // her newer task takes the place of her older one
-    const auto first = lent_ ? lent_->until : clock_() + Longest;  // the same offer once more is no longer time
+    const auto first = lent_ ? lent_->until : clock_() + longest_;  // the same offer once more is no longer time
     lent_ = o;
     lent_->until = std::min(o.until, first);
     settle();

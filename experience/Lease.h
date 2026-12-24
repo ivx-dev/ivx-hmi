@@ -31,10 +31,10 @@ enum class Lent { Granted, Deferred, Denied };  // Deferred: the hand is turning
 
 class Lease {
 public:
-    static constexpr uint64_t Longest = 60000;  // ms: an offer for more is one for so much. A proposal, not measured
     struct Answer { Lent lent; std::string reason; uint64_t epoch = 0, until = 0; };
     using Clock = std::function<uint64_t()>;
-    Lease(uint64_t epoch, Clock clock) : epoch_(epoch), clock_(std::move(clock)) {}
+    // longest, ms: an offer for more is one for so much. It is the configuration's; the default is a proposal, no design number.
+    Lease(uint64_t epoch, Clock clock, uint64_t longest = 60000) : epoch_(epoch), longest_(longest), clock_(std::move(clock)) {}
 
     // What is so now.
     void foreground(std::optional<Bound> native);  // what the dial is for without her
@@ -57,7 +57,7 @@ private:
     void done(const std::string& id);
     bool has(const Bound& b) const { const auto at = there_.find(b.capability); return at != there_.end() && at->second; }
 
-    const uint64_t epoch_;
+    const uint64_t epoch_, longest_;
     Clock clock_;
     std::optional<Bound> native_;
     std::map<std::string, bool> there_;
