@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     CHECK(right && !zone(0)["on"].toBool() && zone(2)["on"].toBool());
     made = calls();
     std::tie(right, said) = rig.ask("turn the driver's air off", "air_off", R"({"zone":"driver"})", "refused");
-    CHECK(right && said.contains("own rules") && calls() == made);
+    CHECK(right && said.contains("do not try another way") && calls() == made);
     std::puts("PASS TN-06 one zone off; off once more is refused by its rules, of that zone's own state");
     CHECK(rig.supervisor->end());
     return 0;

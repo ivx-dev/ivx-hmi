@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
 
     const auto made = calls();
     std::tie(right, said) = rig.ask("set the rear to 20", "hvac_set", R"({"zone":"rear","celsius":20})", "refused");
-    CHECK(right && said.contains("own rules") && calls() == made);
+    CHECK(right && said.contains("do not try another way") && calls() == made);
     std::puts("PASS HN-04 what the car keeps itself is refused before anything is sent");
 
     CHECK(rig.vehicle("air driver - 19 40\ngateway silent\n") && Rig::wait([&] { return zone("driver")["set"] == 19; }));
