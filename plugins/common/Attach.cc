@@ -8,6 +8,7 @@
 
 #include <chrono>
 #include <optional>
+#include <utility>
 
 #ifndef THEIA_CODEC_system_ivx_plugin_PluginAttach
 #define THEIA_CODEC_system_ivx_plugin_PluginAttach
@@ -41,8 +42,24 @@ template <size_t N> void put(char (&to)[N], const std::string& from) { to[from.c
 
 const char* name(Peer peer) { return peer == Peer::Core ? "IVI Core" : "Nina"; }
 
+// What Nina said last, for IVI Core: the process has one Attach for each. Taken after the mutex of Nina's own and
+// before that of Core's.
+std::mutex between;
+std::string herNo;
+Attach* core = nullptr;
+
+// She gave none: a Nina from before she did.
+const char* words(system_ivx_plugin_PluginReason reason) {
+    switch (reason) {
+    case system_ivx_plugin::PLUGIN_NO_SUCH: return "Nina does not find it among what is installed.";
+    case system_ivx_plugin::PLUGIN_OTHER_MODEL: return "What is installed for Nina is of another version than what runs.";
+    default: return "Nina cannot use it.";
+    }
+}
+
 // None: no answer.
-template <class Ref> std::optional<system_ivx_plugin_PluginReason> ask(Ref& peer, const Identity& me) {
+template <class Ref>
+std::optional<system_ivx_plugin_PluginAttached> ask(Ref& peer, const Identity& me, const std::string& nina = {}) {
     if (!peer.connect(Wait)) return {};
     system_ivx_plugin_PluginAttach m{};
     m.plugin = me.id;
@@ -50,9 +67,10 @@ template <class Ref> std::optional<system_ivx_plugin_PluginReason> ask(Ref& peer
     put(m.start, me.start);
     put(m.version, me.version);
     put(m.model, me.model);
+    put(m.nina, nina);
     const auto r = rt::call<system_ivx_plugin_PluginAttached>(peer, m, 0, Wait);
     if (r.tag != rt::CallTag::Reply) return {};
-    return r.reply.reason;
+    return r.reply;
 }
 
 }  // namespace
@@ -73,12 +91,17 @@ Attach::Attach(Peer peer, Identity me) : peer_(peer), me_(std::move(me)) {
     const uint32_t type = peer == Peer::Core ? CoreRef::tipc_type : NinaRef::tipc_type;
     const uint32_t instance = rt::stack_instance_offset();
     there_.subscribe(type, instance, instance);
+    if (peer == Peer::Core) {
+        const std::lock_guard lock(between);
+        core = this;
+    }
     thread_ = std::thread([this] { run(); });
     there_.start([this](const rt::TopologyEvent& e) {
         {
             const std::lock_guard lock(mutex_);
             present_ = due_ = e.present;
             attached_ = false;
+            if (peer_ == Peer::Nina && !present_) heard({});  // her no goes with her
         }
         changed_.notify_one();
     });
@@ -86,6 +109,10 @@ Attach::Attach(Peer peer, Identity me) : peer_(peer), me_(std::move(me)) {
 
 Attach::~Attach() {
     there_.stop();
+    if (peer_ == Peer::Core) {
+        const std::lock_guard lock(between);
+        core = nullptr;
+    }
     {
         const std::lock_guard lock(mutex_);
         closing_ = true;
@@ -100,6 +127,19 @@ void Attach::changed(uint64_t revision) {
         revision_ = revision;
     }
     changed_.notify_one();
+}
+
+void Attach::again() {
+    {
+        const std::lock_guard lock(mutex_);
+        due_ = present_;
+    }
+    changed_.notify_one();
+}
+
+void Attach::heard(const std::string& why) {
+    const std::lock_guard lock(between);
+    if (std::exchange(herNo, why) != why && core) core->again();
 }
 
 void Attach::run() {
@@ -121,8 +161,10 @@ void Attach::run() {
         }
         due_ = false;
         lock.unlock();
-        const int again = attach();
+        std::string why;
+        const int again = attach(&why);
         lock.lock();
+        if (peer_ == Peer::Nina && again != Again && present_) heard(why);  // no answer is no news
         if (!again) {
             attached_ = present_ && !due_;  // else it has gone meanwhile, or is another one
             continue;
@@ -132,23 +174,29 @@ void Attach::run() {
     }
 }
 
-int Attach::attach() {
-    std::optional<system_ivx_plugin_PluginReason> reason;
+int Attach::attach(std::string* why) {
+    std::optional<system_ivx_plugin_PluginAttached> said;
     if (peer_ == Peer::Nina) {
         nina_ = std::make_unique<Nina>();
-        reason = ask(nina_->ref, me_);
+        said = ask(nina_->ref, me_);
     } else {
-        CoreRef core;
-        reason = ask(core, me_);
+        std::string nina;
+        {
+            const std::lock_guard lock(between);
+            nina = herNo;
+        }
+        CoreRef ref;
+        said = ask(ref, me_, nina);
     }
-    if (!reason) return Again;
-    if (*reason == system_ivx_plugin::PLUGIN_OK) {
+    if (!said) return Again;
+    if (said->reason == system_ivx_plugin::PLUGIN_OK) {
         rt::process_logger().info(std::string(name(peer_)) + " knows this plugin now");
         refused_ = false;
         return 0;
     }
+    *why = said->why[0] ? said->why : words(said->reason);
     if (!refused_) rt::process_logger().warn(std::string(name(peer_)) + " does not take plugin " + std::to_string(me_.id) + ", " + me_.name +
-                                             ": PluginReason " + std::to_string(int(*reason)));
+                                             ": PluginReason " + std::to_string(int(said->reason)) + ", " + *why);
     refused_ = true;
     return Refused;
 }

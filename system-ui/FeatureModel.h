@@ -14,7 +14,7 @@ class FeatureModel : public QAbstractListModel {
     Q_PROPERTY(int count READ count NOTIFY revisionChanged FINAL)
 
 public:
-    enum Role { Id = Qt::UserRole + 1, Name, Icon, Launcher, State, Available, Full, Card, Error, Process };
+    enum Role { Id = Qt::UserRole + 1, Name, Icon, Launcher, State, Available, Full, Card, Error, Process, NinaRefuses };
 
     explicit FeatureModel(Registry& registry);
 

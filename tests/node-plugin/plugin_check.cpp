@@ -111,6 +111,19 @@ int main(int argc, char** argv) {
         CHECK(rig.wait([&] { return rig.herPid() && rig.herPid() != herself; }, 20000) && rig.attached(times + 1));
         CHECK(Rig::pid(p) == life.pid && rig.available(p));
         std::puts("PASS PN-03 Nina is killed: the plugin goes on and attaches to the new one");
+
+        // What is installed for her becomes a newer Nina's, and hers again. She reads it at each attach.
+        QFile tools(rig.root + "/plugins/" + p.name + "/nina/tools.yaml");
+        CHECK(tools.setPermissions(tools.permissions() | QFile::WriteOwner) && tools.open(QIODevice::ReadWrite));
+        const auto as = tools.readAll();
+        const auto becomes = [&](const QByteArray& text) { return tools.resize(0) && tools.seek(0) && tools.write(text) == text.size() && tools.flush(); };
+        const auto no = [&] { return rig.core->ask("nina " + p.name); };
+        CHECK(as.startsWith("form: 2") && no().isEmpty());
+        CHECK(becomes("form: 3" + as.mid(7)) && rig.kill(p) && rig.wait([&] { return !no().isEmpty(); }));
+        std::printf("on the Plugins card: %s\n", qPrintable(no()));
+        CHECK(rig.available(p));
+        CHECK(becomes(as) && rig.wait([&] { return no().isEmpty(); }, 12000));
+        std::puts("PASS PN-04 Nina does not take it: IVI Core knows why, and it works by touch; and when she does again");
     }
 
     if (const int line = settings(rig, p)) {

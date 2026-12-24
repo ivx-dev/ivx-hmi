@@ -40,7 +40,7 @@ struct Radio : ivx::PluginNodes {
 
     explicit Radio(const QString& qml) : qml(qml) {}
     QString problem(const ivx::PluginManifest&) const override { return {}; }
-    void know(const ivx::PluginManifest& p) override { attached(p.id, "a"); }
+    void know(const ivx::PluginManifest& p) override { attached(p.id, "a", {}); }
     bool serve(QString*) override { return true; }
     std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink* to, QString*) override {
         struct Shown : View {
@@ -271,7 +271,7 @@ int main(int argc, char** argv) {
     host.link->reached(true);
     QTest::qWait(150);
     CHECK(says("line", "Not answering. This may be old.") && !part("play")->isEnabled());
-    host.attached(1, "b");
+    host.attached(1, "b", {});
     CHECK(says("line", "Radio Paradise") && wait([&] { return part("play")->isEnabled(); }));
     host.link->told("a", 99, radio("stopped"), false);  // the last word of the one that is gone
     QTest::qWait(100);

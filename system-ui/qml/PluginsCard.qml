@@ -27,6 +27,7 @@ Frame {
                 required property string name
                 required property bool available
                 required property string error
+                required property string ninaRefuses  // in her words
                 required property var model  // its `state` role: an Item has a `state` of its own
                 readonly property string now: one.model.state
                 readonly property var process: one.model.process  // the supervisor's word, before what the plugin says
@@ -41,9 +42,9 @@ Frame {
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "plugins." + one.featureId
                         text: one.process.stopped ? qsTr("stopped") : one.now === "Failed" ? qsTr("failed") : one.now === "Disabled" ? qsTr("off")
-                            : one.now === "Ready" || one.now === "Active" ? one.available ? qsTr("ready") : qsTr("not answering")
+                            : one.now === "Ready" || one.now === "Active" ? !one.available ? qsTr("not answering") : one.ninaRefuses ? qsTr("Nina does not take it") : qsTr("ready")
                             : qsTr("starting")
-                        tone: one.process.stopped || one.now === "Failed" ? "warn" : text === qsTr("ready") ? "good" : "plain"
+                        tone: one.process.stopped || one.now === "Failed" || text === qsTr("Nina does not take it") ? "warn" : text === qsTr("ready") ? "good" : "plain"
                     }
                     Button {
                         objectName: "plugins." + one.featureId + ".start"
@@ -69,6 +70,11 @@ Frame {
                         : one.process.failures === 0 ? ""
                         : (one.process.failures === 1 ? qsTr("It failed once") : qsTr("It failed %1 times").arg(one.process.failures))
                             + (one.process.overMemory ? qsTr(", the last time because it used more memory than it may.") : ".")
+                }
+                Warn {  // it works by touch all the same
+                    objectName: "plugins." + one.featureId + ".nina"
+                    visible: text !== ""
+                    text: one.available && !one.process.stopped ? one.ninaRefuses : ""
                 }
                 Warn { visible: text !== ""; text: one.error }
             }

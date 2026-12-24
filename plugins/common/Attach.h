@@ -24,7 +24,8 @@ enum class Peer { Core, Nina };  // the ledger's roles ivi-core and nina-port
 
 // Says to a peer that this plugin is there, each time the peer's address appears, until
 // it is answered. On a thread of its own, one for each peer: one that hangs holds up
-// nothing of the plugin's, and nothing of the other's.
+// nothing of the plugin's, and nothing of the other's. When Nina does not take the plugin,
+// IVI Core is told why, in her words: it is on the Plugins card.
 class Attach {
 public:
     Attach(Peer peer, Identity me);
@@ -38,7 +39,9 @@ private:
     struct Nina;  // the connection to her
 
     void run();
-    int attach();  // ms until the next try; 0: attached
+    int attach(std::string* why);  // ms until the next try; 0: attached. Why: the peer's no, for a person
+    void again();                  // attaches once more, to the same peer
+    static void heard(const std::string& why);  // from Nina, for IVI Core; empty: she takes it, or is not there
     bool tell(uint64_t revision);
 
     const Peer peer_;

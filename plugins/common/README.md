@@ -25,7 +25,8 @@ main, and changed there. `plugins/generate` fetches them into `system/`, which G
 - **Core shows nothing of a start that has not attached.** Until then the view has the last state, and `available` is false.
 - **A call has one answer.** The state that it led to is there before it. No answer within 5 s: nobody knows whether
   it was done, and the view says so.
-- **Core and Nina know nothing of each other here.** Each has its own `Attach`, on its own thread: one that is away or
+- **Core and Nina know nothing of each other here**, but for one sentence: why she does not take the plugin, which
+  `Attach` passes on to IVI Core for the Plugins card. Each has its own `Attach`, on its own thread: one that is away or
   hangs changes nothing for the other, nor for what the plugin does.
 - **Nina is told that the state changed, not what it is.** She asks. Only the newest revision is told when several come at once.
 - **Nothing of the library stays with Core after an unload.** So no `QStringLiteral` in what is handed over.

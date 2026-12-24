@@ -33,7 +33,7 @@ M = [
  ("plugins/web_radio/plugin.yaml", "a folder is forgotten in plugin.yaml", "  folders: [run] ", "  folders: [] "),
  (VIEW, "a view does not look for its plugin again", 'if (what == "there" || what == "retry") reach(node);', "if (what == \"retry\") reach(node);"),
  (MODEL, "a new start is never shown", "next.revision <= latest_.revision : !next.read", "next.revision <= latest_.revision : !latest_.start.isEmpty()"),
- (CORE, "attaching is not passed on", "            attached(id, QString::fromUtf8(start));\n", ""),
+ (CORE, "attaching is not passed on", "            attached(id, QString::fromUtf8(start), QString::fromUtf8(nina));\n", ""),
  (WATCH, "the supervisor's word: the last failure is not counted", "row.restart_count + 1", "row.restart_count"),
  (WATCH, "the supervisor's word: a plugin given up is not stopped", "p.stopped = row.state == 0;", ""),
  (WATCH, "the supervisor's word: every plugin's is the first one's", "return uint32_t(std::strtoul(end + 1, nullptr, 0));", "return 1;"),

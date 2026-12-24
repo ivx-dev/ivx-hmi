@@ -356,8 +356,8 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
 
 void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     nodes_ = std::move(nodes);
-    nodes_->attached = [this](uint32_t id, const QString& start) {
-        QMetaObject::invokeMethod(this, [this, id, start] { attached(id, start); }, Qt::QueuedConnection);
+    nodes_->attached = [this](uint32_t id, const QString& start, const QString& nina) {
+        QMetaObject::invokeMethod(this, [this, id, start, nina] { attached(id, start, nina); }, Qt::QueuedConnection);
     };
     nodes_->car = [this](CarState now) {
         QMetaObject::invokeMethod(this, [this, now] { car_ = now; emit carChanged(); }, Qt::QueuedConnection);
@@ -373,8 +373,9 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
 }
 
-void Registry::attached(uint32_t id, const QString& start) {
+void Registry::attached(uint32_t id, const QString& start, const QString& nina) {
     starts_[id] = start;
+    if (std::exchange(refused_[id], nina) != nina) notify();
     for (const auto& [name, entry] : entries_)
         if (entry->node && entry->plugin->id == id) return entry->node->attached(start);
 }
@@ -383,6 +384,12 @@ const PluginProcess* Registry::process(const QString& id) const {
     const auto* entry = find(id);
     const auto at = entry && entry->plugin && entry->plugin->id ? processes_.find(entry->plugin->id) : processes_.end();
     return at == processes_.end() ? nullptr : &at->second;
+}
+
+QString Registry::ninaRefuses(const QString& id) const {
+    const auto* entry = find(id);
+    const auto at = entry && entry->plugin ? refused_.find(entry->plugin->id) : refused_.end();
+    return at == refused_.end() ? QString() : at->second;
 }
 
 QString Registry::halted(uint32_t id) const {

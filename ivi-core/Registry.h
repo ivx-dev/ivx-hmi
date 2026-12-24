@@ -72,6 +72,8 @@ public:
 
     // A plugin's process, from Theia's supervisor. Null: the supervisor does not have it, or has not said.
     const PluginProcess* process(const QString& id) const;
+    // Why Nina does not take this plugin, in her words, as its process has it from her; empty: she does, or is not there.
+    QString ninaRefuses(const QString& id) const;
     void restart(const QString& id);  // asks the supervisor to start it again
 
 signals:
@@ -84,9 +86,10 @@ signals:
 private:
     void notify();
     bool notificationPending_ = false;
-    void attached(uint32_t id, const QString& start);
+    void attached(uint32_t id, const QString& start, const QString& nina);
     std::unique_ptr<PluginNodes> nodes_;  // outlives the views in the entries
     std::map<uint32_t, QString> starts_;  // the plugins that attached, by id
+    std::map<uint32_t, QString> refused_;  // those that Nina does not take, with her words
     struct Entry;
     Entry* find(const QString& id) const;
     std::map<QString, std::unique_ptr<Entry>> entries_;

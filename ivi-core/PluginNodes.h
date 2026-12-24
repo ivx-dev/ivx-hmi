@@ -47,7 +47,7 @@ public:
     // the supervisor does not have is not among them.
     std::function<void(const std::map<uint32_t, PluginProcess>&)> processes;
     // On the node's thread: this plugin's process says that it is there.
-    std::function<void(uint32_t id, const QString& start)> attached;
+    std::function<void(uint32_t id, const QString& start, const QString& nina)> attached;  // nina: why she does not take it
     // On a thread of its own, once this serves: whether the car stands, at each change; before the first it is not known.
     std::function<void(CarState)> car;
     // On a node's thread, once this serves: a dial was moved.

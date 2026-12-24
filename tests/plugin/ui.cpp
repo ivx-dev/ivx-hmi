@@ -209,6 +209,20 @@ int main(int argc, char** argv) {
     CHECK(reads("ready", ""));
     std::puts("PASS UI-PL-06 a plugin that the supervisor stopped: how often it failed, its memory, and Start again");
 
+    supervisor->attached(77, "a", "Made for a <b>newer</b> Nina.");
+    const auto nina = [&](const char* pill, const char* line) {
+        return wait([&] { return word("plugins.test-radio") == pill && word("plugins.test-radio.nina") == line; }, 2000);
+    };
+    CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
+    shot("plugin-nina-refuses");
+    supervisor->processes({{77, {true, 4, false}}});  // the supervisor's word goes first
+    CHECK(nina("stopped", ""));
+    supervisor->processes({});
+    CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
+    supervisor->attached(77, "a", "");
+    CHECK(nina("ready", ""));
+    std::puts("PASS UI-PL-07 a plugin that Nina does not take: her words, under what the supervisor says");
+
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.configurable().isEmpty(); }));
     CHECK(shell.item("plugins.test-radio")->property("text") == "off" && shell.host.mode() == "settings");
     CHECK(shell.core.setEnabled("test-radio", true) && wait([&] { return shell.host.configurable().size() == 1; }));

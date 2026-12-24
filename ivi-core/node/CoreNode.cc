@@ -22,7 +22,7 @@ void CorePort::handle_info(const char*, CorePortState&) {}
 
 PluginAttached CorePort::handle_call(const PluginAttach& m, CorePortState& s) {
     PluginAttached out{};
-    const bool known = m.start[0] && s.attach(m.plugin, m.name, m.start);
+    const bool known = m.start[0] && s.attach(m.plugin, m.name, m.start, m.nina);
     out.reason = known ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK
                        : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_NO_SUCH;
     return out;
@@ -52,13 +52,13 @@ public:
     CoreNode() {
         rt::set_process_timers(&timers_);
         rt::set_process_mux(&mux_);
-        node_.state().attach = [this](uint32_t id, const char* name, const char* start) {
+        node_.state().attach = [this](uint32_t id, const char* name, const char* start, const char* nina) {
             {
                 const std::lock_guard lock(mutex_);
                 const auto at = names_.find(id);
                 if (at == names_.end() || at->second != name) return false;
             }
-            attached(id, QString::fromUtf8(start));
+            attached(id, QString::fromUtf8(start), QString::fromUtf8(nina));
             return true;
         };
         dials_.state().moved = [this](system_dials_DialMove move) {

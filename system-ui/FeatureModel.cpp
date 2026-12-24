@@ -84,6 +84,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
         const auto* p = registry_.process(app.id);
         return QVariantMap{{"stopped", p && p->stopped}, {"failures", p ? p->failures : 0u}, {"overMemory", p && p->overMemory}};
     }
+    case NinaRefuses: return registry_.ninaRefuses(app.id);
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
     }
@@ -93,7 +94,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> FeatureModel::roleNames() const {
     return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Launcher, "launcher"},
             {State, "state"}, {Available, "available"}, {Full, "fullPresentation"},
-            {Card, "cardPresentation"}, {Error, "error"}, {Process, "process"}};
+            {Card, "cardPresentation"}, {Error, "error"}, {Process, "process"}, {NinaRefuses, "ninaRefuses"}};
 }
 
 }  // namespace ivx::ui
