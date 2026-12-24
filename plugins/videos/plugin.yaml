@@ -17,7 +17,7 @@ system:
     - {name: page, provided_by: image, audio: {role: Music}}
 view:
   title: Videos
-  icon: app
+  icon: video
   library: libVideosView.so
   web: true                # Nina Live's video card: web/
   order: 45
