@@ -315,7 +315,7 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
             s.answers.pop_front();
         }
         const auto& [name, a] = one;
-        const auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name) : std::nullopt;
+        const auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name, s.mpd->plays()) : std::nullopt;
         if (!stations) rt::process_logger().warn("the directory of stations did not answer: " + (a.problem.empty() ? std::to_string(a.status) : a.problem));
         s.radio->found(name, stations);
     } else if (what == "listeners") {

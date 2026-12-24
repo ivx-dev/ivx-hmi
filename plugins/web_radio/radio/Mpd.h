@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -29,8 +30,11 @@ public:
     void read(uint64_t start) override;
     void stop() override;
 
+    // The endings of the files it has a decoder for ("mp3", "ogg"), as it said when it was last connected; empty before that.
+    std::set<std::string> plays();
+
 private:
-    enum class Kind { Play, Stop, Status, Ping };
+    enum class Kind { Play, Stop, Status, Ping, Decoders };
     struct Order {
         Kind kind;
         uint64_t start = 0;
@@ -50,6 +54,7 @@ private:
     std::mutex mutex_;
     std::deque<Order> orders_;  // not written yet
     bool closing_ = false;
+    std::set<std::string> plays_;
     std::atomic<Link> link_ = Link::Trying;
 
     // Only on the thread:
@@ -57,6 +62,7 @@ private:
     bool greeted_ = false;
     uint64_t begun_ = 0;        // the last start that went over this connection
     Reading reading_;
+    std::set<std::string> endings_;
     std::thread thread_;
 };
 

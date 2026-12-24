@@ -69,6 +69,7 @@ void words() {
     FakeMpd mpd(Path);
     Said said;
     Mpd player(Path, [&](const Reading& r) { said(r); });
+    CHECK(within(2000, [&] { return player.plays() == std::set<std::string>{"mp3", "ogg", "oga"}; }));
     CHECK(player.play("http://x/a\nclear", 1) == Player::BadAddress);
     CHECK(player.play("http://x/a", 1) == Player::Sent);
     player.read(1);

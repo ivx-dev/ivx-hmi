@@ -24,14 +24,14 @@ int main(int argc, char** argv) {
     FakeMpd mpd((root + "/mpd").toStdString());
     mpd.playing = true;  // from before: nobody is in charge of it
     radio.env["IVX_MPD_SOCKET"] = root + "/mpd";
-    // A stand-in for the directory of stations.
+    // A stand-in for the directory of stations: of a codec the stand-in for the player says it has.
     std::atomic<bool> directory = true;
     std::mutex lock;
     std::string asked;
     ivx::net::Server server([&](const std::string& request) {
         const std::lock_guard held(lock);
         asked = request;
-        const std::string one = R"({"stationuuid": "00000000-0000-0000-0000-00000000000%", "codec": "MP3", "name": "Blue Wave %", "url_resolved": "http://wave.example/%", "tags": "surf"})";
+        const std::string one = R"({"stationuuid": "00000000-0000-0000-0000-00000000000%", "codec": "OGG", "name": "Blue Wave %", "url_resolved": "http://wave.example/%", "tags": "surf"})";
         std::string all;
         for (const char* n : {"1", "2"}) {
             auto s = one;

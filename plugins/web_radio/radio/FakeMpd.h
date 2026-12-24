@@ -76,15 +76,20 @@ private:
     std::string does(const std::string& c) {
         const std::lock_guard lock(mutex_);
         if (c == "command_list_begin") {
-            status_ = false;
+            status_ = decoders_ = false;
             ack_.clear();
             return {};
         }
         if (c == "command_list_end")
             return !ack_.empty() ? ack_
+                   : decoders_   ? "plugin: mpg123\nsuffix: mp3\nmime_type: audio/mpeg\nplugin: vorbis\nsuffix: ogg\nsuffix: oga\nOK\n"
                    : !status_    ? "OK\n"
                    : playing     ? "volume: 100\nstate: play\nelapsed: " + std::to_string(++elapsed_) + ".5\nbitrate: 128\naudio: 44100:f:2\nOK\n"
                                  : "state: stop\nOK\n";
+        if (c == "decoders") {  // asked once of every connection, and nothing the radio does
+            decoders_ = true;
+            return {};
+        }
         heard_ += (heard_.empty() ? "" : "|") + c;
         if (c == "status") status_ = true;
         if (c == "stop") playing = false;
@@ -98,7 +103,7 @@ private:
     std::atomic<bool> gone_ = false;
     std::mutex mutex_;
     std::string heard_, ack_;
-    bool status_ = false;
+    bool status_ = false, decoders_ = false;
     int elapsed_ = 0;
     std::thread thread_;
 };

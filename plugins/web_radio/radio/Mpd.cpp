@@ -79,6 +79,11 @@ void Mpd::read(uint64_t start) { order({Kind::Status, start, list("status\n")});
 
 void Mpd::stop() { order({Kind::Stop, 0, list("stop\n")}); }
 
+std::set<std::string> Mpd::plays() {
+    const std::lock_guard lock(mutex_);
+    return plays_;
+}
+
 void Mpd::order(Order o) {
     {
         const std::lock_guard lock(mutex_);
@@ -105,7 +110,7 @@ void Mpd::run() {
             // Who waits for an answer is told. A stop is kept: mpd may come back playing.
             for (auto* waiting : {&owed_, &orders_})
                 for (const auto& o : *waiting)
-                    if (o.kind != Kind::Ping) start = o.start;  // after a stop, nobody (0)
+                    if (o.kind != Kind::Ping && o.kind != Kind::Decoders) start = o.start;  // after a stop, nobody (0)
             const bool stopped = !orders_.empty() && orders_.back().kind == Kind::Stop;
             orders_.clear();
             if (stopped || start) orders_.push_back({Kind::Stop, 0, list("stop\n")});
@@ -187,7 +192,11 @@ void Mpd::serve(int fd) {
 bool Mpd::line(const std::string& l) {
     if (!greeted_) {
         greeted_ = l.rfind("OK MPD", 0) == 0;
-        if (greeted_) link_ = Link::Up;
+        if (greeted_) {
+            link_ = Link::Up;
+            const std::lock_guard lock(mutex_);
+            orders_.push_front({Kind::Decoders, 0, list("decoders\n")});  // it may be another one than before
+        }
         return greeted_;
     }
     if (owed_.empty()) return false;
@@ -202,6 +211,7 @@ bool Mpd::line(const std::string& l) {
     else if (key == "bitrate") reading_.decoding = reading_.decoding || (value != "0" && !value.empty());
     else if (key == "audio") reading_.decoding = reading_.decoding || !value.empty();
     else if (key == "error") reading_.failed = true;
+    else if (key == "suffix") endings_.insert(value);
     else if (key == "elapsed") {
         double seconds;
         if (std::from_chars(value.data(), value.data() + value.size(), seconds).ec == std::errc()) reading_.elapsed = seconds;
@@ -215,6 +225,11 @@ void Mpd::finished(bool refused, const std::string& l) {
     owed_.pop_front();
     auto r = std::exchange(reading_, {});
     r.start = o.start;
+    auto endings = std::exchange(endings_, {});
+    if (o.kind == Kind::Decoders) {
+        const std::lock_guard lock(mutex_);
+        plays_ = std::move(endings);
+    }
     if (o.kind == Kind::Play) {
         begun_ = o.start;
         if (!refused) return;

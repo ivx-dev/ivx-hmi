@@ -78,7 +78,8 @@ that could not be written down is refused (`RADIO_NOT_KEPT`). `Like` is for the 
 **Finding a station by its name** (`Find`, for the view) looks through the radio's own stations and asks Radio Browser, a public directory
 of stations: it is told that name, `ivx-radio/0.1` and, as any server, the car's internet address; nobody is asked before a person
 looks for one. Anybody can write into that directory, so a station whose address is inside a car or a home is not taken
-(`outside()`; a *name* that leads there is not seen). A found station that is played or liked is one of the radio's from then on, after its
+(`outside()`; a *name* that leads there is not seen). Nor is one the player has no decoder for: it is asked for its list
+(`decoders`) at each connection, so an image whose mpd has AAC finds AAC stations too. Playlists of pieces (HLS) are left out. A found station that is played or liked is one of the radio's from then on, after its
 own five: 16 at most, and one that is not liked and was not heard for longest goes for a new one. `IVX_RADIO_DIRECTORY` names another
 directory, for tests.
 

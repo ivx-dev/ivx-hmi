@@ -19,10 +19,24 @@ int main() {
 
     const auto some = readFound("[" + one("  Swiss\\n Jazz ", "http://a.example/1") + "," + one("Swiss Pop", "http://a.example/2", 2) + "," +
                                 one("Jazz Swiss 2", "https://b.example/3", 3, R"("codec": "AAC")") + "," + one("Radio Swiss Jazz", "http://a.example/1", 4) + "," +
-                                one("Swiss Jazz 5", "http://c.example/5", 5) + "," + one("SWISS JAZZ 5", "https://c.example/5", 7) + "," + one("Swiss Jazz 6", "http://c.example/6", 6, R"("hls": 1)") + "]", "radio swiss jazz");
+                                one("Swiss Jazz 5", "http://c.example/5", 5) + "," + one("SWISS JAZZ 5", "https://c.example/5", 7) + "," + one("Swiss Jazz 6", "http://c.example/6", 6, R"("hls": 1)") + "]", "radio swiss jazz", {"aac"});
     CHECK(some && some->size() == 3 && some->at(0).name == "Swiss Jazz" && some->at(0).genre == "jazz" && some->at(0).id == "rb-00000000-0000-0000-0000-000000000001");
     CHECK(some->at(1).name == "Swiss Jazz 5" && some->at(2).name == "Jazz Swiss 2");
     std::puts("PASS every telling word is in the name, each name and each address once, MP3 first, no playlists");
+
+    std::string mixed;
+    const char* const codecs[] = {"AAC", "AAC+", "OGG", "MP3", "UNKNOWN", "", "AAC,H.264", "FLAC"};
+    for (int n = 0; n < 8; ++n) mixed += (n ? "," : "[") + one("Kind " + std::to_string(n), "http://k.example/" + std::to_string(n), n, "\"codec\": \"" + std::string(codecs[n]) + "\"");
+    mixed += "]";
+    const auto names = [&](const std::set<std::string>& plays) {
+        std::string all;
+        for (const auto& s : *readFound(mixed, "kind", plays)) all += s.name.substr(5);
+        return all;
+    };
+    CHECK(names({"mp3", "ogg", "oga"}) == "32");
+    CHECK(names({"mp3", "aac", "ogg", "flac"}) == "30127");
+    CHECK(names({}) == "3");
+    std::puts("PASS only what the player has a decoder for; MP3 before it has said so");
 
     for (const char* wrong : {"", "{}", "[", "null", "\"x\""}) CHECK(!readFound(wrong, "x"));
     for (const char* odd : {"[]", "[1, null, {}, {\"stationuuid\": 5}, {\"stationuuid\": \"../../x\", \"name\": \"x\", \"url_resolved\": \"http://a.example/\"}]"})

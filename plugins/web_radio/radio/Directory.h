@@ -3,6 +3,7 @@
 #include "Stations.h"
 
 #include <optional>
+#include <set>
 
 // Radio Browser, a public directory of radio stations: what is asked of it, and what of its answer is taken. No network here.
 // It is asked when a person looks for a station by its name, and is told that name and nothing else.
@@ -13,9 +14,9 @@ constexpr size_t MostFound = 12;
 
 std::string searchPath(std::string_view name);  // below Directory
 
-// The stations whose name has every telling word of `name`, the most heard first, MP3 before the rest; each name once, at most MostFound. Empty: the
-// answer is none of the directory's. Anybody can write into the directory: only what outside() allows is taken.
-std::optional<std::vector<Station>> readFound(const std::string& body, std::string_view name);
+// The stations whose name has every telling word of `name`, the most heard first, MP3 before the rest; each name once, at most MostFound. Only
+// those whose codec is one of `plays`, the endings the player has a decoder for; MP3 always. Empty: the answer is none of the directory's. Anybody can write into the directory: only what outside() allows is taken.
+std::optional<std::vector<Station>> readFound(const std::string& body, std::string_view name, const std::set<std::string>& plays = {});
 
 bool same(const Station& a, const Station& b);  // by id, address or name: the directory has some stations five times
 bool called(const Station& s, std::string_view name);  // has every telling word, or their beginnings

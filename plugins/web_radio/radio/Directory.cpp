@@ -91,17 +91,20 @@ bool outside(const std::string& url) {
     return true;
 }
 
-std::optional<std::vector<Station>> readFound(const std::string& body, std::string_view name) {
+std::optional<std::vector<Station>> readFound(const std::string& body, std::string_view name, const std::set<std::string>& plays) {
     const auto all = nlohmann::json::parse(body, nullptr, false);
     if (!all.is_array()) return std::nullopt;
     std::vector<Station> first, rest;
     for (const auto& x : all) {
         if (!x.is_object() || !uuid(text(x, "stationuuid"))) continue;
         if (const auto hls = x.find("hls"); hls != x.end() && *hls != 0) continue;  // a playlist of pieces, not a stream
+        auto codec = small(text(x, "codec"));  // "MP3", "AAC+", "OGG", "AAC,H.264", "UNKNOWN"
+        if (!codec.empty() && codec.back() == '+') codec.pop_back();
+        if (codec != "mp3" && !plays.count(codec)) continue;
         const auto tags = text(x, "tags");
         Station s{"rb-" + text(x, "stationuuid"), plain(text(x, "name"), 95), text(x, "url_resolved"), plain(tags.substr(0, tags.find(',')), 47)};
         if (s.name.empty() || !outside(s.url) || !called(s, name)) continue;
-        (small(text(x, "codec")) == "mp3" ? first : rest).push_back(std::move(s));
+        (codec == "mp3" ? first : rest).push_back(std::move(s));
     }
     first.insert(first.end(), rest.begin(), rest.end());
     std::vector<Station> out;
