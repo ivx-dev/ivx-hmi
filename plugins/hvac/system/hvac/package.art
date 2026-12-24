@@ -15,7 +15,7 @@ message HvacZone {
 }
 message HvacState {
     PluginStamp stamp
-    bool stand_in                               // no car's: a test's, or the emulator's
+    bool stand_in                               // not read of a real vehicle: a test's, or the emulator's
     repeated HvacZone zones [max_count:8]       // none: the car tells nothing of its air
 }
 message HvacNow { }

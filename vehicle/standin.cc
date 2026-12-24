@@ -4,9 +4,15 @@
 #include "TimerService.hh"
 #include "system/services/sm/sm.pb.h"
 
+#ifdef IVX_VEHICLE_BROKER
+#include "Broker.h"
+#endif
+
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string_view>
@@ -75,9 +81,37 @@ CarArea area() {
     return m;
 }
 
+#ifdef IVX_VEHICLE_BROKER
+// The emulator's vehicle, of its Databroker: whoever shows it says that it is simulated.
+CabinAir simulated(const ivx::vehicle::Broker& broker) {
+    CabinAir m{};
+    m.source = CAR_AREA_SIMULATED;
+    const auto now = broker.now();
+    for (size_t i = 0; i < now.size(); ++i) {
+        if (!now[i]) continue;
+        const auto& row = ivx::vehicle::Rows[i];
+        const auto end = std::begin(m.zone) + m.zone_count;
+        auto z = std::find_if(std::begin(m.zone), end, [&](const auto& zone) { return row.zone == zone.zone; });
+        if (z == end) z->zone[row.zone.copy(z->zone, sizeof z->zone - 1)] = '\0', ++m.zone_count;
+        if (row.use == ivx::vehicle::Use::Measured) z->celsius[z->celsius_count++] = *now[i];
+        if (row.use == ivx::vehicle::Use::Set) z->set_celsius[z->set_celsius_count++] = *now[i];
+        if (row.use == ivx::vehicle::Use::Fan) z->fan_percent[z->fan_percent_count++] = static_cast<uint32_t>(*now[i]);
+    }
+    return m;
+}
+std::unique_ptr<ivx::vehicle::Broker> theBroker;
+#endif
+
 }  // namespace
 
 void VehicleObserver::init(VehicleObserverState&) {
+#ifdef IVX_VEHICLE_BROKER
+    const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
+    if (const auto address = set("IVX_VEHICLE_BROKER"); !address.empty())
+        theBroker = std::make_unique<ivx::vehicle::Broker>(
+            ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN")},
+            [this](const std::string& words) { log().info(words.c_str()); });
+#endif
     log().warn("STAND-IN: no vehicle is read here. The car's area, state and air are set by hand, for tests and the emulator");
     rt::post_info(*this, "tick");
 }
@@ -104,6 +138,11 @@ CarArea VehicleObserver::handle_call(const CarAreaGet&, VehicleObserverState& s)
     return m;
 }
 
-CabinAir VehicleObserver::handle_call(const CabinAirGet&, VehicleObserverState&) { return air(); }
+CabinAir VehicleObserver::handle_call(const CabinAirGet&, VehicleObserverState&) {
+#ifdef IVX_VEHICLE_BROKER
+    if (theBroker) return simulated(*theBroker);
+#endif
+    return air();
+}
 
 }  // namespace system_vehicle_observer

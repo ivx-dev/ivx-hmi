@@ -1,0 +1,73 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+PROTOS = ["proto/kuksa/val/v2/%s.proto" % n for n in ["types", "val"]]
+
+# The Databroker's own interface, v2 (proto/, Apache-2.0, as the image's package has it).
+genrule(
+    name = "kuksa_code",
+    srcs = PROTOS,
+    outs = ["kuksa/val/v2/%s.%s" % (n, e) for n in ["types", "val"] for e in ["pb.cc", "pb.h", "grpc.pb.cc", "grpc.pb.h"]],
+    cmd = """
+        $(execpath @noble_grpc//:protoc) -Ivehicle/broker/proto \\
+            --plugin=protoc-gen-grpc=$(execpath @noble_grpc//:grpc_cpp_plugin) \\
+            --cpp_out=$(RULEDIR) --grpc_out=$(RULEDIR) $(SRCS)""",
+    tools = ["@noble_grpc//:grpc_cpp_plugin", "@noble_grpc//:protoc"],
+)
+
+cc_library(
+    name = "kuksa",
+    srcs = [":kuksa_code"],
+    hdrs = ["kuksa/val/v2/val.grpc.pb.h"],
+    copts = ["-w"],
+    includes = ["."],
+    deps = ["@noble_grpc//:grpc++"],
+)
+
+cc_library(
+    name = "readings",
+    hdrs = ["Readings.h"],
+    includes = ["."],
+)
+
+cc_library(
+    name = "broker",
+    srcs = ["Broker.cpp"],
+    hdrs = ["Broker.h"],
+    copts = ["-Wall", "-Wextra"],
+    includes = ["."],
+    visibility = ["//vehicle:__pkg__"],
+    deps = [":kuksa", ":readings"],
+)
+
+cc_test(
+    name = "readings_test",
+    size = "small",
+    srcs = ["readings_test.cpp"],
+    deps = [":readings"],
+)
+
+filegroup(
+    name = "testdata",
+    srcs = glob(["testdata/*"]),
+    visibility = ["//vehicle:__pkg__"],
+)
+
+cc_library(
+    name = "databroker",
+    testonly = True,
+    hdrs = ["Databroker.h"],
+    includes = ["."],
+    visibility = ["//vehicle:__pkg__"],
+    deps = [":kuksa"],
+)
+
+# With the Databroker itself, of the image's version.
+cc_test(
+    name = "broker_test",
+    size = "medium",
+    srcs = ["broker_test.cpp"],
+    args = ["$(rootpath @kuksa_databroker//:databroker)", package_name() + "/testdata"],
+    data = [":testdata", "@kuksa_databroker//:databroker"],
+    tags = ["block-network"],
+    deps = [":broker", ":databroker"],
+)

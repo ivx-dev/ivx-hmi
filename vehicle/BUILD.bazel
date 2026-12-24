@@ -28,7 +28,8 @@ cc_binary(
     srcs = ["lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
-    deps = [":node", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
+    local_defines = ["IVX_VEHICLE_BROKER"],
+    deps = [":node", "//vehicle/broker", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
 )
 
 # With Theia's own State Management, each a process.
@@ -41,4 +42,16 @@ cc_test(
     data = [":vehicle-standin", "@pero_theia//services/sm/main:sm"],
     tags = ["block-network", "resources:tipc:1"],
     deps = [":node", "//ivi-core/node:car_watch", "@pero_theia//platform/proto:platform_protos"],
+)
+
+# With the KUKSA Databroker itself: the cabin's air as the emulator's vehicle has it.
+cc_test(
+    name = "simulated_test",
+    size = "small",
+    srcs = ["simulated_test.cc"],
+    args = ["$(rootpath @kuksa_databroker//:databroker)", "vehicle/broker/testdata", "$(rootpath :vehicle-standin)"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = [":vehicle-standin", "//vehicle/broker:testdata", "@kuksa_databroker//:databroker"],
+    tags = ["block-network", "resources:tipc:1"],
+    deps = [":node", "//vehicle/broker:databroker"],
 )

@@ -29,7 +29,7 @@ HvacState read(HvacPluginState& s) {
         s.vehicle.reset();
         return m;
     }
-    m.stand_in = r.reply.source == system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_STAND_IN;
+    m.stand_in = r.reply.source != system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_VEHICLE;
     for (size_t i = 0; i < r.reply.zone_count && m.zones_count < std::size(m.zones); ++i) {
         const auto& from = r.reply.zone[i];
         auto& to = m.zones[m.zones_count++];

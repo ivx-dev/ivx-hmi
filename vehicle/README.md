@@ -18,6 +18,20 @@ air driver - 21.5 40
 car parked          or ready, or driving. Anything else, or no such line: nobody knows
 ```
 
+In the emulator the cabin's air is not the file's when `IVX_VEHICLE_BROKER` has the address of the KUKSA Databroker: then
+it is what the simulated vehicle publishes there, and the answer says `CAR_AREA_SIMULATED`. `broker/` reads it, with the
+rules of the design (s-e069938d): five paths and no other (`Readings.h`), a number only when it was published while we
+listened, for five seconds, none when the Databroker is away or hangs. A provider therefore publishes again and again.
+
+| Environment | |
+|---|---|
+| `IVX_VEHICLE_BROKER` | `host:port` |
+| `IVX_VEHICLE_BROKER_CA`, `_NAME` | the certificate's file and the name in it; without a file it is in the clear, for tests |
+| `IVX_VEHICLE_BROKER_TOKEN` | the file of the token, which reads the five paths and nothing else |
+
+CMake builds it with `-DIVX_VEHICLE_BROKER=ON` (gRPC, Protobuf). Who sits where, the car's state and its place are not read
+of the Databroker yet: the observer of a real car (M1).
+
 The area is asked of it. Whether the car is parked it tells Theia's State Management, twice a second,
 and whoever needs that reads it there (IVX-EXP §9): IVI Core does (`ivi-core/node/CarWatch.h`), for IVI Experience. When nobody knows it says nothing: after 3 s State
 Management is back at `RUNNING`, which counts as driving. That message has no word for a stand-in; only the log has it.

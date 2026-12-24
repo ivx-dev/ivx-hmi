@@ -8,6 +8,7 @@ Bazel resolves, the pinned AGL 22.0.1 toolchain from ivx-toolchain.
 """
 
 load(":qt_archives.bzl", "QT_ARCHIVES", "QT_VERSION")
+load(":grpc_packages.bzl", GRPC_PACKAGES = "PACKAGES")
 load(":pipewire_packages.bzl", PIPEWIRE_PACKAGES = "PACKAGES", PIPEWIRE_SNAPSHOT = "SNAPSHOT")
 load(":sysroot_packages.bzl", "PACKAGES", "SNAPSHOT")
 
@@ -139,6 +140,49 @@ def _yaml_impl(rctx):
 
 noble_yaml = repository_rule(implementation = _yaml_impl)
 
+# gRPC for the Vehicle Observer's connection (//vehicle/broker), tools/resolve_grpc.sh: static libraries, and protoc
+# with its plugin, run with their own C library so that the host's does not matter. The image has its own of all this.
+def _grpc_impl(rctx):
+    _extract_debs(rctx, GRPC_PACKAGES)
+    lib = str(rctx.path("root/usr/lib/x86_64-linux-gnu"))
+    for name in ["protoc", "grpc_cpp_plugin"]:
+        rctx.file(name, '#!/bin/sh\nexec {lib}/ld-linux-x86-64.so.2 --library-path {lib} {bin} "$@"{more}\n'.format(
+            lib = lib,
+            bin = rctx.path("root/usr/bin/" + name),
+            more = " -I{}".format(rctx.path("root/usr/include")) if name == "protoc" else "",
+        ), executable = True)
+    rctx.file("BUILD.bazel", """\
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["protoc", "grpc_cpp_plugin"])
+
+LIB = "root/usr/lib/x86_64-linux-gnu/lib%s.a"
+
+LIBS = [LIB % n for n in ["grpc++", "grpc", "gpr", "address_sorting", "upb", "protobuf", "re2", "cares_static", "ssl", "crypto", "z"]] + glob([LIB % "absl_*"])
+
+cc_library(
+    name = "grpc++",
+    hdrs = glob(["root/usr/include/%s/**" % d for d in ["google", "grpc", "grpcpp", "absl"]]),
+    additional_linker_inputs = LIBS,
+    includes = ["root/usr/include"],
+    linkopts = ["-Wl,--start-group"] + ["$(execpath %s)" % l for l in LIBS] + ["-Wl,--end-group", "-lpthread", "-ldl"],
+)
+""")
+
+noble_grpc = repository_rule(implementation = _grpc_impl)
+
+# The KUKSA Databroker itself, of the version that the image has: for tests.
+def _databroker_impl(rctx):
+    rctx.download_and_extract(
+        url = "https://github.com/eclipse-kuksa/kuksa-databroker/releases/download/0.7.1/databroker-amd64-0.7.1.tar.gz",
+        sha256 = "bfad889720a21e2823542e66a3bfab7140dcadcf8a760600507c3e762ca68b92",
+    )
+    rctx.file("BUILD.bazel", 'exports_files(["databroker"], visibility = ["//visibility:public"])\n')
+
+kuksa_databroker = repository_rule(implementation = _databroker_impl)
+
 def _sysroot_impl(rctx):
     _extract_debs(rctx, PACKAGES)
     for lib in ["libOpenGL.so", "libGLX.so", "libX11.so.6", "libglib-2.0.so.0", "libfontconfig.so.1"]:
@@ -158,6 +202,8 @@ def _hmi_deps_impl(mctx):
     ubuntu_sysroot(name = "noble_sysroot")
     noble_pipewire(name = "noble_pipewire")
     noble_yaml(name = "noble_yaml")
+    noble_grpc(name = "noble_grpc")
+    kuksa_databroker(name = "kuksa_databroker")
     return mctx.extension_metadata(reproducible = True)
 
 hmi_deps = module_extension(implementation = _hmi_deps_impl)
