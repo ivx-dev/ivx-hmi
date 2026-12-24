@@ -292,7 +292,7 @@
     "@@pero_theia+//toolchains/codegen:extension.bzl%theia_codegen_ext": {
       "general": {
         "bzlTransitiveDigest": "XIe3J/kdyBl8qcaVFpu6R0ulrnILFD1LjpZK0tJmZW4=",
-        "usagesDigest": "AoYhDci36VU4H0mrr2gUzglS8FAI3pX92KrhI+F1Xo8=",
+        "usagesDigest": "80Hmw0cs8pngqapLL1Huhwcbf29qwfbH9f85j4nrRvQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "theia_codegen": {

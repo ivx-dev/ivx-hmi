@@ -1,0 +1,112 @@
+// Navigation (IVX-INF 4.1): position, search, routing and guidance, the service alone. Browsing, a preview and guiding
+// are apart: a preview never starts guidance. Offline: its search and router are stand-ins in this process (a few
+// invented places, a route of two straight legs), and its position is the one a stand-in sets; it opens no network.
+// No map, no voice, not in an image: those wait for the owner's choices (ivx s-fd30baf8 steps/navigation-page.md).
+// After a change: plugins/generate plugins/navigation (README.md).
+package system.navigation
+
+import system.ivx_plugin.*
+
+enum NavPhase {
+    NAV_PHASE_UNKNOWN = 0
+    NAV_BROWSING = 1            // nothing planned
+    NAV_PREVIEW = 2             // a route to look at: nothing is guided
+    NAV_GUIDING = 3
+    NAV_ARRIVED = 4
+}
+enum NavFixState {
+    NAV_FIX_UNKNOWN = 0
+    NAV_FIX_NONE = 1            // never had one
+    NAV_FIX_VALID = 2
+    NAV_FIX_EXPIRED = 3         // the last one is too old: shown as last known, and guidance does not move on
+}
+enum NavTurn {
+    NAV_TURN_UNKNOWN = 0
+    NAV_LEFT = 1
+    NAV_RIGHT = 2
+    NAV_STRAIGHT = 3
+    NAV_ARRIVE = 4
+}
+
+message NavFix {                            // of the position's provider: here its stand-in
+    double latitude                         // degrees
+    double longitude
+    float accuracy_m
+    float heading                           // degrees from north
+    uint32 lasts_ms                         // after it, the fix is expired
+}
+message NavPlace {
+    string id [max_size:32]
+    string name [max_size:48]
+    double latitude
+    double longitude
+}
+message NavManoeuvre {
+    NavTurn turn
+    string road [max_size:48]               // of what comes after it
+    uint32 at_m                             // from the route's start
+}
+message NavPrompt {
+    uint32 route_revision                   // of the route it belongs to: another route makes it obsolete
+    uint32 number                           // of its manoeuvre in that route
+    NavTurn turn
+    string words [max_size:96]
+    uint32 in_m
+}
+message NavigationState {
+    PluginStamp stamp
+    NavPhase phase
+    NavFixState fix
+    double latitude                         // with the fix valid or expired: where it was
+    double longitude
+    uint32 query                            // the current search; 0: none
+    string searched [max_size:48]
+    bool found                              // its results are in
+    repeated NavPlace results [max_count:5]
+    uint32 preview                          // a preview's or the route's number; 0: none
+    string destination [max_size:32]
+    uint32 distance_m
+    uint32 duration_s
+    string data_version [max_size:16]
+    uint32 route_revision                   // of what is guided; one more at each new route and reroute
+    uint32 travelled_m
+    uint32 remaining_m
+    NavManoeuvre next
+    bool remote                             // a remote display is there, and its cue is valid
+    NavManoeuvre remote_cue
+}
+message NavigationNow { }
+message NavSearch { string query [max_size:48] }
+message NavSearchDone { uint32 query }      // the search provider's completion: a stand-in's, by the test
+message NavPreviewAsk { string place [max_size:32] }
+message NavStart { uint32 preview }
+message NavReroute { }                      // from the fix now to the same destination
+message NavStop { }
+message NavPromptNext { }                   // the audio side, when navigation's prompt has the focus
+message NavPromptAnswer { PluginReason reason  NavPrompt prompt }   // PLUGIN_NO_SUCH: none that is still true
+message NavRemote { bool on  uint32 lasts_ms }                     // a remote display (a phone, a cluster) and how long its cue holds
+message NavigationAnswer { PluginReason reason  NavigationState state }
+
+interface senderReceiver NavigationEvents  { data NavigationState navigation_state }
+interface clientServer   NavigationControl {
+    operation Now(in request: NavigationNow) returns NavigationState            // reads
+    operation PromptNext(in request: NavPromptNext) returns NavPromptAnswer     // reads, and a prompt given is given once
+    operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in
+    operation Search(in request: NavSearch) returns NavigationAnswer
+    operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in
+    operation Preview(in request: NavPreviewAsk) returns NavigationAnswer
+    operation Start(in request: NavStart) returns NavigationAnswer
+    operation Reroute(in request: NavReroute) returns NavigationAnswer
+    operation Stop(in request: NavStop) returns NavigationAnswer
+    operation Remote(in request: NavRemote) returns NavigationAnswer
+}
+
+node atomic NavigationPlugin {
+    tipc type=0xd0495301 instance=20
+    requires_timers
+    reporting = true
+    ports {
+        server control provides NavigationControl
+        sender events  provides NavigationEvents
+    }
+}

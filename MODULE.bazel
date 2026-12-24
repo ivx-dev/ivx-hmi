@@ -192,3 +192,9 @@ local_path_override(
     module_name = "notices",
     path = "plugins/notices",
 )
+
+bazel_dep(name = "navigation", version = "0.1.0")
+local_path_override(
+    module_name = "navigation",
+    path = "plugins/navigation",
+)

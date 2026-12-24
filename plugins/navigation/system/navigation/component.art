@@ -1,0 +1,8 @@
+package system.navigation
+
+import system.ivx_plugin.*
+
+composition NavigationPlugin { prototype NavigationPlugin navigation_plugin }    // a process
+
+// What is deployed. It has no view: nothing draws it yet (package.art).
+cluster Applications { composition NavigationPlugin navigation }

@@ -1,0 +1,14 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
+# The navigation process alone, asked as a map, the audio side and a remote display would: it has no view (plugins/navigation/README.md).
+cc_test(
+    name = "navigation_test",
+    size = "small",
+    srcs = ["navigation_test.cc"],
+    args = ["$(rootpath @navigation//apps/NavigationPlugin/main:navigation)", "$(rootpath @navigation//:config/navigation.json)"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = ["@navigation//:config/navigation.json", "@navigation//apps/NavigationPlugin/main:navigation"],
+    # TIPC's names are the namespace's: nothing outside is met.
+    tags = ["block-network", "resources:tipc:1"],
+    deps = ["@navigation//apps/NavigationPlugin/lib:navigation_lib"],
+)

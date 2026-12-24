@@ -1,0 +1,14 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/navigation.json", "plugin.yaml"])
+
+# navigation.tar: the folder as it would be installed. It has no view, and no image installs it yet (README.md).
+plugin_folder(
+    name = "navigation",
+    package = "navigation",
+    plugin = "navigation",
+    protos = [
+        "//proto/system/navigation:navigation.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+)

@@ -1,0 +1,18 @@
+// Made by plugins/generate from system/navigation/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_navigation;
+
+import "system/navigation/navigation.proto";
+
+service NavigationControl {
+    rpc Now(NavigationNow) returns (NavigationState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc PromptNext(NavPromptNext) returns (NavPromptAnswer) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Fix(NavFix) returns (NavigationAnswer);
+    rpc Search(NavSearch) returns (NavigationAnswer);
+    rpc SearchDone(NavSearchDone) returns (NavigationAnswer);
+    rpc Preview(NavPreviewAsk) returns (NavigationAnswer);
+    rpc Start(NavStart) returns (NavigationAnswer);
+    rpc Reroute(NavReroute) returns (NavigationAnswer);
+    rpc Stop(NavStop) returns (NavigationAnswer);
+    rpc Remote(NavRemote) returns (NavigationAnswer);
+}
