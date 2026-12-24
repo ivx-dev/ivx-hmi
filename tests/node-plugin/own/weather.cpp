@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     CHECK(core->ask("tall weather weather.head") != "nothing" && core->ask("page weather innerHeight >= 480") == "true");  // of 500: no head
     // It is squeezed to the screen: all three graphs are on it, and only the legend is below.
     const auto graphs = [](const char* what) { return QString("page weather (s => s.%1)(document.querySelector('nina-weather-card').shadowRoot.querySelector('.scroll svg').getBoundingClientRect())").arg(what); };
-    CHECK(core->ask(graphs("bottom <= innerHeight")) == "true" && core->ask(graphs("height").replace("s.height", "s.height > 280")) == "true");
+    CHECK(core->ask(graphs("bottom <= innerHeight")) == "true" && core->ask(graphs("height").replace("s.height", "s.height > 250")) == "true");
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
     CHECK(core->ask("size weather 890 323") == "ok");  // the room that the car has beside Nina's panel

@@ -55,10 +55,10 @@ globalThis.__ninaTransport = {
 
 // Live's card is as high as it likes, for a screen that stands upright; the car's is low. So the graphs get what the line on top and
 // the days leave, but never less than their labels need, nor more than Live's.
-const Live = {PA: 156, PB: 116, PC: 76}, Least = {PA: 70, PB: 68, PC: 36}, Rest = 38 + 74 + 3 * 8 + 14 + 2
+const Live = {PA: 156, PB: 116, PC: 76}, Least = {PA: 66, PB: 60, PC: 24}, Rest = 34 + 74 + 3 * 6 + 14 + 2
 function heights() {
     const all = of => of.PA + of.PB + of.PC, share = Math.min(1, Math.max(0, (innerHeight - Rest - all(Least)) / (all(Live) - all(Least))))
-    return {GAP: 8, ...Object.fromEntries(Object.keys(Live).map(k => [k, Math.round(Least[k] + share * (Live[k] - Least[k]))]))}
+    return {GAP: 6, ...Object.fromEntries(Object.keys(Live).map(k => [k, Math.round(Least[k] + share * (Live[k] - Least[k]))]))}
 }
 
 let card = null    // Live's, while there is a forecast
@@ -78,7 +78,7 @@ async function graph() {
         // Live's graph takes a finger sideways alone; on this low screen it is most of what a finger finds.
         // And its first line is one row high; at its end is the way back, and what the forecast is not.
         const both = new CSSStyleSheet()
-        both.replaceSync(`.scroll { touch-action: pan-x pan-y !important } .now { height: 38px; box-sizing: border-box; padding: 2px 270px 0 10px; gap: 10px }
+        both.replaceSync(`.scroll { touch-action: pan-x pan-y !important } .now { height: 34px; box-sizing: border-box; padding: 0 270px 0 10px; gap: 10px }
             .now .ic svg { display: block; width: 34px; height: 34px } .now .big { font-size: 30px; line-height: 1 }
             .now .what { white-space: nowrap; overflow: hidden } .now .what :is(b, span) { overflow: hidden; text-overflow: ellipsis } .now .what b { font-size: 14px; line-height: 17px } .now .what span { display: block; line-height: 16px }`)
         card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, both]
