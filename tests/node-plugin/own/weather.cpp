@@ -25,22 +25,33 @@ int main(int argc, char** argv) {
         return rig.show(weather, "settings") && core->press("weather", "weather.set.send_area") &&
                Rig::wait([&] { return core->see("weather")["revision"].toInteger() > before; }, 5000) && phase(then) && rig.show(weather, "full");
     };
+    // Nina Live's card in the page: its words on now, or that it is not there.
+    const auto live = [&](const char* part) {
+        return core->ask(QString("page weather document.querySelector('nina-weather-card')?.shadowRoot?.querySelector('%1')?.textContent ?? 'none'").arg(part));
+    };
+    const auto shows = [&](const char* part, const char* text) {
+        const bool so = Rig::wait([&] { return live(part) == text; }, 5000);
+        if (!so) qCritical() << part << live(part);
+        return so;
+    };
     const auto asked = [&] { return rig.supervisor->logged.contains("the area in tenths of a degree"); };
-    CHECK(phase("off") && link("") && core->says("weather", "weather.play", "Yes, send the area"));
+    CHECK(phase("off") && link("") && core->says("weather", "#allow", "Yes, send the area"));
     const auto first = core->see("weather")["revision"].toInteger();
     QTest::qWait(6500);
     CHECK(core->see("weather")["revision"].toInteger() == first && !asked() && met.server.calls == 0);
     std::puts("PASS WE-01 it starts with a no: it does not ask where the car is, and no request goes out");
 
-    CHECK(core->press("weather", "weather.play") && phase("noPlace") && link("") && Rig::wait(asked) && met.server.calls == 0);
-    CHECK(core->says("weather", "weather.line", "The car does not know where it is") && core->says("weather", "weather.place", ""));
+    CHECK(core->press("weather", "#allow") && phase("noPlace") && link("") && Rig::wait(asked) && met.server.calls == 0);
+    CHECK(core->says("weather", "weather.line", "The car does not know where it is") && core->says("weather", "#caution", ""));
     std::puts("PASS WE-02 a yes, and nobody knows where the car is: no request");
 
-    CHECK(rig.area("485 -23") && phase("ready", 9000) && link("well") && core->says("weather", "weather.title", "21 °C, light rain"));
-    CHECK(core->says("weather", "weather.place", "Stand-in: not a real forecast"));
-    // The hours and the days are there, and the days are three from today on.
-    const auto there = [&](const char* item) { return Rig::wait([&] { return core->ask(QString("text weather ") + item) != "nothing"; }, 3000); };
-    CHECK(there("weather.hours.0") && there("weather.hours.11") && there("weather.days.1") && core->ask("grab weather full") == "ok");
+    CHECK(rig.area("485 -23") && phase("ready", 9000) && link("well") && shows(".big", "21°") && live(".what b").startsWith("Light rain"));
+    CHECK(core->says("weather", "#caution", "Stand-in: not a real forecast"));
+    // The graph is drawn, whose forecast it is stands under it, and the page is not wider than its place.
+    CHECK(live(".src").startsWith("Forecast: Stand-in: not a real forecast.") && live(".scroll").contains(" mm"));
+    CHECK(core->ask("page weather document.documentElement.scrollWidth <= innerWidth") == "true");
+    QTest::qWait(500);
+    CHECK(core->ask("grab weather forecast") == "ok");
     {   // All of it, by the names that Nina Live's card reads: 48 hours, then steps of six, to the tenth day.
         const auto all = QJsonDocument::fromJson(core->ask("call weather series {}").toUtf8()).object();
         const auto hours = all["hours"].toArray();
@@ -62,22 +73,22 @@ int main(int argc, char** argv) {
     CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1 weather@example.org\r\n") && !request.contains("ookie"));
     std::puts("PASS WE-03 the forecast of the area, asked once and with nothing else in the question; the screen says stand-in");
 
-    CHECK(no() && link("") && core->says("weather", "weather.title", ""));
-    CHECK(core->says("weather", "weather.place", ""));
+    CHECK(no() && link("") && shows(".big", "none"));
+    CHECK(core->says("weather", "#caution", ""));
     CHECK(rig.kill(weather) && phase("off"));
     QTest::qWait(3000);
     CHECK(met.server.calls == 1);
     std::puts("PASS WE-04 a no: the forecast is gone at once, and after a crash it is still a no");
 
     met.status = 500;
-    CHECK(core->press("weather", "weather.play") && phase("unreachable") && link("unreachable"));
-    CHECK(core->says("weather", "weather.line", "The weather service does not answer") && core->says("weather", "weather.title", ""));
+    CHECK(core->press("weather", "#allow") && phase("unreachable") && link("unreachable"));
+    CHECK(core->says("weather", "weather.line", "The weather service does not answer") && shows(".big", "none"));
     QTest::qWait(3000);
     CHECK(met.server.calls == 2);
     std::puts("PASS WE-05 the service fails: it says so, shows no weather, and does not press");
 
     met.status = 403;
-    CHECK(core->press("weather", "weather.forget") && phase("off") && core->press("weather", "weather.play") && phase("unreachable") && link("refused"));
+    CHECK(core->press("weather", "#forget") && phase("off") && core->press("weather", "#allow") && phase("unreachable") && link("refused"));
     CHECK(core->says("weather", "weather.line", "The weather service refuses to answer"));
     met.status = 200;
     CHECK(rig.kill(weather) && phase("ready"));
@@ -88,12 +99,12 @@ int main(int argc, char** argv) {
     core.reset();
     CHECK(rig.supervisor->end());
     for (const char* key : {"IVX_WEATHER_FROM", "IVX_WEATHER_CONTACT"}) weather.env.remove(key);
-    CHECK(rig.start() && rig.show(weather, "full") && phase("notSetUp") && link("unset") && core->says("weather", "weather.place", "Stand-in: not the car's place"));
+    CHECK(rig.start() && rig.show(weather, "full") && phase("notSetUp") && link("unset") && core->says("weather", "#caution", "Stand-in: not the car's place"));
     CHECK(core->says("weather", "weather.line", "The weather service is not set up in this car"));
     CHECK(rig.supervisor->logged.contains("is not asked: IVX_WEATHER_CONTACT") && !rig.supervisor->logged.contains("resolve") && met.server.calls == calls);
     // A no there, or a car where nobody has said yes: it does not ask for a yes that would bring nothing.
     CHECK(no("notSetUp") && link("unset") && core->says("weather", "weather.line", "The weather service is not set up in this car"));
-    CHECK(!core->press("weather", "weather.play") && core->ask("grab weather full") == "ok");
+    CHECK(!core->press("weather", "#allow") && core->ask("grab weather full") == "ok");
     CHECK(rig.show(weather, "card") && core->says("weather", "weather.line", "The weather service is not set up in this car"));
     std::puts("PASS WE-07 nobody to reach is named: the service is not asked");
     return 0;

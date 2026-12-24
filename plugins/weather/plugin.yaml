@@ -3,7 +3,7 @@ id: 5                  # ivx manifests/addresses.yaml
 version: 0.1.0
 targets: [ivx]
 hosts: [api.met.no]
-needs: [ivx-view/2]
+needs: [ivx-view/2, web-view/1]
 system:
   folders: [state]         # where its settings are kept
 settings:                  # what they may be is in the model
@@ -13,7 +13,7 @@ view:
   scene: weather
   focus: 12% 18%
   library: libWeatherView.so
-  qml: Weather.View
+  web: true                # its panels are web/, a page (ivi-core/README.md)
   icon: weather
   order: 30
   presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}]

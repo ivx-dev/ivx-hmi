@@ -1,0 +1,5 @@
+live/ is Nina Live's weather card and what it needs, not changed: nina-weather.js, nina-ui.js, nina-port.js and nina-expand.js of
+nina-kiosk (https://github.com/nina-ai-dev/nina-kiosk), ha-ui/www/nina/, at commit 5871cfa7aaa314d78d37c88ccbfdca121da88cf6.
+Copyright 2026 ibnHatab, Apache License 2.0, as this repository.
+
+The answer's shape (forecast/, "series") follows nina-live's weather service; none of its code is here.

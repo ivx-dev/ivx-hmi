@@ -2,7 +2,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-def plugin_folder(name, plugin, package, view, protos, nina = []):
+def plugin_folder(name, plugin, package, view, protos, nina = [], web = []):
     """<name>.tar with <plugin>/, as it is installed; and :model, what the process says of its messages.
 
     Nina makes its calls from nina/messages.binpb. The process has the first 16 digits of that file's
@@ -16,6 +16,7 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
       protos: the package's own .proto first, then those that it imports.
       nina: the files of nina/ that are written, or built from the rules, all below nina/.
         Without them the folder has no nina/, and Nina does not take the plugin.
+      web: the files of its page, all below web/, where `view.web` stands in plugin.yaml.
     """
     # What a person can set: plugins/generate makes config/settings.hh from the model.
     settings = native.glob(["config/settings.hh"], allow_empty = True)
@@ -58,7 +59,7 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
     keys = str(Label("//bazel:settings_keys.sh"))
     native.genrule(
         name = name,
-        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options", keys] + settings + nina,
+        srcs = ["plugin.yaml", view, "messages.binpb", "bounds.options", keys] + settings + nina + web,
         outs = [name + ".tar"],
         cmd = """
             set -eu
@@ -67,11 +68,12 @@ def plugin_folder(name, plugin, package, view, protos, nina = []):
             [ "$$told" = "$$has" ] || {{ echo "{plugin}: plugin.yaml declares the settings [$$told], the model has [$$has]" >&2; exit 1; }}
             dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to
             for f in {nina}; do t=$$to/nina/$${{f##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
+            for f in {web}; do t=$$to/web/$${{f##*/web/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
             [ ! -d $$to/nina ] || cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
             install -m 0644 $(execpath plugin.yaml) $$to/plugin.yaml
             install -D -m 0644 $(execpath {view}) $$to/view/$$(uname -m)/$$(basename $(execpath {view}))
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
             rm -r $$dir
-        """.format(keys = keys, plugin = plugin, view = view, settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina])),
+        """.format(keys = keys, plugin = plugin, view = view, settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina]), web = " ".join(["$(execpath %s)" % f for f in web])),
         visibility = ["//visibility:public"],
     )

@@ -9,7 +9,9 @@ In work (s-c79583d8): not in an image yet.
 | `forecast/` | what the weather does: plain C++ |
 | `system/weather/package.art` | the model. After a change: `plugins/generate plugins/weather` |
 | `apps/WeatherPlugin/impl/` | the process |
-| `apps/WeatherView/impl/`, `qml/` | the view: `Card` (Nina Live's one line), `Panel`, and `Weather`, the state in words for both |
+| `apps/WeatherView/impl/` | the view's node: the plugin's messages as the state |
+| `web/` | the panels, a page (ivi-core/README.md): Nina Live's weather card as it is (`live/`, NOTICE), the person's yes, and Live's one line for Home |
+| `qml/` | the native panels from before; nothing shows them any more, and they go when the page is seen in a guest |
 | `tests/node-plugin/own/weather.cpp` | its own test, beside the check that every plugin has |
 
 Not there yet, and what each waits for:

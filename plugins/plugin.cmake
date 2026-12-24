@@ -84,6 +84,9 @@ function(ivx_plugin name)
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})
     install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR})
+    if(EXISTS ${here}/web)  # its panels are a page
+        install(DIRECTORY ${here}/web/ DESTINATION ${folder}/web)
+    endif()
     if(EXISTS ${here}/nina)  # else Nina does not take it
         install(DIRECTORY ${here}/nina/ DESTINATION ${folder}/nina)
         install(FILES ${out}/messages.binpb ${out}/bounds.options DESTINATION ${folder}/nina)

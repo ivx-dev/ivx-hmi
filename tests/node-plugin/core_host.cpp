@@ -10,6 +10,7 @@
 //   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |; | for a new line
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
+//                        ITEM of a panel that is a page: #ID, an element in it (text, press)
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
@@ -66,6 +67,15 @@ int main(int argc, char** argv) {
         auto* view = views[name].data();
         return view ? look(view) : nullptr;
     };
+    const auto onPage = [&](const QString& name, const QString& what) -> QString {
+        auto* page = item(name, "page");
+        auto* engine = page ? qmlEngine(page) : nullptr;
+        if (!engine) return "no page";
+        const auto held = engine->evaluate("(function(page, what) { const held = {done: false}; page.runJavaScript(what,"
+                                           " value => { held.value = String(value); held.done = true }); return held })")
+                              .call({engine->toScriptValue<QObject*>(page), what});
+        return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 5000) ? held.property("value").toString() : "slow";
+    };
     const auto carryOut = [&](const QStringList& w) -> QString {
         const auto name = w.value(1), part = w.value(2);
         if (w[0] == "show") {
@@ -105,17 +115,19 @@ int main(int argc, char** argv) {
             if (!held.property("made").toBool()) return "not made " + held.toString();
             return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 8000) ? held.property("reply").toString() : "slow";
         }
+        if (w[0] == "text" && part.startsWith('#'))
+            return onPage(name, "(e => e ? e.innerText : 'nothing')(document.querySelector('" + part + "'))").replace(QChar(10), QChar(124));
+        if (w[0] == "press" && part.startsWith('#')) {
+            const auto at = onPage(name, "(e => { if (!e || e.disabled || !e.offsetParent) return ''; e.scrollIntoView({block: 'center'});"
+                                         " const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join() })"
+                                         "(document.querySelector('" + part + "'))").split(',');
+            if (at.size() != 2) return "not to be pressed";
+            QTest::mouseClick(&window, Qt::LeftButton, {}, item(name, "page")->mapToScene(QPointF(at[0].toDouble(), at[1].toDouble())).toPoint());
+            return "ok";
+        }
         if (w[0] == "text") return item(name, part) ? words(item(name, part)).replace(QChar(10), QChar(124)) : "nothing";
         if (w[0] == "tall") return item(name, part) ? QString::number(item(name, part)->height()) : "nothing";
-        if (w[0] == "page") {
-            auto* page = item(name, "page");
-            auto* engine = page ? qmlEngine(page) : nullptr;
-            if (!engine) return "no page";
-            const auto held = engine->evaluate("(function(page, what) { const held = {done: false}; page.runJavaScript(what,"
-                                               " value => { held.value = String(value); held.done = true }); return held })")
-                                  .call({engine->toScriptValue<QObject*>(page), w.mid(2).join(' ')});
-            return QTest::qWaitFor([&] { return held.property("done").toBool(); }, 5000) ? held.property("value").toString() : "slow";
-        }
+        if (w[0] == "page") return onPage(name, w.mid(2).join(' '));
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {
             auto* at = item(name, part);

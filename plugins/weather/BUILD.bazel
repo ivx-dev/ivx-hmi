@@ -13,4 +13,5 @@ plugin_folder(
         "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
     ],
     view = "//apps/WeatherView/library:WeatherView",
+    web = glob(["web/**"]),
 )

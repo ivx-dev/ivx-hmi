@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     CHECK(says("what is the weather", "weather_now", "WEATHER_OFF") && says("and tomorrow", "weather_ahead", "WEATHER_OFF"));
     std::puts("PASS WN-01 nobody has allowed it: both tools say so, and no weather");
 
-    CHECK(rig.core->press("weather", "weather.play") && says("and now", "weather_now", "WEATHER_NO_PLACE"));
+    CHECK(rig.core->press("weather", "#allow") && says("and now", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-02 the person says yes on the screen: she reads the new state");
 
     CHECK(rig.noTool("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})"));
@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
         met.status = status;
         return rig.show(weather, "settings") && rig.core->press("weather", "weather.set.send_area") &&
                Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "off"; }) &&
-               rig.show(weather, "full") && rig.core->press("weather", "weather.play") &&
+               rig.show(weather, "full") && rig.core->press("weather", "#allow") &&
                Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "unreachable"; });
     };
     const auto why = [&](const char* line, const char* words, const char* phase = "WEATHER_UNREACHABLE") {
