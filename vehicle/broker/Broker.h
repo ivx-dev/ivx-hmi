@@ -21,7 +21,7 @@ public:
 
     Broker(To to, Log log);
     ~Broker();
-    std::array<std::optional<float>, Rows.size()> now() const;  // in the order of Rows
+    std::array<std::optional<Reading>, Rows.size()> now() const;  // in the order of Rows
 
 private:
     struct Impl;

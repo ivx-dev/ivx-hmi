@@ -11,6 +11,12 @@ enum CarAreaSource {
     CarAreaSource_CAR_AREA_STAND_IN = 3;
 }
 
+enum SeatOccupancy {
+    SeatOccupancy_SEAT_NOT_KNOWN = 0;
+    SeatOccupancy_SEAT_TAKEN = 1;
+    SeatOccupancy_SEAT_EMPTY = 2;
+}
+
 message CarAreaCell {
     sint32 latitude_tenths = 1;
     sint32 longitude_tenths = 2;
@@ -39,6 +45,21 @@ message CabinAir {
 }
 
 message CabinAirGet {
+    // empty body
+}
+
+message CabinSeat {
+    string position = 1;
+    SeatOccupancy occupancy = 2;
+    uint64 stay = 3;
+}
+
+message CabinSeats {
+    CarAreaSource source = 1;
+    repeated CabinSeat seat = 2;
+}
+
+message CabinSeatsGet {
     // empty body
 }
 

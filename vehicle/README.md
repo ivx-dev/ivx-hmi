@@ -15,22 +15,28 @@ air driver - 21.5 40
                     a zone: measured, set, fan in percent; `-` for what is not known. `air none`: nothing is.
                     As in a vehicle, only `cabin` is measured, `driver`, `passenger` and `rear` have what is set,
                     and the driver has the one fan; anything else is left out
+seat front_seat taken
+                    or empty; driver_seat and rear_seat as well. Another word, or no line: nobody knows
 car parked          or ready, or driving. Anything else, or no such line: nobody knows
 ```
 
-In the emulator the cabin's air is not the file's when `IVX_VEHICLE_BROKER` has the address of the KUKSA Databroker: then
+In the emulator the cabin's air and its seats are not the file's when `IVX_VEHICLE_BROKER` has the address of the KUKSA Databroker: then
 it is what the simulated vehicle publishes there, and the answer says `CAR_AREA_SIMULATED`. `broker/` reads it, with the
-rules of the design (s-e069938d): five paths and no other (`Readings.h`), a number only when it was published while we
-listened, for five seconds, none when the Databroker is away or hangs. A provider therefore publishes again and again.
+rules of the design (s-e069938d): eight paths and no other (`Readings.h`), a number only when it was published while we
+listened, for five seconds (a seat for three), none when the Databroker is away or hangs. A provider therefore publishes again and again.
 
 | Environment | |
 |---|---|
 | `IVX_VEHICLE_BROKER` | `host:port` |
 | `IVX_VEHICLE_BROKER_CA`, `_NAME` | the certificate's file and the name in it; without a file it is in the clear, for tests |
-| `IVX_VEHICLE_BROKER_TOKEN` | the file of the token, which reads the five paths and nothing else |
+| `IVX_VEHICLE_BROKER_TOKEN` | the file of the token, which reads the eight paths and nothing else |
 
-CMake builds it with `-DIVX_VEHICLE_BROKER=ON` (gRPC, Protobuf). Who sits where, the car's state and its place are not read
+CMake builds it with `-DIVX_VEHICLE_BROKER=ON` (gRPC, Protobuf). The car's state and its place are not read
 of the Databroker yet: the observer of a real car (M1).
+
+Who sits where is for Nina's core alone, presence and never who; no plugin may ask it (ivx `scripts/check_addresses.py`),
+and it is in no log. Each unbroken stretch of taken has a number of its own, given by the observer because only it sees
+every change.
 
 The area is asked of it. Whether the car is parked it tells Theia's State Management, twice a second,
 and whoever needs that reads it there (IVX-EXP §9): IVI Core does (`ivi-core/node/CarWatch.h`), for IVI Experience. When nobody knows it says nothing: after 3 s State

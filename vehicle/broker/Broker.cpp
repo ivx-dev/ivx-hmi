@@ -37,6 +37,7 @@ std::string content(const std::string& path) {
 std::optional<float> number(const kuksa::Datapoint& point, Use use) {
     const auto& v = point.value();
     if (use == Use::Fan) return v.typed_value_case() == kuksa::Value::kUint32 ? std::optional(float(v.uint32())) : std::nullopt;
+    if (use == Use::Seat) return v.string() == "OCCUPIED" ? std::optional(1.f) : v.string() == "EMPTY" ? std::optional(0.f) : std::nullopt;
     return v.typed_value_case() == kuksa::Value::kFloat ? std::optional(v.float_()) : std::nullopt;
 }
 
@@ -47,7 +48,7 @@ struct Broker::Impl {
     Log log;
     mutable std::mutex mutex;
     std::condition_variable wake;
-    Readings readings;                     // under the mutex, as the next two
+    Readings readings{boot()};             // under the mutex, as the next two
     bool stopping = false;
     grpc::ClientContext* reading = nullptr;  // the call that is waiting, to be cancelled
     std::string said;
@@ -151,8 +152,8 @@ struct Broker::Impl {
 Broker::Broker(To to, Log log) : impl_(std::make_unique<Impl>(std::move(to), std::move(log))) {}
 Broker::~Broker() = default;
 
-std::array<std::optional<float>, Rows.size()> Broker::now() const {
-    std::array<std::optional<float>, Rows.size()> out;
+std::array<std::optional<Reading>, Rows.size()> Broker::now() const {
+    std::array<std::optional<Reading>, Rows.size()> out;
     std::lock_guard lock(impl_->mutex);
     for (size_t i = 0; i < Rows.size(); ++i) out[i] = impl_->readings.at(i, boot());
     return out;

@@ -62,7 +62,7 @@ struct Provider {
         context.set_deadline(std::chrono::system_clock::now() + 2s);
         context.set_wait_for_ready(true);
         kuksa_v2::PublishValueRequest request;
-        request.mutable_signal_id()->set_path("Vehicle.Cabin.HVAC." + path);
+        request.mutable_signal_id()->set_path((path.rfind("Seat.", 0) ? "Vehicle.Cabin.HVAC." : "Vehicle.Cabin.") + path);
         fill(*request.mutable_data_point());
         kuksa_v2::PublishValueResponse response;
         const auto status = stub->PublishValue(&context, request, &response);
@@ -71,6 +71,7 @@ struct Provider {
     }
     bool number(const std::string& path, float v) { return put(path, [&](auto& p) { p.mutable_value()->set_float_(v); }); }
     bool fan(uint32_t v) { return put("Station.Row1.Driver.FanSpeed", [&](auto& p) { p.mutable_value()->set_uint32(v); }); }
+    bool seat(const std::string& which, const std::string& v) { return put("Seat." + which + ".OccupancyStatus", [&](auto& p) { p.mutable_value()->set_string(v); }); }
     bool none(const std::string& path) { return put(path, [](auto&) {}); }
 };
 

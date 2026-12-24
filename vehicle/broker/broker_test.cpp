@@ -45,7 +45,7 @@ int main(int, char** argv) {
     test::Provider provider(*databroker);
     CHECK(provider.number(Cabin, 21.5f));  // before anybody listens
     auto broker = listener(databroker->data + "/reader.token");
-    CHECK(within(5000, [&] { return says("reading 4 of 5; not Vehicle.Cabin.HVAC.Station.Row2.Driver.Temperature (denied)"); }));
+    CHECK(within(5000, [&] { return says("reading 6 of 8; not Vehicle.Cabin.HVAC.Station.Row2.Driver.Temperature (denied) Vehicle.Cabin.Seat.Row2.DriverSide.OccupancyStatus (denied)"); }));
     std::this_thread::sleep_for(300ms);
     CHECK(!broker->now()[0]);
     CHECK(provider.number(Cabin, 21.5f) && within(1000, [&] { return broker->now()[0] == 21.5f; }));
@@ -69,7 +69,7 @@ int main(int, char** argv) {
         databroker->end(signal);
         CHECK(within(1000, [&] { return !broker->now()[0] && !broker->now()[1]; }) && within(2500, [&] { return says("lost"); }));
         databroker->start();
-        CHECK(within(8000, [&] { return says("reading 4 of 5"); }) && !broker->now()[0]);
+        CHECK(within(8000, [&] { return says("reading 6 of 8"); }) && !broker->now()[0]);
         CHECK(within(5000, [&] { return provider.number(Cabin, 23.f) && (std::this_thread::sleep_for(100ms), broker->now()[0] == 23.f); }));
     }
     std::puts("PASS VO-03 the Databroker is killed, and ended in order: no number at once, and it listens again");
@@ -79,7 +79,7 @@ int main(int, char** argv) {
     ::kill(databroker->pid, SIGSTOP);
     CHECK(within(2500, [&] { return !broker->now()[0]; }) && within(1000, [&] { return says("lost"); }));  // sooner than its age
     ::kill(databroker->pid, SIGCONT);
-    CHECK(within(8000, [&] { return says("reading 4 of 5"); }));
+    CHECK(within(8000, [&] { return says("reading 6 of 8"); }));
     CHECK(within(3000, [&] { return provider.number(Cabin, 24.f) && (std::this_thread::sleep_for(100ms), broker->now()[0] == 24.f); }));
     std::puts("PASS VO-04 the Databroker hangs: the question a second notices");
 

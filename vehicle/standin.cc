@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -69,6 +70,21 @@ CabinAir air() {
     return m;
 }
 
+// Lines "seat POSITION taken" or "empty"; a seat with another word or no line is not known.
+CabinSeats seats(VehicleObserverState& s) {
+    CabinSeats m{};
+    m.source = CAR_AREA_STAND_IN;
+    for (const std::string position : {"driver_seat", "front_seat", "rear_seat"}) {
+        auto& seat = m.seat[m.seat_count++];
+        seat.position[position.copy(seat.position, sizeof seat.position - 1)] = '\0';
+        const auto word = said("seat " + position);
+        seat.occupancy = word == "taken" ? SEAT_TAKEN : word == "empty" ? SEAT_EMPTY : SEAT_NOT_KNOWN;
+        if (seat.occupancy != SEAT_TAKEN) s.stays.erase(position);
+        else if (seat.stay = s.stays[position]; !seat.stay) seat.stay = s.stays[position] = ++s.stay;
+    }
+    return m;
+}
+
 CarArea area() {
     CarArea m{};
     m.source = CAR_AREA_STAND_IN;
@@ -88,14 +104,28 @@ CabinAir simulated(const ivx::vehicle::Broker& broker) {
     m.source = CAR_AREA_SIMULATED;
     const auto now = broker.now();
     for (size_t i = 0; i < now.size(); ++i) {
-        if (!now[i]) continue;
         const auto& row = ivx::vehicle::Rows[i];
+        if (!now[i] || row.use == ivx::vehicle::Use::Seat) continue;
         const auto end = std::begin(m.zone) + m.zone_count;
         auto z = std::find_if(std::begin(m.zone), end, [&](const auto& zone) { return row.zone == zone.zone; });
         if (z == end) z->zone[row.zone.copy(z->zone, sizeof z->zone - 1)] = '\0', ++m.zone_count;
-        if (row.use == ivx::vehicle::Use::Measured) z->celsius[z->celsius_count++] = *now[i];
-        if (row.use == ivx::vehicle::Use::Set) z->set_celsius[z->set_celsius_count++] = *now[i];
-        if (row.use == ivx::vehicle::Use::Fan) z->fan_percent[z->fan_percent_count++] = static_cast<uint32_t>(*now[i]);
+        if (row.use == ivx::vehicle::Use::Measured) z->celsius[z->celsius_count++] = now[i]->value;
+        if (row.use == ivx::vehicle::Use::Set) z->set_celsius[z->set_celsius_count++] = now[i]->value;
+        if (row.use == ivx::vehicle::Use::Fan) z->fan_percent[z->fan_percent_count++] = static_cast<uint32_t>(now[i]->value);
+    }
+    return m;
+}
+CabinSeats simulatedSeats(const ivx::vehicle::Broker& broker) {
+    CabinSeats m{};
+    m.source = CAR_AREA_SIMULATED;
+    const auto now = broker.now();
+    for (size_t i = 0; i < now.size(); ++i) {
+        const auto& row = ivx::vehicle::Rows[i];
+        if (row.use != ivx::vehicle::Use::Seat) continue;
+        auto& seat = m.seat[m.seat_count++];
+        seat.position[row.zone.copy(seat.position, sizeof seat.position - 1)] = '\0';
+        seat.occupancy = !now[i] ? SEAT_NOT_KNOWN : now[i]->stay ? SEAT_TAKEN : SEAT_EMPTY;
+        if (now[i]) seat.stay = now[i]->stay;
     }
     return m;
 }
@@ -104,7 +134,10 @@ std::unique_ptr<ivx::vehicle::Broker> theBroker;
 
 }  // namespace
 
-void VehicleObserver::init(VehicleObserverState&) {
+void VehicleObserver::init(VehicleObserverState& s) {
+    timespec up{};
+    clock_gettime(CLOCK_BOOTTIME, &up);  // above all that one before us has given
+    s.stay = uint64_t(up.tv_sec) * 1000 + uint64_t(up.tv_nsec) / 1000000;
 #ifdef IVX_VEHICLE_BROKER
     const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
     if (const auto address = set("IVX_VEHICLE_BROKER"); !address.empty())
@@ -118,6 +151,7 @@ void VehicleObserver::init(VehicleObserverState&) {
 
 void VehicleObserver::handle_info(const char* info, VehicleObserverState& s) {
     if (std::string_view(info) != "tick") return;
+    seats(s);  // a change that nobody asks about in time is one too
     const auto car = said("car");
     system_services_sm_VehicleObserved m{};
     if (car == "parked") m.state = system_services_sm_VehicleState_VehicleState_VEHICLE_PARKED;
@@ -143,6 +177,13 @@ CabinAir VehicleObserver::handle_call(const CabinAirGet&, VehicleObserverState&)
     if (theBroker) return simulated(*theBroker);
 #endif
     return air();
+}
+
+CabinSeats VehicleObserver::handle_call(const CabinSeatsGet&, VehicleObserverState& s) {
+#ifdef IVX_VEHICLE_BROKER
+    if (theBroker) return simulatedSeats(*theBroker);
+#endif
+    return seats(s);
 }
 
 }  // namespace system_vehicle_observer

@@ -3,6 +3,7 @@
 #include "CarWatch.h"
 #include "NodeRef.hh"
 #include "TipcMux.hh"
+#include "lib/VehicleObserver.hh"
 #include "system/services/sm/sm.pb.h"
 
 #include <atomic>
@@ -60,6 +61,22 @@ static bool coreHas(ivx::CarState wanted) {
     return core == wanted;
 }
 
+struct Observer { static constexpr const char* kNodeName = "vehicle_observer"; };
+static std::string seats(uint64_t* front) {
+    using namespace system_vehicle_observer;
+    rt::RemoteRef<Observer, 0xD0495201u, 0u> observer;
+    if (!observer.connect(2000)) return "nobody";
+    const auto r = rt::call<CabinSeats>(observer, CabinSeatsGet{}, 0, 500);
+    if (r.tag != rt::CallTag::Reply || r.reply.source != CAR_AREA_STAND_IN) return "no answer";
+    std::string out;
+    for (size_t i = 0; i < r.reply.seat_count; ++i) {
+        const auto& s = r.reply.seat[i];
+        out += std::string(s.position) + (s.occupancy == SEAT_TAKEN ? " taken|" : s.occupancy == SEAT_EMPTY ? " empty|" : " ?|");
+        if (front && std::string(s.position) == "front_seat") *front = s.stay;
+    }
+    return out;
+}
+
 int main(int, char** argv) {
     using ivx::CarState;
     enum { Running = 2, Parked = 6, Ready = 7, Driving = 8 };
@@ -95,7 +112,17 @@ int main(int, char** argv) {
     CHECK(becomes(Running, 6000) && coreHas(CarState::Unknown));
     std::puts("PASS ready, driving, and a word that is none: nobody knows");
 
-    say("car parked\n");
+    uint64_t first = 0, second = 0, third = 0;
+    say("");
+    CHECK(seats(nullptr) == "driver_seat ?|front_seat ?|rear_seat ?|");
+    say("seat front_seat taken\nseat rear_seat empty\nseat driver_seat asleep\n");
+    CHECK(seats(&first) == "driver_seat ?|front_seat taken|rear_seat empty|" && first && (seats(&second), second == first));
+    say("seat front_seat empty\n");
+    std::this_thread::sleep_for(std::chrono::seconds(1));  // nobody asks
+    say("seat front_seat taken\ncar parked\n");
+    CHECK((seats(&second), second > first));
+    std::puts("PASS a seat is not known without its line, and each stay has its number");
+
     CHECK(becomes(Parked, 2000));
     CHECK(coreHas(CarState::Parked));
     kill(car, SIGKILL);
@@ -103,6 +130,7 @@ int main(int, char** argv) {
     std::puts("PASS its end is no parked car");
     const int again = start(argv[2]);
     CHECK(coreHas(CarState::Parked));
+    CHECK((seats(&third), third > second));  // the stand-in started again: another stay
     kill(sm, SIGKILL);
     CHECK(coreHas(CarState::Unknown));
     std::puts("PASS State Management's end is none either");

@@ -16,7 +16,7 @@ int main() {
     r.take(0, 21.5f, 100, 1100);
     CHECK(!r.at(0, 1100));
     r.take(0, 21.5f, 200, 1200);  // the same value, published again
-    CHECK(r.at(0, 1200) == 21.5f && r.at(0, 1200 + Readings::Age - 1) == 21.5f && !r.at(0, 1200 + Readings::Age));
+    CHECK(r.at(0, 1200) == 21.5f && r.at(0, 1200 + Readings::age(0) - 1) == 21.5f && !r.at(0, 1200 + Readings::age(0)));
     CHECK(!r.at(1, 1200));
     r.take(0, 22.f, 50, 2000);  // the Databroker's clock was set back
     CHECK(r.at(0, 6999) == 22.f && !r.at(0, 7000));
@@ -37,5 +37,30 @@ int main() {
     CHECK(!r.at(4, 3000));
     r.take(4, 10.f, 3, 3100);
     CHECK(!r.at(4, 3100));
+    Readings seats(100);
+    const auto stay = [&](uint64_t now) { const auto is = seats.at(5, now); return is ? int(is->stay) : -1; };
+    seats.take(5, 1.f, 1, 1000);
+    CHECK(stay(1000) == -1);
+    seats.take(5, 1.f, 2, 1000);
+    CHECK(stay(1000) == 101 && stay(3999) == 101 && stay(4000) == -1);
+    seats.take(5, 1.f, 3, 3999);
+    CHECK(stay(6998) == 101);  // published in time: the same stay
+    seats.take(5, 1.f, 4, 6999);
+    CHECK(stay(6999) == 102);  // a moment too late: somebody else may sit there
+    seats.take(5, 0.f, 5, 7000);
+    CHECK(stay(7000) == 0 && seats.at(5, 7000) == 0.f);
+    seats.take(5, 1.f, 6, 7100);
+    CHECK(stay(7100) == 103);
+    seats.take(5, std::nullopt, 7, 7200);
+    seats.take(5, 1.f, 8, 7300);
+    CHECK(stay(7300) == 104);
+    seats.take(6, 1.f, 1, 7300);
+    seats.take(6, 1.f, 2, 7300);
+    CHECK(seats.at(6, 7300)->stay == 105 && stay(7300) == 104);
+    seats.restart();
+    seats.take(5, 1.f, 9, 7400);
+    seats.take(5, 1.f, 10, 7500);
+    CHECK(stay(7500) == 106);  // the connection was lost between
+    std::puts("PASS a stay is one unbroken stretch of taken, and no number comes twice");
     std::puts("PASS a number counts when it was published while we listened, for five seconds, and only inside its limits");
 }

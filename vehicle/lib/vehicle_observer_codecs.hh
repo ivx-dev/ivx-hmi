@@ -45,6 +45,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirGet)
 #define THEIA_CODEC_system_vehicle_observer_CabinAir
 THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAir)
 #endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinSeatsGet
+#define THEIA_CODEC_system_vehicle_observer_CabinSeatsGet
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinSeatsGet)
+#endif
+#ifndef THEIA_CODEC_system_vehicle_observer_CabinSeats
+#define THEIA_CODEC_system_vehicle_observer_CabinSeats
+THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinSeats)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `CarAreaSource` / `CAR_AREA_SOURCE_UNKNOWN`
@@ -58,4 +66,8 @@ inline constexpr CarAreaSource CAR_AREA_SOURCE_UNKNOWN = system_vehicle_observer
 inline constexpr CarAreaSource CAR_AREA_VEHICLE = system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_VEHICLE;
 inline constexpr CarAreaSource CAR_AREA_SIMULATED = system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_SIMULATED;
 inline constexpr CarAreaSource CAR_AREA_STAND_IN = system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_STAND_IN;
+using SeatOccupancy = system_vehicle_observer_SeatOccupancy;
+inline constexpr SeatOccupancy SEAT_NOT_KNOWN = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_NOT_KNOWN;
+inline constexpr SeatOccupancy SEAT_TAKEN = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_TAKEN;
+inline constexpr SeatOccupancy SEAT_EMPTY = system_vehicle_observer_SeatOccupancy_SeatOccupancy_SEAT_EMPTY;
 }  // namespace system_vehicle_observer
