@@ -128,6 +128,26 @@ int main() {
         s.take(s.due(0)->number, status(429), 0);
         CHECK(s.state(0) == State::Unreachable && !s.due(Source::kLeast - 1) && s.due(Source::kLeast));
     }
+    // The service itself, also while an old forecast is still shown.
+    {
+        Source s;
+        s.allow(true, 0);
+        s.place(kOslo, 0);
+        CHECK(s.service() == Service::Untried);
+        s.take(s.due(0)->number, good(), 0);
+        CHECK(s.service() == Service::Well);
+        s.place(Area{500, 0}, 1);  // another place, the same service
+        CHECK(s.service() == Service::Well);
+        s.take(s.due(1)->number, good(), 1);
+        s.take(s.due(3700)->number, status(500), 3700);
+        CHECK(s.state(3700) == State::Ready && s.service() == Service::Unreachable);
+        s.take(s.due(3800)->number, status(403), 3800);
+        CHECK(s.state(3800) == State::Ready && s.service() == Service::Refuses);
+        s.take(s.due(6000)->number, good(), 6000);
+        CHECK(s.service() == Service::Well);
+        s.allow(false, 6001);
+        CHECK(s.service() == Service::Untried);
+    }
     {
         Source s;
         s.allow(true, 0);

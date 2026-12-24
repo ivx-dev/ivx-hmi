@@ -48,6 +48,7 @@ void Source::forget(int64_t now) {
 void Source::allow(bool yes, int64_t now) {
     if (yes == allowed_) return;
     allowed_ = yes;
+    service_ = Service::Untried;
     if (!yes) area_.reset();
     forget(now);
 }
@@ -73,7 +74,8 @@ std::optional<Request> Source::due(int64_t now) {
     return out;
 }
 
-void Source::failed(std::string why, int64_t wait, int64_t now) {
+void Source::failed(std::string why, int64_t wait, int64_t now, Service service) {
+    service_ = service;
     asking_.reset();
     why_ = std::move(why);
     next_ = now + std::max(wait, retry_);
@@ -87,7 +89,7 @@ void Source::take(uint64_t number, const Answer& answer, int64_t now) {
         if (answer.status == 0) return failed("the weather service did not answer", 0, now);
         // It refuses us, or asks for fewer requests: no second try soon.
         if (answer.status == 403 || answer.status == 429)
-            return failed("the weather service refuses: " + std::to_string(answer.status), kLeast, now);
+            return failed("the weather service refuses: " + std::to_string(answer.status), kLeast, now, Service::Refuses);
         if (answer.status != 200)
             return failed("the weather service answered " + std::to_string(answer.status), 0, now);
         std::string why;
@@ -99,6 +101,7 @@ void Source::take(uint64_t number, const Answer& answer, int64_t now) {
     }
     asking_.reset();
     confirmed_ = now;
+    service_ = Service::Well;
     why_.clear();
     retry_ = kFirstRetry;
     next_ = now + std::clamp(freshFor(answer.date, answer.expires), kLeast, kMost);

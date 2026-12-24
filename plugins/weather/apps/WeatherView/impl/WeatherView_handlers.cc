@@ -2,6 +2,7 @@
 #include "lib/WeatherView.hh"
 
 #include "SettingsView.h"
+#include "lib/ivx_plugin_codecs.hh"
 #include "settings.hh"
 
 namespace system_weather {
@@ -20,6 +21,17 @@ QString word(WeatherPhase p) {
     }
 }
 
+QString word(system_ivx_plugin::PluginLink l) {
+    using namespace system_ivx_plugin;
+    switch (l) {
+    case PLUGIN_LINK_WELL: return "well";
+    case PLUGIN_LINK_UNSET: return "unset";
+    case PLUGIN_LINK_UNREACHABLE: return "unreachable";
+    case PLUGIN_LINK_REFUSED: return "refused";
+    default: return {};
+    }
+}
+
 }  // namespace
 
 std::optional<WeatherState> WeatherInView::read(Ref& plugin) {
@@ -29,7 +41,7 @@ std::optional<WeatherState> WeatherInView::read(Ref& plugin) {
 }
 
 QVariantMap WeatherInView::map(const State& s) {
-    QVariantMap out{{"phase", word(s.phase)}, {"standIn", s.stand_in}, {"invented", s.invented}};
+    QVariantMap out{{"phase", word(s.phase)}, {"link", word(s.stamp.link)}, {"standIn", s.stand_in}, {"invented", s.invented}};
     if (s.now_count) {
         out["celsius"] = s.now[0].celsius;
         out["words"] = QString::fromUtf8(s.now[0].words);

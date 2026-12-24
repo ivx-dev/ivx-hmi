@@ -18,7 +18,8 @@ QtObject {
         noPlace: qsTr("The car does not know where it is"),
         loading: qsTr("Asking for the forecast…"),
         ready: now.low === undefined ? "" : qsTr("Today %1 to %2").arg(Math.round(now.low)).arg(degrees(now.high)),
-        unreachable: qsTr("The weather service does not answer")
+        unreachable: now.link === "unset" ? qsTr("The weather service is not set up in this car")
+            : now.link === "refused" ? qsTr("The weather service refuses to answer") : qsTr("The weather service does not answer")
     })[phase] ?? ""
     readonly property string caution: ready && invented ? qsTr("Stand-in: not a real forecast")
         : now.standIn === true ? qsTr("Stand-in: not the car's place") : ""

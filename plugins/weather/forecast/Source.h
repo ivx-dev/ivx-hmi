@@ -36,6 +36,9 @@ enum class State {
     Unreachable,  // no forecast, and the service does not answer
 };
 
+// The service itself, whether or not an old forecast is still good.
+enum class Service { Untried, Well, Unreachable, Refuses };
+
 class Source {
 public:
     static constexpr int64_t kLeast = 30 * 60;       // s between two requests that went well
@@ -55,14 +58,16 @@ public:
     const std::vector<Step>& steps(int64_t now) const;
     // Seconds since the service last stood by this forecast.
     int64_t age(int64_t now) const { return now - confirmed_; }
+    Service service() const { return service_; }  // as its last answer was, since the yes
     const std::string& why() const { return why_; }  // the last request's failure; "" after one that went well
 
 private:
     void forget(int64_t now);
-    void failed(std::string why, int64_t wait, int64_t now);
+    void failed(std::string why, int64_t wait, int64_t now, Service service = Service::Unreachable);
     bool kept(int64_t now) const { return !steps_.empty() && now - confirmed_ < kKept; }
 
     bool allowed_ = false;
+    Service service_ = Service::Untried;
     std::optional<Area> area_;   // where the car is
     std::optional<Area> of_;     // what steps_ is the forecast of
     std::vector<Step> steps_;

@@ -56,6 +56,9 @@ M = [
  (S, "a tunnel forgets the forecast", "if (!area) return;", "if (!area) return forget(now);"),
  (S, "the place beside asked as unchanged", "if (kept(now) && of_ == area_)", "if (kept(now))"),
  (S, "minus lost under one degree", '(tenths < 0 ? "-" : "") + std::to_string(whole / 10)', "std::to_string(tenths / 10)"),
+ (S, "a no from the service told as silence", ", kLeast, now, Service::Refuses)", ", kLeast, now)"),
+ (S, "a service that is well again is not", "    service_ = Service::Well;\n", ""),
+ (S, "a no keeps what the service was", "    service_ = Service::Untried;\n", ""),
  ("Source.h", "an old forecast shown for ever", "!steps_.empty() && now - confirmed_ < kKept", "!steps_.empty()"),
 ]
 part = sys.argv[1] if len(sys.argv) > 1 else ""

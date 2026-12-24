@@ -59,10 +59,23 @@ void put(system_weather_WeatherDay& to, const w::Day& from) {
     put(to.words, from.condition);
 }
 
+// Without the person's yes or somebody to name there is nothing to be reached: that is no fault of the service.
+PluginLink link(const WeatherPluginState& s) {
+    if (!s.get || !s.settings->now().send_area) return PLUGIN_LINK_UNSET;
+    switch (s.source.service()) {
+    case w::Service::Untried: return PLUGIN_LINK_UNKNOWN;
+    case w::Service::Well: return PLUGIN_LINK_WELL;
+    case w::Service::Unreachable: return PLUGIN_LINK_UNREACHABLE;
+    case w::Service::Refuses: return PLUGIN_LINK_REFUSED;
+    }
+    return PLUGIN_LINK_UNKNOWN;
+}
+
 template <class M> void stamp(M& m, const WeatherPluginState& s) {
     m.has_stamp = true;
     put(m.stamp.start, s.start);
     m.stamp.revision = s.revision;
+    m.stamp.link = link(s);
 }
 
 WeatherState whole(const WeatherPluginState& s) {
@@ -82,7 +95,7 @@ WeatherState whole(const WeatherPluginState& s) {
 
 // Two states that say the same are one: the view and Nina are told of a change only.
 std::string words(const WeatherState& m) {
-    std::string out = std::to_string(m.phase) + (m.stand_in ? "|stand-in" : "");
+    std::string out = std::to_string(m.phase) + '|' + std::to_string(m.stamp.link) + (m.stand_in ? "|stand-in" : "");
     if (m.now_count) out += '|' + std::to_string(m.now[0].day) + '|' + std::to_string(m.now[0].hour) + '|' + std::to_string(m.now[0].celsius) + '|' + m.now[0].words;
     if (m.today_count) out += '|' + std::to_string(m.today[0].day) + '|' + std::to_string(m.today[0].low) + '|' +
                               std::to_string(m.today[0].high) + '|' + std::to_string(m.today[0].rain) + '|' + m.today[0].words;
