@@ -246,6 +246,17 @@ int main(int argc, char** argv) {
         Rig::wait([] { return false; }, 1000);
         CHECK(js(card + ".same + ' ' + " + card + ".playing + ' ' + " + card + ".hasAttribute('small')") == QString("1 true ") + (QString(kind) == "card" ? "true" : "false"));
     }
+    // As the System UI does it: the page is hidden for a moment on the way, and that is not left.
+    for (const char* move : {"full", "card", "pane 60", "card 60", "full 60", "pane"}) {
+        js("(globalThis.paused = 0, addEventListener('message', () => paused += !" + card + ".playing), 1)");
+        CHECK(rig.core->ask(QString("move videos ") + move) == "ok" && says("ivx.kind", QString(move).section(' ', 0, 0)));
+        Rig::wait([] { return false; }, 1500);
+        const auto so = js("[document.hidden, " + card + ".same, " + card + ".playing, paused].join()");
+        if (so != "false,1,true,0") qCritical() << move << so;
+        CHECK(so == "false,1,true,0");
+    }
+    CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));     // and this one is
+    CHECK(rig.core->ask("unhide videos") == "ok");
     CHECK(asked.count("www.youtube-nocookie.com /embed/videoseries") == players);
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
     CHECK(rig.supervisor->end());

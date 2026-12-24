@@ -22,6 +22,7 @@ let card = null, playing = false, said = 0, done = ivx.state.number ?? null, ans
 let back = false     // it was playing when its pane was folded away or the car moved: it goes on when that is over
 let asked = 0        // when it was told to play, until it does
 let held = "", since = 0     // why nobody may see it or does: it is paused; since when
+let hidden = document.hidden, leaves = 0     // a page that is moved to another place is hidden for a moment, and nobody has left it
 const frame = () => card.shadowRoot.querySelector("iframe")
 const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "stop" comes when nobody answers it
 
@@ -101,12 +102,12 @@ function show() {
     const may = chosen && ivx.available
     if (may && ivx.typing && on && !card) open()
     if (!may && card) close()
-    const why = !card ? "" : (document.hidden ? "hidden " : "") + (ivx.typing ? "" : "moving ") + (small && !ivx.seen ? "scrolled " : "") + (on ? "" : "away")
+    const why = !card ? "" : (hidden ? "hidden " : "") + (ivx.typing ? "" : "moving ") + (small && !ivx.seen ? "scrolled " : "") + (on ? "" : "away")
     if (why !== held) {
         if (!held) since = Date.now()
         held = why
         card.style.visibility = ivx.typing && on ? "" : "hidden"       // at once: the player need not answer for it
-        held ? hold(small || !document.hidden || ivx.folded) : goOn()
+        held ? hold(small || !hidden || ivx.folded) : goOn()
     }
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
@@ -163,13 +164,17 @@ ivx.addEventListener("state", () => {
         return show()
     }
     if (order === "play" && held) {      // what had interrupted it is over, and nobody sees it
-        back = on && (small || !document.hidden || ivx.folded)
+        back = on && (small || !hidden || ivx.folded)
         return say("paused")
     }
     card.cmd(order === "play" ? "playVideo" : "pauseVideo")
 })
 // A panel that is left, or folded away, is hidden and not closed: a film that nobody sees is paused.
-document.addEventListener("visibilitychange", show)
+document.addEventListener("visibilitychange", () => {
+    clearTimeout(leaves)
+    const now = () => { hidden = document.hidden; show() }
+    document.hidden && !ivx.folded ? leaves = setTimeout(now, 300) : now()
+})
 setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
