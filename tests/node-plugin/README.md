@@ -59,6 +59,10 @@ variable of your shell. The radio and the news have it:
 DRIVE=/path/to/count.sh DRIVE_SECONDS=3600 scripts/with-nina web_radio
 ```
 
+`own/NAME_judge_nina.cpp` runs with a judge of the plugin's deeds in her core: nina-car's stand-in `steward`, in a bench build of
+her (`-judge`, which no product has), with the vehicle's stand-in to say who sits where. `test_air`'s has the driver's zone,
+which goes on whoever sits in the rear, and the rear's, which does not.
+
 `own/counter.cpp` also makes its plugin fail until the supervisor gives it up (CO-04) and starts it again from IVI Core
 (CO-05). In the rig, as in the image, each plugin is in a group of its own with `on_limit: stop_group`, and its node's
 address in the entry (`nodes`) is what IVI Core finds it by.

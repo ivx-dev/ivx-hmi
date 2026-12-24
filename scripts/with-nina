@@ -16,14 +16,22 @@ checks=${package}_with_nina
 [ ! -f "tests/node-plugin/own/${package}_nina.cpp" ] || checks="$checks ${package}_own_with_nina"
 served=$(grep '^served_by: *nina' "$(folder "$package")/plugin.yaml" || true)
 [ -z "$served" ] || checks=${package}_own_with_nina  # she has its node: nothing of it is read by her, and nothing else to kill
+if [ -f "tests/node-plugin/own/${package}_judge_nina.cpp" ]; then
+    # A core that takes a judge from a folder is a bench build, which no product has: this test alone runs with it.
+    checks="$checks ${package}_judge_with_nina"
+    mkdir -p "$cache/bench"
+    programs_as bench "$cache/bench/" nina-car-core
+fi
 for check in $checks; do scripts/bazel run --script_path="$tmp/$check" "//tests/node-plugin:$check"; done
 unpack "$package" "$tmp"
 [ -n "$served" ] || readable "$package" "$tmp"  # her own reader, on what is installed
 for check in $checks; do
+    core=$cache/bin/nina-car-core judge=
+    case $check in *_judge_with_nina) core=$cache/bench/nina-car-core judge=$car/core/carcore/port/testjudge/steward/rules/build ;; esac
     {
         ended=0
-        TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
-            "$tmp/$check" "$cache/bin/nina-car-core" "$cache/bin/nina-car-try" "$personality" || ended=$?
+        JUDGE=$judge TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; exec "$@"' sh \
+            "$tmp/$check" "$core" "$cache/bin/nina-car-try" "$personality" || ended=$?
         echo "$ended" >"$tmp/ended"
     } 2>&1 | tee "$tmp/log"
     ended=$(cat "$tmp/ended")

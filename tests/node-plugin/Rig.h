@@ -54,6 +54,7 @@ struct Rig {
         for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);
         if (i < args_.size() && args_[i].endsWith("/vehicle-standin")) vehicle_ = QFileInfo(args_[i++]).canonicalFilePath();
         her_ = args_.mid(i);
+        if (const auto judge = qEnvironmentVariable("JUDGE"); !judge.isEmpty()) judge_ = {"-judge", judge};  // only a bench build of her core has it
         need(!plugins.empty() && (her_.isEmpty() || her_.size() == 3));
     }
 
@@ -93,8 +94,8 @@ struct Rig {
             if (!setUp_ && run(her_[1], {"-setup", "-home", home}).first != 0) return false;
             setUp_ = true;
             nina_ = QFileInfo(her_[0]).canonicalFilePath();
-            children << worker("nina_car_core", {nina_, "-home", home, "-grpc", "unix:" + sock, "-rules", her_[2], "-plugins", root + "/plugins",
-                                                 "-platform", root + "/platform.yaml"},
+            children << worker("nina_car_core", QStringList{nina_, "-home", home, "-grpc", "unix:" + sock, "-rules", her_[2], "-plugins", root + "/plugins",
+                                                 "-platform", root + "/platform.yaml"} + judge_,
                                {{"LD_LIBRARY_PATH", ""}, {"HOME", home}}, {{"shutdown", 5000}, {"nodes", node("nina_agent", "0xD0495305", 0)}});
         }
         auto manifest = tree("root", children);
@@ -226,7 +227,7 @@ struct Rig {
     static constexpr int MemoryLimit = 1 << 30;
 
 private:
-    QStringList args_, her_;
+    QStringList args_, her_, judge_;
     QString nina_, vehicle_;
     bool setUp_ = false;  // her home, once
 };
