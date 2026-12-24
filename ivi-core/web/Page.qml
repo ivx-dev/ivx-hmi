@@ -10,7 +10,10 @@ Content {
     required property QtObject link      // WebPages.cpp PageLink
     required property QtObject profile
     required property url address
-    required property bool whole
+    required property string kind       // changes while it stands, of a page that moves (Registry::present)
+    readonly property bool whole: kind === "full" || kind === "pane"
+    onKindChanged: { seen = true; tell() }
+    function leave() { anchors.fill = undefined }       // before another Frame takes it
     property bool listens: false
     property var ends: []                               // of its process, ms, those of the last minute
     readonly property bool stopped: ends.length >= 3
@@ -37,7 +40,7 @@ Content {
     contentHeight: stopped ? start.height : whole ? Math.max(link.height, 1) : web.height
 
     function tell() {
-        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing, folded: model.folded, seen: seen}) + ")")
+        if (listens) web.runJavaScript("ivx.told(" + link.text({state: model.state, available: model.available, link: model.link, typing: model.typing, folded: model.folded, seen: seen, kind: kind}) + ")")
     }
     Connections {
         target: content.model

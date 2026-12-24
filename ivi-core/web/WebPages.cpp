@@ -420,7 +420,7 @@ public:
         QQmlComponent component(engine, QUrl("qrc:/ivx/web/Page.qml"));
         std::unique_ptr<QObject> made(component.createWithInitialProperties(
             {{"model", QVariant::fromValue(model)}, {"link", QVariant::fromValue(static_cast<QObject*>(link.get()))},
-             {"profile", QVariant::fromValue(static_cast<QObject*>(profile_))}, {"address", url}, {"whole", kind == "full" || kind == "pane"}}));
+             {"profile", QVariant::fromValue(static_cast<QObject*>(profile_))}, {"address", url}, {"kind", kind}}));
         auto* item = qobject_cast<QQuickItem*>(made.get());
         if (!item) {
             *error = made ? QString("not an item") : QString("%1 %2").arg(component.status()).arg(component.errorString());

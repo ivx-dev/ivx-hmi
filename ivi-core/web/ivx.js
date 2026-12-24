@@ -18,7 +18,8 @@
 //                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it.
 //                                     rest: how many places are before it and after it, [n, n]; past them the dial goes on
 //                                     to what is beside the page
-//   ivx.kind                          card, full or pane
+//   ivx.kind                          card, full or pane; of a plugin with `view: {moves: true}` it changes, with the event "state":
+//                                     the same page is the card and then the opened panel, and is not loaded anew
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
 globalThis.ivx = new class extends EventTarget {
@@ -117,7 +118,7 @@ globalThis.ivx = new class extends EventTarget {
         addEventListener("load", () => this.#post("ready", {}))
         // A page as high as its content scrolls nothing: a finger and a wheel scroll what it stands in, but for a place in
         // the page that takes them. An element that takes some touches only says `data-scrolls` at the pointerdown of another.
-        if (this.kind === "full") return
+        const whole = () => this.kind === "full"
         const own = event => event.composedPath().some(at => {
             if (!(at instanceof Element) || at.hasAttribute("data-scrolls")) return false
             if (at.localName === "input" && at.type === "range") return true
@@ -125,7 +126,7 @@ globalThis.ivx = new class extends EventTarget {
             return event.type !== "wheel" && !/auto|manipulation|pan-y/.test(style.touchAction) ||
                    /auto|scroll/.test(style.overflowY) && at.scrollHeight > at.clientHeight + 1 && at !== document.documentElement && at !== document.body
         })
-        addEventListener("touchstart", event => this.#post("touch", {own: event.touches.length > 1 || own(event)}), {capture: true, passive: true})
-        addEventListener("wheel", event => own(event) || event.ctrlKey || this.#post("wheel", {by: event.deltaY}), {capture: true, passive: true})
+        addEventListener("touchstart", event => whole() || this.#post("touch", {own: event.touches.length > 1 || own(event)}), {capture: true, passive: true})
+        addEventListener("wheel", event => whole() || own(event) || event.ctrlKey || this.#post("wheel", {by: event.deltaY}), {capture: true, passive: true})
     }
 }

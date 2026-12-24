@@ -67,13 +67,13 @@ int main(int argc, char** argv) {
 
     CHECK(rig.start() && rig.show(counter, "card"));
     auto& core = *rig.core;
-    const auto js = [&](const char* plugin, const QString& what) { return core.ask(QString("page %1 ").arg(plugin) + what); };
+    const auto js = [&](const char* plugin, const QString& what) { return rig.core->ask(QString("page %1 ").arg(plugin) + what); };
     const auto says = [&](const char* plugin, const QString& what, const QString& want) {
         const bool so = rig.wait([&] { return js(plugin, what) == want; }, 15000);
         if (!so) qCritical() << plugin << what << js(plugin, what);
         return so;
     };
-    const auto count = [&] { return QString::number(core.see("counter")["state"].toObject()["count"].toInt()); };
+    const auto count = [&] { return QString::number(rig.core->see("counter")["state"].toObject()["count"].toInt()); };
     const auto Shown = "document.getElementById('add')?.textContent";
     CHECK(says("counter", Shown, count()) && says("counter", "ivx.kind", "card"));
     CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
@@ -170,6 +170,26 @@ int main(int argc, char** argv) {
     CHECK(core.press("counter", "page.start") && says("counter", Shown, count()));
     CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
     std::puts("PASS WP-09 a page that takes too much is ended; the third time it stays away and says so, until a person starts it again");
+
+    // One page for all its places, for a plugin that says so.
+    CHECK(QFile::remove(at(counter, "plugin.yaml")) && write(at(counter, "plugin.yaml"), QByteArray(good).replace("web: true", "web: true\n  moves: true")));
+    CHECK(rig.startCore());
+    auto& again = *rig.core;
+    CHECK(rig.show(counter, "card") && says("counter", "ivx.kind + ivx.available", "cardtrue"));
+    js("counter", "(globalThis.log = '', globalThis.hid = 0, document.addEventListener('visibilitychange', () => hid += document.hidden), globalThis.beats = 0, setInterval(() => ++beats, 50), ivx.addEventListener('state', () => { if (!log.endsWith(ivx.kind + ' ')) log += ivx.kind + ' ' }), 1)");
+    const auto place = [&] { return js("counter", "[innerWidth, innerHeight].join()"); };
+    for (const char* kind : {"full", "card", "pane", "card", "full", "pane", "full", "card"}) {
+        CHECK(again.ask(QString("show counter ") + kind) == "ok" && says("counter", "ivx.kind + document.hidden", QString(kind) + "false"));
+        if (QString(kind) != "card") CHECK(rig.wait([&] { return again.ask("size counter 700 420") == "ok" && place().section(',', 1).toInt() > 300; }));
+        CHECK(again.press("counter", "#add") && says("counter", Shown, count()));
+    }
+    CHECK(js("counter", "log") == "full card pane card full pane full card " && js("counter", "beats").toInt() > 10);
+    CHECK(js("counter", "hid") == "0");
+    CHECK(rig.wait([&] { return Rig::renderers().size() == 1; }));
+    CHECK(again.ask("show counter pane") == "ok" && again.ask("fold counter yes") == "ok" && says("counter", "ivx.folded + '' + document.hidden", "truetrue"));
+    CHECK(again.ask("show counter card") == "ok" && says("counter", "ivx.kind + ivx.folded + document.hidden", "cardfalsefalse") && !js("counter", "log").isEmpty());
+    CHECK(again.ask("close counter") == "gone" && rig.show(counter, "card") && says("counter", "typeof log + ivx.kind", "undefinedcard"));
+    std::puts("PASS WP-12 one page is the card, the opened panel and the pane's in turn: never loaded anew, seen in each; ended with its plugin");
     CHECK(rig.supervisor->end());
     return 0;
 }

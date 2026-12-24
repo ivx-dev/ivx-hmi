@@ -48,7 +48,13 @@ struct Registry::Entry : QObject {
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
     std::unique_ptr<QQmlComponent> card, pane;
+    std::unique_ptr<QQuickItem> moving;        // the one page of a plugin whose page moves; the frame that has it does not own it
     std::unique_ptr<QQuickItem> panel, aside;  // aside: in the left pane
+
+    // A page that no frame has is not seen.
+    void park() {
+        if (moving && !moving->parentItem()) moving->setVisible(false);
+    }
 
     Entry(Registry& owner, const QString& app, const QString& executable, const QJsonObject& meta)
         : owner(owner), id(meta["id"].toString()), meta(meta), required(meta["requires"].toArray()), loader(app) {
@@ -104,6 +110,7 @@ struct Registry::Entry : QObject {
     void release() {
         aside.reset();
         panel.reset();
+        moving.reset();
         pane.reset();
         card.reset();
         component.reset();
@@ -515,10 +522,19 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
     QVariantMap given{{"model", model}};
     if (settings) given.insert({{"plugin", id}, {"settings", declared}});
     QString why;
-    std::unique_ptr<QObject> object(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), &why)
-                                         : component->createWithInitialProperties(given));
+    const bool moves = page && entry->meta["ui"].toObject()["moves"].toBool();
+    std::unique_ptr<QObject> object;
+    if (moves && entry->moving) {
+        QMetaObject::invokeMethod(entry->moving.get(), "leave");
+        entry->moving->setProperty("kind", kind);
+        entry->moving->setVisible(true);
+    } else {
+        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), &why)
+                          : component->createWithInitialProperties(given));
+        if (moves && entry->state == before) entry->moving.reset(qobject_cast<QQuickItem*>(object.release()));
+    }
     if (entry->state != before) return nullptr;
-    auto* item = qobject_cast<QQuickItem*>(object.get());
+    auto* item = moves ? entry->moving.get() : qobject_cast<QQuickItem*>(object.get());
     if (!item) {
         const auto error = object ? QString("Expected a Qt Quick item") : page ? why : component->errorString();
         object.reset();
@@ -554,13 +570,15 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
             return nullptr;
         }
         connect(frame, SIGNAL(restart()), this, SLOT(restartPressed()));
-        object.release()->setParent(frame);
+        if (object) object.release()->setParent(frame);
         object = std::move(made);
         item = frame;
     }
     (kind == "pane" ? entry->aside : entry->panel).reset(item);  // replaces the item presented before, if any
     object.release();
     if (kind == "pane") entry->panel.reset();
+    else if (moves) leavePane(id);
+    entry->park();
     // Destroying the previous QML panel can synchronously initiate teardown.
     if (entry->state != before) return nullptr;
     if (before != State::Active) entry->transition(State::Active);
@@ -572,6 +590,7 @@ void Registry::leavePane(const QString& id) {
     if (!entry || !entry->aside) return;
     const auto guard = entry->model->dispatch();
     entry->aside.reset();
+    entry->park();
     entry->model->fold(false);
 }
 

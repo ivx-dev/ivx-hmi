@@ -146,12 +146,10 @@ int main(int argc, char** argv) {
     button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
     CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
-    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen");
 
     // In the left pane, in its three sizes, the largest with Nina open and small: the film and its buttons are there whole, and nothing of ours lies over the film.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
-    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     for (const char* size : {"455 400", "640 400", "910 400", "1280 400"}) {
         CHECK(rig.core->ask(QString("size videos ") + size) == "ok" && says(card + " !== null", "true"));
         Rig::wait([] { return false; }, 700);
@@ -198,7 +196,6 @@ int main(int argc, char** argv) {
     std::puts("PASS VI-05 the car moves: no film is seen or heard; parked again it goes on where it was, if it was playing");
     // Its pane is folded away too: it waits for both, whichever ends first.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
-    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
     CHECK(says("told.length > 0", "true"));
     button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("parked no") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos yes") == "ok" && says("document.hidden", "true"));
@@ -213,7 +210,7 @@ int main(int argc, char** argv) {
     // On Home, collapsed: one line and one button, as the radio's; the player over them while a film is on.
     CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
     const auto tall = [&] { return rig.core->ask("tall videos page").toDouble(); };
-    CHECK(line("Nina's own films") && js(card + " === null") == "true" && tall() < 2);
+    CHECK(line("Escape Velocity") && js("!" + card + "?.playing") == "true" && Rig::wait([&] { return tall() < 2; }));
     rig.core->ask("grab videos videos-home-off");
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && says(card + " !== null && " + card + ".playing", "true") && line("Escape Velocity") && tall() == 200);
     CHECK(js("(r => [r.width, r.height].join())(" + card + ".shadowRoot.querySelector('iframe').getBoundingClientRect())") == "356,200");
@@ -239,6 +236,17 @@ int main(int argc, char** argv) {
     CHECK(Rig::wait([&] { return tall() == 200; }) && line("Escape Velocity"));
     Rig::wait([] { return false; }, 1000);
     CHECK(js(card + ".same + ' ' + " + card + ".playing") == "1 true");
+    // Moved by IVI Core, as when it is opened from its card: the player of before, which was asked for once, and playing.
+    const auto players = asked.count("www.youtube-nocookie.com /embed/videoseries");
+    for (const char* kind : {"full", "pane", "card", "pane", "full", "card"}) {
+        CHECK(rig.core->ask(QString("show videos ") + kind) == "ok" && says("ivx.kind", kind));
+        CHECK(rig.core->ask(QString(kind) == "card" ? "size videos 441 55" : "size videos 892 322") == "ok");
+        if (QString(kind) == "card") CHECK(rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
+        else CHECK(says("innerHeight", "322"));
+        Rig::wait([] { return false; }, 1000);
+        CHECK(js(card + ".same + ' ' + " + card + ".playing + ' ' + " + card + ".hasAttribute('small')") == QString("1 true ") + (QString(kind) == "card" ? "true" : "false"));
+    }
+    CHECK(asked.count("www.youtube-nocookie.com /embed/videoseries") == players);
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
     CHECK(rig.supervisor->end());
     return 0;

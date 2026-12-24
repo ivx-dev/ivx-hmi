@@ -2,6 +2,7 @@
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
 //   show NAME KIND       ok, or why not
+//   leave NAME           ok: its pane is taken from it, and it is shown nowhere
 //   size NAME W H        so large, with its cross
 //   fold NAME yes|no     its pane is folded away, or back
 //   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
@@ -113,6 +114,7 @@ int main(int argc, char** argv) {
             views[name]->setVisible(part != "yes");
             return "ok";
         }
+        if (w[0] == "leave") return core.leavePane(name), "ok";  // the left pane
         if (w[0] == "home") {
             struct Card { QString id; QQuickItem* item; int number; };
             std::vector<Card> cards;

@@ -134,6 +134,8 @@ WebEngine) shows the page in the native Frame, card and full, `?kind=` says whic
 `qml`, and that presentation says it: `{id: full, kind: full, web: true}`; the rest is the same. A page's compact
 card may have one button of Core's at the end of its line, and then stands over the line: `ivx.look({act})`, `web/ivx.js`.
 
+- `view: {web: true, moves: true}`: one page for the card, the opened panel and the pane. It is not loaded anew when the plugin is shown in
+  another of them: `ivx.kind` changes, with the event `state`, and what plays goes on. Only for a page that takes that. Shown nowhere it is hidden.
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
   plugin's. `IVX_PAGES_ADDRESS` (https://…, or http://localhost:… as Nina Live's own page) is what such a frame gets as its Referer, by which YouTube asks who shows it. Where it is not set, no host is reached and `ivx.named` is false. Nothing of a page is kept.

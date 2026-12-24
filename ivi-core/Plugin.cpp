@@ -207,8 +207,9 @@ PluginRead readPlugin(const QString& directory) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves"});
         m.ui = descriptor(m.name, view);
+        if (view.contains("moves") && (view["moves"] != true || !view.contains("web"))) throw Refusal("view.moves is true, with web: true, or not there");
         bool pages = false, panels = false;
         for (const auto& p : m.ui["presentations"].toArray()) (p.toObject()["web"].toBool() ? pages : panels) = true;
         if (!view.contains("web")) {
@@ -216,6 +217,7 @@ PluginRead readPlugin(const QString& directory) {
             if (!panels) throw Refusal("view: every presentation is a page: web: true in place of qml");
         } else {
             if (view["web"] != true) throw Refusal("view.web is true, or not there");
+            m.ui["moves"] = view["moves"].toBool();
             if (view.contains("qml")) throw Refusal("view: qml or web, not both; one presentation may be a page by its own web: true");
         }
         if (pages) {

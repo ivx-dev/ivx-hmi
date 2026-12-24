@@ -108,6 +108,7 @@ int main() {
         {"  order: 31", "  order: 31.5", "view.order"},
         {"  order: 31", "  order: \"31\"", "view.order"},
         {"  launcher: true", "  launcher: yes", "view.launcher"},
+        {"  launcher: true", "  launcher: true\n  moves: true", "view.moves is true, with web: true"},
         {"    - {id: full, kind: full}\n", "", "view.launcher needs a full"},
         {"{id: full, kind: full}", "{id: full, kind: full, size: half}", "only a card has a size"},
         {"id: card, kind: card", "id: card, head: false, kind: card", "head is true or false, of a full one"},
