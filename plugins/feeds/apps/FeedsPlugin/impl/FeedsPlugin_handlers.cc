@@ -64,10 +64,23 @@ template <class M> void ago(M& m, int64_t minutes) {
     m.minutes_ago_count = 1;
 }
 
+// The publishers as one service, for every plugin's stamp.
+system_ivx_plugin::PluginLink serviceOf(Phase p) {
+    using namespace system_ivx_plugin;
+    switch (p) {
+    case Phase::Loading: return PLUGIN_LINK_UNKNOWN;
+    case Phase::Ready: return PLUGIN_LINK_WELL;
+    case Phase::Offline: return PLUGIN_LINK_UNREACHABLE;
+    case Phase::NoneOn: return PLUGIN_LINK_UNSET;
+    }
+    return PLUGIN_LINK_UNKNOWN;
+}
+
 template <class M> void stamp(M& m, const FeedsPluginState& s) {
     m.has_stamp = true;
     put(m.stamp.start, s.start);
     m.stamp.revision = s.news->revision();
+    m.stamp.link = serviceOf(s.news->phase());  // `active` never: nothing of the news goes on
 }
 
 FeedsSettingsNow set(const FeedsPluginState& s) {
