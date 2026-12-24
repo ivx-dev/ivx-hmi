@@ -167,6 +167,18 @@ struct Rig {
         std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
         return {code == 0, said};
     }
+    // What a tool that only reads told her. It ends the test if the question did not end well: nothing said is no answer.
+    QString read(const QString& line, const QString& tool) const {
+        auto [right, said] = ask(line, tool, "{}", "ok");
+        if (!right) qFatal("%s: %s", qPrintable(tool), qPrintable(said));
+        return said.remove('\\');
+    }
+    // Her model calls a tool that she does not have. nina-car-try has no name for this end and prints FAIL: it is read here.
+    bool noTool(const QString& line, const QString& tool, const QString& args) const {
+        const auto said = ask(line, tool, args, "error").second;
+        return said.contains("the tool declared to her: false") && said.contains(R"("status":"error")") &&
+               said.contains("no such tool here: " + tool + ": nothing was done");
+    }
 
     // DRIVE: a command of whoever runs this by hand, for as long as it likes, against all that stands here (README.md).
     // True: it ran, and there is nothing else to test.

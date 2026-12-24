@@ -23,16 +23,14 @@ int main(int argc, char** argv) {
     CHECK(rig.core->press("weather", "weather.play") && says("and now", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-02 the person says yes on the screen: she reads the new state");
 
-    // It never gets to a rule. nina-car-try has no word for an error with nothing called (its FAIL here): read it here.
-    const auto said = rig.ask("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})", "error").second;
-    CHECK(said.contains(R"("status":"error")") && !said.contains("package-call") && !said.contains("plugin_call") && said.contains("the tool declared to her: false") && said.contains("no such tool here: weather_settings_set: nothing was done"));
+    CHECK(rig.noTool("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})"));
     CHECK(says("still", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-03 the settings are no tool of hers");
 
     CHECK(rig.area("599 108") && Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "ready"; }));
-    const auto now = rig.ask("and now", "weather_now", "{}", "ok").second.remove('\\');
+    const auto now = rig.read("and now", "weather_now");
     CHECK(now.contains("WEATHER_READY") && now.contains("\"stand_in\":true") && now.contains("\"invented\":true") && now.contains("\"celsius\":21") && now.contains("light rain"));
-    const auto ahead = rig.ask("and later", "weather_ahead", "{}", "ok").second.remove('\\');
+    const auto ahead = rig.read("and later", "weather_ahead");
     CHECK(ahead.contains("WEATHER_READY") && ahead.contains("\"celsius\":32") && ahead.contains("\"days\""));
     std::puts("PASS WN-04 she reads the forecast, and that the place is a stand-in's");
 
