@@ -15,9 +15,9 @@ const chosen = !ivx.named ? null : films.playlist ? {playlist: films.playlist} :
 
 // On Home, collapsed, it is as the radio's card: the film's name and one button, and over them the small player while a film is
 // on (YouTube's least is 200 x 200). The person's button puts it on and away; put away it is paused, and goes on where it was.
-const small = ivx.kind === "card"
-main.classList.toggle("small", small)
-let on = !small, name = "", start = false      // start: it is to play as soon as the player answers
+// One page may be moved between the card, the panel and the pane: `kind` changes, and the film goes on.
+let kind = null, small = false
+let on = false, name = "", start = false      // start: it is to play as soon as the player answers
 let card = null, playing = false, said = 0, done = ivx.state.number ?? null, answered = false, begun = 0, trouble = ""
 let back = false     // it was playing when its pane was folded away or the car moved: it goes on when that is over
 let asked = 0        // when it was told to play, until it does
@@ -39,12 +39,14 @@ function fit() {
     if (!card) return
     if (small) {        // its place is as high as it is: the card grows by it
         const w = Math.min(innerWidth, 356), t = Math.round(w * 200 / 356)
+        card.toggleAttribute("beside", false)
         card.toggleAttribute("small", true)
         for (const [name, px] of Object.entries({x: (innerWidth - w) / 2, y: 0, w, t})) card.style.setProperty("--" + name, px + "px")
         return
     }
     const under = Math.min(innerWidth * 9 / 16, innerHeight - Row), beside = Math.min(innerHeight, (innerWidth - 2 * Aside) * 9 / 16)
     const aside = beside > under, high = Math.round(aside ? beside : under), wide = Math.min(innerWidth, Math.round(high * 16 / 9))
+    card.toggleAttribute("small", false)
     card.toggleAttribute("beside", aside)
     const at = {x: (innerWidth - wide) / 2, y: (innerHeight - (aside ? 0 : Row) - high) / 2, w: wide, t: high}
     for (const [name, px] of Object.entries(at)) card.style.setProperty("--" + name, px + "px")
@@ -83,7 +85,19 @@ function goOn() {
     asked = Date.now()
     card.cmd("playVideo")
 }
+function turn() {
+    const was = kind
+    kind = ivx.kind
+    small = kind === "card"
+    on = !small || was !== null && goes()       // a film that was paused is put away as it comes to its card
+    main.classList.toggle("small", small)
+    if (small) return fit()
+    main.style.height = ""
+    ivx.look({act: "", off: false})
+    fit()
+}
 function show() {
+    if (kind !== ivx.kind) turn()
     const may = chosen && ivx.available
     if (may && ivx.typing && on && !card) open()
     if (!may && card) close()

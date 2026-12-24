@@ -226,6 +226,13 @@ int main(int argc, char** argv) {
     CHECK(rig.core->ask("press videos videos.act") == "ok" && says(card + ".playing", "false") && Rig::wait([&] { return tall() < 2; }));
     Rig::wait([] { return false; }, 1500);
     CHECK(js(card + ".playing") == "false" && rig.core->ask("press videos videos.act") == "ok" && says(card + ".playing", "true") && js(card + ".same") == "1" && Rig::wait([&] { return tall() == 200; }));
+    // The page is moved (the one page of a plugin): the same film plays on, in the panel's shape, and in the card's again.
+    js("(ivx.told({kind: 'full'}), 1)");
+    CHECK(js(card + ".same + ' ' + " + card + ".playing + ' ' + " + card + ".hasAttribute('small')") == "1 true false" && Rig::wait([&] { return rig.core->ask("press videos videos.act") != "ok"; }));
+    js("(ivx.told({kind: 'card'}), 1)");
+    CHECK(Rig::wait([&] { return tall() == 200; }) && line("Escape Velocity"));
+    Rig::wait([] { return false; }, 1000);
+    CHECK(js(card + ".same + ' ' + " + card + ".playing") == "1 true");
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
     CHECK(rig.supervisor->end());
     return 0;
