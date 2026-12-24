@@ -99,6 +99,13 @@ void answer(Job* job, const QJsonObject& with) {
     job->reply("application/json", body);
 }
 
+// What scrolls and has this in it.
+QQuickItem* listAround(const QQuickItem* view) {
+    for (auto* over = view ? view->parentItem() : nullptr; over; over = over->parentItem())
+        if (over->property("interactive").toBool() && over->property("contentHeight").toDouble() > over->height() + 1) return over;
+    return nullptr;
+}
+
 }  // namespace
 
 // What Page.qml has of its plugin's page.
@@ -131,6 +138,7 @@ public:
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
     QPoint rest;         // how many of its places are before that one and after it
+    bool pressed = false;  // a finger is down, anywhere in the window
 
     void call(Job* job, const QJsonObject& asked) {
         const auto id = ++last_;
@@ -144,14 +152,30 @@ public:
         waiting_.erase(at);
         if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
     }
-    // More than half of it is on the screen: neither hidden nor scrolled away.
-    Q_INVOKABLE static bool seen(const QQuickItem* page) {
-        if (!page || !page->isVisible() || !page->window()) return false;
+    // How much of it is on the screen: 0 nothing, 1 a part, 2 all of it.
+    Q_INVOKABLE static int seen(const QQuickItem* page) {
+        if (!page || !page->isVisible() || !page->window()) return 0;
         const auto whole = page->mapRectToScene(QRectF({}, page->size()));
         auto left = whole & QRectF({}, QSizeF(page->window()->size()));
         for (const auto* over = page->parentItem(); over; over = over->parentItem())
             if (over->clip()) left &= over->mapRectToScene(QRectF({}, over->size()));
-        return left.width() * left.height() * 2 > whole.width() * whole.height();
+        if (left.width() <= 0 || left.height() <= 0) return 0;
+        return left.width() >= whole.width() - 2 && left.height() >= whole.height() - 2 ? 2 : 1;
+    }
+    // What it stands in is not being scrolled: no finger is down, and it is where it was when this was asked last.
+    Q_INVOKABLE bool rests(const QQuickItem* page) {
+        const auto* list = listAround(page);
+        const double y = list ? list->property("contentY").toDouble() : 0;
+        return std::exchange(restsAt_, y) == y && !pressed && !(list && list->property("moving").toBool());
+    }
+    // The dial stands somewhere in what it stands in (system-ui/qml/Page.qml): that is in view, and stays so.
+    Q_INVOKABLE static bool pointed(const QQuickItem* page) {
+        const auto* list = listAround(page);
+        const auto* in = list ? list->property("contentItem").value<QQuickItem*>() : nullptr;
+        if (in)
+            for (const auto* own : in->childItems())
+                if (own->isVisible() && own->objectName().endsWith(".mark")) return true;
+        return false;
     }
     // What it stands in is scrolled, no further than needed, until all of it is there.
     Q_INVOKABLE static void bring(QQuickItem* card) {
@@ -177,6 +201,7 @@ signals:
     void called(qint64 id, const QString& operation, const QVariantMap& arguments);
 
 private:
+    double restsAt_ = 0;
     std::map<qint64, QPointer<Job>> waiting_;
     qint64 last_ = 0;
 };
@@ -282,7 +307,7 @@ private:
 // down that is not for something in the page (the page says so as it begins, ivx.js) scrolls what the page stands in.
 class Finger final : public QObject {
 public:
-    Finger(QQuickItem* view, PageLink* link, QObject* parent) : QObject(parent), view_(view) {
+    Finger(QQuickItem* view, PageLink* link, QObject* parent) : QObject(parent), view_(view), link_(link) {
         connect(link, &PageLink::touched, this, [this](bool own) { free_ = !own; });
         connect(link, &PageLink::rolled, this, [this](double by) {
             if (auto* list = around()) scroll(list, list->property("contentY").toDouble() + by);
@@ -308,11 +333,7 @@ private:
             if (over->clip() && !over->contains(over->mapFromScene(scene))) return false;
         return true;
     }
-    QQuickItem* around() const {  // what scrolls and has the page in it
-        for (auto* over = view_ ? view_->parentItem() : nullptr; over; over = over->parentItem())
-            if (over->property("interactive").toBool() && over->property("contentHeight").toDouble() > over->height() + 1) return over;
-        return nullptr;
-    }
+    QQuickItem* around() const { return listAround(view_); }
     static void scroll(QQuickItem* list, double to) {
         QMetaObject::invokeMethod(list, "cancelFlick");
         list->setProperty("contentY", std::clamp(to, 0., std::max(0., list->property("contentHeight").toDouble() - list->height())));
@@ -363,6 +384,8 @@ private:
     }
     bool eventFilter(QObject* window, QEvent* event) override {
         const auto type = event->type();
+        if (type == QEvent::TouchBegin || type == QEvent::MouseButtonPress) link_->pressed = true;
+        if (type == QEvent::TouchEnd || type == QEvent::TouchCancel || type == QEvent::MouseButtonRelease) link_->pressed = false;
         if (type == QEvent::TouchBegin || type == QEvent::TouchUpdate || type == QEvent::TouchEnd)
             return touch(static_cast<QQuickWindow*>(window), static_cast<QTouchEvent*>(event));
         if (type == QEvent::TouchCancel) on_ = false;
@@ -384,6 +407,7 @@ private:
 
     QPointer<QQuickItem> view_;
     QPointer<QQuickWindow> window_;
+    PageLink* link_;  // of the same page
     bool down_ = false;
     static constexpr double Slop = 10;
     bool on_ = false, free_ = false, away_ = false;  // a touch began on the page; it is not for the page; it is seen to go

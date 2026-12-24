@@ -19,10 +19,11 @@ const chosen = !ivx.named ? null : films.playlist ? {playlist: films.playlist} :
 let kind = null, small = false
 let on = false, name = "", start = false      // start: it is to play as soon as the player answers
 let card = null, playing = false, said = 0, done = ivx.state.number ?? null, answered = false, begun = 0, trouble = ""
-let back = false     // it was playing when its pane was folded away or the car moved: it goes on when that is over
+let back = false     // it was playing when it went out of sight or the car moved: it goes on when that is over. It keeps its turn
+                     // of the sound: whoever takes that meanwhile (the radio) has it, and the film stays paused
 let asked = 0        // when it was told to play, until it does
 let held = "", since = 0     // why nobody may see it or does: it is paused; since when
-let hidden = document.hidden, leaves = 0     // a page that is moved to another place is hidden for a moment, and nobody has left it
+let unseen = false, away = 0 // nobody sees it; the moment between two places of a page that is moved does not count
 const frame = () => card.shadowRoot.querySelector("iframe")
 const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "stop" comes when nobody answers it
 
@@ -75,10 +76,9 @@ function close() {
     if (playing) say("closed")
     playing = false
 }
-// It is paused, and goes on by itself or not.
-function hold(goes) {
+function hold() {
     if (playing) card.cmd("pauseVideo")
-    back = goes && on && (playing || back)
+    back = on && (playing || back)
 }
 function goOn() {
     if (!card || !back || held) return
@@ -102,12 +102,17 @@ function show() {
     const may = chosen && ivx.available
     if (may && ivx.typing && on && !card) open()
     if (!may && card) close()
-    const why = !card ? "" : (hidden ? "hidden " : "") + (ivx.typing ? "" : "moving ") + (small && !ivx.seen ? "scrolled " : "") + (on ? "" : "away")
+    if (!document.hidden && (!small || ivx.seen)) {
+        clearTimeout(away)
+        away = 0
+        unseen = false
+    } else if (!unseen && !away) away = setTimeout(() => { away = 0; unseen = true; show() }, ivx.folded ? 0 : 400)
+    const why = !card ? "" : (unseen ? "unseen " : "") + (ivx.typing ? "" : "moving ") + (on ? "" : "away")
     if (why !== held) {
         if (!held) since = Date.now()
         held = why
         card.style.visibility = ivx.typing && on ? "" : "hidden"       // at once: the player need not answer for it
-        held ? hold(small || !hidden || ivx.folded) : goOn()
+        held ? hold() : goOn()
     }
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
@@ -147,7 +152,10 @@ addEventListener("message", event => setTimeout(() => {     // after the card's 
     if (told.event === "onError") trouble = "YouTube does not play this film here"
     else if (card.playing) trouble = ""
     if (card.playing) asked = 0
-    if (card.playing !== playing) say((playing = card.playing) ? "playing" : "paused")
+    if (card.playing !== playing) {
+        playing = card.playing
+        if (playing || !held || !back) say(playing ? "playing" : "paused")
+    }
     show()
 }))
 ivx.addEventListener("state", () => {
@@ -157,30 +165,27 @@ ivx.addEventListener("state", () => {
     if (number === done) return
     done = number
     if (!card) return
-    if (order === "stop" && small) {        // somebody else has the sound: it is put away
-        on = start = back = false
+    if (order === "stop") {        // somebody else has the sound: it stays paused, and is put away on Home
+        if (small) on = false
+        start = back = false
         asked = 0
         card.cmd("pauseVideo")
         return show()
     }
     if (order === "play" && held) {      // what had interrupted it is over, and nobody sees it
-        back = on && (small || !hidden || ivx.folded)
-        return say("paused")
+        back = on
+        return
     }
     card.cmd(order === "play" ? "playVideo" : "pauseVideo")
 })
-// A panel that is left, or folded away, is hidden and not closed: a film that nobody sees is paused.
-document.addEventListener("visibilitychange", () => {
-    clearTimeout(leaves)
-    const now = () => { hidden = document.hidden; show() }
-    document.hidden && !ivx.folded ? leaves = setTimeout(now, 300) : now()
-})
+// Left, folded away or behind another card it is hidden and not closed: a film that nobody sees is paused, and waits.
+document.addEventListener("visibilitychange", show)
 setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
     if (!answered && !trouble && Date.now() - begun > 15000) { trouble = "YouTube does not answer"; show() }
     if (asked && Date.now() - asked > 10000) { asked = 0; show() }
     if (held && playing && Date.now() - since > 2000) return close()       // it does not pause: then there is none
-    if (playing && Date.now() - said > 10000) say("playing")
+    if ((playing || held && back) && Date.now() - said > 10000) say("playing")
 }, 400)
 show()

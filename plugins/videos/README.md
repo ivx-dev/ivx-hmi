@@ -26,9 +26,13 @@ by hand: it needs the network.
 
 **Collapsed, on Home,** it is as the radio's card: its sign, the film's name and one button (IVI Core's: `ivx.look({act})`). While a
 film is on, the player is over that line, 356 x 200 (YouTube's least is 200 x 200). The button puts it on and away; put away it is
-paused and goes on where it was. Scrolled away, or behind an opened card, it is paused, and goes on when it is seen again.
+paused and goes on where it was. It plays only while all of the player is on the screen: cut off by a small scroll the card is brought
+back when the scrolling rests, and whoever comes Home finds it in view; scrolled away, or behind an opened card, it is paused, and goes
+on when it is seen again.
 
 **In the left pane** (`kind: pane`) and opened it is the same page, from edge to edge: the film as large as its shape allows, its
 buttons in one row under it, or beside it where the place is wide, and the cross never on it. YouTube allows nothing in front of its
-player, and no sound of a film that is not shown. So a film that is hidden is paused; when a fold paused it, it goes on as the pane comes
-back.
+player, and no sound of a film that is not shown. So a film that nobody sees is paused, and goes on when it is seen again, wherever that
+is: opened and then left for Home, it goes on in its card. The moment between two places of the page (0.4 s) does not pause it. While it
+waits it keeps its turn of the sound, so whoever takes that meanwhile, the radio, has it: the film is told, stays paused, and is put
+away on Home.

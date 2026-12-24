@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     CHECK(is("1", 5000));
     for (const char* kind : {"full", "card", "pane", "card", "full"}) {
         const double before = at_();
-        CHECK(rig.show(mine, kind) && rig.core->ask(QString(kind) == "card" ? "size videos 441 270" : QString(kind) == "pane" ? "size videos 455 400" : "size videos 892 322") == "ok");
+        CHECK(rig.core->ask(QString("move videos %1 60").arg(kind)) == "ok" && rig.core->ask(QString(kind) == "card" ? "size videos 441 270" : QString(kind) == "pane" ? "size videos 455 400" : "size videos 892 322") == "ok");
         rest(6000);
         const double went = at_() - before;
         std::printf("to %s: from %.1f on by %.1f s in 6\n", kind, before, went);

@@ -15,6 +15,7 @@
 //   text NAME ITEM       the item's `text`; of one that has none, a list's, the texts seen in it, with |; | for a new line
 //   grab NAME FILE       a picture of the window, FILE.png in the test's outputs
 //   within NAME H [MORE], scroll NAME Y: in a page that scrolls, with MORE below it
+//   mark NAME yes|no     the dial stands somewhere in that page
 //   press NAME ITEM      a finger on it, where the panel is scrolled to it if it has to be
 //                        ITEM of a panel that is a page: #ID, an element in it (text, press)
 //   touch NAME X Y       a finger on a place of a panel that is a page
@@ -163,7 +164,8 @@ int main(int argc, char** argv) {
             if (!views[name]) return "not shown";
             QQmlComponent list(qmlEngine(views[name]));
             list.setData("import QtQuick\nFlickable { width: 800; contentWidth: 800; boundsBehavior: Flickable.StopAtBounds; clip: true\n"
-                         "property Item card; property real more: 0; contentHeight: (card ? card.height : 0) + more; Binding { target: card; property: 'height'; value: card.implicitHeight } }", {});
+                         "property Item card; property real more: 0; contentHeight: (card ? card.height : 0) + more; Binding { target: card; property: 'height'; value: card.implicitHeight }"
+                         " Item { objectName: 'home.mark'; visible: false } }", {});
             auto* scrolls = qobject_cast<QQuickItem*>(list.create(qmlContext(views[name])));
             if (!scrolls) return list.errorString();
             scrolls->setParent(&window);
@@ -176,6 +178,11 @@ int main(int argc, char** argv) {
             return "ok";
         }
         if (w[0] == "scroll") return lists[name] ? (lists[name]->setProperty("contentY", part.toDouble()), "ok") : "nothing";
+        if (w[0] == "mark") {
+            for (auto* own : lists[name] ? lists[name]->property("contentItem").value<QQuickItem*>()->childItems() : QList<QQuickItem*>())
+                if (own->objectName() == "home.mark") own->setVisible(part == "yes");
+            return "ok";
+        }
         if (w[0] == "scrolled") return lists[name] ? QString::number(qRound(lists[name]->property("contentY").toDouble())) : "nothing";
         if (w[0] == "hide") return views[name] ? (views[name]->setVisible(false), "ok") : "not shown";   // as Home does with a panel that is left
         if (w[0] == "unhide") return views[name] ? (views[name]->setVisible(true), "ok") : "not shown";

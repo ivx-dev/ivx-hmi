@@ -145,8 +145,9 @@ int main(int argc, char** argv) {
     CHECK(says("told.length > 0", "true"));
     button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
-    CHECK(rig.core->ask("show videos full") == "ok" && says(card + " !== null", "true"));
-    std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen");
+    Rig::wait([] { return false; }, 1500);
+    CHECK(js(card + ".playing") == "false" && rig.core->ask("show videos full") == "ok" && says(card + ".playing", "true"));
+    std::puts("PASS VI-07 the panel is left: the film is paused, it does not go on unseen, and does when it is seen again");
 
     // In the left pane, in its three sizes, the largest with Nina open and small: the film and its buttons are there whole, and nothing of ours lies over the film.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
@@ -160,8 +161,6 @@ int main(int argc, char** argv) {
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('iframe, [data-f]')].every(at => (r => r.right <= innerWidth - 40 || r.bottom <= innerHeight - 40)(at.getBoundingClientRect()))") == "true");
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('[data-f]')].every(b => (r => !r.width || r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(b.getBoundingClientRect()))") == "true");
     }
-    CHECK(says("told.length > 0", "true"));
-    button("play");
     CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 455 400") == "ok" && js(card + ".playing") == "true");
     CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok" && says(card + ".playing", "true"));
     // Paused by the person, it stays so.
@@ -219,8 +218,23 @@ int main(int argc, char** argv) {
     rig.core->ask("grab videos videos-home-on");
     js("(" + card + ".same = 1)");
     // Scrolled away, and hidden as by an opened card: paused, and on again when it is seen.
-    CHECK(rig.core->ask("scroll videos 180") == "ok" && says(card + ".playing", "false") && tall() == 200);
+    CHECK(rig.core->ask("scroll videos 280") == "ok" && says(card + ".playing", "false") && tall() == 200);
     CHECK(rig.core->ask("scroll videos 0") == "ok" && says(card + ".playing", "true"));
+    // Cut off by the edge, a little or nearly all of it: it is brought back when the scrolling rests, and the film has no gap.
+    js("(() => { const card = " + card + ", cmd = card.cmd; card.pauses = 0; card.cmd = (what, ...more) => { card.pauses += what === 'pauseVideo'; return cmd.call(card, what, ...more) } })()");
+    for (const char* by : {"20", "190"}) {
+        CHECK(rig.core->ask(QString("scroll videos ") + by) == "ok" && Rig::wait([&] { return rig.core->ask("scrolled videos") == "0"; }, 2500));
+        Rig::wait([] { return false; }, 700);
+        CHECK(js("ivx.seen + ' ' + " + card + ".playing + ' ' + " + card + ".pauses") == "true true 0");
+    }
+    // Scrolled away it is paused and left there; who goes elsewhere and comes Home again finds it in view, and it goes on.
+    CHECK(rig.core->ask("scroll videos 280") == "ok" && says(card + ".playing", "false"));
+    Rig::wait([] { return false; }, 2500);
+    CHECK(rig.core->ask("scrolled videos") == "280" && rig.core->ask("hide videos") == "ok" && rig.core->ask("unhide videos") == "ok");
+    CHECK(Rig::wait([&] { return rig.core->ask("scrolled videos") == "0"; }, 1500) && says(card + ".playing", "true"));
+    // But not away from where the dial stands: then a player that is cut off is paused, and goes on when it is whole.
+    CHECK(rig.core->ask("mark videos yes") == "ok" && rig.core->ask("scroll videos 20") == "ok" && says(card + ".playing", "false") && rig.core->ask("scrolled videos") == "20");
+    CHECK(rig.core->ask("mark videos no") == "ok" && says(card + ".playing", "true") && rig.core->ask("scrolled videos") == "0");
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
     CHECK(rig.core->ask("unhide videos") == "ok" && says(card + ".playing", "true"));
     CHECK(rig.core->ask("parked no") == "ok" && says(card + ".playing", "false") && line("while the car is parked") && rig.core->ask("press videos videos.act") == "not to be pressed" && Rig::wait([&] { return tall() < 2; }));
@@ -237,6 +251,7 @@ int main(int argc, char** argv) {
     Rig::wait([] { return false; }, 1000);
     CHECK(js(card + ".same + ' ' + " + card + ".playing") == "1 true");
     // Moved by IVI Core, as when it is opened from its card: the player of before, which was asked for once, and playing.
+    js("(" + card + ".pauses = 0, 1)");
     const auto players = asked.count("www.youtube-nocookie.com /embed/videoseries");
     for (const char* kind : {"full", "pane", "card", "pane", "full", "card"}) {
         CHECK(rig.core->ask(QString("show videos ") + kind) == "ok" && says("ivx.kind", kind));
@@ -255,10 +270,29 @@ int main(int argc, char** argv) {
         if (so != "false,1,true,0") qCritical() << move << so;
         CHECK(so == "false,1,true,0");
     }
+    CHECK(asked.count("www.youtube-nocookie.com /embed/videoseries") == players && js(card + ".pauses") == "0");  // nor a gap in its sound
+    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));     // and this one is
     CHECK(rig.core->ask("unhide videos") == "ok");
-    CHECK(asked.count("www.youtube-nocookie.com /embed/videoseries") == players);
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
+
+    // Behind an opened card it waits with its turn of the sound. The radio takes that: the film is put away and stays so.
+    CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
+    Rig::wait([] { return false; }, 12000);     // longer than the page is silent
+    CHECK(rig.core->ask("unhide videos") == "ok" && says(card + ".playing", "true") && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
+    const int orders = number();
+    rig.audio->tell("take");
+    CHECK(Rig::wait([&] { return number() > orders; }) && rig.core->ask("unhide videos") == "ok");
+    Rig::wait([] { return false; }, 2000);
+    CHECK(js(card + ".playing") == "false" && Rig::wait([&] { return tall() < 2; }) && rig.core->ask("press videos videos.act") == "ok" && says(card + ".playing", "true"));
+    // The same of one that was opened and is on Home again.
+    CHECK(rig.core->ask("show videos full") == "ok" && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
+    const int more = number();
+    rig.audio->tell("take");
+    CHECK(Rig::wait([&] { return number() > more; }) && rig.core->ask("show videos card") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    Rig::wait([] { return false; }, 2000);
+    CHECK(js(card + ".playing") == "false" && Rig::wait([&] { return tall() < 2; }));
+    std::puts("PASS VI-11 while it waits unseen another takes the sound: it does not take it back");
     CHECK(rig.supervisor->end());
     return 0;
 }

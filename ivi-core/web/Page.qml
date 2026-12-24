@@ -55,14 +55,31 @@ Content {
                 content.link.answered(id, false, {})
         }
     }
-    // Where it is scrolled to is told by nobody.
+    // Where it is scrolled to is told by nobody. A page that has something going on (its button says "pause") and is cut off when
+    // the scrolling rests is brought into view again, once; one that cannot be there whole is not seen. Who comes back to it finds it in view, wherever it was.
+    property bool brought: false
+    property int coming: 0          // so many looks more it counts as just come back
     Timer {
         running: content.over
         interval: 250
         repeat: true
         onTriggered: {
-            if (content.seen === content.link.seen(web)) return
-            content.seen = !content.seen
+            const part = content.link.seen(web), rests = content.link.rests(web)
+            if (part === 2) content.coming = 0
+            else if (content.coming > 0 && content.coming-- && rests && content.link.act === "pause" && !content.link.pointed(web)) {
+                content.coming = 0
+                content.brought = true
+                return content.link.bring(content.parent.parent)
+            }
+            if (part === 1) {
+                if (!rests) return
+                if (!content.brought && content.link.act === "pause" && !content.link.pointed(web)) {
+                    content.brought = true
+                    return content.link.bring(content.parent.parent)
+                }
+            } else content.brought = false
+            if (content.seen === (part === 2)) return
+            content.seen = part === 2
             content.tell()
         }
     }
@@ -82,6 +99,7 @@ Content {
         id: web
         objectName: "page"
         visible: !content.stopped
+        onVisibleChanged: if (visible) content.coming = 8
         parent: content.contentItem
         width: content.width
         height: content.whole ? content.height : Math.max(content.link.height, 1)

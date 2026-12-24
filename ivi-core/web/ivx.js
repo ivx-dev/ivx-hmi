@@ -7,7 +7,8 @@
 //   ivx.look({act: "play"})           a compact card: one button of IVI Core's at the end of its line, with this sign, and the page
 //                                     stands over the line and not under it. The event "act" when it is pressed. As the page
 //                                     grows, the card is brought into view. "": no button; off: true: it cannot be pressed now
-//   ivx.seen                          of a page with such a button: more than half of it is on the screen, not scrolled away
+//   ivx.seen                          of a page with such a button: all of it is on the screen. Cut off when the scrolling rests it
+//                                     is brought back, while its button says "pause"
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
