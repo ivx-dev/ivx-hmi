@@ -7,9 +7,9 @@
 
 namespace ivx::ui {
 
-// The sizes of the left pane (IVX-HMI 20.11a), a ladder: none or folded away; 356 wide, a small player above its buttons; its
-// container, half of what Nina leaves; over the middle too.
-enum class PaneSize { Folded, Small, Container, Over };
+// The sizes of the left pane (IVX-HMI 20.11a), a ladder: none or folded away; its container, half of what Nina
+// leaves; over the middle too.
+enum class PaneSize { Folded, Container, Over };
 
 // Owns the shell layout requests and the last measured geometry (prototype §2, initial geometry fixture).
 class LayoutManager : public QObject {
@@ -26,7 +26,7 @@ class LayoutManager : public QObject {
     Q_PROPERTY(bool captureGranted READ captureGranted CONSTANT FINAL)
 
 public:
-    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370, PaneSmall = 356;
+    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370;
 
     void attach(QQuickItem* root) {
         root_ = root;
@@ -72,9 +72,8 @@ public:
     bool paneShown() const { return pane_ != PaneSize::Folded; }
     bool paneOver() const { return pane_ == PaneSize::Over; }
     // Folded away it keeps the width of its container.
-    int paneWidth() const { return pane_ == PaneSize::Over ? room() : pane_ == PaneSize::Small ? PaneSmall : room() / 2; }
-    int paneRoom() const { return !paneShown() ? 0 : pane_ == PaneSize::Small ? PaneSmall : room() / 2; }  // what the middle gives it
-    bool pairs() const { return application().width() >= Width - PersonaWidth; }  // Home has room for two cards in a row
+    int paneWidth() const { return paneOver() ? room() : room() / 2; }
+    int paneRoom() const { return paneShown() ? room() / 2 : 0; }  // what the middle gives it
     void setPane(PaneSize size) {
         if (std::exchange(pane_, size) != size) emit changed();
     }

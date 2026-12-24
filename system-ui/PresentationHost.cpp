@@ -717,7 +717,7 @@ void PresentationHost::arrange() {
         if (!item || item->parentItem() != page) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && layout_.pairs() && homeHalf(app.id)};
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && !layout_.paneShown() && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
     auto apps = features_.snapshot().applications;

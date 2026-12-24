@@ -127,13 +127,6 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shown(box) == "up|stopped|2"; }));  // it goes on
     CHECK(minimized(false) && laidOut({}, {0, 62, 910, 338}, Nina) && box->width() == 455);
     const auto same = box;
-    // The small one, for a player that goes on: a page of two columns beside it only where Nina is small.
-    shell.host.setPane("test-radio", Size::Small);
-    CHECK(laidOut({0, 0, 356, 400}, {356, 62, 554, 338}, Nina) && wait([&] { return row(false); }) && same == box && box->size() == QSizeF(356, 400) && seen() == "open");
-    shot("pane-small-nina-open");
-    CHECK(minimized(true) && laidOut({0, 0, 356, 400}, {356, 62, 924, 338}, {}) && shell.layout.pairs());
-    shot("pane-small-nina-small");
-    CHECK(minimized(false) && laidOut({0, 0, 356, 400}, {356, 62, 554, 338}, Nina) && !shell.layout.pairs());
     shell.host.setPane("test-radio", Size::Container);
     CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && same == box && box && seen() == "open");
     CHECK(click("launcher.radio") && wait([&] { return shell.host.active() == "radio.full"; }) && shell.host.full()->width() == 435);
