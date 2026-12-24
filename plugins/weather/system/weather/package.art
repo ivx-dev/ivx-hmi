@@ -12,6 +12,7 @@ enum WeatherPhase {
     WEATHER_LOADING = 3
     WEATHER_READY = 4
     WEATHER_UNREACHABLE = 5     // no forecast, and the service does not answer
+    WEATHER_NOT_SET_UP = 6      // the service cannot be asked in this car, whatever the person says or allows
 }
 // A number that the service did not give is in no element: absent, never 0.
 message WeatherStep {

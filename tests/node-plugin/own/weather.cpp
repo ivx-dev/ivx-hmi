@@ -20,8 +20,10 @@ int main(int argc, char** argv) {
     const auto link = [&](const char* word) {
         return Rig::wait([&] { return core->see("weather")["state"].toObject()["link"].toString() == word; }, 5000);
     };
-    const auto no = [&] {  // in the settings, as IVI Core draws them for every plugin
-        return rig.show(weather, "settings") && core->press("weather", "weather.set.send_area") && phase("off") && rig.show(weather, "full");
+    const auto no = [&](const char* then = "off") {  // in the settings, as IVI Core draws them for every plugin
+        const auto before = core->see("weather")["revision"].toInteger();
+        return rig.show(weather, "settings") && core->press("weather", "weather.set.send_area") &&
+               Rig::wait([&] { return core->see("weather")["revision"].toInteger() > before; }, 5000) && phase(then) && rig.show(weather, "full");
     };
     const auto asked = [&] { return rig.supervisor->logged.contains("the area in tenths of a degree"); };
     CHECK(phase("off") && link("") && core->says("weather", "weather.play", "Yes, send the area"));
@@ -77,11 +79,11 @@ int main(int argc, char** argv) {
     core.reset();
     CHECK(rig.supervisor->end());
     for (const char* key : {"IVX_WEATHER_FROM", "IVX_WEATHER_CONTACT"}) weather.env.remove(key);
-    CHECK(rig.start() && rig.show(weather, "full") && phase("unreachable") && link("unset") && core->says("weather", "weather.place", "Stand-in: not the car's place"));
+    CHECK(rig.start() && rig.show(weather, "full") && phase("notSetUp") && link("unset") && core->says("weather", "weather.place", "Stand-in: not the car's place"));
     CHECK(core->says("weather", "weather.line", "The weather service is not set up in this car"));
     CHECK(rig.supervisor->logged.contains("is not asked: IVX_WEATHER_CONTACT") && !rig.supervisor->logged.contains("resolve") && met.server.calls == calls);
     // A no there, or a car where nobody has said yes: it does not ask for a yes that would bring nothing.
-    CHECK(no() && link("unset") && core->says("weather", "weather.line", "The weather service is not set up in this car"));
+    CHECK(no("notSetUp") && link("unset") && core->says("weather", "weather.line", "The weather service is not set up in this car"));
     CHECK(!core->press("weather", "weather.play") && core->ask("grab weather full") == "ok");
     CHECK(rig.show(weather, "card") && core->says("weather", "weather.line", "The weather service is not set up in this car"));
     std::puts("PASS WE-07 nobody to reach is named: the service is not asked");

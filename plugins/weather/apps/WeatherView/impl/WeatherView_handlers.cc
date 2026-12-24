@@ -17,6 +17,7 @@ QString word(WeatherPhase p) {
     case WEATHER_LOADING: return "loading";
     case WEATHER_READY: return "ready";
     case WEATHER_UNREACHABLE: return "unreachable";
+    case WEATHER_NOT_SET_UP: return "notSetUp";
     default: return {};  // of a later weather
     }
 }

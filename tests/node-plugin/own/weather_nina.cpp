@@ -23,9 +23,9 @@ int main(int argc, char** argv) {
     CHECK(rig.core->press("weather", "weather.play") && says("and now", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-02 the person says yes on the screen: she reads the new state");
 
-    // It never gets to a rule, so what counts is what is said of it.
-    const auto said = rig.ask("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})", "refused").second;
-    CHECK(said.contains("the tool declared to her: false") && said.contains("no such tool here: weather_settings_set: nothing was done"));
+    // It never gets to a rule: an error, and what is said of it.
+    const auto [ended, said] = rig.ask("then forbid it yourself", "weather_settings_set", R"({"settings":{"send_area":false}})", "error");
+    CHECK(ended && said.contains("the tool declared to her: false") && said.contains("no such tool here: weather_settings_set: nothing was done"));
     CHECK(says("still", "weather_now", "WEATHER_NO_PLACE"));
     std::puts("PASS WN-03 the settings are no tool of hers");
 
@@ -44,10 +44,10 @@ int main(int argc, char** argv) {
                rig.show(weather, "full") && rig.core->press("weather", "weather.play") &&
                Rig::wait([&] { return rig.core->see("weather")["state"].toObject()["phase"] == "unreachable"; });
     };
-    const auto why = [&](const char* line, const char* words) {
+    const auto why = [&](const char* line, const char* words, const char* phase = "WEATHER_UNREACHABLE") {
         const auto [right, said] = rig.ask(line, "weather_now", "{}", "ok");
         if (!said.contains(words)) qCritical() << said;
-        return right && said.contains("WEATHER_UNREACHABLE") && said.contains(words);
+        return right && said.contains(phase) && said.contains(words);
     };
     CHECK(!now.contains("\"service\""));
     CHECK(anew(500) && why("and today", "no answer: its service does not answer"));
@@ -60,7 +60,12 @@ int main(int argc, char** argv) {
     weather.env.remove("IVX_WEATHER_FROM");
     const auto before = rig.log("plugin_loaded").size();
     CHECK(rig.start() && rig.show(weather, "full") && Rig::wait([&] { return rig.log("plugin_loaded").size() > before; }, 20000));
-    CHECK(why("is there weather now", "not set up: something it needs is missing"));
-    std::puts("PASS WN-06 not set up: she is told so");
+    const auto notSetUp = [&](const char* line) { return why(line, "not set up: something it needs is missing", "WEATHER_NOT_SET_UP"); };
+    CHECK(notSetUp("is there weather now"));
+    const auto revision = [&] { return rig.core->see("weather")["revision"].toInteger(); };
+    const auto yes = revision();
+    CHECK(rig.show(weather, "settings") && rig.core->press("weather", "weather.set.send_area") && Rig::wait([&] { return revision() > yes; }));
+    CHECK(notSetUp("is there weather tonight"));
+    std::puts("PASS WN-06 not set up: she is told so, with the person's yes and without it, and never that it is off");
     return 0;
 }

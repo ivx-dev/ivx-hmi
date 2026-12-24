@@ -13,6 +13,7 @@ enum WeatherPhase {
     WeatherPhase_WEATHER_LOADING = 3;
     WeatherPhase_WEATHER_READY = 4;
     WeatherPhase_WEATHER_UNREACHABLE = 5;
+    WeatherPhase_WEATHER_NOT_SET_UP = 6;
 }
 
 message WeatherStep {

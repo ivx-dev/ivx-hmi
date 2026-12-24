@@ -85,4 +85,5 @@ inline constexpr WeatherPhase WEATHER_NO_PLACE = system_weather_WeatherPhase_Wea
 inline constexpr WeatherPhase WEATHER_LOADING = system_weather_WeatherPhase_WeatherPhase_WEATHER_LOADING;
 inline constexpr WeatherPhase WEATHER_READY = system_weather_WeatherPhase_WeatherPhase_WEATHER_READY;
 inline constexpr WeatherPhase WEATHER_UNREACHABLE = system_weather_WeatherPhase_WeatherPhase_WEATHER_UNREACHABLE;
+inline constexpr WeatherPhase WEATHER_NOT_SET_UP = system_weather_WeatherPhase_WeatherPhase_WEATHER_NOT_SET_UP;
 }  // namespace system_weather

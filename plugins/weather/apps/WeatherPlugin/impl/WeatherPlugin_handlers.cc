@@ -59,7 +59,10 @@ void put(system_weather_WeatherDay& to, const w::Day& from) {
     put(to.words, from.condition);
 }
 
-// Without somebody to name, the service cannot be asked, whatever the person says. A yes that is missing is the phase's to say.
+// Without somebody to name, the service cannot be asked: neither off nor unreachable, since no yes and no waiting helps.
+WeatherPhase phase(const WeatherPluginState& s) { return s.get ? wire(s.source.state(running())) : WEATHER_NOT_SET_UP; }
+
+// A yes that is missing is the phase's to say.
 PluginLink link(const WeatherPluginState& s) {
     if (!s.get) return PLUGIN_LINK_UNSET;
     switch (s.source.service()) {
@@ -81,7 +84,7 @@ template <class M> void stamp(M& m, const WeatherPluginState& s) {
 WeatherState whole(const WeatherPluginState& s) {
     WeatherState m{};
     stamp(m, s);
-    m.phase = wire(s.source.state(running()));
+    m.phase = phase(s);
     m.stand_in = s.standIn;
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());
@@ -235,7 +238,7 @@ WeatherState WeatherPlugin::handle_call(const WeatherNow&, WeatherPluginState& s
 WeatherForecast WeatherPlugin::handle_call(const WeatherAhead&, WeatherPluginState& s) {
     WeatherForecast m{};
     stamp(m, s);
-    m.phase = wire(s.source.state(running()));
+    m.phase = phase(s);
     m.stand_in = s.standIn;
     m.invented = s.invented;
     const auto& steps = s.source.steps(running());

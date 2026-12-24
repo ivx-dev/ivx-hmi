@@ -19,7 +19,7 @@ Content {
     }
     Text {
         objectName: "weather.question"
-        visible: panel.weather.phase === "off" && !panel.weather.unset
+        visible: panel.weather.phase === "off"
         text: qsTr("For the forecast, the car's area (about 11 km wide, not the exact place) goes to the Norwegian Meteorological Institute. May it? The answer is kept, for everyone in this car.")
     }
     Warn {
@@ -29,7 +29,7 @@ Content {
     }
     Button {
         objectName: "weather.play"
-        visible: panel.weather.phase === "off" && !panel.weather.unset
+        visible: panel.weather.phase === "off"
         text: qsTr("Yes, send the area")
         enabled: panel.model.available
         busy: panel.sending
