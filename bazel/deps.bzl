@@ -73,7 +73,9 @@ qt_sdk = repository_rule(implementation = _qt_impl)
 def _extract_debs(rctx, packages):
     for url, sha256 in packages:
         name = url.rsplit("/", 1)[1]
-        rctx.download_and_extract(url = url, sha256 = sha256, type = "deb", output = "pkg/" + name)
+        # The snapshot has every version for good, and answers 503 now and then; the archive has the newest.
+        urls = [url, "http://archive.ubuntu.com/ubuntu/pool/" + url.split("/pool/", 1)[1]]
+        rctx.download_and_extract(url = urls, sha256 = sha256, type = "deb", output = "pkg/" + name)
         data = [e for e in rctx.path("pkg/" + name).readdir() if e.basename.startswith("data.tar")]
         if len(data) != 1:
             fail("{}: expected one data.tar".format(name))
