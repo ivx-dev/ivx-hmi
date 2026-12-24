@@ -13,8 +13,10 @@ The System UI's process has the port (`ivi-core/node`). What reads a car's encod
 | Right | F5 | F6 | F7 |
 
 And two fingers, for who has only a mouse: F8 and F9 make a touch screen of its own (`/dev/uinput`) say that two fingers go sideways on the
-left pane, one size smaller or larger. That is no move of a dial: it goes to the compositor as any finger does. Without the right to
-`/dev/uinput` the two keys are for nothing, and it says so.
+left pane, one size smaller or larger. **Ctrl held and the mouse dragged with its left button** is two fingers that go where the mouse goes, the
+second a little below the first or above it ([`Drag.hh`](Drag.hh)); as long as Ctrl is held nobody else gets the mouse, and a click with it is
+nothing. That is no move of a dial: it goes to the compositor as any finger does. Without the right to
+`/dev/uinput` all of this is for nothing, and it says so.
 
 It reads every keyboard in `/dev/input` (or in the folder `IVX_DIALS_STANDIN_FROM`), one plugged in later too, and needs
 the right to: the group `input`. It takes the keys from nobody: a window that has the keyboard gets them as well. With

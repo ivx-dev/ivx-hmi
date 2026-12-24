@@ -1,5 +1,6 @@
 // A stand-in for the car's two dials (README.md): six keys of the keyboards that are plugged in, whichever window has them.
 // It is given every key that is typed, so nothing here says or keeps one.
+#include "Drag.hh"
 #include "lib/DialSource.hh"
 
 #include <linux/input.h>
@@ -11,6 +12,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -55,6 +57,8 @@ public:
         }
     }
 
+    bool ctrl() const { return held_ && !(held_ & ~3u); }  // the first two modifiers, and none of the others
+
 private:
     unsigned held_ = 0;
 };
@@ -92,24 +96,27 @@ public:
         const int from = by > 0 ? 120 : 260;
         for (int i = 0; i <= Steps; ++i) {
             const int x = from + by * Way * i / Steps;
-            for (int finger = 0; finger < 2; ++finger) {
-                say(EV_ABS, ABS_MT_SLOT, finger);
-                if (!i) say(EV_ABS, ABS_MT_TRACKING_ID, next_++ & 0xffff);
-                say(EV_ABS, ABS_MT_POSITION_X, x);
-                say(EV_ABS, ABS_MT_POSITION_Y, finger ? 270 : 130);
-            }
-            if (!i) say(EV_KEY, BTN_TOUCH, 1);
-            say(EV_ABS, ABS_X, x);
-            say(EV_ABS, ABS_Y, 130);
-            say(EV_SYN, SYN_REPORT, 0);
+            show({true, {{x, 130}, {x, 270}}});
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
         }
+        show({false, {}});
+    }
+
+    void show(const Drag::Frame& frame) {
         for (int finger = 0; finger < 2; ++finger) {
             say(EV_ABS, ABS_MT_SLOT, finger);
-            say(EV_ABS, ABS_MT_TRACKING_ID, -1);
+            if (frame.down != down_) say(EV_ABS, ABS_MT_TRACKING_ID, frame.down ? next_++ & 0xffff : -1);
+            if (!frame.down) continue;
+            say(EV_ABS, ABS_MT_POSITION_X, frame.fingers[finger].first);
+            say(EV_ABS, ABS_MT_POSITION_Y, frame.fingers[finger].second);
         }
-        say(EV_KEY, BTN_TOUCH, 0);
+        if (frame.down != down_) say(EV_KEY, BTN_TOUCH, frame.down);
+        if (frame.down) {
+            say(EV_ABS, ABS_X, frame.fingers[0].first);
+            say(EV_ABS, ABS_Y, frame.fingers[0].second);
+        }
         say(EV_SYN, SYN_REPORT, 0);
+        down_ = frame.down;
     }
 
 private:
@@ -123,6 +130,7 @@ private:
 
     int fd_;
     int next_ = 1;
+    bool down_ = false;
 };
 
 class Keyboards {
@@ -139,7 +147,17 @@ private:
     struct One {
         int fd;
         Keys keys;
+        bool mouse = false;  // one that says where it is, as the emulator's does
+        input_absinfo x{}, y{};
+        bool button = false, taken = false;
     };
+
+    static bool mouse(One& one) {
+        unsigned char bits[KEY_MAX / 8 + 1] = {};
+        one.mouse = ::ioctl(one.fd, EVIOCGBIT(EV_KEY, sizeof bits), bits) >= 0 && bits[BTN_LEFT / 8] >> BTN_LEFT % 8 & 1 &&
+                    !::ioctl(one.fd, EVIOCGABS(ABS_X), &one.x) && !::ioctl(one.fd, EVIOCGABS(ABS_Y), &one.y) && one.x.maximum > 0 && one.y.maximum > 0;
+        return one.mouse;
+    }
 
     static bool keyboard(int fd) {
         struct stat s;
@@ -159,10 +177,13 @@ private:
             if (file.path().filename().string().rfind("event", 0) || open_.count(path)) continue;
             const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
             if (fd < 0) refused |= errno == EACCES || errno == EPERM;
-            else if (keyboard(fd)) open_[path] = {fd, {}};
+            else if (One one{fd, {}}; keyboard(fd) || (fingers_.there() && mouse(one))) open_[path] = one;
             else ::close(fd);
         }
-        if (open_.size() != before) node_.log().warn(("STAND-IN: the dials are F1 F2 F3 and F5 F6 F7 of keyboards: " + std::to_string(open_.size())).c_str());
+        if (open_.size() != before) {
+            const auto mice = std::count_if(open_.begin(), open_.end(), [](const auto& one) { return one.second.mouse; });
+            node_.log().warn(("STAND-IN: the dials are F1 F2 F3 and F5 F6 F7 of keyboards: " + std::to_string(open_.size() - mice) + "; Ctrl and a drag are two fingers, of mice: " + std::to_string(mice)).c_str());
+        }
         if (refused && !refused_) node_.log().error("there are input devices that may not be read here");
         refused_ = refused;
     }
@@ -172,14 +193,36 @@ private:
         input_event e[32];
         ssize_t n;
         while ((n = ::read(one.fd, e, sizeof e)) > 0)
-            for (size_t i = 0; i < size_t(n) / sizeof *e; ++i)
-                if (const int move = one.keys.move(e[i])) tell(move);
+            for (size_t i = 0; i < size_t(n) / sizeof *e; ++i) {
+                if (one.mouse) moved(one, e[i]);
+                else if (const int move = one.keys.move(e[i])) tell(move);
+            }
         return n < 0 && (errno == EAGAIN || errno == EINTR);
+    }
+
+    void moved(One& one, const input_event& e) {
+        const auto show = [this](const auto& frames) { for (const auto& frame : frames) fingers_.show(frame); };
+        if (e.type == EV_ABS && e.code == ABS_X) one.x.value = e.value;
+        else if (e.type == EV_ABS && e.code == ABS_Y) one.y.value = e.value;
+        else if (e.type == EV_KEY && e.code == BTN_LEFT) one.button = e.value;
+        else if (e.type == EV_SYN && e.code == SYN_DROPPED) one.button = false, show(drag_.lost());
+        else if (e.type == EV_SYN && e.code == SYN_REPORT)
+            show(drag_.report(int(int64_t(one.x.value) * (Drag::Width - 1) / one.x.maximum), int(int64_t(one.y.value) * (Drag::Height - 1) / one.y.maximum), one.button));
+    }
+
+    // While Ctrl is held the mouse is the fingers' alone: the compositor gets no click of it.
+    void take() {
+        bool ctrl = false;
+        for (const auto& [_, one] : open_) ctrl |= one.keys.ctrl();
+        drag_.ctrl(ctrl);
+        const bool taken = drag_.taken();
+        for (auto& [_, one] : open_)
+            if (one.mouse && one.taken != taken && !::ioctl(one.fd, EVIOCGRAB, taken ? 1 : 0)) one.taken = taken;
     }
 
     void tell(int move) {
         if (move < 0) {
-            if (fingers_.there()) fingers_.swipe(move == Larger ? 1 : -1);
+            if (fingers_.there() && !drag_.down()) fingers_.swipe(move == Larger ? 1 : -1);
             return;
         }
         DialMoved m{};
@@ -190,7 +233,7 @@ private:
     }
 
     void run() {
-        node_.log().info(fingers_.there() ? "two fingers on the left pane: F8 smaller, F9 larger" : "no /dev/uinput: F8 and F9 are for nothing");
+        node_.log().info(fingers_.there() ? "two fingers on the left pane: F8 smaller, F9 larger; anywhere: Ctrl and a drag of the mouse" : "no /dev/uinput: F8, F9 and Ctrl with the mouse are for nothing");
         for (;;) {
             look();
             for (const auto next = std::chrono::steady_clock::now() + std::chrono::seconds(2); std::chrono::steady_clock::now() < next;) {
@@ -202,18 +245,22 @@ private:
                 size_t i = 1;
                 for (auto at = open_.begin(); at != open_.end();) {
                     if (all[i++].revents && !read(at->second)) {
+                        if (at->second.mouse)
+                            for (const auto& frame : drag_.lost()) fingers_.show(frame);
                         ::close(at->second.fd);
                         at = open_.erase(at);
                     } else {
                         ++at;
                     }
                 }
+                take();
             }
         }
     }
 
     DialSource& node_;
     Fingers fingers_;
+    Drag drag_;
     const int stop_ = ::eventfd(0, EFD_CLOEXEC);
     std::map<std::string, One> open_;
     bool refused_ = false, there_ = false;

@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("//bazel:node.bzl", "node_messages")
 
 package(default_visibility = ["//visibility:public"])
@@ -21,8 +21,15 @@ cc_library(
 cc_binary(
     name = "dials-standin",
     testonly = True,
-    srcs = ["lib/main.cc", "standin.cc"],
+    srcs = ["Drag.hh", "lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
     deps = [":node", "@pero_theia//platform/supervisor/tombstone"],
+)
+
+cc_test(
+    name = "drag_test",
+    size = "small",
+    srcs = ["Drag.hh", "drag_test.cc"],
+    copts = ["-Wall", "-Wextra"],
 )
