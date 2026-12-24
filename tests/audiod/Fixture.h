@@ -90,7 +90,9 @@ struct Client {
         const auto path = socket.toUtf8();
         std::memcpy(address.sun_path, path.constData(), size_t(path.size()));
         fd = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-        if (::connect(fd, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) qFatal("no port");
+        // The file is there from the service's bind on, a moment before it listens.
+        if (!QTest::qWaitFor([&] { return ::connect(fd, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0; }, 3000))
+            qFatal("no port");
         if (!name.isEmpty()) raw(QJsonDocument(QJsonObject{{"op", "Hello"}, {"client", name}}).toJson());
     }
     ~Client() { close(); }
