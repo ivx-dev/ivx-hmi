@@ -54,14 +54,19 @@ int main(int argc, char** argv) {
     say("and once more");
     std::puts("PASS VR-00 in the collapsed card it plays, is put away, and goes on where it was");
 
-    CHECK(rig.show(mine, "full"));
-    listen();
-    CHECK(rig.core->ask("parked yes") == "ok" && Rig::wait([&] { return js("Object.keys(info).length > 3") == "true"; }, 40000));
-    std::puts("PASS VR-01 the player is there and answers");
-    rig.core->ask("grab videos youtube-before");
-    // By a finger: the engine lets nothing sound that no person has begun.
-    CHECK(rig.core->ask("touch videos " + js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(document.querySelector('nina-video-card').shadowRoot"
-                        ".querySelector('[data-f=play]').getBoundingClientRect())")) == "ok");
+    // Opened, back on Home, in the left pane: the same page moves, and the film goes on in it.
+    CHECK(is("1", 5000));
+    for (const char* kind : {"full", "card", "pane", "card", "full"}) {
+        const double before = at_();
+        CHECK(rig.show(mine, kind) && rig.core->ask(QString(kind) == "card" ? "size videos 441 270" : QString(kind) == "pane" ? "size videos 455 400" : "size videos 892 322") == "ok");
+        rest(6000);
+        const double went = at_() - before;
+        std::printf("to %s: from %.1f on by %.1f s in 6\n", kind, before, went);
+        say(kind);
+        rig.core->ask(QString("grab videos youtube-moved-%1").arg(kind));
+        CHECK(js("info.playerState") == "1" && js("info.muted") == "false" && went > 4 && went < 8);
+    }
+    std::puts("PASS VR-01 moved between the card, the panel and the pane it plays on");
     const int seconds = qEnvironmentVariableIsSet("SECONDS_OF_FILM") ? qEnvironmentVariableIntValue("SECONDS_OF_FILM") : 120;
     double at = 0, most = 0, played = 0;
     for (int i = 0; i <= seconds / 10; ++i) {
