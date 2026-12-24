@@ -44,7 +44,9 @@ put("committed", files)
 put("made", files)
 for system in sorted([*(copy / "made/plugins").glob("*/system"), *(copy / "made/tests/plugins").glob("*/system")]):
     plugin = system.parent.relative_to(copy / "made")
-    if plugin.name != "template":
+    if (system.parent / "generate").is_file():  # its node is in another's process
+        make("made", plugin / "generate")
+    elif plugin.name != "template":
         make("made", "plugins/generate", plugin)
 make("made", "vehicle/generate")
 make("made", "dials/generate")
