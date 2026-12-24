@@ -1,0 +1,10 @@
+// Made by plugins/generate from system/videos/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_videos;
+
+import "system/videos/videos.proto";
+
+service VideosControl {
+    rpc Now(VideosNow) returns (VideosState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Say(VideosSay) returns (VideosAnswer);
+}

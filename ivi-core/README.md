@@ -70,7 +70,7 @@ system:
   memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. The image sets the limit
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
-hosts: [api.example.org]  # every host it calls. Declared only: nothing stops it yet from calling another
+hosts: [api.example.org]  # every host it calls, "*.NAME" for all under it. Its page reaches these alone, by https; nothing stops its process yet from calling another
 settings:                 # needs the folder state; what they may be is in its model (plugins/common/README.md)
   - {key: step, label: "Count by", unit: km}
 ```
@@ -130,8 +130,9 @@ native code in the System UI's process: the interface is compatibility, not isol
 plugin that is a node. Its view library stays, with no QML in it: it turns the plugin's messages into the state. Core (`web/`, with Qt
 WebEngine) shows the page in the native Frame, card and full, `?kind=` says which.
 
-- `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Every other address is blocked before it
-  leaves the process, and a page reaches no other plugin's. Nothing of a page is kept.
+- `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
+  a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
+  plugin's. `IVX_PAGES_ADDRESS` (https://…) is what such a frame gets as its Referer, by which YouTube asks who shows it. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the

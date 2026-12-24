@@ -49,3 +49,5 @@ node_plugin("narration", "Narration", beside = {"test_air": "TestAir"}, served =
 node_plugin("settings", "Settings", served = True)
 
 node_plugin("timers", "Timers", served = True)
+
+node_plugin("videos", "Videos", beside = {"counter": "Counter"})

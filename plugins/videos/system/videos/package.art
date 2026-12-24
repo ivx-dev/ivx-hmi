@@ -1,0 +1,56 @@
+// Films of YouTube's, shown by their own player in our page (web/). This process shows nothing: it has the turn at the
+// loudspeakers for the page (plugins/common/PageSound.h). After a change: plugins/generate (README.md).
+package system.videos
+
+import system.ivx_plugin.*
+import system.ivxaudio.*
+
+// What the page's player is doing, by the page.
+enum VideosPlayer {
+    VIDEOS_PLAYER_UNKNOWN = 0
+    VIDEOS_PLAYING = 1              // or about to; said again while it plays
+    VIDEOS_PAUSED = 2               // by the person
+    VIDEOS_CLOSED = 3
+}
+// What it is to do now.
+enum VideosOrder {
+    VIDEOS_ORDER_NONE = 0
+    VIDEOS_PLAY = 1
+    VIDEOS_PAUSE = 2                // for a call or a prompt; it goes on by itself
+    VIDEOS_STOP = 3                 // the turn is another's: paused until the person plays it
+}
+message VideosState  {
+    PluginStamp stamp
+    VideosOrder order
+    uint32 number                   // of the order: the page carries out each once
+}
+message VideosNow    { }
+message VideosSay    { VideosPlayer player }
+message VideosAnswer { PluginReason reason  VideosState state }
+
+interface senderReceiver VideosEvents  { data VideosState videos_state }
+interface clientServer   VideosControl {
+    operation Now(in request: VideosNow) returns VideosState   // reads
+    operation Say(in request: VideosSay) returns VideosAnswer
+}
+
+node atomic VideosPlugin {
+    tipc type=0xd0495301 instance=17
+    requires_timers
+    reporting = true
+    ports {
+        server control   provides VideosControl
+        sender events    provides VideosEvents
+        client audio     requires AudioFocus
+        receiver decisions requires AudioDecisions
+    }
+}
+
+node atomic VideosView {
+    tipc type=0xd0495302 instance=17
+    reporting = true
+    ports {
+        client   control requires VideosControl
+        receiver events  requires VideosEvents
+    }
+}

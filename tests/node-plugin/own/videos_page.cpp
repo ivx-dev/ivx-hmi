@@ -1,0 +1,126 @@
+// Films of YouTube's in the page of the plugin videos. YouTube is a stand-in here: a server of this test that answers for every
+// name, with a player that takes the same commands and tells the same as far as the page asks. All else is real: Theia, IVI
+// Core, the engine, the audio service on its simulated sound.
+#include "Rig.h"
+#include <QRegularExpression>
+#include <QSslCertificate>
+#include <QSslConfiguration>
+#include <QSslKey>
+#include <QSslServer>
+#include <QSslSocket>
+
+namespace {
+
+// Its frame also tries what it may not do, and says how that went.
+const char Player[] = R"(<!doctype html><script>
+let state = -1, deaf = true
+const tell = more => parent.postMessage(JSON.stringify({event: "infoDelivery", info: {playerState: state, muted: false}, ...more}), "*")
+const tried = what => what.then(() => "came", () => "refused")
+addEventListener("message", async ({data}) => {
+    const {event, func} = JSON.parse(data)
+    if (event === "listening" && deaf) {
+        deaf = false
+        tell({own: await tried(fetch("https://www.youtube-nocookie.com/own")),
+              film: await tried(fetch("https://r1.googlevideo.com/film", {mode: "no-cors"})),
+              other: await tried(fetch("https://elsewhere.example/", {mode: "no-cors"})),
+              core: await tried(fetch("ivx-card://videos/-/call", {method: "POST", body: "{}"}))})
+    }
+    if (func === "playVideo") state = 1
+    if (func === "pauseVideo") state = 2
+    if (func) tell({func})
+})
+</script>)";
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    Rig rig(argc, argv);
+    // ---- YouTube's stand-in.
+    const auto key = rig.root + "/key.pem", cert = rig.root + "/cert.pem";
+    CHECK(Rig::run("/usr/bin/openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=stand-in", "-keyout", key, "-out", cert}).first == 0);
+    QFile keys(key);
+    CHECK(keys.open(QIODevice::ReadOnly));
+    auto tls = QSslConfiguration::defaultConfiguration();
+    tls.setPrivateKey(QSslKey(&keys, QSsl::Rsa));
+    tls.setLocalCertificateChain(QSslCertificate::fromPath(cert));
+    QSslServer server;
+    server.setSslConfiguration(tls);
+    QStringList asked;  // HOST PATH
+    QByteArray shows;   // who shows the player
+    QObject::connect(&server, &QTcpServer::pendingConnectionAvailable, &server, [&] {
+        while (auto* one = server.nextPendingConnection()) {
+            const auto answer = [&, one] {
+                if (!one->canReadLine()) return;
+                const auto in = one->readAll();
+                const auto host = in.mid(in.indexOf("\r\nHost: ") + 8);
+                asked << host.left(host.indexOf("\r\n")) + " " + in.split(' ').value(1).split('?')[0];
+                if (in.startsWith("GET /embed/")) shows = in.contains("\r\nReferer: ") ? in.mid(in.indexOf("\r\nReferer: ") + 11).split('\r')[0] : "nobody";
+                const QByteArray body = in.startsWith("GET /embed/") ? Player : "ok";
+                one->write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                one->disconnectFromHost();
+            };
+            QObject::connect(one, &QTcpSocket::readyRead, one, answer);
+            QObject::connect(one, &QTcpSocket::disconnected, one, &QObject::deleteLater);
+            answer();
+        }
+    });
+    CHECK(server.listen(QHostAddress::LocalHost));
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-certificate-errors --host-resolver-rules=\"MAP * 127.0.0.1:" + QByteArray::number(server.serverPort()) + "\"");
+    qputenv("IVX_PAGES_ADDRESS", "https://car.example/");
+
+    auto& mine = rig.plugin("videos");
+    const auto films = rig.root + "/plugins/videos/web/films.json";
+    // The counter becomes a page too.
+    const auto other = rig.root + "/plugins/counter/";
+    QFile yaml(other + "plugin.yaml");
+    CHECK(yaml.open(QIODevice::ReadOnly));
+    auto text = QString::fromUtf8(yaml.readAll());
+    text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true").replace("ivx-view/2]", "ivx-view/2, web-view/1]");
+    CHECK(QDir().mkpath(other + "web") && write(other + "web/index.html", "<!doctype html><script src='/-/ivx.js'></script>"));
+    CHECK(QFile::remove(other + "plugin.yaml") && write(other + "plugin.yaml", text.toUtf8()));
+    CHECK(rig.start() && rig.show(mine, "full"));
+    const auto js = [&](const QString& what) { return rig.core->ask("page videos " + what); };
+    const auto says = [&](const QString& what, const QString& want, int ms = 15000) {
+        const bool so = Rig::wait([&] { return js(what) == want; }, ms);
+        if (!so) qCritical() << what << js(what) << asked;
+        return so;
+    };
+    const auto line = [&](const QString& words) { return Rig::wait([&] { return rig.core->ask("text videos videos.line") == words; }); };
+    CHECK(rig.core->ask("parked yes") == "ok" && line("No film is chosen yet") && js("document.querySelector('nina-video-card') === null") == "true" && asked.isEmpty());
+    std::puts("PASS VI-01 nothing is chosen: that is said, and nobody is asked");
+
+    QFile::remove(films);
+    CHECK(write(films, R"({"playlist": "PLtest", "video": ""})") && rig.startCore() && rig.show(mine, "full"));
+    CHECK(line("Films are shown while the car is parked") && js("document.querySelector('iframe, nina-video-card') === null") == "true" && asked.isEmpty());
+    js("(globalThis.told = [], addEventListener('message', e => { try { told.push(JSON.parse(e.data)) } catch {} }), 1)");
+    CHECK(rig.core->ask("parked yes") == "ok" && says("told.length > 0", "true"));
+    CHECK(asked.contains("www.youtube-nocookie.com /embed/videoseries") && shows == "https://car.example/" && line(""));
+    std::puts("PASS VI-02 a film is there only while the car is parked, and the player is told who shows it");
+
+    qCritical() << js("JSON.stringify(told[0])") << asked;
+    CHECK(says("told[0].own + told[0].film", "camecame") && js("told[0].other + told[0].core") == "refusedrefused");
+    js("(globalThis.mine = '', fetch('https://elsewhere.example/', {mode: 'no-cors'}).then(() => mine = 'came', () => mine = 'refused'), 1)");
+    CHECK(says("mine", "refused") && std::none_of(asked.begin(), asked.end(), [](const auto& a) { return a.startsWith("elsewhere"); }));
+    // Another plugin's page, beside it, reaches none of them.
+    CHECK(rig.show(rig.plugin("counter"), "full"));
+    rig.core->ask("page counter (globalThis.mine = '', fetch('https://www.youtube-nocookie.com/own', {mode: 'no-cors'}).then(() => mine = 'came', () => mine = 'refused'), 1)");
+    CHECK(Rig::wait([&] { return rig.core->ask("page counter mine") == "refused"; }));
+    std::puts("PASS VI-03 the player reaches the plugin's hosts, and neither another nor IVI Core; nor does the page; another plugin's reaches none");
+
+    const QString card = "document.querySelector('nina-video-card')";
+    const auto button = [&](const char* f) { return js("(" + card + ".shadowRoot.querySelector('[data-f=" + f + "]').click(), 1)"); };
+    const auto number = [&] { return rig.core->see("videos")["state"].toObject()["number"].toInt(); };
+    button("play");
+    CHECK(says(card + ".playing", "true"));
+    Rig::wait([] { return false; }, 1500);
+    CHECK(number() == 0 && js(card + ".playing") == "true");
+    std::puts("PASS VI-04 the person plays it, and it has its turn");
+
+    CHECK(rig.kill(mine) && Rig::wait([&] { return rig.core->see("videos")["available"].toBool(); }));
+    CHECK(says("told.length > 0", "true"));
+    CHECK(rig.core->ask("parked no") == "ok" && says("document.querySelector('nina-video-card') === null", "true") && line("Films are shown while the car is parked"));
+    std::puts("PASS VI-05 the car moves: no film");
+    CHECK(rig.supervisor->end());
+    return 0;
+}

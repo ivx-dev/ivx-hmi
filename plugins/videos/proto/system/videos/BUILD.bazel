@@ -1,0 +1,12 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["videos.options", "videos.proto"])
+
+node_messages(
+    name = "videos",
+    package = "videos",
+    options = "videos.options",
+    proto = "videos.proto",
+    imports = ["@ivx_hmi//audiod/node:fc", "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//audiod/node:pb", "@ivx_hmi//plugins/common:messages"],
+)

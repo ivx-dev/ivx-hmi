@@ -60,7 +60,9 @@ Content {
         settings.errorPageEnabled: false
         onContextMenuRequested: request => request.accepted = true
         onJavaScriptDialogRequested: request => { request.accepted = true; request.dialogReject() }
-        onNavigationRequested: request => { if (request.url.toString().split("#")[0] !== content.address.toString()) request.reject() }
+        onNavigationRequested: request => {
+            if (request.isMainFrame ? request.url.toString().split("#")[0] !== content.address.toString() : !content.link.framed(request.url)) request.reject()
+        }
         onLoadingChanged: info => {
             if (info.status === WebEngineView.LoadStartedStatus) content.listens = false
             if (info.status === WebEngineView.LoadFailedStatus) console.warn("the page did not load:", info.url, info.errorString)

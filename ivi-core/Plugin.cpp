@@ -173,7 +173,7 @@ PluginRead readPlugin(const QString& directory) {
                     throw Refusal("system.services: twice: " + name);
             }
         }
-        m.hosts = strings(root["hosts"], "hosts", "(?=.*[a-z])([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?");
+        m.hosts = strings(root["hosts"], "hosts", "(\\*\\.)?(?=.*[a-z])([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?");
         QSet<QString> keys;
         for (const auto& value : array(root["settings"], "settings")) {
             const auto s = object(value, "settings[]", {"key", "label", "unit", "note"});

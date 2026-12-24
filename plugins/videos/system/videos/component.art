@@ -1,0 +1,19 @@
+package system.videos
+
+import system.ivx_plugin.*
+import system.ivxaudio.*
+
+composition VideosPlugin { prototype VideosPlugin videos_plugin }    // a process
+composition VideosView   { prototype VideosView   videos_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition VideosWiring {
+    prototype VideosPlugin process
+    prototype VideosView   view
+    prototype AudioPort    ivx_audiod
+    connect view.control to process.control
+    connect process.audio to ivx_audiod.focus
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition VideosPlugin videos }

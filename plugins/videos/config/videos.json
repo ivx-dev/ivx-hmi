@@ -1,0 +1,9 @@
+{
+  "package": "system.videos",
+  "nodes": {},
+  "aliases": {
+    "process": "videos_plugin",
+    "view": "videos_view",
+    "ivx_audiod": "audio_port"
+  }
+}

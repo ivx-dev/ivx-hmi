@@ -1,0 +1,22 @@
+# videos
+
+Films of YouTube's, id 17, in Nina Live's video card: the player is YouTube's own, embedded. What is shown is in `web/films.json`, a
+playlist or one film by YouTube's id; **nothing is chosen yet**, and choosing by voice or by search is not here.
+
+- **Only while the car is known to be parked** is there a film on the screen.
+- **The network:** the page and the player's frame in it reach the `hosts` of `plugin.yaml`, by https, and nothing else; no other
+  plugin's page reaches them (`ivi-core/README.md`).
+- **YouTube's player refuses to play when it is not told who shows it.** `IVX_PAGES_ADDRESS` of the System UI's service says it, an address
+  of the product's own; without it the player shows its "Error 153".
+- **The sound** is the audio service's part `page` (`plugins/common/PageSound.h`): the radio ends for a film, and a film for the radio.
+
+| Written by hand | What |
+|---|---|
+| `system/videos/package.art` | the model |
+| `apps/VideosPlugin/impl/` | the process: the turn at the loudspeakers |
+| `apps/VideosView/impl/` | how a state becomes what the page reads |
+| `web/` | the page; `web/live/` is Live's, unchanged (NOTICE) |
+| `plugin.yaml` | what IVI Core and the image must know of it |
+
+The rest is generated: `plugins/generate plugins/videos`. The tests have a stand-in for YouTube
+(`tests/node-plugin/own/videos_page.cpp`) and ask nothing of the real one.

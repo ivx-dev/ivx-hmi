@@ -1,0 +1,16 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/videos.json", "plugin.yaml"])
+
+# videos.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+plugin_folder(
+    name = "videos",
+    package = "videos",
+    plugin = "videos",
+    protos = [
+        "//proto/system/videos:videos.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/VideosView/library:VideosView",
+    web = glob(["web/**"]),
+)

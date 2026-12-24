@@ -1,5 +1,7 @@
 // Pages of plugins, with Qt WebEngine. A page's address is ivx-card://NAME/, answered here from the plugin's folder web/:
-// no socket is opened, every other address is blocked, and a page reaches its own plugin alone.
+// no socket is opened, and a page reaches its own plugin alone. Of the network it has the hosts that its plugin.yaml names
+// (`hosts`), by https, and so has a frame of one of them within it; every other address is blocked. Such a frame is told
+// who shows it by IVX_PAGES_ADDRESS, https://…, as its Referer: YouTube's player refuses without one.
 //
 //   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
@@ -31,6 +33,7 @@
 #include <QtWebEngineQuick/qquickwebengineprofile.h>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 #include <QtGui/qtestsupport_gui.h>
+#include <algorithm>
 #include <map>
 #include <set>
 #include <signal.h>
@@ -83,6 +86,14 @@ class PageLink : public QObject {
 
 public:
     using QObject::QObject;
+    QStringList hosts;  // the plugin's
+    // Whether a frame within the page may go there.
+    Q_INVOKABLE bool framed(const QUrl& to) const { return to.scheme() == "about" || reaches(hosts, to); }
+    static bool reaches(const QStringList& hosts, const QUrl& to) {
+        return to.scheme() == "https" && to.port(443) == 443 && std::any_of(hosts.begin(), hosts.end(), [&](const QString& host) {
+            return host.startsWith("*.") ? to.host().endsWith(host.mid(1)) : to.host() == host;
+        });
+    }
     QString line;
     bool standIn = false;
     double height = 0;
@@ -134,6 +145,7 @@ public:
         auto& [root, link] = at->second;
         const auto path = url.path();
         if (job->requestMethod() == "POST") {
+            if (by.isEmpty()) return job->fail(Job::RequestDenied);  // nobody says who asks
             QByteArray body;
             if (auto* in = job->requestBody(); in && (in->isOpen() || in->open(QIODevice::ReadOnly))) body = in->read(MaxAsked + 1);
             const auto asked = QJsonDocument::fromJson(body);
@@ -164,12 +176,34 @@ public:
     }
 };
 
-// Everything that is not a page's own address: refused before it leaves the process.
+// Everything that is not a page's own address or a host of its plugin's: refused before it leaves the process.
 class Shut final : public QWebEngineUrlRequestInterceptor {
-    void interceptRequest(QWebEngineUrlRequestInfo& info) override {
-        const auto scheme = info.requestUrl().scheme();
-        if (scheme != Scheme && scheme != "data" && scheme != "blob") info.block(true);
+public:
+    explicit Shut(const Pages& pages) : pages_(pages) {
+        const QUrl us(qEnvironmentVariable("IVX_PAGES_ADDRESS"), QUrl::StrictMode);
+        if (us.isValid() && us.scheme() == "https" && !us.host().isEmpty()) us_ = us.toEncoded();
     }
+
+private:
+    void interceptRequest(QWebEngineUrlRequestInfo& info) override {
+        const auto to = info.requestUrl(), by = info.initiator();
+        if (to.scheme() == "data" || to.scheme() == "blob") return;
+        if (to.scheme() == Scheme) {  // a page's own, and not what a host sent into its frame
+            if (!by.isEmpty() && (by.scheme() != Scheme || by.host() != to.host())) info.block(true);
+            return;
+        }
+        // Who asks is a page, or what a host of a page's plugin sent: that is only in a frame of this page.
+        const bool page = by.scheme() == Scheme;
+        const bool may = std::any_of(pages_.pages.begin(), pages_.pages.end(), [&](const auto& one) {
+            const auto& [name, its] = one;
+            return its.link && (page ? by.host() == name : PageLink::reaches(its.link->hosts, by)) && PageLink::reaches(its.link->hosts, to);
+        });
+        if (!may) return info.block(true);
+        if (page && info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeSubFrame && !us_.isEmpty()) info.setHttpHeader("Referer", us_);
+    }
+
+    const Pages& pages_;
+    QByteArray us_;
 };
 
 // A mouse on a page is a finger, as it is on every other panel: Chromium scrolls by a touch and not by a held mouse. Its
@@ -239,6 +273,7 @@ public:
 
     QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, QString* error) override {
         auto link = std::make_unique<PageLink>();
+        link->hosts = plugin.hosts;
         pages_.pages[plugin.name] = {plugin.web, link.get()};
         QUrl url;
         url.setScheme(Scheme);
@@ -281,7 +316,7 @@ private:
     QList<QPointer<QQuickItem>> shown_;
     QTimer look_;
     Pages pages_;
-    Shut shut_;
+    Shut shut_{pages_};
     QQmlEngine own_;
     std::unique_ptr<QObject> prototype_;
     QQuickWebEngineProfile* profile_ = nullptr;  // the prototype's; it goes before the two that it asks
