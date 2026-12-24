@@ -63,7 +63,8 @@ public:
     QString pane() const { return paneFeature_; }
     // Carries out what is decided of the left pane: whose it is (empty: nobody's), and its size.
     // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
-    void setPane(const QString& feature, PaneSize size);
+    // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call.
+    void setPane(const QString& feature, PaneSize size, bool now = false);
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -105,9 +106,14 @@ public:
 signals:
     // What a person asks of the left pane by touch; Experience is to answer it with setPane. Two fingers that go sideways on the
     // pane: one size smaller toward the screen's edge, one larger away from it, said when the last finger is lifted. And the
-    // cross in its frame.
+    // cross in its frame, its sign to fold it away, and a finger that comes down on the middle while somebody has the pane.
     void paneStep(int by);
     void paneClosed();
+    void paneHidden();
+    void paneTurned();
+    // A plugin that has a presentation for the pane is opened, by its tab or its card. Said in place of a selection while
+    // somebody is connected to it; else it opens in the middle.
+    void paneAsked(const QString& feature);
     void changed();
     void markedChanged();
     void decided(const ivx::experience::Decision& decision);
@@ -135,6 +141,9 @@ private:
     void sync();
     void refreshCards();
     void refreshPane();
+    void layPane();
+    void fingers(QEvent* event);
+    bool ruled() const;  // somebody answers for the pane
     bool swiped(QTouchEvent* event);  // true: it is the swipe's, and nobody else's
     void place(QQuickItem* item, QQuickItem* slot);
     void showSettings(const exp::Decision& decision);
@@ -166,6 +175,8 @@ private:
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QString paneFeature_;
     PaneSize paneSize_ = PaneSize::Folded;
+    std::optional<std::pair<QString, PaneSize>> held_;  // the last answer, while a finger is down
+    bool down_ = false, taken_ = false;  // a finger; the one that is told that it is gone
     int swipe_ = 0;  // while the fingers of one are down: the step it is
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item

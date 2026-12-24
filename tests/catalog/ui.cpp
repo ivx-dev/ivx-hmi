@@ -224,15 +224,25 @@ int main(int argc, char** argv) {
         auto* open = card("Agenda", "app", "line: ''", "50% 50%", 632);
         CHECK(visual("Agenda.head", open)->isVisible());
         open->setProperty("closable", true);
+        open->setProperty("foldable", true);
+        QTest::qWait(50);
+        CHECK(visual("Agenda.fold", open)->isVisible() && visual("Agenda.fold", open)->mapToItem(open, QPointF()).x() < visual("Agenda.close", open)->mapToItem(open, QPointF()).x() - 34);
         open->setProperty("headless", true);
+        QTest::qWait(50);
         CHECK(!visual("Agenda.head", open)->isVisible() && visual("Agenda.close", open)->isVisible() && visual("Agenda.close", open)->mapToItem(open, QPointF()).x() > 560);
         // From edge to edge; in a pane the cross is then at the bottom.
         open->setProperty("edge", true);
         auto* cross = visual("Agenda.close", open);
+        auto* fold = visual("Agenda.fold", open);
+        const auto at = [&](QQuickItem* sign) { return sign->mapRectToItem(open, sign->boundingRect()); };
+        CHECK(at(fold).right() < at(cross).left() && at(fold).left() > 520 && at(fold).y() == at(cross).y());
         CHECK(cross->mapToItem(open, QPointF()).y() < 20);
         open->setProperty("kind", "pane");
         open->setHeight(400);
         CHECK(cross->mapToItem(open, QPointF()).x() > 580 && cross->mapToItem(open, QPointF()).y() > 350 && cross->height() < 40);
+        CHECK(at(fold).left() < 5 && at(fold).y() == at(cross).y());     // across from it
+        QSignalSpy folds(open, SIGNAL(fold()));
+        CHECK(QMetaObject::invokeMethod(fold, "use") && folds.size() == 1);
         open->setVisible(false);
     }
     CHECK(QTest::qWaitFor([&] { return ground->opacity() == 0; }, 8000));  // the second picture, and held there

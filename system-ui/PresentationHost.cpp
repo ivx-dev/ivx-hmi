@@ -72,7 +72,12 @@ void PresentationHost::submit(exp::Intent intent) {
     experience_->submit(intent);
 }
 
+bool PresentationHost::ruled() const { return isSignalConnected(QMetaMethod::fromSignal(&PresentationHost::paneAsked)); }
+
 void PresentationHost::select(const QString& presentation, const QString& origin) {
+    if (ruled())
+        for (const auto& app : features_.snapshot().applications)
+            if (const auto* full = app.first("full"); full && full->id == presentation && app.first("pane")) return emit paneAsked(app.id);
     submit({0, origin.toStdString(), exp::IntentKind::Select, presentation.toStdString(), true, 0});
 }
 
@@ -281,12 +286,40 @@ bool PresentationHost::swiped(QTouchEvent* event) {
     }
     // Whatever the fingers had touched is told that they are gone.
     QTouchEvent gone(QEvent::TouchCancel, event->pointingDevice());
+    taken_ = true;
     QCoreApplication::sendEvent(pane_->window(), &gone);
+    taken_ = false;
     swipe_ = by;
     return true;
 }
 
+// Whether a finger is down, and where it came down.
+void PresentationHost::fingers(QEvent* event) {
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::MouseButtonPress:
+        down_ = true;
+        if (!paneFeature_.isEmpty() && !layout_.paneOver())
+            for (auto* slot : {homeSlot_.data(), fullSlot_.data(), settingsSlot_.data()})
+                if (slot && slot->isVisible() && slot->contains(slot->mapFromScene(static_cast<QPointerEvent*>(event)->points().first().position())))
+                    return emit paneTurned();
+        break;
+    case QEvent::MouseMove:
+        if (static_cast<QMouseEvent*>(event)->buttons()) break;
+        [[fallthrough]];  // its release went elsewhere
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+    case QEvent::MouseButtonRelease:
+        down_ = false;
+        if (held_) QTimer::singleShot(0, this, [this] { if (!down_) layPane(); });
+        break;
+    default:
+        break;
+    }
+}
+
 bool PresentationHost::eventFilter(QObject*, QEvent* event) {
+    if (!taken_) fingers(event);
     switch (event->type()) {
     case QEvent::TouchBegin:
     case QEvent::TouchUpdate:
@@ -645,7 +678,7 @@ void PresentationHost::refreshCards() {
     if (settingsSlot_->isVisible()) return refreshSettings();
     const auto snapshot = features_.snapshot();
     for (const auto& app : snapshot.applications) {
-        if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_ || app.id == paneFeature_) continue;
+        if (app.generation != registry_.generation(app.id) || !app.first("card") || app.id == shownFeature_ || (app.id == paneFeature_ && paneSize_ != PaneSize::Folded)) continue;
         if (presenting_ && presenting_->feature == app.id.toStdString()) continue;
         const auto state = registry_.state(app.id);
         if (state == State::Registered && registry_.isPlugin(app.id)) {
@@ -674,11 +707,22 @@ void PresentationHost::refreshCards() {
     arrange();
 }
 
-void PresentationHost::setPane(const QString& feature, PaneSize size) {
+void PresentationHost::setPane(const QString& feature, PaneSize size, bool now) {
+    held_ = {feature, size};
+    if (now || !down_) layPane();
+}
+
+void PresentationHost::layPane() {
+    if (!held_) return;
+    const auto [feature, size] = *std::exchange(held_, std::nullopt);
     if (feature != paneFeature_) {
         registry_.leavePane(paneFeature_);
         paneFeature_ = feature;
-        if (!feature.isEmpty() && shownFeature_ == feature) home("system");  // it goes from the middle to the pane
+        for (const auto& card : projection_.stack)
+            if (card.feature == feature.toStdString()) {  // it goes from the middle to the pane, and is no open card any more
+                close(QString::fromStdString(card.presentation), "system");
+                break;
+            }
         emit changed();
     }
     paneSize_ = size;
@@ -690,12 +734,17 @@ void PresentationHost::refreshPane() {
     if (!paneFeature_.isEmpty() && registry_.isPlugin(paneFeature_)) {
         const auto state = registry_.state(paneFeature_);
         if (state == State::Registered) registry_.initialize(paneFeature_);
-        if (!paneItem_ && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane"))) {
+        if (!paneItem_ && paneSize_ != PaneSize::Folded && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane"))) {
             place(paneItem_, pane_);
+            // Each may be deleted by this.
             if (paneItem_ && paneItem_->metaObject()->indexOfSignal("close()") >= 0)
-                connect(paneItem_, SIGNAL(close()), this, SIGNAL(paneClosed()), Qt::QueuedConnection);  // it may be deleted by this
+                connect(paneItem_, SIGNAL(close()), this, SIGNAL(paneClosed()), Qt::QueuedConnection);
+            if (paneItem_ && paneItem_->metaObject()->indexOfSignal("fold()") >= 0)
+                connect(paneItem_, SIGNAL(fold()), this, SIGNAL(paneHidden()), Qt::QueuedConnection);
+            for (const char* sign : {"closable", "foldable"})
+                if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled());
         }
-        registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
+        if (paneItem_) registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
     }
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
     layout_.measure();

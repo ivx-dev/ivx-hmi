@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     shell.host.setPane("test-radio", Size::Folded);
     CHECK(laidOut({}, {0, 62, 1280, 338}, {}) && seen() == "folded,hidden" && box->width() == 640);
     CHECK(box->property("past").toString().endsWith("open folded folded,hidden ") || box->property("past").toString().endsWith("folded folded,hidden "));
-    CHECK(shell.item("launcher.test-radio")->property("open").toBool() && row(false));
+    CHECK(shell.item("launcher.test-radio")->property("open").toBool() && wait([&] { return row(true) && shown(shell.host.card("test-radio")) == "up|playing|1"; }));  // its card is on Home
     shot("pane-folded-nina-small");
     host.tell("event " + state("b", 2, "stopped"));
     CHECK(wait([&] { return shown(box) == "up|stopped|2"; }));  // it goes on
@@ -199,6 +199,46 @@ int main(int argc, char** argv) {
     CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
     CHECK(shell.item("pane")->childItems().size() == 1);
     std::puts("PASS UI-PL-11 over the middle too, with a sign for Home and one for Nina; an occupant that is off leaves no hole; left, its card is on Home again");
+
+    // Somebody answers for the pane: its plugin is asked for there, from its tab, and an answer waits for the finger.
+    using Presentation = ivx::ui::PresentationHost;
+    CHECK(click("launcher.test-radio") && wait([&] { return shell.host.active() == "test-radio.full"; }));  // nobody does
+    QStringList asked;
+    int turned = 0;
+    const auto asks = QObject::connect(&shell.host, &Presentation::paneAsked, [&](const QString& who) { asked << who; });
+    const auto turns = QObject::connect(&shell.host, &Presentation::paneTurned, [&] { ++turned; });
+    const auto inStack = [&] {
+        for (const auto& card : shell.host.stack()) if (card.toMap()["feature"] == "test-radio") return true;
+        return false;
+    };
+    CHECK(inStack());
+    shell.host.setPane("test-radio", Size::Container);
+    CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && wait([&] { return !inStack() && shell.host.mode() == "home"; }));
+    CHECK(click("launcher.test-radio") && asked == QStringList{"test-radio"} && turned == 0);
+    QTest::qWait(200);
+    CHECK(shell.host.mode() == "home" && !inStack());
+    const QPoint middle(650, 380), pane(200, 200);
+    QTest::mousePress(shell.window, Qt::LeftButton, {}, pane);
+    shell.host.setPane("test-radio", Size::Folded);
+    QTest::qWait(200);
+    CHECK(turned == 0 && shell.layout.pane() == Size::Container);
+    QTest::mouseRelease(shell.window, Qt::LeftButton, {}, pane);
+    CHECK(wait([&] { return shell.layout.pane() == Size::Folded; }));
+    QTest::touchEvent(shell.window, screen.get()).press(0, middle);
+    CHECK(turned == 1);
+    shell.host.setPane("test-radio", Size::Container);
+    QTest::qWait(200);
+    CHECK(shell.layout.pane() == Size::Folded);
+    shell.host.setPane("test-radio", Size::Over, true);  // this one does not wait
+    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }));
+    QTest::touchEvent(shell.window, screen.get()).release(0, middle);
+    QTest::qWait(200);
+    CHECK(shell.layout.pane() == Size::Over);  // nor does the one it replaced come after it
+    QObject::disconnect(asks);
+    QObject::disconnect(turns);
+    shell.host.setPane({}, Size::Folded);
+    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    std::puts("PASS UI-PL-13 its tab asks for the pane when somebody answers for it; no size changes under a finger, but one that may not wait");
 
     // Settings: the Plugins card, then one card per plugin that has some; Configure leads to it.
     shell.host.settings();

@@ -181,7 +181,8 @@ int main(int argc, char** argv) {
     for (const char* kind : {"full", "card", "pane", "card", "full", "pane", "full", "card"}) {
         CHECK(again.ask(QString("show counter ") + kind) == "ok" && says("counter", "ivx.kind + document.hidden", QString(kind) + "false"));
         if (QString(kind) != "card") CHECK(rig.wait([&] { return again.ask("size counter 700 420") == "ok" && place().section(',', 1).toInt() > 300; }));
-        CHECK(again.press("counter", "#add") && says("counter", Shown, count()));
+        const auto more = QString::number(count().toInt() + 1);
+        CHECK(again.press("counter", "#add") && says("counter", Shown, more));
     }
     CHECK(js("counter", "log") == "full card pane card full pane full card " && js("counter", "beats").toInt() > 10);
     CHECK(js("counter", "hid") == "0");

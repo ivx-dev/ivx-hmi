@@ -116,6 +116,8 @@ int main() {
         {"kind: card", "kind: pane", "folded is said of a pane"},
         {"kind: card", "kind: card, folded: stays", "folded is said of a pane"},
         {"kind: card", "kind: pane, folded: goes", "folded is not valid"},
+        {"kind: card", "kind: card, parked: true", "parked is true, of a pane"},
+        {"kind: card", "kind: pane, folded: stays, parked: false", "parked is true, of a pane"},
         {"id: card, kind: card", "id: full, kind: card", "twice: full"},
         {"id: card, kind: card", "id: other, kind: full", "more than one full"},
         {"kind: card", "kind: card, region: media", "unknown key view.presentations[].region"},

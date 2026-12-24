@@ -19,9 +19,11 @@ Q.Rectangle {
     property bool edge: false           // and then from edge to edge; in a pane the cross is at the bottom, for its upper corners may be taken
     property bool expandable: false     // a tap on the head, of a compact card on all of it
     property bool closable: false
+    property bool foldable: false
     property bool configurable: false
     signal expand()
     signal close()
+    signal fold()           // of a pane: away to the edge
     signal configure()
     signal restart()        // IVI Core's own: it asks the supervisor
 
@@ -170,6 +172,15 @@ Q.Rectangle {
                 onPressed: frame.configure()
             }
             Button {
+                objectName: frame.noHead ? "" : frame.plugin + ".fold"
+                visible: frame.foldable
+                width: Look.px(34)
+                height: width
+                ghost: true
+                icon: "fold"
+                onPressed: frame.fold()
+            }
+            Button {
                 objectName: frame.noHead ? "" : frame.plugin + ".close"
                 visible: frame.closable
                 width: Look.px(34)
@@ -180,7 +191,21 @@ Q.Rectangle {
             }
         }
     }
+    // Beside the cross; where that is at the bottom, in the corner across from it.
     Button {
+        objectName: visible ? frame.plugin + ".fold" : ""
+        visible: frame.noHead && frame.foldable
+        x: cross.low ? 1 : cross.x - width - Look.px(6)
+        y: cross.y
+        z: 3
+        width: cross.width
+        height: width
+        ghost: true
+        icon: "fold"
+        onPressed: frame.fold()
+    }
+    Button {
+        id: cross
         objectName: visible ? frame.plugin + ".close" : ""
         readonly property bool low: frame.kind === "pane" && frame.whole
         visible: frame.noHead && frame.closable

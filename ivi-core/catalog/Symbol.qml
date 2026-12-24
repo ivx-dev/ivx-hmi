@@ -24,6 +24,7 @@ Canvas {
         next: ["M18 5v14", "M5 5l10 7-10 7z"],
         waiting: ["", round(5, 12, 1) + round(12, 12, 1) + round(19, 12, 1)],
         close: ["M6 6l12 12M18 6l-12 12", ""],
+        fold: ["M5 5v14M18 6l-6 6 6 6", ""],       // toward the edge
         check: ["M5 12.5l4.5 4.5L19 7.5", ""],
         settings: ["M4 7h9M17 7h3M4 17h3M11 17h9" + round(15, 7, 2) + round(9, 17, 2), ""],
         radio: [box(3, 8, 18, 12, 2) + "M7 8l10-4" + round(8, 14, 2.5) + "M14 12h4M14 16h4", ""],

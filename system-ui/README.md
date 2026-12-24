@@ -117,17 +117,18 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## The left pane
 
 IVX-HMI 20.11a. One plugin at a time has it, with its presentation of the kind `pane`: the full height at the left, Home beside it in one
-column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size)` carries it out: `Folded`
-away, its `Container`, or `Over` the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
+column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size, now)` carries it out: when no
+finger is down, or `now`: `Folded` away, when its card is on Home, its `Container`, or `Over` the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
 `model.folded` (a page: `ivx.folded`) before it is hidden, so that it can tell this from being left. Its tab has an outline while
 it has the pane. A plugin that is off or has failed leaves no hole.
 
 What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, two fingers that go sideways on the
 pane, one size smaller toward the screen's edge or one larger away from it, said when the last finger is lifted (what they had touched is
-told that they are gone); and `paneClosed()`, the cross in its frame. One finger never asks for a size, but at the largest one, where the
+told that they are gone); `paneClosed()` and `paneHidden()`, the cross and the fold sign in its frame; `paneTurned()`, a finger that comes
+down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it. One finger never asks for a size, but at the largest one, where the
 top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
 
-Not there yet: nothing in the product calls `setPane` or answers these two. Whose the pane is, its fold and its return are Experience's to
+Not there yet: nothing in the product calls `setPane` or answers these, so there is neither sign, and such a plugin opens in the middle. Whose the pane is, its fold and its return are Experience's to
 decide. Two fingers on Nina's window are hers to read, and on another program's
 window the compositor's. The tests call it.
 

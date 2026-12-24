@@ -65,7 +65,8 @@ view:
     - {id: full, kind: full}                    # Panel.qml
     - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
     - {id: pane, kind: pane, folded: stays}     # Pane.qml, in the left pane (system-ui/README.md). Folded away by a person it
-                                                # `stays` so (a film, the radio) or `returns` by itself (navigation)
+                                                # `stays` so (a film, the radio) or `returns` by itself (navigation);
+                                                # `parked: true`: its picture is shown only while the car is known to be parked
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)

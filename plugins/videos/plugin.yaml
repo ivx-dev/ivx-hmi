@@ -26,4 +26,4 @@ view:
   presentations:
     - {id: full, kind: full, head: false, edge: true}
     - {id: card, kind: card, compact: true}
-    - {id: pane, kind: pane, folded: stays, head: false, edge: true}
+    - {id: pane, kind: pane, folded: stays, parked: true, head: false, edge: true}

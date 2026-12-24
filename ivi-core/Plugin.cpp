@@ -84,7 +84,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded", "parked"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|pane|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -112,6 +112,10 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         }
         if ((kind == "pane") != p.contains("folded")) throw Refusal("view.presentations: folded is said of a pane, and of nothing else");
         if (kind == "pane") out["folded"] = string(p, "folded", "view.presentations[].", "returns|stays");
+        if (p.contains("parked")) {
+            if (kind != "pane" || p["parked"] != true) throw Refusal("view.presentations: parked is true, of a pane, or not there");
+            out["parked"] = true;
+        }
         if (p.contains("web")) {
             if (p["web"] != true || view.contains("web")) throw Refusal("view.presentations: web is true, of a view that has qml, or not there");
             if (kind == "settings") throw Refusal("view.presentations: web is of a full one, a pane or a card");
