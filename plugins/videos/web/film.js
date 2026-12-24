@@ -174,7 +174,7 @@ setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
     if (!answered && !trouble && Date.now() - begun > 15000) { trouble = "YouTube does not answer"; show() }
-    if (asked && Date.now() - asked > 5000) { asked = 0; show() }
+    if (asked && Date.now() - asked > 10000) { asked = 0; show() }
     if (held && playing && Date.now() - since > 2000) return close()       // it does not pause: then there is none
     if (playing && Date.now() - said > 10000) say("playing")
 }, 400)

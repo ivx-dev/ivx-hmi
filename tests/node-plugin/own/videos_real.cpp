@@ -6,13 +6,56 @@
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
-    if (const auto by = qgetenv("PROXY"); !by.isEmpty()) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--proxy-server=" + by);
+    if (const auto by = qgetenv("PROXY"); !by.isEmpty()) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-audio-output --proxy-server=" + by);
     CHECK(qEnvironmentVariableIsSet("IVX_PAGES_ADDRESS"));  // what YouTube is told: the owner's to say
     auto& mine = rig.plugin("videos");
-    CHECK(rig.start() && rig.show(mine, "full"));
+    CHECK(rig.start() && rig.show(mine, "card"));
     const auto js = [&](const QString& what) { return rig.core->ask("page videos " + what); };
-    js("(globalThis.info = {}, globalThis.wrong = [], addEventListener('message', e => { try { const d = JSON.parse(e.data);"
-       " if (d.event === 'onError') wrong.push(JSON.stringify(d)); Object.assign(info, d.info) } catch {} }), 1)");
+    // In its collapsed card, as on Home: the one button is IVI Core's, so no finger has touched the page.
+    const auto listen = [&] {
+        js("(globalThis.info = {}, globalThis.wrong = [], addEventListener('message', e => { try { const d = JSON.parse(e.data);"
+           " if (d.event === 'onError') wrong.push(JSON.stringify(d)); (info.said ??= []).push(d.event + ':' + (d.info?.playerState ?? '')); Object.assign(info, d.info) } catch {} }), 1)");
+    };
+    const auto say = [&](const char* when) {
+        std::printf("card, %s: state %s at %s of %s, muted %s, size %s, \"%s\" %s; line \"%s\"; own KiB", when, qPrintable(js("info.playerState")), qPrintable(js("info.currentTime")),
+                    qPrintable(js("info.duration")), qPrintable(js("info.muted")), qPrintable(js("(r => r.width + ' x ' + r.height)(document.querySelector('nina-video-card').shadowRoot.querySelector('iframe').getBoundingClientRect())")),
+                    qPrintable(js("info.videoData?.title")), qPrintable(js("wrong.join()")), qPrintable(rig.core->ask("text videos videos.line")));
+        for (const auto& pid : Rig::renderers()) std::printf(" %.0f", Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + pid + "/status | tr -dc 0-9"}).second.toDouble());
+        std::puts("");
+    };
+    const auto is = [&](const char* state, int ms = 40000) { return Rig::wait([&] { return js("info.playerState") == state; }, ms); };
+    const auto at_ = [&] { return js("info.currentTime ?? 0").toDouble(); };
+    const auto rest = [](int ms) { Rig::wait([] { return false; }, ms); };
+    CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("size videos 441 270") == "ok");
+    listen();
+    CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }));
+    const bool plays = is("1");
+    rest(12000);
+    say("begun by the button");
+    std::printf("said: %s\n", qPrintable(js("info.said.slice(0, 40).join(' ')")));
+    rig.core->ask("grab videos youtube-card");
+    CHECK(plays && at_() > 5);
+    CHECK(rig.core->ask("press videos videos.act") == "ok" && is("2", 5000));
+    const double left = at_();
+    rest(5000);
+    say("put away");
+    rig.core->ask("grab videos youtube-card-away");
+    CHECK(rig.core->ask("press videos videos.act") == "ok" && is("1", 10000));
+    rest(1000);
+    say("on again");
+    CHECK(at_() >= left - 1 && at_() < left + 6);
+    // A finger on the player itself.
+    CHECK(rig.core->ask("touch videos 214 100") == "ok");
+    rest(3000);
+    say("a finger on the player");
+    rig.core->ask("grab videos youtube-card-touched");
+    CHECK(rig.core->ask("touch videos 214 100") == "ok");
+    rest(3000);
+    say("and once more");
+    std::puts("PASS VR-00 in the collapsed card it plays, is put away, and goes on where it was");
+
+    CHECK(rig.show(mine, "full"));
+    listen();
     CHECK(rig.core->ask("parked yes") == "ok" && Rig::wait([&] { return js("Object.keys(info).length > 3") == "true"; }, 40000));
     std::puts("PASS VR-01 the player is there and answers");
     rig.core->ask("grab videos youtube-before");

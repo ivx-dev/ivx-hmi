@@ -93,6 +93,7 @@ Content {
         settings.javascriptCanOpenWindows: false
         settings.localStorageEnabled: false
         settings.pluginsEnabled: false
+        settings.playbackRequiresUserGesture: false     // the Frame's button and the pane's return are the person's, and not the page's
         settings.showScrollBars: false
         settings.errorPageEnabled: false
         onContextMenuRequested: request => request.accepted = true

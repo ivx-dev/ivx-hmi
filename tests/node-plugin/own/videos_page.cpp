@@ -26,7 +26,13 @@ addEventListener("message", async ({data}) => {
               core: await tried(fetch("ivx-card://videos/-/call", {method: "POST", body: "{}"}))})
     }
     if (func === "grow") globalThis.much = Array.from({length: 550}, () => new Uint8Array(1 << 20).fill(7))
-    if (func === "playVideo") state = 1
+    if (func === "playVideo") {     // the engine may want a person's finger on the page first: then nothing plays
+        const wav = new Uint8Array(844).fill(128)
+        wav.set([82,73,70,70,68,3,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,32,3,0,0])
+        const sound = new Audio(URL.createObjectURL(new Blob([wav], {type: "audio/wav"})))
+        if (await sound.play().then(() => false, e => e.name === "NotAllowedError")) return tell({refused: true})
+        state = 1
+    }
     if (func === "deaf") globalThis.stubborn = true
     if (func === "pauseVideo" && !globalThis.stubborn) state = 2
     if (func) tell({func})
