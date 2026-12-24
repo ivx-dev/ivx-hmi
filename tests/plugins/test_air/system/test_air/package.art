@@ -1,0 +1,72 @@
+// A stand-in for a car's air, for the tests alone: three zones with two settings each, and what became of the last request
+// on each setting. The first plugin with things (nina/tools.yaml), and what the deeds on a real car's air are written
+// against. Its messages are those of nina-car's core/carcore/port/testthings/test-air, and `hand` and `car` for the test.
+// After a change: plugins/generate (README.md).
+package system.test_air
+
+import system.ivx_plugin.*
+
+// What became of the last request on one setting.
+enum AirPhase {
+    AIR_NONE = 0
+    AIR_ASKED = 1           // the car has not said yet. So it is before the request is answered
+    AIR_CONFIRMED = 2       // the car says that it is so
+    AIR_REFUSED = 3         // the car says no: AirZone.problem
+    AIR_NOT_SEEN = 4        // the car said nothing: nobody knows
+    AIR_OVERTAKEN = 5       // somebody's own act came after it
+}
+enum AirPower   { AIR_POWER_UNKNOWN = 0  AIR_ON = 1  AIR_OFF = 2 }
+enum AirProblem { AIR_PROBLEM_NONE = 0  AIR_READ_ONLY = 1 }
+
+message AirZone {
+    string name [max_size:16]
+    AirPower power
+    int32 set_celsius       // as the car has it, not as it was asked
+    AirPhase set_phase
+    int32 fan_percent
+    AirPhase fan_phase
+    AirProblem problem
+}
+message AirState {
+    PluginStamp stamp
+    repeated AirZone zones [max_count:8]
+}
+message AirAnswer { PluginReason reason  AirState state }
+message AirNow { }
+message AirSet { string zone [max_size:16]  int32 celsius }     // 16 to 28
+message AirFan { string zone [max_size:16]  int32 percent }     // 0 to 100
+message AirOff { string zone [max_size:16] }
+
+// Not for Nina: somebody turns the zone's knob.
+message AirHand { string zone [max_size:16]  int32 celsius }
+// Not for Nina: how the car takes every request from now on: AIR_CONFIRMED (at the start), AIR_REFUSED or AIR_NOT_SEEN.
+message AirCar { AirPhase takes }
+
+interface senderReceiver AirEvents  { data AirState air_state }
+interface clientServer   AirControl {
+    operation Now(in request: AirNow) returns AirState   // reads
+    operation Set(in request: AirSet) returns AirAnswer
+    operation Fan(in request: AirFan) returns AirAnswer
+    operation Off(in request: AirOff) returns AirAnswer
+    operation Hand(in request: AirHand) returns AirAnswer
+    operation Car(in request: AirCar) returns AirAnswer
+}
+
+node atomic TestAirPlugin {
+    tipc type=0xd0495301 instance=65002
+    requires_timers
+    reporting = true
+    ports {
+        server control provides AirControl
+        sender events  provides AirEvents
+    }
+}
+
+node atomic TestAirView {
+    tipc type=0xd0495302 instance=65002
+    reporting = true
+    ports {
+        client   control requires AirControl
+        receiver events  requires AirEvents
+    }
+}

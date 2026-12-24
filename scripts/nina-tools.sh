@@ -19,6 +19,7 @@ get nina-ai-dev/nina-car-personality-plugin "$(pin PIN_CAR_PERSONALITY)"
 get nina-ai-dev/nina-narratives "$(pin PIN_NARRATIVES)"  # the rules have links into it
 personality=$cache/nina-car-personality-plugin
 
+folder() { for d in "plugins/$1" "tests/plugins/$1"; do [ ! -d "$d" ] || echo "$d"; done; }  # PACKAGE: where its sources are
 programs() {  # her programs of these names, into $cache/bin
     runtime=$cache/metis-lang/runtime
     cmake -S "$runtime" -B "$runtime/build" >/dev/null

@@ -123,3 +123,9 @@ local_path_override(
     module_name = "hvac",
     path = "plugins/hvac",
 )
+
+bazel_dep(name = "test_air", version = "0.1.0")
+local_path_override(
+    module_name = "test_air",
+    path = "tests/plugins/test_air",
+)

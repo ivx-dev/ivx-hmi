@@ -1,0 +1,16 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/test_air.json", "nina/prompt.md", "plugin.yaml"])
+
+# test-air.tar: the folder as it is installed. For the tests: no image has it.
+plugin_folder(
+    name = "test-air",
+    nina = glob(["nina/**"]),
+    package = "test_air",
+    plugin = "test-air",
+    protos = [
+        "//proto/system/test_air:test_air.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/TestAirView/library:TestAirView",
+)

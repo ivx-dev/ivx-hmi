@@ -42,7 +42,7 @@ def differ(new, part=""):
 
 put("committed", files)
 put("made", files)
-for system in sorted([*(copy / "made/plugins").glob("*/system"), copy / "made" / COUNTER / "system"]):
+for system in sorted([*(copy / "made/plugins").glob("*/system"), *(copy / "made/tests/plugins").glob("*/system")]):
     plugin = system.parent.relative_to(copy / "made")
     if plugin.name != "template":
         make("made", "plugins/generate", plugin)

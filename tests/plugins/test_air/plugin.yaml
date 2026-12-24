@@ -1,0 +1,10 @@
+name: test-air
+id: 65002                  # ivx manifests/addresses.yaml
+version: 0.1.0
+targets: [ivx]
+needs: [ivx-view/2]
+view:
+  title: Test air
+  library: libTestAirView.so
+  qml: TestAir.View
+  presentations: [{id: full, kind: full}]

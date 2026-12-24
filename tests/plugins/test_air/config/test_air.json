@@ -1,0 +1,8 @@
+{
+  "package": "system.test_air",
+  "nodes": {},
+  "aliases": {
+    "process": "test_air_plugin",
+    "view": "test_air_view"
+  }
+}

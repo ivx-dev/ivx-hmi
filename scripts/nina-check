@@ -9,17 +9,18 @@
 set -eu
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC2046  # package names
-[ $# -gt 0 ] || set -- $(for d in plugins/*/nina; do basename "$(dirname "$d")"; done | grep -vx template)
+[ $# -gt 0 ] || set -- $(for d in plugins/*/nina tests/plugins/*/nina; do basename "$(dirname "$d")"; done | grep -vx template)
 . scripts/nina-tools.sh
 programs nina-plugin-check
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 bad=0
 for package; do
+    at=$(folder "$package")
     unpack "$package" "$tmp"
-    grep -q '^form: [0-9]' "plugins/$package/nina/tools.yaml" ||
-        { echo "plugins/$package/nina/tools.yaml does not say its form (plugins/common/README.md)" >&2; bad=1; }
+    grep -q '^form: [0-9]' "$at/nina/tools.yaml" ||
+        { echo "$at/nina/tools.yaml does not say its form (plugins/common/README.md)" >&2; bad=1; }
     readable "$package" "$tmp" || { echo "Nina would not take $package" >&2; bad=1; }
-    [ ! -d "plugins/$package/nina/rules" ] || plugins/build-rules --check "$package" || bad=1
+    [ ! -d "$at/nina/rules" ] || plugins/build-rules --check "$package" || bad=1
 done
 exit $bad

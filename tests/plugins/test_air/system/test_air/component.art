@@ -1,0 +1,16 @@
+package system.test_air
+
+import system.ivx_plugin.*
+
+composition TestAirPlugin { prototype TestAirPlugin test_air_plugin }    // a process
+composition TestAirView   { prototype TestAirView   test_air_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition TestAirWiring {
+    prototype TestAirPlugin process
+    prototype TestAirView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition TestAirPlugin test_air }

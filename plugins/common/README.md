@@ -122,7 +122,7 @@ two together, so change both. The folder's `README.md` says which files are your
    specification of her plugins. A Nina that is too old for it says so (from nina-car 728b319 on). Raise it only when
    you use what a later form has: a higher number shuts out every car whose Nina is older.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
-   **More than one of a thing** (a zone, a lamp): the things are one repeated message
+   **More than one of a thing** (a zone, a lamp): `tests/plugins/test_air` is one that runs, with all of this. the things are one repeated message
    of the state, with a key (a bounded string or an enum). In `tools.yaml`, at the top,
    `things: {field: zones, key: name, kind: my_zone}`, the kind being a type of your `nina/rules/port.llp`; and
    `thing: zone` on every deed, the field of its request that names one; its `sent` and `say` then speak of that

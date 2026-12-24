@@ -7,6 +7,7 @@
 // nothing else: its system parts are in the platform's table, its folders are made.
 #include "Processes.h"
 #include "Plugin.h"
+#include <functional>
 #include <QCoreApplication>
 #include <QThread>
 #include <cstdio>
@@ -158,8 +159,9 @@ struct Rig {
         return prompt.open(QIODevice::ReadOnly) && wait([&] { return hers.exists(); }) && hers.open(QIODevice::ReadOnly) &&
                hers.readAll().contains(prompt.readAll().trimmed());
     }
-    std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want, const QString& act = "request") const {
-        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want, "-act", act});
+    std::pair<bool, QString> ask(const QString& line, const QString& tool, const QString& args, const QString& want, const QString& act = "request",
+                                const std::function<void()>& meanwhile = {}) const {  // meanwhile: while she is at it
+        const auto [code, said] = run(her_[1], {"-home", home, "-sock", sock, "-line", line, "-tool", tool, "-args", args, "-want", want, "-act", act}, meanwhile);
         std::printf("--- \"%s\": %s %s\n%s", qPrintable(line), qPrintable(tool), qPrintable(args), qPrintable(said));
         return {code == 0, said};
     }
@@ -186,8 +188,9 @@ struct Rig {
         return true;
     }
 
-    static std::pair<int, QString> run(const QString& program, const QStringList& args) {
+    static std::pair<int, QString> run(const QString& program, const QStringList& args, const std::function<void()>& meanwhile = {}) {
         Child child(program, args, {"LD_LIBRARY_PATH="});  // the host's programs, not Qt's
+        if (meanwhile) meanwhile();
         child.process.waitForFinished(40000);
         QCoreApplication::processEvents();
         child.seen += child.process.readAllStandardOutput();

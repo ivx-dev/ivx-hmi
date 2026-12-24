@@ -11,9 +11,10 @@ cd "$(dirname "$0")/.."
 only=
 [ "${1:-}" != --check ] || { only=yes; shift; }
 package=${1:?which package? as web_radio}
-rules=$PWD/plugins/$package/nina/rules
-[ -f "$rules/port.llp" ] || { echo "$rules/port.llp is not there" >&2; exit 1; }
 . scripts/nina-tools.sh
+at=$(folder "$package")
+rules=$PWD/$at/nina/rules
+[ -f "$rules/port.llp" ] || { echo "$rules/port.llp is not there" >&2; exit 1; }
 make -s -C "$cache/metis-lang/src" metisc 2>/dev/null
 METISC=$cache/metis-lang/src/metisc
 export METISC
@@ -28,7 +29,7 @@ rm "$tmp/build/image/image.lock"
 cp "$tmp/$package/port.rows" "$rules/intent.yaml" "$rules/host.yaml" "$tmp/build/"
 if [ -n "$only" ]; then
     diff -r -x sha256 "$tmp/build" "$rules/build" ||  # the digest is nina-plugin-check's to look at
-        { echo "plugins/$package/nina/rules/build is not made from nina/rules: plugins/build-rules $package" >&2; exit 1; }
+        { echo "$at/nina/rules/build is not made from nina/rules: plugins/build-rules $package" >&2; exit 1; }
     exit
 fi
 programs nina-plugin-check
@@ -41,4 +42,4 @@ built=$tmp/installed/$(echo "$package" | tr _ -)
 "$cache/bin/nina-plugin-check" -write "$built" >/dev/null
 cat "$built/nina/rules/build/sha256" > "$rules/build/sha256"
 readable "$package" "$tmp/installed"
-git status --short "plugins/$package"
+git status --short "$at"
