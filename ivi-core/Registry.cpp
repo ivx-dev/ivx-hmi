@@ -89,7 +89,7 @@ struct Registry::Entry : QObject {
     }
 
     Entry(Registry& owner, const PluginManifest& plugin, const QString& socket)
-        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"number", int(plugin.id)}, {"ui", plugin.ui}}), plugin(plugin),
+        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"number", int(plugin.id)}, {"version", plugin.version}, {"ui", plugin.ui}}), plugin(plugin),
           socket(socket), loader(plugin.library) {}
 
     ~Entry() override {

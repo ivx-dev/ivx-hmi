@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");
-    text += "id: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
+    text += "version: 0.1.0\nid: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
     CHECK(install(root, "test-radio", argv[2], text));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
@@ -245,6 +245,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.host.mode() == "settings" && shell.host.configurable() == QStringList{"test-radio"}; }));
     CHECK(shell.item("settings")->isVisible() && !shell.item("home")->isVisible() && !shell.host.card("test-radio"));
     CHECK(wait([&] { return shell.item("plugins.test-radio") && shell.item("plugins.test-radio")->property("text") == "ready"; }));
+    CHECK(shell.item("plugins.test-radio.version")->property("text") == "0.1.0" && !shell.item("plugins.radio.version")->isVisible());
     CHECK(!shell.item("plugins.radio.configure")->isVisible());  // it has none
     QTest::qWait(100);
     shot("plugin-settings");

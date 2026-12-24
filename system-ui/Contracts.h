@@ -24,6 +24,7 @@ struct ApplicationDescriptor {
     QString id;
     QString name;
     QString icon;
+    QString version;  // a plugin's
     int order = 100;    // of its tab
     int number = 0;     // a plugin's id, by which those that Home does not name follow
     bool launcher = true;

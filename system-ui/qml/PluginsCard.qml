@@ -25,6 +25,7 @@ Frame {
                 id: one
                 required property string featureId
                 required property string name
+                required property string version
                 required property bool available
                 required property string error
                 required property string ninaRefuses  // in her words
@@ -38,6 +39,13 @@ Frame {
                     height: 43  // Live's button at the car's scale, with or without one
                     spacing: 10
                     Heading { text: one.name; width: Math.min(implicitWidth, 260); anchors.verticalCenter: parent.verticalCenter }
+                    Note {
+                        width: implicitWidth
+                        objectName: "plugins." + one.featureId + ".version"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: text !== ""
+                        text: one.version
+                    }
                     Pill {
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "plugins." + one.featureId
