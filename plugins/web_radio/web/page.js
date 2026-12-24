@@ -1,7 +1,7 @@
 // The radio's page, opened: Nina Live's Radio card (live/, NOTICE), unchanged, over this car's radio and not her panel. What
 // the card asks her panel for (her "view" lines music.now and music.stations; /api/do music, music_play, music_play_id,
-// music_search, music_fav) is answered here from the radio's own view (ivx.state, ivx.call list, play, next, stop, like).
-// Only the radio's own stations play (it reaches its hosts alone), so a station found by its name is one of them. The
+// music_search, music_fav) is answered here from the radio's own view (ivx.state, ivx.call list, play, next, stop, like, find, found).
+// A station found by its name is one of the radio's from the moment it is played or liked. The
 // person's favourites (liked) and the stations played lately are the radio's, kept by its process across starts (a page
 // keeps nothing: its profile is off the record): they order the tiles, favourites first, as Live's do.
 const Tiles = 12
@@ -12,10 +12,12 @@ const lately = () => ivx.state.lately || []       // station ids, the last playe
 let search = null                // {query, found: [ids]} while a search is shown
 let warned = null                // the radio's problem as Live's warning: {at, station, why}
 
-const byId = id => stations.find(s => s.id === id)
+let foundOnes = []               // the last search's: {id, name, genre}
+const known = () => [...stations, ...foundOnes.filter(f => !stations.some(s => s.id === f.id))]
+const byId = id => known().find(s => s.id === id)
 const named = name => {
     const n = String(name || "").trim().toLowerCase()
-    return stations.find(s => s.name.toLowerCase() === n) || stations.find(s => s.id.toLowerCase() === n)
+    return known().find(s => s.name.toLowerCase() === n) || known().find(s => s.id.toLowerCase() === n)
 }
 
 // The radio's state in Live's words: what plays and how (music.now), and its stations as tiles (music.stations).
@@ -56,13 +58,29 @@ async function favourite(on, name) {
     if (!s) return {error: "music: not one of this car's stations"}
     return done(await ivx.call("like", {station: s.id, on}))     // the radio's state tells it back
 }
-// A station by its name: the car's stations whose name, or genre, has the words. One found plays, as Live's does;
-// several are shown in place of the stations until the search is cleared.
+// The radio's search has ended: its answer for this name, or nobody's in time.
+const searched = query => new Promise(resolve => {
+    const look = () => {
+        if (ivx.state.query === query && ivx.state.search !== "searching") end(true)
+    }
+    const end = came => { ivx.removeEventListener("state", look); clearTimeout(late); resolve(came) }
+    const late = setTimeout(() => end(false), 30000)
+    ivx.addEventListener("state", look)
+    look()
+})
+// A station by its name: the radio looks through its own and asks the directory; when that does not answer, its own are what
+// there is. One found plays, as Live's does; several are shown in place of the stations until the search is cleared.
 async function find(query) {
     const q = query.trim().toLowerCase()
     if (!q) { search = null; tell(); return {ok: true} }
-    const found = stations.filter(s => (s.name + " " + s.genre).toLowerCase().includes(q))
-    if (!found.length) return {error: `music: no station of this car is called “${query.trim()}”`}
+    const asked = await ivx.call("find", {name: query.trim()})
+    if (!asked.done || !await searched(query.trim())) return {error: "music: the search did not end"}
+    const offline = ivx.state.search === "offline"
+    const found = (await ivx.call("found")).stations || []
+    search = null
+    foundOnes = found
+    tell()
+    if (!found.length) return {error: offline ? "music: the directory of stations does not answer" : `music: no station called “${query.trim()}”`}
     if (found.length === 1) { search = null; tell(); return play(found[0].id) }
     search = {query: query.trim(), found: found.map(s => s.id)}
     tell()
@@ -100,7 +118,8 @@ globalThis.__ninaTransport = {
 ivx.addEventListener("state", () => {
     const s = ivx.state
     warned = s.problem ? {at: new Date().toISOString(), station: s.about || s.name || s.station, why: why(s.problem)} : null
-    if (ivx.available && !stations.length) list()
+    const mine = [...favourites(), ...lately(), s.station].filter(Boolean)     // one that was found is one of them now
+    if (ivx.available && (!stations.length || mine.some(id => !stations.some(o => o.id === id)))) list()
     tell()
 })
 function why(problem) {     // Live's warning reads its words: what a radio of hers says of the same
@@ -133,5 +152,11 @@ card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, car
 document.querySelector("main").addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()
 }, true)
+// Another name is being typed: the search before it is over. While that stands, Live's card puts its name back into the box at each change.
+document.querySelector("main").addEventListener("input", event => {
+    if (!search || event.composedPath()[0].value.trim() === search.query) return
+    search = null
+    tell()
+})
 document.querySelector("main").replaceChildren(card)
 if (ivx.available) list()

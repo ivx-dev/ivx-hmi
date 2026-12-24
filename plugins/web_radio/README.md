@@ -6,7 +6,7 @@ mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state
 | Folder | What |
 |---|---|
 | `radio/` | what the radio does: plain C++, no Theia, no Qt |
-| `system/web_radio/` | the model: six operations (`Now`, `List`, `Play`, `Next`, `Stop`, `Like`) and one event, `RadioState` |
+| `system/web_radio/` | the model: eight operations (`Now`, `List`, `Play`, `Next`, `Stop`, `Like`, `Find`, `Found`) and one event, `RadioState` |
 | `apps/WebRadioPlugin/` | the process: messages in, messages out |
 | `apps/WebRadioView/` | the library that IVI Core loads |
 | `qml/` | what the person sees: the small card, native |
@@ -46,6 +46,7 @@ not take one whose `nina/messages.binpb` or `nina/bounds.options` is another.
 | `Radio` | the state machine: play, next, stop, the time, the player's and the audio service's word. Nothing in it waits |
 | `Mpd` | the player: mpd on its Unix socket, one connection on a thread of its own |
 | `Stations` | the five stations, and which one a person means |
+| `Directory` | what is asked of Radio Browser, and what of its answer is taken |
 
 It behaves as Nina Live's module does (`nina-radio-plugin` 3c3c870), but for six
 faults of the module that are not copied:
@@ -73,6 +74,13 @@ that is wanted is `Kept` (`plugins/common`) in the folder `run` that `plugin.yam
 
 **What is liked, and which stations were heard last,** stay for good, in the folder `state`: `RadioState.liked` and `lately`, by id. A like
 that could not be written down is refused (`RADIO_NOT_KEPT`). `Like` is for the view; Nina has no tool for it.
+
+**Finding a station by its name** (`Find`, for the view) looks through the radio's own stations and asks Radio Browser, a public directory
+of stations: it is told that name, `ivx-radio/0.1` and, as any server, the car's internet address; nobody is asked before a person
+looks for one. Anybody can write into that directory, so a station whose address is inside a car or a home is not taken
+(`outside()`; a *name* that leads there is not seen). A found station that is played or liked is one of the radio's from then on, after its
+own five: 16 at most, and one that is not liked and was not heard for longest goes for a new one. `IVX_RADIO_DIRECTORY` names another
+directory, for tests.
 
 | Then | The next process |
 |---|---|

@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     audio.tell("play mpd.service");
     CHECK(rig.start());
     auto& core = *rig.core;
-    CHECK(rig.show(radio, "full") && core.says("web-radio", "web-radio.line", "ask for a station", 10000) && rig.attached(1));
+    CHECK(rig.show(radio, "card") && core.says("web-radio", "web-radio.line", "ask for a station", 10000) && rig.attached(1));
     if (rig.driven()) return 0;
 
     // The first sentence of all is about nothing that plays: its rules say no, and the radio is not asked.
@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
     QTest::qWait(1500);
     audio.tell("end");
     CHECK(core.says("web-radio", "web-radio.line", "Radio Paradise") && mpd.playing);
-    CHECK(core.press("web-radio", "web-radio.station.swiss-jazz") && core.says("web-radio", "web-radio.line", "Radio Swiss Jazz") && mpd.playing);
+    CHECK(core.ask(R"(call web-radio play {"station": "swiss-jazz"})").contains("true") && core.says("web-radio", "web-radio.line", "Radio Swiss Jazz") && mpd.playing);
     QTest::qWait(1500);
     for (const auto& row : log("package-going").mid(told)) qCritical() << "told of the call:" << qPrintable(row);
     CHECK(log("package-going").size() == told);

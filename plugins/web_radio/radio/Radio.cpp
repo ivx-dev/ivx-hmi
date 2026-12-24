@@ -7,7 +7,7 @@ namespace ivx::radio {
 
 Radio::Radio(Player& player, Audio& audio, Clock clock, std::function<void(const State&)> told,
              std::vector<Station> list)
-    : player_(player), audio_(audio), clock_(std::move(clock)), told_(std::move(told)), list_(std::move(list)) {
+    : player_(player), audio_(audio), clock_(std::move(clock)), told_(std::move(told)), list_(std::move(list)), own_(list_.size()) {
     // The player outlives this process: it may still play what an earlier one began.
     player_.stop();
 }
@@ -47,7 +47,7 @@ Answer Radio::end(Problem why, std::string about) {
 
 Answer Radio::play(std::string_view words) {
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
-    const Station* s = find(list_, words);
+    const Station* s = known(words);
     if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
     state_.wanted = true;
     state_.problem = Problem::None;
@@ -92,7 +92,7 @@ Answer Radio::stop() { return end(Problem::None); }
 
 Answer Radio::like(std::string_view words, bool on) {
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
-    const Station* s = find(list_, words);
+    const Station* s = known(words);
     if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
     const auto before = state_.liked;
     const auto at = std::find(state_.liked.begin(), state_.liked.end(), s->id);
@@ -107,7 +107,54 @@ Answer Radio::like(std::string_view words, bool on) {
     return {};
 }
 
-void Radio::remembers(const std::vector<std::string>& liked, const std::vector<std::string>& lately, std::function<bool(const State&)> keep) {
+// One of the radio's stations; or one that was found, which is then one of them. Null, too, when no other can go for it.
+const Station* Radio::known(std::string_view words) {
+    if (const Station* s = find(list_, words)) return s;
+    const auto at = std::find_if(results_.begin(), results_.end(), [&](const auto& s) { return s.id == words; });
+    if (at == results_.end()) return nullptr;
+    if (list_.size() >= MostStations) {
+        size_t goes = 0, longest = 0;
+        for (size_t i = own_; i < list_.size(); ++i) {
+            const auto& id = list_[i].id;
+            if (id == state_.station || id == heard_ || id == prior_ || std::count(state_.liked.begin(), state_.liked.end(), id)) continue;
+            const size_t ago = size_t(std::find(state_.lately.begin(), state_.lately.end(), id) - state_.lately.begin()) + 1;
+            if (ago > longest) longest = ago, goes = i;
+        }
+        if (!goes) return nullptr;
+        auto& l = state_.lately;
+        l.erase(std::remove(l.begin(), l.end(), list_[goes].id), l.end());
+        list_.erase(list_.begin() + long(goes));
+    }
+    list_.push_back(*at);
+    return &list_.back();
+}
+
+bool Radio::search(std::string_view name) {
+    state_.query = name;
+    const bool asks = !telling(name).empty();
+    state_.search = asks ? Search::Searching : Search::None;
+    if (!asks) results_.clear();
+    changed();
+    return asks;
+}
+
+void Radio::found(std::string_view name, const std::optional<std::vector<Station>>& directory) {
+    if (state_.search != Search::Searching || state_.query != name) return;  // another is looked for by now
+    results_.clear();
+    for (const auto& s : list_)
+        if (called(s, name)) results_.push_back(s);
+    if (directory)
+        for (const auto& s : *directory)
+            if (std::none_of(results_.begin(), results_.end(), [&](const auto& o) { return same(o, s); })) results_.push_back(s);
+    if (results_.size() > MostFound) results_.resize(MostFound);
+    state_.search = directory ? Search::Done : Search::Offline;
+    changed();
+}
+
+void Radio::remembers(const std::vector<Station>& found, const std::vector<std::string>& liked,
+                      const std::vector<std::string>& lately, std::function<bool(const State&)> keep) {
+    for (const auto& s : found)
+        if (list_.size() < MostStations && !find(list_, s.id)) list_.push_back(s);
     const auto take = [&](std::vector<std::string>& to, const std::vector<std::string>& from) {
         to.clear();
         for (const auto& id : from)

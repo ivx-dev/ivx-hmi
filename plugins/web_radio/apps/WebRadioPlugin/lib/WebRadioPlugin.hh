@@ -51,6 +51,8 @@ using RadioAnswer = system_web_radio_RadioAnswer;
 using RadioNext = system_web_radio_RadioNext;
 using RadioStop = system_web_radio_RadioStop;
 using RadioLike = system_web_radio_RadioLike;
+using RadioFind = system_web_radio_RadioFind;
+using RadioFound = system_web_radio_RadioFound;
 using PluginAttach = system_ivx_plugin_PluginAttach;
 using PluginAttached = system_ivx_plugin_PluginAttached;
 using PluginChanged = system_ivx_plugin_PluginChanged;
@@ -207,6 +209,12 @@ public:
                                             WebRadioPluginState& s);
 
     RadioAnswer handle_call(const RadioLike& req,
+                                            WebRadioPluginState& s);
+
+    RadioAnswer handle_call(const RadioFind& req,
+                                            WebRadioPluginState& s);
+
+    RadioStations handle_call(const RadioFound& req,
                                             WebRadioPluginState& s);
 
 

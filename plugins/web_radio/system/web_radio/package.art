@@ -33,6 +33,13 @@ enum RadioProblem {
     RADIO_NOTHING_PLAYS = 15        // only in an answer
     RADIO_NOT_KEPT = 16             // only in an answer: a like that could not be written down
 }
+// A search by name: of the radio's own stations, and of Radio Browser, a public directory, which is told the name.
+enum RadioSearch {
+    RADIO_SEARCH_NONE = 0
+    RADIO_SEARCHING = 1
+    RADIO_SEARCH_DONE = 2
+    RADIO_SEARCH_OFFLINE = 3        // the directory did not answer: only the radio's own were looked through
+}
 message RadioState {
     PluginStamp stamp
     RadioPhase phase
@@ -44,6 +51,8 @@ message RadioState {
     string before [max_size:48]     // the id of the station heard before this one; empty: none yet
     repeated string liked [max_size:48 max_count:16]    // ids, in the order they were liked; kept for good
     repeated string lately [max_size:48 max_count:16]   // ids of those that were heard, the last one first; kept for good
+    string query [max_size:96]      // the name that was looked for last
+    RadioSearch search
 }
 message RadioStation {
     string station [max_size:48]
@@ -73,7 +82,12 @@ message RadioLike {
     bool on                         // false: not any more
 }
 
-// One operation for each thing the radio can do: the view's calls, and all but Like are Nina's tools too.
+message RadioFind {
+    string name [max_size:96]       // empty: the search is over
+}
+message RadioFound { }
+
+// One operation for each thing the radio can do: the view's calls, and all but Like, Find and Found are Nina's tools too.
 interface clientServer RadioControl {
     operation Now(in request: RadioNow) returns RadioState   // reads
     operation List(in request: RadioList) returns RadioStations   // reads
@@ -81,6 +95,8 @@ interface clientServer RadioControl {
     operation Next(in request: RadioNext) returns RadioAnswer
     operation Stop(in request: RadioStop) returns RadioAnswer
     operation Like(in request: RadioLike) returns RadioAnswer
+    operation Find(in request: RadioFind) returns RadioAnswer     // at once; the state says when it is done
+    operation Found(in request: RadioFound) returns RadioStations   // reads
 }
 interface senderReceiver RadioEvents {
     data RadioState radio_state

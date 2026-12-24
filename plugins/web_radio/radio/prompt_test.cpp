@@ -1,6 +1,6 @@
 // Nina's prompt.md lists the stations of Stations.cpp, all of them, in order, and no other;
-// and plugin.yaml names their hosts.
-#include "Stations.h"
+// and plugin.yaml names their hosts, and the directory's.
+#include "Directory.h"
 
 #include <cstdio>
 #include <fstream>
@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
         if (host != last) hosts += (hosts.empty() ? "" : ", ") + host;
         last = host;
     }
+    hosts += ", " + std::string(ivx::radio::Directory).substr(8);
     std::ifstream manifest(argv[2]);
     while (std::getline(manifest, line))
         if (line.rfind("hosts: [" + hosts + "]", 0) == 0) return 0;

@@ -2,6 +2,6 @@ live/ is Nina Live's Radio card and what it needs: nina-domain-card.js, nina-ui.
 nina-expand.js and nina-icons.js of nina-kiosk (https://github.com/nina-ai-dev/nina-kiosk), ha-ui/www/nina/, at commit
 850012060192d420c6938129f21b71a6980d745a. Copyright 2026 ibnHatab, Apache License 2.0, as this repository. Not changed.
 
-page.js answers the card from this car's radio (its state, and its operations list, play, next and stop) in place of Nina's
+page.js answers the card from this car's radio (its state and its operations) in place of Nina's
 panel; the words of her view lines (music.now, music.stations) and of her actions follow nina-live's radio; none of its
 code is here.

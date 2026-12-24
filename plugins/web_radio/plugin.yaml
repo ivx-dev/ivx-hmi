@@ -5,7 +5,9 @@ version: 0.1.0
 category: media
 targets: [ivx]
 needs: [ivx-view/2, web-view/1, audio-focus/1]
-hosts: [ice2.somafm.com, stream.radioparadise.com, stream.srg-ssr.ch]   # the stations', in this order (radio/Stations.cpp)
+# Its own stations', in this order (radio/Stations.cpp), and the directory where a person finds others by name (radio/Directory.h). Those
+# play from wherever they are.
+hosts: [ice2.somafm.com, stream.radioparadise.com, stream.srg-ssr.ch, de1.api.radio-browser.info]
 system:
   folders: [run, state]     # what plays on after a crash; what is liked and was heard, for good
   services:

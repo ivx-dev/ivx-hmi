@@ -514,7 +514,7 @@ void more() {
         using Ids = std::vector<std::string>;
         bool writes = true;
         State kept;
-        r.radio.remembers({"c", "gone", "c"}, {"b"}, [&](const State& s) { return writes && (kept = s, true); });
+        r.radio.remembers({}, {"c", "gone", "c"}, {"b"}, [&](const State& s) { return writes && (kept = s, true); });
         CHECK(r.state().liked == Ids{"c"} && r.state().lately == Ids{"b"});  // no longer in the list, and twice
         const auto was = r.state().revision;
         CHECK(r.radio.like("a", true).reason == Reason::Ok && kept.liked == (Ids{"c", "a"}) && r.state().revision == was + 1);
@@ -534,6 +534,33 @@ void more() {
         CHECK(r.state().lately == (Ids{"b", "a"}) && r.phase() == Phase::Playing);
     }
     std::puts("PASS likes and the stations heard last are kept; a like that is not written down is not taken");
+
+    {
+        Rig r({"ok", "ok"});
+        const auto other = [](int n) { return Station{"rb-" + std::to_string(n), "Other " + std::to_string(n), "ok" + std::to_string(n), ""}; };
+        const auto look = [&](int n) { const auto name = "other " + std::to_string(n); CHECK(r.radio.search(name)); r.radio.found(name, std::vector{other(n)}); };
+        CHECK(!r.radio.search("the radio") && r.state().search == Search::None);
+        CHECK(r.radio.search("other") && r.state().search == Search::Searching && r.radio.results().empty());
+        r.radio.found("before", std::vector{other(9)});
+        CHECK(r.state().search == Search::Searching);
+        r.radio.found("other", std::nullopt);
+        CHECK(r.state().search == Search::Offline && r.radio.results().empty() && r.radio.play("rb-1").problem == Problem::NoSuchStation);
+        look(1);
+        CHECK(r.state().search == Search::Done && r.radio.results().size() == 1 && r.radio.list().size() == 2);
+        CHECK(r.radio.like("rb-1", true).reason == Reason::Ok && r.radio.list().size() == 3);
+        r.radio.play("a");
+        r.grant();
+        for (int n = 2; n < 30; ++n) {
+            look(n);
+            CHECK(r.radio.play("rb-" + std::to_string(n)).reason == Reason::Ok && r.radio.list().size() <= Radio::MostStations);
+            r.ticks(2);
+            CHECK(r.phase() == Phase::Playing && r.state().lately.size() <= Radio::MostStations);
+        }
+        const auto has = [&](const char* id) { return find(r.radio.list(), id) != nullptr; };
+        CHECK(has("a") && has("b") && has("rb-1") && has("rb-29") && has("rb-28") && !has("rb-2") && r.radio.list().size() == Radio::MostStations);
+        for (const auto& id : r.state().lately) CHECK(has(id.c_str()));
+    }
+    std::puts("PASS a station found is one of the radio's once it is played or liked; the list has a bound, and what is liked stays");
 }
 
 }  // namespace

@@ -31,3 +31,6 @@ git_override(
 theia_codegen_ext = use_extension(
     "@pero_theia//toolchains/codegen:extension.bzl", "theia_codegen_ext")
 use_repo(theia_codegen_ext, "theia_codegen")
+
+# Reads the JSON of the stations' directory: header only, MIT.
+bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.1")

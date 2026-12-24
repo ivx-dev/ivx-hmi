@@ -35,6 +35,13 @@ enum RadioProblem {
     RadioProblem_RADIO_NOT_KEPT = 16;
 }
 
+enum RadioSearch {
+    RadioSearch_RADIO_SEARCH_NONE = 0;
+    RadioSearch_RADIO_SEARCHING = 1;
+    RadioSearch_RADIO_SEARCH_DONE = 2;
+    RadioSearch_RADIO_SEARCH_OFFLINE = 3;
+}
+
 message RadioState {
     system_ivx_plugin.PluginStamp stamp = 1;
     RadioPhase phase = 2;
@@ -46,6 +53,8 @@ message RadioState {
     string before = 8;
     repeated string liked = 9;
     repeated string lately = 10;
+    string query = 11;
+    RadioSearch search = 12;
 }
 
 message RadioStation {
@@ -90,5 +99,13 @@ message RadioStop {
 message RadioLike {
     string station = 1;
     bool on = 2;
+}
+
+message RadioFind {
+    string name = 1;
+}
+
+message RadioFound {
+    // empty body
 }
 

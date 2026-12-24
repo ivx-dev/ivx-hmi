@@ -11,4 +11,6 @@ service RadioControl {
     rpc Next(RadioNext) returns (RadioAnswer);
     rpc Stop(RadioStop) returns (RadioAnswer);
     rpc Like(RadioLike) returns (RadioAnswer);
+    rpc Find(RadioFind) returns (RadioAnswer);
+    rpc Found(RadioFound) returns (RadioStations) { option idempotency_level = NO_SIDE_EFFECTS; }
 }

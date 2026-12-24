@@ -4,6 +4,7 @@
 #include "lib/WebRadioPlugin_netgraph.hh"
 
 #include "Attach.h"
+#include "Get.h"
 #include "Kept.h"
 #include "Mpd.h"
 #include "Radio.h"
@@ -46,6 +47,9 @@ struct WebRadioPluginState {
     // What mpd says, from its thread to the node's.
     std::mutex mutex;
     std::deque<ivx::radio::Reading> heard;
+    std::string directory = ivx::radio::Directory;
+    std::deque<std::pair<std::string, ivx::net::Answer>> answers;  // the directory's, from its thread
+    std::unique_ptr<ivx::net::Get> get;    // made at the first search
     std::unique_ptr<ivx::radio::Mpd> mpd;  // last: its thread ends before what it writes to
 };
 

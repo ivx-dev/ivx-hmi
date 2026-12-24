@@ -10,9 +10,11 @@ struct Station {
     std::string id, name, url, genre;
 };
 
-// The list is fixed: the car asks no directory, which would tell an outside
-// service what the car listens to.
+// The car's own. What a person finds by its name (Directory.h) comes after them.
 const std::vector<Station>& stations();
+
+// The words that name a station: small letters, no marks, one space between, without those that any station has.
+std::string telling(std::string_view words);
 
 // By its id, or by its name as a person says it ("Swiss Jazz" is Radio Swiss
 // Jazz); null when there is none.

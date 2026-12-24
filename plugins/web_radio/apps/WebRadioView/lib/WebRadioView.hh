@@ -51,6 +51,8 @@ using RadioAnswer = system_web_radio_RadioAnswer;
 using RadioNext = system_web_radio_RadioNext;
 using RadioStop = system_web_radio_RadioStop;
 using RadioLike = system_web_radio_RadioLike;
+using RadioFind = system_web_radio_RadioFind;
+using RadioFound = system_web_radio_RadioFound;
 
 
 

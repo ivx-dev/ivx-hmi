@@ -193,6 +193,10 @@ int main(int argc, char** argv) {
             web_radio_plugin_cfg, web_radio_plugin);
         config_mux.register_call<RadioLike, RadioAnswer>(
             web_radio_plugin_cfg, web_radio_plugin);
+        config_mux.register_call<RadioFind, RadioAnswer>(
+            web_radio_plugin_cfg, web_radio_plugin);
+        config_mux.register_call<RadioFound, RadioStations>(
+            web_radio_plugin_cfg, web_radio_plugin);
         config_mux.register_cast<FocusDecision>(web_radio_plugin_cfg, web_radio_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,

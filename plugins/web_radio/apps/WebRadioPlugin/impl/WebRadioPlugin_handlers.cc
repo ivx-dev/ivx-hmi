@@ -6,6 +6,7 @@
 #include "Settings.h"
 #include "model.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <iterator>
@@ -25,6 +26,7 @@ using namespace system_ivx_plugin;
 
 constexpr const char* Name = "web-radio";  // as in plugin.yaml
 constexpr const char* Player = "mpd";      // the system part that makes the sound
+constexpr const char* Agent = "ivx-radio/0.1";  // what the directory is told of who asks
 constexpr int Reach = 300, Answer_ = 500;  // ms the audio service has
 
 Millis now() {
@@ -70,6 +72,16 @@ RadioProblem wire(Problem p) {
     case Problem::NotKept: return RADIO_NOT_KEPT;
     }
     return RADIO_PROBLEM_NONE;
+}
+
+RadioSearch wire(Search s) {
+    switch (s) {
+    case Search::None: return RADIO_SEARCH_NONE;
+    case Search::Searching: return RADIO_SEARCHING;
+    case Search::Done: return RADIO_SEARCH_DONE;
+    case Search::Offline: return RADIO_SEARCH_OFFLINE;
+    }
+    return RADIO_SEARCH_NONE;
 }
 
 PluginReason wire(Reason r) {
@@ -119,11 +131,13 @@ RadioState whole(const WebRadioPluginState& s) {
     put(m.before, r.before);
     ids(m.liked, m.liked_count, r.liked);
     ids(m.lately, m.lately_count, r.lately);
+    put(m.query, r.query);
+    m.search = wire(r.search);
     return m;
 }
 
-template <class M> void list(M& m, const Radio& radio) {
-    for (const auto& station : radio.list()) {
+template <class M> void list(M& m, const Radio& radio, const std::vector<Station>& stations) {
+    for (const auto& station : stations) {
         if (m.stations_count == std::size(m.stations)) break;
         auto& to = m.stations[m.stations_count++];
         put(to.station, station.id);
@@ -139,7 +153,7 @@ RadioAnswer answer(const Answer& a, const WebRadioPluginState& s) {
     m.problem = wire(a.problem);
     m.has_state = true;
     m.state = whole(s);
-    if (a.problem == Problem::NoSuchStation) list(m, *s.radio);  // so that who asked can correct itself
+    if (a.problem == Problem::NoSuchStation) list(m, *s.radio, s.radio->list());  // so that who asked can correct itself
     return m;
 }
 
@@ -240,11 +254,27 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         broadcast_events_radio_state(whole(s));
         if (s.nina) s.nina->changed(now.revision);
     });
+    if (const char* other = std::getenv("IVX_RADIO_DIRECTORY")) {  // for tests: a server of their own, "http://127.0.0.1:PORT"
+        s.directory = other;
+        rt::process_logger().warn("STAND-IN: stations are looked for at " + s.directory);
+    }
     std::vector<std::string> said;
     auto stored = ivx::plugin::SettingsFile(Name).read(said);
     for (const auto& line : said) rt::process_logger().warn(line);
-    s.radio->remembers(words(stored["liked"]), words(stored["lately"]), [](const ivx::radio::State& now) {
-        const bool done = ivx::plugin::SettingsFile(Name).write("liked=" + line(now.liked) + "\nlately=" + line(now.lately) + "\n");
+    std::vector<Station> found;  // station.ID=ADDRESS NAME, a tab, GENRE
+    for (const auto& [key, value] : stored) {
+        const auto name = value.find(' '), genre = value.find('\t');
+        if (key.rfind("station.", 0) != 0 || name == value.npos || genre == value.npos || genre < name) continue;
+        Station one{key.substr(8), value.substr(name + 1, genre - name - 1), value.substr(0, name), value.substr(genre + 1)};
+        if (outside(one.url)) found.push_back(std::move(one));
+    }
+    s.radio->remembers(found, words(stored["liked"]), words(stored["lately"]), [&s](const ivx::radio::State& now) {
+        std::string lines = "liked=" + line(now.liked) + "\nlately=" + line(now.lately) + "\n";
+        for (const auto& one : s.radio->list()) {
+            const bool matters = std::count(now.liked.begin(), now.liked.end(), one.id) || std::count(now.lately.begin(), now.lately.end(), one.id);
+            if (matters && one.id.rfind("rb-", 0) == 0) lines += "station." + one.id + "=" + one.url + " " + one.name + "\t" + one.genre + "\n";
+        }
+        const bool done = ivx::plugin::SettingsFile(Name).write(lines);
         if (!done) rt::process_logger().warn("cannot write what is liked and what was heard");
         return done;
     });
@@ -276,6 +306,18 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
             rt::process_logger().info("plays again after a crash: " + s.kept->before());
             s.radio->play(s.kept->before());
         }
+    } else if (what == "found") {
+        std::pair<std::string, ivx::net::Answer> one;
+        {
+            const std::lock_guard lock(s.mutex);
+            if (s.answers.empty()) return;
+            one = std::move(s.answers.front());
+            s.answers.pop_front();
+        }
+        const auto& [name, a] = one;
+        const auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name) : std::nullopt;
+        if (!stations) rt::process_logger().warn("the directory of stations did not answer: " + (a.problem.empty() ? std::to_string(a.status) : a.problem));
+        s.radio->found(name, stations);
     } else if (what == "listeners") {
         broadcast_events_radio_state(whole(s));
     } else if (what.substr(0, 5) == "down:") {  // the audio service: whoever comes next knows no lease of ours
@@ -293,8 +335,33 @@ RadioState WebRadioPlugin::handle_call(const RadioNow&, WebRadioPluginState& s) 
 RadioStations WebRadioPlugin::handle_call(const RadioList&, WebRadioPluginState& s) {
     RadioStations m{};
     stamp(m, s);
-    list(m, *s.radio);
+    list(m, *s.radio, s.radio->list());
     return m;
+}
+
+RadioStations WebRadioPlugin::handle_call(const RadioFound&, WebRadioPluginState& s) {
+    RadioStations m{};
+    stamp(m, s);
+    list(m, *s.radio, s.radio->results());
+    return m;
+}
+
+RadioAnswer WebRadioPlugin::handle_call(const RadioFind& m, WebRadioPluginState& s) {
+    const std::string name = m.name;
+    if (s.radio->search(name)) {
+        if (!s.get) {
+            const auto host = s.directory.substr(s.directory.find("://") + 3);
+            s.get = std::make_unique<ivx::net::Get>(Agent, std::vector{host}, s.directory.substr(0, s.directory.find(':')));
+        }
+        s.get->ask(s.directory + searchPath(name), {}, [this, &s, name](ivx::net::Answer a) {
+            {
+                const std::lock_guard lock(s.mutex);
+                s.answers.emplace_back(name, std::move(a));
+            }
+            rt::post_info(*this, "found");
+        });
+    }
+    return answer({}, s);
 }
 
 RadioAnswer WebRadioPlugin::handle_call(const RadioPlay& m, WebRadioPluginState& s) { return answer(s.radio->play(m.station), s); }

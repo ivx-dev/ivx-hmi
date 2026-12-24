@@ -24,9 +24,9 @@ std::string_view trim(std::string_view s, std::string_view of) {
     return first == s.npos ? std::string_view() : s.substr(first, s.find_last_not_of(of) - first + 1);
 }
 
-// The words that name the station: small letters, no marks, without those that
-// any station has.
-std::string core(std::string_view s) {
+}  // namespace
+
+std::string telling(std::string_view s) {
     std::string kept;
     while (!(s = trim(s, Space)).empty()) {
         const auto end = std::min(s.find_first_of(Space), s.size());
@@ -41,16 +41,14 @@ std::string core(std::string_view s) {
     return kept;
 }
 
-}  // namespace
-
 const Station* find(const std::vector<Station>& list, std::string_view words) {
     const auto id = trim(words, Space);
     for (const auto& s : list)
         if (s.id == id) return &s;
-    const auto name = core(words);
+    const auto name = telling(words);
     if (name.empty()) return nullptr;
     for (const auto& s : list)
-        if (core(s.name) == name) return &s;
+        if (telling(s.name) == name) return &s;
     return nullptr;
 }
 

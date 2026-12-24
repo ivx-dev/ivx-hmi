@@ -2,6 +2,7 @@
 // (../plugin_check.cpp) does not know of it.
 #include "Rig.h"
 #include "FakeMpd.h"
+#include "Server.h"
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
@@ -23,6 +24,23 @@ int main(int argc, char** argv) {
     FakeMpd mpd((root + "/mpd").toStdString());
     mpd.playing = true;  // from before: nobody is in charge of it
     radio.env["IVX_MPD_SOCKET"] = root + "/mpd";
+    // A stand-in for the directory of stations.
+    std::atomic<bool> directory = true;
+    std::mutex lock;
+    std::string asked;
+    ivx::net::Server server([&](const std::string& request) {
+        const std::lock_guard held(lock);
+        asked = request;
+        const std::string one = R"({"stationuuid": "00000000-0000-0000-0000-00000000000%", "codec": "MP3", "name": "Blue Wave %", "url_resolved": "http://wave.example/%", "tags": "surf"})";
+        std::string all;
+        for (const char* n : {"1", "2"}) {
+            auto s = one;
+            for (size_t at; (at = s.find('%')) != s.npos;) s.replace(at, 1, n);
+            all += (all.empty() ? "[" : ", ") + s;
+        }
+        return directory ? ivx::net::reply("200 OK", "", all + "]") : ivx::net::reply("503 Busy", "", "");
+    });
+    radio.env["IVX_RADIO_DIRECTORY"] = QString::fromStdString("http://" + server.host());
     CHECK(rig.startAudio());
     auto& audio = *rig.audio;
     audio.tell("play mpd.service");
@@ -111,7 +129,7 @@ int main(int argc, char** argv) {
     // A finger on what has this label, or this text.
     const auto finger = [&](const QString& what) {
         const auto at = core->ask("page web-radio (e => { if (!e || e.disabled) return ''; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(' ') })"
-                                  "([..." + card + "querySelectorAll('button, input, .item, li, div')].filter(e => e.offsetParent && (e.getAttribute('aria-label') === '" + what +
+                                  "([..." + card + "querySelectorAll('button, input, .item, li, div')].filter(e => e.offsetParent && ((e.getAttribute('aria-label') || e.title) === '" + what +
                                   "' || e.textContent.trim().startsWith('" + what + "'))).pop())");
         if (at.isEmpty() || !at.contains(' ')) qCritical() << what << at;
         return at.contains(' ') && core->ask("touch web-radio " + at) == "ok";
@@ -124,6 +142,36 @@ int main(int argc, char** argv) {
     CHECK(finger("Find") && plays("swiss-jazz") && finger("Radio Paradise") && plays("radio-paradise"));
     CHECK(finger("The station before") && plays("swiss-jazz") && finger("SomaFM Dro") && plays("drone-zone") && core->ask("parked no") == "ok");
     std::puts("PASS NP-11 opened, it is Live's card, by a finger: a station, the one before, a star, and one found by its name");
+    CHECK(server.calls == 1);  // "swiss" is one of its own, and still the directory was asked
+    const auto look = [&](const char* name) {
+        return finger("Find a station by its name") && page("(e => (e.value = '', e.focus(), e.value))(" + card + "querySelector('input'))", "") &&
+               core->ask(QString("type ") + name) == "ok" && finger("Find");
+    };
+    CHECK(core->ask("parked yes") == "ok" && page("ivx.typing", "true") && look("wave") && page(card + "textContent.includes('Blue Wave 2')", "true"));
+    {
+        const std::lock_guard held(lock);
+        CHECK(asked.rfind("GET /json/stations/search?name=wave&", 0) == 0 && asked.find("ivx-radio/0.1") != asked.npos && asked.find("Cookie") == asked.npos);
+    }
+    QTest::qWait(500);
+    CHECK(core->ask("grab web-radio radio-found") == "ok" && mpd.heard().find("wave.example") == std::string::npos);
+    CHECK(finger("Blue Wave 2") && wait([&] { return state()["name"] == "Blue Wave 2" && state()["state"] == "playing"; }) && mpd.heard().find("http://wave.example/2") != std::string::npos);
+    const QString wave = state()["station"].toString();
+    CHECK(finger("Keep Blue Wave 2 as a favourite") && wait([&] { return state()["liked"].toArray().contains(wave); }));
+    // The next process has it, and its address, without asking anybody.
+    const int found = Rig::pid(radio), calls = server.calls;
+    mpd.forget();
+    CHECK(::kill(found, SIGKILL) == 0 && anew(found) && wait([&] { return state()["name"] == "Blue Wave 2" && state()["state"] == "playing"; }, 15000));
+    CHECK(state()["liked"].toArray().contains(wave) && mpd.heard().find("http://wave.example/2") != std::string::npos && server.calls == calls);
+    directory = false;
+    // What is being typed stays, also when the radio changes meanwhile.
+    CHECK(page(card + "querySelector('form button').textContent", "Find") && finger("Find a station by its name"));
+    CHECK(core->ask("type s") == "ok" && page(card + "querySelector('input').value", "waves"));
+    CHECK(core->ask(R"(call web-radio play {"station": "swiss-jazz"})").contains("true") && plays("swiss-jazz"));
+    QTest::qWait(500);
+    CHECK(core->ask("type x") == "ok" && page(card + "querySelector('input').value", "wavesx"));
+    CHECK(finger("Find") && wait([&] { return state()["search"] == "offline"; }) && page(card + "querySelector('form button').title", "the directory of stations does not answer"));
+    CHECK(core->ask("parked no") == "ok" && core->ask(R"(call web-radio play {"station": "drone-zone"})").contains("true") && plays("drone-zone"));
+    std::puts("PASS NP-12 a station found by its name in the directory plays, is kept with a star, and is there after a restart; without the directory that is said");
 
     const auto closed = core->ask("close web-radio");
     if (closed != "gone") qCritical() << closed;

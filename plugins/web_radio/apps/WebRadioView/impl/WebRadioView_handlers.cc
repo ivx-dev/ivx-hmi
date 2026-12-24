@@ -43,6 +43,15 @@ QString word(RadioProblem p) {
     }
 }
 
+QString word(RadioSearch s) {
+    switch (s) {
+    case RADIO_SEARCHING: return "searching";
+    case RADIO_SEARCH_DONE: return "done";
+    case RADIO_SEARCH_OFFLINE: return "offline";
+    default: return {};
+    }
+}
+
 template <size_t N, size_t M> QVariantList ids(const char (&from)[N][M], size_t count) {
     QVariantList out;
     for (size_t i = 0; i < count; ++i) out.append(QString::fromUtf8(from[i]));
@@ -72,7 +81,9 @@ QVariantMap RadioInView::map(const State& s) {
             {"about", QString::fromUtf8(s.problem_station)},
             {"before", QString::fromUtf8(s.before)},
             {"liked", ids(s.liked, s.liked_count)},
-            {"lately", ids(s.lately, s.lately_count)}};
+            {"lately", ids(s.lately, s.lately_count)},
+            {"query", QString::fromUtf8(s.query)},
+            {"search", word(s.search)}};
 }
 
 std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& call, const Tell& tell) {
@@ -91,8 +102,15 @@ std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& cal
     }
     if (call.operation == QLatin1String("next")) return asked(radio, RadioNext{}, tell);
     if (call.operation == QLatin1String("stop")) return asked(radio, RadioStop{}, tell);
-    if (call.operation == QLatin1String("list")) {
-        const auto r = rt::call<RadioStations>(radio, RadioList{}, 0, Read);
+    if (call.operation == QLatin1String("find")) {  // {name}; the state says when it is done, and `found` has them
+        RadioFind m{};
+        const auto name = call.arguments["name"].toString().trimmed().toUtf8();
+        if (name.size() >= qsizetype(sizeof m.name)) return QVariantMap{{"done", false}, {"problem", word(RADIO_NO_SUCH_STATION)}};
+        std::copy(name.begin(), name.end(), m.name);
+        return asked(radio, m, tell);
+    }
+    if (const bool all = call.operation == QLatin1String("list"); all || call.operation == QLatin1String("found")) {
+        const auto r = all ? rt::call<RadioStations>(radio, RadioList{}, 0, Read) : rt::call<RadioStations>(radio, RadioFound{}, 0, Read);
         if (r.tag != rt::CallTag::Reply) return std::nullopt;
         QVariantList stations;
         for (size_t i = 0; i < r.reply.stations_count; ++i) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Directory.h"
 #include "Stations.h"
 
 #include <cstdint>
@@ -30,6 +31,9 @@ enum class Problem {
     NoSuchStation, NothingPlays, NotKept,  // only in an answer: they change no state
 };
 
+// Offline: the directory did not answer, only the radio's own were looked through.
+enum class Search { None, Searching, Done, Offline };
+
 struct State {
     uint64_t revision = 1;  // rises with every change since this start
     Phase phase = Phase::Stopped;
@@ -40,6 +44,8 @@ struct State {
     std::string before;  // the station heard before this one, its id
     std::vector<std::string> liked;   // ids, in the order they were liked
     std::vector<std::string> lately;  // ids of those that were heard, the last one first
+    std::string query;                // the name that was looked for last
+    Search search = Search::None;
 };
 
 enum class Reason { Ok, Refused, Invalid, NoSuch };
@@ -115,9 +121,18 @@ public:
     Answer stop();
     Answer like(std::string_view words, bool on);
 
-    // What was liked and heard before this start, without the stations that are gone; and who writes down each change of it.
-    // False: it was not written, and a like is not taken then.
-    void remembers(const std::vector<std::string>& liked, const std::vector<std::string>& lately, std::function<bool(const State&)> keep);
+    // What was liked and heard before this start, without the stations that are gone; `found` are those of them that a person had
+    // found. And who writes down each change of it. False: it was not written, and a like is not taken then.
+    void remembers(const std::vector<Station>& found, const std::vector<std::string>& liked, const std::vector<std::string>& lately,
+                   std::function<bool(const State&)> keep);
+
+    // A search by name: search() at its begin; false, and nobody is to be asked, when there is no telling word in it. Then found():
+    // what the directory answered, or none. A station found is played and liked by its id, and is then one of the radio's
+    // stations, after its own: MostStations, and the one that was not liked and not heard for longest goes.
+    static constexpr size_t MostStations = 16;
+    bool search(std::string_view name);
+    void found(std::string_view name, const std::optional<std::vector<Station>>& directory);
+    const std::vector<Station>& results() const { return results_; }
 
     void tick();  // once a second
     void heard(const Reading& reading);
@@ -131,6 +146,7 @@ public:
 private:
     enum class Turn { None, Asked, Mine, Suspended };
 
+    const Station* known(std::string_view words);
     void choose(const Station& s, Phase phase);
     Answer begin(const Station& s);
     const Station* following() const;
@@ -145,6 +161,8 @@ private:
     std::function<void(const State&)> told_;
     std::function<bool(const State&)> keep_ = [](const State&) { return true; };
     std::vector<Station> list_;
+    const size_t own_;  // so many of the list are the radio's own
+    std::vector<Station> results_;
     State state_;
 
     std::set<std::string> aside_;  // gave no sound: `next` passes them by

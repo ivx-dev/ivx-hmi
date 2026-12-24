@@ -65,6 +65,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioStop)
 #define THEIA_CODEC_system_web_radio_RadioLike
 THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioLike)
 #endif
+#ifndef THEIA_CODEC_system_web_radio_RadioFind
+#define THEIA_CODEC_system_web_radio_RadioFind
+THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioFind)
+#endif
+#ifndef THEIA_CODEC_system_web_radio_RadioFound
+#define THEIA_CODEC_system_web_radio_RadioFound
+THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioFound)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `RadioPhase` / `RADIO_PHASE_UNKNOWN`
@@ -98,4 +106,9 @@ inline constexpr RadioProblem RADIO_TURN_RAN_OUT = system_web_radio_RadioProblem
 inline constexpr RadioProblem RADIO_NO_SUCH_STATION = system_web_radio_RadioProblem_RadioProblem_RADIO_NO_SUCH_STATION;
 inline constexpr RadioProblem RADIO_NOTHING_PLAYS = system_web_radio_RadioProblem_RadioProblem_RADIO_NOTHING_PLAYS;
 inline constexpr RadioProblem RADIO_NOT_KEPT = system_web_radio_RadioProblem_RadioProblem_RADIO_NOT_KEPT;
+using RadioSearch = system_web_radio_RadioSearch;
+inline constexpr RadioSearch RADIO_SEARCH_NONE = system_web_radio_RadioSearch_RadioSearch_RADIO_SEARCH_NONE;
+inline constexpr RadioSearch RADIO_SEARCHING = system_web_radio_RadioSearch_RadioSearch_RADIO_SEARCHING;
+inline constexpr RadioSearch RADIO_SEARCH_DONE = system_web_radio_RadioSearch_RadioSearch_RADIO_SEARCH_DONE;
+inline constexpr RadioSearch RADIO_SEARCH_OFFLINE = system_web_radio_RadioSearch_RadioSearch_RADIO_SEARCH_OFFLINE;
 }  // namespace system_web_radio
