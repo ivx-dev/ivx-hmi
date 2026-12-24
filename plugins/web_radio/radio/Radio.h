@@ -27,7 +27,7 @@ enum class Problem {
     NoOtherStation,
     PlayerNotReachable, PlayerNoAnswer, PlayerRefused,
     OtherSource, AudioNoAnswer, AudioGone, TurnRanOut,
-    NoSuchStation, NothingPlays,  // only in an answer: they change no state
+    NoSuchStation, NothingPlays, NotKept,  // only in an answer: they change no state
 };
 
 struct State {
@@ -38,6 +38,8 @@ struct State {
     Problem problem = Problem::None;
     std::string about;  // the name of the station the problem is about
     std::string before;  // the station heard before this one, its id
+    std::vector<std::string> liked;   // ids, in the order they were liked
+    std::vector<std::string> lately;  // ids of those that were heard, the last one first
 };
 
 enum class Reason { Ok, Refused, Invalid, NoSuch };
@@ -111,6 +113,11 @@ public:
     Answer play(std::string_view words);
     Answer next();
     Answer stop();
+    Answer like(std::string_view words, bool on);
+
+    // What was liked and heard before this start, without the stations that are gone; and who writes down each change of it.
+    // False: it was not written, and a like is not taken then.
+    void remembers(const std::vector<std::string>& liked, const std::vector<std::string>& lately, std::function<bool(const State&)> keep);
 
     void tick();  // once a second
     void heard(const Reading& reading);
@@ -136,6 +143,7 @@ private:
     Audio& audio_;
     Clock clock_;
     std::function<void(const State&)> told_;
+    std::function<bool(const State&)> keep_ = [](const State&) { return true; };
     std::vector<Station> list_;
     State state_;
 

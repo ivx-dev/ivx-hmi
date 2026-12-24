@@ -84,7 +84,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "web"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -106,6 +106,11 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
             if (kind != "full" || !p["head"].isBool()) throw Refusal("view.presentations: head is true or false, of a full one");
             out["head"] = p["head"];
         }
+        if (p.contains("web")) {
+            if (p["web"] != true || view.contains("web")) throw Refusal("view.presentations: web is true, of a view that has qml, or not there");
+            if (kind == "settings") throw Refusal("view.presentations: web is of a full one or a card");
+        }
+        if (p.contains("web") || view.contains("web")) out["web"] = true;
         presentations.append(out);
     }
     if (presentations.isEmpty()) throw Refusal("view.presentations is missing");
@@ -198,11 +203,16 @@ PluginRead readPlugin(const QString& directory) {
         const auto view = object(root["view"], "view",
                                  {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web"});
         m.ui = descriptor(m.name, view);
+        bool pages = false, panels = false;
+        for (const auto& p : m.ui["presentations"].toArray()) (p.toObject()["web"].toBool() ? pages : panels) = true;
         if (!view.contains("web")) {
             m.qml = string(view, "qml", "view.", "[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*");
+            if (!panels) throw Refusal("view: every presentation is a page: web: true in place of qml");
         } else {
             if (view["web"] != true) throw Refusal("view.web is true, or not there");
-            if (view.contains("qml")) throw Refusal("view: qml or web, not both");
+            if (view.contains("qml")) throw Refusal("view: qml or web, not both; one presentation may be a page by its own web: true");
+        }
+        if (pages) {
             if (!m.needs.contains(WebView)) throw Refusal(QString("view.web: needs does not name ") + WebView);
             const auto page = QFileInfo(dir.filePath() + "/web/index.html").canonicalFilePath();
             if (page != dir.canonicalFilePath() + "/web/index.html") throw Refusal("view.web: no web/index.html");

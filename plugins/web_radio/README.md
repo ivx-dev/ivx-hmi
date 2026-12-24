@@ -6,7 +6,7 @@ mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state
 | Folder | What |
 |---|---|
 | `radio/` | what the radio does: plain C++, no Theia, no Qt |
-| `system/web_radio/` | the model: five operations (`Now`, `List`, `Play`, `Next`, `Stop`) and one event, `RadioState` |
+| `system/web_radio/` | the model: six operations (`Now`, `List`, `Play`, `Next`, `Stop`, `Like`) and one event, `RadioState` |
 | `apps/WebRadioPlugin/` | the process: messages in, messages out |
 | `apps/WebRadioView/` | the library that IVI Core loads |
 | `qml/` | what the person sees |
@@ -68,7 +68,10 @@ faults of the module that are not copied:
 `IVX_MPD_SOCKET` names mpd's socket for tests; without it, `/run/mpd/socket`.
 
 **After a crash it plays again by itself what it played; at the car's start it is quiet** (the owner's ruling). The station
-that is wanted is `Kept` (`plugins/common`) in the folder that `folders: [run]` in `plugin.yaml` asks for.
+that is wanted is `Kept` (`plugins/common`) in the folder `run` that `plugin.yaml` asks for.
+
+**What is liked, and which stations were heard last,** stay for good, in the folder `state`: `RadioState.liked` and `lately`, by id. A like
+that could not be written down is refused (`RADIO_NOT_KEPT`). `Like` is for the view; Nina has no tool for it.
 
 | Then | The next process |
 |---|---|

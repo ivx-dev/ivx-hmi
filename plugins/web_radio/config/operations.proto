@@ -10,4 +10,5 @@ service RadioControl {
     rpc Play(RadioPlay) returns (RadioAnswer);
     rpc Next(RadioNext) returns (RadioAnswer);
     rpc Stop(RadioStop) returns (RadioAnswer);
+    rpc Like(RadioLike) returns (RadioAnswer);
 }

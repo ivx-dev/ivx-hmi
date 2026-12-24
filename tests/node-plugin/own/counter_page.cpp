@@ -1,5 +1,5 @@
 // The panels of a plugin as a page (ivi-core/web): the counter and test-air, whose installed folders are given web/ in
-// place of their QML. All real: the engine, IVI Core, the views' nodes, the plugins.
+// place of their QML; test-air keeps it for the full one, and only its card is the page. All real: the engine, IVI Core, the views' nodes, the plugins.
 #include "Rig.h"
 
 static const QByteArray Page = R"(<!doctype html><meta charset="utf-8">
@@ -29,14 +29,15 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
     const auto at = [&](const Plugin& p, const char* file) { return rig.root + "/plugins/" + p.name + "/" + file; };
-    const auto paged = [&](Plugin& p) {
+    const auto paged = [&](Plugin& p, bool one = false) {
         QFile yaml(at(p, "plugin.yaml"));
         if (!yaml.open(QIODevice::ReadOnly)) return false;
         auto text = QString::fromUtf8(yaml.readAll());
         yaml.close();
-        text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true").replace("ivx-view/2]", "ivx-view/2, web-view/1]");
+        if (!one) text.replace(QRegularExpression("\n  qml: [^\n]*"), "\n  web: true");
+        text.replace("ivx-view/2]", "ivx-view/2, web-view/1]");
         text.replace(QRegularExpression("\n  presentations:.*", QRegularExpression::DotMatchesEverythingOption),
-                     "\n  presentations: [{id: full, kind: full}, {id: card, kind: card}]\n");
+                     QString("\n  presentations: [{id: full, kind: full}, {id: card, kind: card%1}]\n").arg(one ? ", web: true" : ""));
         return QDir().mkpath(at(p, "web")) && write(at(p, "web/index.html"), Page) && write(at(p, "web/page.js"), Script) &&
                QFile::link(at(p, "plugin.yaml"), at(p, "web/outside.json")) && write(at(p, "plugin.yaml"), text.toUtf8());
     };
@@ -44,7 +45,7 @@ int main(int argc, char** argv) {
     auto& air = rig.plugin("test-air");
 
     // What a plugin.yaml may not say.
-    CHECK(paged(counter) && paged(air));
+    CHECK(paged(counter) && paged(air, true));
     QFile yaml(at(counter, "plugin.yaml"));
     CHECK(yaml.open(QIODevice::ReadOnly));
     const auto good = yaml.readAll();
@@ -56,6 +57,9 @@ int main(int argc, char** argv) {
         return put && read.outcome == ivx::PluginRead::Refused && read.reason.contains(why);
     };
     CHECK(refused("web: true", "web: true\n  qml: Counter.View", "not both") && refused("web: true", "web: 1", "view.web is true"));
+    CHECK(refused("kind: card}", "kind: card, web: true}", "of a view that has qml"));
+    const auto each = QByteArray(good).replace("web: true", "qml: Counter.View").replace("kind: full}", "kind: full, web: true}").replace("kind: card}", "kind: card, web: true}");
+    CHECK(refused(good.constData(), each.constData(), "every presentation is a page"));
     CHECK(refused(", web-view/1", "", "web-view/1"));
     CHECK(QFile::rename(at(counter, "web/index.html"), at(counter, "web/x")) && refused("", "", "no web/index.html"));
     CHECK(QFile::rename(at(counter, "web/x"), at(counter, "web/index.html")) && write(at(counter, "plugin.yaml"), good));
@@ -90,7 +94,7 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return Rig::pid(counter) != 0; }) && says("counter", "ivx.available", "true"));
     std::puts("PASS WP-03 a finger on the page: the plugin's node is called, the page has its answer and the new state");
 
-    CHECK(rig.show(air, "full") && says("test-air", "ivx.state.zones.length", "3"));
+    CHECK(rig.show(air, "card") && says("test-air", "ivx.state.zones.length", "3"));
     const std::pair<const char*, const char*> shut[] = {
         {"web", "https://example.com/"}, {"here", "http://127.0.0.1:80/"}, {"file", "file:///etc/hostname"},
         {"other", "ivx-card://counter/page.js"}, {"none", "ivx-card://nobody/index.html"}, {"above", "/../plugin.yaml"},
@@ -119,6 +123,10 @@ int main(int argc, char** argv) {
     CHECK(core.ask("close counter") == "gone" && core.ask("close test-air") == "gone");
     CHECK(rig.show(counter, "full") && says("counter", "ivx.kind", "full") && says("counter", Shown, count()));
     std::puts("PASS WP-07 closed, the views are unloaded; shown again, whole");
+
+    CHECK(rig.show(air, "card") && says("test-air", "ivx.state.zones.length", "3") && core.ask("close test-air") == "gone");
+    CHECK(rig.show(air, "full") && js("test-air", "1") != "1" && core.says("test-air", "test-air.line", "a stand-in, for tests") && core.ask("close test-air") == "gone");
+    std::puts("PASS WP-10 one plugin has a page for its card and QML for the full one");
 
     // A field for text, in a component's own tree as Live's cards have theirs.
     js("counter", "(globalThis.changes = 0, more.hidden = false, more.attachShadow({mode: 'open'}).innerHTML = '<input value=old style=\"width: 100%; height: 60px\">',"

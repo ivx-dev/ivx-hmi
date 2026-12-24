@@ -508,6 +508,32 @@ void more() {
         CHECK(r.audio.renewals == 5);
     }
     std::puts("PASS it renews its turn every 10 s, and stops when it has none");
+
+    {
+        Rig r({"ok", "ok", "ok"});
+        using Ids = std::vector<std::string>;
+        bool writes = true;
+        State kept;
+        r.radio.remembers({"c", "gone", "c"}, {"b"}, [&](const State& s) { return writes && (kept = s, true); });
+        CHECK(r.state().liked == Ids{"c"} && r.state().lately == Ids{"b"});  // no longer in the list, and twice
+        const auto was = r.state().revision;
+        CHECK(r.radio.like("a", true).reason == Reason::Ok && kept.liked == (Ids{"c", "a"}) && r.state().revision == was + 1);
+        CHECK(r.radio.like("a", true).reason == Reason::Ok && r.state().revision == was + 1);
+        CHECK(r.radio.like("c", false).reason == Reason::Ok && r.state().liked == Ids{"a"});
+        CHECK(r.radio.like("no such", true).problem == Problem::NoSuchStation && r.radio.like(" ", true).reason == Reason::Invalid);
+        writes = false;
+        CHECK(r.radio.like("a", false).problem == Problem::NotKept && r.state().liked == Ids{"a"} && r.state().revision == was + 2);
+        writes = true;
+        r.radio.play("a");
+        CHECK(r.state().lately == Ids{"b"});  // asked for, not heard
+        r.grant();
+        r.ticks(2);
+        CHECK(r.phase() == Phase::Playing && r.state().lately == (Ids{"a", "b"}) && kept.lately == (Ids{"a", "b"}));
+        r.radio.play("b");
+        r.ticks(2);
+        CHECK(r.state().lately == (Ids{"b", "a"}) && r.phase() == Phase::Playing);
+    }
+    std::puts("PASS likes and the stations heard last are kept; a like that is not written down is not taken");
 }
 
 }  // namespace

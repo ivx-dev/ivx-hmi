@@ -32,6 +32,7 @@ enum RadioProblem {
     RadioProblem_RADIO_TURN_RAN_OUT = 13;
     RadioProblem_RADIO_NO_SUCH_STATION = 14;
     RadioProblem_RADIO_NOTHING_PLAYS = 15;
+    RadioProblem_RADIO_NOT_KEPT = 16;
 }
 
 message RadioState {
@@ -43,6 +44,8 @@ message RadioState {
     RadioProblem problem = 6;
     string problem_station = 7;
     string before = 8;
+    repeated string liked = 9;
+    repeated string lately = 10;
 }
 
 message RadioStation {
@@ -82,5 +85,10 @@ message RadioNext {
 
 message RadioStop {
     // empty body
+}
+
+message RadioLike {
+    string station = 1;
+    bool on = 2;
 }
 

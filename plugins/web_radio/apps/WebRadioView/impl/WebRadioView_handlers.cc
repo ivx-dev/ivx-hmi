@@ -38,8 +38,15 @@ QString word(RadioProblem p) {
     case RADIO_TURN_RAN_OUT: return "turnRanOut";
     case RADIO_NO_SUCH_STATION: return "noSuchStation";
     case RADIO_NOTHING_PLAYS: return "nothingPlays";
+    case RADIO_NOT_KEPT: return "notKept";
     default: return "unknown";  // of a later radio
     }
+}
+
+template <size_t N, size_t M> QVariantList ids(const char (&from)[N][M], size_t count) {
+    QVariantList out;
+    for (size_t i = 0; i < count; ++i) out.append(QString::fromUtf8(from[i]));
+    return out;
 }
 
 template <class M> std::optional<QVariantMap> asked(RadioInView::Ref& radio, const M& m, const RadioInView::Tell& tell) {
@@ -63,15 +70,23 @@ QVariantMap RadioInView::map(const State& s) {
             {"name", QString::fromUtf8(s.name)},
             {"problem", word(s.problem)},
             {"about", QString::fromUtf8(s.problem_station)},
-            {"before", QString::fromUtf8(s.before)}};
+            {"before", QString::fromUtf8(s.before)},
+            {"liked", ids(s.liked, s.liked_count)},
+            {"lately", ids(s.lately, s.lately_count)}};
 }
 
 std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& call, const Tell& tell) {
+    const auto station = call.arguments["station"].toString().toUtf8();
+    if (station.size() >= qsizetype(sizeof RadioPlay{}.station)) return QVariantMap{{"done", false}, {"problem", word(RADIO_NO_SUCH_STATION)}};
     if (call.operation == QLatin1String("play")) {
         RadioPlay m{};
-        const auto station = call.arguments["station"].toString().toUtf8();
-        if (station.size() >= qsizetype(sizeof m.station)) return QVariantMap{{"done", false}, {"problem", word(RADIO_NO_SUCH_STATION)}};
         std::copy(station.begin(), station.end(), m.station);
+        return asked(radio, m, tell);
+    }
+    if (call.operation == QLatin1String("like")) {  // {station, on}
+        RadioLike m{};
+        std::copy(station.begin(), station.end(), m.station);
+        m.on = call.arguments["on"].toBool();
         return asked(radio, m, tell);
     }
     if (call.operation == QLatin1String("next")) return asked(radio, RadioNext{}, tell);

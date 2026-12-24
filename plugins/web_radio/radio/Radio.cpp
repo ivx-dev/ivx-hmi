@@ -1,5 +1,6 @@
 #include "Radio.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace ivx::radio {
@@ -89,6 +90,35 @@ Answer Radio::next() {
 
 Answer Radio::stop() { return end(Problem::None); }
 
+Answer Radio::like(std::string_view words, bool on) {
+    if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
+    const Station* s = find(list_, words);
+    if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
+    const auto before = state_.liked;
+    const auto at = std::find(state_.liked.begin(), state_.liked.end(), s->id);
+    if ((at != state_.liked.end()) == on) return {};
+    if (on) state_.liked.push_back(s->id);
+    else state_.liked.erase(at);
+    if (!keep_(state_)) {
+        state_.liked = before;
+        return {Reason::Refused, Problem::NotKept};
+    }
+    changed();
+    return {};
+}
+
+void Radio::remembers(const std::vector<std::string>& liked, const std::vector<std::string>& lately, std::function<bool(const State&)> keep) {
+    const auto take = [&](std::vector<std::string>& to, const std::vector<std::string>& from) {
+        to.clear();
+        for (const auto& id : from)
+            if (std::any_of(list_.begin(), list_.end(), [&](const auto& s) { return s.id == id; }) && std::find(to.begin(), to.end(), id) == to.end())
+                to.push_back(id);
+    };
+    take(state_.liked, liked);
+    take(state_.lately, lately);
+    keep_ = std::move(keep);
+}
+
 // The station that follows this one in the list, in a circle.
 const Station* Radio::following() const {
     size_t at = 0;
@@ -162,6 +192,11 @@ void Radio::heard(const Reading& r) {
             since_ = now;
             aside_.erase(state_.station);
             if (state_.station != heard_) prior_ = std::exchange(heard_, state_.station);
+            if (auto& l = state_.lately; l.empty() || l.front() != state_.station) {
+                l.erase(std::remove(l.begin(), l.end(), state_.station), l.end());
+                l.insert(l.begin(), state_.station);
+                keep_(state_);  // not written: true for now, and the next one is tried again
+            }
             changed();
         } else if (r.failed) {
             silent(Problem::DidNotPlay);

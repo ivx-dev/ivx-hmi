@@ -3,10 +3,13 @@
 
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
+#include "Settings.h"
 #include "model.h"
 
 #include <chrono>
 #include <cstdlib>
+#include <iterator>
+#include <sstream>
 #include <string_view>
 
 // The audio service's words, without their package.
@@ -64,6 +67,7 @@ RadioProblem wire(Problem p) {
     case Problem::TurnRanOut: return RADIO_TURN_RAN_OUT;
     case Problem::NoSuchStation: return RADIO_NO_SUCH_STATION;
     case Problem::NothingPlays: return RADIO_NOTHING_PLAYS;
+    case Problem::NotKept: return RADIO_NOT_KEPT;
     }
     return RADIO_PROBLEM_NONE;
 }
@@ -86,6 +90,22 @@ template <class M> void stamp(M& m, const WebRadioPluginState& s) {
     m.stamp.active = s.radio->state().phase != Phase::Stopped;
 }
 
+template <size_t N, size_t M> void ids(char (&to)[N][M], pb_size_t& count, const std::vector<std::string>& from) {
+    for (const auto& id : from)
+        if (count < N) put(to[count++], id);
+}
+
+// What was liked and heard, in the file of the plugin's settings (plugins/common): the ids with a space between.
+std::vector<std::string> words(const std::string& line) {
+    std::istringstream in(line);
+    return {std::istream_iterator<std::string>(in), {}};
+}
+std::string line(const std::vector<std::string>& ids) {
+    std::string out;
+    for (const auto& id : ids) out += (out.empty() ? "" : " ") + id;
+    return out;
+}
+
 RadioState whole(const WebRadioPluginState& s) {
     const auto& r = s.radio->state();
     RadioState m{};
@@ -97,6 +117,8 @@ RadioState whole(const WebRadioPluginState& s) {
     m.problem = wire(r.problem);
     put(m.problem_station, r.about);
     put(m.before, r.before);
+    ids(m.liked, m.liked_count, r.liked);
+    ids(m.lately, m.lately_count, r.lately);
     return m;
 }
 
@@ -218,6 +240,14 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         broadcast_events_radio_state(whole(s));
         if (s.nina) s.nina->changed(now.revision);
     });
+    std::vector<std::string> said;
+    auto stored = ivx::plugin::SettingsFile(Name).read(said);
+    for (const auto& line : said) rt::process_logger().warn(line);
+    s.radio->remembers(words(stored["liked"]), words(stored["lately"]), [](const ivx::radio::State& now) {
+        const bool done = ivx::plugin::SettingsFile(Name).write("liked=" + line(now.liked) + "\nlately=" + line(now.lately) + "\n");
+        if (!done) rt::process_logger().warn("cannot write what is liked and what was heard");
+        return done;
+    });
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.1.0", ivx::plugin::Model};
@@ -270,5 +300,6 @@ RadioStations WebRadioPlugin::handle_call(const RadioList&, WebRadioPluginState&
 RadioAnswer WebRadioPlugin::handle_call(const RadioPlay& m, WebRadioPluginState& s) { return answer(s.radio->play(m.station), s); }
 RadioAnswer WebRadioPlugin::handle_call(const RadioNext&, WebRadioPluginState& s) { return answer(s.radio->next(), s); }
 RadioAnswer WebRadioPlugin::handle_call(const RadioStop&, WebRadioPluginState& s) { return answer(s.radio->stop(), s); }
+RadioAnswer WebRadioPlugin::handle_call(const RadioLike& m, WebRadioPluginState& s) { return answer(s.radio->like(m.station, m.on), s); }
 
 }  // namespace system_web_radio

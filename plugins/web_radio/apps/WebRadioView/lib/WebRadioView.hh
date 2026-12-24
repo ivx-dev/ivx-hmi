@@ -50,6 +50,7 @@ using RadioPlay = system_web_radio_RadioPlay;
 using RadioAnswer = system_web_radio_RadioAnswer;
 using RadioNext = system_web_radio_RadioNext;
 using RadioStop = system_web_radio_RadioStop;
+using RadioLike = system_web_radio_RadioLike;
 
 
 

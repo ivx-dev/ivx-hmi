@@ -240,12 +240,9 @@ struct Registry::Entry : QObject {
         const auto guard = model->dispatch();
         if (!view && !loader.load()) return fail(loader.errorString());
         engine = std::make_unique<QQmlEngine>();
-        if (!plugin->web.isEmpty()) {
-            if (!owner.web_) return fail("no web view here");
-            transition(State::Ready);
-            return true;
-        }
+        if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
+            if (value.toObject()["web"].toBool()) continue;  // present() asks for the page
             const bool full = value.toObject()["kind"] == "full";
             auto& made = full ? component : card;
             made = std::make_unique<QQmlComponent>(engine.get());
@@ -506,8 +503,8 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         component = &*settings;
     }
     bool page = false;
-    if (entry->plugin && !entry->plugin->web.isEmpty())
-        for (const auto& p : entry->meta["ui"].toObject()["presentations"].toArray()) page |= p.toObject()["kind"] == kind;
+    if (entry->plugin)
+        for (const auto& p : entry->meta["ui"].toObject()["presentations"].toArray()) page |= p.toObject()["kind"] == kind && p.toObject()["web"].toBool();
     if (!component && !page) return nullptr;
     const auto before = entry->state;
     const auto guard = entry->model->dispatch();

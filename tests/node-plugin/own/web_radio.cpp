@@ -88,6 +88,15 @@ int main(int argc, char** argv) {
     CHECK(core->says("counter", "counter.title", "2"));
     std::puts("PASS NP-06 IVI Core is killed: the radio plays on, and the new Core shows it");
 
+    const auto state = [&] { return core->see("web-radio")["state"].toObject(); };
+    CHECK(core->ask(R"(call web-radio like {"station": "swiss-jazz", "on": true})").contains("true") && wait([&] { return state()["liked"].toArray() == QJsonArray{"swiss-jazz"}; }));
+    CHECK(state()["lately"].toArray() == (QJsonArray{"drone-zone", "groove-salad"}));
+    const int liked = Rig::pid(radio);
+    mpd.forget();
+    CHECK(liked && ::kill(liked, SIGKILL) == 0 && anew(liked) && again());
+    CHECK(wait([&] { return state()["liked"].toArray() == QJsonArray{"swiss-jazz"} && state()["lately"].toArray() == (QJsonArray{"drone-zone", "groove-salad"}); }));
+    std::puts("PASS NP-10 a like and the stations heard last are there again in the next process");
+
     const auto closed = core->ask("close web-radio");
     if (closed != "gone") qCritical() << closed;
     CHECK(closed == "gone" && mpd.playing && core->press("counter", "counter.play") && core->says("counter", "counter.title", "3"));
@@ -97,8 +106,9 @@ int main(int argc, char** argv) {
     // It hangs: a frozen radio beats no more, and the supervisor sets another in its place.
     CHECK(::kill(Rig::pid(radio), SIGSTOP) == 0);
     mpd.forget();
+    const int hung = Rig::pid(radio);
     CHECK(core->press("web-radio", "web-radio.next"));
-    CHECK(anew(playing) && again());
+    CHECK(anew(hung) && again());
     std::puts("PASS NP-08 the radio hangs: the supervisor starts it anew, and it plays again");
 
     CHECK(QFile::exists(played) && rig.supervisor->end() && !QFile::exists(played));

@@ -63,6 +63,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioNext)
 #define THEIA_CODEC_system_web_radio_RadioStop
 THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioStop)
 #endif
+#ifndef THEIA_CODEC_system_web_radio_RadioLike
+#define THEIA_CODEC_system_web_radio_RadioLike
+THEIA_DECLARE_REMOTE_CODEC(system_web_radio_RadioLike)
+#endif
 #ifndef THEIA_CODEC_system_ivxaudio_FocusDecision
 #define THEIA_CODEC_system_ivxaudio_FocusDecision
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusDecision)
@@ -131,4 +135,5 @@ inline constexpr RadioProblem RADIO_AUDIO_GONE = system_web_radio_RadioProblem_R
 inline constexpr RadioProblem RADIO_TURN_RAN_OUT = system_web_radio_RadioProblem_RadioProblem_RADIO_TURN_RAN_OUT;
 inline constexpr RadioProblem RADIO_NO_SUCH_STATION = system_web_radio_RadioProblem_RadioProblem_RADIO_NO_SUCH_STATION;
 inline constexpr RadioProblem RADIO_NOTHING_PLAYS = system_web_radio_RadioProblem_RadioProblem_RADIO_NOTHING_PLAYS;
+inline constexpr RadioProblem RADIO_NOT_KEPT = system_web_radio_RadioProblem_RadioProblem_RADIO_NOT_KEPT;
 }  // namespace system_web_radio
