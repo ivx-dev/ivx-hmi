@@ -159,6 +159,17 @@ int main(int argc, char** argv) {
     }
     QTest::qWait(500);
     CHECK(core->ask("grab web-radio radio-found") == "ok" && mpd.heard().find("wave.example") == std::string::npos);
+    // Enter is the end of typing: the on-screen keyboard follows the focus, and would come back over what was found.
+    const auto enter = [&](const char* name) {
+        return finger("Find a station by its name") && page("(e => (e.value = '', e.focus(), e.value))(" + card + "querySelector('input'))", "") &&
+               core->ask(QString("type ") + name) == "ok" && page("(" + card + "querySelector('form').requestSubmit(), 'sent')", "sent");
+    };
+    const auto left = [&] { return page(card + "querySelector('form button').textContent", "Find") && page(card + "activeElement === null", "true"); };
+    CHECK(enter("wave") && page(card + "textContent.includes('Blue Wave 2')", "true"));
+    QTest::qWait(500);
+    CHECK(left() && page(card + "querySelector('input').value", "wave"));
+    CHECK(enter("zzzz") && page(card + "querySelector('form button').title.includes('zzzz')", "true") && left());
+    CHECK(look("wave") && page(card + "textContent.includes('Blue Wave 2')", "true") && left() && finger("Find a station by its name") && page(card + "activeElement?.type", "search"));
     CHECK(finger("Blue Wave 2") && wait([&] { return state()["name"] == "Blue Wave 2" && state()["state"] == "playing"; }) && mpd.heard().find("http://wave.example/2") != std::string::npos);
     const QString wave = state()["station"].toString();
     CHECK(finger("Keep Blue Wave 2 as a favourite") && wait([&] { return state()["liked"].toArray().contains(wave); }));

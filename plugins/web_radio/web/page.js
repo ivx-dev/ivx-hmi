@@ -158,5 +158,8 @@ document.querySelector("main").addEventListener("input", event => {
     search = null
     tell()
 })
+// Enter or Find is the end of typing. Live's card gives its box the focus back at each change while somebody types, and the
+// car's on-screen keyboard follows the focus: it would come back over what was found.
+card.shadowRoot.addEventListener("submit", event => event.target.querySelector("input").blur(), true)
 document.querySelector("main").replaceChildren(card)
 if (ivx.available) list()
