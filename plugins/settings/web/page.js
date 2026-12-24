@@ -1,7 +1,8 @@
 // Nina's settings: the cards of Nina Live's settings page (live/, NOTICE), over her node in the car (/-/nina.js).
 // Each with the part of her state that it is drawn from: a card whose part she does not send is not there.
 const Cards = {"nina-persona-card": "personas", "nina-settings-card": "settings"}
-const NotYet = [".greetw"]      // of the settings card: her greeting was not tried in a car
+// Rows of Live's settings card that her node in the car does not answer yet: her look, the greeting, her temperament.
+const NotYet = [".persona", ".greetw", ".w0", ".w1", ".w2", ".ms", ".adv", ".save"]
 
 const main = document.querySelector("main")
 let drawn = 0
@@ -11,11 +12,18 @@ async function draw() {
     await import("./live/nina-cards.js")
     const state = await globalThis.__ninaTransport.call("", "/api/state").catch(() => null)
     if (mine !== drawn) return
-    if (!state?.facts) return setTimeout(() => mine === drawn && ivx.available && draw(), 2000)
-    main.replaceChildren(...Object.keys(Cards).filter(name => state.facts[Cards[name]]).map(name => {
+    // Just started, she answers before she has her settings: then again, until there is a card.
+    const there = Object.keys(Cards).filter(name => state?.facts?.[Cards[name]])
+    if (!there.length) return void setTimeout(() => mine === drawn && ivx.available && draw(), 1000)
+    main.replaceChildren(...there.map(name => {
         const card = document.createElement(name)
         card.setConfig({})
-        for (const not of NotYet) card.shadowRoot?.querySelector(not)?.closest(".row")?.style.setProperty("display", "none")
+        if (name === "nina-settings-card") {
+            const at = card.shadowRoot
+            for (const not of [...NotYet.map(one => at.querySelector(one).closest(".row")), at.querySelector(".content > .note:last-child")])
+                not?.style.setProperty("display", "none")
+            at.querySelector(".sub").textContent = "when she keeps quiet"
+        }
         return card
     }))
 }

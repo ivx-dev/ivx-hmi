@@ -1,0 +1,4 @@
+THEIA_ROOT=../../../th/new/theia
+name=videos
+kind=plugin
+template=../../../../../../../tmptnayl147/template

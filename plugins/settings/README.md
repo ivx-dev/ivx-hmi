@@ -2,7 +2,7 @@
 
 Nina's settings, id 16, as Nina Live's own cards on a page (`ivi-core/README.md`, "Panels that are a page"). Nina serves it: the node that
 answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes to it as it is, over ivx's
-`nina_page.art`. **Not in an image until her side answers**; the tests have a stand-in.
+`nina_page.art`. The tests have a stand-in; `scripts/with-nina settings` tries it with hers.
 
 | Written by hand | What |
 |---|---|

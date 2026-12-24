@@ -27,6 +27,7 @@ int main(int argc, char** argv) {
 
     js("(" + part(".dndw", "click()") + ", 1)");
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");
+    CHECK(js("['.persona', '.w0', '.save', '.dndw'].map(n => " + card.arg("' + n + '").replace("?.shadowRoot?", ".shadowRoot") + ".closest('.row').style.display).join()") == "none,none,none,");
     js("(" + part(".greetw", "click()") + ", 1)");
     CHECK(says("heard.length", "1") && says("heard[0].greet + ' ' + heard[0].dnd.on + ' ' + heard[0].wrong", "true true undefined"));
     CHECK(says(part(".dndw", "checked"), "true") && js(part(".greetmsg", "textContent")) == "");
