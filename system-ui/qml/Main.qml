@@ -91,7 +91,7 @@ Window {
     // The left pane (IVX-HMI 20.11a), from edge to edge; PresentationHost puts its occupant in.
     Rectangle {
         objectName: "pane"
-        visible: window.layout.pane > 0
+        visible: window.layout.paneShown
         width: window.layout.paneWidth
         height: parent.height
         color: Theme.background
@@ -102,7 +102,7 @@ Window {
     // An occupant that may have nothing over it (a film) leaves them free.
     Rectangle {
         objectName: "pane.home"
-        visible: window.layout.pane === 2
+        visible: window.layout.paneOver
         x: Theme.gap
         y: Theme.gap
         width: Theme.px(34)
@@ -120,7 +120,7 @@ Window {
     }
     Orb {
         objectName: "pane.nina"
-        visible: window.layout.pane === 2 && !window.layout.personaExpanded
+        visible: window.layout.paneOver && !window.layout.personaExpanded
         x: window.layout.paneWidth - width - Theme.gap
         y: Theme.gap
         width: Theme.px(34)

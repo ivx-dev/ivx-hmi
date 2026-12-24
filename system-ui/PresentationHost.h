@@ -61,9 +61,9 @@ public:
     QVariantList stack() const;
     QStringList configurable() const { return settings_.keys(); }
     QString pane() const { return paneFeature_; }
-    // Carries out what is decided of the left pane: whose it is (empty: nobody's), and LayoutManager's size, 0 folded away.
+    // Carries out what is decided of the left pane: whose it is (empty: nobody's), and its size.
     // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
-    void setPane(const QString& feature, int size);
+    void setPane(const QString& feature, PaneSize size);
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -165,7 +165,7 @@ private:
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QString paneFeature_;
-    int paneSize_ = 0;
+    PaneSize paneSize_ = PaneSize::Folded;
     int swipe_ = 0;  // while the fingers of one are down: the step it is
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item

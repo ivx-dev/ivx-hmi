@@ -7,6 +7,10 @@
 
 namespace ivx::ui {
 
+// The sizes of the left pane (IVX-HMI 20.11a), a ladder: none or folded away; 356 wide, a small player above its buttons; its
+// container, half of what Nina leaves; over the middle too.
+enum class PaneSize { Folded, Small, Container, Over };
+
 // Owns the shell layout requests and the last measured geometry (prototype §2, initial geometry fixture).
 class LayoutManager : public QObject {
     Q_OBJECT
@@ -15,13 +19,14 @@ class LayoutManager : public QObject {
     Q_PROPERTY(QRect persona READ persona NOTIFY changed FINAL)
     Q_PROPERTY(int topBarHeight READ topBarHeight CONSTANT FINAL)
     Q_PROPERTY(int personaWidth READ personaWidth CONSTANT FINAL)
-    Q_PROPERTY(int pane READ pane NOTIFY changed FINAL)
+    Q_PROPERTY(bool paneShown READ paneShown NOTIFY changed FINAL)
+    Q_PROPERTY(bool paneOver READ paneOver NOTIFY changed FINAL)
     Q_PROPERTY(int paneWidth READ paneWidth NOTIFY changed FINAL)
     Q_PROPERTY(int paneRoom READ paneRoom NOTIFY changed FINAL)
     Q_PROPERTY(bool captureGranted READ captureGranted CONSTANT FINAL)
 
 public:
-    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370;
+    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370, PaneSmall = 356;
 
     void attach(QQuickItem* root) {
         root_ = root;
@@ -61,12 +66,16 @@ public:
     QRect persona() const { return expanded_ ? QRect(Width - PersonaWidth, 0, PersonaWidth, Height) : QRect(); }
     int topBarHeight() const { return TopBar; }
     int personaWidth() const { return PersonaWidth; }
-    // The left pane (IVX-HMI 20.11a): 0 none or folded away, 1 in its container, half of what Nina leaves, 2 over the
-    // middle too, which keeps its place under it. Who has the pane and how large it is: not decided here.
-    int pane() const { return pane_; }
-    int paneWidth() const { return pane_ == 2 ? room() : room() / 2; }  // folded away it keeps the size it comes back with
-    int paneRoom() const { return pane_ ? room() / 2 : 0; }             // what the middle gives it
-    void setPane(int size) {
+    // The left pane. Over the middle it hides it, and the middle keeps its place under it. Who has the pane and how large it
+    // is: not decided here.
+    PaneSize pane() const { return pane_; }
+    bool paneShown() const { return pane_ != PaneSize::Folded; }
+    bool paneOver() const { return pane_ == PaneSize::Over; }
+    // Folded away it keeps the width of its container.
+    int paneWidth() const { return pane_ == PaneSize::Over ? room() : pane_ == PaneSize::Small ? PaneSmall : room() / 2; }
+    int paneRoom() const { return !paneShown() ? 0 : pane_ == PaneSize::Small ? PaneSmall : room() / 2; }  // what the middle gives it
+    bool pairs() const { return application().width() >= Width - PersonaWidth; }  // Home has room for two cards in a row
+    void setPane(PaneSize size) {
         if (std::exchange(pane_, size) != size) emit changed();
     }
     // Her orb only restores the panel. Capture is not the shell's to grant.
@@ -91,7 +100,7 @@ private:
     }
 
     bool expanded_ = true;
-    int pane_ = 0;
+    PaneSize pane_ = PaneSize::Folded;
     QPointer<QQuickItem> root_, row_, column_, bar_, application_, persona_, paneItem_;
     LayoutDescriptor measured_;
 };

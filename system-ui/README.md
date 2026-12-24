@@ -7,7 +7,7 @@ It runs at 1280×400.
 | Part | Role |
 |---|---|
 | [`FeatureModel`](FeatureModel.h) | Core's registry as a QML list model, with a revision. It updates in place while the set of features is unchanged. |
-| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, tabs 62. Minimized: main area 1280. The left pane takes half of that (455, or 640). |
+| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, tabs 62. Minimized: main area 1280. The left pane takes half of that (455, or 640), or 356. |
 | [`PresentationHost`](PresentationHost.h) | L7's side of the L8 boundary. It turns gestures into intents and executes L8's decisions (Core readiness, then QML attachment and layout). It acknowledges each result with the decision ID. It decides nothing itself. |
 | [`qml/`](qml) | The window as a port of Nina Live's page (nina-kiosk `ha-ui/www/nina/side.html`): the tabs (Home, which stays in its place, one per plugin, Settings as the last, the time, her orb while she is small), Home as a column that scrolls ([`HomeColumn.h`](HomeColumn.h)), the settings (the Plugins card, where the supervisor's word on a plugin's process comes first: stopped, how often it failed, too much memory, Start again; then one card per plugin that declares `settings:`; Core keeps one panel of a plugin, so its card comes back with Home), and Nina's panel. `Theme.px` is the one scale. No volume, mute or microphone: the owner's order. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
 | [`Shell.h`](Shell.h) | The process wiring: Core, L8, the L7 parts, and the QML engine. |
@@ -117,8 +117,8 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## The left pane
 
 IVX-HMI 20.11a. One plugin at a time has it, with its presentation of the kind `pane`: the full height at the left, Home beside it in one
-column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size)` carries it out: 0 folded
-away, 1 in its container, 2 over the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
+column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size)` carries it out: `Folded`
+away, `Small` (356 wide, for a player that stays on the screen), its `Container`, or `Over` the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
 `model.folded` (a page: `ivx.folded`) before it is hidden, so that it can tell this from being left. Its tab has an outline while
 it has the pane. A plugin that is off or has failed leaves no hole.
 

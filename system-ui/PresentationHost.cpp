@@ -298,7 +298,7 @@ bool PresentationHost::eventFilter(QObject*, QEvent* event) {
         break;
     }
     if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
-    if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && layout_.pane() < 2)
+    if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && !layout_.paneOver())
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
             if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
                 use();
@@ -674,14 +674,14 @@ void PresentationHost::refreshCards() {
     arrange();
 }
 
-void PresentationHost::setPane(const QString& feature, int size) {
+void PresentationHost::setPane(const QString& feature, PaneSize size) {
     if (feature != paneFeature_) {
         registry_.leavePane(paneFeature_);
         paneFeature_ = feature;
         if (!feature.isEmpty() && shownFeature_ == feature) home("system");  // it goes from the middle to the pane
         emit changed();
     }
-    paneSize_ = std::clamp(size, 0, 2);
+    paneSize_ = size;
     schedule();
 }
 
@@ -695,9 +695,9 @@ void PresentationHost::refreshPane() {
             if (paneItem_ && paneItem_->metaObject()->indexOfSignal("close()") >= 0)
                 connect(paneItem_, SIGNAL(close()), this, SIGNAL(paneClosed()), Qt::QueuedConnection);  // it may be deleted by this
         }
-        registry_.fold(paneFeature_, paneSize_ == 0);  // before it is out of sight
+        registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
     }
-    layout_.setPane(paneItem_ ? paneSize_ : 0);
+    layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
     layout_.measure();
 }
 
@@ -717,7 +717,7 @@ void PresentationHost::arrange() {
         if (!item || item->parentItem() != page) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && !layout_.pane() && homeHalf(app.id)};
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) : Unsaid, !settings && card && layout_.pairs() && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
     auto apps = features_.snapshot().applications;
