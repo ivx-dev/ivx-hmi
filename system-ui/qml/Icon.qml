@@ -26,6 +26,7 @@ Canvas {
         const dot = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fill() }
         switch (name) {
         case "home": line(2, 11, 11, 3, 20, 11); line(5, 10, 5, 19, 17, 19, 17, 10); break
+        case "settings": line(2, 6, 10, 6); line(16, 6, 20, 6); ring(13, 6, 2.6); line(2, 16, 5, 16); line(11, 16, 20, 16); ring(8, 16, 2.6); break
         case "radio": c.strokeRect(2, 8, 18, 11); line(6, 8, 16, 2); ring(7.5, 13.5, 2.5); line(13, 12, 17, 12); line(13, 15.5, 17, 15.5); break
         case "weather": ring(11, 11, 4); for (let a = 0; a < 8; ++a) { const x = Math.cos(a * Math.PI / 4), y = Math.sin(a * Math.PI / 4); line(11 + 7 * x, 11 + 7 * y, 11 + 9 * x, 11 + 9 * y) } break
         case "news": case "feeds": c.strokeRect(3, 3, 16, 16); line(7, 8, 15, 8); line(7, 11.5, 15, 11.5); line(7, 15, 12, 15); break

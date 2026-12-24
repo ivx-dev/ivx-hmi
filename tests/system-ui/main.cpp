@@ -232,7 +232,13 @@ int main(int argc, char** argv) {
     // UI-P04 / L8-P05: minimize and restore Nina; the mic restores the panel only.
     // Nina Live's tabs and nothing else in their row but the time; her orb only while she is small.
     for (const char* gone : {"mic", "volume", "volume.mute", "status", "audio.backend"}) CHECK(!item(gone));
-    CHECK(!item("orb")->isVisible() && rect("clock").right() < 910 && rect("clock").x() > rect("launcher.receiver").right());
+    CHECK(!item("orb")->isVisible() && rect("clock").right() < 910 && rect("clock").x() > rect("launcher.settings").right());
+    CHECK(rect("launcher.home").right() < rect("launchers").x() + 1);
+    CHECK(rect("launcher.home").y() == rect("launcher.settings").y());
+    for (const char* plugin : {"launcher.receiver", "launcher.radio"}) CHECK(rect("launcher.settings").x() > rect(plugin).right());
+    CHECK(click("launcher.settings") && wait([&] { return host.mode() == "settings" && item("launcher.settings")->property("current").toBool(); }));
+    CHECK(!item("launcher.home")->property("current").toBool() && click("launcher.home"));
+    CHECK(wait([&] { return host.mode() == "home" && !projection().pending && host.card("radio"); }));
     CHECK(rect("launcher.home").height() == 43 || rect("launcher.home").height() == 42);
     // Home is a column: a card is as wide as the page and as high as it says, and the page scrolls.
     CHECK(rect("home") == QRect(10, 62, 890, 323));
@@ -246,16 +252,19 @@ int main(int argc, char** argv) {
     using ivx::ui::homeColumn;
     CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 890, 10) ==
           QList<QRectF>({{0, 0, 890, 100}, {0, 110, 440, 60}, {450, 110, 440, 90}, {0, 210, 890, 70}, {0, 290, 890, 50}}));
-    // More buttons than fit (a long title stands for them): the one in front is moved into sight.
+    // More buttons than fit (a long title stands for them): the one in front is moved into sight, and
+    // Home stays where it is.
     CHECK(!item("policy") && item("launcher.radio")->property("icon").toString() == "radio");
-    item("launcher.home")->setProperty("text", QString(80, 'm'));
-    CHECK(wait([&] { return !rect("launchers").contains(rect("launcher.radio")); }));
+    const auto homeAt = rect("launcher.home");
+    item("launcher.settings")->setProperty("text", QString(30, 'm'));
+    CHECK(wait([&] { return !rect("launchers").contains(rect("launcher.settings")); }));
     CHECK(item("launchers.right")->isVisible() && !item("launchers.left")->isVisible());
-    CHECK((host.select("radio.full", "test"), wait([&] { return host.active() == "radio.full"; })));
-    CHECK(wait([&] { return rect("launchers").contains(rect("launcher.radio")); }));
+    CHECK((host.settings("", "test"), wait([&] { return host.mode() == "settings"; })));
+    CHECK(wait([&] { return rect("launchers").contains(rect("launcher.settings")) && item("launchers.left")->isVisible(); }));
+    CHECK(rect("launcher.home") == homeAt);
     CHECK((host.home("test"), wait([&] { return host.mode() == "home"; })));
     CHECK(item("launchers")->property("contentX").toReal() == 0);
-    item("launcher.home")->setProperty("text", "Home");
+    item("launcher.settings")->setProperty("text", "Settings");
     CHECK(swap());
     CHECK(wait([&] { return rect("application") == QRect(0, 62, 1280, 338); }));
     CHECK(shell.layout.descriptor().application == rect("application"));

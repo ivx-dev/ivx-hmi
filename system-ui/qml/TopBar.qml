@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The tabs of Nina Live (side.html, nav): Home and one per plugin, in a row that scrolls sideways and
-// fades at an edge where more are that way. At the right end the time and, while Nina is small, her orb.
+// The tabs of Nina Live (side.html, nav): Home, which stays where it is, then one per plugin and Settings as the last, in a
+// row that scrolls sideways and fades at an edge where more are that way. At the right end the time and, while Nina is small, her orb.
 Rectangle {
     id: bar
     required property QtObject host
@@ -19,7 +19,7 @@ Rectangle {
         property bool current
         signal clicked
         implicitWidth: content.implicitWidth + 2 * Theme.px(12)
-        implicitHeight: Theme.px(34)
+        implicitHeight: 2 * Math.round(Theme.px(17))    // whole pixels: Home and the row are placed by two layouts
         radius: height / 2
         color: current ? Theme.accent : Theme.pill
         Row {
@@ -61,6 +61,15 @@ Rectangle {
         anchors.rightMargin: Theme.gap
         spacing: Theme.px(12)
 
+        Tab {
+            objectName: "launcher.home"
+            Layout.rightMargin: Theme.px(4) - parent.spacing    // to the next as the others among themselves
+            icon: "home"
+            text: qsTr("Home")
+            current: bar.host.mode === "home"
+            onCurrentChanged: if (current) row.contentX = 0
+            onClicked: bar.host.home("launcher")
+        }
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -80,15 +89,6 @@ Rectangle {
                     id: tabs
                     height: parent.height
                     spacing: Theme.px(4)
-                    Tab {
-                        objectName: "launcher.home"
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "home"
-                        text: qsTr("Home")
-                        current: bar.host.mode === "home"
-                        onCurrentChanged: if (current) row.show(this)
-                        onClicked: bar.host.home("launcher")
-                    }
                     Repeater {
                         model: bar.features
                         Tab {
@@ -109,6 +109,15 @@ Rectangle {
                             onCurrentChanged: if (current) row.show(this)
                             onClicked: bar.host.select(fullPresentation, "launcher")
                         }
+                    }
+                    Tab {
+                        objectName: "launcher.settings"
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "settings"
+                        text: qsTr("Settings")
+                        current: bar.host.mode === "settings"
+                        onCurrentChanged: if (current) row.show(this)
+                        onClicked: bar.host.settings("", "launcher")
                     }
                 }
             }
