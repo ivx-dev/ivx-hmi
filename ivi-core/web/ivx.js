@@ -73,17 +73,19 @@ globalThis.ivx = new class extends EventTarget {
         if ("value" in field.at) field.at.value = field.was     // so there is no "change" of it
         field.at.blur()
     }
-    #choose(select) {
+    async #choose(select) {
+        // A page as high as its content is seen in part: the list stands in that, under its field, over it, or where it fits.
+        const seen = await this.#post("room", {}).catch(() => null)
+        const {top, bottom} = seen?.bottom > seen?.top ? seen : {top: 0, bottom: innerHeight}
+        document.querySelector("ivx-choice")?.remove()      // of another touch meanwhile
         const over = document.createElement("ivx-choice"), at = over.attachShadow({mode: "open"}), box = select.getBoundingClientRect()
-        const below = innerHeight - box.bottom, room = Math.max(below, box.top) - 8
         at.innerHTML = `<style>
             :host { position: fixed; inset: 0; z-index: 2147483647; }
             div { position: absolute; box-sizing: border-box; overflow-y: auto; border: 1px solid #6b625b; border-radius: 12px; background: #211c19; }
             button { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: #f3eee8; font: inherit; text-align: left; }
             button[aria-selected=true] { background: #d9775755; } button:disabled { opacity: .5; }</style><div role="listbox"></div>`
         const rows = at.querySelector("div")
-        Object.assign(rows.style, {left: box.left + "px", width: box.width + "px", maxHeight: Math.min(room, 400) + "px",
-                                   ...below >= box.top ? {top: box.bottom + 4 + "px"} : {bottom: innerHeight - box.top + 4 + "px"}})
+        Object.assign(rows.style, {left: box.left + "px", width: box.width + "px", maxHeight: Math.min(bottom - top - 8, 400) + "px"})
         for (const option of select.options) {
             const row = document.createElement("button")
             row.textContent = option.label
@@ -100,6 +102,8 @@ globalThis.ivx = new class extends EventTarget {
         }
         over.addEventListener("click", event => { if (event.composedPath()[0] !== rows) over.remove() })
         document.body.append(over)
+        const high = rows.offsetHeight, under = box.bottom + 4, above = box.top - 4 - high
+        rows.style.top = (under + high <= bottom - 4 ? under : above >= top + 4 ? above : bottom - 4 - high) + "px"
         at.querySelector("[aria-selected=true]")?.scrollIntoView({block: "nearest"})
     }
     constructor() {

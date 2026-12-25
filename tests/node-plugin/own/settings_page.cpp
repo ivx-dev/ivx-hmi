@@ -158,6 +158,28 @@ int main(int argc, char** argv) {
     js("(__ninaTransport.call = async (...a) => { const s = await before(...a); if (s?.facts?.settings) delete s.facts.settings.task_models; return s }, __ninaTransport.stream().dispatchEvent(new Event('up')), 1)");
     CHECK(says("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()", "plugins,persona,settings,bubble"));
     std::puts("PASS NS-10 without a task runner there is no card of her models");
+
+    // Seen in part, scrolled in Home's column: a long list is whole in that part, and its last choice is there for a finger.
+    js("(globalThis.many = names => __ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', active: 'nina', voices: names, list: [{name: 'nina', said: 'Nina', voice: 'Aoede', moods: []}]})})),"
+       " many([...Array(12)].map((_, i) => 'Voice ' + i)), 1)");
+    CHECK(says(voice + ".options.length", "13"));
+    for (const int below : {255, 150, 5}) {  // so far down in what is seen
+        const int field = js("Math.round(" + voice + ".getBoundingClientRect().top)").toInt();
+        CHECK(core.ask("scroll settings " + QString::number(field - below)) == "ok");
+        rig.wait([] { return false; }, 500);
+        const int from = core.ask("scrolled settings").toInt();
+        CHECK(from == field - below);
+        js("(globalThis.taken = '', " + voice + ".addEventListener('change', e => taken = e.target.value, {once: true}), 1)");
+        CHECK(middle(voice) && says(list + " !== null", "true"));
+        const QString box = js("(r => [Math.round(r.top), Math.round(r.bottom)].join())(" + list + ".shadowRoot.querySelector('div').getBoundingClientRect())");
+        qInfo() << "seen from" << from << "the list" << box;
+        CHECK(box.section(',', 0, 0).toInt() >= from && box.section(',', 1).toInt() <= from + 300);
+        js("(" + list + ".shadowRoot.querySelector('div').scrollTop = 9999, 1)");
+        const QString last = list + ".shadowRoot.querySelector('button:last-child')";
+        CHECK(js("Math.round(" + last + ".getBoundingClientRect().bottom) <= " + QString::number(from + 300)) == "true" && middle(last) && says("taken", "Voice 11"));
+        js("(" + voice + ".value = '', 1)");
+    }
+    std::puts("PASS NS-12 a long list stands in the part of the page that is seen, and its last choice is taken");
     CHECK(rig.supervisor->end());
     return 0;
 }

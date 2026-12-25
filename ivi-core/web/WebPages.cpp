@@ -141,6 +141,7 @@ public:
     QRectF mark;         // where the dial stands in it; empty: nowhere
     QPoint rest;         // how many of its places are before that one and after it
     bool pressed = false;  // a finger is down, anywhere in the window
+    QPointer<QQuickItem> view;
 
     void call(Job* job, const QJsonObject& asked) {
         const auto id = ++last_;
@@ -154,13 +155,19 @@ public:
         waiting_.erase(at);
         if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
     }
-    // All of it is on the screen.
-    Q_INVOKABLE static bool seen(const QQuickItem* page) {
-        if (!page || !page->isVisible() || !page->window()) return false;
-        const auto whole = page->mapRectToScene(QRectF({}, page->size()));
-        auto left = whole & QRectF({}, QSizeF(page->window()->size()));
+    // What of it is on the screen, in the scene.
+    static QRectF part(const QQuickItem* page) {
+        if (!page || !page->isVisible() || !page->window()) return {};
+        auto left = page->mapRectToScene(QRectF({}, page->size())) & QRectF({}, QSizeF(page->window()->size()));
         for (const auto* over = page->parentItem(); over; over = over->parentItem())
             if (over->clip()) left &= over->mapRectToScene(QRectF({}, over->size()));
+        return left;
+    }
+    // All of it is on the screen.
+    Q_INVOKABLE static bool seen(const QQuickItem* page) {
+        const auto left = part(page);
+        if (left.isEmpty()) return false;
+        const auto whole = page->mapRectToScene(QRectF({}, page->size()));
         return left.width() >= whole.width() - 2 && left.height() >= whole.height() - 2;
     }
     // What it stands in is not being scrolled: no finger is down, and it is where it was when this was asked last.
@@ -246,6 +253,10 @@ public:
                 const auto rest = asked["rest"].toArray();
                 link->rest = {rest[0].toInt(), rest[1].toInt()};
                 emit link->looked();
+            } else if (path == "/-/room") {  // from where to where of its height is on the screen
+                const auto room = PageLink::part(link->view);
+                const auto own = room.isEmpty() ? room : link->view->mapRectFromScene(room);
+                return answer(job, {{"top", own.top()}, {"bottom", own.bottom()}});
             } else if (path == "/-/touch") {
                 emit link->touched(asked["own"].toBool());
             } else if (path == "/-/wheel") {
@@ -454,7 +465,11 @@ public:
         }
         link.release()->setParent(item);
         shown_.emplace_back(item);
-        if (auto* view = item->property("view").value<QQuickItem*>()) new Finger(view, item->property("link").value<PageLink*>(), item);
+        if (auto* view = item->property("view").value<QQuickItem*>()) {
+            auto* own = item->property("link").value<PageLink*>();
+            own->view = view;
+            new Finger(view, own, item);
+        }
         made.release();
         return item;
     }
