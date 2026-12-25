@@ -24,6 +24,7 @@ cc_library(
     deps = [
         "//:model",
         "@ivx_hmi//plugins/common:plugin",
+        "@ivx_hmi//vehicle/link:requests",
         "@pero_theia//platform/runtime:runtime",
     ],
 )

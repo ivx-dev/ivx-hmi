@@ -55,4 +55,5 @@ Management is back at `RUNNING`, which counts as driving. That message has no wo
 
 `link/` is the library of a process that has a connection of its own to the Databroker (ivx-docs IVX-VEH-002 §2.1): the
 connection and what is heard (`Broker.h`, `Readings.h`), for the table of paths that the process hands in, and its test kit
-(`Databroker.h`: the Databroker itself, a provider, a vehicle that carries out). It knows no zone and no seat.
+(`Databroker.h`: the Databroker itself, a provider, a vehicle that carries out). `Requests.h` follows
+what was asked for until the vehicle reports it, or something else, or nothing. It knows no zone and no seat.

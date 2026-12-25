@@ -9,6 +9,8 @@
 #include <iterator>
 #include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace system_hvac {
 namespace {
@@ -45,7 +47,6 @@ HvacState read(HvacPluginState& s) {
     return m;
 }
 
-constexpr auto Seen = std::chrono::seconds(3);  // for the vehicle to report what was asked for: her within_ms is above it
 enum class What { Set, Fan };
 constexpr std::string_view Settings[] = {" set", " fan"};
 
@@ -53,7 +54,20 @@ std::optional<float> reported(const system_hvac_HvacZone& z, What what) {
     if (what == What::Fan) return z.fan_percent_count ? std::optional(float(z.fan_percent[0])) : std::nullopt;
     return z.set_celsius_count ? std::optional(z.set_celsius[0]) : std::nullopt;
 }
-bool same(float a, float b) { return std::abs(a - b) < 0.05f; }
+std::string named(const std::string& zone, What what) { return zone + std::string(Settings[int(what)]); }
+
+using Phase = ivx::vehicle::Requests::Phase;
+HvacPhase told(Phase p) {
+    switch (p) {
+    case Phase::Asked: return HVAC_ASKED;
+    case Phase::Confirmed: return HVAC_CONFIRMED;
+    case Phase::Refused: return HVAC_REFUSED;
+    case Phase::NotSeen: return HVAC_NOT_SEEN;
+    case Phase::Overtaken: return HVAC_OVERTAKEN;
+    case Phase::None: break;
+    }
+    return HVAC_NONE;
+}
 
 constexpr float Least[] = {16, 0}, Most[] = {28, 100}, Step = 1;
 
@@ -85,31 +99,16 @@ void reach(HvacPluginState& s, HvacState& now) {
     }
 }
 
-// What became of the requests, by what the vehicle reports now and did before.
+// What became of the requests (vehicle/link/Requests.h), by what the vehicle reports now and did before.
 void settle(HvacPluginState& s, HvacState& now) {
-    const auto time = std::chrono::steady_clock::now();
+    std::vector<std::pair<std::string, std::optional<float>>> reports;
+    for (size_t i = 0; i < now.zones_count; ++i)
+        for (const auto what : {What::Set, What::Fan}) reports.emplace_back(named(now.zones[i].name, what), reported(now.zones[i], what));
+    s.requests.settle(reports, std::chrono::steady_clock::now());
     for (size_t i = 0; i < now.zones_count; ++i) {
         auto& z = now.zones[i];
-        for (const auto what : {What::Set, What::Fan}) {
-            const auto is = reported(z, what);
-            const auto one = s.requests.find(z.name + std::string(Settings[int(what)]));
-            if (one == s.requests.end()) continue;
-            auto& r = one->second;
-            const bool open = r.phase == HVAC_ASKED;
-            if (is && open && !r.taken) {  // not handed on yet: nothing of it can be seen
-            } else if (is && (open || r.phase == HVAC_NOT_SEEN) && same(*is, r.wanted)) r.phase = HVAC_CONFIRMED;
-            else if (is && open && std::none_of(r.earlier.begin(), r.earlier.end(), [&](float v) { return same(v, *is); })) r.phase = HVAC_OVERTAKEN;
-            else if (is && r.phase == HVAC_CONFIRMED && !same(*is, r.wanted)) r.phase = HVAC_OVERTAKEN;
-        }
-    }
-    for (auto& [name, r] : s.requests)  // also of a zone that is not told any more
-        if (r.phase == HVAC_ASKED && time >= r.until) r.phase = HVAC_NOT_SEEN;
-    for (size_t i = 0; i < now.zones_count; ++i) {
-        auto& z = now.zones[i];
-        for (const auto what : {What::Set, What::Fan}) {
-            const auto one = s.requests.find(z.name + std::string(Settings[int(what)]));
-            if (one != s.requests.end()) (what == What::Fan ? z.fan_phase : z.set_phase) = one->second.phase;
-        }
+        z.set_phase = told(s.requests.phase(named(z.name, What::Set)));
+        z.fan_phase = told(s.requests.phase(named(z.name, What::Fan)));
     }
 }
 
@@ -160,45 +159,35 @@ template <class Wanted> HvacAnswer ask(HvacPlugin& node, HvacPluginState& s, con
     if (z == end) return answer(PLUGIN_NO_SUCH, s);
     // What the car keeps itself, and what it says nothing of, is not asked for: the gateway is not troubled with it.
     if (const auto can = what == What::Fan ? z->fan_reach : z->set_reach; can == HVAC_FIXED || can == HVAC_REACH_UNKNOWN) return answer(PLUGIN_REFUSED, s);
-    const auto name = zone + std::string(Settings[int(what)]);
-    const auto before = s.requests.find(name);
-    const std::optional<float> wanted = wantedOf(before != s.requests.end() && before->second.phase == HVAC_ASKED ? std::optional(before->second.wanted) : reported(*z, what));
+    const auto name = named(zone, what);
+    const std::optional<float> wanted = wantedOf(s.requests.ahead(name, reported(*z, what)));
     if (!wanted || !(*wanted >= Least[int(what)] && *wanted <= Most[int(what)])) return answer(PLUGIN_INVALID, s);
-    auto& r = s.requests[name];
-    // What the vehicle may still report before ours, and is nobody's hand: what is set now, and what was asked just before.
-    if (r.phase != HVAC_ASKED && r.phase != HVAC_NOT_SEEN) r.earlier.clear();
-    else r.earlier.push_back(r.wanted);
-    if (const auto is = reported(*z, what)) r.earlier.push_back(*is);
-    r.number = ++s.number;
-    r.wanted = *wanted;
-    r.taken = false;
-    r.phase = HVAC_ASKED;
-    r.until = std::chrono::steady_clock::now() + Seen;
-    rt::post_info(node, ("send " + std::to_string(r.number) + " " + name).c_str());
+    const auto number = s.requests.ask(name, *wanted, reported(*z, what), std::chrono::steady_clock::now());
+    rt::post_info(node, ("send " + std::to_string(number) + " " + name).c_str());
     tell(node, s, s.now);
     return answer(PLUGIN_OK, s);
 }
 
 void send(HvacPluginState& s, uint32_t number, const std::string& name) {
-    auto& r = s.requests[name];
-    if (r.number != number) return;  // another was asked for since: only that one is sent
+    const auto wanted = s.requests.next(name, number);
+    if (!wanted) return;  // another was asked for since: only that one is sent
     const auto to = gateway(s);
-    if (!to) return void(r.phase = HVAC_REFUSED);
+    if (!to) return s.requests.sent(name, number, false);
     CabinAirSet m{};
     const auto space = name.rfind(' ');
     put(m.zone, name.substr(0, space));
-    if (name.substr(space) == Settings[int(What::Fan)]) m.fan_percent[m.fan_percent_count++] = uint32_t(r.wanted);
-    else m.set_celsius[m.set_celsius_count++] = r.wanted;
+    if (name.substr(space) == Settings[int(What::Fan)]) m.fan_percent[m.fan_percent_count++] = uint32_t(*wanted);
+    else m.set_celsius[m.set_celsius_count++] = *wanted;
     const auto answer = rt::call<CabinAirAnswer>(*to, m, 0, 700);
     if (answer.tag != rt::CallTag::Reply) s.gateway.reset();  // it may have been handed on: only the vehicle can say
-    else if (answer.reply.taken != system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN &&
-             answer.reply.taken != system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN_UNKNOWN) return void(r.phase = HVAC_REFUSED);
-    r.taken = true;
+    s.requests.sent(name, number, answer.tag != rt::CallTag::Reply ||
+                    answer.reply.taken == system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN ||
+                    answer.reply.taken == system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN_UNKNOWN);
 }
 
 // While something is open the vehicle is asked more often.
 void soon(HvacPlugin& node, HvacPluginState& s) {
-    s.soon = std::any_of(s.requests.begin(), s.requests.end(), [](const auto& one) { return one.second.phase == HVAC_ASKED; });
+    s.soon = s.requests.open();
     if (s.soon) rt::process_timers().send_after(200, node, "soon");
 }
 
