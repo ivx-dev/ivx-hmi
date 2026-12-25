@@ -103,6 +103,8 @@ int main() {
         {"needs: [ivx-view/1]", "needs: [ivx-view]", "needs: not valid: ivx-view"},
         {"  title: Test radio\n", "", "view.title is missing"},
         {"  title: Test radio\n", "  title: Test radio\n  colour: red\n", "unknown key view.colour"},
+        {"  title: Test radio\n", "  title: Test radio\n  look: free\n", "view.look is own"},
+        {"  title: Test radio\n", "  title: Test radio\n  one_face: true\n", "view.one_face says why"},
         {"  icon: radio", "  icon: ../radio", "view.icon"},
         {"note: \"At each press.\"", "note: \"\"", "settings[].note is not valid"},
         {"  order: 31", "  order: 31.5", "view.order"},

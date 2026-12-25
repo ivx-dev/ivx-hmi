@@ -79,6 +79,10 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return core.ask("text counter counter.line") == "On a page"; }));
     CHECK(rig.wait([&] { return core.ask("tall counter page") == "120"; }));
     CHECK(core.ask("grab counter counter-page") == "ok");
+    js("counter", "(globalThis.mine = 1, 1)");
+    for (const char* room : {"third", "whole", "two_thirds"}) CHECK(core.ask(QString("room counter ") + room) == "ok" && says("counter", "ivx.room", room));
+    CHECK(js("counter", "globalThis.mine") == "1" && core.ask("show counter card") == "ok" && says("counter", Shown, count()));
+    std::puts("PASS WP-14 a page hears which room it has, and is not loaded anew for it");
     std::puts("PASS WP-02 the page has the plugin's state; its line stands in the native head, and the card is as high as the page");
 
     const auto was = count().toInt();

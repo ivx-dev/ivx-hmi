@@ -119,8 +119,11 @@ int main(int argc, char** argv) {
     const auto seen = [&] { return box ? box->property("seen").toString() : "gone"; };
     CHECK(box && box->size() == QSizeF(455, 400) && shown(box) == "up|playing|1" && seen() == "open");
     CHECK(shell.item("launcher.test-radio")->property("open").toBool() && !shell.item("launcher.radio")->property("open").toBool());
+    // What a view is told of its size goes by the step, never by pixels: half beside a small Nina is the first step too.
+    const auto room = [&](const QQuickItem* view) { return view->property("model").value<QObject*>()->property("room").toString(); };
+    CHECK(room(box) == "third");
     shot("pane-nina-open");
-    CHECK(minimized(true) && laidOut({0, 0, 640, 400}, {640, 62, 640, 338}, {}) && box->width() == 640);
+    CHECK(minimized(true) && laidOut({0, 0, 640, 400}, {640, 62, 640, 338}, {}) && box->width() == 640 && room(box) == "third");
     shot("pane-nina-small");
     std::puts("PASS UI-PL-09 the left pane takes half of what Nina leaves, its occupant's card is not on Home");
 
@@ -135,7 +138,7 @@ int main(int argc, char** argv) {
     const auto same = box;
     shell.host.setPane("test-radio", Size::Container);
     CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && same == box && box && seen() == "open");
-    CHECK(click("launcher.radio") && wait([&] { return shell.host.active() == "radio.full"; }) && shell.host.full()->width() == 435);
+    CHECK(click("launcher.radio") && wait([&] { return shell.host.active() == "radio.full"; }) && shell.host.full()->width() == 435 && shell.layout.middle() == "third");
     shot("pane-and-a-card");
     shell.host.settings();
     CHECK(wait([&] { return shell.host.mode() == "settings" && shell.host.configurable() == QStringList{"test-radio"}; }) && same == box && box);
@@ -181,12 +184,12 @@ int main(int argc, char** argv) {
     std::puts("PASS UI-PL-12 two fingers on the pane ask for a size when they are lifted, and its cross for its end; nothing is decided");
 
     shell.host.setPane("test-radio", Size::Over);
-    CHECK(wait([&] { return rect("pane") == QRect(0, 0, 910, 400) && box->width() == 910; }));
+    CHECK(wait([&] { return rect("pane") == QRect(0, 0, 910, 400) && box->width() == 910 && room(box) == "two_thirds"; }));
     CHECK(rect("application") == QRect(455, 62, 455, 338) && rect("persona") == Nina);  // it keeps its place, under it
     shot("pane-full");
     const auto sign = [&](const char* name) { return shell.item(name)->isVisible() ? rect(name) : QRect(); };
     CHECK(QRect(0, 0, 100, 60).contains(sign("pane.home")) && sign("pane.nina").isEmpty());
-    CHECK(minimized(true) && wait([&] { return box->width() == 1280 && QRect(1180, 0, 100, 60).contains(sign("pane.nina")); }));
+    CHECK(minimized(true) && wait([&] { return box->width() == 1280 && room(box) == "whole" && QRect(1180, 0, 100, 60).contains(sign("pane.nina")); }));
     shot("pane-full-nina-small");
     CHECK(click("pane.nina") && wait([&] { return box->width() == 910 && rect("persona") == Nina; }));
     int smaller = 0;
@@ -209,6 +212,7 @@ int main(int argc, char** argv) {
     // Somebody answers for the pane: its plugin is asked for there, from its tab, and an answer waits for the finger.
     using Presentation = ivx::ui::PresentationHost;
     CHECK(click("launcher.test-radio") && wait([&] { return shell.host.active() == "test-radio.full"; }));  // nobody does
+    CHECK(room(shell.host.full()) == "two_thirds" && minimized(true) && wait([&] { return room(shell.host.full()) == "whole"; }) && minimized(false) && wait([&] { return room(shell.host.full()) == "two_thirds"; }));
     QStringList asked;
     int turned = 0;
     const auto asks = QObject::connect(&shell.host, &Presentation::paneAsked, [&](const QString& who) { asked << who; });

@@ -75,6 +75,10 @@ public:
     int paneWidth() const { return paneOver() ? room() : room() / 2; }
     int across() const { return room(); }  // all that is beside Nina's panel
     int paneRoom() const { return paneShown() ? room() / 2 : 0; }  // what the middle gives it
+    // What a view is told of its size (HostModel::room), by the step and never by pixels: the pane's first step is a third, also at
+    // half beside a small Nina; and so is the middle that is left beside it.
+    QString roomOf(PaneSize pane) const { return pane != PaneSize::Over ? "third" : expanded_ ? "two_thirds" : "whole"; }
+    QString middle() const { return roomOf(paneShown() ? PaneSize::Container : PaneSize::Over); }     // the middle's
     void setPane(PaneSize size) {
         if (std::exchange(pane_, size) != size) emit changed();
     }

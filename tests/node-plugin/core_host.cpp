@@ -1,7 +1,8 @@
 // IVI Core with its node, as the System UI has it, in a process that a test can kill:
 //   core_host PLUGINS SERVICES
 // On stdin, each answered with one line:
-//   show NAME KIND       ok, or why not
+//   show NAME KIND [ROOM] ok, or why not. ROOM is third, two_thirds or whole: told to it, and its size in the car
+//   room NAME ROOM       the same of what is shown
 //   move NAME KIND [MS]  ok: shown before, it is shown so now, and was hidden on the way for a moment, or for MS
 //   move NAME KIND covered   ok: it stands there now, and another page is over all of that
 //   leave NAME           ok: its pane is taken from it, and it is shown nowhere
@@ -118,16 +119,29 @@ int main(int argc, char** argv) {
     const auto carryOut = [&](const QStringList& w) -> QString {
         const auto name = w.value(1), part = w.value(2);
         if (w[0] == "wished") return wished.isEmpty() ? "nothing" : wished;
+        const auto fit = [&](const QString& room) {     // as the shell has them, beside Nina and with the margins of the middle
+            const int across = room == "third" ? 455 : room == "whole" ? 1280 : 910;
+            views[name]->setX(0);
+            views[name]->setSize(views[name]->property("kind") == "pane" ? QSizeF(across, 400) : QSizeF(across - 16, 326));
+        };
+        if (w[0] == "room") {
+            if (!views[name]) return "not shown";
+            core.give(name, part);
+            fit(part);
+            return "ok";
+        }
         if (w[0] == "show") {
             if (core.state(name) == State::Registered && !core.initialize(name)) return core.error(name);
             if (!QTest::qWaitFor([&] { return core.state(name) != State::Starting; }, 5000)) return "slow";
             if (core.state(name) == State::Missing) return refused.value(name, "no such plugin");
+            if (w.size() > 3) core.give(name, w[3]);
             auto* view = core.present(name, part);
             if (!view) return "no view: " + core.error(name);
             view->setParentItem(window.contentItem());
             view->setX(name == "counter" ? 900 : 0);
             view->setSize({800, 500});
             views[name] = view;
+            if (w.size() > 3) fit(w[3]);
             return "ok";
         }
         if (w[0] == "move") {  // as the System UI: into a place that is shown when the panel is in it

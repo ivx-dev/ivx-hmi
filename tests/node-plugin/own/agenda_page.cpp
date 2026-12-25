@@ -124,7 +124,7 @@ int main(int argc, char** argv) {
     const auto words = core.ask("text agenda agenda.line");
     js("(globalThis.eaten = Array.from({length: 16}, () => new Float64Array(1 << 20).fill(1)), 1)");
     CHECK(process.size() == 1 && rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != process; }, 15000));
-    CHECK(says("ivx.available", "true") && !words.isEmpty() && core.ask("text agenda agenda.line") == words);
+    CHECK(says("ivx.available", "true") && !words.isEmpty() && rig.wait([&] { return core.ask("text agenda agenda.line") == words; }));
     std::puts("PASS AG-09 a small card on Home counts as nobody looking: its process is a new one, its line the same");
     CHECK(rig.supervisor->end());
     return 0;

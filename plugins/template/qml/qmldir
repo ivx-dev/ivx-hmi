@@ -1,2 +1,3 @@
 module @CLS@.View
-Panel 1.0 Panel.qml
+Simple 1.0 Simple.qml
+Full 1.0 Full.qml

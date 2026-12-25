@@ -56,6 +56,7 @@ void PresentationHost::attach(QQuickItem* root) {
         for (auto* own : cards->childItems())
             connect(own, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
     }
+    connect(&layout_, &LayoutManager::changed, this, &PresentationHost::schedule);     // Nina small or not: a view's room
     if (settingsSlot_) connect(settingsSlot_, &QQuickItem::heightChanged, this, &PresentationHost::arrange);
     schedule();
 }
@@ -663,6 +664,7 @@ bool PresentationHost::present(const exp::Decision& d) {
     QPointer<QQuickItem> item;
     if (shownFeature_ == feature && fullItem_) item = fullItem_;
     else if (fullSlot_) {
+        registry_.give(feature, layout_.middle());
         item = registry_.present(feature, "full");
         if (item && item->metaObject()->indexOfProperty("closable") >= 0) {
             item->setProperty("closable", true);
@@ -771,6 +773,7 @@ void PresentationHost::refreshPane() {
     if (!paneFeature_.isEmpty() && registry_.isPlugin(paneFeature_)) {
         const auto state = registry_.state(paneFeature_);
         if (state == State::Registered) registry_.initialize(paneFeature_);
+        if (paneSize_ != PaneSize::Folded) registry_.give(paneFeature_, layout_.roomOf(paneSize_));
         if (!paneItem_ && paneSize_ != PaneSize::Folded && (state == State::Ready || state == State::Active) && (paneItem_ = registry_.present(paneFeature_, "pane"))) {
             place(paneItem_, pane_);
             // Each may be deleted by this.
@@ -786,6 +789,7 @@ void PresentationHost::refreshPane() {
     }
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
     layout_.measure();
+    if (fullItem_ && !shownFeature_.isEmpty() && shownFeature_ != paneFeature_) registry_.give(shownFeature_, layout_.middle());
 }
 
 // Hidden, Home keeps its places: the card that is up is away from it, and where the person was

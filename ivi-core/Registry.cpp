@@ -48,6 +48,7 @@ struct Registry::Entry : QObject {
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
     std::unique_ptr<QQmlComponent> card, pane;
+    std::unique_ptr<QQmlComponent> simple;     // of a plugin with two faces; component is then its full one, in the middle and in the pane
     std::unique_ptr<QQuickItem> moving;        // the one page of a plugin whose page moves; the frame that has it does not own it
     std::unique_ptr<QQuickItem> panel, aside;  // aside: in the left pane
 
@@ -102,6 +103,9 @@ struct Registry::Entry : QObject {
         }
     }
 
+    // Whichever root of its own is for the room it has.
+    QQmlComponent* face() const { return simple && model->room() == "third" ? simple.get() : component.get(); }
+
     void transition(State next) {
         state = next;
         owner.notify();
@@ -114,6 +118,7 @@ struct Registry::Entry : QObject {
         pane.reset();
         card.reset();
         component.reset();
+        simple.reset();
         engine.reset();
         if (model) model->revoke();
         projection = nullptr;
@@ -250,13 +255,18 @@ struct Registry::Entry : QObject {
         if (!view && !loader.load()) return fail(loader.errorString());
         engine = std::make_unique<QQmlEngine>();
         if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
+        const auto load = [&](std::unique_ptr<QQmlComponent>& made, const char* name) {
+            made = std::make_unique<QQmlComponent>(engine.get());
+            made->loadFromModule(plugin->qml, name);
+            return made->isReady() || fail(made->errorString());
+        };
+        const bool faces = !plugin->qml.isEmpty() && QFile::exists(":/qt/qml/" + QString(plugin->qml).replace('.', '/') + "/Simple.qml");
+        if (faces && !(load(simple, "Simple") && load(component, "Full"))) return false;
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
             if (value.toObject()["web"].toBool()) continue;  // present() asks for the page
             const auto kind = value.toObject()["kind"].toString();
-            auto& made = kind == "full" ? component : kind == "pane" ? pane : card;
-            made = std::make_unique<QQmlComponent>(engine.get());
-            made->loadFromModule(plugin->qml, kind == "full" ? "Panel" : kind == "pane" ? "Pane" : "Card");
-            if (!made->isReady()) return fail(made->errorString());
+            if (faces && kind != "card") continue;
+            if (!load(kind == "full" ? component : kind == "pane" ? pane : card, kind == "full" ? "Panel" : kind == "pane" ? "Pane" : "Card")) return false;
         }
         if (state != State::Starting) return false;
         transition(State::Ready);
@@ -577,7 +587,8 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
     auto* entry = find(id);
     if (!entry || (entry->state != State::Ready && entry->state != State::Active) || entry->creatingPanel)
         return nullptr;
-    auto* component = kind == "full" ? entry->component.get() : kind == "card" ? entry->card.get() : kind == "pane" ? entry->pane.get() : nullptr;
+    const bool faces = entry->simple && (kind == "full" || kind == "pane");
+    auto* component = faces || kind == "full" ? entry->face() : kind == "card" ? entry->card.get() : kind == "pane" ? entry->pane.get() : nullptr;
     // A plugin has a settings panel when it declares settings: one for all, from the catalog.
     std::optional<QQmlComponent> settings;
     const auto declared = entry->plugin ? entry->plugin->settings.toVariantList() : QVariantList();
@@ -650,7 +661,21 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         if (object) object.release()->setParent(frame);
         object = std::move(made);
         item = frame;
+    } else if (faces) {     // a look of its own: nothing is drawn around it, and it can still be exchanged
+        QQmlComponent around(entry->engine.get());
+        around.loadFromModule("IVX.Catalog", "Bare");
+        std::unique_ptr<QObject> made(around.createWithInitialProperties({{"content", QVariant::fromValue(item)}}));
+        auto* bare = qobject_cast<QQuickItem*>(made.get());
+        if (!bare) {
+            object.reset();
+            entry->fail(around.errorString());
+            return nullptr;
+        }
+        object.release()->setParent(bare);
+        object = std::move(made);
+        item = bare;
     }
+    if (faces) item->setProperty("simple", component == entry->simple.get());
     (kind == "pane" ? entry->aside : entry->panel).reset(item);  // replaces the item presented before, if any
     object.release();
     if (kind == "pane") entry->panel.reset();
@@ -678,6 +703,30 @@ void Registry::fold(const QString& id, bool folded) {
     if (!entry || !entry->model) return;
     const auto guard = entry->model->dispatch();
     entry->model->fold(folded);
+}
+
+void Registry::give(const QString& id, const QString& room) {
+    auto* entry = find(id);
+    if (!entry || !entry->model) return;
+    const auto guard = entry->model->dispatch();
+    entry->model->give(room);
+    const QPointer<QQuickItem> around = entry->aside ? entry->aside.get() : entry->panel.get();
+    const auto simple = around ? around->property("simple") : QVariant();
+    if (!entry->simple || entry->creatingPanel || !simple.isValid() || simple.toBool() == (room == "third")) return;  // a card, or the right one
+    QScopedValueRollback creating(entry->creatingPanel, true);
+    auto* component = entry->face();
+    std::unique_ptr<QObject> made(component->createWithInitialProperties({{"model", QVariant::fromValue(static_cast<QObject*>(entry->model.get()))}}));
+    auto* face = qobject_cast<QQuickItem*>(made.get());
+    if (!face || !around) {
+        if (around) entry->fail(component->errorString());
+        return;
+    }
+    auto* was = around->property("content").value<QQuickItem*>();
+    made.release()->setParent(around);
+    around->setProperty("simple", room == "third");
+    around->setProperty("content", QVariant::fromValue(face));
+    QMetaObject::invokeMethod(around, "take");
+    if (was) was->setVisible(false), was->deleteLater();
 }
 
 bool Registry::deactivate(const QString& id) {

@@ -1,6 +1,7 @@
 <RCC>
   <qresource prefix="/qt/qml/IVX/Catalog">
     <file>qmldir</file>
+    <file>Bare.qml</file>
     <file>Button.qml</file>
     <file>Choice.qml</file>
     <file>Code.qml</file>

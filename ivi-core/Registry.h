@@ -68,6 +68,9 @@ public:
     // its settings are presented, until leavePane.
     void leavePane(const QString& id);
     void fold(const QString& id, bool folded);  // what its view is told of its pane
+    // How much of the screen its expanded view has (HostModel::room). A plugin with two faces (Simple.qml, Full.qml) is shown
+    // by the one for it: in a third the simple one. Its frame stays.
+    void give(const QString& id, const QString& room);
     QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
     // Feature generation: new at discovery and at each failure. A change
     // invalidates sessions and decisions made against the old generation.

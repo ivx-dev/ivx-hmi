@@ -23,6 +23,16 @@ int main(int argc, char** argv) {
     CHECK(rig.show(counter, "full") && core->press("counter", "counter.play") && core->says("counter", "counter.title", QString::number(step.toInt())));
     std::puts("PASS CO-02 what was set there counts in the plugin at once");
 
+    // The two faces of its expanded view: in a third the simple one, from two thirds on the full one, over one state.
+    const auto simple = [&] { return core->ask("text counter counter.title") == "nothing"; };
+    CHECK(core->ask("room counter third") == "ok" && Rig::wait(simple) && core->ask("grab counter counter-third") == "ok");
+    CHECK(core->press("counter", "counter.play") && core->says("counter", "counter.play", QString("Add one to %1").arg(2 * step.toInt())));
+    CHECK(core->says("counter", "counter.line", "Counting"));      // the frame is the same one, and has this face's line
+    CHECK(core->ask("room counter two_thirds") == "ok" && core->says("counter", "counter.title", QString::number(2 * step.toInt())) && core->ask("grab counter counter-two-thirds") == "ok");
+    CHECK(core->ask("room counter whole") == "ok" && !simple() && core->ask("grab counter counter-whole") == "ok");
+    CHECK(core->ask("show counter full third") == "ok" && Rig::wait(simple) && core->ask("show counter full two_thirds") == "ok" && Rig::wait([&] { return !simple(); }));
+    std::puts("PASS CO-07 a face for each size, the same state in both, and the change of size loses nothing");
+
     CHECK(rig.show(counter, "settings") && rig.kill(counter));
     CHECK(core->says("counter", "counter.line", "") && value("step") == step);
     CHECK(core->press("counter", "counter.set.down") && Rig::wait([&] { return value("down") == true; }));

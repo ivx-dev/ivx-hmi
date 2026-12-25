@@ -4,6 +4,8 @@
 //   ivx.typing                        text may be typed: the car is known to be parked. Else no field for text keeps the focus,
 //                                     and what was begun in one is gone
 //   ivx.folded                        it is in the left pane, and that is folded away: not seen (document.hidden), and not left
+//   ivx.room                          how much of the screen its expanded view has: third, two_thirds or whole. In a third a page shows
+//                                     its simple view, else its full one; the event "state" when it changes
 //   ivx.look({act: "play"})           a compact card: one button of IVI Core's at the end of its line, with this sign, and the page
 //                                     stands over the line and not under it. The event "act" when it is pressed. As the page
 //                                     grows, the card is brought into view. "": no button; off: true: it cannot be pressed now;
@@ -33,6 +35,7 @@ globalThis.ivx = new class extends EventTarget {
     link = "connecting"
     typing = false
     folded = false
+    room = "two_thirds"
     seen = true
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")

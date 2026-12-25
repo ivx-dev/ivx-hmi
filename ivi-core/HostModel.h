@@ -15,6 +15,8 @@ class HostModel : public QObject {
     Q_PROPERTY(bool available READ available NOTIFY changed FINAL)
     Q_PROPERTY(bool typing READ typing NOTIFY changed FINAL)  // text may be typed now: the car is known to be parked
     Q_PROPERTY(bool folded READ folded NOTIFY changed FINAL)  // it has the left pane, and the pane is folded away: not seen, not left
+    // How much of the screen its expanded view has: third, two_thirds or whole. The shell's word, and never made of a width.
+    Q_PROPERTY(QString room READ room NOTIFY changed FINAL)
 
 public:
     virtual bool available() const = 0;
@@ -27,6 +29,10 @@ public:
     bool folded() const { return folded_; }
     void fold(bool yes) {
         if (std::exchange(folded_, yes) != yes) emit changed();
+    }
+    QString room() const { return room_; }
+    void give(const QString& room) {
+        if (std::exchange(room_, room) != room) emit changed();
     }
 
 signals:
@@ -46,6 +52,7 @@ protected:
 
     bool revoked_ = false;
     bool typing_ = false, folded_ = false;
+    QString room_ = "two_thirds";
 
 private:
     void retire(std::function<void()> schedule) {

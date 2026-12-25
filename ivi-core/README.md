@@ -61,10 +61,12 @@ view:
   icon: radio
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
+  look: own                     # only of a look that was approved: below, the view's library
+  one_face: "why"               # only where one face is right at every size: below, two faces
   presentations:                # at most one of each kind
-    - {id: full, kind: full}                    # Panel.qml
+    - {id: full, kind: full}                    # Simple.qml and Full.qml (below, two faces); of a plugin with one, Panel.qml
     - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
-    - {id: pane, kind: pane, folded: stays}     # Pane.qml, in the left pane (system-ui/README.md). Folded away by a person it
+    - {id: pane, kind: pane, folded: stays}     # the same two; of a plugin with one, Pane.qml. In the left pane (system-ui/README.md). Folded away by a person it
                                                 # `stays` so (a film, the radio) or `returns` by itself (navigation);
                                                 # `parked: true`: its picture is shown only while the car is known to be parked
   ui: [/ui/play]                # what the view may call
@@ -118,7 +120,8 @@ A Qt plugin with the IID `org.ivx.hmi.View/1` and the metadata
 `{"plugin": "tuner"}`, and in its resources `/qt/qml/Tuner/View/` with a
 `qmldir`, `Panel.qml` and `Card.qml`, made of the elements of [`catalog/`](catalog/README.md): each root is a
 `Content`, and Core draws the ground and the head around it. A root that is another `Item` with
-`required property QtObject model` is shown as it is; `tests/catalog/lint.py`, in the gate, lets no new one in.
+`required property QtObject model` is shown as it is; `tests/catalog/lint.py`, in the gate, lets one in where the view says `look: own`: a look that the owner of the car's design approved.
+The lint then leaves out its rules on colours, fonts and imports. A person looks after the rest: both upper corners stay free, 100 by 60.
 A plugin with `settings` has a third presentation, `settings`, made by Core. `tests/plugin/view` and the `view()` function
 in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its own
 `qt_add_resources` name: two of the same name in one CMake project share one file.
@@ -126,6 +129,21 @@ in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its o
 `model` has `state`, `link`, `available`, `get(route, answer)` and
 `post(route, body, answer)`; the rules are at the top of `PluginModel.h`. A view is
 native code in the System UI's process: the interface is compatibility, not isolation.
+
+### Two faces
+
+A plugin has one collapsed card and one expanded view, and the expanded view has two faces, each a root of its own in `qml/`:
+
+- `Simple.qml` in a third of the screen: the one thing that a person does there, large;
+- `Full.qml` from two thirds on; over the whole width it is the same one, wider.
+
+The shell says which room there is, `model.room` = `third`, `two_thirds` or `whole`, by the step of the pane and never by pixels
+(`system-ui/LayoutManager.h`, `roomOf`): the pane's first step is a third also beside a small Nina, where it is half; so is the middle
+that is left beside a pane. No view compares its width with a number. Core exchanges the root when the room changes; the frame around it, the
+view node and the process stay. So whatever must outlive that, what is chosen or open, is in the node's state and in neither root.
+A page is not loaded anew: it hears `ivx.room` and shows its other layout. A plugin for which one face is right at every size says
+`one_face: WHY` in its `view`; `tests/catalog/lint.py [--plugin FOLDER]` names every other. `show NAME full third` and `room NAME whole` in
+`tests/node-plugin/core_host.cpp` show each without a shell, for its three pictures.
 
 ## Panels that are a page
 

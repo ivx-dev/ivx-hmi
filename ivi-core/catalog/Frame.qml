@@ -10,7 +10,8 @@ Q.Rectangle {
     required property string icon
     required property string kind       // card, full, settings
     required property Q.QtObject model
-    required property Q.Item content
+    required property Q.Item content    // another one when its plugin has two faces and the room changes (Registry::give)
+    property var simple                 // which of the two it is; undefined: it has one
     property list<string> scene         // the pictures of its ground, one after the other; none: plain
     property string cutAt               // of a card: where the picture is cut, "92% 55%" (CSS object-position)
     property bool compact: false        // Live's smallest card: no head, its icon and its words in one line; without a `line` its elements alone
@@ -27,6 +28,7 @@ Q.Rectangle {
     signal fold()           // of a pane: away to the edge
     signal configure()
     signal restart()        // IVI Core's own: it asks the supervisor
+    function take() { place.take() }    // its content is another one
 
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool here: model.available
@@ -237,10 +239,11 @@ Q.Rectangle {
             anchors.fill: parent
             enabled: frame.content.beside
         }
-        Q.Component.onCompleted: {
+        function take() {
             frame.content.parent = place
             frame.content.anchors.fill = place
         }
+        Q.Component.onCompleted: take()
     }
     Q.Item {
         id: end

@@ -225,8 +225,10 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face"});
         m.ui = descriptor(m.name, view);
+        if (view.contains("look") && view["look"] != "own") throw Refusal("view.look is own, or not there");
+        if (view.contains("one_face") && view["one_face"].toString().trimmed().isEmpty()) throw Refusal("view.one_face says why one is right at every size");
         if (view.contains("moves") && (view["moves"] != true || !view.contains("web"))) throw Refusal("view.moves is true, with web: true, or not there");
         bool pages = false, panels = false;
         for (const auto& p : m.ui["presentations"].toArray()) (p.toObject()["web"].toBool() ? pages : panels) = true;

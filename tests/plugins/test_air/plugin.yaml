@@ -5,6 +5,7 @@ targets: [ivx]
 needs: [ivx-view/2]
 view:
   title: Test air
+  one_face: a line of numbers for the tests
   library: libTestAirView.so
   qml: TestAir.View
   presentations: [{id: full, kind: full}]
