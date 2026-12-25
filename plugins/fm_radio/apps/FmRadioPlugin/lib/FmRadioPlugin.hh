@@ -61,6 +61,8 @@ using FocusRenew = system_ivxaudio_FocusRenew;
 using FocusRelease = system_ivxaudio_FocusRelease;
 using FocusIntent = system_ivxaudio_FocusIntent;
 using FocusDecision = system_ivxaudio_FocusDecision;
+using ProfileNow = system_profile_ProfileNow;
+using ActiveProfile = system_profile_ActiveProfile;
 
 
 
@@ -190,6 +192,8 @@ public:
     // request type, not by port.
 
     void handle_cast(const FocusDecision& msg, FmRadioPluginState& s);
+
+    void handle_cast(const ActiveProfile& msg, FmRadioPluginState& s);
 
 
     FmState handle_call(const FmNow& req,

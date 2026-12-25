@@ -7,6 +7,7 @@ package system.fm_radio
 
 import system.ivx_plugin.*
 import system.ivxaudio.*
+import system.profile.*
 
 enum FmPhase {
     FM_PHASE_UNKNOWN = 0
@@ -94,7 +95,7 @@ message FmRecall {
 }
 message FmPlay { }
 message FmStop { }
-message FmProfile { string name [max_size:32] }     // a stand-in: who chooses the profile is not decided (ProfileSettings.h)
+message FmProfile { string name [max_size:32] }     // REFUSED, always: a request that names a profile is no credential (SEC-T02); the active profile is plugins/profile's
 message FmAnswer {
     FmReason reason
     FmState state
@@ -123,6 +124,8 @@ node atomic FmRadioPlugin {
         sender events provides FmEvents
         client audio requires AudioFocus
         receiver decisions requires AudioDecisions
+        client profile requires ProfileReading      // whose presets: the active profile, read before each request that touches them
+        receiver profiles requires ProfileEvents    // and told at each switch (a supervisor's broadcast)
     }
     params {
         handler_limit_ms: uint32 = 3000

@@ -2,6 +2,7 @@ package system.fm_radio
 
 import system.ivx_plugin.*
 import system.ivxaudio.*
+import system.profile.*
 
 composition FmRadioPlugin { prototype FmRadioPlugin fm_radio_plugin }    // a process
 
@@ -9,7 +10,9 @@ composition FmRadioPlugin { prototype FmRadioPlugin fm_radio_plugin }    // a pr
 composition FmRadioWiring {
     prototype FmRadioPlugin process
     prototype AudioPort     ivx_audiod
+    prototype ProfilePlugin profile
     connect process.audio to ivx_audiod.focus
+    connect process.profile to profile.reading
 }
 
 // What is deployed. It has no view: nothing draws it yet (package.art).

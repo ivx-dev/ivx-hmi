@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_test")
 
-# The FM radio's process alone, with the audio service's fixture and nothing of Nina: it has no view
+# The FM radio's process with the audio service's fixture and the active profile's node (plugins/profile), and nothing of Nina: it has no view
 # (plugins/fm_radio/README.md). Its library's own test is @fm_radio//fm:fm_test.
 cc_test(
     name = "fm_radio_test",
@@ -11,6 +11,8 @@ cc_test(
         "$(rootpath @fm_radio//:config/fm_radio.json)",
         "$(rootpath //audiod:ivx-audiod-fixture)",
         "$(rootpath @fm_radio//:plugin.yaml)",
+        "$(rootpath @profile//apps/ProfilePlugin/main:profile)",
+        "$(rootpath @profile//:config/profile.json)",
     ],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     data = [
@@ -18,6 +20,8 @@ cc_test(
         "@fm_radio//:config/fm_radio.json",
         "@fm_radio//:plugin.yaml",
         "@fm_radio//apps/FmRadioPlugin/main:fm_radio",
+        "@profile//:config/profile.json",
+        "@profile//apps/ProfilePlugin/main:profile",
     ],
     # TIPC's names are the namespace's: nothing outside is met, and no Nina.
     tags = ["block-network", "resources:tipc:1"],

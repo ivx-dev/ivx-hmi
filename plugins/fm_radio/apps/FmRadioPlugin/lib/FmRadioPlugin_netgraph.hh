@@ -55,5 +55,24 @@ using AudioPortRef =
     ::theia::runtime::RemoteRef<AudioPort_peer, 0xD0495303u, 0u>;
 
 
+// Peer ProfilePlugin (reached from FmRadioPlugin's outbound connects).
+//
+// Cast (fire-and-forget): cast(*this, msg, netgraph::profileplugin).
+inline constexpr ::theia::runtime::TipcAddr profileplugin = {
+    0xd0495301u, 22u, "profile"
+};
+// Call (sync request/reply): a RemoteRef the caller declares + connect()s,
+//   netgraph::ProfilePluginRef ref; ref.connect();
+//   auto r = ::theia::runtime::call<Reply>(ref, req, act, timeout_ms);
+// RemoteRef tags its trace with the peer's kNodeName only, so a tiny
+// local peer-tag suffices — no need to pull in the peer node's full lib
+// header (which, cross-process, isn't even in this app's tree).
+struct ProfilePlugin_peer {
+    static constexpr const char* kNodeName = "profile";
+};
+using ProfilePluginRef =
+    ::theia::runtime::RemoteRef<ProfilePlugin_peer, 0xd0495301u, 22u>;
+
+
 
 }  // namespace system_fm_radio::netgraph

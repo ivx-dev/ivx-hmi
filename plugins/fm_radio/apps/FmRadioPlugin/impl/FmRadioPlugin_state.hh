@@ -9,6 +9,7 @@
 #include "StandIn.h"
 #include "lib/fm_radio_codecs.hh"
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -48,6 +49,9 @@ struct FmRadioPluginState {
     ivx::fm::StandIn* standIn = nullptr;
     std::unique_ptr<Turn> turn;
     std::unique_ptr<ivx::plugin::ProfileSettings<FmKept>> kept;
+    uint64_t epoch = 0;                                       // the active profile's that it follows (plugins/profile)
+    std::unique_ptr<netgraph::ProfilePluginRef> profileNode;  // none: not reached yet, or gone
+    std::chrono::steady_clock::time_point profileTried{};     // its last try that found no node
     std::unique_ptr<ivx::fm::Fm> fm;
     std::unique_ptr<ivx::plugin::Attach> attach;
 };

@@ -119,6 +119,41 @@ Stored stored(const FmKept& k) {
     return s;
 }
 
+// The active profile (plugins/profile, IVX-INF 4.6): whose presets these are. Followed only to a newer epoch: an older
+// or the same one changes nothing. Its switch makes every request made before it stale (the tuning revision moves).
+void follow(FmRadioPluginState& s, const std::string& name, uint64_t epoch) {
+    if (epoch <= s.epoch) return;
+    if (!s.kept->choose(name)) {
+        rt::process_logger().warn("the active profile is no folder's name, so its presets are not opened: " + name);
+        return;
+    }
+    s.epoch = epoch;
+    s.fm->profile(name, stored(s.kept->now()));
+}
+
+// Read before each request that touches the presets: what a broadcast told may not have come (no supervisor), and a
+// request after a switch must not be judged by the profile before it. No node (IVX_PROFILES off): the account's,
+// "default", as before; looked for again after a while, not at every request.
+void readProfile(FmRadioPluginState& s) {
+    using Clock = std::chrono::steady_clock;
+    if (!s.profileNode) {
+        if (s.profileTried != Clock::time_point{} && Clock::now() - s.profileTried < std::chrono::seconds(10)) return;
+        auto node = std::make_unique<netgraph::ProfilePluginRef>();
+        if (!node->connect(Reach)) {
+            s.profileTried = Clock::now();
+            return;
+        }
+        s.profileNode = std::move(node);
+    }
+    const auto r = rt::call<ActiveProfile>(*s.profileNode, ProfileNow{}, 0, Answer_);
+    if (r.tag != rt::CallTag::Reply) {
+        s.profileNode.reset();
+        s.profileTried = Clock::now();
+        return;
+    }
+    follow(s, std::string(r.reply.profile, ::strnlen(r.reply.profile, sizeof r.reply.profile)), r.reply.epoch);
+}
+
 Lease lease(system_ivxaudio_FocusState s) {
     switch (s) {
     case FOCUS(State, DELAYED): return Lease::Delayed;
@@ -225,6 +260,7 @@ void FmRadioPlugin::init(FmRadioPluginState& s) {
         [this, &s](const ivx::fm::State&) { broadcast_events_fm_state(whole(s)); });
     pg_watch<FmState>([this] { rt::post_info(*this, "listeners"); });
     s.fm->profile(s.kept->profile(), stored(s.kept->now()));
+    readProfile(s);
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), Name, s.start, "0.1.0", ""});
     rt::post_info(*this, "tick");
 }
@@ -247,7 +283,15 @@ void FmRadioPlugin::handle_cast(const FocusDecision& m, FmRadioPluginState& s) {
     s.fm->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume});
 }
 
-FmState FmRadioPlugin::handle_call(const FmNow&, FmRadioPluginState& s) { return whole(s); }
+FmState FmRadioPlugin::handle_call(const FmNow&, FmRadioPluginState& s) {
+    readProfile(s);
+    return whole(s);
+}
+
+// A switch told (the active profile's broadcast): followed at once, so the state shows that profile's presets.
+void FmRadioPlugin::handle_cast(const ActiveProfile& m, FmRadioPluginState& s) {
+    follow(s, std::string(m.profile, ::strnlen(m.profile, sizeof m.profile)), m.epoch);
+}
 
 FmBand FmRadioPlugin::handle_call(const FmBandGet&, FmRadioPluginState& s) {
     const Band& b = s.fm->band();
@@ -273,10 +317,12 @@ FmAnswer FmRadioPlugin::handle_call(const FmSeek& m, FmRadioPluginState& s) {
 FmAnswer FmRadioPlugin::handle_call(const FmCancelSeek&, FmRadioPluginState& s) { return answer(s.fm->cancelSeek(), s); }
 
 FmAnswer FmRadioPlugin::handle_call(const FmSave& m, FmRadioPluginState& s) {
+    readProfile(s);
     return answer(s.fm->savePreset(int(m.slot), text(m.id), m.expected), s);
 }
 
 FmAnswer FmRadioPlugin::handle_call(const FmRecall& m, FmRadioPluginState& s) {
+    readProfile(s);
     return answer(s.fm->recallPreset(int(m.slot), text(m.id), m.expected), s);
 }
 
@@ -284,13 +330,10 @@ FmAnswer FmRadioPlugin::handle_call(const FmPlay&, FmRadioPluginState& s) { retu
 
 FmAnswer FmRadioPlugin::handle_call(const FmStop&, FmRadioPluginState& s) { return answer(s.fm->stop(), s); }
 
-// Who is in the car is not decided (ProfileSettings.h): until it is, a profile is named here.
-FmAnswer FmRadioPlugin::handle_call(const FmProfile& m, FmRadioPluginState& s) {
-    const std::string name = text(m.name);
-    if (name == s.kept->profile()) return answer({Reason::Done, s.fm->state().tuning}, s);
-    if (!s.kept->choose(name)) return answer({Reason::Invalid, s.fm->state().tuning}, s);
-    s.fm->profile(name, stored(s.kept->now()));
-    return answer({Reason::Done, s.fm->state().tuning}, s);
+// SEC-T02: "profile strings are not credentials" (IVX-SEC :81). A request that names a profile is refused, and nothing
+// changes: whose presets these are is the active profile's (plugins/profile), as it tells it.
+FmAnswer FmRadioPlugin::handle_call(const FmProfile&, FmRadioPluginState& s) {
+    return answer({Reason::Refused, s.fm->state().tuning}, s);
 }
 
 }  // namespace system_fm_radio

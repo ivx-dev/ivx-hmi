@@ -7,6 +7,6 @@ node_messages(
     package = "fm_radio",
     options = "fm_radio.options",
     proto = "fm_radio.proto",
-    imports = ["@ivx_hmi//audiod/node:fc", "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
-    deps = ["@ivx_hmi//audiod/node:pb", "@ivx_hmi//plugins/common:messages"],
+    imports = ["@ivx_hmi//audiod/node:fc", "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto", "@ivx_hmi//plugins/common:proto/system/profile/profile.proto"],
+    deps = ["@ivx_hmi//audiod/node:pb", "@ivx_hmi//plugins/common:messages", "@ivx_hmi//plugins/common:profile_messages"],
 )

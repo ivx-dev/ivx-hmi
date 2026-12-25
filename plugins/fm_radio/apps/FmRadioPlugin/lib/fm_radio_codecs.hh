@@ -27,6 +27,7 @@
 #include "system/fm_radio/fm_radio.pb.h"
 
 #include "system/ivxaudio/ivxaudio.pb.h"
+#include "system/profile/profile.pb.h"
 
 
 
@@ -86,6 +87,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_fm_radio_FmProfile)
 #define THEIA_CODEC_system_ivxaudio_FocusDecision
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusDecision)
 #endif
+#ifndef THEIA_CODEC_system_profile_ActiveProfile
+#define THEIA_CODEC_system_profile_ActiveProfile
+THEIA_DECLARE_REMOTE_CODEC(system_profile_ActiveProfile)
+#endif
 #ifndef THEIA_CODEC_system_ivxaudio_FocusRequest
 #define THEIA_CODEC_system_ivxaudio_FocusRequest
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusRequest)
@@ -105,6 +110,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusRelease)
 #ifndef THEIA_CODEC_system_ivxaudio_FocusIntent
 #define THEIA_CODEC_system_ivxaudio_FocusIntent
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusIntent)
+#endif
+#ifndef THEIA_CODEC_system_profile_ProfileNow
+#define THEIA_CODEC_system_profile_ProfileNow
+THEIA_DECLARE_REMOTE_CODEC(system_profile_ProfileNow)
 #endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so

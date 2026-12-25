@@ -8,7 +8,10 @@ conflict, and one made at a `tuning` revision that is gone is stale. A tune is p
 never tuned before. Retuning shuts the gate and drops what was heard of the station before. Level, stereo and name are
 each valid on their own and expire after 3 s without a reading. It is audible only with its turn of the audio service,
 the gate open and sound heard since: never from a tune's answer alone. Presets are a profile's and its band plan's
-(plugins/common/ProfileSettings.h); who chooses the profile is not decided, so `Profile` names it for now.
+(plugins/common/ProfileSettings.h), of the active profile that plugins/profile holds: read before each request that
+touches them (`Now`, `SavePreset`, `RecallPreset`) and told at each switch; followed only to a newer epoch, and a switch
+makes every request made before it stale. Without that node (`IVX_PROFILES` off) they are the account's, `default`, as
+before. `Profile` is refused, always: a request that names a profile is no credential (SEC-T02).
 
 It asks the audio service for its turn as the web radio does (service `fm-tuner`, role Music), and nothing of Nina:
 with her core not running it tunes, plays and is heard. It opens no network.
@@ -24,6 +27,6 @@ owner's choices (ivx s-fd30baf8).
 | `system/fm_radio/package.art` | the model. After a change: `plugins/generate plugins/fm_radio` |
 | `fm/` | what the radio does, without Theia; its test on a test clock: INF-T02, INF-T03, INF-T04, INF-T07 (the stand-in's half), HMI-T10, FM-01, FM-02 |
 | `apps/FmRadioPlugin/impl/` | the process: the audio service's calls, the presets' file |
-| `../../tests/fm_radio/` | the process with the audio service's fixture and no Nina: HMI-T02 and AUD-T27 (the service's half), FM-03..05 |
+| `../../tests/fm_radio/` | the process with the audio service's fixture, the active profile's node and no Nina: HMI-T02 and AUD-T27 (the service's half), FM-03..05, INF-T14, SEC-T02 (its half) |
 
 It has no view, so the general check of `tests/node-plugin` (which loads a view) is not for it.

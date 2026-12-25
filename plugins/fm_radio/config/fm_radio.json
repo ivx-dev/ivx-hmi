@@ -10,6 +10,7 @@
   },
   "aliases": {
     "process": "fm_radio_plugin",
-    "ivx_audiod": "audio_port"
+    "ivx_audiod": "audio_port",
+    "profile": "profile_plugin"
   }
 }
