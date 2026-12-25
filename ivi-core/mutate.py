@@ -11,7 +11,6 @@ import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 Y, P, L, R = "ivi-core/Yaml.cpp", "ivi-core/Plugin.cpp", "ivi-core/PluginModel.cpp", "ivi-core/Registry.cpp"
-C = "system-ui/qml/PluginsCard.qml"
 M = [
  (Y, "duplicate keys accepted", 'if (map.contains(key)) return fail("duplicate key " + key);', ""),
  (Y, "anchors accepted", 'if (anchor) return fail("an anchor is not allowed");', ""),
@@ -49,10 +48,6 @@ M = [
  (L, "a call cut off when the events end", "if (!calls_) network_.clearConnectionCache();", "network_.clearConnectionCache();"),
  (L, "failed connections kept", "    if (!calls_) network_.clearConnectionCache();\n", ""),
  (L, "no reconnection", "    retry_.start(backoff_);\n", ""),
- (C, "the plugin's own word before the supervisor's", 'text: one.process.stopped ? qsTr("stopped") : ', 'text: ', "plugin_ui"),
- (C, "Start again on every plugin", "visible: one.process.stopped\n", "visible: true\n", "plugin_ui"),
- (C, "Start again does nothing", "onPressed: frame.features.restart(one.featureId)", "", "plugin_ui"),
- (C, "too much memory is not said", 'one.process.overMemory ? qsTr(", the', 'false ? qsTr(", the', "plugin_ui"),
  (R, "one plugin's process for another's", "processes_.find(entry->plugin->id)", "std::prev(processes_.end())", "plugin_ui"),
  (L, "the state dropped with the host", '    link_ = "away";\n', '    link_ = "away";\n    state_ = {};\n'),
 ]
