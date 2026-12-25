@@ -5,40 +5,55 @@ stages (serve).
 namespace hvac produce (dyn).
 type verb {set warmer cooler fan}.
 pred cmd(verb) : hvac.
-% Readings of the zone asked about, of the setting the deed moves: exactly one of the four with each request.
-pred free : hvac.                        % it can be moved that way
-pred at_end : hvac.                      % it is at its end that way already
-pred fixed : hvac.                       % the car keeps it itself
-pred unseen : hvac.                      % the car does not say
+% Reading of the zone asked about, of the setting the deed moves: reach(R), exactly one with each request, in the
+% words every plugin of the car has for it (nina-narratives interfaces/car/car_reach: free, at_end, fixed, barred,
+% absent, unseen). Only on free is anything done.
+include "interfaces/car/car_reach.llp".
 pred done(verb) : hvac.
 pred refused(verb) : hvac.
 stage serve {
   %% The zone's temperature is set.
-  set [dyn] : cmd(set) * $free -o done(set).
+  set [dyn] : cmd(set) * $reach(free) -o done(set).
   %% This car keeps that zone's temperature itself: it cannot be set from here.
-  set_fixed [dyn] : cmd(set) * $fixed -o refused(set).
+  set_fixed [dyn] : cmd(set) * $reach(fixed) -o refused(set).
   %% The car does not say what that zone can be set to now.
-  set_unseen [dyn] : cmd(set) * $unseen -o refused(set).
+  set_unseen [dyn] : cmd(set) * $reach(unseen) -o refused(set).
+  %% That zone's temperature cannot be set as the car is now.
+  set_barred [dyn] : cmd(set) * $reach(barred) -o refused(set).
+  %% This car has no such zone to set.
+  set_absent [dyn] : cmd(set) * $reach(absent) -o refused(set).
   %% The zone goes a step warmer.
-  warmer [dyn] : cmd(warmer) * $free -o done(warmer).
+  warmer [dyn] : cmd(warmer) * $reach(free) -o done(warmer).
   %% That zone is as warm as it can be set.
-  warmer_end [dyn] : cmd(warmer) * $at_end -o refused(warmer).
+  warmer_end [dyn] : cmd(warmer) * $reach(at_end) -o refused(warmer).
   %% This car keeps that zone's temperature itself: it cannot be made warmer from here.
-  warmer_fixed [dyn] : cmd(warmer) * $fixed -o refused(warmer).
+  warmer_fixed [dyn] : cmd(warmer) * $reach(fixed) -o refused(warmer).
   %% The car does not say what that zone can be set to now.
-  warmer_unseen [dyn] : cmd(warmer) * $unseen -o refused(warmer).
+  warmer_unseen [dyn] : cmd(warmer) * $reach(unseen) -o refused(warmer).
+  %% That zone cannot be made warmer as the car is now.
+  warmer_barred [dyn] : cmd(warmer) * $reach(barred) -o refused(warmer).
+  %% This car has no such zone to make warmer.
+  warmer_absent [dyn] : cmd(warmer) * $reach(absent) -o refused(warmer).
   %% The zone goes a step cooler.
-  cooler [dyn] : cmd(cooler) * $free -o done(cooler).
+  cooler [dyn] : cmd(cooler) * $reach(free) -o done(cooler).
   %% That zone is as cool as it can be set.
-  cooler_end [dyn] : cmd(cooler) * $at_end -o refused(cooler).
+  cooler_end [dyn] : cmd(cooler) * $reach(at_end) -o refused(cooler).
   %% This car keeps that zone's temperature itself: it cannot be made cooler from here.
-  cooler_fixed [dyn] : cmd(cooler) * $fixed -o refused(cooler).
+  cooler_fixed [dyn] : cmd(cooler) * $reach(fixed) -o refused(cooler).
   %% The car does not say what that zone can be set to now.
-  cooler_unseen [dyn] : cmd(cooler) * $unseen -o refused(cooler).
+  cooler_unseen [dyn] : cmd(cooler) * $reach(unseen) -o refused(cooler).
+  %% That zone cannot be made cooler as the car is now.
+  cooler_barred [dyn] : cmd(cooler) * $reach(barred) -o refused(cooler).
+  %% This car has no such zone to make cooler.
+  cooler_absent [dyn] : cmd(cooler) * $reach(absent) -o refused(cooler).
   %% The zone's fan is set.
-  fan [dyn] : cmd(fan) * $free -o done(fan).
+  fan [dyn] : cmd(fan) * $reach(free) -o done(fan).
   %% This car keeps that zone's fan itself: it cannot be set from here.
-  fan_fixed [dyn] : cmd(fan) * $fixed -o refused(fan).
+  fan_fixed [dyn] : cmd(fan) * $reach(fixed) -o refused(fan).
   %% The car does not say what that zone's fan can be set to now.
-  fan_unseen [dyn] : cmd(fan) * $unseen -o refused(fan).
+  fan_unseen [dyn] : cmd(fan) * $reach(unseen) -o refused(fan).
+  %% That zone's fan cannot be set as the car is now.
+  fan_barred [dyn] : cmd(fan) * $reach(barred) -o refused(fan).
+  %% This car has no fan for such a zone.
+  fan_absent [dyn] : cmd(fan) * $reach(absent) -o refused(fan).
 }

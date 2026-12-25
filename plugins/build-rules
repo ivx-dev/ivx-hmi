@@ -22,7 +22,8 @@ tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 mkdir "$tmp/$package" "$tmp/installed" "$tmp/build"  # the compiler takes the folder's name for the package's
 cp "$rules"/*.llp "$rules"/*.yaml "$tmp/$package"
-(cd "$tmp/$package" && "$METISC" --link . -o "$tmp/out")
+# METIS_HOME: where an include of Nina's own units is found (interfaces/car/car_reach.llp, the car's one vocabulary)
+(cd "$tmp/$package" && METIS_HOME="$cache/nina-narratives" "$METISC" --link . -o "$tmp/out")
 for step in --write --check; do python3 "$cache/nina-narratives/ontology/ports.py" $step "$tmp/$package"; done
 cp -r "$tmp"/out/"$package".image.v-* "$tmp/build/image"
 rm "$tmp/build/image/image.lock"

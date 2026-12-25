@@ -1,6 +1,8 @@
 # What her rules read of the zone a deed is about, before it is sent: how far that setting can still be moved.
 # Exactly one atom for each verb, whatever the zone says; "not known" is an atom of its own, never "can be set".
-HVAC_SET:    {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: [unseen], HvacReach_HVAC_FIXED: [fixed], "*": [free]}}
-HVAC_WARMER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: [unseen], HvacReach_HVAC_FIXED: [fixed], HvacReach_HVAC_HIGHEST: [at_end], "*": [free]}}
-HVAC_COOLER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: [unseen], HvacReach_HVAC_FIXED: [fixed], HvacReach_HVAC_LOWEST: [at_end], "*": [free]}}
-HVAC_FAN:    {field: fan_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: [unseen], HvacReach_HVAC_FIXED: [fixed], "*": [free]}}
+# The atoms are the car's one vocabulary of reach (nina-narratives interfaces/car/car_reach): this stand-in's zones
+# say four of its six; barred and absent have their rules and sentences and nothing here tells them yet.
+HVAC_SET:    {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_WARMER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], HvacReach_HVAC_HIGHEST: ["reach(at_end)"], "*": ["reach(free)"]}}
+HVAC_COOLER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], HvacReach_HVAC_LOWEST: ["reach(at_end)"], "*": ["reach(free)"]}}
+HVAC_FAN:    {field: fan_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}

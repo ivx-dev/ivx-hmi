@@ -1,7 +1,7 @@
 {
  "format": "metis-sidecar/1",
  "catalog": "hvac",
- "key": "beb291a6d83cdedad7412e9e19ac19454c18deee698bee767ec602bf6828e5a4",
+ "key": "765571bbcf77c558bf055eba6283fe19c6c9f942113fb8241b793d6c21b5f87c",
  "extensions": [],
  "init": {},
  "steps": 0,
@@ -11,7 +11,7 @@
  "events": [
   {
    "i": 0,
-   "canon": 7,
+   "canon": 11,
    "name": "set",
    "rule": "set",
    "kind": "clause",
@@ -20,7 +20,7 @@
   },
   {
    "i": 1,
-   "canon": 8,
+   "canon": 14,
    "name": "set_fixed",
    "rule": "set_fixed",
    "kind": "clause",
@@ -29,7 +29,7 @@
   },
   {
    "i": 2,
-   "canon": 9,
+   "canon": 15,
    "name": "set_unseen",
    "rule": "set_unseen",
    "kind": "clause",
@@ -38,7 +38,25 @@
   },
   {
    "i": 3,
-   "canon": 10,
+   "canon": 13,
+   "name": "set_barred",
+   "rule": "set_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone's temperature cannot be set as the car is now."
+  },
+  {
+   "i": 4,
+   "canon": 12,
+   "name": "set_absent",
+   "rule": "set_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no such zone to set."
+  },
+  {
+   "i": 5,
+   "canon": 16,
    "name": "warmer",
    "rule": "warmer",
    "kind": "clause",
@@ -46,8 +64,8 @@
    "line": "The zone goes a step warmer."
   },
   {
-   "i": 4,
-   "canon": 11,
+   "i": 6,
+   "canon": 18,
    "name": "warmer_end",
    "rule": "warmer_end",
    "kind": "clause",
@@ -55,8 +73,8 @@
    "line": "That zone is as warm as it can be set."
   },
   {
-   "i": 5,
-   "canon": 12,
+   "i": 7,
+   "canon": 20,
    "name": "warmer_fixed",
    "rule": "warmer_fixed",
    "kind": "clause",
@@ -64,8 +82,8 @@
    "line": "This car keeps that zone's temperature itself: it cannot be made warmer from here."
   },
   {
-   "i": 6,
-   "canon": 13,
+   "i": 8,
+   "canon": 21,
    "name": "warmer_unseen",
    "rule": "warmer_unseen",
    "kind": "clause",
@@ -73,7 +91,25 @@
    "line": "The car does not say what that zone can be set to now."
   },
   {
-   "i": 7,
+   "i": 9,
+   "canon": 19,
+   "name": "warmer_barred",
+   "rule": "warmer_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone cannot be made warmer as the car is now."
+  },
+  {
+   "i": 10,
+   "canon": 17,
+   "name": "warmer_absent",
+   "rule": "warmer_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no such zone to make warmer."
+  },
+  {
+   "i": 11,
    "canon": 0,
    "name": "cooler",
    "rule": "cooler",
@@ -82,8 +118,8 @@
    "line": "The zone goes a step cooler."
   },
   {
-   "i": 8,
-   "canon": 1,
+   "i": 12,
+   "canon": 2,
    "name": "cooler_end",
    "rule": "cooler_end",
    "kind": "clause",
@@ -91,8 +127,8 @@
    "line": "That zone is as cool as it can be set."
   },
   {
-   "i": 9,
-   "canon": 2,
+   "i": 13,
+   "canon": 4,
    "name": "cooler_fixed",
    "rule": "cooler_fixed",
    "kind": "clause",
@@ -100,8 +136,8 @@
    "line": "This car keeps that zone's temperature itself: it cannot be made cooler from here."
   },
   {
-   "i": 10,
-   "canon": 3,
+   "i": 14,
+   "canon": 5,
    "name": "cooler_unseen",
    "rule": "cooler_unseen",
    "kind": "clause",
@@ -109,8 +145,26 @@
    "line": "The car does not say what that zone can be set to now."
   },
   {
-   "i": 11,
-   "canon": 4,
+   "i": 15,
+   "canon": 3,
+   "name": "cooler_barred",
+   "rule": "cooler_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone cannot be made cooler as the car is now."
+  },
+  {
+   "i": 16,
+   "canon": 1,
+   "name": "cooler_absent",
+   "rule": "cooler_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no such zone to make cooler."
+  },
+  {
+   "i": 17,
+   "canon": 6,
    "name": "fan",
    "rule": "fan",
    "kind": "clause",
@@ -118,8 +172,8 @@
    "line": "The zone's fan is set."
   },
   {
-   "i": 12,
-   "canon": 5,
+   "i": 18,
+   "canon": 9,
    "name": "fan_fixed",
    "rule": "fan_fixed",
    "kind": "clause",
@@ -127,13 +181,31 @@
    "line": "This car keeps that zone's fan itself: it cannot be set from here."
   },
   {
-   "i": 13,
-   "canon": 6,
+   "i": 19,
+   "canon": 10,
    "name": "fan_unseen",
    "rule": "fan_unseen",
    "kind": "clause",
    "stage": "serve",
    "line": "The car does not say what that zone's fan can be set to now."
+  },
+  {
+   "i": 20,
+   "canon": 8,
+   "name": "fan_barred",
+   "rule": "fan_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That zone's fan cannot be set as the car is now."
+  },
+  {
+   "i": 21,
+   "canon": 7,
+   "name": "fan_absent",
+   "rule": "fan_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no fan for such a zone."
   }
  ],
  "cards": [
@@ -166,7 +238,7 @@
        "kept": false
       },
       {
-       "atom": "free",
+       "atom": "reach(free)",
        "n": 1,
        "kept": true
       }
@@ -191,7 +263,7 @@
        "kept": false
       },
       {
-       "atom": "fixed",
+       "atom": "reach(fixed)",
        "n": 1,
        "kept": true
       }
@@ -216,7 +288,57 @@
        "kept": false
       },
       {
-       "atom": "unseen",
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(set)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "set_barred",
+     "stage": "serve",
+     "doc": "That zone's temperature cannot be set as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(set)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(set)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "set_absent",
+     "stage": "serve",
+     "doc": "This car has no such zone to set.",
+     "premises": [
+      {
+       "atom": "cmd(set)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
        "n": 1,
        "kept": true
       }
@@ -241,7 +363,7 @@
        "kept": false
       },
       {
-       "atom": "free",
+       "atom": "reach(free)",
        "n": 1,
        "kept": true
       }
@@ -266,7 +388,7 @@
        "kept": false
       },
       {
-       "atom": "at_end",
+       "atom": "reach(at_end)",
        "n": 1,
        "kept": true
       }
@@ -291,7 +413,7 @@
        "kept": false
       },
       {
-       "atom": "fixed",
+       "atom": "reach(fixed)",
        "n": 1,
        "kept": true
       }
@@ -316,7 +438,57 @@
        "kept": false
       },
       {
-       "atom": "unseen",
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer_barred",
+     "stage": "serve",
+     "doc": "That zone cannot be made warmer as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(warmer)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "warmer_absent",
+     "stage": "serve",
+     "doc": "This car has no such zone to make warmer.",
+     "premises": [
+      {
+       "atom": "cmd(warmer)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
        "n": 1,
        "kept": true
       }
@@ -341,7 +513,7 @@
        "kept": false
       },
       {
-       "atom": "free",
+       "atom": "reach(free)",
        "n": 1,
        "kept": true
       }
@@ -366,7 +538,7 @@
        "kept": false
       },
       {
-       "atom": "at_end",
+       "atom": "reach(at_end)",
        "n": 1,
        "kept": true
       }
@@ -391,7 +563,7 @@
        "kept": false
       },
       {
-       "atom": "fixed",
+       "atom": "reach(fixed)",
        "n": 1,
        "kept": true
       }
@@ -416,7 +588,57 @@
        "kept": false
       },
       {
-       "atom": "unseen",
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler_barred",
+     "stage": "serve",
+     "doc": "That zone cannot be made cooler as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(cooler)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "cooler_absent",
+     "stage": "serve",
+     "doc": "This car has no such zone to make cooler.",
+     "premises": [
+      {
+       "atom": "cmd(cooler)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
        "n": 1,
        "kept": true
       }
@@ -441,7 +663,7 @@
        "kept": false
       },
       {
-       "atom": "free",
+       "atom": "reach(free)",
        "n": 1,
        "kept": true
       }
@@ -466,7 +688,7 @@
        "kept": false
       },
       {
-       "atom": "fixed",
+       "atom": "reach(fixed)",
        "n": 1,
        "kept": true
       }
@@ -491,7 +713,57 @@
        "kept": false
       },
       {
-       "atom": "unseen",
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fan_barred",
+     "stage": "serve",
+     "doc": "That zone's fan cannot be set as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(fan)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "fan_absent",
+     "stage": "serve",
+     "doc": "This car has no fan for such a zone.",
+     "premises": [
+      {
+       "atom": "cmd(fan)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
        "n": 1,
        "kept": true
       }
@@ -515,24 +787,18 @@
      ]
     },
     {
-     "name": "free",
+     "name": "reach",
      "doc": "",
-     "args": []
+     "args": [
+      "reach"
+     ]
     },
     {
-     "name": "at_end",
+     "name": "outcome",
      "doc": "",
-     "args": []
-    },
-    {
-     "name": "fixed",
-     "doc": "",
-     "args": []
-    },
-    {
-     "name": "unseen",
-     "doc": "",
-     "args": []
+     "args": [
+      "outcome"
+     ]
     },
     {
      "name": "done",
@@ -553,10 +819,8 @@
     "clause_doc": [],
     "atom_doc": [
      "cmd",
-     "free",
-     "at_end",
-     "fixed",
-     "unseen",
+     "reach",
+     "outcome",
      "done",
      "refused"
     ]

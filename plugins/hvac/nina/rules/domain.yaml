@@ -3,4 +3,4 @@ line: "climate: the cabin's air by zone"
 voice: line
 program: hvac.llp
 clock: {beats: 1}
-world: {in: [], out: [cmd, free, at_end, fixed, unseen]}
+world: {in: [], out: [cmd, reach]}

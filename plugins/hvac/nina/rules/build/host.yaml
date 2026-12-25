@@ -1,7 +1,7 @@
 readings:
   tool: hvac_readings
   verbs:
-    HVAC_SET: [[free], [fixed], [unseen]]
-    HVAC_WARMER: [[free], [at_end], [fixed], [unseen]]
-    HVAC_COOLER: [[free], [at_end], [fixed], [unseen]]
-    HVAC_FAN: [[free], [fixed], [unseen]]
+    HVAC_SET: [["reach(free)"], ["reach(fixed)"], ["reach(unseen)"], ["reach(barred)"], ["reach(absent)"]]
+    HVAC_WARMER: [["reach(free)"], ["reach(at_end)"], ["reach(fixed)"], ["reach(unseen)"], ["reach(barred)"], ["reach(absent)"]]
+    HVAC_COOLER: [["reach(free)"], ["reach(at_end)"], ["reach(fixed)"], ["reach(unseen)"], ["reach(barred)"], ["reach(absent)"]]
+    HVAC_FAN: [["reach(free)"], ["reach(fixed)"], ["reach(unseen)"], ["reach(barred)"], ["reach(absent)"]]
