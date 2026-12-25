@@ -1,7 +1,7 @@
 // Made by conditions.py from nina-narratives; not to be edited. What it was made from:
-// commit c1409a651d35ba9f86af2a90fc7367e0e59cbeea
-// sha256 fe7f82e3a059d812c7551f9e314238e7e392e4b8b37cbb758960d39b7fb36f10 car-conditions.yaml
-// sha256 21cf26bd18e9bb240bfc76fcee28fe9003bebeeff5779297e1155f23a9a511f4 car.yaml
+// commit 0da07843f97ebc0fd21d7398b8b6b2a335b88558
+// sha256 6f97a7a32c78c8798364368d9e3ee3ee7a554113b5491e7b73b590e1cdcba79c car-conditions.yaml
+// sha256 2701606b7d1cae6d81399c828a4da38ddb58434771b11e0fff2603eb018b8ef2 car.yaml
 // path; how a value says what it does; the states in which opening is refused, and shutting
 {"Vehicle.Body.Hood.IsOpen", Shape::YesOpens, in(Car::Unknown) | in(Car::Ready) | in(Car::Driving), in(Car::Unknown) | in(Car::Ready) | in(Car::Driving)},
 {"Vehicle.Body.Hood.Position", Shape::Place, in(Car::Unknown) | in(Car::Ready) | in(Car::Driving), in(Car::Unknown) | in(Car::Ready) | in(Car::Driving)},
@@ -43,5 +43,3 @@
 {"Vehicle.Cabin.Door.Row2.PassengerSide.Window.Position", Shape::Place, in(Car::Unknown), 0},
 {"Vehicle.Cabin.Door.Row2.PassengerSide.Window.Switch", Shape::Switch, in(Car::Unknown), 0},
 {"Vehicle.Cabin.Sunroof.Switch", Shape::Switch, in(Car::Unknown), 0},
-{"Vehicle.Powertrain.FuelSystem.IsFuelPortFlapOpen", Shape::YesOpens, in(Car::Unknown) | in(Car::Ready) | in(Car::Driving), 0},
-{"Vehicle.Powertrain.TractionBattery.Charging.ChargingPort.AnyPosition.IsFlapOpen", Shape::YesOpens, in(Car::Unknown) | in(Car::Ready) | in(Car::Driving), 0},

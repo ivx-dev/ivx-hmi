@@ -109,8 +109,8 @@ two together, so change both. The folder's `README.md` says which files are your
    process can see**: she would do it unasked. So a plugin's certification looks at this line of the model first; it is
    under the hash that the process says when it attaches.
 2. The process: the state broadcast at each change and to who begins to listen. Nothing in a handler waits.
-3. The view: how a state becomes a `QVariantMap`, and an operation a call; `qml/` with `Simple.qml` and `Full.qml`, the two
-   faces of its expanded view (`ivi-core/README.md`), and, for Home, `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`. Only the elements of `ivi-core/catalog` (its README lists
+3. The view: how a state becomes a `QVariantMap`, and an operation a call; `qml/` with its expanded view, which decides by
+   itself what it shows in the area it has, or `Simple.qml` and `Full.qml`, exchanged by the pane's step (`ivi-core/README.md`), and, for Home, `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`. Only the elements of `ivi-core/catalog` (its README lists
    them); the head, and the panel for your settings, are made by IVI Core.
 4. What only your plugin does: `tests/node-plugin/own/my_radio.cpp` (`tests/node-plugin/README.md`).
    One that reads or sets the car runs once against the real Databroker too, with nothing said in the environment: a car named by the

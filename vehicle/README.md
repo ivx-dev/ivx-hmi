@@ -56,11 +56,12 @@ connection and what is heard (`Broker.h`, `Readings.h`), for the table of paths 
 (`Databroker.h`: the Databroker itself, a provider, a vehicle that carries out). `Requests.h` follows
 what was asked for until the vehicle reports it, or something else, or nothing. It knows no zone and no seat.
 
-**What is refused as the car is** is refused here, for everybody who sets (`Conditions.h`): a door, the trunk, the hood, a lock and the
-two flaps unless the car is parked, a window and the roof not opened while nobody knows how the car is. A plugin says in `Broker::To::car`
+**What is refused as the car is** is refused here, for everybody who sets (`Conditions.h`): a door, the trunk, the hood and a lock
+unless the car is parked, a window and the roof not opened while nobody knows how the car is. A plugin says in `Broker::To::car`
 how it learns that: State Management, asked anew at each such setting; one that does not say it is refused always. The answer is
 `Sent::NotNow`, and the Databroker has heard nothing. The table is nina-narratives' `ontology/fields/car-conditions.yaml`, which her rules
-read too; `link/conditions.py NARRATIVES` makes `CarConditions.inc` of it, and "Generated files" compares.
+read too; `link/conditions.py NARRATIVES` makes `CarConditions.inc` of it, and "Generated files" compares. What the table says is never set
+(the fuel and charging flaps) has no row here: nobody has the right to it (ivx `manifests/addresses.yaml`), and that is what keeps it.
 
 ### The simulator
 

@@ -46,11 +46,8 @@ int main() {
         }
     std::puts("PASS VC-02 a window and the roof are not opened while nobody knows how the car is, and may always be shut by their switch");
 
-    // The two flaps: opened as a door is.
-    for (const char* flap : {"Vehicle.Powertrain.FuelSystem.IsFuelPortFlapOpen", "Vehicle.Powertrain.TractionBattery.Charging.ChargingPort.AnyPosition.IsFlapOpen"})
-        CHECK(refused(yes(flap), 1, Car::Ready) && refused(yes(flap), 1, Car::Unknown) && !refused(yes(flap), 1, Car::Parked) && !refused(yes(flap), 0, Car::Driving));
     // No condition: a seat (the owner's word), the climate, a shade, what is not known here at all.
     for (const char* free : {"Vehicle.Cabin.Seat.Row1.DriverSide.Position", "Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed", "Vehicle.Cabin.Door.Row1.DriverSide.Shade.Position"})
         CHECK(!conditions::of(free) && !refused(place(free), 50, Car::Unknown));
-    std::puts("PASS VC-03 the flaps are opened as a door is; a seat, the climate and a shade have no condition");
+    std::puts("PASS VC-03 a seat, the climate and a shade have no condition");
 }

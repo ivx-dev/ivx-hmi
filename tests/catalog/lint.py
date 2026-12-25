@@ -5,7 +5,8 @@
     python3 tests/catalog/lint.py [FILE.qml...]
     python3 tests/catalog/lint.py --plugin FOLDER      one plugin, of another repository too
 
-An expanded view has two faces, Simple.qml and Full.qml (ivi-core/README.md). `look: own` in a view leaves out the rules of the look.
+The plugin decides what it shows in the area it is given (ivi-core/README.md): one root that chooses by itself, or two that IVI Core
+exchanges, Simple.qml and Full.qml, and then neither is missing and no third stands beside them. `look: own` in a view leaves out the rules of the look.
 """
 import pathlib
 import re
@@ -14,17 +15,14 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # From before the catalog. This list only shrinks.
 NOT_YET = set()
-# From before the two faces. This list only shrinks.
-ONE_FACE_YET = {"agenda", "feeds", "hvac", "narration", "timers", "videos", "weather", "web_radio"}
 RULES = (
     (re.compile(r"^\s*import\s+(?!(?:QtQml|IVX\.Catalog)\s*$)(\S+)", re.M), "import {}: only IVX.Catalog and QtQml"),
     (re.compile(r"\b(Look|Symbol|Frame)\b"), "{} is the catalog's own"),
     (re.compile(r"^\s*(color|font(?:\.\w+)?|radius|opacity|border(?:\.\w+)?|scale|rotation)\s*:", re.M), "{}: the look is the catalog's"),
     (re.compile(r"[\"'](#[0-9a-fA-F]{3,8})[\"']"), "{}: a colour"),
     (re.compile(r"\b(createQmlObject|createComponent|XMLHttpRequest)\b"), "{}: a panel shows its state and calls its plugin, nothing else"),
-    (re.compile(r"\b(width *[<>]=? *\d+|\d+ *[<>]=? *\w*\.?width)\b"), "{}: which face stands is model.room's to say"),
 )
-OF_THE_LOOK = RULES[:-2]
+OF_THE_LOOK = RULES[:-1]
 
 
 def view(folder, key):
@@ -40,7 +38,8 @@ def faces(folder):
     if not re.search(r"kind: (full|pane)\b", shown):
         return
     qml = {name: (folder / "qml" / name).exists() for name in ("Simple.qml", "Full.qml", "Panel.qml", "Pane.qml")}
-    pages = "".join(f.read_text() for f in sorted(folder.glob("web/*")) if f.suffix in (".html", ".js"))
+    if not (qml["Simple.qml"] or qml["Full.qml"]):
+        return  # one root: what it shows in its area is its own
     for file in sorted(folder.glob("qml/*.qml")):  # Content is what a view's root is, and nothing within one
         if file.name not in (*qml, "Card.qml") and re.search(r"^Content \{", file.read_text(), re.M):
             yield f"{file.name}: one face too many: over the whole width it is Full.qml, wider"
@@ -48,8 +47,6 @@ def faces(folder):
         yield "of Simple.qml and Full.qml one is not there"
     elif qml["Simple.qml"] and (qml["Panel.qml"] or qml["Pane.qml"]):
         yield "Panel.qml or Pane.qml beside the two faces: nobody shows it"
-    elif not qml["Simple.qml"] and "ivx.room" not in pages and not view(folder, "one_face"):
-        yield "one face for every size: Simple.qml and Full.qml, a page that reads ivx.room, or `one_face: WHY`"
 
 
 def faults(text, own=False):
@@ -97,11 +94,6 @@ def main():
         bad += len(found)
     for folder in [plugin] if plugin else [] if named else sorted(f.parent for f in [*ROOT.glob("plugins/*/plugin.yaml"), *ROOT.glob("tests/plugins/*/plugin.yaml")]):
         wrong = list(faces(folder))
-        if not plugin and folder.name in ONE_FACE_YET:
-            if not wrong:
-                print(f"{folder.name}: has two faces now: take it out of ONE_FACE_YET in tests/catalog/lint.py")
-                bad += 1
-            continue
         for why in wrong:
             print(f"{folder.name}: {why}")
         bad += len(wrong)

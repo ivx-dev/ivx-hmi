@@ -62,9 +62,9 @@ view:
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
   look: own                     # only of a look that was approved: below, the view's library
-  one_face: "why"               # only where one face is right at every size: below, two faces
+  one_face: "why"               # may say why nothing changes with the size: below, two faces
   presentations:                # at most one of each kind
-    - {id: full, kind: full}                    # Simple.qml and Full.qml (below, two faces); of a plugin with one, Panel.qml
+    - {id: full, kind: full}                    # Panel.qml, or Simple.qml and Full.qml (below, two faces)
     - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
     - {id: pane, kind: pane, folded: stays}     # the same two; of a plugin with one, Pane.qml. In the left pane (system-ui/README.md). Folded away by a person it
                                                 # `stays` so (a film, the radio) or `returns` by itself (navigation);
@@ -132,18 +132,21 @@ native code in the System UI's process: the interface is compatibility, not isol
 
 ### Two faces
 
-A plugin has one collapsed card and one expanded view, and the expanded view has two faces, each a root of its own in `qml/`:
+**The plugin decides what it shows in the area it is given** (the owner, 25 December 2026). A plugin has one collapsed card and one
+expanded view: simple in a third of the screen, the one thing that a person does there, large; full from two thirds on. Both ways to
+have the two are right:
 
-- `Simple.qml` in a third of the screen: the one thing that a person does there, large;
-- `Full.qml` from two thirds on; over the whole width it is the same one, wider.
+- two roots in `qml/`, `Simple.qml` and `Full.qml`, which Core exchanges by the pane's step: `Simple.qml` in a third, `Full.qml` from two
+  thirds on, over the whole width the same one, wider;
+- one root (`Panel.qml`, `Pane.qml`, or a page) that is given its area and chooses by itself, by its own width or by `model.room`.
 
-The shell says which room there is, `model.room` = `third`, `two_thirds` or `whole`, by the step of the pane and never by pixels
-(`system-ui/LayoutManager.h`, `roomOf`): the pane's first step is a third also beside a small Nina, where it is half; so is the middle
-that is left beside a pane. No view compares its width with a number. Core exchanges the root when the room changes; the frame around it, the
-view node and the process stay. So whatever must outlive that, what is chosen or open, is in the node's state and in neither root.
-A page is not loaded anew: it hears `ivx.room` and shows its other layout. A plugin for which one face is right at every size says
-`one_face: WHY` in its `view`; `tests/catalog/lint.py [--plugin FOLDER]` names every other. `show NAME full third` and `room NAME whole` in
-`tests/node-plugin/core_host.cpp` show each without a shell, for its three pictures.
+`model.room` = `third`, `two_thirds` or `whole` is the step of the pane and not a number of pixels (`system-ui/LayoutManager.h`,
+`roomOf`): the pane's first step is a third also beside a small Nina, where it is half; so is the middle that is left beside a pane.
+When the room changes, the frame, the view node and the process stay. **A change of size loses nothing**: what is chosen or open is in
+the node's state and in no root. A page is not loaded anew: it hears `ivx.room`. `one_face: WHY` in a `view` may say why nothing changes
+with the size; nobody asks for it. `tests/catalog/lint.py [--plugin FOLDER]` refuses one of the two roots without the other, and a third
+beside them. `show NAME full third` and `room NAME whole` in `tests/node-plugin/core_host.cpp` show each size without a shell, for its
+three pictures.
 
 ## Panels that are a page
 
