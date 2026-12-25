@@ -1,8 +1,8 @@
 #pragma once
 
 // For tests: the KUKSA Databroker itself, on a socket file, and somebody who provides.
-// 0.7.1 does not reuse its TCP address, so ended in order with a client connected it can often not listen again there for a
-// minute. Its port is given to it, and nobody connects to it.
+// It listens on a TCP port besides, to which nobody connects: any free one. On GitHub's runners the tests have one network,
+// and 0.7.1 does not reuse an address, so with a fixed port two tests at once, or one just ended, stop it.
 
 #include "kuksa/val/v2/val.grpc.pb.h"
 
@@ -39,7 +39,7 @@ struct Databroker {
         ::unlink(file.c_str());
         pid = ::fork();
         if (pid) return;
-        execl(program.c_str(), program.c_str(), "--address", "127.0.0.1", "--port", "20012", "--enable-unix-socket", "--unix-socket", file.c_str(),
+        execl(program.c_str(), program.c_str(), "--address", "127.0.0.1", "--port", "0", "--enable-unix-socket", "--unix-socket", file.c_str(),
               "--vss", (data + "/vss.json").c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure",
               open ? "--disable-authorization" : nullptr, nullptr);
         std::_Exit(127);
