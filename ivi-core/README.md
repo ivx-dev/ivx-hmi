@@ -70,7 +70,7 @@ view:
   ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
-  memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. The image sets the limit
+  memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. An image's plugin gets it so (plugins/tree.cmake)
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}
 hosts: [api.example.org]  # every host it calls, "*.NAME" for all under it. Its page reaches these alone, by https; nothing stops its process yet from calling another

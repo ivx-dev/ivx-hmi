@@ -30,7 +30,7 @@ Nina reads the weather with two tools (`nina/`, by nina-controller) and has no d
 
 | In the process's environment | |
 |---|---|
-| `IVX_WEATHER_CONTACT` | an address or a page at which MET Norway reaches whoever runs this; its terms ask for it, and it goes out in the User-Agent. The image's setting. **Without it the service is not asked** |
+| `IVX_WEATHER_CONTACT` | an address or a page at which MET Norway reaches whoever runs this; its terms ask for it, and it goes out in the User-Agent. The image's setting: CMake `-DIVX_WEATHER_CONTACT=…`. **Without it the service is not asked** |
 | `IVX_WEATHER_FROM` | a stand-in, `http://127.0.0.1:18005`: `weather-standin` (CMake `-DIVX_WEATHER_STANDIN=ON`), for the emulator and never for a car. Its weather is invented, and the state (`invented`), the screen and Nina say so |
 
 ## What leaves the car

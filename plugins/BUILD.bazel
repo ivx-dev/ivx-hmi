@@ -12,3 +12,29 @@ py_test(
     size = "small",
     srcs = ["operations.py", "operations_test.py"],
 )
+
+# Of plugin.cmake, for an image's build.
+py_test(
+    name = "tree_test",
+    size = "small",
+    srcs = ["tree_test.py"],
+    args = [
+        "$(rootpath @cmake//:bin/cmake)",
+        "$(rootpath tree.cmake)",
+        "$(rootpath @feeds//:plugin.yaml)",
+        "$(rootpath @hvac//:plugin.yaml)",
+        "$(rootpath @videos//:plugin.yaml)",
+        "$(rootpath @weather//:plugin.yaml)",
+        "$(rootpath @web_radio//:plugin.yaml)",
+    ],
+    data = [
+        "tree.cmake",
+        "@cmake//:all",
+        "@cmake//:bin/cmake",
+        "@feeds//:plugin.yaml",
+        "@hvac//:plugin.yaml",
+        "@videos//:plugin.yaml",
+        "@weather//:plugin.yaml",
+        "@web_radio//:plugin.yaml",
+    ],
+)

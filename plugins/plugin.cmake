@@ -13,9 +13,12 @@
 #   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
 #                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
 #                                        for IVX_PLUGIN_USER, whom the supervisor runs as
+#   <prefix>/lib/theia/tree.d/ivx-web-radio.json
+#                                        what the supervisor starts of it (tree.cmake); ENV: what the image says to it
 #
 # The process, nina/messages.binpb and nina/bounds.options are of one build: the process says the
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
+include(${CMAKE_CURRENT_LIST_DIR}/tree.cmake)
 set(IVX_PLUGIN_USER theia CACHE STRING "The user of the plugins' processes")
 
 # <package>_pb, the plugin's messages; and what Nina makes her calls from, with the word of it (model/model.h) for its node.
@@ -59,7 +62,7 @@ function(ivx_plugin_messages P_PACKAGE)
 endfunction()
 
 function(ivx_plugin name)
-    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES" ${ARGN})
+    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES;ENV" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
     set(out ${CMAKE_CURRENT_BINARY_DIR})
     ivx_plugin_messages(${P_PACKAGE} IMPORTS ${P_IMPORTS} USES ${P_USES})
@@ -73,6 +76,9 @@ function(ivx_plugin name)
         target_link_libraries(${P_PACKAGE} PRIVATE ${P_PACKAGE}_pb plugin_process theia::runtime theia::tombstone)
         install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
         install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
+        ivx_plugin_tree(${name} PACKAGE ${P_PACKAGE} MANIFEST ${here}/plugin.yaml LIBEXECDIR ${CMAKE_INSTALL_FULL_LIBEXECDIR}
+                        OUT ${out}/ivx-${name}.json ENV ${P_ENV})
+        install(FILES ${out}/ivx-${name}.json DESTINATION lib/theia/tree.d)
     endif()
 
     # The view: it brings no runtime of its own, and nothing that keeps it in the process

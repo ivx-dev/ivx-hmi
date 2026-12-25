@@ -1,0 +1,82 @@
+"""The file with which a plugin's package tells Theia's supervisor what to start (tree.cmake): what is in it, and what is refused."""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import unittest
+
+CMAKE, FUNCTION, *MANIFESTS = (os.path.abspath(a) for a in sys.argv[1:])
+del sys.argv[1:]
+TMP = pathlib.Path(os.environ["TEST_TMPDIR"])
+
+
+def made(manifest, name="my-radio", package="my_radio", env=()):
+    """(the file or None, what CMake said)"""
+    out, script = TMP / f"ivx-{name}.json", TMP / "make.cmake"
+    out.unlink(missing_ok=True)
+    said = " ".join(f'"{e}"' for e in env)
+    script.write_text(f'include("{FUNCTION}")\nivx_plugin_tree({name} PACKAGE {package} MANIFEST "{manifest}"\n'
+                      f'    LIBEXECDIR /usr/libexec OUT "{out}" ENV {said})\n')
+    r = subprocess.run([CMAKE, "-P", script], capture_output=True, text=True)
+    return (json.loads(out.read_text()) if r.returncode == 0 else None), " ".join(r.stderr.split())
+
+
+def of(text, **more):
+    manifest = TMP / "plugin.yaml"
+    manifest.write_text(text)
+    return made(manifest, **more)
+
+
+GOOD = "name: my-radio\nid: 7      # the ledger's\nversion: 1.2.0\nsystem:\n  folders: [state]\n  memory_mb: 96\n"
+
+
+class Tree(unittest.TestCase):
+    def test_what_the_supervisor_starts(self):
+        tree, _ = of(GOOD, env=["IVX_SOCKET=/run/mpd/socket", "IVX_EMPTY="])
+        self.assertEqual(tree, {
+            "name": "ivx-my-radio", "version": "1.2.0", "strategy": "one_for_one", "max_restarts": 3, "max_seconds": 5,
+            "on_limit": "stop_group",
+            "children": [{
+                "name": "my_radio", "type": "worker", "restart": "permanent", "shutdown": 1000,
+                "mem_limit_bytes": 1 << 30, "memory_max_bytes": 96 << 20,
+                "start_cmd": ["/usr/libexec/ivx/my-radio/my_radio"],
+                "nodes": [{"name": "my_radio_plugin", "reporting": True, "tipc_type": "0xD0495301", "tipc_instance": "7"}],
+                "env": {"THEIA_CONFIG": "/usr/libexec/ivx/my-radio/my_radio.json", "IVX_SOCKET": "/run/mpd/socket"}}]})
+
+    def test_memory_is_64_when_not_said(self):
+        tree, _ = of(GOOD.replace("  memory_mb: 96\n", ""))
+        self.assertEqual(tree["children"][0]["memory_max_bytes"], 64 << 20)
+
+    def test_refused(self):
+        for old, new, key in (("id: 7", "id: seven", "id"), ("id: 7      # the ledger's\n", "", "id"),
+                              ("id: 7", "id: 7\nid: 8", "id"), ("version: 1.2.0", "version: '1'", "version"),
+                              ("memory_mb: 96", "memory_mb: much", "memory_mb")):
+            with self.subTest(new=new):
+                self.assertIn(old, GOOD)
+                tree, said = of(GOOD.replace(old, new))
+                self.assertIsNone(tree)
+                self.assertIn(f"write one line `{key}: NUMBER`", said)
+        for env in ('IVX_X=a\\"b', "ivx_x=1", "IVX_X"):
+            with self.subTest(env=env):
+                tree, said = of(GOOD, env=[env])
+                self.assertIsNone(tree)
+                self.assertIn("ENV wants NAME=VALUE", said)
+
+    def test_ours(self):
+        """Every plugin of the image with a process: Theia refuses two of one address, and a group called like a child."""
+        self.assertEqual(len(MANIFESTS), 5)
+        addresses, names = set(), set()
+        for manifest in MANIFESTS:
+            text = pathlib.Path(manifest).read_text()
+            name = next(line.split()[1] for line in text.splitlines() if line.startswith("name:"))
+            tree, said = made(manifest, name=name, package=name.replace("-", "_"))
+            self.assertIsNotNone(tree, said)
+            child = tree["children"][0]
+            addresses.add(child["nodes"][0]["tipc_instance"])
+            names |= {tree["name"], child["name"]}
+        self.assertEqual((len(addresses), len(names)), (5, 10))
+
+
+if __name__ == "__main__":
+    unittest.main()
