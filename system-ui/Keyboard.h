@@ -20,6 +20,9 @@ class Keyboard : public QObject {
 public:
     Keyboard(PresentationHost& host, LayoutManager& layout, Registry& core);
 
+signals:
+    void turnedToHer();  // the voice key was switched on
+
 private slots:
     void look();
     void asked(bool on);

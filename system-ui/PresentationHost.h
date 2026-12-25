@@ -101,9 +101,13 @@ public:
     void rebind(exp::Experience& experience);
 
     Q_INVOKABLE void minimize() { persona(false, "persona"); }
-    Q_INVOKABLE void restore() { persona(true, "orb"); }
+    Q_INVOKABLE void restore() {  // her orb was tapped
+        emit turnedToHer();
+        persona(true, "orb");
+    }
 
 signals:
+    void turnedToHer();  // by the person's hand, on our own screen
     // What a person asks of the left pane by touch; Experience is to answer it with setPane. Two fingers that go sideways on the
     // pane: one size smaller toward the screen's edge, one larger away from it, said when the last finger is lifted. And the
     // cross in its frame, its sign to fold it away, and a finger that comes down on the middle while somebody has the pane.

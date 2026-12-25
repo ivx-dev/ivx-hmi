@@ -514,7 +514,10 @@ int main(int argc, char** argv) {
             CHECK(wait([&] { return keys.said.size() == 3; }) && keys.said == QStringList({"~Buy milk", "=Buy milk.", "= And bread."}));
             nodes->dictation(false, {});  // she says that nobody hears any more
             CHECK(wait([&] { return !keys.voiceOn; }) && asked(Off) && keys.notice.isEmpty());
+            int turned = 0;  // the key switched on says that the person turned to her: that alone
+            const auto told = QObject::connect(shell.keyboard.get(), &ivx::ui::Keyboard::turnedToHer, [&] { ++turned; });
             keys.setVoiceOn(true);  // and here she refuses, and the person reads why
+            CHECK(turned == 1);
             nodes->dictation(false, "the microphone is off");
             CHECK(wait([&] { return !keys.voiceOn && keys.notice == "the microphone is off"; }) && asked(Off));
             keys.secret = true;
@@ -523,6 +526,7 @@ int main(int argc, char** argv) {
             keys.secret = false;
             emit keys.voiceEnabledChanged();
             CHECK(asked(Off));
+            CHECK(turned == 1 && QObject::disconnect(told));
             host.minimize();
             CHECK(wait([&] { return keys.room == QSizeF(1280, 200); }));
             host.restore();

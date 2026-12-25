@@ -57,6 +57,16 @@ public:
     Q_INVOKABLE int setVolume(double gain);
     Q_INVOKABLE int stepVolume(int steps);  // relative, from where AUD is taking it
     Q_INVOKABLE int setMute(bool mute);
+
+    // Who may hear the microphone: the service decides, when it was started with --audio-capture; without that it says
+    // nothing of it, `capture` is empty and neither of the two is sent. It has: device, muted, hearing, activated, stuck.
+    const QJsonObject& capture() const { return capture_; }
+    // False: not sent. What came of it is in `capture`. No screen has a switch for it yet.
+    Q_INVOKABLE bool muteMicrophone(bool mute);
+    // The person has turned to this assistant: her orb was tapped, or the keyboard's voice key. She may ask to hear again
+    // after a call, a mute or the loss of the device. Only a hand on our own screen says so, never she.
+    bool turnedTo(const QString& stream);
+
     void applyBinding(const audio::Binding& binding) { binding_ = binding; }
     const audio::Binding& appliedBinding() const { return binding_; }
 
@@ -96,6 +106,7 @@ private:
     bool linked_ = false;                           // its state has been read on this connection
     QString backendName_ = "none", error_;          // as the service says
     audio::Snapshot snapshot_;
+    QJsonObject capture_;                           // as the service says; empty: it does not
     audio::Binding binding_;
     exp::Experience* experience_ = nullptr;
     audio::ActivityContext context_;

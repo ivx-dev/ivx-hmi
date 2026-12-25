@@ -65,6 +65,7 @@ struct Shell {
                     qEnvironmentVariable("IVX_AUDIO_SOCKET")};
     QMetaObject::Connection audioContext = QObject::connect(&host, &PresentationHost::changed, &audio,
         [this] { audio.observe(host.projection()); });
+    QMetaObject::Connection turned = QObject::connect(&host, &PresentationHost::turnedToHer, &audio, [this] { audio.turnedTo("nina"); });
     bool audioLinked = (audio.setExperience(experience.get()), true);
     Dials dials{host, audio};
     QMetaObject::Connection configured = QObject::connect(&core, &Registry::configure, &host, [this](const QString& id) { host.settings(id, "settings"); });
@@ -116,6 +117,7 @@ struct Shell {
         if (!window) return false;
         host.attach(window->contentItem());
         keyboard = std::make_unique<Keyboard>(host, layout, core);
+        QObject::connect(keyboard.get(), &Keyboard::turnedToHer, &audio, [this] { audio.turnedTo("nina"); });
         if (hasPersona) {
             persona.bind(window, find(window->contentItem(), "persona.region"));
             host.setPersona(&persona);

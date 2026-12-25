@@ -34,6 +34,7 @@ void AudioHost::note(const QString& line) {
 void AudioHost::received(const QJsonObject& packet) {
     if (packet.contains("snapshot")) {
         backendName_ = packet["backend"].toString();
+        capture_ = packet["capture"].toObject();
         error_ = packet["error"].toString();
         const bool first = !std::exchange(linked_, true);
         const auto s = wire::decode(packet["snapshot"].toObject());
@@ -58,6 +59,7 @@ void AudioHost::away() {
     if (!std::exchange(linked_, false)) return;
     note("aud.lost");
     backendName_ = "none";
+    capture_ = {};
     error_ = "no audio service";
     auto s = snapshot_;
     s.streams.clear();
@@ -157,6 +159,19 @@ int AudioHost::setMute(bool mute) {
     note(QString("l7.mute %1 binding=%2/%3 -> %4")
              .arg(mute).arg(QString::fromStdString(binding_.id)).arg(binding_.revision).arg(name(r)));
     return int(r);
+}
+
+bool AudioHost::muteMicrophone(bool mute) {
+    const bool sent = !capture_.isEmpty() && link_->send({{"op", "MicrophoneMute"}, {"mute", mute}});
+    note(QString("l7.microphone mute=%1 %2").arg(mute).arg(sent ? "sent" : "not sent"));
+    return sent;
+}
+
+bool AudioHost::turnedTo(const QString& stream) {
+    if (capture_.isEmpty()) return false;
+    const bool sent = link_->send({{"op", "AssistantActivated"}, {"stream", stream}});
+    note(QString("l7.turned-to %1 %2").arg(stream, sent ? "sent" : "not sent"));
+    return sent;
 }
 
 }  // namespace ivx::ui

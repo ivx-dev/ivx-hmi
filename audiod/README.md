@@ -128,6 +128,10 @@ With the switch the service decides who hears (IVX-AUD §9, `audio/Capture.h`); 
     {"event": "CaptureStateChanged", "revision": 4, "stream": "nina", "route": 2, "state": "Ended", "reason": "TakenByMute"}
     {"event": "AssistantActivated", "stream": "nina"}
 
+The System UI says `AssistantActivated` when her orb is tapped and when the keyboard's voice key is switched on, and only to a
+service that decides about the microphone. `MicrophoneMute` it can send (`AudioHost::muteMicrophone`); no screen has the switch yet.
+Not told yet: a tap in her own window, which is another process's (her mic pill, her face).
+
 The reasons are `Refusal` in `audio/Capture.h`, by name. The System UI's `GetSnapshot` and `AudioStateChanged` have `capture`:
 `device`, `muted`, `hearing` (who hears now, also one that is not cut off yet), `activated`, `stuck`.
 

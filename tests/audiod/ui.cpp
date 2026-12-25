@@ -86,5 +86,46 @@ int main(int argc, char** argv) {
     shell->audio.stepVolume(-1);
     CHECK(shows(45));
     std::puts("PASS the service restarts: the System UI says no audio, then follows the new one");
+
+    // ---- Who may hear the microphone. This service does not decide it: a tap on her orb says nothing to it.
+    const auto tap = [&] {  // on the screen, as a finger does
+        shell->host.minimize();
+        auto* orb = shell->item("orb");
+        if (!QTest::qWaitFor([&] { return orb && orb->isVisible(); }, 3000)) return false;
+        QTest::mouseClick(shell->window, Qt::LeftButton, {}, orb->mapToScene(QPointF(orb->width() / 2, orb->height() / 2)).toPoint());
+        return QTest::qWaitFor([&] { return shell->layout.personaExpanded(); }, 3000);
+    };
+    const auto traced = [&](const char* what) { return !shell->audio.trace().filter(what).isEmpty(); };
+    CHECK(shell->audio.capture().isEmpty() && tap() && !shell->audio.muteMicrophone(true));
+    QTest::qWait(200);
+    CHECK(!traced("l7.turned-to") && !traced("aud.answer InvalidValue"));
+    service.kill();
+    CHECK(QTest::qWaitFor([&] { return shell->audio.backendName() == "none"; }, 3000));
+
+    // ---- One that does (--audio-capture).
+    Service decides(argv[1], root, {"--audio-capture", root + "/capture.json"});
+    CHECK(decides.start());
+    decides.tell("mic on");
+    const auto is = [&](const char* key, const QJsonValue& value) {
+        return QTest::qWaitFor([&] { return shell->audio.capture()[key] == value; }, 5000);
+    };
+    CHECK(is("device", true) && is("muted", false) && is("activated", QJsonArray{"nina"}));
+    Client nina(decides.socket, "Nina");
+    const auto asks = [&] { return nina.reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Wake"}}); };
+    CHECK(nina.next()["event"] == "Hello" && nina.reason({{"op", "RegisterStream"}, {"stream", "nina"}}) == "None");
+    CHECK(asks() == "None" && is("hearing", QJsonArray{"nina"}));
+    CHECK(shell->audio.muteMicrophone(true) && is("muted", true) && is("hearing", QJsonArray{}) && asks() == "Muted");
+    CHECK(shell->audio.muteMicrophone(false) && is("muted", false) && asks() == "NotActivated");  // the mute's end is no turning to her
+    shell->host.minimize();
+    QTest::qWait(200);
+    CHECK(asks() == "NotActivated");  // nor is making her small
+    CHECK(tap() && is("activated", QJsonArray{"nina"}) && asks() == "None" && is("hearing", QJsonArray{"nina"}));
+    decides.tell("ring");
+    CHECK(is("hearing", QJsonArray{}) && tap() && asks() == "InCall");  // a tap during a call
+    decides.tell("hangup");
+    CHECK(asks() == "NotActivated" && tap() && is("activated", QJsonArray{"nina"}) && asks() == "None" && is("hearing", QJsonArray{"nina"}));
+    decides.kill();
+    CHECK(QTest::qWaitFor([&] { return shell->audio.capture().isEmpty(); }, 3000) && !shell->audio.muteMicrophone(true));
+    std::puts("PASS the microphone: a tap on her orb lets her ask again after a mute and a call, nothing else does; a service that does not decide is told nothing");
     return 0;
 }

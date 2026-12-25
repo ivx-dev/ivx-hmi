@@ -30,6 +30,7 @@ void Keyboard::look() {
 
 void Keyboard::asked(bool on) {
     more_ = false;
+    if (on) emit turnedToHer();  // first: she may have to ask for the microphone
     core_.hear(on ? Hearing::On : Hearing::Off);
 }
 
