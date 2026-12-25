@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 
 import operations
@@ -44,12 +46,22 @@ have = subprocess.run(["git", "-C", theia, "rev-parse", "HEAD"], check=True, cap
 if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
+def fetched(file):  # from ivx's main; GitHub is sometimes busy for a moment (503)
+    for wait in (2, 5, 15, None):
+        try:
+            with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{file}", timeout=30) as r:
+                return r.read()
+        except urllib.error.URLError as e:
+            if wait is None or getattr(e, "code", 500) < 500:
+                raise
+            time.sleep(wait)
+
+
 # What all plugins share is ivx's, on its main; a build has the files made from it.
 for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "vehicle_observer", "profile"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
-        art.write_bytes(r.read())
+    art.write_bytes(fetched(f"{package}.art"))
 
 if name == "common":
     with tempfile.TemporaryDirectory() as tmp:
@@ -126,8 +138,7 @@ def written(f):
 kept = {f: written(f) for f in hand}
 if served:
     # The scaffold names the nodes by the package, and hers are named otherwise; so its last two steps alone.
-    with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
-        (here / f"system/{package}/package.art").write_bytes(r.read())
+    (here / f"system/{package}/package.art").write_bytes(fetched(f"{package}.art"))
     for process, library in ((f"{Node}Plugin", []), (f"{Node}View", ["--library"])):
         subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
                         "--composition", process, *library], cwd=here, stdout=subprocess.DEVNULL, check=True)
