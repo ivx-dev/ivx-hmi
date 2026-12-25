@@ -156,7 +156,22 @@ int main(int argc, char** argv) {
     std::puts("PASS WP-08 text is typed only while the car is known to be parked; what was begun is not kept");
 
     // 320 MiB of its own, after the answer to this.
-    const auto eat = [&] { js("counter", "(setTimeout(() => globalThis.eaten = Array.from({length: 40}, () => new Float64Array(1 << 20).fill(1)), 50), 1)"); };
+    const auto eat = [&](int of = 40) { js("counter", "(setTimeout(() => globalThis.eaten = Array.from({length: " + QString::number(of) + "}, () => new Float64Array(1 << 20).fill(1)), 50), 1)"); };
+    // Much, but not too much (128 MiB more): while it is looked at it stays, and while something goes on in it; then not. That
+    // is no fault of the page: the three ends below are still allowed.
+    const auto large = Rig::renderers();
+    eat(16);
+    QTest::qWait(8000);
+    CHECK(large.size() == 1 && Rig::renderers() == large && js("counter", "eaten.length") == "16");
+    js("counter", "(ivx.look({on: true}), 1)");
+    CHECK(core.ask("hide counter") == "ok");
+    QTest::qWait(8000);
+    CHECK(Rig::renderers() == large);
+    js("counter", "(ivx.look({on: false}), 1)");
+    CHECK(rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != large; }, 15000) && core.ask("unhide counter") == "ok");
+    CHECK(says("counter", Shown, count()) && says("counter", "typeof eaten", "undefined"));
+    std::puts("PASS WP-13 much memory: a new process when nobody looks at a page and nothing goes on in one, and not before");
+
     for (int time = 1; time <= 3; ++time) {
         const auto old = Rig::renderers();
         CHECK(old.size() == 1);

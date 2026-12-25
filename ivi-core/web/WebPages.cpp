@@ -52,6 +52,9 @@ namespace {
 constexpr auto Scheme = "ivx-card";
 constexpr qint64 MaxAsked = 65536;
 constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages; looked at each second
+// The engine does not see what touches leave in it (1 MiB each on a long page) and collects nothing for them. So from here
+// on it is ended as soon as nobody looks at a page, and nobody sees that.
+constexpr qint64 UnseenKiB = 100 * 1024;
 // A frame's: YouTube's player grows in five minutes to 390 MiB and stays there (measured with the real one, 24 December 2026).
 constexpr qint64 MaxFrameKiB = 500 * 1024;
 using Job = QWebEngineUrlRequestJob;
@@ -497,13 +500,40 @@ private:
         }
         for (const int pid : processes) {
             const auto own = pid > 1 ? ownKiB(pid) : 0;
+            if (own <= UnseenKiB) {
+                small_ = true;
+                unseen_ = 0;
+            } else if (unseen_ = idle() ? unseen_ + 1 : 0; small_ && unseen_ > 3) {
+                qInfo("the pages' process %d has %lld MiB and nobody looks at a page: a new one", pid, own / 1024);
+                small_ = false;  // pages that need so much from the first are left alone
+                unseen_ = 0;
+                for (const auto& item : shown_) item->setProperty("renewed", true);
+                ::kill(pid, SIGKILL);
+                continue;
+            }
             if (own <= MaxPagesKiB) continue;
             qWarning("the pages' process %d has %lld MiB, more than %lld: it is ended", pid, own / 1024, MaxPagesKiB / 1024);
             ::kill(pid, SIGKILL);
         }
     }
 
+    // It is there and not to be seen: under the line of a small card on Home (Frame.qml).
+    static bool clear(const QQuickItem* view) {
+        for (; view; view = view->parentItem())
+            if (view->opacity() == 0) return true;
+        return false;
+    }
+    // None of the pages is on the screen, or in the pane folded away, nothing goes on in one, and no finger is down.
+    bool idle() const {
+        return std::none_of(shown_.begin(), shown_.end(), [](const auto& item) {
+            const auto* link = item->property("link").template value<PageLink*>();
+            return !link || link->on || link->pressed || item->property("kind") == "pane" || (PageLink::part(link->view).height() > 1 && !clear(link->view));
+        });
+    }
+
     QList<QPointer<QQuickItem>> shown_;
+    int unseen_ = 0;      // so many looks that nobody looked
+    bool small_ = false;  // the process has been under UnseenKiB
     QTimer look_;
     Pages pages_;
     Shut shut_{pages_};

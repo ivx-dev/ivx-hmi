@@ -15,6 +15,7 @@ Content {
     onKindChanged: { seen = true; tell() }
     function leave() { anchors.fill = undefined }       // before another Frame takes it
     property bool listens: false
+    property bool renewed: false                        // IVI Core ends its process itself (WebPages.cpp)
     property var ends: []                               // of its process, ms, those of the last minute
     readonly property bool stopped: ends.length >= 3
     readonly property Item view: web                    // WebPages.cpp bounds what its process uses
@@ -129,8 +130,12 @@ Content {
         }
         onJavaScriptConsoleMessage: (level, message, number, source) => console.warn(source + ":" + number + ":", message)
         onRenderProcessTerminated: (status, code) => {
-            const now = Date.now()
             content.listens = false
+            if (content.renewed) {              // no fault of a page
+                content.renewed = false
+                return again.start()
+            }
+            const now = Date.now()
             content.ends = content.ends.filter(at => now - at < 60000).concat(now)
             console.warn("the page's process ended,", content.stopped ? "too often:" : "it is loaded again:", content.address, status, code)
             if (!content.stopped) again.start()

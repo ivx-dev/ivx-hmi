@@ -115,6 +115,15 @@ int main(int argc, char** argv) {
     CHECK(write(file, nobody + one(Timer, QDateTime::currentSecsSinceEpoch() + 245, "Tea")) && line("1 coming") && write(file, nobody) && line("no calendar signed in"));
     CHECK(write(file, signedIn) && line("nothing coming") && says(inner + "?.textContent", "") && js(account) == "");
     std::puts("PASS AG-05 her process is killed: the list is there again; on Home the next three, or one line");
+
+    // A small card on Home, its line and no page under it: with much memory the pages' process is a new one, and the line stays.
+    CHECK(core.ask("close agenda") == "gone" && rig.show(mine, "card") && core.ask("size agenda 441 55") == "ok" && says("ivx.available", "true"));
+    const auto process = Rig::renderers();
+    const auto words = core.ask("text agenda agenda.line");
+    js("(globalThis.eaten = Array.from({length: 16}, () => new Float64Array(1 << 20).fill(1)), 1)");
+    CHECK(process.size() == 1 && rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != process; }, 15000));
+    CHECK(says("ivx.available", "true") && !words.isEmpty() && core.ask("text agenda agenda.line") == words);
+    std::puts("PASS AG-09 a small card on Home counts as nobody looking: its process is a new one, its line the same");
     CHECK(rig.supervisor->end());
     return 0;
 }
