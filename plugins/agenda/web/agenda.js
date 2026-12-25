@@ -27,12 +27,23 @@ function whyNot(what) {
     if (ivx.state.account === "notSignedIn") return what === "calendar" ? "No calendar is signed in." : "No task list is signed in."
     return what === "calendar" ? "The calendar does not answer." : "The task list does not answer."
 }
+// What she does not do in a car (a tick, an event added) her panels say in the place of their list, and it would stay away
+// until they are opened anew: read again when the sentence has been read.
+const Writes = {calendar_add: "calendar", task_add: "tasks", task_done: "tasks", note_add: "notes", note_remove: "notes"}
+let wrote = ""          // the panel whose write waits for its event
+function readAgain() {
+    wrote = ""
+    setTimeout(() => hers.stream().dispatchEvent(new Event("up")), 4000)
+}
 globalThis.__ninaTransport = {
     stream: () => panel,
     async call(_, path, body) {
         if (path === "/api/state") return {facts: {view: view()}}
+        const write = path === "/api/do" && Writes[body?.action]
+        if (write) wrote = write
         const answer = await hers.call("", path, body).catch(failed => ({error: failed.message}))
         if (!answer.error) return answer
+        if (write) readAgain()
         const what = path === "/api/do" && Reads[body?.action]
         if (!what) throw new Error(answer.error)
         tell({...JSON.parse(body.arg), ev: what, error: whyNot(what)})
@@ -40,7 +51,11 @@ globalThis.__ninaTransport = {
     },
     socket: () => { throw new Error("no sound here") },
 }
-hers.stream().addEventListener("ev", event => panel.dispatchEvent(new MessageEvent("ev", {data: event.data})))
+hers.stream().addEventListener("ev", event => {
+    const {ev, error} = JSON.parse(event.data)
+    if (ev === wrote) error ? readAgain() : wrote = ""
+    panel.dispatchEvent(new MessageEvent("ev", {data: event.data}))
+})
 // The calendar keeps which view was chosen in the browser's storage, and a page in the car has none: here for as long as the page lives.
 const kept = new Map()
 Object.defineProperty(globalThis, "localStorage", {value: {getItem: name => kept.get(name) ?? null, setItem: (name, what) => kept.set(name, String(what))}})

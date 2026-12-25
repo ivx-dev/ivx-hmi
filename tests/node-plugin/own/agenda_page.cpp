@@ -95,6 +95,17 @@ int main(int argc, char** argv) {
     CHECK(asked.open(QIODevice::ReadOnly) && asked.readAll().contains("task_done") && press(of("tasks", "button.close")) && says(large + " === null", "true"));
     CHECK(press(head.arg("keep")) && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && core.ask("grab agenda agenda-notes") == "ok");
     CHECK(rig.kill(mine) && says("ivx.available", "true") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && press(of("keep", "button.close")) && says(large + " === null", "true"));
+    // Not ticked in this car: said, and the list is there again by itself; asked anew, not remembered.
+    const auto no = [&](const QByteArray& tick) {
+        return write(file, signedIn + "{\"for\":\"tasks_read\",\"ev\":\"tasks\",\"list\":\"a\",\"lists\":[{\"id\":\"a\",\"title\":\"Home\"}],\"items\":[{\"id\":\"1\",\"title\":\"Call the bank\"}]}\n" + tick) &&
+               says("ivx.state.account", "signedIn") && press(head.arg("tasks")) && says(of("tasks", ".what") + "?.textContent", "Call the bank") && press(of("tasks", ".tick"));
+    };
+    const auto back = [&] {
+        return says(of("tasks", ".what") + "?.textContent", "Call the bank") && says(count("tasks", ".item.done"), "0") && press(of("tasks", "button.close")) && says(large + " === null", "true");
+    };
+    CHECK(no("{\"for\":\"task_done\",\"ev\":\"tasks\",\"error\":\"Tasks cannot be ticked in this car yet.\"}\n") &&
+          says(of("tasks", ".empty") + "?.textContent", "Tasks cannot be ticked in this car yet.") && back());
+    CHECK(no("") && says(of("tasks", ".empty") + "?.textContent", "the task could not be ticked") && back());
     std::puts("PASS AG-08 her tasks: one is ticked, and she hears it; her notes, also after her process was killed");
     CHECK(write(file, many) && says("ivx.state.more", "3"));
 
