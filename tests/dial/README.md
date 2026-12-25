@@ -33,6 +33,34 @@ the outcome's revision is the station's.
   The dial tunes the radio all the while. No Nina is behind it and the lines are not her wire; the options are plain
   rectangles, no screen of the car; `Offer` and `Choices` are linked by this test alone.
 
+- `:lines_test`: `dial_host --lines` below.
+
+## `--lines`: driven by another process
+
+For a test that has Nina's real core (EXP-T15). `Offer`, `Choices` and a painted window; no radio, no dial of M0-AC05. One JSON
+object a line, taken in the order read; it ends with its input. `sh tests/dial/run.sh <dial_host> --lines` starts it offscreen.
+
+| In | |
+|---|---|
+| `{"view": {presentation, session, activity, profile, policy, revision, text, options: [{id, text}]}}` | the first one's profile and policy are the window's |
+| `{"decide": {"choice", "owner", "options": [id], "for_ms"}}` | L8's; it is about the view with the same options that is there, or else the next that comes |
+| `{"said": {"choice", "option"}}` | by voice; needs no face |
+| `{"touch": {"option"}}` | a finger on the window, where that is painted |
+| `{"turn": N}`, `{"press": true}` | the dial's mark, from the first option; its press takes only what is painted |
+| `{"closed": {"choice"}}` | its owner took it back |
+
+| Out | |
+|---|---|
+| `{"ready": true}` | nothing is read before it |
+| `{"admitted_choice": {"choice"}}`, `{"refused_choice": {"choice", "reason"}}` | to `decide` |
+| `{"face": {"choice", "painted", "options"}}`, `{"face": null}` | it is painted; it is gone, also when its time is over |
+| `{"admitted": {"choice", "option", "by"}}`, then `{"carried": {"choice", "option"}}` | `by`: voice, touch, dial |
+| `{"refused": {"choice", "option", "by", "reason"}}` | `choice` is empty for a touch or a press with no face |
+| `{"ignored": {"line", "reason"}}` | a line that cannot be followed |
+
+The car's own decision names the view it is about; here the options do. The window's options are plain rectangles, no screen
+of the car.
+
 By hand, after `scripts/bazel build //tests/dial/...`, with a display (`$libs` is the binary's own RUNPATH, as in
 `run.sh`; `f=bazel-bin/features/radio`):
 

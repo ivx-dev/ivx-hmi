@@ -22,6 +22,7 @@ qt_build(
     name = "native",
     testonly = True,
     srcs = [
+        "Lines.h",
         "bridge.hh",
         "main.cpp",
         "presenter.cpp",
@@ -89,4 +90,21 @@ sh_test(
         "$(rootpath :presenter)",
     ],
     data = DATA + [":presenter"],
+)
+
+# --lines, for a test of another repository's (nina-car, EXP-T15).
+sh_test(
+    name = "lines_test",
+    size = "small",
+    srcs = ["lines.sh"],
+    args = [
+        "$(rootpath run.sh)",
+        "$(rootpath :dial_host)",
+        "$(rootpath lines.py)",
+    ],
+    data = [
+        "lines.py",
+        "run.sh",
+        ":dial_host",
+    ],
 )

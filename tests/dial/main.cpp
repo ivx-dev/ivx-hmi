@@ -3,6 +3,7 @@
 // double, and its authoritative result in the radio feature's own panel.
 //
 //   dial_host <libradio-app.so> <manifest.json> <radio-backend> [--interactive | --shortcut | --presenter <presenter>]
+//   dial_host --lines
 //
 // --interactive: a window; the wheel or the up and down keys are the rotary.
 // --shortcut: the control. The presenter shows the requested frequency at
@@ -10,6 +11,7 @@
 // --presenter: PLT-COM-T03. "Native Qt/C++ fake Presenter: opposite arrival orders,
 // changed option, stale click, reconnect and native survival; preserve AC05
 // interactive dial-to-radio."
+// --lines: no radio; another process offers and answers (Lines.h).
 #include "Offer.h"
 #include "Projection.h"
 #include "Registry.h"
@@ -120,15 +122,19 @@ public:
     void take(const QByteArray& text, uint64_t on) {
         const auto o = QJsonDocument::fromJson(text).object();
         if (o.isEmpty()) return void(++junk);
+        auto v = viewOf(o, on);
+        came.push_back(v);
+        refused += !offer.view(std::move(v));
+        paint();
+    }
+    static ivx::experience::View viewOf(const QJsonObject& o, uint64_t on) {
         const auto word = [&](const char* key) { return o[key].toString().toStdString(); };
         ivx::experience::View v{{on, word("presentation"), word("session"), word("activity"), word("profile"), uint64_t(o["policy"].toInteger()), uint64_t(o["revision"].toInteger())}, word("text"), {}};
         for (const auto& one : o["options"].toArray()) {
             const auto option = one.toObject();
             v.options.push_back({option["id"].toString().toStdString(), option["text"].toString().toStdString()});
         }
-        came.push_back(v);
-        refused += !offer.view(std::move(v));
-        paint();
+        return v;
     }
     void paint() {
         QStringList options;
@@ -137,7 +143,8 @@ public:
         face_->setProperty("painted", f ? int(f->painted) : 0);
         face_->setProperty("options", options);
     }
-    QString shown() const { return face_->property("options").toStringList().join(' '); }
+    QStringList shownOptions() const { return face_->property("options").toStringList(); }
+    QString shown() const { return shownOptions().join(' '); }
     // Where that option is on the screen.
     QPointF at(int option) const { return face_->mapToScene({option * 110. + 50, 20}); }
 
@@ -158,6 +165,8 @@ private:
     std::unique_ptr<QProcess> process_;
     uint64_t number_ = 0;
 };
+
+#include "Lines.h"
 
 namespace {
 
@@ -395,6 +404,7 @@ private:
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    if (argc == 2 && QByteArray(argv[1]) == "--lines") return Lines().run();
     const QByteArray mode = argc >= 5 ? argv[4] : "";
     if (argc == 6 && mode == "--presenter") {
         Host host(false);
@@ -402,7 +412,7 @@ int main(int argc, char** argv) {
         return host.checkPresenter(argv[5]);
     }
     if (argc < 4 || argc > 5 || (argc == 5 && mode != "--interactive" && mode != "--shortcut")) {
-        std::fputs("usage: dial_host <app.so> <manifest.json> <backend> [--interactive|--shortcut|--presenter <presenter>]\n", stderr);
+        std::fputs("usage: dial_host <app.so> <manifest.json> <backend> [--interactive|--shortcut|--presenter <presenter>]\n       dial_host --lines\n", stderr);
         return 2;
     }
     {

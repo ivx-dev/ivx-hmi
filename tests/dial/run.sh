@@ -3,11 +3,17 @@
 # With --shortcut the host must fail, and at the check of the acknowledged
 # request: any other failure is not the control's.
 set -eu
+: "${TEST_TMPDIR:=$(mktemp -d)}"
+# run.sh <dial_host> --lines: the host by itself, on this stdin and stdout, for as long as they are open.
 libs=$(readelf -d "$1" | sed -n 's/.*Library runpath: \[\(.*\)\]/\1/p')
 host() {
-    timeout 30 env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" \
+    ${LIMIT-timeout 30} env -i HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" \
         QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$@"
 }
+if [ "${2:-}" = --lines ]; then
+    LIMIT= host "$1" --lines
+    exit
+fi
 if [ "${5:-}" = --presenter ]; then
     host "$1" "$PWD/$2" "$3/manifest.json" "$PWD/$4" --presenter "$PWD/$6"
     exit
