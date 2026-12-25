@@ -137,6 +137,15 @@ int main(int argc, char** argv) {
     CHECK(item("image")->implicitWidth() == 60 && item("outside")->property("source").toUrl().isEmpty());
     std::puts("PASS CA-03 no markup, and no picture from the network");
 
+    {   // Two columns: each at its part of the width, their words within it, and as high as the higher one.
+        auto *two = item("beside"), *left = item("left"), *right = item("right");
+        const auto in = [&](QQuickItem* one) { return one->mapRectToItem(two, one->boundingRect()); };
+        const auto second = in(right).left() / two->width();
+        CHECK(qAbs(in(left).left()) < 2 && in(left).right() < in(right).left() - 8 && second > 0.25 && second < 0.3);
+        CHECK(in(right).right() < two->width() + 1 && in(right).height() > in(left).height() && two->height() > in(right).height());
+        std::puts("PASS CA-09 two columns beside each other");
+    }
+
     const auto line = [&] { return item("x.line")->property("text").toString(); };
     CHECK(line() == "Everything" && !visual("x.ground")->isVisible());
     content->setProperty("standIn", true);

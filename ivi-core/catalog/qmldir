@@ -1,6 +1,7 @@
 module IVX.Catalog
 Content 1.0 Content.qml
 Row 1.0 Row.qml
+Beside 1.0 Beside.qml
 Field 1.0 Field.qml
 Slider 1.0 Slider.qml
 Toggle 1.0 Toggle.qml

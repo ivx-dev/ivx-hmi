@@ -23,6 +23,7 @@ Content {
 | `Controls` | the row of round buttons under the head | |
 | `Trouble` | `text`: one short line, what went wrong with what was asked | |
 | `Row` | a `label` and elements beside each other; they do not wrap | |
+| `Beside` | two columns of elements, for the face with the room: `first: [...]`, a list, and in the other what is open of it; `share` of the width | |
 | `Heading`, `Text`, `Note`, `Warn`, `Empty` | `text`: what it is about, words, an explanation, a caution, nothing yet | |
 | `Button` | `text`, `icon`, `ghost` (the second one), `busy` | `pressed()` |
 | `Switch`, `Toggle` | `on`: at once, or saved with its form | `toggled(on)` |

@@ -58,5 +58,12 @@ Content {
     }
     Image { objectName: "image"; from: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30' fill='teal'/></svg>" }
     Image { objectName: "outside"; from: "https://a.example/picture.png" }
+    Beside {
+        objectName: "beside"
+        share: 0.25
+        first: [Heading { objectName: "left"; text: "Left" }, Note { text: "under it" }]
+        Text { objectName: "right"; text: "What is open of it, in words that are long enough to need the rest of the line and to go on in the next one" }
+        Button { objectName: "besideButton"; text: "Open"; onPressed: sheet.last = "beside" }
+    }
     Code { objectName: "code"; rows: ["1010", "0101", "1100", "0011"] }
 }
