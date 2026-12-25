@@ -41,6 +41,10 @@ struct Said {
         const std::lock_guard lock(mutex);
         return all.size();
     }
+    void clear() {
+        const std::lock_guard lock(mutex);
+        all.clear();
+    }
     Reading at(size_t i) {
         const std::lock_guard lock(mutex);
         return all.at(i);
@@ -112,6 +116,27 @@ void absent() {
     std::puts("PASS no mpd: said at once; when it comes it is stopped first, and then plays");
 }
 
+// Playing, and every answer so far has come: what is owed from here on is what the test asks.
+void answered(FakeMpd& mpd, Mpd& player, Said& said) {
+    player.play("http://x/a", 1);
+    player.read(1);
+    CHECK(within(2000, [&] { return said.count() == 1; }) && mpd.playing);
+    said.clear();
+}
+
+void lostStop() {
+    FakeMpd mpd(Path);
+    Said said;
+    Mpd player(Path, [&](const Reading& r) { said(r); });
+    answered(mpd, player, said);
+    mpd.hung = true;
+    for (int i = 0; i < 8; ++i) player.read(1);
+    player.stop();  // one more than it bears: this connection is given up with the stop on it, unsaid
+    CHECK(within(5000, [&] { return !mpd.playing; }));
+    CHECK(said.count() == 0 && mpd.connections == 2);
+    std::puts("PASS the stop that a given-up connection took with it is said on the next one");
+}
+
 void impostor() {
     FakeMpd other(Path, "HTTP/1.1 400\n");
     Said said;
@@ -126,9 +151,9 @@ void stuck() {
     Said said;
     {
         Mpd player(Path, [&](const Reading& r) { said(r); });
-        player.play("http://x/a", 1);
-        CHECK(within(2000, [&] { return mpd.playing.load(); }));
+        answered(mpd, player, said);
         mpd.hung = true;
+        player.play("http://x/a", 1);
         long worst = 0;
         for (int i = 0; i < 2; ++i) {  // 8 unanswered in all, the most it bears
             const auto t = Steady::now();
@@ -284,6 +309,7 @@ int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     words();
     absent();
+    lostStop();
     impostor();
     stuck();
     broken();

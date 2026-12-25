@@ -101,6 +101,7 @@ void Mpd::run() {
         }
         const bool was = std::exchange(greeted_, false);
         uint64_t start = 0;
+        bool stopped = false;
         {
             const std::lock_guard lock(mutex_);
             if (closing_) return;
@@ -110,8 +111,10 @@ void Mpd::run() {
             // Who waits for an answer is told. A stop is kept: mpd may come back playing.
             for (auto* waiting : {&owed_, &orders_})
                 for (const auto& o : *waiting)
-                    if (o.kind != Kind::Ping && o.kind != Kind::Decoders) start = o.start;  // after a stop, nobody (0)
-            const bool stopped = !orders_.empty() && orders_.back().kind == Kind::Stop;
+                    if (o.kind != Kind::Ping && o.kind != Kind::Decoders) {
+                        start = o.start;  // after a stop, nobody (0)
+                        stopped = o.kind == Kind::Stop;
+                    }
             orders_.clear();
             if (stopped || start) orders_.push_back({Kind::Stop, 0, list("stop\n")});
         }
