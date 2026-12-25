@@ -117,8 +117,8 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(counter) && says("counter", "ivx.available", "true") && says("counter", Shown, count()));
     std::puts("PASS WP-05 the plugin's process is killed: the page is told, and has the state of the new one");
 
-    const auto before = Rig::renderers();
-    if (before.size() != 1) qCritical() << before;
+    QStringList before;     // one of a page that was closed may still be ending
+    if (!rig.wait([&] { return (before = Rig::renderers()).size() == 1; }, 15000)) qCritical() << before;
     CHECK(before.size() == 1 && ::kill(before[0].toInt(), SIGKILL) == 0);
     CHECK(rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != before; }, 15000));
     CHECK(says("counter", Shown, count()) && says("test-air", "ivx.state.zones.length", "3"));
