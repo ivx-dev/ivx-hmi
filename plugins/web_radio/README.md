@@ -15,6 +15,13 @@ mpd's, on a turn that the process asks of `ivx-audiod`; its view draws the state
 
 Only `impl/` in `apps/` is written by hand; the rest is `plugins/generate plugins/web_radio`.
 
+## When the car's sound starts anew
+
+What plays comes back by itself (AUD-T24 to T26). The audio service goes while the turn is the radio's: the radio stops its player,
+waits, and asks whoever comes next once a second, for 30 s at most. A station that played and ends is begun once more after 3 s, its
+turn kept, and not a second time within a minute. It does not come back when the car had paused it or it had no turn yet: the next
+service does not know of a call from before.
+
 ## What is installed
 
 | What | Where | Built on the host by |

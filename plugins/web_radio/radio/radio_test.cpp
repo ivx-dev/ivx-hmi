@@ -230,7 +230,7 @@ void theModule() {
         }
         r.player.url = "stops";
         r.ticks(4);
-        CHECK(r.stopped(Problem::StoppedPlaying, "Station a"));
+        CHECK(r.phase() == Phase::Starting && !r.player.on);  // once more: afterItsEnd()
     }
     std::puts("PASS a station that goes quiet while it plays");
 
@@ -299,10 +299,12 @@ void theModule() {
         r.decide(Lease::Revoked, Notice::Loss, false, true);
         CHECK(r.stopped(Problem::TurnRanOut));
         r.playing("a");
+        r.pause();
         r.radio.audioGone();
         CHECK(r.stopped(Problem::AudioGone));
         const auto revision = r.state().revision;
         r.radio.audioGone();
+        r.ticks(40);
         CHECK(r.state().revision == revision);
     }
     std::puts("PASS paused by the car it stops, and starts again when resumed");
@@ -563,10 +565,215 @@ void more() {
     std::puts("PASS a station found is one of the radio's once it is played or liked; the list has a bound, and what is liked stays");
 }
 
+// The audio service ends while the radio has its turn (AUD-T24, AUD-T26), and another begins.
+void afterTheService() {
+    const auto gone = [](Rig& r) {  // playing, and then nobody answers
+        r.playing("a");
+        r.audio.answers = false;
+        r.audio.ops.clear();
+        r.radio.audioGone();
+        CHECK(r.phase() == Phase::Waiting && r.state().station == "a" && r.state().wanted && r.state().problem == Problem::None && !r.player.on);
+    };
+    {
+        Rig r({"ok", "ok"});
+        r.revision = 100;
+        gone(r);
+        r.ticks(5);
+        CHECK(r.audio.ops == "ask|ask|ask|ask|ask" && r.phase() == Phase::Waiting && r.player.plays == 1);
+        r.audio.answers = true;
+        r.revision = 0;  // it counts anew
+        r.ticks(3);
+        CHECK(r.audio.ops == "ask|ask|ask|ask|ask|ask" && r.phase() == Phase::Waiting && r.player.plays == 1);  // asked, not given
+        r.grant();
+        r.ticks(1);
+        CHECK(r.phase() == Phase::Playing && r.state().station == "a" && r.player.plays == 2 && r.audio.wish == Intent::Playing);
+        r.ticks(120);
+        CHECK(r.phase() == Phase::Playing && r.player.plays == 2);
+    }
+    std::puts("PASS AUD-T24 AUD-T26 the audio service goes and comes: the same station plays again, when its turn is given");
+    {
+        Rig r({"ok"});
+        gone(r);
+        r.ticks(29);
+        CHECK(r.phase() == Phase::Waiting);
+        r.ticks(1);
+        CHECK(r.stopped(Problem::AudioGone));
+        r.audio.answers = true;
+        r.ticks(60);
+        CHECK(r.stopped(Problem::AudioGone) && r.player.plays == 1);  // never by itself after that
+
+        Rig late({"ok"});  // it is there, and the turn does not come: another has it
+        gone(late);
+        late.audio.answers = true;
+        late.audio.turn = Lease::Delayed;
+        late.ticks(30);
+        CHECK(late.stopped(Problem::AudioGone) && late.audio.ops == "ask|stopped|release" && late.player.plays == 1);
+        late.grant();
+        CHECK(late.stopped(Problem::AudioGone) && late.player.plays == 1);
+    }
+    std::puts("PASS it waits half a minute and no longer");
+    {
+        Rig call({"ok"});  // a call had paused it: the new service does not know of that
+        call.playing("a");
+        call.pause();
+        call.radio.audioGone();
+        CHECK(call.stopped(Problem::AudioGone));
+        call.ticks(40);
+        CHECK(call.stopped(Problem::AudioGone) && call.audio.ops == "ask|playing");
+        Rig before({"ok"});  // nor of one that it was still waiting for
+        before.radio.play("a");
+        before.decide(Lease::Delayed);
+        before.radio.audioGone();
+        before.ticks(40);
+        CHECK(before.stopped(Problem::AudioGone) && before.audio.ops == "ask");
+    }
+    std::puts("PASS what the car had paused does not come up again over a call");
+    {
+        Rig r({"ok", "ok"});
+        gone(r);
+        r.radio.stop();
+        CHECK(r.stopped(Problem::None));
+        r.audio.answers = true;
+        r.ticks(40);
+        CHECK(r.stopped(Problem::None) && r.audio.ops.empty() && r.player.plays == 1);
+
+        Rig other({"ok", "ok"});
+        gone(other);
+        other.ticks(20);
+        CHECK(other.radio.play("b").reason == Reason::Ok && other.phase() == Phase::Waiting && other.state().station == "b");
+        other.ticks(20);  // the wish is a new one
+        CHECK(other.phase() == Phase::Waiting);
+        other.audio.answers = true;
+        other.ticks(1);
+        other.grant();
+        other.ticks(1);
+        CHECK(other.phase() == Phase::Playing && other.state().station == "b" && other.player.plays == 2);
+
+        Rig film({"ok"});
+        gone(film);
+        film.audio.answers = true;
+        film.audio.turn = Lease::Denied;
+        film.ticks(1);
+        CHECK(film.stopped(Problem::OtherSource));
+        Rig taken({"ok"});
+        gone(taken);
+        taken.audio.answers = true;
+        taken.ticks(1);
+        taken.decide(Lease::Revoked, Notice::Loss);
+        CHECK(taken.stopped(Problem::OtherSource));
+        taken.ticks(40);
+        CHECK(taken.stopped(Problem::OtherSource) && taken.player.plays == 1);
+    }
+    std::puts("PASS meanwhile the person's stop, another station and another source win");
+    {
+        Rig r({"ok"});
+        gone(r);
+        r.audio.answers = true;
+        r.ticks(1);
+        r.radio.decided({++r.revision, r.audio.lease, Lease::Revoked, Notice::Loss, false, false, true});  // it has no sound yet
+        CHECK(r.phase() == Phase::Waiting);
+        r.ticks(1);
+        r.radio.audioGone();  // and that one goes, too
+        CHECK(r.phase() == Phase::Waiting);
+        r.ticks(1);
+        r.grant();
+        r.ticks(1);
+        CHECK(r.phase() == Phase::Playing && r.audio.ops == "ask|ask|ask|playing");
+        r.radio.decided({++r.revision, r.audio.lease, Lease::Revoked, Notice::Loss, false, false, true});
+        CHECK(r.stopped(Problem::OtherSource));  // while it plays, that is an end as ever
+    }
+    std::puts("PASS a service that has no sound yet, or goes a second time, is asked again");
+}
+
+// What played is over by itself (AUD-T25: under a session manager that starts anew the player's stream ends).
+void afterItsEnd() {
+    const auto ends = [](Rig& r) {
+        r.player.url = "stops";
+        r.ticks(4);
+        CHECK(r.phase() == Phase::Starting && r.state().wanted && r.state().problem == Problem::None && !r.player.on);
+    };
+    {
+        Rig r({"ok"});
+        r.playing("a");
+        ends(r);
+        CHECK(r.audio.ops == "ask|playing" && r.player.plays == 1);  // its turn stays
+        r.ticks(2);
+        CHECK(r.player.plays == 1);
+        r.ticks(2);
+        CHECK(r.phase() == Phase::Playing && r.state().station == "a" && r.player.plays == 2 && !r.radio.aside(r.radio.list()[0]));
+        r.ticks(40);
+        r.player.url = "stops";
+        r.ticks(4);
+        CHECK(r.stopped(Problem::StoppedPlaying, "Station a") && r.player.plays == 2);  // a second time within the minute
+        r.playing("a");
+        r.ticks(20);
+        ends(r);
+        r.ticks(4);
+        CHECK(r.phase() == Phase::Playing);
+    }
+    for (const char* then : {"dead", "stops"}) {
+        Rig r({then});
+        r.radio.play("a");
+        r.grant();
+        r.player.url = "ok";
+        r.ticks(1);
+        CHECK(r.phase() == Phase::Playing);
+        ends(r);
+        r.ticks(4);
+        CHECK(r.stopped(Problem::StoppedPlaying, "Station a") && r.player.plays == 2 && r.radio.aside(r.radio.list()[0]));
+    }
+    std::puts("PASS AUD-T25 a station that ends is begun once more, and no second time within a minute");
+    {
+        Rig r({"ok", "ok"});
+        r.playing("a");
+        ends(r);
+        r.radio.stop();
+        r.ticks(10);
+        CHECK(r.stopped(Problem::None) && r.player.plays == 1);
+        Rig other({"ok", "ok"});
+        other.playing("a");
+        ends(other);
+        other.radio.play("b");
+        other.ticks(10);
+        CHECK(other.phase() == Phase::Playing && other.state().station == "b" && other.player.plays == 2);
+        Rig call({"ok"});
+        call.playing("a");
+        ends(call);
+        call.pause();
+        call.ticks(10);
+        CHECK(call.phase() == Phase::Paused && call.player.plays == 1);
+        call.resume(true);
+        call.ticks(1);
+        CHECK(call.phase() == Phase::Playing && call.player.plays == 2);
+        Rig both({"ok"});  // PipeWire takes both along: the stream first, then the service
+        both.playing("a");
+        ends(both);
+        both.radio.audioGone();
+        both.ticks(1);
+        CHECK(both.phase() == Phase::Waiting && both.player.plays == 1);
+        both.grant();
+        both.ticks(1);
+        CHECK(both.phase() == Phase::Playing && both.player.plays == 2);
+    }
+    {
+        Rig r({"ok", "stops", "ok"});  // one that `next` came to gives way to the one after it
+        r.playing("a");
+        r.radio.next();
+        r.player.url = "ok";
+        r.ticks(1);
+        ends(r);
+        r.ticks(6);
+        CHECK(r.phase() == Phase::Playing && r.state().station == "c" && r.player.plays == 4);
+    }
+    std::puts("PASS meanwhile the person, a call and the service's end count as ever");
+}
+
 }  // namespace
 
 int main() {
     theModule();
     itsFaults();
     more();
+    afterTheService();
+    afterItsEnd();
 }

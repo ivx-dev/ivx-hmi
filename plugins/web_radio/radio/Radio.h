@@ -94,6 +94,7 @@ struct Decision {
     Notice notice = Notice::None;
     bool expired = false;  // revoked because it was not renewed
     bool resume = false;
+    bool failed = false;  // the sound itself did not do it: nobody's no
 };
 
 struct Audio {
@@ -111,6 +112,9 @@ public:
     static constexpr Millis Settle = 8000;  // how long a station may take to give sound
     static constexpr Millis Watch = 4000;   // how often one that plays is looked at
     static constexpr Millis Renew = 10000;  // a lease lives 30 s
+    static constexpr Millis Return = 30000;  // so long an audio service that went away is waited for
+    static constexpr Millis Rest = 3000;     // a station that ended is begun once more after this,
+    static constexpr Millis Once = 60000;    // and not a second time within this
 
     // `told`: every change, once.
     Radio(Player& player, Audio& audio, Clock clock, std::function<void(const State&)> told,
@@ -151,6 +155,8 @@ private:
     Answer begin(const Station& s);
     const Station* following() const;
     void silent(Problem why);
+    void ended();
+    void comeBack();
     Answer end(Problem why, std::string about = {});
     void granted();
     void changed();
@@ -180,6 +186,11 @@ private:
     bool asked_ = false;  // the player was asked how it is, and has not said
     int quiet_ = 0;       // looks in a row that found no sound
     std::optional<double> elapsed_;
+
+    std::optional<Millis> gone_;     // since when the audio service is away, or has not given the turn that was the radio's
+    std::optional<Millis> rests_;    // the station ended by itself: until when it is left alone
+    std::optional<Millis> retried_;  // when that was last
+    bool second_ = false;            // this start is the one after it
 };
 
 }  // namespace ivx::radio

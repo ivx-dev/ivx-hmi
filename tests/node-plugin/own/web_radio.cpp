@@ -217,6 +217,30 @@ int main(int argc, char** argv) {
     CHECK(anew(hung) && again());
     std::puts("PASS NP-08 the radio hangs: the supervisor starts it anew, and it plays again");
 
+    // The car's sound starts anew under it (AUD-T24, AUD-T26): with the audio service the turn is gone, and the next one is asked.
+    const int same = Rig::pid(radio);
+    mpd.forget();
+    audio.kill();
+    CHECK(wait([&] { return state()["state"] == "waiting" && state()["station"] == "drone-zone"; }) && !mpd.playing);
+    QTest::qWait(3000);
+    CHECK(state()["state"] == "waiting" && !mpd.playing && audio.start());
+    audio.tell("play mpd.service");
+    CHECK(wait([&] { return state()["state"] == "playing"; }, 10000) && again() && Rig::pid(radio) == same);
+    // Its player's stream ends (AUD-T25).
+    mpd.forget();
+    mpd.playing = false;
+    CHECK(wait([&] { return state()["state"] == "starting"; }) && again() && wait([&] { return state()["state"] == "playing"; }));
+    // Under a call the service goes: no radio over it.
+    audio.tell("call 60000");
+    CHECK(wait([&] { return state()["state"] == "paused"; }));
+    audio.kill();
+    CHECK(wait([&] { return state()["state"] == "stopped" && state()["problem"] == "audioGone"; }) && audio.start());
+    audio.tell("play mpd.service");
+    QTest::qWait(4000);
+    CHECK(state()["state"] == "stopped" && !mpd.playing);
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone") && audio.heard("mpd.service", 1));
+    std::puts("PASS NP-14 the audio service is killed, or the stream ends: the radio comes back by itself, but not over a call");
+
     CHECK(QFile::exists(played) && rig.supervisor->end() && !QFile::exists(played));
     std::puts("PASS NP-09 an orderly end leaves nothing to play at the next start");
     return 0;

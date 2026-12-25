@@ -27,7 +27,7 @@ M = [
  (R, "one quiet look is enough", "++quiet_ >= 2", "++quiet_ >= 1"),
  (R, "quiet looks counted over sound between", "if (sound && !stalled) quiet_ = 0;", "if (sound && !stalled) {}"),
  (R, "a stream that stands still not seen", "if (sound && !stalled)", "if (sound)"),
- (R, "stopped while it plays taken for quiet", "else if (r.failed || !r.playing) silent(Problem::StoppedPlaying);", ""),
+ (R, "stopped while it plays taken for quiet", "else if (r.failed || !r.playing) ended();", ""),
  (R, "a silent station not set aside", "    aside_.insert(state_.station);\n", ""),
  (R, "the person's pick swapped for another", "if (pick_ || tried_ >= list_.size())", "if (tried_ >= list_.size())"),
  (R, "next says every station that fails", "if (pick_ || tried_ >= list_.size())", "if (true)"),
@@ -45,7 +45,7 @@ M = [
  (R, "resumed against the person's wish", "if (d.resume) granted();\n            else end(Problem::None);", "granted();"),
  (R, "a duck taken for a grant", "else if (turn_ == Turn::Suspended && d.notice == Notice::Restored)", "else"),
  (R, "a turn that ran out not told apart", "d.expired ? Problem::TurnRanOut : Problem::OtherSource", "Problem::OtherSource"),
- (R, "the audio service gone, and it plays on", "    turn_ = Turn::None;\n    end(Problem::AudioGone);\n", ""),
+ (R, "the audio service gone, and it plays on", "    lease_ = 0;\n    player_.stop();\n", "    lease_ = 0;\n"),
  (R, "a player gone sets no word", "if (r.what == Reading::NotReachable) return void(end(Problem::PlayerNotReachable));", ""),
  (R, "a player's no blamed on the station", "    if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));\n", ""),
  (R, "a bad address played as if sent", "if (taken == Player::BadAddress) return end(Problem::DidNotPlay, s.name);", ""),
@@ -69,12 +69,27 @@ M = [
  (R, "a second turn asked while it waits", "    if (turn_ == Turn::None) {\n        const auto asked", "    if (turn_ != Turn::Mine) {\n        const auto asked"),
  (R, "an old decision obeyed", " || d.revision < revision_", ""),
  (R, "another lease's decision obeyed", " || d.lease != lease_", ""),
- (R, "a new lease judged by the old one's count", "        revision_ = 0;\n", ""),
+ (R, "a new lease judged by the old one's count", "        lease_ = asked.lease;\n        revision_ = 0;\n", "        lease_ = asked.lease;\n"),
  (R, "an earlier station's answer taken for this one's", "r.start != start_ || ", ""),
  (R, "a player begun anew blamed on the station", "    if (r.fresh && !r.playing) return void(end(Problem::PlayerNotReachable));\n", ""),
  (R, "a lease not renewed", "now - renewed_ >= Renew", "false"),
  (R, "a lease renewed every second", "        renewed_ = now;\n", ""),
  (R, "a lease the service does not know kept", "if (!audio_.renew(lease_))", "if (audio_.renew(lease_), false)"),
+ # the sound's services start anew
+ (R, "AUD it waits for the service for ever", "if (clock_() - *gone_ >= Return) return void(end(Problem::AudioGone));", ""),
+ (R, "AUD up again over a call", "const bool mine = turn_ == Turn::Mine || gone_;", "const bool mine = true;"),
+ (R, "AUD a new service judged by the old one's count", "    lease_ = asked.lease;\n    revision_ = 0;\n    renewed_", "    lease_ = asked.lease;\n    renewed_"),
+ (R, "AUD a second turn asked while it is waited for", "    if (turn_ != Turn::None) return;  // asked, and not answered yet\n", ""),
+ (R, "AUD a no taken for a wait", "if (asked.state == Lease::Denied) return void(end(Problem::OtherSource));", ""),
+ (R, "AUD another source's turn taken for a service not ready", "if (gone_ && d.failed) return;", "if (gone_) return;"),
+ (R, "AUD a service not ready taken for a no", "if (gone_ && d.failed) return;", ""),
+ (R, "AUD the person's stop does not end the wait", "    gone_.reset();\n    rests_.reset();\n    state_.phase = Phase::Stopped;", "    rests_.reset();\n    state_.phase = Phase::Stopped;"),
+ (R, "AUD another station while it waits is given up", "if (turn_ == Turn::None && !gone_) {", "if (turn_ == Turn::None) {"),
+ (R, "AUD a station that ended begun without end", "if (retried_ && now - *retried_ < Once) return silent(Problem::StoppedPlaying);", ""),
+ (R, "AUD never more than once", "if (retried_ && now - *retried_ < Once)", "if (retried_)"),
+ (R, "AUD begun again at once", "    rests_ = now + Rest;", "    rests_ = now;"),
+ (R, "AUD begun again under a call", "        rests_.reset();\n        state_.phase = Phase::Paused;", "        state_.phase = Phase::Paused;"),
+ (R, "AUD the second start's failure said as the first's", "if (std::exchange(second_, false)) why = Problem::StoppedPlaying;", ""),
  # the connection
  (D, "a control character sent", "if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) return std::nullopt;", ""),
  (D, "a quote not escaped", """if (c == '"' || c == '\\\\') out += '\\\\';""", ""),
@@ -114,7 +129,7 @@ def main():
         test = "mpd_test" if part == D else "radio_test"
         try:
             source.write_text(text.replace(old, new))
-            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8", "--test_timeout=30",
+            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=3", "--test_timeout=30",
                                 f"@web_radio//radio:{test}"], cwd=root, capture_output=True, text=True)
         finally:
             source.write_text(text)

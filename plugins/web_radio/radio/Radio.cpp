@@ -35,6 +35,8 @@ Answer Radio::end(Problem why, std::string about) {
     turn_ = Turn::None;
     lease_ = 0;
     asked_ = false;
+    gone_.reset();
+    rests_.reset();
     state_.phase = Phase::Stopped;
     state_.station.clear();
     state_.name.clear();
@@ -54,7 +56,8 @@ Answer Radio::play(std::string_view words) {
     state_.about.clear();
     pick_ = true;
     tried_ = 0;
-    if (turn_ == Turn::None) {
+    if (gone_) gone_ = clock_();  // the wait for the service goes on, for this station
+    if (turn_ == Turn::None && !gone_) {
         const auto asked = audio_.request();
         if (!asked.answered) return end(Problem::AudioNoAnswer);
         if (asked.state == Lease::Denied) return end(Problem::OtherSource);
@@ -180,6 +183,8 @@ const Station* Radio::following() const {
 
 Answer Radio::begin(const Station& s) {
     ++tried_;
+    rests_.reset();
+    second_ = false;
     if (state_.phase == Phase::Starting || state_.phase == Phase::Playing) audio_.intent(Intent::SourceChanged);
     const auto taken = player_.play(s.url, ++start_);
     if (taken == Player::NotReachable) return end(Problem::PlayerNotReachable);
@@ -196,8 +201,28 @@ Answer Radio::begin(const Station& s) {
     return {};
 }
 
+// The audio service went while the turn was the radio's: whoever comes next is asked for it.
+void Radio::comeBack() {
+    if (clock_() - *gone_ >= Return) return void(end(Problem::AudioGone));
+    if (turn_ != Turn::None) return;  // asked, and not answered yet
+    const auto asked = audio_.request();
+    if (!asked.answered) return;
+    if (asked.state == Lease::Denied) return void(end(Problem::OtherSource));
+    lease_ = asked.lease;
+    revision_ = 0;
+    renewed_ = clock_();
+    turn_ = Turn::Asked;
+}
+
 void Radio::tick() {
     const auto now = clock_();
+    if (gone_) return comeBack();
+    if (rests_ && now >= *rests_) {
+        --tried_;  // the same station
+        if (const Station* s = find(list_, state_.station)) begin(*s);
+        second_ = true;
+        return;
+    }
     if (turn_ != Turn::None && now - renewed_ >= Renew) {
         renewed_ = now;
         if (!audio_.renew(lease_)) {
@@ -205,7 +230,7 @@ void Radio::tick() {
             return;
         }
     }
-    if (state_.phase == Phase::Starting) {
+    if (state_.phase == Phase::Starting && !rests_) {
         if (asked_ && now - since_ >= Settle) {
             end(Problem::PlayerNoAnswer);
         } else if (!asked_) {
@@ -225,7 +250,7 @@ void Radio::tick() {
 
 void Radio::heard(const Reading& r) {
     // An answer about an earlier station, or after the end, says nothing of now.
-    if (r.start != start_ || (state_.phase != Phase::Starting && state_.phase != Phase::Playing)) return;
+    if (r.start != start_ || rests_ || (state_.phase != Phase::Starting && state_.phase != Phase::Playing)) return;
     if (r.what == Reading::NotReachable) return void(end(Problem::PlayerNotReachable));
     if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));
     const auto now = clock_();
@@ -236,6 +261,7 @@ void Radio::heard(const Reading& r) {
     if (state_.phase == Phase::Starting) {
         if (sound) {
             state_.phase = Phase::Playing;
+            second_ = false;
             since_ = now;
             aside_.erase(state_.station);
             if (state_.station != heard_) prior_ = std::exchange(heard_, state_.station);
@@ -257,13 +283,26 @@ void Radio::heard(const Reading& r) {
     const bool stalled = r.elapsed && elapsed_ && *r.elapsed <= *elapsed_;
     elapsed_ = r.elapsed;
     if (sound && !stalled) quiet_ = 0;
-    else if (r.failed || !r.playing) silent(Problem::StoppedPlaying);
+    else if (r.failed || !r.playing) ended();
     else if (++quiet_ >= 2) silent(Problem::WentQuiet);
+}
+
+// It was heard and is over: the net let go of it, or the car's sound started anew under it. Its turn stays, and it is begun
+// once more by itself.
+void Radio::ended() {
+    const auto now = clock_();
+    if (retried_ && now - *retried_ < Once) return silent(Problem::StoppedPlaying);
+    retried_ = now;
+    rests_ = now + Rest;
+    player_.stop();
+    state_.phase = Phase::Starting;
+    changed();
 }
 
 // The station gives no sound. The person's own pick is said to have failed; one
 // that `next` came to gives way to the one after it without a word.
 void Radio::silent(Problem why) {
+    if (std::exchange(second_, false)) why = Problem::StoppedPlaying;  // it did play
     aside_.insert(state_.station);
     if (pick_ || tried_ >= list_.size()) {
         end(why, state_.name);
@@ -275,6 +314,7 @@ void Radio::silent(Problem why) {
 
 void Radio::granted() {
     turn_ = Turn::Mine;
+    gone_.reset();
     tried_ = 0;
     if (const Station* s = find(list_, state_.station)) begin(*s);
 }
@@ -297,12 +337,14 @@ void Radio::decided(const Decision& d) {
         turn_ = Turn::Suspended;
         player_.stop();
         asked_ = false;
+        rests_.reset();
         state_.phase = Phase::Paused;
         changed();
         return;
     case Lease::Denied:
     case Lease::Revoked:
         turn_ = Turn::None;  // gone already: nothing to give back
+        if (gone_ && d.failed) return;  // a service that has just begun has no sound yet: it is asked again
         end(d.expired ? Problem::TurnRanOut : Problem::OtherSource);
         return;
     case Lease::Pending:
@@ -313,8 +355,18 @@ void Radio::decided(const Decision& d) {
 
 void Radio::audioGone() {
     if (turn_ == Turn::None) return;
+    // Paused by the car, or not its turn yet: the next service does not know what was before the radio (a call), and gave it the
+    // turn over that.
+    const bool mine = turn_ == Turn::Mine || gone_;
     turn_ = Turn::None;
-    end(Problem::AudioGone);
+    if (!mine) return void(end(Problem::AudioGone));
+    if (!gone_) gone_ = clock_();
+    lease_ = 0;
+    player_.stop();
+    asked_ = false;
+    rests_.reset();
+    state_.phase = Phase::Waiting;
+    changed();
 }
 
 }  // namespace ivx::radio
