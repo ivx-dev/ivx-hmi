@@ -20,8 +20,9 @@ const there = new Promise(yes => {
     setTimeout(yes, 3000)
 })
 
-// What stays is Nina Qt's list, SettingsWeb.qml `cards` and `notHere`; a test compares (tests/node-plugin/same.sh).
-const cards = ["nina-plugins-card", "nina-persona-card", "nina-settings-card", "nina-bubble-card", "nina-models-card"]
+// What stays is Nina Qt's list, SettingsWeb.qml `cards` and `notHere`, but for Her models: the car has no task runner (ruled
+// 25 December 2026). A test compares (tests/node-plugin/same.sh).
+const cards = ["nina-plugins-card", "nina-persona-card", "nina-settings-card", "nina-bubble-card"]
 const notHere = ["nina-android"]
 const style = new CSSStyleSheet()
 style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin]), ${notHere.map(name => `[data-plugin="${name}"]`).join()})

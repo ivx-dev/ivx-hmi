@@ -11,8 +11,8 @@ answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes
 | `apps/SettingsPlugin/impl/` | the stand-in for Nina's node, for the tests |
 
 **Nothing of ours draws, hides or moves a part of a card.** What the car lacks is answered in the card's own line ("not in the car yet"). The page has
-the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`): plugins, who is here, Nina, the
-sound bubble, her models, and a plugin's own card of settings.
+the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`) without Her models: plugins, who is here, Nina, the
+sound bubble, and a plugin's own card of settings.
 
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
 list, `builtin`. A plugin names its branch in its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under

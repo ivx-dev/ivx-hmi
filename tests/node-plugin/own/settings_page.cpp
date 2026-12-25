@@ -19,10 +19,10 @@ int main(int argc, char** argv) {
     const auto part = [&](const char* name, const char* of) { return card.arg(name) + "?." + of; };
     const QString shown = "[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5) + (c.dataset.plugin ? ':' + c.dataset.plugin : '')).join()";
     CHECK(says(part(".persona", "options.length"), "2") && js(part(".dndw", "checked")) == "false");
-    CHECK(says(shown, "plugins,persona,settings,bubble,models"));
+    CHECK(says(shown, "plugins,persona,settings,bubble"));
     // One that comes later has its card then: Live makes it as the page begins, so the page begins again.
     CHECK(rig.show(rig.plugin("counter"), "full") && core.ask("hide counter") == "ok");
-    CHECK(says(shown, "plugins,persona,settings,bubble,models,plugin-settings:counter"));
+    CHECK(says(shown, "plugins,persona,settings,bubble,plugin-settings:counter"));
     CHECK(says(part(".persona", "options.length"), "2"));
     CHECK(js("location.pathname + location.search") == "/live/side.html?page=settings" && js("document.querySelector('nav').checkVisibility()") == "false");
     CHECK(js("document.querySelector('section.page.on').children.length") == "9");  // Live has made its own too; they are not shown
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     save("5", "maybe");
     CHECK(says(set.arg(".msg") + ".textContent", "Count down: on or off") && kept() == "5 true" && js(set.arg("[data-key=down]") + ".value") == "maybe");
     save("5000", "on");
-    CHECK(says(set.arg(".msg") + ".textContent", "Count by: not taken") && kept() == "5 true");
+    CHECK(says(set.arg(".msg") + ".textContent", "Count by: not taken") && rig.wait([&] { return kept() == "5 true"; }));
     save("", "off");
     CHECK(rig.wait([&] { return kept() == "1 false"; }));
     js("(ivx.call('settings_of', {name: 'settings'}).then(() => has = 'came', () => has = 'none'), 1)");
@@ -91,7 +91,9 @@ int main(int argc, char** argv) {
     CHECK(core.ask("grab settings nina-bubble") == "ok");
     std::puts("PASS NS-09 the right dial scrolls Live's page, a finger too, and Configure elsewhere leads to the plugin's card");
 
+    js("(globalThis.quiet = 0, __ninaTransport.stream().addEventListener('ev', m => quiet += JSON.parse(m.data).ev === 'settings'), 1)");
     js("(" + part(".dndw", "click()") + ", 1)");
+    CHECK(says("quiet > 0", "true"));  // it is told, before the next is listened for
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");
     js("(" + part(".greetw", "click()") + ", 1)");
     CHECK(says("heard.length", "1") && says("heard[0].greet + ' ' + heard[0].dnd.on + ' ' + heard[0].wrong", "true true undefined"));
