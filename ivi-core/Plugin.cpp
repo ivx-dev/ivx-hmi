@@ -84,7 +84,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded", "parked"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded", "parked", "page", "before"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|pane|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -121,6 +121,14 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
             if (kind == "settings") throw Refusal("view.presentations: web is of a full one, a pane or a card");
         }
         if (p.contains("web") || view.contains("web")) out["web"] = true;
+        if (p.contains("page")) {
+            if (kind != "settings" || !out.contains("web")) throw Refusal("view.presentations: page is of a settings one that is a page");
+            out["page"] = string(p, "page", "view.presentations[].", "([a-z0-9_-]+/)*[a-z0-9_-]+\\.html(\\?[a-z0-9_=&-]+)?");
+        }
+        if (p.contains("before")) {
+            if (!p.contains("page")) throw Refusal("view.presentations: before is of one with a page");
+            out["before"] = string(p, "before", "view.presentations[].", "[a-z0-9_-]+\\.js");
+        }
         presentations.append(out);
     }
     if (presentations.isEmpty()) throw Refusal("view.presentations is missing");
@@ -232,8 +240,16 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         }
         if (pages) {
             if (!m.needs.contains(WebView)) throw Refusal(QString("view.web: needs does not name ") + WebView);
-            const auto page = QFileInfo(dir.filePath() + "/web/index.html").canonicalFilePath();
-            if (page != dir.canonicalFilePath() + "/web/index.html") throw Refusal("view.web: no web/index.html");
+            const auto there = [&](const QString& file) {
+                if (QFileInfo(dir.filePath() + "/web/" + file).canonicalFilePath() != dir.canonicalFilePath() + "/web/" + file)
+                    throw Refusal("view.web: no web/" + file);
+            };
+            for (const auto& value : m.ui["presentations"].toArray()) {
+                const auto p = value.toObject();
+                if (!p["web"].toBool()) continue;
+                there(p["page"].toString("index.html").section('?', 0, 0));
+                if (p.contains("before")) there(p["before"].toString());
+            }
             m.web = dir.canonicalFilePath() + "/web";
         }
 

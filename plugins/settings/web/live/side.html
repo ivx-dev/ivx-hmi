@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Nina's side, on her own panel (the user, 2026-11-28: her cards off the Home Assistant dashboards). The
+     right half of her screen (shell.html frames it where it framed Home Assistant's nina-side): the same
+     cards in the same pages (Home, Music, Light, Air, Agenda, Weather, Surprises, Settings), with
+     nothing of Home Assistant's. The domain cards show her own context lines (her panel's view event:
+     the weather, the calendars and lists, the timers, the players), her tools bloom them, and each tool
+     brings its page up for a while (views.json), as nina-view.js did on the dashboards. Videos and photos:
+     the stage (nina-media-card), the photos from her own Google album. -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nina's side</title>
+<style>
+  /* one thin scrollbar on every card that overflows, as the weather graph's sideways one (the user, 2026-12-02) */
+  html, * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.22) transparent; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }
+  html, body { margin: 0; height: 100%; background: #14100e; color: #e9ddd3; font: 16px system-ui, sans-serif; }
+  /* the window never scrolls: her top bar stays, each page scrolls under it (the user, 2026-12-09) */
+  body { padding: 8px 8px 12px 4px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* the tabs scroll sideways: a finger, the mouse's wheel or a drag (the user, 2026-12-02: on a desktop the ones past
+     the edge could not be reached); a faded edge says more are that way */
+  nav { flex: none; position: relative; display: flex; gap: 4px; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; user-select: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav.more-r { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  nav.more-l { mask-image: linear-gradient(90deg, transparent, #000 40px); }
+  nav.more-l.more-r { mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  nav.dragging { cursor: grabbing; } nav.dragging button { pointer-events: none; }
+  /* the breadcrumb: the page Nina brought up, after it went back home, a glyph on the edge to bring it again (the user,
+     2026-12-02); a tap on any tab drops it */
+  #crumb { position: fixed; right: 0; top: 22%; z-index: 20; width: 60px; height: 68px; padding: 0; border: 1px solid rgba(233,221,211,.18);
+           border-right: 0; border-radius: 14px 0 0 14px; background: rgba(20,16,14,.86); color: #e9ddd3; cursor: pointer;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 11px system-ui, sans-serif;
+           box-shadow: 0 6px 20px rgba(0,0,0,.45); --mdc-icon-size: 24px; }
+  #crumb[hidden] { display: none; }
+  nav button { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(233,221,211,.08); color: #c9b8aa;
+               font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; --mdc-icon-size: 18px; }
+  nav button.on { background: #d97757; color: #fff; }
+  .page { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; } .page.on { display: flex; }
+  /* her pages, three kinds (the user, 2026-12-09): home: many cards, collapsed: the page scrolls, no card does;
+     many (settings, two cards or more): the page scrolls, a card may scroll its own part; one (a card opened as its
+     page): the page does not scroll, the card fills it and scrolls inside. Home's clock scrolls with its cards */
+  .page[data-fit="home"] { --list-height: none; }
+  .page:not([data-fit="one"]) > * { flex: none; } /* a scrolling page's cards keep their height (one that clips its own would shrink to nothing) */
+  .page[data-fit="one"] { overflow: hidden; }
+  /* a plugin's settings card its Configure button jumped to: outlined for a moment, so it is seen which one */
+  .page [data-plugin] { scroll-margin-top: 6px; } .page .configure, .page .pointed { outline: 2px solid rgba(232,122,84,.95); outline-offset: -2px; border-radius: 14px; }
+  .page[data-fit="one"] > * { flex: 1; min-height: 0; display: flex !important; flex-direction: column; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
+  .clock h1 { font-size: 3.2em; font-weight: 300; margin: 0; line-height: 1; } .clock div { color: #c9b8aa; }
+  .clock span { opacity: .6; }
+</style></head>
+<body>
+  <nav></nav>
+  <main></main>
+  <button id="crumb" hidden></button>
+  <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
+  <script src="nina-stream.js"></script>
+  <script type="module">
+    import { port } from "./nina-port.js"; // how her screens reach her panel: the only transport (NINA_PANEL: this page's origin)
+    const P = port();
+    import "./nina-shim.js";
+    import { herPages, LOGS, pageOf, stageOwn } from "./nina-pages.js";
+    const q = new URLSearchParams(location.search);
+    // her state, and the page her tools bring up (views.json) and each tool's scene (scenes.json), all before her tabs
+    // exist: a tab tapped while these were still loading ran go() before what it reads was declared ("Cannot access
+    // 'crumb' before initialization", the phone's baseline, 2026-12-19, T9). No await below the tabs, before go()'s state.
+    const [state, conf, scenes] = await Promise.all([
+      P.state().catch(() => ({})),
+      fetch("views.json").then((r) => r.json()).catch(() => ({})),
+      fetch("scenes/scenes.json").then((r) => r.json()).catch(() => ({ tools: {} })), // which scene each tool is
+    ]);
+    const told = state.facts?.settings?.plugins; // [{name, title, web, cards}] or undefined (a panel before plugins)
+    const { pages: PAGES, pluginTools } = await herPages(state, q); // her pages and their cards (nina-pages.js: her face card draws the same)
+    window.__ninaStage.stand(stageOwn(q), location.origin); // her screen tool's videos and photos over this page (F1), its own sources where none is found
+    // the cards that draw their own (not her card base): their scene (or "scene/frame") behind them, rounded as the others (the user, 2026-12-05:
+    // her narration on Home takes "What Nina did"'s scene; her narration's settings and Home Assistant's card had none)
+    const BG = { "nina-narration-card": "habits", "nina-home-log-card": "habits", "nina-narration-settings-card": "music/2", "nina-home-control-card": "glow" };
+    // a plugin's card (its name the third of the triple): data-plugin on it, and the id config-NAME on the plugin's
+    // first, the anchor its Configure button in the Plugins card jumps to (nina-cards.js configCard)
+    const anchored = new Set();
+    const make = (card) => {
+      const el = build(card), plugin = card[2];
+      if (plugin && /^[a-z0-9][a-z0-9-]{0,63}$/.test(plugin)) {
+        el.dataset.plugin = plugin;
+        if (!anchored.has(plugin)) { anchored.add(plugin); el.id = `config-${plugin}`; }
+      }
+      return el;
+    };
+    const build = ([tag, conf]) => {
+      if (tag === "clock") {
+        const d = document.createElement("div"); d.className = "clock";
+        const tick = () => { const n = new Date();
+          d.innerHTML = `<h1>${n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</h1><div>${n.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</div>`; };
+        tick(); setInterval(tick, 10000); return d;
+      }
+      if (tag === "row") { const r = document.createElement("div"); r.className = "row"; r.append(...conf.map(make)); return r; }
+      const el = document.createElement(tag);
+      try { el.setConfig(conf); } catch (e) { const d = document.createElement("div"); d.textContent = `${tag}: ${e.message}`; return d; }
+      if (BG[tag]) { // its scene under a veil, as her domain cards'; the text shadowed to be read
+        // a scene, or one of its frames: its small copy (tools/scene-small.sh), the side panel's cards being narrow and veiled
+        const img = new URL(`scenes/${BG[tag].includes("/") ? BG[tag] : BG[tag] + "/1"}.sm.webp`, location.href).href;
+        el.style.setProperty("--nina-card-bg", `linear-gradient(180deg, rgba(20,16,14,.66), rgba(20,16,14,.78)), url("${img}") center / cover, #14100e`);
+        el.style.setProperty("--nina-card-shadow", "0 1px 2px rgba(0,0,0,.85)");
+        el.style.display = "block"; el.style.borderRadius = "14px"; el.style.overflow = "hidden";
+      }
+      return el;
+    };
+    const nav = document.querySelector("nav"), main = document.querySelector("main"), pages = {};
+    for (const p of PAGES) {
+      const sec = document.createElement("section"); sec.className = "page"; sec.dataset.path = p.path;
+      sec.append(...p.cards.map(make)); main.append(sec); pages[p.path] = sec;
+      sec.dataset.fit = p.path === "home" ? "home" : p.cards.length === 1 && p.cards[0][0] !== "row" && sec.children.length === 1 ? "one" : "many";
+      if (sec.dataset.fit === "one") sec.firstElementChild.setAttribute("data-fill", "");
+      const b = document.createElement("button"); b.dataset.path = p.path; b.title = p.title;
+      b.innerHTML = `<ha-icon icon="${p.icon}"></ha-icon><span>${p.title}</span>`;
+      b.addEventListener("click", () => go(p.path, true)); nav.append(b);
+    }
+    // Home Assistant's own interface, full: a tab after Weather, before Surprises, only with its plugin in and on her shell
+    // (the user, 2026-12-05: not beside her voice on her card)
+    const shellNow = () => { try { return window.parent !== window ? window.parent.__ninaShell : null; } catch { return null; } };
+    if (Array.isArray(told) && told.some((p) => p.name === "home-assistant") && shellNow()?.mode) {
+      const b = document.createElement("button"); b.className = "ext"; b.title = "Home Assistant: add and configure devices";
+      b.innerHTML = `<ha-icon icon="mdi:home-assistant"></ha-icon><span>Home Assistant</span>`;
+      b.addEventListener("click", () => shellNow()?.mode("ha"));
+      nav.insertBefore(b, nav.querySelector('button[data-path="surprises"]')); // none: at the end
+    }
+    // the tabs past the edge: the wheel scrolls them sideways, the mouse drags them (a drag is not a tap), the faded edges
+    const edges = () => { nav.classList.toggle("more-l", nav.scrollLeft > 2); nav.classList.toggle("more-r", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2); };
+    nav.addEventListener("scroll", edges, { passive: true }); new ResizeObserver(edges).observe(nav);
+    nav.addEventListener("wheel", (e) => {
+      if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault(); nav.scrollLeft += e.deltaY;
+    }, { passive: false });
+    let drag = null;
+    nav.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button === 0) drag = { x: e.clientX, left: nav.scrollLeft, moved: false }; });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 5) { drag.moved = true; nav.classList.add("dragging"); }
+      if (drag.moved) nav.scrollLeft = drag.left - dx;
+    });
+    window.addEventListener("pointerup", () => { if (drag?.moved) setTimeout(() => nav.classList.remove("dragging")); drag = null; });
+    // the page her tools bring up (views.json, read above), home again after return_after seconds without another
+    // opened on a page (her settings, from her app): that page is its home
+    const home = q.get("page") && pages[q.get("page")] ? q.get("page") : "home", back = (conf.return_after || 90) * 1000;
+    let timer, crumb = null; // crumb: the page Nina brought up (her tool), its glyph shown once it went back home
+    const crumbBtn = document.getElementById("crumb");
+    // beside her in her shell, the glyph is hers, on her side (the user, 2026-12-02: on the left screen, as upright): her
+    // shell is told; alone (Home Assistant's frame, a page by itself) the glyph is this page's own
+    const shellOf = () => { try { return window.parent !== window ? window.parent.__ninaShell : null; } catch { return null; } };
+    const showCrumb = (path) => {
+      if (shellOf()?.crumb) { shellOf().crumb(path); return; }
+      const p = PAGES.find((x) => x.path === path); if (!p) return;
+      crumbBtn.innerHTML = `<ha-icon icon="${p.icon}"></ha-icon><span>${p.title.toLowerCase()}</span>`;
+      crumbBtn.title = `${p.title}: again`; crumbBtn.hidden = false;
+    };
+    crumbBtn.addEventListener("click", () => { if (crumb) go(crumb); }); // again, as she brought it up: home after its time, the glyph again
+    let cur = home, curTapped = false;
+    const arm = () => { // the page's time back home, from now (her page, or one tapped: twice as long)
+      clearTimeout(timer);
+      const path = cur;
+      if (path !== home) timer = setTimeout(() => { go(home); if (crumb === path) showCrumb(path); }, curTapped ? back * 2 : back);
+    };
+    // someone using the page (moving over it, scrolling, tapping, a key): its time starts again (the user, 2026-12-02: not
+    // collapsed while it is being used); at most once a second
+    let lastUse = 0;
+    for (const t of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(t, () => {
+      if (cur === home || Date.now() - lastUse < 1000) return;
+      lastUse = Date.now(); arm();
+    }, { passive: true, capture: true });
+    function go(path, tapped) {
+      if (tapped) { if (crumb && shellOf()?.crumb) shellOf().crumb(null, crumb); crumb = null; } // a tab tapped (home or another): the breadcrumb dropped
+      else if (path !== home) crumb = path; // hers: the page she brought up
+      if (tapped || path !== home) crumbBtn.hidden = true; // a page open: no glyph for it (her going home keeps the glyph)
+      for (const [k, s] of Object.entries(pages)) s.classList.toggle("on", k === path);
+      nav.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.path === path); if (b.dataset.path === path && (b.offsetLeft < nav.scrollLeft || b.offsetLeft + b.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollTo({ left: b.offsetLeft - 24, behavior: "smooth" }); }); // its tab in sight (the row alone, never the page)
+      cur = path; curTapped = !!tapped; arm();
+    }
+    go(q.get("page") && pages[q.get("page")] ? q.get("page") : home);
+    // opened with a plugin's settings named (…#config-NAME): her settings page, at that plugin's card
+    const named = /^#config-[a-z0-9-]+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+    if (named && pages.settings?.contains(named)) { go("settings", true); requestAnimationFrame(() => named.scrollIntoView({ block: "start" })); }
+    window.ninaGo = (path) => { if (pages[path]) go(path, true); }; // her shell's gear: this page's settings again, whatever tab was left open
+    if (Array.isArray(told)) conf.tools = { ...(conf.tools || {}), ...pluginTools }; // each plugin's tools bring its pages up
+    const viewOf = (e) => { const t = (conf.tools || {})[e.name]; if (!t) return null; return typeof t === "string" ? t : t[(e.args || {}).intent] || t["*"] || null; };
+    // for her shell's switch (the active card kept between portrait and landscape, the user 2026-12-02): which page a tool
+    // brings up, opening it as hers, and what this page shows (hers still up, or its glyph)
+    // views.json's page, else the page with a card of its scene (nina-pages.js pageOf: the routines' Home, its card there)
+    window.ninaPageFor = (name, args) => { const v = pageOf(PAGES, conf, scenes, name, args); return v && pages[v] ? v : null; };
+    // cardOf: the card on a page that shows a tool: one that names it (a domain card's tools), else one of its scene
+    // (scenes.json's tools; her logs by LOGS: the narration is explain's)
+    const cardOf = (path, tool) => {
+      const sc = scenes.tools?.[tool], els = [...(pages[path]?.querySelectorAll("*") || [])].filter((el) => el.localName.includes("-") && el.c);
+      return els.find((el) => (el.tools || []).includes(tool))
+        || (sc && els.find((el) => (el.c.scene || LOGS[el.localName] || el.sceneName) === sc)) || null;
+    };
+    // ninaOpenFor: a tool's page brought up as hers, home too, and the card of it there pointed at (scrolled to, lit a
+    // moment); what shows it: that page, or null when nothing of it is there (home, with no card of it: her card shows
+    // it over her face instead). The user, 2026-12-14: her explain glyph (narrate: Home) did nothing, Home or not.
+    window.ninaOpenFor = (name, args) => {
+      const v = window.ninaPageFor(name, args); if (!v) return null;
+      const el = cardOf(v, name);
+      if (v === home && !el) return null;
+      go(v);
+      if (el) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); el.classList.add("pointed"); setTimeout(() => el.classList.remove("pointed"), 1800); }
+      return v;
+    };
+    window.ninaShown = () => ({ path: cur, hers: crumb != null && crumb === cur && cur !== home, crumb: crumbBtn.hidden ? null : crumb });
+    P.stream(); // her panel's one stream on this page (shared with the cards: nina-port.js)
+    // her plugins in or out (an install, an uninstall, her restart that loads them): this page again with theirs, on the page
+    // it was on (the user, 2026-12-03: a plugin's cards appear at once or after her restart, never only after a reload)
+    const builtWith = Array.isArray(told) ? told.map((p) => p.name).sort().join(",") : null;
+    const plugged = (ps) => {
+      if (!Array.isArray(ps)) return;
+      if (ps.map((p) => p.name).sort().join(",") === builtWith) return;
+      const u = new URL(location.href); u.searchParams.set("page", cur); location.replace(u.href);
+    };
+    const stream = P.stream();
+    stream.addEventListener("up", () => P.state().then((st) => plugged(st.facts?.settings?.plugins)).catch(() => {}));
+    stream.addEventListener("ev", (m) => {
+      const e = JSON.parse(m.data);
+      if (e.ev === "settings") plugged(e.plugins);
+      if (e.ev === "tool") { const v = viewOf(e); if (v && pages[v]) go(v); }
+      // her screen tool's weather: her Weather page, when this page is beside her (her face shows it when she is alone)
+      if (e.ev === "stage" && e.show === "weather" && pages.weather) {
+        let face = false; try { face = window.parent !== window && !!window.parent.__ninaShell?.faceStage; } catch { /* another origin */ }
+        if (!face) go("weather");
+      }
+    });
+  </script>
+</body></html>

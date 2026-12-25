@@ -13,4 +13,5 @@ view:
   library: libSettingsView.so
   web: true                # Nina Live's own cards: web/
   launcher: false          # it is the first card of the settings page
-  presentations: [{id: page, kind: settings}]
+  # Nina Live's own page, not a byte of it changed; car.js is put in before it begins
+  presentations: [{id: page, kind: settings, page: "live/side.html?page=settings", before: car.js}]

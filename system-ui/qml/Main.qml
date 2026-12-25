@@ -60,9 +60,9 @@ Window {
                     objectName: "settings"
                     marked: visible ? window.host.markedAt : Qt.rect(0, 0, 0, 0)
                     anchors.fill: parent
-                    anchors.margins: Theme.gap
+                    anchors.margins: whole ? 0 : Theme.gap
                     anchors.topMargin: 0
-                    anchors.bottomMargin: Theme.px(12)
+                    anchors.bottomMargin: whole ? 0 : Theme.px(12)
                     visible: false
                 }
                 Item {

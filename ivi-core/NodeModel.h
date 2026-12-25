@@ -5,6 +5,7 @@
 #include <QJSValue>
 #include <QTimer>
 #include <deque>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -51,6 +52,8 @@ public:
     void revoke() override;
 
     Q_INVOKABLE bool call(const QString& operation, const QVariantMap& arguments = {}, const QJSValue& answer = {});
+    using Answer = std::function<void(bool came, const QVariantMap& reply)>;
+    bool ask(const QString& operation, const QVariantMap& arguments, Answer answer);  // the same, for IVI Core
 
     // ViewLink, on the view node's thread.
     void reached(bool yes) override;
@@ -85,7 +88,7 @@ private:
         QString name, data;
     };
     struct Waiting {
-        QJSValue answer;
+        Answer answer;
         std::unique_ptr<QTimer> bound;
     };
 

@@ -97,6 +97,7 @@ public:
 
     // The plugins as the Plugins card has them, by their names.
     std::vector<CarPlugin> carPlugins() const;
+    bool settingsOf(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer);  // WebPages::Other
 
 signals:
     // Queued, coalesced invalidation for membership, lifecycle and model

@@ -52,6 +52,9 @@ public:
   static QString page(const QString &name, const QString &kind) { return "ivx-card://" + name + "/index.html?kind=" + kind; }
   // view: a QML web view's profile (QQuickWebEngineProfile, one per view) given its link
   Q_INVOKABLE QObject *view(QObject *profile);
+  // what the car puts into Live's own settings page before it begins (ivx-hmi ivi-core/web/WebPages.cpp): her transport, and the
+  // car's one style and data (plugins/settings/web/car.js)
+  Q_INVOKABLE QString beforeSettings() const;
   // id: a page's plugin id in the ledger (ivx manifests/addresses.yaml), by its name; 0: not hers
   static quint32 id(const QString &name);
   void serve(PageView *view, QWebEngineUrlRequestJob *job);

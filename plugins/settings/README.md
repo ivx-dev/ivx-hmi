@@ -1,18 +1,24 @@
 # settings
 
-Nina's settings, id 16, as Nina Live's own cards on a page (`ivi-core/README.md`, "Panels that are a page"). Nina serves it: the node that
+Nina's settings, id 16: Nina Live's own settings page, as Nina Qt shows it (`ivi-core/README.md`, "Panels that are a page"). Nina serves it: the node that
 answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes to it as it is, over ivx's
 `nina_page.art`. The tests have a stand-in; `scripts/with-nina settings` tries it with hers.
 
 | Written by hand | What |
 |---|---|
-| `web/` | the page, first on the Settings page (`presentations: [{kind: settings}]`): which of Live's cards are on it. `web/live/` is Live's, unchanged (NOTICE) |
+| `web/` | `web/live/` is Live's page and all it asks for, not a byte changed (NOTICE; `live.sha256`, and a test compares). `car.js` is put in before the page begins: her transport with the plugins of this car as data, and one style that hides Live's tabs and what only a host has |
 | `apps/SettingsView/impl/` | nothing of its own: `plugins/common/PageView.h` |
 | `apps/SettingsPlugin/impl/` | the stand-in for Nina's node, for the tests |
 
-The Plugins card is Live's one: `page.js` adds the plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`,
-ivx `manifests/ivi_core.art`), to what Nina says of herself, in the fields and branches of Live's rows. A plugin names its branch in
-its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under Services when it has `hosts`,
-else under Skills. Its `description` is the line under its name. What the car cannot do from there (install, switch off) has no button.
+**Nothing of ours draws, hides or moves a part of a card.** What the car lacks is answered in the card's own line ("not in the car yet"). The page has
+the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`): plugins, who is here, Nina, the
+sound bubble, her models, and a plugin's own card of settings.
+
+The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
+list, `builtin`. A plugin names its branch in its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under
+Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are text:
+"on" and "off", a number, one of the names it lists. They are typed when the car is parked.
+
+To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE.
 
 The rest is generated: `plugins/generate plugins/settings`.

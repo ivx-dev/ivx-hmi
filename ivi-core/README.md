@@ -142,6 +142,9 @@ card may have one button of Core's at the end of its line, and then stands over 
   plugin's. `IVX_PAGES_ADDRESS` (https://…, or http://localhost:… as Nina Live's own page) is what such a frame gets as its Referer, by which YouTube asks who shows it. Where it is not set, no host is reached and `ivx.named` is false. Nothing of a page is kept.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
+- `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,
+  the only one there, and nothing in it is changed: `ivx.js`, `nina.js` (of a card that Nina serves) and `web/car.js` run before it begins. It alone
+  may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and hears `point` when Configure is pressed elsewhere.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.

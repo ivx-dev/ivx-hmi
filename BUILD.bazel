@@ -1,0 +1,2 @@
+
+exports_files(["nina-qt/qt/qml/SettingsWeb.qml"])  # tests/node-plugin/same.sh

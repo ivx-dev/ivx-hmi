@@ -95,10 +95,19 @@ void NodeModel::show() {
 }
 
 bool NodeModel::call(const QString& operation, const QVariantMap& arguments, const QJSValue& answer) {
+    return ask(operation, arguments, [this, answer](bool came, const QVariantMap& reply) {
+        auto* engine = qjsEngine(this);
+        if (!engine || !answer.isCallable()) return;
+        const auto result = answer.call({QJSValue(came), engine->toScriptValue(reply)});
+        if (result.isError()) qWarning("a view's answer function failed: %s", qPrintable(result.toString()));
+    });
+}
+
+bool NodeModel::ask(const QString& operation, const QVariantMap& arguments, Answer answer) {
     if (!available() || waiting_.size() >= MaxCalls || !wake) return false;
     const auto id = ++lastCall_;
     auto& w = waiting_[id];
-    w.answer = answer;
+    w.answer = std::move(answer);
     w.bound = std::make_unique<QTimer>();
     w.bound->setSingleShot(true);
     connect(w.bound.get(), &QTimer::timeout, this, [this, id] {
@@ -126,11 +135,7 @@ void NodeModel::finish(quint64 call, bool came, const QVariantMap& reply) {
     at->second.bound->stop();
     at->second.bound.release()->deleteLater();  // this may be its own signal
     waiting_.erase(at);
-    if (!answer.isCallable()) return;
-    auto* engine = qjsEngine(this);
-    if (!engine) return;
-    const auto result = answer.call({QJSValue(came), engine->toScriptValue(reply)});
-    if (result.isError()) qWarning("a view's answer function failed: %s", qPrintable(result.toString()));
+    answer(came, reply);
 }
 
 void NodeModel::revoke() {

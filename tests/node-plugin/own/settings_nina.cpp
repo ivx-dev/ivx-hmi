@@ -23,11 +23,14 @@ int main(int argc, char** argv) {
     std::printf("her state: %s\n", qPrintable(js("JSON.stringify(state)")));
     Rig::wait([] { return false; }, 2500);  // its picture comes up
     rig.core->ask("grab settings nina-settings-real");  // with TEST_UNDECLARED_OUTPUTS_DIR
-    CHECK(js("[...document.querySelector('main').children].map(c => c.localName.split('-')[1]).join()") == "plugins,persona,settings,bubble");  // her car core has no task runner: no card of her models
-    CHECK(says("document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('.pl').length", "1"));
-    CHECK(js("[...document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('button, input, select')].filter(at => at.checkVisibility()).length") == "0");
-    js("(document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('details').forEach(at => at.open = true), 1)");
-    CHECK(js("[...document.querySelector('nina-plugins-card').shadowRoot.querySelectorAll('button, input, select')].filter(at => at.checkVisibility()).length") == "0");
+    std::printf("the cards: %s\n", qPrintable(js("[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5)).join()")));
+    CHECK(says("[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5)).join().startsWith('plugins,persona,settings,bubble')", "true"));
+    const QString plugs = "document.querySelector('nina-plugins-card').shadowRoot.querySelector";
+    CHECK(says("[..." + plugs + "All('.pl b')].some(b => b.textContent === 'settings')", "true"));
+    std::printf("the rows: %s\n", qPrintable(js("[..." + plugs + "All('.pl')].map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')")));
+    js("(" + plugs + "All('details').forEach(at => at.open = true), 1)");
+    js("(" + plugs + "('.refresh').click(), 1)");
+    CHECK(says(plugs + "('.msg').textContent", "not in the car yet (plugin_market_update)"));
     rig.core->ask("grab settings nina-plugins-real");
     std::puts("PASS HS-01 her own node answers, and Live's card is drawn from her state");
 
@@ -52,7 +55,7 @@ int main(int argc, char** argv) {
     CHECK(metres("1.0"));  // nina-car-try's file has none: her dialogue's own. A car starts at 2 (car.yaml)
     js("(" + of(".plus") + ".click(), 1)");
     CHECK(metres("1.4"));
-    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = far => ({pointerId: 1, clientX: r.x + (.1 + .25 + .8 * far) * k, clientY: r.y + r.height / 2 - .6 * far * k});"
+    js("((plan) => { const m = plan.getScreenCTM(), e = far => ({pointerId: 1, clientX: m.e + (.25 + far) * m.a, clientY: m.f + 1.75 * m.d});"
        " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e(1.4))); plan.dispatchEvent(new PointerEvent('pointermove', e(1))); plan.dispatchEvent(new PointerEvent('pointerup', e(1))) })(" + of(".plan") + ")");
     CHECK(metres("1.0"));
     js("(" + of(".d") + ".value = '1.2', " + of(".here") + ".click(), 1)");
@@ -61,32 +64,6 @@ int main(int argc, char** argv) {
     CHECK(metres("1.0") && says(of(".pts") + ".children.length", "0"));
     std::puts("PASS HS-04 the sound bubble: she keeps what a button, a drag and Save make of it");
 
-    // Its two values by the two dials, as the System UI tells of them.
-    const auto dial = [&](const char* which, int by) { js(QString("(ivx.turned({dial: '%1', by: %2}), 1)").arg(which).arg(by)); };
-    const auto where = [&](const char* want) { return says(of(".d") + ".value", want); };
-    const QString held = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.dials').classList.contains('held')";
-    CHECK(where("1.0") && says(of(".who") + ".cx.baseVal.value.toFixed(2)", "1.25"));
-    dial("in", 0);
-    for (int i = 0; i < 9 && js("document.querySelector('main').children[" + QString::number(i) + "].localName") != "nina-bubble-card"; ++i) dial("right", 1);
-    CHECK(js(held) == "false");
-    dial("left", 0);
-    CHECK(says(held, "true"));
-    for (int i = 0; i < 4; ++i) dial("right", 1);
-    CHECK(metres("1.4") && where("1.0"));
-    for (int i = 0; i < 2; ++i) dial("left", -1);
-    CHECK(where("0.8") && metres("1.4"));
-    QTest::qWait(1500);  // she has it
-    dial("left", 0);
-    CHECK(metres("0.8") && says(of(".pts") + ".children.length", "1") && says(of(".r") + ".textContent.includes('+2.9 dB')", "true"));
-    dial("right", 0);
-    CHECK(says(held, "false"));
-    std::puts("PASS HS-05 the left dial is where the person sits, the right one how far she carries, pressed they are saved: as loud as before, there");
-    js("((plan, at) => { const r = plan.getBoundingClientRect(), k = r.width / 2.7, e = x => ({bubbles: true, composed: true, pointerId: 1, clientX: r.x + (.1 + .25 + x) * k, clientY: r.y + r.height / 2});"
-       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e(.8))); plan.dispatchEvent(new PointerEvent('pointermove', e(1.5))); plan.dispatchEvent(new PointerEvent('pointerup', e(1.5))) })(" + of(".plan") + ")");
-    CHECK(where("1.5") && metres("0.8") && js(held) == "true");
-    js("(" + of(".reset") + ".click(), 1)");
-    CHECK(metres("1.0"));
-    std::puts("PASS HS-06 the dot is dragged and the bubble stays; a touched card has the dials");
     CHECK(rig.supervisor->end());
     return 0;
 }

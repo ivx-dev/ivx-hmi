@@ -1,4 +1,5 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 load(":plugins.bzl", "home_test", "node_plugin")
 
@@ -48,7 +49,15 @@ node_plugin("test_air", "TestAir", nina = True)
 
 node_plugin("narration", "Narration", beside = {"test_air": "TestAir"}, served = True)
 
-node_plugin("settings", "Settings", served = True)
+node_plugin("settings", "Settings", beside = {"counter": "Counter"}, served = True)
+
+# Nina Live's page in it is Live's, to the byte, and all of it.
+sh_test(
+    name = "settings_live_test",
+    srcs = ["same.sh"],
+    args = ["$(rootpath @settings//:live.sha256)", "$(rootpath @settings//:web/car.js)", "$(rootpath //:nina-qt/qt/qml/SettingsWeb.qml)"],
+    data = ["//:nina-qt/qt/qml/SettingsWeb.qml", "@settings//:live", "@settings//:live.sha256", "@settings//:web/car.js"],
+)
 
 node_plugin("timers", "Timers", served = True)
 

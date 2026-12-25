@@ -127,6 +127,7 @@ class PageLink : public QObject {
 public:
     using QObject::QObject;
     QStringList hosts;  // the plugin's
+    WebPages::Other other;  // of the page of the settings; else none
     // Whether a frame within the page may go there.
     Q_INVOKABLE bool framed(const QUrl& to) const { return to.scheme() == "about" || reaches(hosts, to); }
     static bool reaches(const QStringList& hosts, const QUrl& to) {
@@ -149,6 +150,11 @@ public:
     void call(Job* job, const QJsonObject& asked) {
         const auto id = ++last_;
         waiting_[id] = job;
+        if (other && asked["operation"] == "settings_of") {
+            const auto answer = [self = QPointer(this), id](bool came, const QVariantMap& with) { if (self) self->answered(id, came, with); };
+            if (!other(asked["arguments"].toObject().toVariantMap(), answer)) answered(id, false, {});
+            return;
+        }
         emit called(id, asked["operation"].toString(), asked["arguments"].toObject().toVariantMap());
     }
     Q_INVOKABLE void answered(qint64 id, bool came, const QVariantMap& with) {
@@ -448,19 +454,41 @@ public:
         look_.start(1000);
     }
 
-    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, QString* error) override {
+    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, QString* error) override {
         auto link = std::make_unique<PageLink>();
+        // A finished page (`page`) that knows nothing of the car: it has all the room, as an opened panel, and what it is to
+        // find of ours is put in before it begins.
+        QJsonObject finished;
+        for (const auto& p : plugin.ui["presentations"].toArray())
+            if (p.toObject()["kind"] == given && p.toObject().contains("page")) finished = p.toObject();
+        const auto kind = finished.isEmpty() ? given : QString("full");
+        QString before;
+        if (!finished.isEmpty()) {
+            link->other = other;
+            QStringList files{":/ivx/web/ivx.js"};
+            if (plugin.served) files << ":/ivx/web/nina.js";
+            if (finished.contains("before")) files << plugin.web + "/" + finished.value("before").toString();
+            for (const auto& name : files) {
+                QFile file(name);
+                if (!file.open(QIODevice::ReadOnly)) {
+                    *error = "cannot read " + name;
+                    return nullptr;
+                }
+                before += QString::fromUtf8(file.readAll()) + "\n;\n";
+            }
+        }
         link->hosts = plugin.hosts;
         pages_.pages[plugin.name] = {plugin.web, link.get()};
         QUrl url;
         url.setScheme(Scheme);
         url.setHost(plugin.name);
-        url.setPath("/index.html");
-        url.setQuery("kind=" + kind + (shut_.named() ? "&named" : ""));
+        const auto page = finished.value("page").toString();
+        url.setPath("/" + (finished.isEmpty() ? "index.html" : page.section('?', 0, 0)));
+        url.setQuery(finished.isEmpty() ? "kind=" + kind + (shut_.named() ? "&named" : "") : page.section('?', 1));
         QQmlComponent component(engine, QUrl("qrc:/ivx/web/Page.qml"));
         std::unique_ptr<QObject> made(component.createWithInitialProperties(
             {{"model", QVariant::fromValue(model)}, {"link", QVariant::fromValue(static_cast<QObject*>(link.get()))},
-             {"profile", QVariant::fromValue(static_cast<QObject*>(profile_))}, {"address", url}, {"kind", kind}}));
+             {"profile", QVariant::fromValue(static_cast<QObject*>(profile_))}, {"address", url}, {"kind", kind}, {"before", before}}));
         auto* item = qobject_cast<QQuickItem*>(made.get());
         if (!item) {
             *error = made ? QString("not an item") : QString("%1 %2").arg(component.status()).arg(component.errorString());

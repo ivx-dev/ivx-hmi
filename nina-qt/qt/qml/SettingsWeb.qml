@@ -41,7 +41,8 @@ Rectangle {
             injectionPoint: WebEngineScript.DocumentCreation,
             worldId: WebEngineScript.MainWorld,
             // at its creation the page has no element yet: a sheet adopted by the document is there before its first card
-            sourceCode: "(() => { const s = new CSSStyleSheet(); s.replaceSync(" + JSON.stringify(v.css) +
+            // her core the car's: what the car itself puts in, its style among it
+            sourceCode: Presenter.pageHost ? Presenter.pageHost.beforeSettings() : "(() => { const s = new CSSStyleSheet(); s.replaceSync(" + JSON.stringify(v.css) +
                         "); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; })();"
         }]
         // a link of a card's that opens a window of its own (a marketplace's page): the system's browser, not here

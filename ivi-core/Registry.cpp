@@ -560,6 +560,19 @@ quint64 Registry::generation(const QString& id) const {
     return entry ? entry->generation : 0;
 }
 
+bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
+    for (const auto& [id, entry] : entries_) {
+        if (!entry->plugin || entry->plugin->name != given["name"].toString() || entry->plugin->settings.isEmpty()) continue;
+        auto* model = qobject_cast<NodeModel*>(entry->model.get());
+        const bool set = given.contains("set");
+        return model && model->ask(set ? "settings_set" : "settings", given["set"].toMap(), [answer = std::move(answer), declared = entry->plugin->settings.toVariantList()](bool came, QVariantMap reply) {
+            reply["declared"] = declared;
+            answer(came, reply);
+        });
+    }
+    return false;
+}
+
 QQuickItem* Registry::present(const QString& id, const QString& kind) {
     auto* entry = find(id);
     if (!entry || (entry->state != State::Ready && entry->state != State::Active) || entry->creatingPanel)
@@ -591,7 +604,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         entry->moving->setProperty("kind", kind);
         entry->moving->setVisible(true);
     } else {
-        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), &why)
+        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), [this](const auto& given, auto answer) { return settingsOf(given, std::move(answer)); }, &why)
                           : component->createWithInitialProperties(given));
         if (moves && entry->state == before) entry->moving.reset(qobject_cast<QQuickItem*>(object.release()));
     }

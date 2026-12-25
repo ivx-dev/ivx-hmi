@@ -1,6 +1,12 @@
 load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
-exports_files(["config/nina_settings.json", "plugin.yaml"])
+exports_files(["config/nina_settings.json", "live.sha256", "plugin.yaml", "web/car.js"])
+
+filegroup(
+    name = "live",
+    srcs = glob(["web/live/**"]),
+    visibility = ["//visibility:public"],
+)
 
 # settings.tar: the folder as it is installed. Its process is Nina's own, so there is nothing in it for her.
 plugin_folder(

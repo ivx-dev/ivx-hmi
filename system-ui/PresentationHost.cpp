@@ -56,6 +56,7 @@ void PresentationHost::attach(QQuickItem* root) {
         for (auto* own : cards->childItems())
             connect(own, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
     }
+    if (settingsSlot_) connect(settingsSlot_, &QQuickItem::heightChanged, this, &PresentationHost::arrange);
     schedule();
 }
 
@@ -137,6 +138,11 @@ QQuickItem* pageIn(const QQuickItem* frame) {
     auto* content = frame ? frame->property("content").value<QQuickItem*>() : nullptr;
     return content && content->metaObject()->indexOfProperty("dials") >= 0 ? content : nullptr;
 }
+// A page of the settings that has all the room and scrolls by itself: Nina Live's own.
+QQuickItem* wholePage(const QQuickItem* frame) {
+    auto* page = pageIn(frame);
+    return page && page->property("whole").toBool() ? page : nullptr;
+}
 void tellDial(QQuickItem* page, const QString& which, int by = 0) {
     QMetaObject::invokeMethod(page, "dial", Q_ARG(QString, which), Q_ARG(int, by));
 }
@@ -198,6 +204,7 @@ QQuickItem* PresentationHost::marked() const {
 }
 
 QRectF PresentationHost::markedAt() const {
+    if (settingsSlot_ && settingsSlot_->isVisible() && wholePage(settingsCard_)) return {};  // it is all that is there
     if (const auto* page = settingsSlot_ && settingsSlot_->isVisible() ? dialled() : nullptr)
         if (const auto at = page->property("mark").toRectF(); !at.isEmpty()) return page->mapRectToItem(settingsCards_, at);
     const auto* item = marked();
@@ -552,6 +559,11 @@ void PresentationHost::showSettings(const exp::Decision& d) {
         settingsCard_ = section;
         leaveMarked();
     }
+    for (const auto& frame : settings_)
+        if (auto* page = wholePage(frame)) {
+            if (!d.section.empty()) QMetaObject::invokeMethod(page, "point", Q_ARG(QString, QString::fromStdString(d.section)));
+            return;
+        }
     if (section) QMetaObject::invokeMethod(settingsSlot_, "point", Q_ARG(QQuickItem*, section.data()));
     else if (!there) QMetaObject::invokeMethod(settingsSlot_, "toTop");
 }
@@ -564,8 +576,14 @@ void PresentationHost::refreshSettings() {
         if (app.generation != registry_.generation(app.id) || !registry_.isPlugin(app.id)) continue;
         if (state == State::Registered) registry_.initialize(app.id);
         if ((state != State::Ready && state != State::Active) || settings_.value(app.id)) continue;
+        // Where Nina Live's own page is, it has a card in it for each of the others (plugins/settings/web/car.js).
+        if (std::any_of(settings_.begin(), settings_.end(), [](const auto& frame) { return wholePage(frame); })) continue;
         auto* item = registry_.present(app.id, "settings");
         if (!item) continue;  // it has none
+        if (wholePage(item)) {
+            for (const auto& other : std::exchange(settings_, {}))
+                if (other) other->setParentItem(nullptr), other->setVisible(false);
+        }
         cards_.remove(app.id);
         settings_[app.id] = item;
         item->setParentItem(settingsCards_);
@@ -776,6 +794,18 @@ void PresentationHost::arrange() {
     const bool settings = settingsSlot_->isVisible();
     if (!settings && !homeSlot_->isVisible()) return;
     QQuickItem* page = settings ? settingsCards_ : homeCards_;
+    if (settings) {
+        QQuickItem* whole = nullptr;
+        for (const auto& frame : settings_)
+            if (wholePage(frame)) whole = frame;
+        settingsSlot_->setProperty("whole", whole != nullptr);  // then from edge to edge
+        if (whole) {
+            page->setHeight(settingsSlot_->height());
+            whole->setPosition({});
+            whole->setSize(settingsSlot_->size());
+            return;
+        }
+    }
     constexpr qreal Least = 80, Line = 55, Unsaid = 158;  // Live's 64 at the car's scale; a compact one; one that does not say its height
     constexpr qreal Lives = 0.75;  // the settings are Live's cards at 15 pixels a letter; the catalog is at 1.25 times Live's 16
     QList<QQuickItem*> items;

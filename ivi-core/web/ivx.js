@@ -21,6 +21,7 @@
 //                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it.
 //                                     rest: how many places are before it and after it, [n, n]; past them the dial goes on
 //                                     to what is beside the page
+//   "point" {detail: {name}}          on the page of the settings: a person pressed Configure of this plugin elsewhere
 //   ivx.kind                          card, full or pane; of a plugin with `view: {moves: true}` it changes, with the event "state":
 //                                     the same page is the card and then the opened panel, and is not loaded anew
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
@@ -62,6 +63,9 @@ globalThis.ivx = new class extends EventTarget {
     }
     acted() {   // the button's
         this.dispatchEvent(new Event("act"))
+    }
+    pointed(what) {   // the System UI's
+        this.dispatchEvent(new CustomEvent("point", {detail: what}))
     }
     turned(what) {   // the System UI's
         this.dispatchEvent(new CustomEvent("dial", {detail: what}))

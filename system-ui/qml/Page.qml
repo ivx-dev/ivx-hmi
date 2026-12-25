@@ -8,6 +8,7 @@ Item {
     // Live's outline of a card that is pointed at (.pointed, .configure); the page follows it. `marked`: where
     // the right dial stands. `point`: the card that Configure leads to, for a moment.
     property rect marked
+    property bool whole: false      // one page that scrolls by itself has all the room (PresentationHost::arrange)
     function point(card: Item) {
         mark.pointed = card
         mark.show()

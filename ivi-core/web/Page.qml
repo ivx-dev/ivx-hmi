@@ -11,6 +11,7 @@ Content {
     required property QtObject profile
     required property url address
     required property string kind       // changes while it stands, of a page that moves (Registry::present)
+    property string before: ""          // put into a finished page as it begins (WebPages.cpp)
     readonly property bool whole: kind === "full" || kind === "pane"
     onKindChanged: { seen = true; tell() }
     function leave() { anchors.fill = undefined }       // before another Frame takes it
@@ -25,6 +26,12 @@ Content {
     readonly property rect mark: stopped ? Qt.rect(0, 0, 0, 0) : link.mark
     function dial(which: string, by: int) {
         if (listens) web.runJavaScript("ivx.turned(" + link.text({dial: which, by: by}) + ")")
+    }
+    // Configure of a plugin, on the page of the settings: to its card there.
+    property string asked: ""
+    function point(name: string) {
+        asked = name
+        if (listens && asked !== "") web.runJavaScript("ivx.pointed(" + link.text({name: asked}) + ")"), asked = ""
     }
     line: stopped ? qsTr("Its page has stopped") : link.line
     standIn: !stopped && link.standIn
@@ -55,7 +62,7 @@ Content {
     }
     Connections {
         target: content.link
-        function onReady() { content.listens = true; content.tell() }
+        function onReady() { content.listens = true; content.tell(); content.point(content.asked) }
         function onCalled(id, operation, given) {
             if (!content.model.call(operation, given, (came, reply) => content.link.answered(id, came, came ? reply : {})))
                 content.link.answered(id, false, {})
@@ -107,9 +114,11 @@ Content {
         }
         profile: content.profile
         backgroundColor: "transparent"
+        userScripts.collection: content.before === "" ? [] : [{name: "before", sourceCode: content.before,
+            injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld}]
         url: content.address
         settings.javascriptCanOpenWindows: false
-        settings.localStorageEnabled: false
+        settings.localStorageEnabled: content.before !== ""   // a finished page counts on it; the profile keeps it in memory only
         settings.pluginsEnabled: false
         settings.playbackRequiresUserGesture: false     // the Frame's button and the pane's return are the person's, and not the page's
         settings.showScrollBars: false

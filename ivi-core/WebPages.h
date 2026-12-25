@@ -2,6 +2,8 @@
 
 #include "Plugin.h"
 
+#include <QVariantMap>
+#include <functional>
 #include <memory>
 
 class QObject;
@@ -15,8 +17,11 @@ namespace ivx {
 class WebPages {
 public:
     virtual ~WebPages() = default;
+    // For the page of the settings: what a person can set of another plugin of this car, {name}, and set it, {name, set: {key:
+    // value}}. False: it is not there, or has nothing to set. The reply is the plugin's own (SettingsView.h), and `declared`.
+    using Other = std::function<bool(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer)>;
     // A Content of the catalog with the page in it; `kind` is card or full. Null with the reason. The model outlives it.
-    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, QString* error) = 0;
+    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, QString* error) = 0;
 };
 constexpr auto WebView = "web-view/1";  // in `needs` of a plugin with a page, and in what the device offers
 
