@@ -63,6 +63,18 @@ int main() {
     seats.take(5, 1.f, 9, 7400);
     seats.take(5, 1.f, 10, 7500);
     CHECK(stay(7500) == 106);  // the connection was lost between
+    Row brand{"brand", Kind::Word, 0, 1, false, {"IVX", "OTHER"}};
+    brand.fixed = true;
+    Readings car({brand});
+    car.take(0, 1.f, 1, 1000);
+    CHECK(car.at(0, 1000) == 1.f && car.at(0, 1000000000) == 1.f);
+    car.take(0, std::nullopt, 2, 2000);
+    CHECK(!car.at(0, 2000));
+    car.take(0, 0.f, 3, 3000);
+    CHECK(car.at(0, 3000) == 0.f);
+    car.restart();
+    CHECK(!car.at(0, 3001));
+    std::puts("PASS what is fixed in a car counts as the Databroker holds it, until the connection ends");
     std::puts("PASS a stay is one unbroken stretch of taken, and no number comes twice");
     std::puts("PASS a number counts when it was published while we listened, for five seconds, and only inside its limits");
 }

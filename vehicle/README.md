@@ -86,4 +86,5 @@ A plugin in a repository of its own takes `vehicle/link` from here, and copies n
   simulated vehicle, `Databroker.h`), `:databroker_program` and `:testdata`.
 - **CMake**, with the target's SDK: `add_subdirectory(<ivx-hmi>/vehicle/link vehicle_link)` and link `vehicle_link`.
 - **A simulated vehicle repeats itself.** A value counts only when it is published again while the plugin listens, and for
-  five seconds: one that is published once is never seen.
+  five seconds: one that is published once is never seen. An attribute (the car's brand, the driver's side) the Databroker
+  tells only when it changes, however often it is published: its row says `fixed`, and what is held counts.

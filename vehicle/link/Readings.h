@@ -26,6 +26,9 @@ struct Row {
     std::vector<std::string_view> words{};  // of a Word; another is not a reading
     uint32_t age = 5000;      // ms that one publication counts
     bool stays = false;       // each unbroken stretch of it not being 0 has a number
+    // An attribute of the car, as its brand: the Databroker tells it when a subscription begins and never again, for it drops
+    // an equal value of whatever is not continuous. So what it holds counts, however old, for as long as we are connected.
+    bool fixed = false;
 };
 
 struct Reading {
@@ -55,11 +58,11 @@ public:
         r.published = published;
         if (value && !(*value >= is.low && *value <= is.high)) value.reset();
         if (!value) return r.value.reset();
-        if (!fresh) return;
+        if (!fresh && !is.fixed) return;
         const auto before = at(row, now);
         const uint64_t stay = !is.stays || *value == 0 ? 0 : before && before->stay ? before->stay : ++stays_;
         r.value = Reading{*value, std::move(list), stay};
-        r.until = now + is.age;
+        r.until = is.fixed ? UINT64_MAX : now + is.age;
     }
     std::optional<Reading> at(size_t row, uint64_t now) const {
         const auto& r = held_[row];

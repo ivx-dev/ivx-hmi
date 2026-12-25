@@ -878,6 +878,27 @@
       "description": "IsServiceDue"
      }
     }
+   },
+   "VehicleIdentification": {
+    "children": {
+     "Brand": {
+      "datatype": "string",
+      "description": "Vehicle brand or manufacturer.",
+      "type": "attribute"
+     },
+     "Model": {
+      "datatype": "string",
+      "description": "Vehicle model.",
+      "type": "attribute"
+     },
+     "Year": {
+      "datatype": "uint16",
+      "description": "Model year of the vehicle.",
+      "type": "attribute"
+     }
+    },
+    "description": "Attributes that identify a vehicle.",
+    "type": "branch"
    }
   }
  }

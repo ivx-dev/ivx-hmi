@@ -160,6 +160,18 @@ int main(int, char** argv) {
         CHECK(within(8000, [&] { return list({}) && (std::this_thread::sleep_for(100ms), faults.now()[0] == 0.f); }) && faults.now()[0]->list.empty());
         CHECK(list({"B1A00", "C0101"}) && within(1000, [&] { return faults.now()[0] && faults.now()[0]->list == Words{"B1A00", "C0101"}; }) && faults.now()[0] == 2.f);
         CHECK(list({"1", "2", "3", "4"}) && within(1000, [&] { return !faults.now()[0]; }));  // more than the row allows
+        // An attribute that was said before anybody listened, and is said again and again: the Databroker tells of it once.
+        const auto brand = [&](const char* is) { return put("Vehicle.VehicleIdentification.Brand", [&](auto& v) { v.set_string(is); }); };
+        const char* const Brand = "Vehicle.VehicleIdentification.Brand";
+        CHECK(brand("IVX") && brand("IVX"));
+        ivx::vehicle::Row fixed{Brand, Kind::Word, 0, 1, false, {"OTHER", "IVX"}};
+        Broker moving({databroker->address(), "", "", "", ""}, {fixed}, [](const std::string&) {});
+        fixed.fixed = true;
+        Broker standing({databroker->address(), "", "", "", ""}, {fixed}, [](const std::string&) {});
+        CHECK(within(8000, [&] { return brand("IVX") && standing.now()[0] == 1.f; }));
+        for (int i = 0; i < 70; ++i) CHECK(brand("IVX") && (std::this_thread::sleep_for(100ms), standing.now()[0] == 1.f) && !moving.now()[0]);     // longer than an age
+        CHECK(brand("OTHER") && within(1000, [&] { return standing.now()[0] == 0.f; }));
+        std::puts("PASS VO-09 a car's attribute counts although nothing is ever published of it again");
         std::puts("PASS VO-08 a list of words is read; an empty one is an answer");
         std::puts("PASS VO-07 a switch and a word are read and asked for; a word or a type that the table does not have is no reading");
     }
