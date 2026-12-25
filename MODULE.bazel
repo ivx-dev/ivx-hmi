@@ -204,3 +204,9 @@ local_path_override(
     module_name = "fm_radio",
     path = "plugins/fm_radio",
 )
+
+bazel_dep(name = "profile", version = "0.1.0")
+local_path_override(
+    module_name = "profile",
+    path = "plugins/profile",
+)

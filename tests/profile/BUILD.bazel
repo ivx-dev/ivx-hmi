@@ -1,0 +1,14 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
+# The active profile's process alone, asked as a plugin and a login would: it has no view (plugins/profile/README.md).
+cc_test(
+    name = "profile_test",
+    size = "small",
+    srcs = ["profile_test.cc"],
+    args = ["$(rootpath @profile//apps/ProfilePlugin/main:profile)", "$(rootpath @profile//:config/profile.json)"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = ["@profile//:config/profile.json", "@profile//apps/ProfilePlugin/main:profile"],
+    # TIPC's names are the namespace's: nothing outside is met.
+    tags = ["block-network", "resources:tipc:1"],
+    deps = ["@profile//apps/ProfilePlugin/lib:profile_lib"],
+)

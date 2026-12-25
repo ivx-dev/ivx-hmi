@@ -1,0 +1,8 @@
+package system.profile
+
+import system.ivx_plugin.*
+
+composition ProfilePlugin { prototype ProfilePlugin profile_plugin }    // a process
+
+// What is deployed. It has no view, and no image has it yet (package.art).
+cluster Applications { composition ProfilePlugin profile }

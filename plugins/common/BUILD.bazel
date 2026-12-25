@@ -5,7 +5,7 @@ package(default_visibility = ["//visibility:public"])
 
 # What every plugin and IVI Core share (README.md). The generated files are committed:
 # plugins/generate plugins/common.
-exports_files(["net/Server.h", "proto/system/nina_page/nina_page.options", "proto/system/nina_page/nina_page.proto", "proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
+exports_files(["net/Server.h", "proto/system/profile/profile.options", "proto/system/profile/profile.proto", "proto/system/nina_page/nina_page.options", "proto/system/nina_page/nina_page.proto", "proto/system/ivx_plugin/ivx_plugin.options", "proto/system/ivx_plugin/ivx_plugin.proto"])
 
 node_messages(
     name = "messages",
@@ -30,6 +30,16 @@ cc_library(
     hdrs = ["lib/ivx_plugin_codecs.hh"],
     includes = ["."],
     deps = [":messages", "@pero_theia//platform/runtime:node_library_headers"],
+)
+
+# The active profile's (plugins/profile), for each plugin that follows it.
+node_messages(
+    name = "profile_messages",
+    imports = ["proto/system/ivx_plugin/ivx_plugin.proto"],
+    options = "proto/system/profile/profile.options",
+    package = "profile",
+    proto = "proto/system/profile/profile.proto",
+    deps = [":messages"],
 )
 
 # IVI Core's own node, as generated; its handlers are in //ivi-core/node.
@@ -74,7 +84,7 @@ cc_library(
     includes = ["."],
 )
 
-# A profile's settings (ProfileSettings.h): no plugin uses them yet.
+# A profile's settings (ProfileSettings.h), of the profile that plugins/profile says is active.
 cc_library(
     name = "profile_settings",
     hdrs = ["ProfileSettings.h"],

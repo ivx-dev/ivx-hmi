@@ -1,0 +1,13 @@
+// Made by plugins/generate from system/profile/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_profile;
+
+import "system/profile/profile.proto";
+
+service ProfileReading {
+    rpc Now(ProfileNow) returns (ActiveProfile);
+}
+
+service ProfileSwitching {
+    rpc Switch(ProfileSwitch) returns (ProfileAnswer);
+}

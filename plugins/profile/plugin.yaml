@@ -1,0 +1,8 @@
+# The active profile (IVX-INF 4.6, IVX-SEC 4.1): no view, and not in an image yet. README.md
+name: profile
+id: 22                     # ivx manifests/addresses.yaml
+version: 0.1.0
+targets: [ivx]
+needs: [ivx-view/2]
+system:
+  folders: [state]         # its epoch, which only grows, across restarts too

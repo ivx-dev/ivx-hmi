@@ -12,6 +12,7 @@ repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where
 may have files already: they stay as they are.
 
 A plugin whose model has no composition of a view (plugins/notices) has its process made anew, and nothing else.
+plugins/profile has its model from ivx's main too: every plugin that follows the active profile shares it.
 
 A card that Nina serves (`served_by: nina` in its plugin.yaml) has its model from ivx's main (manifests/nina_NAME.art), as the shared packages: it is
 nina_NAME, its nodes are NAMEPlugin, in her process, and NAMEView.
@@ -44,7 +45,7 @@ if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
 # What all plugins share is ivx's, on its main; a build has the files made from it.
-for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "vehicle_observer"):
+for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "vehicle_observer", "profile"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{package}.art", timeout=30) as r:
@@ -67,8 +68,11 @@ if name == "common":
         # The messages of a card that Nina serves as a page, for each such card to import.
         subprocess.run(["artheia", "gen-fc-lib", "system/nina_page/package.art", "--out", "page", "--proto-out", "page/proto"],
                        cwd=out, check=True)
+        # The active profile's, for each plugin that follows it (plugins/profile).
+        subprocess.run(["artheia", "gen-fc-lib", "system/profile/package.art", "--out", "profile", "--proto-out", "profile/proto"],
+                       cwd=out, check=True)
         for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*"), *out.glob("words/proto/system/ivx_plugin/*"),
-                  *out.glob("page/proto/system/nina_page/*")]:
+                  *out.glob("page/proto/system/nina_page/*"), *out.glob("profile/proto/system/profile/*")]:
             to = here / ("lib" if f.suffix == ".hh" else pathlib.Path("proto/system", f.parent.name)) / f.name
             if f.name not in ("CorePort_netgraph.hh", "BUILD.bazel"):  # it calls nobody; ours are in BUILD.bazel here
                 to.parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +132,11 @@ if served:
         subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
                         "--composition", process, *library], cwd=here, stdout=subprocess.DEVNULL, check=True)
 elif not new and not re.search(rf"^composition\s+{Node}View\b", (here / f"system/{package}/component.art").read_text(), re.M):
-    # It has no view (its model says so: no composition of one): its process alone, of the scaffold's last steps.
+    # It has no view (its model says so: no composition of one): its process alone, of the scaffold's last steps. A
+    # package that every plugin shares (plugins/profile) has its model from ivx's main, as fetched above.
+    shared = top / "plugins/common/system" / package / "package.art"
+    if shared.exists():
+        shutil.copyfile(shared, here / f"system/{package}/package.art")
     subprocess.run(["artheia", "gen-fc", f"system/{package}/component.art", "--out", "apps", "--proto-out", "proto",
                     "--composition", f"{Node}Plugin"], cwd=here, stdout=subprocess.DEVNULL, check=True)
 else:

@@ -27,6 +27,13 @@ endif()
 # The left pane (IVX-HMI 20.11a) under Experience's rules. Needs metis' runtime (meta-ivx's recipe metis-rt).
 option(IVX_PANE_RULES "Let the rules decide of the left pane" OFF)
 
+# The active profile's node (plugins/profile, ivx s-fd30baf8) and the plugins that follow it. OFF: no image takes it;
+# it is built and tested with Bazel only (plugins/profile/README.md), so ON is refused until an image's build has it.
+option(IVX_PROFILES "Install the active profile's node (plugins/profile)" OFF)
+if(IVX_PROFILES)
+    message(FATAL_ERROR "IVX_PROFILES: the active profile's node is in no image yet; it is built with Bazel (plugins/profile/README.md)")
+endif()
+
 # Nina Qt (nina-qt/, moved from nina-car with its history): her car window only (NINA_QT_CAR), with its tests,
 # while it is joined to IVI Core's loader and page host. OFF: the image builds nina-qt/qt by itself. Needs Qt Protobuf/Grpc.
 option(IVX_NINA_QT "Build Nina Qt's car window (nina-qt/qt) and its tests" OFF)

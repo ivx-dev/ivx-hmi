@@ -16,7 +16,15 @@ namespace ivx::plugin {
 // state/<plugin>/profiles/<profile>/settings, written as Settings writes its own. A request carries the revision it was
 // made at: after a profile is chosen, or another set, it is stale and changes nothing anywhere.
 //
-// No plugin uses it yet: who chooses the profile, and how a plugin is told, is not decided (ivx s-fd30baf8).
+// Who chooses the profile: the node of plugins/profile, which tells each switch with its epoch (ivx manifests/profile.art).
+// A profile's name (ivx manifests/profile.art): a folder's, and no way out of it; 31 at most, the field's end counted.
+inline bool profileName(const std::string& p) {
+    if (p.empty() || p.size() > 31) return false;
+    for (const char c : p)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+    return true;
+}
+
 template <class Message> class ProfileSettings {
 public:
     enum class Set { Done, Wrong, NotKept, Stale };  // only Done changes anything
@@ -48,12 +56,7 @@ public:
         return Set::Done;
     }
 
-    static bool named(const std::string& p) {  // a folder's name, and no way out of it
-        if (p.empty() || p.size() > 32) return false;
-        for (const char c : p)
-            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
-        return true;
-    }
+    static bool named(const std::string& p) { return profileName(p); }
 
 private:
     const std::string plugin_;

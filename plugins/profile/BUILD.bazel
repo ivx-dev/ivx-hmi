@@ -1,0 +1,14 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/profile.json", "plugin.yaml"])
+
+# profile.tar: the folder as it would be installed. It has no view, and no image installs it yet (README.md).
+plugin_folder(
+    name = "profile",
+    package = "profile",
+    plugin = "profile",
+    protos = [
+        "//proto/system/profile:profile.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+)
