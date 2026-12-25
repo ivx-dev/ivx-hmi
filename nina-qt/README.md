@@ -6,7 +6,8 @@ right panel of ivx's System UI). Moved here from ivx-dev/nina-car on 24 Dec 2026
 Bazel and with IVI Core's own loader and page host, which take the place of `qt/src/pagehost.*`, `qt/qml/CarCard.qml`
 and `qt/qml/CarPage.qml`.
 
-In ivx-hmi's build her car window and its tests come with one switch, OFF by default, so no image takes it yet:
+The image builds `nina-qt/qt` alone (meta-ivx, package `ivx-nina-view`), and so does the check of a push
+(`.github/workflows/nina-qt.yml`). In ivx-hmi's own build her car window and its tests come with one switch, OFF by default:
 
     cmake -S . -B build -DIVX_NINA_QT=ON [-DFSTTM_LIVE_DIR=PATH/fsttm-live]
     cmake --build build && ctest --test-dir build/nina-qt/qt

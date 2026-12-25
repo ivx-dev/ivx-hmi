@@ -28,7 +28,7 @@ endif()
 option(IVX_PANE_RULES "Let the rules decide of the left pane" OFF)
 
 # Nina Qt (nina-qt/, moved from nina-car with its history): her car window only (NINA_QT_CAR), with its tests,
-# while it is joined to IVI Core's loader and page host. OFF: no image takes it yet. Needs Qt Protobuf/Grpc.
+# while it is joined to IVI Core's loader and page host. OFF: the image builds nina-qt/qt by itself. Needs Qt Protobuf/Grpc.
 option(IVX_NINA_QT "Build Nina Qt's car window (nina-qt/qt) and its tests" OFF)
 
 add_subdirectory(experience)

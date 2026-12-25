@@ -1,0 +1,55 @@
+# Nina Qt's car window (nina-qt/) as the IVX image builds it: its tests, and its files as they are installed.
+# Outside the pinned toolchain: the runner's compiler and Qt's own packages. The desktop window and the tests against
+# her core are nina-car's long run, every four hours. From nina-car a29b756, where the view was.
+name: Nina Qt
+on:
+  pull_request:
+    paths: ['nina-qt/**', '.github/workflows/nina-qt.yml']
+  push:
+    branches: [main]
+    paths: ['nina-qt/**', '.github/workflows/nina-qt.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:  # on main a run that has begun ends, and of those that wait the newest stays; elsewhere a newer push ends the older run
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  car:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: {QT_QPA_PLATFORM: offscreen}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # as ivx-dev/.github host.yml
+        with: {persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:  # of whose panel.proto nina-qt/qt/proto has a copy: a test holds them equal, so the two change together
+          repository: nina-ai-dev/fsttm-live
+          ref: df4484f0456560fdd6a88bb73953765eb160d8e6
+          path: deps/fsttm-live
+          persist-credentials: false
+      - name: What the build and its tests need
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ninja-build protobuf-compiler libgl1-mesa-dev libegl1 \
+            libxkbcommon0 libfontconfig1 fonts-dejavu-core libwayland-client0 libwayland-cursor0 libwayland-egl1
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4
+        with:
+          version: 6.12.1
+          modules: qtgrpc qtshadertools qtimageformats
+          aqtversion: '>=3.3'
+          cache: true
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5; for the core that tst_reconnect builds
+        with: {go-version-file: deps/fsttm-live/go.mod, cache-dependency-path: deps/fsttm-live/go.sum}
+      - name: Build
+        run: |
+          cmake -S nina-qt/qt -B "$RUNNER_TEMP/car" -G Ninja -DCMAKE_BUILD_TYPE=Release -DNINA_QT_CAR=ON \
+            -DFSTTM_LIVE_DIR="$GITHUB_WORKSPACE/deps/fsttm-live"
+          cmake --build "$RUNNER_TEMP/car"
+          test -x "$RUNNER_TEMP/car/panel-bridge"  # else tst_reconnect skips itself
+      - run: ctest --test-dir "$RUNNER_TEMP/car" --output-on-failure --no-tests=error
+      - name: Installed as in the image
+        run: |
+          DESTDIR="$RUNNER_TEMP/stage" cmake --install "$RUNNER_TEMP/car" --prefix /usr
+          cd "$RUNNER_TEMP/stage/usr"
+          test -x bin/nina-car && test -s share/ivx/components/nina.json && test -s share/nina/www/personas/booth/neutral.webp
