@@ -72,13 +72,16 @@ private:
             if (!a.admitted) return ignored(q(a.reason));
             waiting_.reset();
             p_.offer.revoked(a.choice);
-            return say("chosen", QJsonObject{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", in["by"].toString()}});
+            // Her word for any hand is "tapped"; whose it was is known here, when it is the pick that was on its way.
+            const bool ours = in["by"] == "tapped" && !by_.isEmpty() && option_ == a.option;
+            return say("chosen", QJsonObject{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", ours ? by_ : in["by"].toString()}});
         }
         if (what == "not_taken" && in["choice"].isString() && in["option"].isString()) {
             const auto open = p_.choices.open();
             const auto a = p_.choices.refused(open ? open->owner : "", word("choice"), word("option"), word("reason"));
             if (!a.carried) return ignored(q(a.reason));
             say("refused", QJsonObject{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", by_}, {"reason", q(a.reason)}, {"carried", true}});
+            by_.clear();
             if (!p_.choices.open()) return;
             again_.number = ++number_;  // it stands: to be pressed once more
             waiting_ = again_;
@@ -127,6 +130,7 @@ private:
         say("admitted_choice", QJsonObject{{"choice", q(a.choice)}});
         p_.offer.revoked(choice_);  // the owner's one before it is closed
         waiting_ = again_ = d;
+        by_.clear();
         join();
     }
     void join() {
@@ -165,6 +169,7 @@ private:
         QJsonObject o{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", by}};
         if (a.carried) {  // its owner answers; until then there is nothing to press, and nothing is chosen
             by_ = by;
+            option_ = a.option;
             told_ = p_.carried.size();
             p_.offer.revoked(a.choice);
             return say("carried", o);
@@ -201,6 +206,7 @@ private:
     std::optional<ivx::experience::View> seen_;
     std::optional<ivx::experience::Decided> waiting_;  // it was before its view
     ivx::experience::Decided again_;                   // the last one, for a pick that its owner did not take
+    std::string option_;                               // the carried one
     QString by_;                                       // whose hand the carried one is
     std::string choice_, shown_;                       // of the decision that Offer has; of the face that is painted
     uint64_t number_ = 0, painted_ = 0;

@@ -139,13 +139,18 @@ for i in range(10):
         h.hears(carried(c, "lake", "touch"), GONE, refused("", "home", "touch", "not painted"), refused("", "home", "dial", "not painted"),
                 refused(c, "home", "voice", "its owner hears that itself"))
         h.send(chosen("answered", c, hers, "said" if hers == "home" else "tapped"), {"not_taken": {"choice": c, "option": "lake", "reason": "no question waits"}})
-        h.hears(chosen("chosen", c, hers, "said" if hers == "home" else "tapped"), {"ignored": {"line": "not_taken", "reason": "nothing of that is on its way"}})
+        h.hears(chosen("chosen", c, hers, "said" if hers == "home" else "touch"), {"ignored": {"line": "not_taken", "reason": "nothing of that is on its way"}})
 h.send(h.view("home", "lake"), decide("r", "home", "lake", answers="owner"), {"press": True})
 h.hears(opened("r"), face("r", n + 1, "home", "lake"), carried("r", "home", "dial"), GONE)
 h.send({"not_taken": {"choice": "r", "option": "home", "reason": "ask again"}})
 h.hears({"refused": {"choice": "r", "option": "home", "by": "dial", "reason": "ask again", "carried": True}}, face("r", n + 2, "home", "lake"))
 h.send(chosen("answered", "r", "lake", "said"))  # by voice alone
 h.hears(chosen("chosen", "r", "lake", "said"), GONE)
+# Her word for any hand is "tapped": whose it was is said when it is the carried one, and not of another's (her panel elsewhere).
+for c, option, by in (("s", "home", "dial"), ("t", "lake", "tapped")):
+    n += 1
+    h.send(h.view("home", "lake"), decide(c, "home", "lake", answers="owner"), {"press": True}, chosen("answered", c, option, "tapped"))
+    h.hears(opened(c), face(c, n + 2, "home", "lake"), carried(c, "home", "dial"), GONE, chosen("chosen", c, option, by))
 print("PASS a question of Nina's: a hand's pick is carried and never admitted, what her core says is chosen, and what it does not take may be picked again")
 
 # Never silence.

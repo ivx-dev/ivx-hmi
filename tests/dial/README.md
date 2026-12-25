@@ -56,7 +56,7 @@ object a line, taken in the order read; it ends with its input. `sh tests/dial/r
 | `{"admitted_choice": {"choice"}}`, `{"refused_choice": {"choice", "reason"}}` | to `decide` |
 | `{"face": {"choice", "painted", "options"}}`, `{"face": null}` | it is painted; it is gone, also when its time is over |
 | `{"admitted": {"choice", "option", "by"}}`, then `{"carried": {"choice", "option"}}` | `by`: voice, touch, dial |
-| `{"carried": {"choice", "option", "by"}}`, later `{"chosen": {"choice", "option", "by"}}` | for a choice that its owner answers: never `admitted`; `chosen` is what `answered` said. A `refused` with `"carried": true` is what she did not take, and the face comes again |
+| `{"carried": {"choice", "option", "by"}}`, later `{"chosen": {"choice", "option", "by"}}` | for a choice that its owner answers: never `admitted`; `chosen` is what `answered` said; its `tapped` is `touch` or `dial` when it is the carried pick. A `refused` with `"carried": true` is what she did not take, and the face comes again |
 | `{"refused": {"choice", "option", "by", "reason"}}` | `choice` is empty for a touch or a press with no face |
 | `{"ignored": {"line", "reason"}}` | a line that cannot be followed |
 
