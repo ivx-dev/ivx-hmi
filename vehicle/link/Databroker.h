@@ -112,7 +112,7 @@ struct Carrier {
             grpc::ClientContext one;
             one.AddMetadata("authorization", "Bearer " + p.token);
             kuksa_v2::ListMetadataRequest what;
-            what.set_root("Vehicle.Cabin.HVAC." + leaf);
+            what.set_root((leaf.rfind("Vehicle.", 0) == 0 ? "" : "Vehicle.Cabin.HVAC.") + leaf);
             kuksa_v2::ListMetadataResponse is;
             if (p.stub->ListMetadata(&one, what, &is).ok() && is.metadata_size()) paths[is.metadata(0).id()] = leaf;
             claim.mutable_provide_actuation_request()->add_actuator_identifiers()->set_path(what.root());

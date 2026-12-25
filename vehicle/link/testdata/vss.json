@@ -613,6 +613,23 @@
         }
        }
       }
+     },
+     "Trunk": {
+      "type": "branch",
+      "description": "Trunk",
+      "children": {
+       "Rear": {
+        "type": "branch",
+        "description": "Rear",
+        "children": {
+         "IsOpen": {
+          "datatype": "boolean",
+          "type": "actuator",
+          "description": "IsOpen"
+         }
+        }
+       }
+      }
      }
     }
    },

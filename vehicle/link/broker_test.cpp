@@ -2,10 +2,12 @@
 #include "Broker.h"
 #include "Databroker.h"
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -151,6 +153,31 @@ int main(int, char** argv) {
         CHECK(vehicle.ready && its.set(0, 1) == Sent::Taken && within(1000, [&] { return its.now()[0] == 1.f; }));
         CHECK(its.set(1, 1) == Sent::Taken && within(1000, [&] { return its.now()[1] == 1.f; }) && its.set(1, 2) == Sent::Unavailable);
         CHECK(vehicle.actuated == 2);
+        // The conditions, at the Databroker itself: nothing of what is refused comes to whoever provides the door.
+        {
+            using ivx::vehicle::Car;
+            auto car = std::make_shared<std::atomic<Car>>(Car::Unknown);
+            auto asked = std::make_shared<std::atomic<int>>(0);
+            const std::string trunk = "Vehicle.Body.Trunk.Rear.IsOpen";
+            test::Carrier doors(provider, {trunk});
+            const std::vector<ivx::vehicle::Row> door{{trunk, Kind::Switch, 0, 1, true}, rows[0]};
+            Broker::To to{databroker->address(), "", "", "", databroker->data + "/actuate.token"};
+            Broker nobody(to, door, [](const std::string&) {});
+            to.car = [car, asked] { ++*asked; return car->load(); };
+            Broker ours(to, door, [](const std::string&) {});
+            CHECK(doors.ready && nobody.set(0, 1) == Sent::NotNow);     // whoever does not say how the car is
+            for (const auto is : {Car::Unknown, Car::Ready, Car::Driving}) {
+                *car = is;
+                for (float value : {0.f, 1.f}) CHECK(ours.set(0, value) == Sent::NotNow);
+            }
+            CHECK(doors.actuated == 0 && *asked == 6);
+            *car = Car::Parked;
+            CHECK(ours.set(0, 1) == Sent::Taken && within(1000, [&] { return doors.actuated == 1; }));
+            *car = Car::Driving;                                        // asked anew each time
+            CHECK(ours.set(0, 0) == Sent::NotNow && doors.actuated == 1 && *asked == 8);
+            CHECK(ours.set(1, 1) == Sent::Taken && *asked == 8);        // no condition: nobody is asked
+            std::puts("PASS VC-04 a door is asked for only while the car is parked; else nothing of it reaches the Databroker");
+        }
         // A list of words: an empty one is known, and not the same as nothing.
         Broker faults({databroker->address(), "", "", "", ""}, {{"Vehicle.Diagnostics.DTCList", Kind::List, 0, 3}}, [](const std::string&) {});
         const auto list = [&](std::vector<std::string> all) {

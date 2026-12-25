@@ -27,3 +27,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install -q "git+https://github.com/perotheia/artheia.git@$artheia"
       - name: Make them again, and the counter from plugins/template
         run: THEIA_ROOT="$RUNNER_TEMP/theia" PATH="$RUNNER_TEMP/venv/bin:$PATH" scripts/generated
+      - name: What is refused as the car is, from the table's main today (nina-narratives)
+        run: |
+          git clone -q --depth 1 https://github.com/nina-ai-dev/nina-narratives.git "$RUNNER_TEMP/narratives"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyyaml
+          "$RUNNER_TEMP/venv/bin/python3" vehicle/link/conditions.py "$RUNNER_TEMP/narratives" --check

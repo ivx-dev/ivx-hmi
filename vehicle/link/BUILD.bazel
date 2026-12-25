@@ -26,7 +26,7 @@ cc_library(
 
 cc_library(
     name = "readings",
-    hdrs = ["Readings.h"],
+    hdrs = ["CarConditions.inc", "Conditions.h", "Readings.h"],
     includes = ["."],
 )
 
@@ -58,6 +58,13 @@ cc_test(
     name = "readings_test",
     size = "small",
     srcs = ["readings_test.cpp"],
+    deps = [":readings"],
+)
+
+cc_test(
+    name = "conditions_test",
+    size = "small",
+    srcs = ["conditions_test.cpp"],
     deps = [":readings"],
 )
 

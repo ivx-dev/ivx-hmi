@@ -240,6 +240,10 @@ Broker::Sent Broker::set(size_t row, float value) const {
     const auto& is = impl_->rows().at(row);
     if (!is.settable || is.kind == Kind::List || token.empty()) return Sent::ReadOnly;
     if (!(value >= is.low && value <= is.high)) return Sent::Unavailable;  // what it would not be read as, nobody is asked for
+    if (conditions::of(is.path) && conditions::refused(is, value, impl_->to.car ? impl_->to.car() : Car::Unknown)) {
+        impl_->log(std::string(is.path) + " was not asked for: not as the car is now");
+        return Sent::NotNow;
+    }
     const auto stub = kuksa::VAL::NewStub(impl_->connect());  // gRPC gives the connection that there is
     const auto until = std::chrono::system_clock::now() + 500ms;
     const auto begin = [&](grpc::ClientContext& context) {

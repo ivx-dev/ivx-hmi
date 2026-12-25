@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
         cases.push_back(*one);
     }
 
-    ivx::vehicle::Broker broker({databroker->address(), "", "", "", databroker->data + "/actuate.token"}, rows,
+    ivx::vehicle::Broker broker({databroker->address(), "", "", "", databroker->data + "/actuate.token", [] { return ivx::vehicle::Car::Parked; }}, rows,
                                 [](const std::string& words) { std::printf("  %s\n", words.c_str()); });
     const auto publish = [&](size_t i) { return provider.put(std::string(rows[i].path), [&](auto& point) { *point.mutable_value() = cases[i].value; }); };
     std::vector<bool> read(rows.size());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Conditions.h"
 #include "Readings.h"
 
 #include <functional>
@@ -19,6 +20,9 @@ public:
         std::string ca, name;    // the file of the certificate, and the name in it; no file: in the clear, for tests
         std::string token;       // the file of our token
         std::string actuate;     // the file of the token that may ask for a setting; no file: nobody may
+        // How the car is, asked anew for each setting that a condition holds for (Conditions.h), on the thread that sets: State
+        // Management, half a second or so. None: it is never known, and those settings are refused.
+        std::function<Car()> car{};
     };
     using Log = std::function<void(const std::string&)>;
 
@@ -29,7 +33,9 @@ public:
     // Hands one setting to whoever provides it, and waits half a second at most for the Databroker. Taken is not done:
     // that is what now() says afterwards. Lost: nobody knows whether it was handed on, and it is not sent again.
     bool settable(size_t row) const;  // there is a token for it
-    enum class Sent { Taken, ReadOnly, Unavailable, Lost };  // Unavailable: nobody provides it, which only a request finds out
+    // Unavailable: nobody provides it, which only a request finds out. NotNow: refused by us, as the car is; the Databroker has heard
+    // nothing of it.
+    enum class Sent { Taken, ReadOnly, Unavailable, Lost, NotNow };
     Sent set(size_t row, float value) const;
 
 private:
