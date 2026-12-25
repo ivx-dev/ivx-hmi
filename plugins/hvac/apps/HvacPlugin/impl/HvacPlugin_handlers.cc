@@ -2,10 +2,12 @@
 
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
+#include "Signals.h"
 #include "model.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iterator>
 #include <optional>
 #include <string_view>
@@ -22,33 +24,35 @@ template <size_t N> void put(char (&to)[N], std::string_view from) { to[from.cop
 
 float tenth(float celsius) { return std::round(celsius * 10) / 10; }  // the last digit of a sensor is no change
 
-// The air, of the Vehicle Observer, or nothing: what it said before is not true any more when it does not answer.
-HvacState read(HvacPluginState& s) {
+// The climate as the vehicle reports it. A zone of which it reports nothing is not there; none is when it is away.
+HvacState read(const HvacPluginState& s) {
     HvacState m{};
-    if (!s.vehicle) {
-        auto vehicle = std::make_unique<netgraph::VehicleObserverRef>();
-        if (!vehicle->connect(100)) return m;
-        s.vehicle = std::move(vehicle);
-    }
-    const auto r = rt::call<CabinAir>(*s.vehicle, CabinAirGet{}, 0, 300);
-    if (r.tag != rt::CallTag::Reply) {
-        s.vehicle.reset();
-        return m;
-    }
-    m.stand_in = r.reply.source != system_vehicle_observer_CarAreaSource_CarAreaSource_CAR_AREA_VEHICLE;
-    for (size_t i = 0; i < r.reply.zone_count && m.zones_count < std::size(m.zones); ++i) {
-        const auto& from = r.reply.zone[i];
-        auto& to = m.zones[m.zones_count++];
-        put(to.name, from.zone);
-        if (from.celsius_count) to.celsius[to.celsius_count++] = tenth(from.celsius[0]);
-        if (from.set_celsius_count) to.set_celsius[to.set_celsius_count++] = tenth(from.set_celsius[0]);
-        if (from.fan_percent_count) to.fan_percent[to.fan_percent_count++] = from.fan_percent[0];
+    m.stand_in = !s.real;
+    if (!s.vehicle) return m;
+    const auto now = s.vehicle->now();
+    for (size_t i = 0; i < now.size(); ++i) {
+        if (!now[i]) continue;
+        const auto& signal = signals()[i];
+        const auto end = m.zones + m.zones_count;
+        const auto z = std::find_if(m.zones, end, [&](const auto& one) { return signal.zone == one.name; });
+        if (z == end) put(z->name, signal.zone), ++m.zones_count;
+        const float value = now[i]->value;
+        if (signal.use == Use::Measured) z->celsius[z->celsius_count++] = tenth(value);
+        if (signal.use == Use::Set) z->set_celsius[z->set_celsius_count++] = tenth(value);
+        if (signal.use == Use::Fan) z->fan_percent[z->fan_percent_count++] = uint32_t(value);
     }
     return m;
 }
 
 enum class What { Set, Fan };
 constexpr std::string_view Settings[] = {" set", " fan"};
+
+// The signal of one setting, by its place in signals(), or nothing: this car has none.
+std::optional<size_t> signalOf(std::string_view zone, What what) {
+    const auto& all = signals();
+    const auto one = std::find_if(all.begin(), all.end(), [&](const auto& s) { return s.zone == zone && s.use == (what == What::Fan ? Use::Fan : Use::Set); });
+    return one == all.end() ? std::nullopt : std::optional(size_t(one - all.begin()));
+}
 
 std::optional<float> reported(const system_hvac_HvacZone& z, What what) {
     if (what == What::Fan) return z.fan_percent_count ? std::optional(float(z.fan_percent[0])) : std::nullopt;
@@ -71,29 +75,15 @@ HvacPhase told(Phase p) {
 
 constexpr float Least[] = {16, 0}, Most[] = {28, 100}, Step = 1;
 
-netgraph::CapabilityGatewayRef* gateway(HvacPluginState& s) {
-    if (!s.gateway) {
-        auto gateway = std::make_unique<netgraph::CapabilityGatewayRef>();
-        if (!gateway->connect(100)) return nullptr;
-        s.gateway = std::move(gateway);
-    }
-    return s.gateway.get();
-}
-
-// How far each setting can be moved: the gateway says what may be set at all, the vehicle where it is.
-void reach(HvacPluginState& s, HvacState& now) {
-    const auto to = now.zones_count ? gateway(s) : nullptr;
-    if (!to) return;
-    const auto r = rt::call<CabinAirCans>(*to, CabinAirCansGet{}, 0, 300);
-    if (r.tag != rt::CallTag::Reply) return s.gateway.reset();
+// How far each setting can be moved: our token says what may be set at all, the vehicle where it is.
+void reach(const HvacPluginState& s, HvacState& now) {
     for (size_t i = 0; i < now.zones_count; ++i) {
         auto& z = now.zones[i];
-        const auto can = std::find_if(r.reply.zone, r.reply.zone + r.reply.zone_count, [&](const auto& one) { return std::string_view(one.zone) == z.name; });
-        const bool any = can != r.reply.zone + r.reply.zone_count;
         for (const auto what : {What::Set, What::Fan}) {
             const auto is = reported(z, what);
+            const auto signal = signalOf(z.name, what);
             (what == What::Fan ? z.fan_reach : z.set_reach) =
-                !any || !(what == What::Fan ? can->fan : can->celsius) ? HVAC_FIXED
+                !signal || !s.vehicle->settable(*signal) ? HVAC_FIXED
                 : !is ? HVAC_REACH_UNKNOWN : *is <= Least[int(what)] ? HVAC_LOWEST : *is >= Most[int(what)] ? HVAC_HIGHEST : HVAC_BETWEEN;
         }
     }
@@ -157,7 +147,7 @@ template <class Wanted> HvacAnswer ask(HvacPlugin& node, HvacPluginState& s, con
     const auto zones = s.now.zones, end = zones + s.now.zones_count;
     const auto z = std::find_if(zones, end, [&](const auto& one) { return std::string_view(one.name) == zone; });
     if (z == end) return answer(PLUGIN_NO_SUCH, s);
-    // What the car keeps itself, and what it says nothing of, is not asked for: the gateway is not troubled with it.
+    // What the car keeps itself, and what it says nothing of, is not asked for.
     if (const auto can = what == What::Fan ? z->fan_reach : z->set_reach; can == HVAC_FIXED || can == HVAC_REACH_UNKNOWN) return answer(PLUGIN_REFUSED, s);
     const auto name = named(zone, what);
     const std::optional<float> wanted = wantedOf(s.requests.ahead(name, reported(*z, what)));
@@ -171,18 +161,11 @@ template <class Wanted> HvacAnswer ask(HvacPlugin& node, HvacPluginState& s, con
 void send(HvacPluginState& s, uint32_t number, const std::string& name) {
     const auto wanted = s.requests.next(name, number);
     if (!wanted) return;  // another was asked for since: only that one is sent
-    const auto to = gateway(s);
-    if (!to) return s.requests.sent(name, number, false);
-    CabinAirSet m{};
     const auto space = name.rfind(' ');
-    put(m.zone, name.substr(0, space));
-    if (name.substr(space) == Settings[int(What::Fan)]) m.fan_percent[m.fan_percent_count++] = uint32_t(*wanted);
-    else m.set_celsius[m.set_celsius_count++] = *wanted;
-    const auto answer = rt::call<CabinAirAnswer>(*to, m, 0, 700);
-    if (answer.tag != rt::CallTag::Reply) s.gateway.reset();  // it may have been handed on: only the vehicle can say
-    s.requests.sent(name, number, answer.tag != rt::CallTag::Reply ||
-                    answer.reply.taken == system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN ||
-                    answer.reply.taken == system_vehicle_observer_CabinAirTaken_CabinAirTaken_CABIN_AIR_TAKEN_UNKNOWN);
+    const auto signal = signalOf(std::string_view(name).substr(0, space), name.substr(space) == Settings[int(What::Fan)] ? What::Fan : What::Set);
+    using Sent = ivx::vehicle::Broker::Sent;
+    const auto sent = signal && s.vehicle ? s.vehicle->set(*signal, *wanted) : Sent::ReadOnly;
+    s.requests.sent(name, number, sent == Sent::Taken || sent == Sent::Lost);  // lost: it may have been handed on, and only the vehicle can say
 }
 
 // While something is open the vehicle is asked more often.
@@ -199,6 +182,14 @@ void HvacPlugin::init(HvacPluginState& s) {
     put(s.now.stamp.start, s.start);
     s.now.stamp.revision = 1;
     pg_watch<HvacState>([this] { rt::post_info(*this, "listeners"); });
+    const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
+    s.real = set("IVX_VEHICLE_KIND") == "vehicle";
+    if (const auto address = set("IVX_VEHICLE_BROKER"); !address.empty())
+        s.vehicle = std::make_unique<ivx::vehicle::Broker>(
+            ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN"),
+                                     set("IVX_VEHICLE_BROKER_ACTUATE")},
+            rows(), [this](const std::string& words) { log().info(words.c_str()); });
+    else log().warn("no Databroker is named (IVX_VEHICLE_BROKER): nothing is known of the climate");
     const ivx::plugin::Identity me{tipc_instance(), "hvac", s.start, "0.1.0", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);

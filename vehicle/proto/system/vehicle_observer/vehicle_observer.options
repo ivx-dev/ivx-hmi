@@ -8,15 +8,5 @@
 # (also: fixed_count, fixed_length, int_size, type:FT_*).
 
 system_vehicle_observer.CarArea.cell   max_count:1
-system_vehicle_observer.CabinZone.zone   max_size:16
-system_vehicle_observer.CabinZone.celsius   max_count:1
-system_vehicle_observer.CabinZone.set_celsius   max_count:1
-system_vehicle_observer.CabinZone.fan_percent   max_count:1
-system_vehicle_observer.CabinAir.zone   max_count:8
 system_vehicle_observer.CabinSeat.position   max_size:16
 system_vehicle_observer.CabinSeats.seat   max_count:8
-system_vehicle_observer.CabinAirSet.zone   max_size:16
-system_vehicle_observer.CabinAirSet.set_celsius   max_count:1
-system_vehicle_observer.CabinAirSet.fan_percent   max_count:1
-system_vehicle_observer.CabinAirCan.zone   max_size:16
-system_vehicle_observer.CabinAirCans.zone   max_count:8

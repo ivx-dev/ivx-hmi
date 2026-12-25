@@ -14,11 +14,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -40,6 +42,7 @@ struct Databroker {
         ::unlink(file.c_str());
         pid = ::fork();
         if (pid) return;
+        ::prctl(PR_SET_PDEATHSIG, SIGKILL);  // it does not outlive a test that is killed
         execl(program.c_str(), program.c_str(), "--address", "127.0.0.1", "--port", "0", "--enable-unix-socket", "--unix-socket", file.c_str(),
               "--vss", vss.c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure",
               open ? "--disable-authorization" : nullptr, nullptr);
@@ -86,7 +89,8 @@ struct Provider {
     bool none(const std::string& path) { return put(path, [](auto&) {}); }
 };
 
-// The vehicle that carries out what is asked for, of the front seats' air if nothing else is said: it publishes the value.
+// The vehicle that carries out what is asked for, of the front seats' air if nothing else is said: it publishes the value,
+// or does what `carry` says.
 struct Carrier {
     Provider& provider;
     grpc::ClientContext context;
@@ -95,9 +99,12 @@ struct Carrier {
     std::thread thread;
     bool ready = false;
     std::atomic<int> actuated{0};  // what reached the vehicle to be carried out (INF-T13 counts it)
+    std::atomic<bool> over{false};  // the Databroker has gone
+    std::function<void(const std::string&, const kuksa_v2::Value&)> carry;
 
-    explicit Carrier(Provider& p, std::vector<std::string> leaves = {"Station.Row1.Driver.Temperature", "Station.Row1.Passenger.Temperature", "Station.Row1.Driver.FanSpeed"})
-        : provider(p) {
+    explicit Carrier(Provider& p, std::vector<std::string> leaves = {"Station.Row1.Driver.Temperature", "Station.Row1.Passenger.Temperature", "Station.Row1.Driver.FanSpeed"},
+                     std::function<void(const std::string&, const kuksa_v2::Value&)> how = {})
+        : provider(p), carry(std::move(how)) {
         context.AddMetadata("authorization", "Bearer " + p.token);
         stream = p.stub->OpenProviderStream(&context);
         kuksa_v2::OpenProviderStreamRequest claim;
@@ -120,8 +127,11 @@ struct Carrier {
             for (kuksa_v2::OpenProviderStreamResponse m; stream->Read(&m);)
                 for (const auto& one : m.batch_actuate_stream_request().actuate_requests()) {
                     ++actuated;
-                    provider.put(paths[one.signal_id().id()], [&](auto& point) { *point.mutable_value() = one.value(); });
+                    const auto& leaf = paths[one.signal_id().id()];
+                    if (carry) carry(leaf, one.value());
+                    else provider.put(leaf, [&](auto& point) { *point.mutable_value() = one.value(); });
                 }
+            over = true;
         });
     }
     ~Carrier() {

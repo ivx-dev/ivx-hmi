@@ -1,7 +1,6 @@
 package system.hvac
 
 import system.ivx_plugin.*
-import system.vehicle_observer.*
 
 composition HvacPlugin { prototype HvacPlugin hvac_plugin }    // a process
 composition HvacView   { prototype HvacView   hvac_view }      // a library (gen-fc --library)
@@ -10,11 +9,7 @@ composition HvacView   { prototype HvacView   hvac_view }      // a library (gen
 composition HvacWiring {
     prototype HvacPlugin process
     prototype HvacView   view
-    prototype VehicleObserver vehicle
-    prototype CapabilityGateway gateway
     connect view.control to process.control
-    connect process.air to vehicle.air
-    connect process.vehicle to gateway.capability
 }
 
 // What is deployed. The view is not: the process that loads it is another system's.

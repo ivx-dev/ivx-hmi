@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
 
     const auto air = now("how warm is it in here");
     CHECK(air.contains("\"driver\"") && air.contains("21.5") && air.contains("\"set_celsius\":[22]") && air.contains("\"fan_percent\":[0]") && air.contains("\"stand_in\":true"));
-    CHECK(air.contains("\"rear\"") && air.count("celsius\"") == 2);
+    CHECK(!air.contains("\"rear\"") && air.count("celsius\"") == 2);  // nothing is known of it
     std::puts("PASS HN-01 she reads each zone; a fan that is off is 0, and what is not known is not there");
 
     CHECK(rig.vehicle("air none\n") && rig.core->says("hvac", "hvac.line", "no sensor yet", 5000));

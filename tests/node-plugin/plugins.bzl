@@ -11,7 +11,11 @@ def _parts(package, node, model = None):
         "@%s//:config/%s.json" % (package, model),
     ]
 
-def node_plugin(package, node, nina = False, beside = {}, vehicle = False, served = False):
+# A vehicle's climate behind the Databroker itself, for a plugin with a connection of its own (vehicle/link/simulator.cc).
+_SIMULATOR = ["@ivx_hmi//vehicle/link:vehicle-simulator", "@ivx_hmi//vehicle/link:databroker_program", "@ivx_hmi//vehicle/link:testdata/key.pub"]
+_KEYS = ["@ivx_hmi//vehicle/link:testdata"]
+
+def node_plugin(package, node, nina = False, beside = {}, vehicle = False, databroker = False, served = False):
     """<package>_test, the general check; and what else there is:
 
     own/<package>.cpp makes <package>_own_test, and own/<package>_page.cpp <package>_page_test. With `nina`, <package>_with_nina is the general check
@@ -28,6 +32,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
       served: Nina has its node, and its package is nina_<package>. Without her its stand-in runs (Rig.h), which the
         general check kills; so with her there is only own/<package>_nina.cpp.
       vehicle: it asks the Vehicle Observer, so its stand-in runs too (//vehicle).
+      databroker: it reads and sets signals of the vehicle itself, so a simulated one with a Databroker runs too.
     """
     own = native.glob(["own/*.cpp"])
     alone = _parts(package, node, "nina_" + package if served else package)
@@ -50,13 +55,13 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, serve
     if "own/%s_real.cpp" % package in own:
         checks.append((sh_binary, package + "_real", ":%s_real_check" % package, alone))
     for rule, name, check, plugins in checks:
-        parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins + (["//vehicle:vehicle-standin"] if vehicle else [])
+        parts = [check, "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"] + plugins + (["//vehicle:vehicle-standin"] if vehicle else []) + (_SIMULATOR if databroker else [])
         rule(
             name = name,
             testonly = True,
             srcs = ["//tests/plugin:run.sh"],
             args = ["$(rootpath %s)" % p for p in parts],
-            data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+            data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"] + (_KEYS if databroker else []),
             # TIPC's names are the namespace's: nothing outside is met.
             **({"size": "medium", "tags": ["block-network", "resources:tipc:1"]} if rule == sh_test else {})
         )
@@ -71,13 +76,13 @@ def home_test(models, nodes):
     parts = [":home_check", "@pero_theia//platform/supervisor/main:supervisor", "//audiod:ivx-audiod-fixture", ":core_host"]
     for package, node in nodes.items():
         parts = parts + _parts(package, node, models[package] or package)
-    parts.append("//vehicle:vehicle-standin")
+    parts = parts + ["//vehicle:vehicle-standin"] + _SIMULATOR
     sh_test(
         name = "home_test",
         testonly = True,
         srcs = ["//tests/plugin:run.sh"],
         args = ["$(rootpath %s)" % p for p in parts],
-        data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"],
+        data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"] + _KEYS,
         size = "medium",
         tags = ["block-network", "resources:tipc:1"],
     )

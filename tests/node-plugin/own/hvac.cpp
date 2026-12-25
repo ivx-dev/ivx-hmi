@@ -1,4 +1,5 @@
-// The cabin's air: what the Vehicle Observer says, and nothing that it does not say (../plugin_check.cpp has the rest).
+// The climate: what the vehicle reports through the Databroker itself, and nothing that it does not report; what is asked
+// for is done when it reports it (vehicle/link/simulator.cc; ../plugin_check.cpp has the rest).
 #include "Rig.h"
 
 int main(int argc, char** argv) {
@@ -18,30 +19,35 @@ int main(int argc, char** argv) {
     CHECK(rig.vehicle("air cabin 400 21 5\nair driver 19 21 0\nair rear 19 60 30\nair roof 1 2 3\n"));
     CHECK(numbers("21.0°|–"));
     CHECK(rig.show(hvac, "full") && core->says("hvac", "hvac.standIn", "Stand-in: not this car's air"));
+    CHECK(core->see("hvac")["state"].toObject()["standIn"] == true);  // the line is there hidden as well
     const auto zones = core->see("hvac")["state"].toObject()["zones"].toArray();
-    for (const int at : {0, 2}) CHECK(zones.size() == 3 && !zones[at].toObject().contains("set") && !zones[at].toObject().contains("fan") && !zones[at].toObject().contains("celsius"));
-    CHECK(!zones[1].toObject().contains("celsius") && zones[1].toObject()["set"].toDouble() == 21 && zones[1].toObject()["fan"].toInt(-1) == 0);
+    CHECK(zones.size() == 1 && zones[0].toObject()["name"] == "driver");  // a zone of which nothing is known is not there
+    CHECK(!zones[0].toObject().contains("celsius") && zones[0].toObject()["set"].toDouble() == 21 && zones[0].toObject()["fan"].toInt(-1) == 0);
     std::puts("PASS HV-02 what is not known, cannot be or is not read in a vehicle is absent, not 0; a fan at 0 is off");
 
     CHECK(rig.vehicle("air cabin -0.5 - -\nair driver - 21 0\nair rear - 21 -\n") && core->says("hvac", "hvac.zones.driver", "driver|set 21.0°|fan off") &&
-          core->says("hvac", "hvac.zones.cabin", "cabin|-0.5°"));
+          core->says("hvac", "hvac.zones.cabin", "cabin|-0.5°") && core->says("hvac", "hvac.zones.rear", "rear|set 21.0°"));
     const auto revision = [&] { return core->see("hvac")["revision"].toInteger(); };
     const auto before = revision();
     CHECK(rig.vehicle("air cabin -0.52 - -\nair driver - 21 0\nair rear - 21.04 -\n"));  // the same to a tenth
     QTest::qWait(3000);
     CHECK(revision() == before);
+    CHECK(rig.vehicle("air cabin 19 - -\nair driver - 21 0\nair rear - 21.04 -\n"));  // one: each signal comes by itself
+    CHECK(core->says("hvac", "hvac.zones.cabin", "cabin|19.0°"));
+    QTest::qWait(1500);
+    CHECK(revision() == before + 1);
     CHECK(rig.vehicle("air cabin 19 - -\nair driver - 21 100\nair passenger - 20.5 -\nair rear - 22 -\n"));
-    CHECK(Rig::wait([&] { return revision() == before + 1; }));
+    CHECK(core->says("hvac", "hvac.zones.passenger", "passenger|set 20.5°") && core->says("hvac", "hvac.zones.driver", "driver|set 21.0°|fan 100 %"));
     CHECK(core->ask("grab hvac full") == "ok");
     std::puts("PASS HV-03 a change is told once, and what is no change is not told");
 
     CHECK(rig.vehicle("air none\n") && rig.show(hvac, "card") && card("no sensor yet"));
     CHECK(rig.vehicle("air driver 19 20.5 -\n") && numbers("20.5°|–"));
-    // The observer hangs: what it said last is not shown as what is.
-    const int observer = rig.vehiclePid();
-    CHECK(observer && ::kill(observer, SIGSTOP) == 0 && card("no sensor yet"));
-    CHECK(numbers("20.5°|–", 20000) && rig.vehiclePid() != observer);
-    std::puts("PASS HV-04 an observer that is silent leaves no number behind, and the next one is asked");
+    // The Databroker hangs: what it said last is not shown as what is.
+    const int databroker = rig.databrokerPid();
+    CHECK(databroker && ::kill(databroker, SIGSTOP) == 0 && card("no sensor yet"));
+    CHECK(::kill(databroker, SIGKILL) == 0 && numbers("20.5°|–", 20000) && rig.databrokerPid() != databroker);
+    std::puts("PASS HV-04 a Databroker that is silent leaves no number behind, and the next one is read");
 
     // ---- What is set.
     const QByteArray car = "air cabin 21 - -\nair driver - 21 40\nair passenger - 20 -\nair rear - 22 -\n";
@@ -71,7 +77,7 @@ int main(int argc, char** argv) {
     CHECK(refused(R"(set {"zone":"rear","celsius":20})") && refused(R"(warmer {"zone":"rear"})") && refused(R"(fan {"zone":"passenger","percent":20})"));
     QTest::qWait(1500);
     CHECK(zone("rear")["setPhase"] == "none" && zone("rear")["set"] == 22 && zone("passenger")["fanPhase"] == "none");
-    // It became so since the last look: the gateway says no. Looked at in between: no at once.
+    // It became so since the last look: refused when it is sent. Looked at in between: no at once.
     CHECK(rig.vehicle(car + "gateway refuses\n") && (refused(R"(set {"zone":"driver","celsius":19})") || becomes("driver", "set", "refused", 23.5)) &&
           reach("setReach", "fixed") && reach("fanReach", "fixed") && refused(R"(set {"zone":"driver","celsius":19})"));
     CHECK(rig.vehicle(car) && reach("setReach", "between"));
@@ -104,5 +110,26 @@ int main(int argc, char** argv) {
         CHECK(core->ask(QString("call hvac ") + wrong) == R"({"done":false})");
     CHECK(core->see("hvac") == same);
     std::puts("PASS HV-08 a zone or a value that there is not: no, and nothing changes");
+
+    // INF-T13 (IVX-INF 4.5): "A live climate.setTemperature request ... returns UNAVAILABLE_READ_ONLY or DENIED with zero outbound
+    // writes. ... An explicitly selected simulator uses separate identity, endpoint, credentials and visible provenance. A
+    // simulated setpoint acknowledgement cannot confirm a measured cabin temperature."
+    CHECK(rig.show(hvac, "full"));
+    const QByteArray other = "air cabin 21 - -\nair driver - 22 41\nair passenger - 20 -\nair rear - 22 -\n";
+    CHECK(rig.vehicle(other + "gateway refuses\n") && becomes("driver", "set", "overtaken", 22) && reach("setReach", "fixed") && reach("fanReach", "fixed"));
+    const auto carried = rig.carried();
+    const QJsonValue air = core->see("hvac")["state"];
+    for (const char* one : {R"(set {"zone":"driver","celsius":23})", R"(fan {"zone":"driver","percent":70})", R"(set {"zone":"passenger","celsius":19})",
+                            R"(set {"zone":"rear","celsius":20})", R"(set {"zone":"cabin","celsius":20})"})
+        CHECK(refused(one));
+    QTest::qWait(1500);
+    CHECK(rig.carried() == carried && core->see("hvac")["state"] == air);
+    std::puts("PASS INF-T13 run 1: without a token that may set, every setting is refused, zero writes reach the vehicle, nothing changes");
+    CHECK(rig.vehicle(other) && reach("setReach", "between"));
+    CHECK(done(R"(set {"zone":"driver","celsius":23})") && becomes("driver", "set", "confirmed", 23) && done(R"(set {"zone":"passenger","celsius":19})") &&
+          becomes("passenger", "set", "confirmed", 19) && done(R"(fan {"zone":"driver","percent":70})") && becomes("driver", "fan", "confirmed", 70));
+    CHECK(refused(R"(set {"zone":"rear","celsius":20})") && refused(R"(fan {"zone":"passenger","percent":30})"));
+    CHECK(rig.carried() == carried + 3 && zone("cabin")["celsius"] == 21 && core->see("hvac")["state"].toObject()["standIn"] == true);
+    std::puts("PASS INF-T13 run 2: the simulator, by its own token, carries out its three settings and says what it is; the measured cabin stays its own");
     return 0;
 }

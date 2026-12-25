@@ -2,6 +2,7 @@
 
 #include "kuksa/val/v2/val.grpc.pb.h"
 
+#include <malloc.h>
 #include <grpcpp/grpcpp.h>
 
 #include <algorithm>
@@ -166,7 +167,10 @@ struct Broker::Impl {
     }
 };
 
-Broker::Broker(To to, std::vector<Row> rows, Log log) : impl_(std::make_unique<Impl>(std::move(to), std::move(rows), std::move(log))) {}
+// Theia's supervisor gives a process 1 GiB of addresses. gRPC has a thread for each core and more, and malloc reserves 64 MiB
+// for each: with 32 cores 2.8 GiB, and the process ends at its next thread. With two arenas it is 0.4.
+Broker::Broker(To to, std::vector<Row> rows, Log log)
+    : impl_((::mallopt(M_ARENA_MAX, 2), std::make_unique<Impl>(std::move(to), std::move(rows), std::move(log)))) {}
 Broker::~Broker() = default;
 
 std::vector<std::optional<Reading>> Broker::now() const {

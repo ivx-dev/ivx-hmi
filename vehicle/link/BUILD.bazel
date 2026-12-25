@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 
 PROTOS = ["proto/kuksa/val/v2/%s.proto" % n for n in ["types", "val"]]
 
@@ -84,6 +84,17 @@ alias(
     name = "databroker_program",
     actual = "@kuksa_databroker//:databroker",
     visibility = ["//visibility:public"],
+)
+
+# A simulated vehicle by a file of lines, with a Databroker of its own: for tests of a process as it is deployed.
+cc_binary(
+    name = "vehicle-simulator",
+    testonly = True,
+    srcs = ["simulator.cc"],
+    copts = ["-Wall", "-Wextra"],
+    linkopts = ["-lpthread"],
+    visibility = ["//visibility:public"],
+    deps = [":databroker"],
 )
 
 # With the Databroker itself, of the image's version.

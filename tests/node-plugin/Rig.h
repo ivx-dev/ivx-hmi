@@ -2,7 +2,7 @@
 
 // Plugins that are nodes, whole, at the product's addresses: Theia's supervisor with their
 // processes, the audio service, IVI Core with their views and, if she is given, the real Nina.
-//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar [PROCESS CONFIG.json])... [VEHICLE-STANDIN] [NINA-CORE NINA-TRY HER-RULES]
+//   PROGRAM SUPERVISOR AUDIOD-FIXTURE CORE-HOST (FOLDER.tar [PROCESS CONFIG.json])... [VEHICLE-STANDIN] [VEHICLE-SIMULATOR DATABROKER KEY] [NINA-CORE NINA-TRY HER-RULES]
 // Only in a network namespace of its own. A plugin gets what its plugin.yaml asks for and
 // nothing else: its system parts are in the platform's table, its folders are made.
 #include "Processes.h"
@@ -57,11 +57,26 @@ struct Rig {
         }
         for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);
         if (i < args_.size() && args_[i].endsWith("/vehicle-standin")) vehicle_ = QFileInfo(args_[i++]).canonicalFilePath();
+        if (i + 2 < args_.size() && args_[i].endsWith("/vehicle-simulator")) {
+            // Its socket's name has to be short, and the folder of a test may not be.
+            char name[] = "/tmp/ivx-car-XXXXXX";
+            need(::mkdtemp(name) != nullptr);
+            car_ = name;
+            simulator_ = {QFileInfo(args_[i]).canonicalFilePath(), QFileInfo(args_[i + 1]).canonicalFilePath(), QFileInfo(args_[i + 2]).absoluteFilePath()};
+            for (auto& p : plugins)
+                for (const auto& [key, value] : {std::pair{"", "unix:" + car_ + "/s"}, {"_TOKEN", QFileInfo(simulator_[2]).path() + "/reader.token"}, {"_ACTUATE", car_ + "/actuate"}})
+                    p.env[QString("IVX_VEHICLE_BROKER") + key] = value;
+            i += 3;
+        }
         her_ = args_.mid(i);
         if (const auto judge = qEnvironmentVariable("JUDGE"); !judge.isEmpty()) judge_ = {"-judge", judge};  // only a bench build of her core has it
         need(!plugins.empty() && (her_.isEmpty() || her_.size() == 3));
     }
 
+    ~Rig() {
+        simulated_.reset();
+        if (!car_.isEmpty()) QDir(car_).removeRecursively();
+    }
     bool withNina() const { return !her_.isEmpty(); }
     Plugin& plugin(const QString& name) {
         for (auto& p : plugins)
@@ -77,6 +92,8 @@ struct Rig {
     // The supervisor with every process, as the image's manifest has them; then IVI Core.
     bool start() {
         if (!audio && !startAudio()) return false;
+        if (!simulator_.isEmpty() && !simulated_)
+            simulated_ = std::make_unique<Child>(simulator_[0], QStringList{simulator_[1], simulator_[2], car_ + "/s", root + "/vehicle", car_ + "/actuate"});
         QJsonArray children;
         const auto node = [](const QString& name, const char* type, uint32_t instance) {
             return QJsonArray{QJsonObject{{"name", name}, {"reporting", true}, {"tipc_type", type}, {"tipc_instance", QString::number(instance)}}};
@@ -114,10 +131,19 @@ struct Rig {
         return true;
     }
 
-    // What the vehicle's stand-in says from now on: vehicle/README.md.
-    bool vehicle(const QByteArray& lines) const { return write(root + "/vehicle", lines); }
+    // What the vehicle's stand-in and the simulated one say from now on: vehicle/README.md.
+    bool vehicle(const QByteArray& lines) const {
+        const bool good = write(root + "/vehicle", lines);
+        if (simulated_) QTest::qWait(400);  // it reads them ten times a second, and is so when this returns
+        return good;
+    }
     bool area(const char* words) const { return vehicle(QByteArray("area ") + words + "\n"); }
     int vehiclePid() const { return pidOf(vehicle_); }
+    int databrokerPid() const { return pidOf(simulator_.value(1)); }
+    qsizetype carried() const {  // the requests that have reached the simulated vehicle
+        QFile file(root + "/vehicle.carried");
+        return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
+    }
 
     // The processes that have the plugins' pages: the engine's own start them, so those with one of them as the parent.
     static QStringList renderers() {
@@ -237,7 +263,9 @@ struct Rig {
     static constexpr int MemoryLimit = 1 << 30;
 
 private:
-    QStringList args_, her_, judge_;
+    QStringList args_, her_, judge_, simulator_;
+    QString car_;  // the simulated vehicle's folder
+    std::unique_ptr<Child> simulated_;
     QString nina_, vehicle_;
     bool setUp_ = false;  // her home, once
 };

@@ -44,8 +44,6 @@ namespace system_vehicle_observer {
 // signatures readable.
 using CarAreaGet = system_vehicle_observer_CarAreaGet;
 using CarArea = system_vehicle_observer_CarArea;
-using CabinAirGet = system_vehicle_observer_CabinAirGet;
-using CabinAir = system_vehicle_observer_CabinAir;
 using CabinSeatsGet = system_vehicle_observer_CabinSeatsGet;
 using CabinSeats = system_vehicle_observer_CabinSeats;
 
@@ -178,9 +176,6 @@ public:
 
 
     CarArea handle_call(const CarAreaGet& req,
-                                            VehicleObserverState& s);
-
-    CabinAir handle_call(const CabinAirGet& req,
                                             VehicleObserverState& s);
 
     CabinSeats handle_call(const CabinSeatsGet& req,

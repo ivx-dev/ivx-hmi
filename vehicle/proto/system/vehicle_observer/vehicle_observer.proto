@@ -17,14 +17,6 @@ enum SeatOccupancy {
     SeatOccupancy_SEAT_EMPTY = 2;
 }
 
-enum CabinAirTaken {
-    CabinAirTaken_CABIN_AIR_TAKEN_UNKNOWN = 0;
-    CabinAirTaken_CABIN_AIR_TAKEN = 1;
-    CabinAirTaken_CABIN_AIR_READ_ONLY = 2;
-    CabinAirTaken_CABIN_AIR_INVALID = 3;
-    CabinAirTaken_CABIN_AIR_UNAVAILABLE = 4;
-}
-
 message CarAreaCell {
     sint32 latitude_tenths = 1;
     sint32 longitude_tenths = 2;
@@ -40,22 +32,6 @@ message CarAreaGet {
     // empty body
 }
 
-message CabinZone {
-    string zone = 1;
-    repeated float celsius = 2;
-    repeated float set_celsius = 3;
-    repeated uint32 fan_percent = 4;
-}
-
-message CabinAir {
-    CarAreaSource source = 1;
-    repeated CabinZone zone = 2;
-}
-
-message CabinAirGet {
-    // empty body
-}
-
 message CabinSeat {
     string position = 1;
     SeatOccupancy occupancy = 2;
@@ -68,30 +44,6 @@ message CabinSeats {
 }
 
 message CabinSeatsGet {
-    // empty body
-}
-
-message CabinAirSet {
-    string zone = 1;
-    repeated float set_celsius = 2;
-    repeated uint32 fan_percent = 3;
-}
-
-message CabinAirAnswer {
-    CabinAirTaken taken = 1;
-}
-
-message CabinAirCan {
-    string zone = 1;
-    bool celsius = 2;
-    bool fan = 3;
-}
-
-message CabinAirCans {
-    repeated CabinAirCan zone = 1;
-}
-
-message CabinAirCansGet {
     // empty body
 }
 

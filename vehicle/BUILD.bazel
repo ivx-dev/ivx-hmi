@@ -25,7 +25,7 @@ cc_library(
 cc_binary(
     name = "vehicle-standin",
     testonly = True,
-    srcs = ["Cabin.h", "lib/main.cc", "standin.cc"],
+    srcs = ["Seats.h", "lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
     local_defines = ["IVX_VEHICLE_BROKER"],
@@ -44,7 +44,7 @@ cc_test(
     deps = [":node", "//ivi-core/node:car_watch", "@pero_theia//platform/proto:platform_protos"],
 )
 
-# With the KUKSA Databroker itself: the cabin's air as the emulator's vehicle has it.
+# With the KUKSA Databroker itself: the seats as the emulator's vehicle has them.
 cc_test(
     name = "simulated_test",
     size = "small",

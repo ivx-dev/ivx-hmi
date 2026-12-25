@@ -1,10 +1,9 @@
-// The cabin's air: what the Vehicle Observer reads of it, for the screen and for Nina, and a zone's temperature and fan set
-// through the vehicle's gateway. A request is done when the vehicle reports it, not when it was sent.
+// The cabin's air as the vehicle reports it, for the screen and for Nina, and a zone's temperature and fan set, by the
+// plugin's own connection to the vehicle's Databroker (//vehicle/link). A request is done when the vehicle reports it, not when it was sent.
 // After a change here: plugins/generate plugins/hvac (README.md).
 package system.hvac
 
 import system.ivx_plugin.*
-import system.vehicle_observer.*
 
 // What became of the last request on one setting. Every end comes of what the vehicle says.
 enum HvacPhase {
@@ -65,8 +64,6 @@ node atomic HvacPlugin {
     ports {
         server control provides HvacControl
         sender events provides HvacEvents
-        client air requires CabinClimate
-        client vehicle requires VehicleCapability
     }
 }
 

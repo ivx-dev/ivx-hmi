@@ -42,7 +42,7 @@ node_plugin("weather", "Weather", nina = True, vehicle = True)
 
 node_plugin("feeds", "Feeds", nina = True)
 
-node_plugin("hvac", "Hvac", nina = True, vehicle = True)
+node_plugin("hvac", "Hvac", nina = True, databroker = True)
 
 node_plugin("test_air", "TestAir", nina = True)
 

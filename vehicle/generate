@@ -9,11 +9,11 @@ trap 'rm -r "$tmp"' EXIT
 model=$tmp/system/vehicle_observer
 mkdir -p "$model"
 curl -sSf --max-time 30 -o "$model/package.art" https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/vehicle_observer.art
-printf 'package system.vehicle_observer\n\ncomposition Vehicle { prototype VehicleObserver vehicle_observer prototype CapabilityGateway capability_gateway }\n' > "$model/component.art"
+printf 'package system.vehicle_observer\n\ncomposition Vehicle { prototype VehicleObserver vehicle_observer }\n' > "$model/component.art"
 (cd "$tmp" && artheia gen-fc system/vehicle_observer/component.art --composition Vehicle --out apps --proto-out proto)
 rm -rf lib proto
 mkdir -p lib proto/system/vehicle_observer proto/system/services/sm
 cp "$THEIA_ROOT"/platform/proto/system/services/sm/sm.proto "$THEIA_ROOT"/platform/proto/system/services/sm/sm.options proto/system/services/sm/
-for f in VehicleObserver.hh CapabilityGateway.hh Log.hh vehicle_observer_codecs.hh; do cp "$tmp/apps/Vehicle/lib/$f" lib/; done
+for f in VehicleObserver.hh Log.hh vehicle_observer_codecs.hh; do cp "$tmp/apps/Vehicle/lib/$f" lib/; done
 cp "$tmp/apps/Vehicle/main/main.cc" lib/main.cc
 cp "$tmp"/proto/system/vehicle_observer/vehicle_observer.* proto/system/vehicle_observer/

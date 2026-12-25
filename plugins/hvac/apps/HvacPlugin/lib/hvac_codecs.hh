@@ -26,7 +26,6 @@
 #include "RemoteCodec.hh"   // THEIA_DECLARE_REMOTE_CODEC
 #include "system/hvac/hvac.pb.h"
 
-#include "system/vehicle_observer/vehicle_observer.pb.h"
 
 
 
@@ -57,30 +56,6 @@ THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacCooler)
 #ifndef THEIA_CODEC_system_hvac_HvacFan
 #define THEIA_CODEC_system_hvac_HvacFan
 THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacFan)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirGet
-#define THEIA_CODEC_system_vehicle_observer_CabinAirGet
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirGet)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAir
-#define THEIA_CODEC_system_vehicle_observer_CabinAir
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAir)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
-#define THEIA_CODEC_system_vehicle_observer_CabinAirCansGet
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCansGet)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirCans
-#define THEIA_CODEC_system_vehicle_observer_CabinAirCans
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirCans)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirSet
-#define THEIA_CODEC_system_vehicle_observer_CabinAirSet
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirSet)
-#endif
-#ifndef THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
-#define THEIA_CODEC_system_vehicle_observer_CabinAirAnswer
-THEIA_DECLARE_REMOTE_CODEC(system_vehicle_observer_CabinAirAnswer)
 #endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
