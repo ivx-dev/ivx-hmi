@@ -12,7 +12,8 @@ stays muted until its client has registered and asked again.
 | `Wire` | the names and values on the socket |
 | `heard/` | the model's files of the node that says which seat a turn was heard from; `heard/generate` makes them from ivx's `manifests/heard_from.art` |
 | `NodePort`, `node/` | the port for plugins that are Theia nodes: its model, its node, and its way to the policy |
-| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]`, on PipeWire |
+| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE] [--audio-capture [--capture-state FILE]]`, on PipeWire |
+| `CaptureService`, `wireplumber/` | who may hear the microphone; the session manager's hook and its check |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
 | `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
 
@@ -110,6 +111,38 @@ Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 `backend`, `error`) and `AudioStateChanged` brings it after each change;
 `AudioControlIntent` has the `binding` and one of `gain`, `steps`, `mute`;
 `ActivityContextChanged` has `activity`, `presentation`, `revision`.
+
+## Who may hear the microphone (`--audio-capture`, off in every image)
+
+With the switch the service decides who hears (IVX-AUD §9, `audio/Capture.h`); without it these operations are not known
+(`InvalidValue`), and the session manager links a recorder as ever.
+
+| `op` | Who | Fields | Answer |
+|---|---|---|---|
+| `RequestCapture` | who speaks for a part of the role `Assistant`, and has registered it | `stream`: `nina`; `purpose`: `Wake` or `Speech` | `route`, `state`: `Opening`, never `Granted`; or a refusal |
+| `ReleaseCapture` | the same | `route` | |
+| `MicrophoneMute` | the System UI | `mute` | |
+| `AssistantActivated` | the System UI: the person has turned to her, by a tap or her key | `stream` | `None`: she may ask again; else why not |
+
+    {"event": "CaptureStateChanged", "revision": 3, "stream": "nina", "route": 2, "state": "Granted"}
+    {"event": "CaptureStateChanged", "revision": 4, "stream": "nina", "route": 2, "state": "Ended", "reason": "TakenByMute"}
+    {"event": "AssistantActivated", "stream": "nina"}
+
+The reasons are `Refusal` in `audio/Capture.h`, by name. The System UI's `GetSnapshot` and `AudioStateChanged` have `capture`:
+`device`, `muted`, `hearing` (who hears now, also one that is not cut off yet), `activated`, `stuck`.
+
+Nina hears for her name from the start. After a call, a mute or the loss of the device she is refused with `NotActivated`
+until the System UI says that the person turned to her; her restart changes nothing of that, nor does the service's: it keeps
+both in `--capture-state` (`/var/lib/ivx/audio-capture.json`). A file that cannot be read says that nobody may hear yet.
+
+On the graph it takes the session manager's hook, `wireplumber/` (two files, not in meta-ivx yet): a recorder that has no route is
+not linked to a microphone, without an error to it, and is linked once it has one. The service takes away what is linked past
+that. Each knows of the other: no hook, and nothing is granted (`NotReady`); no service, and the hook holds everybody.
+Who records what the car plays is left alone. `wireplumber/check.py` runs all of it on an image's own PipeWire and
+WirePlumber in a sandbox, by hand: CI has no image.
+
+Not closed: while the service is dead, a program that links the microphone to itself is not stopped, for the hook decides only about
+the session manager's own links; and a program that opens the sound device past PipeWire is outside of all this.
 
 ## The port for plugins that are nodes
 

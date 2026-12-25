@@ -3,7 +3,7 @@
 // Who may hear the cabin's microphone, and what for (IVX-AUD 9). Apart from playback focus: neither gives the other.
 // Policy only: it opens nothing. What opens and closes a route is behind `Microphone`; a grant counts when that has said
 // that the route is open, and a route that was taken away counts as open until it has said that it is closed.
-// In no image: nothing links it.
+// ivx-audiod has it behind --audio-capture, off in every image.
 
 #include "Audio.h"
 
@@ -44,6 +44,9 @@ struct Microphone {
 struct CaptureConfig {
     // By trusted registration, never by what a caller says of itself.
     std::map<std::string, std::set<Purpose>> allowed;
+    // Who hears without being turned to first: Nina, for her name. Until a call, a mute or the loss of the device takes the
+    // microphone: then this one needs a fresh turning to as well, and neither its restart nor ours is one (`kept`).
+    std::set<std::string> standing;
     bool bargeIn = false;  // only where the echo is known to be cancelled
     Millis confirm = 500;  // a route that has not answered by then has failed, to open or to close
 };
@@ -60,9 +63,10 @@ struct CaptureEvent {
 struct CaptureState {
     bool device = false, muted = false;
     std::set<std::string> hearing;  // who has an open route, also one that has not closed yet
+    std::set<std::string> activated;  // who may ask as it is
     bool stuck = false;             // a route did not close in time: the call's stays shut
     bool operator==(const CaptureState& o) const {
-        return device == o.device && muted == o.muted && hearing == o.hearing && stuck == o.stuck;
+        return device == o.device && muted == o.muted && hearing == o.hearing && activated == o.activated && stuck == o.stuck;
     }
 };
 
@@ -71,11 +75,14 @@ public:
     struct Answer { RouteId route = 0; Refusal why = Refusal::None; };  // a route: it is being opened, not open
     using Sink = std::function<void(const CaptureEvent&)>;
 
-    Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink);
+    struct Kept { bool muted = false; std::set<std::string> activated; };  // what outlives this process
+
+    // `kept`: from the one before; none at the first start.
+    Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink, std::optional<Kept> kept = {});
 
     // The person has turned to this one, by her name, a tap or its key: what a trusted input says, not the app itself.
     // It holds until a call, a mute or the loss of the device takes the microphone; then it needs a fresh one.
-    void activated(const std::string& app);
+    Refusal activated(const std::string& app);  // None: it holds
 
     Answer request(const std::string& app, Purpose purpose, const std::string& call = {});
     void release(const std::string& app, RouteId route);
@@ -84,6 +91,7 @@ public:
     void call(CallPhase phase, const std::string& id = {});
     void mute(bool on);     // the person's switch; clearing it gives nobody anything back
     void device(bool there);
+    void lost();            // the sound's services are away, every route with them; `allClosed` says that they are back
     void tick();
 
     // The microphone's answers. One for a route that is not wanted any more is closed again.

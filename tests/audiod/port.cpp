@@ -2,6 +2,7 @@
 #include "Fixture.h"
 #include "Port.h"
 #include <QCoreApplication>
+#include <QTemporaryDir>
 #include <cstdio>
 
 int main(int argc, char** argv) {
@@ -225,5 +226,88 @@ int main(int argc, char** argv) {
         CHECK(radio->reason({{"op", "GetSnapshot"}}) == "None" && service.heard("mpd.service", 1));
     }
     std::puts("PASS wrong values are answered, wrong packets and a client that does not read are let go");
+
+    {   // Who may hear the microphone, with --audio-capture. Without it nothing of this is known here.
+        const auto said = [](Client& c, const QJsonObject& what) {
+            const auto e = c.events.empty() ? c.next() : c.events.front();
+            if (!c.events.empty()) c.events.erase(c.events.begin());
+            for (auto i = what.begin(); i != what.end(); ++i) if (e[i.key()] != i.value()) { std::fprintf(stderr, "says %s, not %s\n", QJsonDocument(e).toJson(QJsonDocument::Compact).constData(), QJsonDocument(what).toJson(QJsonDocument::Compact).constData()); return false; }
+            return true;
+        };
+        const auto changed = [&](Client& c, const QJsonValue& route, const char* state, const char* why = nullptr) {
+            QJsonObject e{{"event", "CaptureStateChanged"}, {"stream", "nina"}, {"route", route}, {"state", state}};
+            if (why) e["reason"] = why;
+            return said(c, e);
+        };
+        const QJsonObject voice{{"op", "RegisterStream"}, {"stream", "nina"}}, ask{{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Wake"}};
+        const auto tap = QJsonObject{{"op", "AssistantActivated"}, {"stream", "nina"}};
+        const auto mute = [](bool on) { return QJsonObject{{"op", "MicrophoneMute"}, {"mute", on}}; };
+        const auto meet = [&](const Service& s, const QString& name) {
+            auto c = std::make_unique<Client>(s.socket, name);
+            if (c->next()["event"] != "Hello") qFatal("no Hello for %s", qPrintable(name));
+            return c;
+        };
+        {
+            Client nina(service.socket, "Nina");
+            CHECK(nina.next()["event"] == "Hello" && nina.reason(voice) == "None" && nina.reason(ask) == "InvalidValue");
+        }
+        QTemporaryDir other;
+        CHECK(installAudio(other.path()));
+        const auto kept = other.path() + "/capture.json";
+        Service hearing(argv[1], other.path(), {"--audio-capture", kept});
+        CHECK(hearing.start());
+        hearing.tell("mic on");
+        const auto ui = std::make_unique<Client>(hearing.socket);
+        CHECK(ui->reason({{"op", "GetSnapshot"}}) == "None");
+        const auto capture = [&] { return ui->ask({{"op", "GetSnapshot"}})["capture"].toObject(); };
+        CHECK(capture()["device"] == true && capture()["hearing"].toArray().isEmpty());
+        auto nina = meet(hearing, "Nina");
+        CHECK(nina->reason(ask) == "UnknownStream" && nina->reason(voice) == "None");
+        const auto asked = [&] {
+            const auto a = nina->ask(ask);
+            if (a["reason"] != "None" || a["state"] != "Opening") qCritical() << "refused:" << a;  // asked is not granted
+            return a["route"];
+        };
+        auto route = asked();
+        CHECK(changed(*nina, route, "Granted"));
+        CHECK(QTest::qWaitFor([&] { return capture()["hearing"].toArray() == QJsonArray{"nina"}; }, 2000));
+        CHECK(nina->reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Recording"}}) == "NotAllowed");
+        CHECK(nina->reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "wake"}}) == "InvalidValue");
+        CHECK(nina->reason(tap) == "Denied" && nina->reason(mute(true)) == "Denied");  // the person's, not hers
+        const auto radio = meet(hearing, "web-radio");
+        CHECK(radio->reason({{"op", "RegisterStream"}, {"stream", "mpd"}}) == "None" && radio->reason(ask) == "UnknownStream");
+        CHECK(radio->reason({{"op", "RequestCapture"}, {"stream", "mpd"}, {"purpose", "Recording"}}) == "UnknownApp");
+        CHECK(radio->reason({{"op", "ReleaseCapture"}, {"route", route}}) == "None" && nina->quiet());
+        CHECK(nina->reason({{"op", "ReleaseCapture"}, {"route", route}}) == "None" && changed(*nina, route, "Ended", "Released"));
+        std::puts("PASS Nina asks for the microphone and hears when told so; a plugin and she herself decide nothing of it");
+
+        route = asked();
+        CHECK(changed(*nina, route, "Granted") && ui->reason(mute(true)) == "None" && changed(*nina, route, "Ended", "TakenByMute"));
+        CHECK(nina->reason(ask) == "Muted" && ui->reason(tap) == "Muted" && nina->quiet());
+        CHECK(ui->reason(mute(false)) == "None" && nina->reason(ask) == "NotActivated");
+        nina->close();
+        nina = meet(hearing, "Nina");
+        CHECK(nina->reason(voice) == "None" && nina->reason(ask) == "NotActivated");  // her restart is no way round
+        hearing.kill();
+        CHECK(hearing.start());
+        hearing.tell("mic on");
+        nina = meet(hearing, "Nina");
+        CHECK(nina->reason(voice) == "None" && nina->reason(ask) == "NotActivated");  // nor the service's
+        const auto again = std::make_unique<Client>(hearing.socket);  // it is known by its first packet
+        CHECK(again->reason(tap) == "None" && said(*nina, {{"event", "AssistantActivated"}, {"stream", "nina"}}));
+        route = asked();
+        CHECK(changed(*nina, route, "Granted"));
+        hearing.tell("ring");
+        CHECK(changed(*nina, route, "Ended", "TakenByCall") && nina->reason(ask) == "InCall");
+        hearing.tell("hangup");
+        CHECK(nina->reason(ask) == "NotActivated");
+        hearing.kill();
+        CHECK(write(kept, "{"));
+        CHECK(hearing.start() && hearing.errors.contains("cannot be read"));
+        hearing.tell("mic on");
+        nina = meet(hearing, "Nina");
+        CHECK(nina->reason(voice) == "None" && nina->reason(ask) == "NotActivated");
+        std::puts("PASS muted or taken by a call, she hears again only when the person turns to her, whoever restarts meanwhile");
+    }
     return 0;
 }

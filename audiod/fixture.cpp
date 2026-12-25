@@ -5,6 +5,7 @@
 // product's directory, and it is never packaged.
 //
 //   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR [--node] [--heard-from-standin FILE]
+//                      [--audio-capture FILE]
 //
 // --node: also the port for plugins that are Theia nodes, at the product's own
 // address. Only in a network namespace of the test's own.
@@ -17,6 +18,8 @@
 //   end            the prompt or call is over
 //   take           another media source takes over for good
 //   hold MS        it does nothing else for so long, then prints "held"
+//   mic on|off     a microphone is there, or is unplugged (--audio-capture FILE)
+//   ring, hangup   a telephone rings; the call is over
 //   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
@@ -74,7 +77,7 @@ struct Inner {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
-    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}, {"heard-from-standin", "", "file"}});
+    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}, {"audio-capture", "", "file"}, {"heard-from-standin", "", "file"}});
     options.process(app);
     const auto path = options.value("socket");
     const auto directory = QFileInfo(path).dir().canonicalPath();
@@ -86,7 +89,11 @@ int main(int argc, char** argv) {
     for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
     AudioService service("simulated", installed.config, 0,
                          [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });
-    Port port(service, [&](int fd) { return introduced(fd, installed.plugins); });
+    std::unique_ptr<CaptureService> capture;
+    if (options.isSet("audio-capture"))
+        capture = std::make_unique<CaptureService>(installed.config, options.value("audio-capture"),
+                                                   [&](const QString& line) { service.note(line); }, true);
+    Port port(service, [&](int fd) { return introduced(fd, installed.plugins); }, capture.get());
     QString error;
     if (!port.listen(path, &error)) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
@@ -131,6 +138,10 @@ int main(int argc, char** argv) {
                 prompt.end();
             } else if (what == "take") {
                 other.ask(FocusMode::Gain, 0);
+            } else if (capture && (what == "mic" || what == "ring" || what == "hangup")) {
+                if (what == "mic") capture->capture().device(argument == "on");
+                else capture->capture().call(what == "ring" ? CallPhase::Ringing : CallPhase::None, "a call");
+                capture->settle();
             } else if (what == "hold") {
                 QThread::msleep(ms);
                 std::puts("held");

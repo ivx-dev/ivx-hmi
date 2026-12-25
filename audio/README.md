@@ -100,11 +100,14 @@ python3 audio/mutate.py   # by hand; about a minute
 
 ## Who may hear the microphone
 
-`Capture` (IVX-AUD §9) is the policy alone, against a simulated microphone: a route is given for a purpose, to a registered
-program that the person has turned to, and counts when it is open; a ring, the person's switch or an unplugged device takes it,
-and nothing gives it back by itself; a call hears only when the others are known to have stopped. `state()` says who really
-hears. **Nothing links it**: Nina's own microphone in the car does not go through it, and there is no backend that cuts a route
-off, no telephone, no word to a client. So its tests (AUD-T16, T17, T18, T21, T22, T23) say that the rules hold, not that the car does.
+`Capture` (IVX-AUD §9) is the policy: a route is given for a purpose, to a registered program that the person has turned to,
+and counts when it is open; a ring, the person's switch or an unplugged device takes it, and nothing gives it back by itself; a
+call hears only when the others are known to have stopped. `state()` says who really hears. One that hears for its name (Nina,
+`standing`) needs nobody to turn to it at a start; after a ring or a mute it does, also when it or the service restarts meanwhile.
+
+`CaptureGraph` is its microphone on a live graph: together with the session manager's hook it links a recording stream only
+while its owner has a route, and takes away a link that nobody granted. **`ivx-audiod --audio-capture`, off in every image**
+(`audiod/README.md`). No telephone is behind any of it yet.
 
 ## In the System UI
 

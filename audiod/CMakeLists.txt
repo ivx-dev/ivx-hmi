@@ -10,7 +10,7 @@ if(NOT CMAKE_BUILD_RPATH)  # Bazel's tests need theirs; nothing that is installe
     set(CMAKE_SKIP_RPATH ON)
 endif()
 
-add_library(audiod STATIC AudioService.cpp AudioService.h Port.cpp Port.h Wire.cpp Wire.h)
+add_library(audiod STATIC AudioService.cpp AudioService.h CaptureService.cpp CaptureService.h Port.cpp Port.h Wire.cpp Wire.h)
 target_include_directories(audiod PUBLIC . ../audio ../ivi-core)
 if(AUDIO)
     target_link_libraries(audiod PUBLIC "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${AUDIO}"

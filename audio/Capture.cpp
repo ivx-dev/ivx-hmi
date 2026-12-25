@@ -4,8 +4,12 @@
 
 namespace ivx::audio {
 
-Capture::Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink)
+Capture::Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink, std::optional<Kept> kept)
     : config_(std::move(config)), microphone_(microphone), clock_(clock), sink_(std::move(sink)) {
+    activated_ = kept ? kept->activated : config_.standing;
+    state_.muted = kept && kept->muted;
+    if (state_.muted) activated_.clear();
+    state_.activated = activated_;
     microphone_.closeAll();
 }
 
@@ -22,8 +26,14 @@ Refusal Capture::may(const std::string& app, Purpose purpose, const std::string&
     return Refusal::None;
 }
 
-void Capture::activated(const std::string& app) {
-    if (phase_ == CallPhase::None && !state_.muted && state_.device) activated_.insert(app);
+Refusal Capture::activated(const std::string& app) {
+    if (!config_.allowed.count(app)) return Refusal::UnknownApp;
+    if (!state_.device) return Refusal::NoDevice;
+    if (state_.muted) return Refusal::Muted;
+    if (phase_ != CallPhase::None) return Refusal::InCall;
+    activated_.insert(app);
+    advance();
+    return Refusal::None;
 }
 
 Capture::Answer Capture::request(const std::string& app, Purpose purpose, const std::string& call) {
@@ -69,7 +79,7 @@ void Capture::release(const std::string& app, RouteId route) {
 }
 
 void Capture::gone(const std::string& app) {
-    activated_.erase(app);
+    if (!config_.standing.count(app)) activated_.erase(app);
     std::vector<RouteId> its;
     for (const auto& [id, r] : routes_) if (r.app == app) its.push_back(id);
     for (const auto id : its) end(id, Refusal::OwnerGone);
@@ -99,6 +109,15 @@ void Capture::mute(bool on) {
 void Capture::device(bool there) {
     state_.device = there;
     if (!there) take(Refusal::DeviceGone, true);
+    advance();
+}
+
+void Capture::lost() {
+    ready_ = false;
+    state_.device = false;  // nobody has unplugged it: nothing is taken
+    for (const auto& [id, r] : std::exchange(routes_, {}))
+        if (r.at != Route::Closing && r.at != Route::Stuck && sink_) sink_({CaptureEvent::Ended, id, r.app, r.purpose, Refusal::Failed});
+    microphone_.closeAll();
     advance();
 }
 
@@ -156,6 +175,7 @@ void Capture::advance() {
         microphone_.open(id, routes_[id].app);
     }
     state_.hearing.clear();
+    state_.activated = activated_;
     state_.stuck = false;
     for (const auto& [id, r] : routes_) {
         if (r.at == Route::Open || r.at == Route::Closing || r.at == Route::Stuck) state_.hearing.insert(r.app);

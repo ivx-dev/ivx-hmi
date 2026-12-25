@@ -12,7 +12,7 @@ cc_library(
     visibility = ["//visibility:public"],
 )
 
-# Who may hear the microphone (IVX-AUD 9). Policy and its test; nothing links it, no image has it.
+# Who may hear the microphone (IVX-AUD 9). Policy and its test; ivx-audiod has it behind --audio-capture.
 cc_library(
     name = "capture",
     srcs = ["Capture.cpp"],
@@ -52,6 +52,22 @@ cc_library(
     hdrs = ["PipeWire.h"],
     visibility = ["//visibility:public"],
     deps = [":audio", "@noble_pipewire//:pipewire"],
+)
+
+# The microphone's routes on a live graph.
+cc_library(
+    name = "capture_graph",
+    srcs = ["CaptureGraph.cpp"],
+    hdrs = ["CaptureGraph.h"],
+    visibility = ["//visibility:public"],
+    deps = [":capture", "@noble_pipewire//:pipewire"],
+)
+
+# By hand, against an image's own PipeWire and session manager: audiod/wireplumber/check.py.
+cc_binary(
+    name = "capture_graph_check",
+    srcs = ["capture_graph_check.cpp"],
+    deps = [":capture_graph"],
 )
 
 cc_binary(
@@ -124,12 +140,12 @@ sh_test(
 # linked by CMake (-DPIPEWIRE_ROOT).
 cc_static_library(
     name = "libaudio",
-    deps = [":audio", ":pipewire", ":simulated"],
+    deps = [":audio", ":capture", ":capture_graph", ":pipewire", ":simulated"],
     visibility = ["//visibility:public"],
 )
 
 filegroup(
     name = "headers",
-    srcs = ["Audio.h", "Backend.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
+    srcs = ["Audio.h", "Backend.h", "Capture.h", "CaptureGraph.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
     visibility = ["//visibility:public"],
 )

@@ -13,11 +13,17 @@ constexpr const char* Reasons[] = {
     "None", "UnknownApp", "UnknownStream", "UnknownLease", "NotOwner", "StaleEpoch", "StaleToken", "QueueFull",
     "Denied", "Expired", "OwnerGone", "BackendFailed", "BackendTimeout", "BackendRestarted", "BackendDegraded",
     "Preempted", "UserIntent", "Released", "Superseded", "StaleBinding", "InvalidValue", "InUse"};
+constexpr const char* Refusals[] = {
+    "None", "UnknownApp", "NotAllowed", "Muted", "NoDevice", "InCall", "NoCall", "InUse", "NotActivated", "NotReady",
+    "TakenByCall", "TakenByMute", "DeviceGone", "OwnerGone", "Released", "Failed"};
+constexpr const char* Purposes[] = {"Wake", "Speech", "BargeIn", "Call", "Recording"};
 constexpr const char* Modes[] = {"GAIN", "GAIN_TRANSIENT", "GAIN_TRANSIENT_MAY_DUCK"};
 constexpr const char* Intents[] = {"Playing", "Paused", "Stopped", "SourceChanged"};
 static_assert(std::size(States) == size_t(LeaseState::Denied) + 1);
 static_assert(std::size(Notices) == size_t(Notice::LossTransientCanDuck) + 1);
 static_assert(std::size(Reasons) == size_t(Reason::InUse) + 1);
+static_assert(std::size(Refusals) == size_t(Refusal::Failed) + 1);
+static_assert(std::size(Purposes) == size_t(Purpose::Recording) + 1);
 static_assert(std::size(Modes) == size_t(FocusMode::GainTransientMayDuck) + 1);
 static_assert(std::size(Intents) == size_t(Intent::SourceChanged) + 1);
 
@@ -38,6 +44,9 @@ QString str(const std::string& s) { return QString::fromStdString(s); }
 QString text(LeaseState s) { return States[size_t(s)]; }
 QString text(Notice n) { return Notices[size_t(n)]; }
 QString text(Reason r) { return Reasons[size_t(r)]; }
+QString text(Refusal r) { return Refusals[size_t(r)]; }
+QString text(Purpose p) { return Purposes[size_t(p)]; }
+std::optional<Purpose> purpose(const QString& text) { return find<Purpose>(Purposes, text); }
 Reason reason(const QString& text) { return find<Reason>(Reasons, text).value_or(Reason::InvalidValue); }
 std::optional<FocusMode> mode(const QString& text) { return find<FocusMode>(Modes, text); }
 std::optional<Intent> intent(const QString& text) { return find<Intent>(Intents, text); }
@@ -56,6 +65,13 @@ QJsonObject encode(const Snapshot& s) {
             {"userMute", s.userMute}, {"degraded", s.degraded},
             {"binding", QJsonObject{{"id", str(s.binding.id)}, {"revision", qint64(s.binding.revision)}}},
             {"leases", leases}, {"streams", streams}};
+}
+
+QJsonObject encode(const CaptureState& s) {
+    QJsonArray hearing, activated;
+    for (const auto& app : s.hearing) hearing.append(str(app));
+    for (const auto& app : s.activated) activated.append(str(app));
+    return {{"device", s.device}, {"muted", s.muted}, {"hearing", hearing}, {"activated", activated}, {"stuck", s.stuck}};
 }
 
 Snapshot decode(const QJsonObject& o) {

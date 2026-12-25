@@ -98,14 +98,19 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
     return out;
 }
 
-Port::Port(AudioService& service, Identify identify, QObject* parent)
-    : QObject(parent), service_(service), identify_(std::move(identify)) {
+Port::Port(AudioService& service, Identify identify, CaptureService* capture, QObject* parent)
+    : QObject(parent), service_(service), identify_(std::move(identify)), capture_(capture) {
+    if (capture_) {
+        connect(capture_, &CaptureService::delivered, this, [this](const CaptureEvent& e) { heard(e); });
+        connect(capture_, &CaptureService::changed, this, [this] { state(service_.policy().snapshot()); });
+    }
     connect(&service_, &AudioService::delivered, this, [this](const FocusEvent& e) { focus(e); });
     connect(&service_, &AudioService::published, this, [this](const Snapshot& s) { state(s); });
 }
 
 Port::~Port() {
     service_.disconnect(this);
+    if (capture_) capture_->disconnect(this);
     for (const auto& [id, c] : connections_) ::close(c.fd);
     if (listener_ < 0) return;
     ::close(listener_);
@@ -203,6 +208,12 @@ QJsonObject Port::answer(Connection& c, const QJsonObject& request) {
     if (op == "AudioControlIntent" || op == "ActivityContextChanged")
         return c.caller.control ? control(request) : refused(Reason::Denied);
 
+    if (capture_ && (op == "RequestCapture" || op == "ReleaseCapture" || op == "MicrophoneMute" || op == "AssistantActivated")) {
+        const auto reply = hearing(c, request);
+        capture_->settle();
+        return reply;
+    }
+
     if (op == "RenewFocus" || op == "ReleaseFocus") {
         const auto lease = c.leases.find(number(request["lease"], 1e15).value_or(0));
         if (lease == c.leases.end()) return refused(Reason::UnknownLease);
@@ -235,6 +246,48 @@ QJsonObject Port::answer(Connection& c, const QJsonObject& request) {
         if (c.leases.size() > LeasesKept) c.leases.erase(c.leases.begin());
     }
     return {{"reason", wire::text(r.reason)}, {"lease", qint64(r.lease)}, {"state", wire::text(r.state)}};
+}
+
+// The microphone (audio/Capture.h). Who asks to hear has registered its voice here, and is known by that name.
+QJsonObject Port::hearing(Connection& c, const QJsonObject& request) {
+    auto& capture = capture_->capture();
+    const auto op = request["op"].toString();
+    const auto name = request["stream"].toString();
+    if (op == "MicrophoneMute" || op == "AssistantActivated") {
+        if (!c.caller.control) return refused(Reason::Denied);
+        if (op == "AssistantActivated") {
+            const auto why = capture.activated(name.toStdString());
+            if (why == Refusal::None)  // it asks again itself
+                for (auto& [id, other] : connections_)
+                    if (other.streams.count(name)) event(other, {{"event", "AssistantActivated"}, {"stream", name}});
+            return {{"reason", wire::text(why)}};
+        }
+        if (!request["mute"].isBool()) return refused(Reason::InvalidValue);
+        capture.mute(request["mute"].toBool());
+        return refused(Reason::None);
+    }
+    if (!c.streams.count(name) && op == "RequestCapture") return refused(Reason::UnknownStream);
+    if (op == "ReleaseCapture") {
+        for (const auto& [stream, r] : c.streams) capture.release(stream.toStdString(), number(request["route"], 1e15).value_or(0));
+        return refused(Reason::None);
+    }
+    const auto purpose = wire::purpose(request["purpose"].toString());
+    if (!purpose) return refused(Reason::InvalidValue);
+    const auto a = capture.request(name.toStdString(), *purpose);
+    if (!a.route) return {{"reason", wire::text(a.why)}};
+    return {{"reason", "None"}, {"route", qint64(a.route)}, {"state", "Opening"}};
+}
+
+void Port::heard(const CaptureEvent& e) {
+    const auto stream = QString::fromStdString(e.app);
+    ++heardRevision_;
+    for (auto& [id, c] : connections_) {
+        if (!c.streams.count(stream)) continue;
+        QJsonObject packet{{"event", "CaptureStateChanged"}, {"revision", qint64(heardRevision_)}, {"stream", stream},
+                           {"route", qint64(e.route)}, {"state", e.what == CaptureEvent::Granted ? "Granted" : "Ended"}};
+        if (e.what == CaptureEvent::Ended) packet["reason"] = wire::text(e.why);
+        event(c, packet);
+    }
 }
 
 // The System UI's: the master volume and mute, and L8's activity.
@@ -282,8 +335,9 @@ void Port::focus(const FocusEvent& e) {
 }
 
 QJsonObject Port::whole(const Snapshot& s) const {
-    return {{"reason", "None"}, {"backend", service_.backendName()}, {"error", service_.error()},
-            {"snapshot", wire::encode(s)}};
+    QJsonObject all{{"reason", "None"}, {"backend", service_.backendName()}, {"error", service_.error()}, {"snapshot", wire::encode(s)}};
+    if (capture_) all["capture"] = wire::encode(capture_->state());
+    return all;
 }
 
 void Port::state(const Snapshot& s) {
@@ -315,8 +369,12 @@ void Port::drop(uint64_t id, const QString& why) {
     it->second.readable->setEnabled(false);
     it->second.readable.release()->deleteLater();  // we may be in its signal
     ::close(it->second.fd);
+    const auto streams = std::move(it->second.streams);
     connections_.erase(it);
     service_.policy().clientGone(id);
+    if (!capture_) return;
+    for (const auto& [name, r] : streams) capture_->capture().gone(name.toStdString());
+    capture_->settle();
 }
 
 }  // namespace ivx::audio

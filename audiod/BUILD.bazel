@@ -2,7 +2,7 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["AudioService.h", "NodePort.h", "Port.h", "Wire.h", "//audiod/node:AudioNode.h"],
+    srcs = ["AudioService.h", "CaptureService.h", "NodePort.h", "Port.h", "Wire.h", "//audiod/node:AudioNode.h"],
     visibility = ["//visibility:public"],
 )
 

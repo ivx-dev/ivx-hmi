@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioService.h"
+#include "CaptureService.h"
 #include "Plugin.h"
 #include <QJsonObject>
 #include <QSet>
@@ -40,7 +41,8 @@ public:
     // Says who a new connection is; none refuses it.
     using Identify = std::function<std::optional<Caller>(int fd)>;
 
-    Port(AudioService& service, Identify identify, QObject* parent = nullptr);
+    // capture: who may hear the microphone; none, and its operations are not known here.
+    Port(AudioService& service, Identify identify, CaptureService* capture = nullptr, QObject* parent = nullptr);
     ~Port() override;
     bool listen(const QString& path, QString* error);
 
@@ -59,6 +61,8 @@ private:
     void read(uint64_t id);
     QJsonObject answer(Connection& c, const QJsonObject& request);
     QJsonObject control(const QJsonObject& request);
+    QJsonObject hearing(Connection& c, const QJsonObject& request);
+    void heard(const CaptureEvent& event);
     QJsonObject own(const Connection& c) const;
     void focus(const FocusEvent& event);
     void state(const Snapshot& snapshot);
@@ -69,6 +73,8 @@ private:
 
     AudioService& service_;
     Identify identify_;
+    CaptureService* capture_;
+    uint64_t heardRevision_ = 0;
     QString path_;
     int listener_ = -1;
     std::unique_ptr<QSocketNotifier> incoming_;

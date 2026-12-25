@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <random>
 #include <utility>
 
@@ -19,7 +20,7 @@ struct Rig : Microphone, Clock {
     std::map<RouteId, std::string> whose;
     std::vector<CaptureEvent> events;
     Capture capture{{{{"nina", {Purpose::Wake, Purpose::Speech, Purpose::BargeIn}}, {"assistant", {Purpose::Speech}},
-                      {"phone", {Purpose::Call}}, {"browser", {}}}, false, 500},
+                      {"phone", {Purpose::Call}}, {"browser", {}}}, {}, false, 500},
                     *this, *this, [this](const CaptureEvent& e) { events.push_back(e); }};
 
     Millis now() const override { return t; }
@@ -206,6 +207,61 @@ static void shut() {
     std::puts("PASS after a start nothing is given before what an earlier process left open is closed (part of AUD-T26)");
 }
 
+static void standing() {  // AUD-T17 and T22 for the one that hears for its name: "without fresh activation"
+    const auto rules = CaptureConfig{{{"nina", {Purpose::Wake}}}, {"nina"}, false, 500};
+    struct Mic : Microphone {
+        int closedAll = 0;
+        void open(RouteId, const std::string&) override {}
+        void close(RouteId) override {}
+        void closeAll() override { ++closedAll; }
+    };
+    Rig clock(false);
+    Mic mic;
+    const auto life = [&](std::optional<Capture::Kept> kept) {
+        auto c = std::make_unique<Capture>(rules, mic, clock, Capture::Sink(), kept);
+        c->allClosed();
+        c->device(true);
+        return c;
+    };
+    const auto why = [](Capture& c) { return c.request("nina", Purpose::Wake).why; };
+    const auto kept = [](const Capture& c) { return Capture::Kept{c.state().muted, c.state().activated}; };
+    auto c = life({});
+    CHECK(why(*c) == Refusal::None);  // a car that has just started hears her name
+    c->gone("nina");
+    CHECK(why(*c) == Refusal::None);  // and hers is a start like another
+    for (const bool ring : {true, false}) {
+        if (ring) { c->call(CallPhase::Ringing, "a"); CHECK(c->activated("nina") == Refusal::InCall); c->call(CallPhase::None); }
+        else { c->mute(true); CHECK(c->activated("nina") == Refusal::Muted); c->mute(false); }
+        CHECK(why(*c) == Refusal::NotActivated);
+        c->gone("nina");
+        CHECK(why(*c) == Refusal::NotActivated);  // her restart is no way round it
+        c = life(kept(*c));
+        CHECK(why(*c) == Refusal::NotActivated);  // nor is the service's
+        CHECK(c->activated("nobody") == Refusal::UnknownApp && c->activated("nina") == Refusal::None && why(*c) == Refusal::None);
+    }
+    c->mute(true);
+    c = life(kept(*c));
+    CHECK(why(*c) == Refusal::Muted);
+    c = life(Capture::Kept{true, {"nina"}});
+    c->mute(false);
+    CHECK(why(*c) == Refusal::NotActivated);
+    c->device(false);
+    CHECK(c->activated("nina") == Refusal::NoDevice);
+    std::puts("PASS her standing ear: from the start, and after a call or a mute only when turned to, whoever restarts meanwhile");
+
+    Rig r;
+    const auto route = r.speech("nina");
+    r.opens();
+    r.capture.lost();
+    CHECK(r.events.back().what == CaptureEvent::Ended && r.events.back().route == route && r.events.back().why == Refusal::Failed);
+    CHECK(r.capture.state().hearing.empty() && r.no("nina", Purpose::Speech) == Refusal::NotReady);
+    r.capture.device(true);
+    CHECK(r.no("nina", Purpose::Speech) == Refusal::NotReady);
+    r.capture.allClosed();
+    CHECK(r.capture.request("nina", Purpose::Speech).route != route);  // nobody took it from her: she may ask as she is
+    std::puts("PASS the sound's services restart: every route is over, and she may ask again");
+}
+
 static void any() {
     std::mt19937 random(9);
     const auto n = [&](int below) { return int(random() % unsigned(below)); };
@@ -251,5 +307,6 @@ int main() {
     over();
     answered();
     shut();
+    standing();
     any();
 }

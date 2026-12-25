@@ -2,6 +2,7 @@
 // port its clients speak (README.md).
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
+//              [--audio-capture [--capture-state FILE]]
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -50,6 +51,8 @@ int main(int argc, char** argv) {
                         {"installed", "Installed plugins, where the image allows them.", "dir", ivx::InstalledPlugins},
                         {"platform", "What the image says of itself.", "file", ivx::DeviceFile},
                         {"services", "The platform's table.", "dir", "/etc/ivx/services.d"},
+                        {"audio-capture", "Decide who may hear the microphone. Off in every image."},
+                        {"capture-state", "Where the microphone's mute outlives this process.", "file", "/var/lib/ivx/audio-capture.json"},
                         {"heard-from-standin", "In the emulator: the file that says which seat a turn is heard from.", "file"}});
     options.process(app);
 
@@ -65,7 +68,11 @@ int main(int argc, char** argv) {
     for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
     ivx::audio::AudioService service("pipewire", installed.config, 0,
                                      [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });
-    ivx::audio::Port port(service, [&](int fd) { return ivx::audio::callerOf(peerUnit(fd), installed.plugins); });
+    std::unique_ptr<ivx::audio::CaptureService> capture;
+    if (options.isSet("audio-capture"))
+        capture = std::make_unique<ivx::audio::CaptureService>(installed.config, options.value("capture-state"),
+                                                              [&](const QString& line) { service.note(line); });
+    ivx::audio::Port port(service, [&](int fd) { return ivx::audio::callerOf(peerUnit(fd), installed.plugins); }, capture.get());
 
     QSocketNotifier stopped(::signalfd(-1, &stop, SFD_CLOEXEC | SFD_NONBLOCK), QSocketNotifier::Read);
     QObject::connect(&stopped, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
