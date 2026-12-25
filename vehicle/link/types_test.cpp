@@ -37,7 +37,7 @@ static std::vector<std::string> datatypes() {
 struct Case {
     kuksa_v2::Value value;       // a value of that type
     Kind kind;
-    float number;                // what a reading of it is
+    double number;               // what a reading of it is
     std::vector<std::string> list{};
 };
 
@@ -61,29 +61,29 @@ static std::optional<Case> of(const kuksa_v2::Metadata& is) {
         case kuksa_v2::DATA_TYPE_INT16:
         case kuksa_v2::DATA_TYPE_INT32: {
             const auto n = fit(int32_t(-3), [](const auto& l) { return l.int32(); });
-            return v.set_int32(n), Case{v, Kind::Whole, float(n)};
+            return v.set_int32(n), Case{v, Kind::Whole, double(n)};
         }
         case kuksa_v2::DATA_TYPE_INT64: {
-            const auto n = fit(int64_t(-5000000000), [](const auto& l) { return l.int64(); });
-            return v.set_int64(n), Case{v, Kind::Whole, float(n)};
+            const auto n = fit(int64_t(-5000000001), [](const auto& l) { return l.int64(); });
+            return v.set_int64(n), Case{v, Kind::Whole, double(n)};
         }
         case kuksa_v2::DATA_TYPE_UINT8:
         case kuksa_v2::DATA_TYPE_UINT16:
         case kuksa_v2::DATA_TYPE_UINT32: {
             const auto n = fit(uint32_t(7), [](const auto& l) { return l.uint32(); });
-            return v.set_uint32(n), Case{v, Kind::Whole, float(n)};
+            return v.set_uint32(n), Case{v, Kind::Whole, double(n)};
         }
         case kuksa_v2::DATA_TYPE_UINT64: {
-            const auto n = fit(uint64_t(5000000000), [](const auto& l) { return l.uint64(); });
-            return v.set_uint64(n), Case{v, Kind::Whole, float(n)};
+            const auto n = fit(uint64_t(5000000001), [](const auto& l) { return l.uint64(); });
+            return v.set_uint64(n), Case{v, Kind::Whole, double(n)};
         }
         case kuksa_v2::DATA_TYPE_FLOAT: {
             const auto n = fit(-1.5f, [](const auto& l) { return l.float_(); });
             return v.set_float_(n), Case{v, Kind::Float, n};
         }
         case kuksa_v2::DATA_TYPE_DOUBLE: {
-            const auto n = fit(-2.5, [](const auto& l) { return l.double_(); });
-            return v.set_double_(n), Case{v, Kind::Float, float(n)};
+            const auto n = fit(-2.123456789012, [](const auto& l) { return l.double_(); });
+            return v.set_double_(n), Case{v, Kind::Float, n};
         }
         case kuksa_v2::DATA_TYPE_STRING_ARRAY: {
             const std::string one = is.has_allowed_values() ? word(is) : "C0101 x";
@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
         std::this_thread::sleep_for(200ms);
         const auto now = broker.now();
         for (size_t i = 0; i < rows.size(); ++i)
-            if (!read[i] && now[i] == cases[i].number && now[i]->list == cases[i].list) read[i] = true, --left;
+            if (!read[i] && now[i] && now[i]->exact == cases[i].number && now[i] == float(cases[i].number) && now[i]->list == cases[i].list) read[i] = true, --left;
     }
     for (size_t i = 0; i < rows.size(); ++i)
         if (!read[i]) std::fprintf(stderr, "not read: %s, a %s\n", catalogue.metadata(int(i)).path().c_str(), kuksa_v2::DataType_Name(catalogue.metadata(int(i)).data_type()).c_str());
@@ -186,14 +186,21 @@ int main(int argc, char** argv) {
         });
         CHECK(vehicle.ready && !set.empty());
         for (size_t i = 0; i < set.size(); ++i) {
-            const auto sent = broker.set(set[i], cases[set[i]].number);
+            const auto sent = broker.set(set[i], float(cases[set[i]].number));
             if (sent != ivx::vehicle::Broker::Sent::Taken) std::fprintf(stderr, "not set: %s\n", leaves[i].c_str());
             CHECK(sent == ivx::vehicle::Broker::Sent::Taken);
         }
+        const auto said = [](const Case& is) {  // set() takes a float
+            auto v = is.value;
+            if (v.has_double_()) v.set_double_(float(is.number));
+            if (v.has_int64()) v.set_int64(int64_t(float(is.number)));
+            if (v.has_uint64()) v.set_uint64(uint64_t(float(is.number)));
+            return v;
+        };
         const auto all = [&] {
             std::lock_guard lock(mutex);
             for (size_t i = 0; i < set.size(); ++i)
-                if (carried[leaves[i]] != cases[set[i]].value.SerializeAsString()) return false;
+                if (carried[leaves[i]] != said(cases[set[i]]).SerializeAsString()) return false;
             return true;
         };
         for (int i = 0; i < 100 && !all(); ++i) std::this_thread::sleep_for(20ms);

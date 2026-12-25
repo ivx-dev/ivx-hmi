@@ -65,28 +65,28 @@ std::optional<std::vector<std::string>> list(const kuksa::Value& v) {
 }
 
 // Another kind than the row's is no number.
-std::optional<float> number(const kuksa::Value& v, const Row& row) {
+std::optional<double> number(const kuksa::Value& v, const Row& row) {
     const auto is = v.typed_value_case();
     switch (row.kind) {
         case Kind::Float:
             if (is == kuksa::Value::kFloat) return v.float_();
-            if (is == kuksa::Value::kDouble) return float(v.double_());
+            if (is == kuksa::Value::kDouble) return v.double_();
             return std::nullopt;
         case Kind::Whole:
-            if (is == kuksa::Value::kUint32) return float(v.uint32());
-            if (is == kuksa::Value::kInt32) return float(v.int32());
-            if (is == kuksa::Value::kUint64) return float(v.uint64());
-            if (is == kuksa::Value::kInt64) return float(v.int64());
+            if (is == kuksa::Value::kUint32) return double(v.uint32());
+            if (is == kuksa::Value::kInt32) return double(v.int32());
+            if (is == kuksa::Value::kUint64) return double(v.uint64());
+            if (is == kuksa::Value::kInt64) return double(v.int64());
             return std::nullopt;
-        case Kind::Switch: return is == kuksa::Value::kBool ? std::optional(float(v.bool_())) : std::nullopt;
+        case Kind::Switch: return is == kuksa::Value::kBool ? std::optional(double(v.bool_())) : std::nullopt;
         case Kind::List: {
             const auto words = list(v);
-            return words ? std::optional(float(words->size())) : std::nullopt;
+            return words ? std::optional(double(words->size())) : std::nullopt;
         }
         case Kind::Word: break;
     }
     const auto word = std::find(row.words.begin(), row.words.end(), v.string());
-    return is == kuksa::Value::kString && word != row.words.end() ? std::optional(float(word - row.words.begin())) : std::nullopt;
+    return is == kuksa::Value::kString && word != row.words.end() ? std::optional(double(word - row.words.begin())) : std::nullopt;
 }
 
 // As the Databroker's catalogue has it: it takes no other type. False: this row's number is none of that type.

@@ -16,7 +16,7 @@ namespace ivx::vehicle {
 
 // How the Databroker has it. Here each is a number: a whole one has a sign or none; a switch is 0 or 1; a word its place in the
 // row's `words`; a list, of whatever type, how many it has, and `Reading::list` says which, in letters. Free text, as a colour,
-// is a list of one. A number of 64 bits is as near as a float comes: seven digits.
+// is a list of one.
 enum class Kind { Float, Whole, Switch, Word, List };
 
 struct Row {
@@ -33,9 +33,10 @@ struct Row {
 };
 
 struct Reading {
-    float value;
+    float value;  // seven digits
     std::vector<std::string> list{};  // of a List
     uint64_t stay = 0;  // one unbroken stretch, where the row asks for it; never the same number again
+    double exact = 0;  // `value` as it was published: for a place on the earth, or a number of 64 bits
     bool operator==(float other) const { return value == other; }
 };
 
@@ -51,7 +52,7 @@ public:
     void restart() { std::fill(held_.begin(), held_.end(), Held{}); }
     // One path of a message. `published` is the Databroker's own time of receipt: another one is another publication,
     // also when its clock was set back.
-    void take(size_t row, std::optional<float> value, int64_t published, uint64_t now, std::vector<std::string> list = {}) {
+    void take(size_t row, std::optional<double> value, int64_t published, uint64_t now, std::vector<std::string> list = {}) {
         auto& r = held_[row];
         const auto& is = rows_[row];
         const bool fresh = r.seen && published != r.published;
@@ -62,7 +63,7 @@ public:
         if (!fresh && !is.fixed) return;
         const auto before = at(row, now);
         const uint64_t stay = !is.stays || *value == 0 ? 0 : before && before->stay ? before->stay : ++stays_;
-        r.value = Reading{*value, std::move(list), stay};
+        r.value = Reading{float(*value), std::move(list), stay, *value};
         r.until = is.fixed ? UINT64_MAX : now + is.age;
     }
     std::optional<Reading> at(size_t row, uint64_t now) const {
