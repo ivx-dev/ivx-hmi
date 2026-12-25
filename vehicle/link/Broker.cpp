@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <condition_variable>
 #include <ctime>
 #include <fstream>
@@ -35,34 +36,76 @@ std::string content(const std::string& path) {
     return all;
 }
 
-// Another type than the catalogue's is no number.
-std::optional<float> number(const kuksa::Datapoint& point, const Row& row) {
-    const auto& v = point.value();
+std::string text(const std::string& is) { return is; }
+std::string text(bool is) { return is ? "true" : "false"; }
+template <class Number> std::string text(Number is) {  // the shortest that reads back as the same number
+    char out[32];
+    return {out, std::to_chars(out, out + sizeof out, is).ptr};
+}
+
+// A list's words; of free text, one. Another type is no list.
+std::optional<std::vector<std::string>> list(const kuksa::Value& v) {
+    const auto all = [](const auto& array) {
+        std::vector<std::string> out;
+        for (const auto& one : array.values()) out.push_back(text(one));
+        return out;
+    };
+    switch (v.typed_value_case()) {
+        case kuksa::Value::kString: return {{v.string()}};
+        case kuksa::Value::kStringArray: return all(v.string_array());
+        case kuksa::Value::kBoolArray: return all(v.bool_array());
+        case kuksa::Value::kInt32Array: return all(v.int32_array());
+        case kuksa::Value::kInt64Array: return all(v.int64_array());
+        case kuksa::Value::kUint32Array: return all(v.uint32_array());
+        case kuksa::Value::kUint64Array: return all(v.uint64_array());
+        case kuksa::Value::kFloatArray: return all(v.float_array());
+        case kuksa::Value::kDoubleArray: return all(v.double_array());
+        default: return std::nullopt;
+    }
+}
+
+// Another kind than the row's is no number.
+std::optional<float> number(const kuksa::Value& v, const Row& row) {
     const auto is = v.typed_value_case();
     switch (row.kind) {
-        case Kind::Float: return is == kuksa::Value::kFloat ? std::optional(v.float_()) : std::nullopt;
-        case Kind::Whole: return is == kuksa::Value::kUint32 ? std::optional(float(v.uint32())) : std::nullopt;
+        case Kind::Float:
+            if (is == kuksa::Value::kFloat) return v.float_();
+            if (is == kuksa::Value::kDouble) return float(v.double_());
+            return std::nullopt;
+        case Kind::Whole:
+            if (is == kuksa::Value::kUint32) return float(v.uint32());
+            if (is == kuksa::Value::kInt32) return float(v.int32());
+            if (is == kuksa::Value::kUint64) return float(v.uint64());
+            if (is == kuksa::Value::kInt64) return float(v.int64());
+            return std::nullopt;
         case Kind::Switch: return is == kuksa::Value::kBool ? std::optional(float(v.bool_())) : std::nullopt;
-        case Kind::List: return is == kuksa::Value::kStringArray ? std::optional(float(v.string_array().values_size())) : std::nullopt;
+        case Kind::List: {
+            const auto words = list(v);
+            return words ? std::optional(float(words->size())) : std::nullopt;
+        }
         case Kind::Word: break;
     }
     const auto word = std::find(row.words.begin(), row.words.end(), v.string());
     return is == kuksa::Value::kString && word != row.words.end() ? std::optional(float(word - row.words.begin())) : std::nullopt;
 }
 
-std::vector<std::string> list(const kuksa::Datapoint& point, const Row& row) {
-    if (row.kind != Kind::List || !point.value().has_string_array()) return {};
-    const auto& all = point.value().string_array().values();
-    return {all.begin(), all.end()};
-}
-
-void fill(kuksa::Value& v, const Row& row, float value) {
-    switch (row.kind) {
-        case Kind::Float: return v.set_float_(value);
-        case Kind::Whole: return v.set_uint32(uint32_t(value));
-        case Kind::Switch: return v.set_bool_(value != 0);
-        case Kind::List: return;  // nobody sets one
-        case Kind::Word: return v.set_string(std::string(row.words.at(size_t(value))));
+// As the Databroker's catalogue has it: it takes no other type. False: this row's number is none of that type.
+bool fill(kuksa::Value& v, const Row& row, kuksa::DataType type, float value) {
+    const bool whole = row.kind == Kind::Whole;
+    switch (type) {
+        case kuksa::DATA_TYPE_BOOLEAN: return row.kind == Kind::Switch && (v.set_bool_(value != 0), true);
+        case kuksa::DATA_TYPE_STRING: return row.kind == Kind::Word && (v.set_string(std::string(row.words.at(size_t(value)))), true);
+        case kuksa::DATA_TYPE_FLOAT: return row.kind == Kind::Float && (v.set_float_(value), true);
+        case kuksa::DATA_TYPE_DOUBLE: return row.kind == Kind::Float && (v.set_double_(value), true);
+        case kuksa::DATA_TYPE_INT8:
+        case kuksa::DATA_TYPE_INT16:
+        case kuksa::DATA_TYPE_INT32: return whole && (v.set_int32(int32_t(value)), true);
+        case kuksa::DATA_TYPE_INT64: return whole && (v.set_int64(int64_t(value)), true);
+        case kuksa::DATA_TYPE_UINT8:
+        case kuksa::DATA_TYPE_UINT16:
+        case kuksa::DATA_TYPE_UINT32: return whole && value >= 0 && (v.set_uint32(uint32_t(value)), true);
+        case kuksa::DATA_TYPE_UINT64: return whole && value >= 0 && (v.set_uint64(uint64_t(value)), true);
+        default: return false;
     }
 }
 
@@ -160,7 +203,9 @@ struct Broker::Impl {
                 const auto entry = response.entries().find(std::string(rows()[i].path));
                 if (entry == response.entries().end()) continue;
                 const auto& at = entry->second.timestamp();
-                readings.take(i, number(entry->second, rows()[i]), at.seconds() * 1000000000 + at.nanos(), boot(), list(entry->second, rows()[i]));
+                const auto& value = entry->second.value();
+                auto words = rows()[i].kind == Kind::List ? list(value) : std::nullopt;
+                readings.take(i, number(value, rows()[i]), at.seconds() * 1000000000 + at.nanos(), boot(), std::move(words).value_or(std::vector<std::string>{}));
             }
         }
         {
@@ -196,14 +241,30 @@ Broker::Sent Broker::set(size_t row, float value) const {
     if (!is.settable || is.kind == Kind::List || token.empty()) return Sent::ReadOnly;
     if (!(value >= is.low && value <= is.high)) return Sent::Unavailable;  // what it would not be read as, nobody is asked for
     const auto stub = kuksa::VAL::NewStub(impl_->connect());  // gRPC gives the connection that there is
-    grpc::ClientContext context;
-    context.AddMetadata("authorization", "Bearer " + token);
-    context.set_deadline(std::chrono::system_clock::now() + 500ms);
+    const auto until = std::chrono::system_clock::now() + 500ms;
+    const auto begin = [&](grpc::ClientContext& context) {
+        context.AddMetadata("authorization", "Bearer " + token);
+        context.set_deadline(until);
+    };
+    grpc::Status status;
     kuksa::ActuateRequest request;
-    request.mutable_signal_id()->set_path(std::string(is.path));
-    fill(*request.mutable_value(), is, value);
-    kuksa::ActuateResponse response;
-    const auto status = stub->Actuate(&context, request, &response);
+    {   // Which type it has there, each time: an update may have brought another catalogue.
+        grpc::ClientContext context;
+        begin(context);
+        kuksa::ListMetadataRequest what;
+        what.set_root(std::string(is.path));
+        kuksa::ListMetadataResponse answer;
+        status = stub->ListMetadata(&context, what, &answer);
+        if (status.ok() && (answer.metadata_size() != 1 || !fill(*request.mutable_value(), is, answer.metadata(0).data_type(), value)))
+            status = {grpc::StatusCode::INVALID_ARGUMENT, "the catalogue has another type for it"};
+    }
+    if (status.ok()) {
+        grpc::ClientContext context;
+        begin(context);
+        request.mutable_signal_id()->set_path(std::string(is.path));
+        kuksa::ActuateResponse response;
+        status = stub->Actuate(&context, request, &response);
+    }
     if (status.ok()) return Sent::Taken;
     impl_->log("Databroker " + impl_->to.address + ": " + std::string(is.path) + " was not taken: " + status.error_message());
     switch (status.error_code()) {

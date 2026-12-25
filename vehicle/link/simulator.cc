@@ -129,6 +129,12 @@ int main(int argc, char** argv) {
                 if (kind == "is") point.mutable_value()->set_bool_(word == "true");
                 if (kind == "number") point.mutable_value()->set_float_(std::strtof(word.c_str(), nullptr));
                 if (kind == "whole") point.mutable_value()->set_uint32(uint32_t(std::strtoul(word.c_str(), nullptr, 10)));
+                if (kind == "signed") point.mutable_value()->set_int32(int32_t(std::strtol(word.c_str(), nullptr, 10)));
+                if (kind == "double") point.mutable_value()->set_double_(std::strtod(word.c_str(), nullptr));
+                if (kind == "numbers") {
+                    auto& list = *point.mutable_value()->mutable_float_array();
+                    for (size_t i = 2; i < s.size(); ++i) list.add_values(std::strtof(s[i].c_str(), nullptr));
+                }
                 if (kind == "word") point.mutable_value()->set_string(word);
                 if (kind == "list") {
                     auto& list = *point.mutable_value()->mutable_string_array();

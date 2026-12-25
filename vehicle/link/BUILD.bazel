@@ -97,6 +97,18 @@ cc_binary(
     deps = [":databroker"],
 )
 
+# Each type that a signal may have; with an argument more, a car's own catalogue: every signal of it, read and, of those that
+# the test's vehicle can carry out, set:  scripts/bazel run //vehicle/link:types_test -- /the/image's/vss.json
+cc_test(
+    name = "types_test",
+    size = "medium",
+    srcs = ["types_test.cpp"],
+    args = ["$(rootpath @kuksa_databroker//:databroker)", package_name() + "/testdata"],
+    data = [":testdata", "@kuksa_databroker//:databroker"],
+    tags = ["block-network"],
+    deps = [":databroker", ":link"],
+)
+
 # With the Databroker itself, of the image's version.
 cc_test(
     name = "broker_test",

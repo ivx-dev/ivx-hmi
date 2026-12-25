@@ -14,8 +14,9 @@
 
 namespace ivx::vehicle {
 
-// How the Databroker has it. Here each is a number: a switch is 0 or 1, a word its place in the row's `words`, a list
-// how many words it has, and `Reading::list` says which.
+// How the Databroker has it. Here each is a number: a whole one has a sign or none; a switch is 0 or 1; a word its place in the
+// row's `words`; a list, of whatever type, how many it has, and `Reading::list` says which, in letters. Free text, as a colour,
+// is a list of one. A number of 64 bits is as near as a float comes: seven digits.
 enum class Kind { Float, Whole, Switch, Word, List };
 
 struct Row {

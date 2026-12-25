@@ -68,8 +68,8 @@ air driver - 21.5 40
 gateway refuses     how it takes what is asked for: there is no token to set with; `away`: nobody is there who carries it out;
                     `silent`: taken, and nothing follows. No such line: it is so 300 ms later
 signal Vehicle.Diagnostics.DTCList list B1A00 C0101
-                    any other signal of testdata/vss.json: `is true`, `number 1.5`, `whole 3`, `word LOW`, `list` and its
-                    words, or nothing: it is there and has no value
+                    any other signal of testdata/vss.json: `is true`, `number 1.5`, `whole 3`, `signed -3`,
+                    `double 1.5`, `word LOW`, `list` and its words, `numbers 3.6 3.7`, or nothing: it is there and has no value
 ```
 
 Theia's supervisor gives a process 1 GiB of addresses, and gRPC's threads reserve more than that on a machine with many
@@ -88,3 +88,5 @@ A plugin in a repository of its own takes `vehicle/link` from here, and copies n
 - **A simulated vehicle repeats itself.** A value counts only when it is published again while the plugin listens, and for
   five seconds: one that is published once is never seen. An attribute (the car's brand, the driver's side) the Databroker
   tells only when it changes, however often it is published: its row says `fixed`, and what is held counts.
+- **On Ubuntu 22.04**, gRPC 1.30 waits for ever on a socket file when two threads call (its `epollex`): run the tests there with
+  `GRPC_POLL_STRATEGY=epoll1`.
