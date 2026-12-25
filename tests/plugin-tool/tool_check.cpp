@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     const QByteArray allowed = "build: test\nmachine: " + here.toUtf8() + "\nqt: 6.12.0\nfacilities: [ivx-view/1]\nplugins: {install: true}\n";
     CHECK(write(root + "/platform.yaml", allowed));
     CHECK(write(root + "/services/mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\n"));
-    CHECK(write(root + "/image/nina/plugin.yaml", "name: nina\ntargets: [ivx]\n"));
+    CHECK(write(root + "/image/nina/plugin.yaml", "name: nina\nid: 12\ntargets: [ivx]\n"));
     const auto start = [&](QProcess& p, QStringList words, bool base = true) {
         words << "--platform" << root + "/platform.yaml" << "--image" << root + "/image" << "--installed" << root + "/var"
               << "--services" << root + "/services" << "--state" << root + "/state";
@@ -265,6 +265,18 @@ int main(int argc, char** argv) {
     shop.list("test-other", {shop.version("test-other", "1.0.0", {{"plugin.yaml", manifest("test-other", "TestRadio.View", "version: 1.0.0\n")},
                                                                   {"view/" + here + "/view.so", its}})});
     CHECK(refuse({"install", "test-other"}, "TestRadio.View is test-radio's", -1));
+    // One id is one node's address: the image's, an installed one's, one that comes with it.
+    const auto numbered = [&](const char* name, int id, const QJsonObject& edit = {}) {
+        shop.list(name, {shop.version(name, "1.0.0", {{"plugin.yaml", QString("name: %1\nid: %2\nversion: 1.0.0\ntargets: [ivx]\n").arg(name).arg(id).toUtf8()}}, edit)});
+    };
+    numbered("second", 12);
+    CHECK(refuse({"install", "second"}, "its id 12 is nina's", -1));
+    numbered("second", 13);
+    numbered("third", 13, {{"brings", QJsonArray{"second"}}});
+    CHECK(refuse({"install", "third"}, "its id 13 is second's", -1));
+    CHECK(run({"install", "second"}).code == 0 && run({"install", "second"}).code == 0);  // its own is no other's
+    CHECK(refuse({"install", "third"}, "its id 13 is second's", -1));
+    CHECK(run({"remove", "second"}).code == 0);
     std::puts("PASS PT-03 refused by the bytes, and nothing of them left");
 
     // PT-06: a persona: files that Nina reads, these and no others.

@@ -32,7 +32,9 @@ M = [
  (S, "a face that is never at rest", 'if (!QFileInfo::exists(dir + "/" + face + "/neutral.webp")) return', "if (false) return"),
  (S, "a persona of any size", "return size > 8 << 20", "return size > 8ll << 40"),
  (S, "another plugin's view", "if (const auto why = viewProblem(m); !why.isEmpty()) throw fault(why);", ""),
- (S, "one QML module for two plugins", "readPlugin(other.path).manifest.qml == m.qml", "false"),
+ (S, "one QML module for two plugins", "its.qml == m.qml", "false"),
+ (S, "one id for two plugins", "if (m.id && its.id == m.id)", "if (false)"),
+ (S, "one id for two that come together", "places_.installed, staging()}", "places_.installed}"),
  (S, "every machine's view installed", 'return f.path.startsWith("view/") && ', "return false && "),
  ("plugin-tool/Store.h", "written in place", '"/.new" + (name.isEmpty() ? "" : "/" + name)', '(name.isEmpty() ? "/.new" : "/" + name)'),
  (S, "two at once", "if (::flock(lock_, LOCK_EX | LOCK_NB) != 0)", "if (false)"),
@@ -64,7 +66,7 @@ def main():
             continue
         try:
             source.write_text(text.replace(old, new))
-            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=8",
+            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=3",
                                 "//tests/plugin-tool:tool_test"], cwd=root, capture_output=True, text=True)
         finally:
             source.write_text(text)

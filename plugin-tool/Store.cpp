@@ -176,12 +176,16 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
     if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);
     if (const auto why = m.persona.isEmpty() ? QString() : personaProblem(dir); !why.isEmpty()) throw fault(why);
     if (const auto why = ninaProblem(dir + "/nina"); !why.isEmpty()) throw fault(why);
+    // What only one can have, of those that are there or come with it. IVI Core would leave this one out.
+    for (const auto& other : pluginDirs({places_.image, places_.installed, staging()})) {
+        if (other.shadowed || other.name == plugin.name) continue;
+        const auto its = readPlugin(other.path).manifest;
+        if (m.id && its.id == m.id) throw fault(QString("its id %1 is %2's").arg(m.id).arg(other.name));
+        if (read.outcome == PluginRead::Loaded && !m.qml.isEmpty() && its.qml == m.qml) throw fault("its view.qml " + m.qml + " is " + other.name + "'s");
+    }
     if (read.outcome == PluginRead::Loaded) {
         if (!plugin.views.contains(device_.machine + " " + device_.qt)) throw fault("the listing does not name its view");
         if (const auto why = viewProblem(m); !why.isEmpty()) throw fault(why);
-        for (const auto& other : pluginDirs({places_.image, places_.installed}))
-            if (!other.shadowed && other.name != plugin.name && readPlugin(other.path).manifest.qml == m.qml)
-                throw fault("its view.qml " + m.qml + " is " + other.name + "'s");
     }
 
     QFile record(dir + "/" + Record);

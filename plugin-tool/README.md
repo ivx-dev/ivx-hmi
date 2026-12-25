@@ -34,7 +34,7 @@ not know.
 | | a persona (`kind: persona`) with a file that no persona has, without one that each has, with a face that lacks `neutral.webp`, or of more than 8 MiB |
 | not for `ivx`; withdrawn; not in the listing | another version than listed; targets without `ivx` |
 | a facility or a system part is missing | a facility or a system part missing that the listing did not name |
-| no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken |
+| no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken; an `id` that another plugin has, also one that comes with it |
 | a circle in what plugins bring; a path that is not plain names | rules for Nina (`skill`): not in this version |
 
 ## Where it writes
