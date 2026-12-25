@@ -302,6 +302,14 @@ TestCase {
         const f = findChild(car, "face");
         tryVerify(() => String(f.source) === "file://" + dir + "/neutral.webp", 2000);
         tryCompare(f, "status", Image.Ready);
+        // he puts on something else: the same one, another folder of frames
+        const other = String(Presenter.assets).replace(/^file:\/\//, "").replace(/\/?$/, "/") + "personas/" + one;
+        fake.push({ personas: { personas: [{ name: "elio", said: "Elio", standsIn: true, here: true, face: other }] } });
+        tryVerify(() => String(f.source) === "file://" + other + "/neutral.webp", 2000, "his other attire");
+        tryCompare(f, "status", Image.Ready);
+        fake.push({ personas: { personas: [{ name: "elio", said: "Elio", standsIn: true, here: true, face: dir }] } });
+        tryVerify(() => String(f.source) === "file://" + dir + "/neutral.webp", 2000, "and the first again");
+        tryCompare(f, "status", Image.Ready);
         fake.push({ mood: { artwork: one } });
         verify(!v.swapping, "nothing goes out under it");
         compare(String(f.source), "file://" + dir + "/neutral.webp"); compare(v.fade, 1);
