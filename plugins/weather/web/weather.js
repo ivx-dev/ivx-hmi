@@ -83,6 +83,16 @@ async function graph() {
             .now .what { white-space: nowrap; overflow: hidden } .now .what :is(b, span) { overflow: hidden; text-overflow: ellipsis } .now .what b { font-size: 14px; line-height: 17px } .now .what span { display: block; line-height: 16px }
             @media (max-width: 600px) { .now { padding-right: 56px } .now .big { width: 62px } :host([marked]) .now .what span { visibility: hidden } }`)
         card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, both]
+        // Live's writes its labels anew at each step of a finger; here only when the finger is at another hour, for the engine
+        // keeps what is thrown away (2 MiB a drag) until this page is ended for it.
+        const point = card.point
+        let stands = []
+        card.point = (hour, x, line) => {
+            const now = [hour, line, card.root.querySelector(".scroll").scrollLeft]     // its labels keep in sight as it is scrolled
+            if (now.every((what, i) => what === stands[i])) return
+            stands = now
+            point.call(card, hour, x, line)
+        }
         mark()
         get("live").replaceChildren(card)       // it asks by itself
     } else {

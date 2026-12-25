@@ -97,6 +97,17 @@ int main(int argc, char** argv) {
     CHECK(request.contains("\r\nUser-Agent: ivx-weather/0.1 weather@example.org\r\n") && !request.contains("ookie"));
     std::puts("PASS WE-02 the forecast of the area, asked once and with nothing else in the question; the screen says stand-in");
 
+    // A finger that moves within an hour writes no labels: what they leave behind the engine keeps.
+    const auto labels = [&](const char* moves) {
+        return core->ask(QString("page weather (() => { const card = document.querySelector('nina-weather-card'), box = card.root.querySelector('.scroll'), svg = box.querySelector('svg'), at = svg.getBoundingClientRect(),"
+                                 " write = card.labels, to = (what, x) => svg.dispatchEvent(new PointerEvent(what, {clientX: at.left + x})); let n = 0; card.labels = function (...a) { ++n; return write.apply(this, a) };"
+                                 " to('pointerdown', 302); n = 0; %1; window.dispatchEvent(new PointerEvent('pointerup')); card.labels = write; return n })()").arg(moves));
+    };
+    CHECK(shows(".big", "21°") && labels("for (let i = 0; i < 50; ++i) to('pointermove', 302 + i % 2)") == "0");
+    CHECK(labels("to('pointermove', 400), to('pointermove', 302)") == "2");
+    CHECK(labels("const was = box.scrollLeft; box.scrollLeft += box.scrollLeft < 40 ? 40 : -40; to('pointermove', 302 + was - box.scrollLeft)") == "1");
+    std::puts("PASS WE-07 a finger on the chart writes its labels when it comes to another hour, and not at each step");
+
     CHECK(rig.area("488 -23") && Rig::wait([&] { return met.server.calls == 2; }, 15000) && phase("ready"));  // it drove on, 30 km
     CHECK(QString::fromStdString(met.last()).startsWith("GET /weatherapi/locationforecast/2.0/complete?lat=48.8&lon=-2.3 HTTP/1.1\r\n"));
     CHECK(rig.area("489 -23") && rig.kill(weather) && Rig::wait([&] { return met.server.calls == 3; }) && phase("ready"));
