@@ -113,6 +113,8 @@ two together, so change both. The folder's `README.md` says which files are your
    faces of its expanded view (`ivi-core/README.md`), and, for Home, `Card.qml` in `qmldir` and as a `card` in `plugin.yaml`. Only the elements of `ivi-core/catalog` (its README lists
    them); the head, and the panel for your settings, are made by IVI Core.
 4. What only your plugin does: `tests/node-plugin/own/my_radio.cpp` (`tests/node-plugin/README.md`).
+   One that reads or sets the car runs once against the real Databroker too, with nothing said in the environment: a car named by the
+   environment hid that every car was "no car".
 5. For Nina: `nina/` as nina-car's `core/carcore/port` describes it, in `plugin_folder` of the `BUILD.bazel`; a second
    `Attach`, for `Peer::Nina`, with `ivx::plugin::Model`, and `changed()` at each change, as the web radio has them;
    `nina = True` in its line in `tests/node-plugin/BUILD.bazel`, and `scripts/with-nina my_radio`. `scripts/nina-check
@@ -150,3 +152,18 @@ is not started, and `own/NAME_nina.cpp` runs against her own. `SERVED` in its `C
 
 After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
 the workflow `Generated files` makes them again and compares.
+
+## One plugin asks another
+
+The model of a port has one home: a package of its own in the repository of the plugin that serves it, with the port's messages and
+nothing else. Who asks takes it from there by its build, at a commit it names (`bazel_dep` and `git_override`, as this repository takes
+ivx's), and never by a copy. A test of the one who asks starts
+the real one who serves. While the package is not there, a test fetches the messages at the other's head and fails on any difference.
+The answer may be missing: the plugin that asks says so on its view and stays whole.
+
+## A plugin in the place of one in the image
+
+It keeps the name, the id, the package of messages and the nodes, so that Nina's side is unchanged, and carries the `nina/` folder whole;
+her plugin check passes in its own repository. An image chooses one of the two by its package's name in one variable (for climate
+`IVX_CLIMATE_PLUGIN`, else `ivx-plugin-hvac`); each package conflicts with the other and none claims to provide it. The one that stands in
+brings what the other brought beside its folder: for climate `/etc/ivx/vehicle/ivx-hvac.scope` and `ivx-hvac-set.scope`.
