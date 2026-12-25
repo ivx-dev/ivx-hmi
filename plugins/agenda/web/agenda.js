@@ -45,6 +45,8 @@ globalThis.__ninaTransport = {
         if (!answer.error) return answer
         if (write) readAgain()
         const what = path === "/api/do" && Reads[body?.action]
+        // Her own sentence in the place of the card's "could not be ticked"; the calendar says it itself.
+        if (["tasks", "notes"].includes(write) && /^[A-Z].*\.$/.test(answer.error)) return tell({ev: write, error: answer.error}), {}
         if (!what) throw new Error(answer.error)
         tell({...JSON.parse(body.arg), ev: what, error: whyNot(what)})
         return {}

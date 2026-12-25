@@ -105,6 +105,8 @@ int main(int argc, char** argv) {
     };
     CHECK(no("{\"for\":\"task_done\",\"ev\":\"tasks\",\"error\":\"Tasks cannot be ticked in this car yet.\"}\n") &&
           says(of("tasks", ".empty") + "?.textContent", "Tasks cannot be ticked in this car yet.") && back());
+    const QString hers = "Tasks cannot be added or ticked in this car yet.";  // as her core refuses it: by the answer
+    CHECK(no("{\"for\":\"task_done\",\"refused\":\"" + hers.toUtf8() + "\"}\n") && says(of("tasks", ".empty") + "?.textContent", hers) && back());
     CHECK(no("") && says(of("tasks", ".empty") + "?.textContent", "the task could not be ticked") && back());
     std::puts("PASS AG-08 her tasks: one is ticked, and she hears it; her notes, also after her process was killed");
     CHECK(write(file, many) && says("ivx.state.more", "3"));

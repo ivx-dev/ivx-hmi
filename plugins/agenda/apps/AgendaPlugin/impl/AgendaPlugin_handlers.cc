@@ -107,6 +107,11 @@ PageAnswer AgendaPlugin::handle_call(const PageCall& m, State& s) {
         const std::string mark = "{\"for\":\"";
         if (line.compare(0, mark.size(), mark) != 0) continue;
         if (body.find("\"action\":\"" + line.substr(mark.size(), line.find('"', mark.size()) - mark.size()) + "\"") == body.npos) continue;
+        if (const std::string no = "\"refused\":\""; line.find(no) != line.npos) {  // her "not in this car", as her core says it
+            const auto words = line.substr(line.find(no) + no.size());
+            fill(out.body, "{\"error\":\"" + words.substr(0, words.find('"')) + "\"}");
+            break;
+        }
         if (body.find("\\\"from\\\"") != body.npos)  // the days that it is about, or the card drops it
             line.insert(1, "\"from\":\"" + part("from") + "\",\"days\":" + part("days") + ",");
         auto e = std::make_unique<PageEvent>();
