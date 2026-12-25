@@ -24,8 +24,8 @@ car parked          or ready, or driving. Anything else, or no such line: nobody
 ```
 
 In the emulator the cabin's air and its seats are not the file's when `IVX_VEHICLE_BROKER` has the address of the KUKSA Databroker: then
-it is what the simulated vehicle publishes there, and the answer says `CAR_AREA_SIMULATED`. `broker/` reads it, with the
-rules of the design (s-e069938d): eight paths and no other (`Readings.h`), a number only when it was published while we
+it is what the simulated vehicle publishes there, and the answer says `CAR_AREA_SIMULATED`. `link/` reads it, with the
+rules of the design (s-e069938d): eight paths and no other (`Cabin.h`), a number only when it was published while we
 listened, for five seconds (a seat for three), none when the Databroker is away or hangs. A provider therefore publishes again and again.
 
 | Environment | |
@@ -33,7 +33,7 @@ listened, for five seconds (a seat for three), none when the Databroker is away 
 | `IVX_VEHICLE_BROKER` | `host:port` |
 | `IVX_VEHICLE_BROKER_CA`, `_NAME` | the certificate's file and the name in it; without a file it is in the clear, for tests |
 | `IVX_VEHICLE_BROKER_TOKEN` | the file of the token, which reads the eight paths and nothing else |
-| `IVX_VEHICLE_BROKER_ACTUATE` | the file of the token that may `actuate` the three settable paths and nothing else (`Readings.h`, `settable`). Without it nothing may be set |
+| `IVX_VEHICLE_BROKER_ACTUATE` | the file of the token that may `actuate` the three settable paths and nothing else (`Cabin.h`, `settable`). Without it nothing may be set |
 
 What is asked for of the air (`AirSet`) goes to whoever provides that path in the Databroker, and the answer says only
 whether it was handed on. What came of it is what the provider then publishes. Whatever the zone, only the driver's and the
@@ -52,3 +52,7 @@ Management is back at `RUNNING`, which counts as driving. That message has no wo
 
 `lib/` and `proto/` are made by `vehicle/generate` from ivx's `manifests/vehicle_observer.art`, with State Management's messages from Theia, and committed; the workflow
 "Generated files" makes them again and compares.
+
+`link/` is the library of a process that has a connection of its own to the Databroker (ivx-docs IVX-VEH-002 §2.1): the
+connection and what is heard (`Broker.h`, `Readings.h`), for the table of paths that the process hands in, and its test kit
+(`Databroker.h`: the Databroker itself, a provider, a vehicle that carries out). It knows no zone and no seat.

@@ -8,15 +8,17 @@
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); std::exit(1); } } while (0)
 
 int main() {
-    using ivx::vehicle::Readings;
-    Readings r;
+    using namespace ivx::vehicle;
+    const Row Air{"air", Kind::Float, -60, 100}, Seat{"seat", Kind::Word, 0, 1, false, {"EMPTY", "OCCUPIED"}, 3000, true};
+    const std::vector<Row> rows{Air, Air, Air, Air, {"fan", Kind::Whole, 0, 100}, Seat, Seat};
+    Readings r(rows);
     CHECK(!r.at(0, 0));
     r.take(0, 21.5f, 100, 1000);
     CHECK(!r.at(0, 1000));  // what the Databroker held already: how old, nobody knows
     r.take(0, 21.5f, 100, 1100);
     CHECK(!r.at(0, 1100));
     r.take(0, 21.5f, 200, 1200);  // the same value, published again
-    CHECK(r.at(0, 1200) == 21.5f && r.at(0, 1200 + Readings::age(0) - 1) == 21.5f && !r.at(0, 1200 + Readings::age(0)));
+    CHECK(r.at(0, 1200) == 21.5f && r.at(0, 1200 + r.rows()[0].age - 1) == 21.5f && !r.at(0, 1200 + r.rows()[0].age));
     CHECK(!r.at(1, 1200));
     r.take(0, 22.f, 50, 2000);  // the Databroker's clock was set back
     CHECK(r.at(0, 6999) == 22.f && !r.at(0, 7000));
@@ -37,7 +39,7 @@ int main() {
     CHECK(!r.at(4, 3000));
     r.take(4, 10.f, 3, 3100);
     CHECK(!r.at(4, 3100));
-    Readings seats(100);
+    Readings seats(rows, 100);
     const auto stay = [&](uint64_t now) { const auto is = seats.at(5, now); return is ? int(is->stay) : -1; };
     seats.take(5, 1.f, 1, 1000);
     CHECK(stay(1000) == -1);

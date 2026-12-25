@@ -3,6 +3,7 @@
 #include "Databroker.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -14,6 +15,22 @@ using namespace std::chrono_literals;
 using ivx::vehicle::Broker;
 
 static test::Databroker* databroker = nullptr;
+
+// As the Vehicle Observer has them (../Cabin.h).
+static const std::vector<ivx::vehicle::Row> Rows = [] {
+    using ivx::vehicle::Kind;
+    const std::vector<std::string_view> sits{"EMPTY", "OCCUPIED"};
+    return std::vector<ivx::vehicle::Row>{
+        {"Vehicle.Cabin.HVAC.AmbientAirTemperature", Kind::Float, -60, 100},
+        {"Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature", Kind::Float, 0, 50, true},
+        {"Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature", Kind::Float, 0, 50, true},
+        {"Vehicle.Cabin.HVAC.Station.Row2.Driver.Temperature", Kind::Float, 0, 50},
+        {"Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed", Kind::Whole, 0, 100, true},
+        {"Vehicle.Cabin.Seat.Row1.DriverSide.OccupancyStatus", Kind::Word, 0, 1, false, sits, 3000, true},
+        {"Vehicle.Cabin.Seat.Row1.PassengerSide.OccupancyStatus", Kind::Word, 0, 1, false, sits, 3000, true},
+        {"Vehicle.Cabin.Seat.Row2.DriverSide.OccupancyStatus", Kind::Word, 0, 1, false, sits, 3000, true},
+    };
+}();
 
 static bool within(int ms, auto condition) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
@@ -34,7 +51,7 @@ int main(int, char** argv) {
     const auto says = [&](const std::string& words) { std::lock_guard lock(mutex); return log.find(words) != std::string::npos; };
     const auto start_log = [&] { std::lock_guard lock(mutex); log.clear(); };
     const auto listener = [&](const std::string& token) {
-        return std::make_unique<Broker>(Broker::To{databroker->address(), "", "", token}, [&](const std::string& words) {
+        return std::make_unique<Broker>(Broker::To{databroker->address(), "", "", token}, Rows, [&](const std::string& words) {
             std::printf("  %s\n", words.c_str());
             std::lock_guard lock(mutex);
             log += words + "\n";
@@ -87,13 +104,14 @@ int main(int, char** argv) {
         using Sent = Broker::Sent;
         CHECK(broker->set(1, 23.5f) == Sent::ReadOnly);  // no token for it
         const auto both = std::make_unique<Broker>(Broker::To{databroker->address(), "", "", databroker->data + "/reader.token", databroker->data + "/actuate.token"},
-                                                   [](const std::string&) {});
+                                                   Rows, [](const std::string&) {});
         CHECK(both->set(1, 23.5f) == Sent::Unavailable);  // nobody provides it
         {
             test::Carrier vehicle(provider);
             CHECK(vehicle.ready && within(5000, [&] { return provider.fan(10) && (std::this_thread::sleep_for(100ms), both->now()[4] == 10.f); }));
             CHECK(both->set(1, 23.5f) == Sent::Taken && within(1000, [&] { return both->now()[1] == 23.5f; }));
             CHECK(both->set(4, 60) == Sent::Taken && within(1000, [&] { return both->now()[4] == 60.f; }));
+            CHECK(both->set(1, 50.5f) == Sent::Unavailable && both->set(1, NAN) == Sent::Unavailable);  // out of its limits
             CHECK(both->set(3, 20) == Sent::ReadOnly && both->set(0, 20) == Sent::ReadOnly);  // the rear; what is measured
             databroker->hang();
             CHECK(both->set(1, 19) == Sent::Lost);
@@ -108,5 +126,32 @@ int main(int, char** argv) {
     CHECK(within(3000, [&] { return says("Databroker unix:"); }) && !says("reading") && provider.number(Cabin, 20.f) && !broker->now()[0]);
     broker.reset();
     std::puts("PASS VO-05 without a token nothing is read");
+
+    // A switch and a word, by a table of its own. This Databroker asks for no token: those of testdata/ know neither path.
+    {
+        using ivx::vehicle::Kind;
+        using Sent = Broker::Sent;
+        databroker->end(SIGKILL);
+        databroker->open = true;
+        databroker->start();
+        const std::vector<ivx::vehicle::Row> rows{
+            {"Vehicle.Cabin.HVAC.IsAirConditioningActive", Kind::Switch, 0, 1, true},
+            {"Vehicle.Cabin.HVAC.Station.Row1.Driver.AirDistribution", Kind::Word, 0, 1, true, {"UP", "DOWN"}},  // this one knows no MIDDLE
+            {"Vehicle.Cabin.HVAC.IsAirConditioningActive", Kind::Whole, 0, 1},  // another type than it has
+        };
+        Broker its({databroker->address(), "", "", "", databroker->data + "/actuate.token"}, rows, [](const std::string& words) { std::printf("  %s\n", words.c_str()); });
+        const auto put = [&](const char* path, auto fill) { return provider.put(path, [&](auto& p) { fill(*p.mutable_value()); }); };
+        const auto on = [&](bool is) { return put("IsAirConditioningActive", [&](auto& v) { v.set_bool_(is); }); };
+        const auto to = [&](const char* where) { return put("Station.Row1.Driver.AirDistribution", [&](auto& v) { v.set_string(where); }); };
+        CHECK(within(8000, [&] { return on(true) && (std::this_thread::sleep_for(100ms), its.now()[0] == 1.f); }) && !its.now()[2]);
+        CHECK(on(false) && within(1000, [&] { return its.now()[0] == 0.f; }));  // off is known, and not nothing
+        CHECK(to("DOWN") && within(1000, [&] { return its.now()[1] == 1.f; }) && to("UP") && within(1000, [&] { return its.now()[1] == 0.f; }));
+        CHECK(to("MIDDLE") && within(1000, [&] { return !its.now()[1]; }));
+        test::Carrier vehicle(provider, {"IsAirConditioningActive", "Station.Row1.Driver.AirDistribution"});
+        CHECK(vehicle.ready && its.set(0, 1) == Sent::Taken && within(1000, [&] { return its.now()[0] == 1.f; }));
+        CHECK(its.set(1, 1) == Sent::Taken && within(1000, [&] { return its.now()[1] == 1.f; }) && its.set(1, 2) == Sent::Unavailable);
+        CHECK(vehicle.actuated == 2);
+        std::puts("PASS VO-07 a switch and a word are read and asked for; a word or a type that the table does not have is no reading");
+    }
     return 0;
 }

@@ -8,7 +8,7 @@ genrule(
     srcs = PROTOS,
     outs = ["kuksa/val/v2/%s.%s" % (n, e) for n in ["types", "val"] for e in ["pb.cc", "pb.h", "grpc.pb.cc", "grpc.pb.h"]],
     cmd = """
-        $(execpath @noble_grpc//:protoc) -Ivehicle/broker/proto \\
+        $(execpath @noble_grpc//:protoc) -Ivehicle/link/proto \\
             --plugin=protoc-gen-grpc=$(execpath @noble_grpc//:grpc_cpp_plugin) \\
             --cpp_out=$(RULEDIR) --grpc_out=$(RULEDIR) $(SRCS)""",
     tools = ["@noble_grpc//:grpc_cpp_plugin", "@noble_grpc//:protoc"],
@@ -30,12 +30,12 @@ cc_library(
 )
 
 cc_library(
-    name = "broker",
+    name = "link",
     srcs = ["Broker.cpp"],
     hdrs = ["Broker.h"],
     copts = ["-Wall", "-Wextra"],
     includes = ["."],
-    visibility = ["//vehicle:__pkg__"],
+    visibility = ["//visibility:public"],
     deps = [":kuksa", ":readings"],
 )
 
@@ -69,5 +69,5 @@ cc_test(
     args = ["$(rootpath @kuksa_databroker//:databroker)", package_name() + "/testdata"],
     data = [":testdata", "@kuksa_databroker//:databroker"],
     tags = ["block-network"],
-    deps = [":broker", ":databroker"],
+    deps = [":databroker", ":link"],
 )

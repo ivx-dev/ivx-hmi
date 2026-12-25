@@ -25,11 +25,11 @@ cc_library(
 cc_binary(
     name = "vehicle-standin",
     testonly = True,
-    srcs = ["lib/main.cc", "standin.cc"],
+    srcs = ["Cabin.h", "lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
     local_defines = ["IVX_VEHICLE_BROKER"],
-    deps = [":node", "//vehicle/broker", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
+    deps = [":node", "//vehicle/link", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
 )
 
 # With Theia's own State Management, each a process.
@@ -49,9 +49,9 @@ cc_test(
     name = "simulated_test",
     size = "small",
     srcs = ["simulated_test.cc"],
-    args = ["$(rootpath @kuksa_databroker//:databroker)", "vehicle/broker/testdata", "$(rootpath :vehicle-standin)"],
+    args = ["$(rootpath @kuksa_databroker//:databroker)", "vehicle/link/testdata", "$(rootpath :vehicle-standin)"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
-    data = [":vehicle-standin", "//vehicle/broker:testdata", "@kuksa_databroker//:databroker"],
+    data = [":vehicle-standin", "//vehicle/link:testdata", "@kuksa_databroker//:databroker"],
     tags = ["block-network", "resources:tipc:1"],
-    deps = [":node", "//vehicle/broker:databroker"],
+    deps = [":node", "//vehicle/link:databroker"],
 )

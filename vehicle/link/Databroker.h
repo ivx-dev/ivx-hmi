@@ -32,6 +32,7 @@ struct Databroker {
     std::string folder = [] { char name[] = "/tmp/databroker-XXXXXX"; return std::string(::mkdtemp(name) ? name : ""); }();  // short: a socket's name is
     std::string file = folder + "/s";
     int pid = 0;
+    bool open = false;  // it asks for no token
 
     std::string address() const { return "unix:" + file; }
     void start() {
@@ -39,7 +40,8 @@ struct Databroker {
         pid = ::fork();
         if (pid) return;
         execl(program.c_str(), program.c_str(), "--address", "127.0.0.1", "--port", "20012", "--enable-unix-socket", "--unix-socket", file.c_str(),
-              "--vss", (data + "/vss.json").c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure", nullptr);
+              "--vss", (data + "/vss.json").c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure",
+              open ? "--disable-authorization" : nullptr, nullptr);
         std::_Exit(127);
     }
     void end(int signal) {
@@ -83,7 +85,7 @@ struct Provider {
     bool none(const std::string& path) { return put(path, [](auto&) {}); }
 };
 
-// The vehicle that carries out what is asked for of the driver's and the passenger's air: it publishes the value.
+// The vehicle that carries out what is asked for, of the front seats' air if nothing else is said: it publishes the value.
 struct Carrier {
     Provider& provider;
     grpc::ClientContext context;
@@ -93,17 +95,18 @@ struct Carrier {
     bool ready = false;
     std::atomic<int> actuated{0};  // what reached the vehicle to be carried out (INF-T13 counts it)
 
-    explicit Carrier(Provider& p) : provider(p) {
+    explicit Carrier(Provider& p, std::vector<std::string> leaves = {"Station.Row1.Driver.Temperature", "Station.Row1.Passenger.Temperature", "Station.Row1.Driver.FanSpeed"})
+        : provider(p) {
         context.AddMetadata("authorization", "Bearer " + p.token);
         stream = p.stub->OpenProviderStream(&context);
         kuksa_v2::OpenProviderStreamRequest claim;
-        for (const char* leaf : {"Driver.Temperature", "Passenger.Temperature", "Driver.FanSpeed"}) {
+        for (const auto& leaf : leaves) {
             grpc::ClientContext one;
             one.AddMetadata("authorization", "Bearer " + p.token);
             kuksa_v2::ListMetadataRequest what;
-            what.set_root(std::string("Vehicle.Cabin.HVAC.Station.Row1.") + leaf);
+            what.set_root("Vehicle.Cabin.HVAC." + leaf);
             kuksa_v2::ListMetadataResponse is;
-            if (p.stub->ListMetadata(&one, what, &is).ok() && is.metadata_size()) paths[is.metadata(0).id()] = std::string("Station.Row1.") + leaf;
+            if (p.stub->ListMetadata(&one, what, &is).ok() && is.metadata_size()) paths[is.metadata(0).id()] = leaf;
             claim.mutable_provide_actuation_request()->add_actuator_identifiers()->set_path(what.root());
         }
         kuksa_v2::OpenProviderStreamResponse answer;

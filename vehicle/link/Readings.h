@@ -1,0 +1,78 @@
+#pragma once
+
+// What a process may read of the vehicle, and when it counts (IVX-VEH §4.0; s-e069938d notes/vehicle-observer.md, "When a
+// value is valid"). Plain C++: no gRPC, no clock of its own. Whose paths they are and what they mean says who makes the table.
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace ivx::vehicle {
+
+// How the Databroker has it. Here each is a number: a switch is 0 or 1, a word its place in the row's `words`.
+enum class Kind { Float, Whole, Switch, Word };
+
+struct Row {
+    std::string_view path;
+    Kind kind = Kind::Float;
+    float low = 0, high = 1;  // outside: not a reading
+    bool settable = false;    // may be asked for, with a token of its own
+    std::vector<std::string_view> words{};  // of a Word; another is not a reading
+    uint32_t age = 5000;      // ms that one publication counts
+    bool stays = false;       // each unbroken stretch of it not being 0 has a number
+};
+
+struct Reading {
+    float value;
+    uint64_t stay = 0;  // one unbroken stretch, where the row asks for it; never the same number again
+    bool operator==(float other) const { return value == other; }
+};
+
+// The Databroker keeps a value when its provider is gone, and says nothing of that. So a number counts only when it was
+// published again while we listened, and for as long as its row says.
+class Readings {
+public:
+    explicit Readings(std::vector<Row> rows, uint64_t stays = 0) : rows_(std::move(rows)), held_(rows_.size()), stays_(stays) {}  // they count up from here
+    const std::vector<Row>& rows() const { return rows_; }
+
+    // A subscription begins or has ended: nothing is known. Its first message says what the Databroker holds, however
+    // old, so nothing counts from it.
+    void restart() { std::fill(held_.begin(), held_.end(), Held{}); }
+    // One path of a message. `published` is the Databroker's own time of receipt: another one is another publication,
+    // also when its clock was set back.
+    void take(size_t row, std::optional<float> value, int64_t published, uint64_t now) {
+        auto& r = held_[row];
+        const auto& is = rows_[row];
+        const bool fresh = r.seen && published != r.published;
+        r.seen = true;
+        r.published = published;
+        if (value && !(*value >= is.low && *value <= is.high)) value.reset();
+        if (!value) return r.value.reset();
+        if (!fresh) return;
+        const auto before = at(row, now);
+        const uint64_t stay = !is.stays || *value == 0 ? 0 : before && before->stay ? before->stay : ++stays_;
+        r.value = Reading{*value, stay};
+        r.until = now + is.age;
+    }
+    std::optional<Reading> at(size_t row, uint64_t now) const {
+        const auto& r = held_[row];
+        return r.value && now < r.until ? r.value : std::nullopt;
+    }
+
+private:
+    struct Held {
+        bool seen = false;
+        int64_t published = 0;
+        std::optional<Reading> value;
+        uint64_t until = 0;
+    };
+    std::vector<Row> rows_;
+    std::vector<Held> held_;
+    uint64_t stays_;
+};
+
+}  // namespace ivx::vehicle

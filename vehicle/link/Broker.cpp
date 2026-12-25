@@ -4,6 +4,7 @@
 
 #include <grpcpp/grpcpp.h>
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <ctime>
@@ -34,11 +35,26 @@ std::string content(const std::string& path) {
 }
 
 // Another type than the catalogue's is no number.
-std::optional<float> number(const kuksa::Datapoint& point, Use use) {
+std::optional<float> number(const kuksa::Datapoint& point, const Row& row) {
     const auto& v = point.value();
-    if (use == Use::Fan) return v.typed_value_case() == kuksa::Value::kUint32 ? std::optional(float(v.uint32())) : std::nullopt;
-    if (use == Use::Seat) return v.string() == "OCCUPIED" ? std::optional(1.f) : v.string() == "EMPTY" ? std::optional(0.f) : std::nullopt;
-    return v.typed_value_case() == kuksa::Value::kFloat ? std::optional(v.float_()) : std::nullopt;
+    const auto is = v.typed_value_case();
+    switch (row.kind) {
+        case Kind::Float: return is == kuksa::Value::kFloat ? std::optional(v.float_()) : std::nullopt;
+        case Kind::Whole: return is == kuksa::Value::kUint32 ? std::optional(float(v.uint32())) : std::nullopt;
+        case Kind::Switch: return is == kuksa::Value::kBool ? std::optional(float(v.bool_())) : std::nullopt;
+        case Kind::Word: break;
+    }
+    const auto word = std::find(row.words.begin(), row.words.end(), v.string());
+    return is == kuksa::Value::kString && word != row.words.end() ? std::optional(float(word - row.words.begin())) : std::nullopt;
+}
+
+void fill(kuksa::Value& v, const Row& row, float value) {
+    switch (row.kind) {
+        case Kind::Float: return v.set_float_(value);
+        case Kind::Whole: return v.set_uint32(uint32_t(value));
+        case Kind::Switch: return v.set_bool_(value != 0);
+        case Kind::Word: return v.set_string(std::string(row.words.at(size_t(value))));
+    }
 }
 
 }  // namespace
@@ -48,13 +64,14 @@ struct Broker::Impl {
     Log log;
     mutable std::mutex mutex;
     std::condition_variable wake;
-    Readings readings{boot()};             // under the mutex, as the next two
+    Readings readings;                     // under the mutex but for its rows, which stay; as the next two
     bool stopping = false;
     grpc::ClientContext* reading = nullptr;  // the call that is waiting, to be cancelled
     std::string said;
     std::thread thread;
 
-    Impl(To t, Log l) : to(std::move(t)), log(std::move(l)), thread([this] { run(); }) {}
+    Impl(To t, std::vector<Row> rows, Log l) : to(std::move(t)), log(std::move(l)), readings(std::move(rows), boot()), thread([this] { run(); }) {}
+    const std::vector<Row>& rows() const { return readings.rows(); }
     ~Impl() {
         {
             std::lock_guard lock(mutex);
@@ -104,7 +121,7 @@ struct Broker::Impl {
         // Each path by itself first: one that is refused must not cost the others.
         kuksa::SubscribeRequest request;  // buffer_size 0: the newest of a state is enough
         std::string refused;
-        for (const auto& row : Rows) {
+        for (const auto& row : rows()) {
             const auto status = ask(*stub, token, row.path);
             if (status.ok()) request.add_signal_paths(std::string(row.path));
             else if (status.error_code() == grpc::StatusCode::PERMISSION_DENIED || status.error_code() == grpc::StatusCode::NOT_FOUND)
@@ -126,15 +143,15 @@ struct Broker::Impl {
             while (!over && pause(1000ms))
                 if (!over && !ask(*stub, token, request.signal_paths(0)).ok()) return context.TryCancel();
         });
-        say("Databroker " + to.address + ": reading " + std::to_string(request.signal_paths_size()) + " of " + std::to_string(Rows.size()) +
+        say("Databroker " + to.address + ": reading " + std::to_string(request.signal_paths_size()) + " of " + std::to_string(rows().size()) +
             (refused.empty() ? "" : "; not" + refused));
         for (kuksa::SubscribeResponse response; stream->Read(&response);) {
             std::lock_guard lock(mutex);
-            for (size_t i = 0; i < Rows.size(); ++i) {
-                const auto entry = response.entries().find(std::string(Rows[i].path));
+            for (size_t i = 0; i < rows().size(); ++i) {
+                const auto entry = response.entries().find(std::string(rows()[i].path));
                 if (entry == response.entries().end()) continue;
                 const auto& at = entry->second.timestamp();
-                readings.take(i, number(entry->second, Rows[i].use), at.seconds() * 1000000000 + at.nanos(), boot());
+                readings.take(i, number(entry->second, rows()[i]), at.seconds() * 1000000000 + at.nanos(), boot());
             }
         }
         {
@@ -149,33 +166,34 @@ struct Broker::Impl {
     }
 };
 
-Broker::Broker(To to, Log log) : impl_(std::make_unique<Impl>(std::move(to), std::move(log))) {}
+Broker::Broker(To to, std::vector<Row> rows, Log log) : impl_(std::make_unique<Impl>(std::move(to), std::move(rows), std::move(log))) {}
 Broker::~Broker() = default;
 
-std::array<std::optional<Reading>, Rows.size()> Broker::now() const {
-    std::array<std::optional<Reading>, Rows.size()> out;
+std::vector<std::optional<Reading>> Broker::now() const {
+    std::vector<std::optional<Reading>> out(impl_->rows().size());
     std::lock_guard lock(impl_->mutex);
-    for (size_t i = 0; i < Rows.size(); ++i) out[i] = impl_->readings.at(i, boot());
+    for (size_t i = 0; i < out.size(); ++i) out[i] = impl_->readings.at(i, boot());
     return out;
 }
 
-bool Broker::settable(size_t row) const { return Rows.at(row).settable && !content(impl_->to.actuate).empty(); }
+bool Broker::settable(size_t row) const { return impl_->rows().at(row).settable && !content(impl_->to.actuate).empty(); }
 
 Broker::Sent Broker::set(size_t row, float value) const {
     const auto token = content(impl_->to.actuate);
-    if (!Rows.at(row).settable || token.empty()) return Sent::ReadOnly;
+    const auto& is = impl_->rows().at(row);
+    if (!is.settable || token.empty()) return Sent::ReadOnly;
+    if (!(value >= is.low && value <= is.high)) return Sent::Unavailable;  // what it would not be read as, nobody is asked for
     const auto stub = kuksa::VAL::NewStub(impl_->connect());  // gRPC gives the connection that there is
     grpc::ClientContext context;
     context.AddMetadata("authorization", "Bearer " + token);
     context.set_deadline(std::chrono::system_clock::now() + 500ms);
     kuksa::ActuateRequest request;
-    request.mutable_signal_id()->set_path(std::string(Rows[row].path));
-    if (Rows[row].use == Use::Fan) request.mutable_value()->set_uint32(uint32_t(value));
-    else request.mutable_value()->set_float_(value);
+    request.mutable_signal_id()->set_path(std::string(is.path));
+    fill(*request.mutable_value(), is, value);
     kuksa::ActuateResponse response;
     const auto status = stub->Actuate(&context, request, &response);
     if (status.ok()) return Sent::Taken;
-    impl_->log("Databroker " + impl_->to.address + ": " + std::string(Rows[row].path) + " was not taken: " + status.error_message());
+    impl_->log("Databroker " + impl_->to.address + ": " + std::string(is.path) + " was not taken: " + status.error_message());
     switch (status.error_code()) {
         case grpc::StatusCode::PERMISSION_DENIED:
         case grpc::StatusCode::UNAUTHENTICATED: return Sent::ReadOnly;

@@ -7,6 +7,7 @@
 
 #ifdef IVX_VEHICLE_BROKER
 #include "Broker.h"
+#include "Cabin.h"
 #endif
 
 #include <algorithm>
@@ -131,7 +132,7 @@ CabinAir simulated(const ivx::vehicle::Broker& broker) {
     m.source = CAR_AREA_SIMULATED;
     const auto now = broker.now();
     for (size_t i = 0; i < now.size(); ++i) {
-        const auto& row = ivx::vehicle::Rows[i];
+        const auto& row = ivx::vehicle::cabin()[i];
         if (!now[i] || row.use == ivx::vehicle::Use::Seat) continue;
         const auto end = std::begin(m.zone) + m.zone_count;
         auto z = std::find_if(std::begin(m.zone), end, [&](const auto& zone) { return row.zone == zone.zone; });
@@ -147,7 +148,7 @@ CabinSeats simulatedSeats(const ivx::vehicle::Broker& broker) {
     m.source = CAR_AREA_SIMULATED;
     const auto now = broker.now();
     for (size_t i = 0; i < now.size(); ++i) {
-        const auto& row = ivx::vehicle::Rows[i];
+        const auto& row = ivx::vehicle::cabin()[i];
         if (row.use != ivx::vehicle::Use::Seat) continue;
         auto& seat = m.seat[m.seat_count++];
         seat.position[row.zone.copy(seat.position, sizeof seat.position - 1)] = '\0';
@@ -159,7 +160,7 @@ CabinSeats simulatedSeats(const ivx::vehicle::Broker& broker) {
 std::atomic<ivx::vehicle::Broker*> theBroker{};  // as long as the process; the observer makes it, both nodes use it
 #endif
 
-// By the file, what may be set: as of a vehicle's Databroker (Readings.h, `settable`).
+// By the file, what may be set: as of a vehicle's Databroker (Cabin.h, `settable`).
 bool settable(const std::string& zone, bool fan) { return said("gateway") != "refuses" && (zone == "driver" || (zone == "passenger" && !fan)); }
 
 // What the vehicle reports as set follows in 300 ms; "gateway refuses", "away" or "silent" (it takes it, and nothing follows).
@@ -194,6 +195,7 @@ void VehicleObserver::init(VehicleObserverState& s) {
         theBroker = new ivx::vehicle::Broker(
             ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN"),
                                       set("IVX_VEHICLE_BROKER_ACTUATE")},
+            ivx::vehicle::cabinRows(),
             [this](const std::string& words) { log().info(words.c_str()); });
 #endif
     log().warn("STAND-IN: no vehicle is read here. The car's area, state and air are set by hand, for tests and the emulator");
@@ -249,8 +251,8 @@ CabinAirCans CapabilityGateway::handle_call(const CabinAirCansGet&, CapabilityGa
 #ifdef IVX_VEHICLE_BROKER
         if (const char* address = std::getenv("IVX_VEHICLE_BROKER"); address && *address) {
             const auto broker = theBroker.load();
-            for (size_t i = 0; broker && i < ivx::vehicle::Rows.size(); ++i) {
-                const auto& row = ivx::vehicle::Rows[i];
+            for (size_t i = 0; broker && i < ivx::vehicle::cabin().size(); ++i) {
+                const auto& row = ivx::vehicle::cabin()[i];
                 if (row.zone != zone || !broker->settable(i)) continue;
                 (row.use == ivx::vehicle::Use::Fan ? z.fan : z.celsius) = true;
             }
@@ -275,8 +277,8 @@ CabinAirAnswer CapabilityGateway::handle_call(const CabinAirSet& m, CapabilityGa
         const auto broker = theBroker.load();
         if (!broker) return {CABIN_AIR_UNAVAILABLE};
         using Sent = ivx::vehicle::Broker::Sent;
-        for (size_t i = 0; i < ivx::vehicle::Rows.size(); ++i) {
-            const auto& row = ivx::vehicle::Rows[i];
+        for (size_t i = 0; i < ivx::vehicle::cabin().size(); ++i) {
+            const auto& row = ivx::vehicle::cabin()[i];
             if (row.zone != m.zone || row.use != (fan ? ivx::vehicle::Use::Fan : ivx::vehicle::Use::Set)) continue;
             const auto sent = broker->set(i, value);
             return {sent == Sent::Taken ? CABIN_AIR_TAKEN : sent == Sent::ReadOnly ? CABIN_AIR_READ_ONLY
