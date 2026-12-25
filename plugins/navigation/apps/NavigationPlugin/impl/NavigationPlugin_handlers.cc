@@ -123,8 +123,12 @@ void prune(NavigationPluginState& s) {
     const auto now = Clock::now();
     const bool fix = valid(s);
     s.prompts.erase(std::remove_if(s.prompts.begin(), s.prompts.end(), [&](const Waiting& w) {
-        return !s.guiding || !fix || w.prompt.route_revision != s.routeRevision || now >= w.until ||
-               s.route.manoeuvres[w.prompt.number].at_m <= s.travelled;
+        const bool stale = !s.guiding || w.prompt.route_revision != s.routeRevision || now >= w.until ||
+                           s.route.manoeuvres[w.prompt.number].at_m <= s.travelled;
+        // Of a lost fix alone, not said: when the fix is back and the manoeuvre still ahead, it is made again (VAL-IT33:
+        // local guidance goes on). Stale for any other reason it is gone for good (AUD-T20: never said late).
+        if (!fix && !stale) s.prompted.erase({w.prompt.route_revision, w.prompt.number});
+        return stale || !fix;
     }), s.prompts.end());
 }
 
@@ -162,7 +166,7 @@ NavigationState whole(const NavigationPluginState& s) {
     if (const auto* n = s.guiding ? next(s) : nullptr) {
         m.has_next = true;
         m.next = *n;
-        if (remote(s)) {
+        if (remote(s) && valid(s)) {  // VAL-IT33: no cue of a place it does not know it is at; back with the fix
             m.remote = true;
             m.has_remote_cue = true;
             m.remote_cue = *n;

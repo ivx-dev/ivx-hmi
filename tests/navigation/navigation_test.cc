@@ -4,6 +4,8 @@
 // start a current preview. Zero unsolicited network calls. Expired fix stops guidance progression."
 // INF-T09: "Reroute while a prompt waits for focus, then remove the remote display | Zero obsolete prompts or expired
 // remote cues. Local guidance continues with the new route."
+// VAL-IT33 (IVX-VAL): "Search and reroute offline, expire fix and invalidate queued guidance | No implicit network
+// request, stale guidance or obsolete remote cue. Record available route coverage and provider limitations."
 // And of 4.1: "A new query invalidates prior results." "A preview never starts guidance." "On lost fix suspend advancing
 // progress and suppress invalid prompts. On reroute replace the route revision and invalidate older prompts."
 #include "NodeRef.hh"
@@ -17,6 +19,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -176,6 +179,57 @@ int main(int, char** argv) {
     CHECK(preview("nowhere") == PLUGIN_NO_SUCH && start(0) == PLUGIN_NO_SUCH && ask<NavigationAnswer>(NavReroute{}).reason == PLUGIN_NO_SUCH);
     CHECK(now().stamp.revision == same);
     std::puts("PASS NV-02 a fix out of the world or of its limits, a search not asked, a place not found: no, and nothing changes");
+
+    // ---- VAL-IT33. All at once, offline: a search, a route, a remote display, a prompt waiting for the focus; a reroute;
+    // then the fix expires. To the bakery again: along the first road, left onto Northway.
+    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && done(search("bakery")) == PLUGIN_OK && preview("bakery") == PLUGIN_OK);
+    CHECK(start(now().preview) == PLUGIN_OK && remote(true, 30000) == PLUGIN_OK);
+    CHECK(fix(59.9110, 10.7575, 30000) == PLUGIN_OK);  // some 140 m before the turn: its prompt waits for the focus
+    CHECK(ask<NavigationAnswer>(NavReroute{}).reason == PLUGIN_OK);  // offline, while it waits
+    s = now();
+    const uint32_t rerouted = s.route_revision;
+    CHECK(s.has_remote_cue && s.remote_cue.turn == NAV_LEFT && s.remote_cue.at_m == s.next.at_m);  // the new route's cue
+    CHECK(fix(59.9110, 10.7580, 400) == PLUGIN_OK);
+    const auto last = now().travelled_m;
+    sleep_for(milliseconds(700));  // the fix expires
+    s = now();
+    CHECK(s.fix == expired && s.phase == guiding && s.travelled_m == last);
+    CHECK(prompt().reason == PLUGIN_NO_SUCH);  // the queued guidance is gone
+    CHECK(!s.has_remote_cue && !s.remote);    // and no cue of a place it does not know it is at
+    sleep_for(milliseconds(300));
+    CHECK(now().travelled_m == last && !now().has_remote_cue);
+    CHECK(networked(process) == 0);
+    CHECK(fix(59.9110, 10.7585, 30000) == PLUGIN_OK);  // the fix again: local guidance and the cue go on, of the new route
+    s = now();
+    CHECK(s.route_revision == rerouted && s.travelled_m > last && s.has_remote_cue && s.remote_cue.turn == NAV_LEFT);
+    const auto again = prompt();
+    CHECK(again.reason == PLUGIN_OK && again.prompt.route_revision == rerouted);
+    std::puts("PASS VAL-IT33 search and reroute offline, the fix expired: no network socket, the queued prompt gone, no remote cue; with the fix again the new route goes on");
+
+    // NV-03 (IVX-AUD, AUD-T20: a stale prompt is discarded): a prompt that waited for the focus past its time is gone, and
+    // a fix after it, the manoeuvre still ahead, does not make it again: only one lost to the fix alone is made again.
+    CHECK(fix(59.9110, 10.7590, 30000) == PLUGIN_OK && ask<NavigationAnswer>(NavReroute{}).reason == PLUGIN_OK);
+    CHECK(now().route_revision == rerouted + 1 && now().has_next && now().next.turn == NAV_LEFT);  // its prompt made, waiting
+    sleep_for(milliseconds(10300));  // its 10 s pass, the focus never came
+    CHECK(fix(59.9110, 10.7592, 30000) == PLUGIN_OK && now().has_next && now().next.turn == NAV_LEFT);
+    CHECK(prompt().reason == PLUGIN_NO_SUCH);
+    std::puts("PASS NV-03 a prompt that waited past its time is gone for good, also with a fix after it");
+
+    // What it covers and what it cannot, recorded from its own answers: the places its search finds, the data it plans with.
+    double south = 90, north = -90, west = 180, east = -180;
+    int places = 0;
+    for (const char* q : {"harbour", "station", "bakery", "library", "school"}) {
+        CHECK(done(search(q)) == PLUGIN_OK);
+        const auto r = now();
+        CHECK(r.results_count == 1);
+        ++places;
+        south = std::min(south, r.results[0].latitude), north = std::max(north, r.results[0].latitude);
+        west = std::min(west, r.results[0].longitude), east = std::max(east, r.results[0].longitude);
+    }
+    std::printf("RECORD VAL-IT33 coverage: %d places, %.4f-%.4f N, %.4f-%.4f E; data '%s'; limits: the stand-in's (README.md, "
+                "'Coverage and limits'): invented places, two straight legs, 50 km/h, no traffic, no map, offline only\n",
+                places, south, north, west, east, now().data_version);
 
     kill(process, SIGKILL);
     waitpid(process, nullptr, 0);

@@ -34,6 +34,14 @@ if(IVX_PROFILES)
     message(FATAL_ERROR "IVX_PROFILES: the active profile's node is in no image yet; it is built with Bazel (plugins/profile/README.md)")
 endif()
 
+# The navigation service (plugins/navigation, plugin 20, ivx s-fd30baf8 INF-WP04): the service alone, of stand-ins, no
+# view. OFF: no image takes it; it is built and tested with Bazel only (plugins/navigation/README.md), so ON is refused
+# until the owner's choices (its map, provider and position) and an image's build have it.
+option(IVX_NAVIGATION "Install the navigation service (plugins/navigation)" OFF)
+if(IVX_NAVIGATION)
+    message(FATAL_ERROR "IVX_NAVIGATION: the navigation service is in no image yet; it is built with Bazel (plugins/navigation/README.md)")
+endif()
+
 # Nina Qt (nina-qt/, moved from nina-car with its history): her car window only (NINA_QT_CAR), with its tests,
 # while it is joined to IVI Core's loader and page host. OFF: the image builds nina-qt/qt by itself. Needs Qt Protobuf/Grpc.
 option(IVX_NINA_QT "Build Nina Qt's car window (nina-qt/qt) and its tests" OFF)
