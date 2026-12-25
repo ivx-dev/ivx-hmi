@@ -8,8 +8,11 @@ case "${1:-host}" in
     python3 tests/catalog/lint.py
     # A plugin is a module of its own: //... does not reach into it.
     plugins=$(sed -n 's|^    path = ".*plugins/\(.*\)",$|@\1//...|p' MODULE.bazel)
+    # On GitHub: what earlier runs built, and a test whose inputs are the same counts as passed (each night all run anew).
+    kept=${IVX_BAZEL_DISK_CACHE:+--disk_cache=$IVX_BAZEL_DISK_CACHE --remote_download_outputs=all}
+    case "${GITHUB_EVENT_NAME:-}" in schedule | workflow_dispatch) kept="$kept --nocache_test_results" ;; esac
     # shellcheck disable=SC2086
-    scripts/bazel test --lockfile_mode=error //... $plugins
+    scripts/bazel test --lockfile_mode=error $kept //... $plugins
     # Her own check of the plugins; on GitHub it is a job beside this one (nina.yml), which has 20 minutes.
     [ -n "${GITHUB_ACTIONS:-}" ] || { scripts/nina-check && experience/rules/build --check; }
     # So is this (generated.yml). It needs Theia's generator: without it, that is said and not passed over.

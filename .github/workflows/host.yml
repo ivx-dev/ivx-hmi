@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:  # every test run anew: on a push one whose inputs are the same is not run again
+    - cron: '41 1 * * *'
 permissions:
   contents: read
 concurrency:  # on main a run that has begun ends, and of those that wait the newest stays; elsewhere a newer push ends the older run
@@ -11,6 +13,7 @@ concurrency:  # on main a run that has begun ends, and of those that wait the ne
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   host:
-    uses: ivx-dev/.github/.github/workflows/host.yml@95ee14df2088a7e5367f82044784a26ccdfce04d
+    uses: ivx-dev/.github/.github/workflows/host.yml@8f79ce21988e5be991c13891e5317293a2344c85
     with:
       mode: host
+      cache: true
