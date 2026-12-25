@@ -31,7 +31,7 @@ jobs:
       - name: What the build and its tests need
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ninja-build protobuf-compiler libgl1-mesa-dev libegl1 \
+          sudo apt-get install -y -qq --no-install-recommends ninja-build protobuf-compiler libprotobuf-dev libgl1-mesa-dev libegl1 \
             libxkbcommon0 libfontconfig1 fonts-dejavu-core libwayland-client0 libwayland-cursor0 libwayland-egl1
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4
         with:
@@ -46,7 +46,7 @@ jobs:
           cmake -S nina-qt/qt -B "$RUNNER_TEMP/car" -G Ninja -DCMAKE_BUILD_TYPE=Release -DNINA_QT_CAR=ON \
             -DFSTTM_LIVE_DIR="$GITHUB_WORKSPACE/deps/fsttm-live"
           cmake --build "$RUNNER_TEMP/car"
-          test -x "$RUNNER_TEMP/car/panel-bridge"  # else tst_reconnect skips itself
+          test -x "$RUNNER_TEMP/car/panel-bridge"  # without Qt's gRPC there is none, and two tests less
       - run: ctest --test-dir "$RUNNER_TEMP/car" --output-on-failure --no-tests=error
       - name: Installed as in the image
         run: |
