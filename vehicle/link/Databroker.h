@@ -29,6 +29,7 @@ using namespace std::chrono_literals;
 
 struct Databroker {
     std::string program, data;  // data: the folder testdata
+    std::string vss = data + "/vss.json";  // what the vehicle has; a plugin's test may have its own
     std::string folder = [] { char name[] = "/tmp/databroker-XXXXXX"; return std::string(::mkdtemp(name) ? name : ""); }();  // short: a socket's name is
     std::string file = folder + "/s";
     int pid = 0;
@@ -40,7 +41,7 @@ struct Databroker {
         pid = ::fork();
         if (pid) return;
         execl(program.c_str(), program.c_str(), "--address", "127.0.0.1", "--port", "0", "--enable-unix-socket", "--unix-socket", file.c_str(),
-              "--vss", (data + "/vss.json").c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure",
+              "--vss", vss.c_str(), "--jwt-public-key", (data + "/key.pub").c_str(), "--insecure",
               open ? "--disable-authorization" : nullptr, nullptr);
         std::_Exit(127);
     }

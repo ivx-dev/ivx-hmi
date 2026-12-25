@@ -57,3 +57,16 @@ Management is back at `RUNNING`, which counts as driving. That message has no wo
 connection and what is heard (`Broker.h`, `Readings.h`), for the table of paths that the process hands in, and its test kit
 (`Databroker.h`: the Databroker itself, a provider, a vehicle that carries out). `Requests.h` follows
 what was asked for until the vehicle reports it, or something else, or nothing. It knows no zone and no seat.
+
+### From another repository
+
+A plugin in a repository of its own takes `vehicle/link` from here, and copies nothing.
+
+- **Bazel.** Its `MODULE.bazel` has `ivx_hmi` and, because Bazel ignores the overrides of a dependency, the same
+  `git_override` as ours for `ivx_toolchain`, `ivx` and `pero_theia`; and `register_toolchains("@ivx_toolchain//toolchain:all")`,
+  or the machine's own compiler is taken. Our plugins it need not name. Then `@ivx_hmi//vehicle/link` (the connection) and
+  `@ivx_hmi//vehicle/link:requests`; for tests and an application on the build machine `:databroker` (the Databroker and a
+  simulated vehicle, `Databroker.h`), `:databroker_program` and `:testdata`.
+- **CMake**, with the target's SDK: `add_subdirectory(<ivx-hmi>/vehicle/link vehicle_link)` and link `vehicle_link`.
+- **A simulated vehicle repeats itself.** A value counts only when it is published again while the plugin listens, and for
+  five seconds: one that is published once is never seen.

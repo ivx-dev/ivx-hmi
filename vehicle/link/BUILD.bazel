@@ -8,7 +8,8 @@ genrule(
     srcs = PROTOS,
     outs = ["kuksa/val/v2/%s.%s" % (n, e) for n in ["types", "val"] for e in ["pb.cc", "pb.h", "grpc.pb.cc", "grpc.pb.h"]],
     cmd = """
-        $(execpath @noble_grpc//:protoc) -Ivehicle/link/proto \\
+        one=$(execpath proto/kuksa/val/v2/val.proto)
+        $(execpath @noble_grpc//:protoc) -I$${one%/kuksa/*} \\
             --plugin=protoc-gen-grpc=$(execpath @noble_grpc//:grpc_cpp_plugin) \\
             --cpp_out=$(RULEDIR) --grpc_out=$(RULEDIR) $(SRCS)""",
     tools = ["@noble_grpc//:grpc_cpp_plugin", "@noble_grpc//:protoc"],
@@ -63,7 +64,7 @@ cc_test(
 filegroup(
     name = "testdata",
     srcs = glob(["testdata/*"]),
-    visibility = ["//vehicle:__pkg__"],
+    visibility = ["//visibility:public"],
 )
 
 cc_library(
@@ -71,8 +72,18 @@ cc_library(
     testonly = True,
     hdrs = ["Databroker.h"],
     includes = ["."],
-    visibility = ["//vehicle:__pkg__"],
+    visibility = ["//visibility:public"],
     deps = [":kuksa"],
+)
+
+# For a plugin's own tests and its application on the build machine, in another repository too: with it,
+# testdata/key.pub says where the keys and the tokens lie.
+exports_files(["testdata/key.pub"])
+
+alias(
+    name = "databroker_program",
+    actual = "@kuksa_databroker//:databroker",
+    visibility = ["//visibility:public"],
 )
 
 # With the Databroker itself, of the image's version.

@@ -108,14 +108,16 @@ cc_library(
 
 # A plugin is a module of its own, as Theia's scaffold writes it: its labels are its
 # own, and its MODULE.bazel's overrides do not count here.
-bazel_dep(name = "web_radio", version = "0.1.0")
+# For our own builds and tests alone (dev_dependency): a plugin in a repository of its own takes
+# this module without them.
+bazel_dep(name = "web_radio", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "web_radio",
     path = "plugins/web_radio",
 )
 
 # A second one, for the tests alone.
-bazel_dep(name = "counter", version = "0.1.0")
+bazel_dep(name = "counter", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "counter",
     path = "tests/plugins/counter",
@@ -133,85 +135,85 @@ python.toolchain(
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 use_repo(pip, "ivx_pip")
 
-bazel_dep(name = "weather", version = "0.1.0")
+bazel_dep(name = "weather", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "weather",
     path = "plugins/weather",
 )
 
-bazel_dep(name = "feeds", version = "0.1.0")
+bazel_dep(name = "feeds", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "feeds",
     path = "plugins/feeds",
 )
 
-bazel_dep(name = "hvac", version = "0.1.0")
+bazel_dep(name = "hvac", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "hvac",
     path = "plugins/hvac",
 )
 
-bazel_dep(name = "test_air", version = "0.1.0")
+bazel_dep(name = "test_air", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "test_air",
     path = "tests/plugins/test_air",
 )
 
-bazel_dep(name = "narration", version = "0.1.0")
+bazel_dep(name = "narration", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "narration",
     path = "plugins/narration",
 )
 
-bazel_dep(name = "settings", version = "0.1.0")
+bazel_dep(name = "settings", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "settings",
     path = "plugins/settings",
 )
 
-bazel_dep(name = "timers", version = "0.1.0")
+bazel_dep(name = "timers", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "timers",
     path = "plugins/timers",
 )
 
-bazel_dep(name = "agenda", version = "0.1.0")
+bazel_dep(name = "agenda", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "agenda",
     path = "plugins/agenda",
 )
 
-bazel_dep(name = "videos", version = "0.1.0")
+bazel_dep(name = "videos", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "videos",
     path = "plugins/videos",
 )
 
-bazel_dep(name = "screen", version = "0.1.0")
+bazel_dep(name = "screen", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "screen",
     path = "plugins/screen",
 )
 
-bazel_dep(name = "notices", version = "0.1.0")
+bazel_dep(name = "notices", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "notices",
     path = "plugins/notices",
 )
 
-bazel_dep(name = "navigation", version = "0.1.0")
+bazel_dep(name = "navigation", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "navigation",
     path = "plugins/navigation",
 )
 
-bazel_dep(name = "fm_radio", version = "0.1.0")
+bazel_dep(name = "fm_radio", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "fm_radio",
     path = "plugins/fm_radio",
 )
 
-bazel_dep(name = "profile", version = "0.1.0")
+bazel_dep(name = "profile", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "profile",
     path = "plugins/profile",
