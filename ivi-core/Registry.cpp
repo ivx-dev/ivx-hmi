@@ -616,6 +616,8 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         entry->fail(error);
         return nullptr;
     }
+    // The page of the settings shows the others too, and so hears that one of them changed (Page.qml).
+    if (page && kind == "settings") connect(this, &Registry::changed, item, [item] { QMetaObject::invokeMethod(item, "others"); });
     // Made of the catalog: Core draws the ground and the head around it.
     if (entry->plugin && item->inherits("QQuickFlickable") && item->property("line").isValid()) {
         QQmlComponent around(entry->engine.get());

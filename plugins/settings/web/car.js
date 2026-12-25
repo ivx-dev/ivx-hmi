@@ -49,11 +49,11 @@ const Branches = [
      groups: [{name: "devices", title: "Devices"}, {name: "machines", title: "Machines"}]},
 ]
 
-// What a person can set of a plugin of the car, in the fields of Live's own card for that, which are all text.
-const Words = {toggle: () => "on or off", choice: is => is.options.join(", "), number: is => `${is.min} to ${is.max}`, url: () => "", text: () => ""}
+// What a person can set of a plugin of the car, in the fields of Live's own card for that: her switch for on and off, else text.
+const Words = {toggle: () => "", choice: is => is.options.join(", "), number: is => `${is.min} to ${is.max}`, url: () => "", text: () => ""}
 const shown = (is, value) => is.kind === "toggle" ? (value ? "on" : "off") : String(value ?? "")
 const field = (one, is) => ({
-    key: one.key, label: one.unit ? `${one.label} (${one.unit})` : one.label, kind: is.kind === "url" ? "url" : "text",
+    key: one.key, label: one.unit ? `${one.label} (${one.unit})` : one.label, kind: {url: "url", toggle: "switch"}[is.kind] ?? "text",
     value: shown(is, is.value), default: shown(is, is.default), help: [Words[is.kind](is), one.note].filter(Boolean).join(". "),
 })
 function meant(is, text) {      // undefined: it is none
@@ -157,12 +157,24 @@ for (const kind of ["ev", "status"]) hers.stream().addEventListener(kind, ({data
     told = {...told, ...settings}
     stream.dispatchEvent(new MessageEvent(kind, {data: JSON.stringify({...event, plugins: event.plugins || [], ...("market" in event ? {market: market(event.market)} : {})})}))
 })
-setInterval(async () => {
+// IVI Core says when something of a plugin is another. What a plugin changes and tells nobody is seen within half a minute.
+let last = 0, soon = 0
+async function again() {
+    clearTimeout(soon)
+    soon = setTimeout(again, 30000)
     if (document.hidden || !told) return
+    last = Date.now()
     const changed = await look()
     if (changed?.cards) location.replace(location.href)     // Live makes a plugin's card as the page begins
     else if (changed) say()
-}, 2000)
+}
+again()
+const others = () => {
+    clearTimeout(soon)
+    soon = setTimeout(again, Math.max(100, last + 2000 - Date.now()))     // a plugin that plays may change all the time
+}
+ivx.addEventListener("others", others)
+document.addEventListener("visibilitychange", others)
 
 // The right dial scrolls the page that is on, as a finger does; past its end the dial goes no further.
 const page = () => document.querySelector("section.page.on")
@@ -187,13 +199,47 @@ ivx.addEventListener("point", ({detail: {name}}) => {
     go()
 })
 
-// The waves about her in the bubble's drawing: drawn 60 times a second they leave 1 to 2 MiB each second in the pages' process
-// (WebPages.cpp bounds it), on the screen or scrolled away. They move ten times a second, and not in a page nobody sees.
-setInterval(() => {
-    if (document.hidden) return
-    for (const drawn of document.querySelector("nina-bubble-card")?.shadowRoot?.querySelectorAll("svg:has(animate)") ?? []) {
-        drawn.pauseAnimations()
-        drawn.setCurrentTime(performance.now() / 1000)
-    }
-}, 100)
+// The waves about her in the bubble's drawing. Live changes three circles' radius for every picture; each time the engine lays the
+// drawing out anew, and what that leaves it does not collect by itself, for the script's own memory is small: 65 MiB a minute at 60
+// pictures a second, 13 at ten, until WebPages.cpp ends the pages' process at its bound. So the same three circles, of the
+// same colour and width, are drawn on a canvas in their place, ten times a second, and not where nobody sees them: nothing is left.
+const found = setInterval(() => {
+    const plan = document.querySelector("nina-bubble-card")?.shadowRoot?.querySelector("svg.plan"), edge = plan?.querySelector(".edge")
+    if (!edge) return
+    clearInterval(found)
+    const waves = [...plan.querySelectorAll(".ripple")], {stroke, strokeWidth} = getComputedStyle(waves[0])
+    const {width, height} = plan.querySelector(".wall").getBBox(), [x, y] = ["cx", "cy"].map(at => +edge.getAttribute(at))
+    waves.forEach(wave => {
+        wave.replaceChildren()      // Live's <animate>
+        wave.style.display = "none"
+    })
+    const place = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject"), canvas = document.createElement("canvas"), pen = canvas.getContext("2d")
+    canvas.style.display = "block"
+    place.append(canvas)
+    edge.before(place)
+    // In the screen's pixels: a canvas of 3.5 units of the drawing would be rounded to 4.
+    new ResizeObserver(() => {
+        const px = plan.getScreenCTM()?.a
+        if (!px) return
+        place.setAttribute("width", canvas.width = Math.ceil(width * px))
+        place.setAttribute("height", canvas.height = Math.ceil(height * px))
+        place.setAttribute("transform", `scale(${1 / px})`)
+        pen.scale(px, px)
+        pen.strokeStyle = stroke
+        pen.lineWidth = parseFloat(strokeWidth)
+    }).observe(plan)
+    let seen = false
+    new IntersectionObserver(([now]) => seen = now.isIntersecting).observe(plan)
+    setInterval(() => {
+        if (!seen || document.hidden) return
+        pen.clearRect(0, 0, width, height)
+        waves.forEach((_, n) => {
+            const gone = (performance.now() / 1000 + 3 - n) / 3 % 1
+            pen.globalAlpha = .9 * (1 - gone)
+            pen.beginPath()
+            pen.arc(x, y, edge.getAttribute("r") * gone, 0, 2 * Math.PI)
+            pen.stroke()
+        })
+    }, 100)
+}, 200)
 })()

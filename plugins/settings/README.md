@@ -16,8 +16,8 @@ sound bubble, and a plugin's own card of settings.
 
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
 list, `builtin`. A plugin names its branch in its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under
-Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are text:
-"on" and "off", a number, one of the names it lists. They are typed when the car is parked.
+Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are her
+switch for on and off, else text: a number, one of the names it lists, typed when the car is parked.
 
 To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE.
 

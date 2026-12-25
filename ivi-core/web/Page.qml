@@ -33,6 +33,7 @@ Content {
         asked = name
         if (listens && asked !== "") web.runJavaScript("ivx.pointed(" + link.text({name: asked}) + ")"), asked = ""
     }
+    function others() { if (listens) web.runJavaScript("ivx.others()") }     // on the same page: a plugin of this car changed (Registry.cpp)
     line: stopped ? qsTr("Its page has stopped") : link.line
     standIn: !stopped && link.standIn
     interactive: false

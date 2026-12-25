@@ -62,20 +62,24 @@ int main(int argc, char** argv) {
     const QString set = "document.querySelector('#config-counter').shadowRoot.querySelector('%1')";
     js("([...row('counter').querySelectorAll('button')].find(b => b.textContent === 'Configure').click(), 1)");
     CHECK(says("(r => r.top >= 0 && r.bottom <= innerHeight + 1)(document.querySelector('#config-counter').getBoundingClientRect())", "true"));
-    CHECK(says("[...document.querySelector('#config-counter').shadowRoot.querySelectorAll('input')].map(i => i.dataset.key + '=' + i.value).join()", "step=1,down=off"));
+    CHECK(says("[...document.querySelector('#config-counter').shadowRoot.querySelectorAll('input')].map(i => i.dataset.key + '=' + i.type + ' ' + i.value).join()", "step=text 1,down=checkbox off"));
     const auto save = [&](const char* step, const char* down) {
-        js(QString("((s, d) => { s.value = '%1'; d.value = '%2'; s.dispatchEvent(new Event('input')) })(%3, %4), 1").arg(step, down, set.arg("[data-key=step]"), set.arg("[data-key=down]")));
+        js(QString("((s, d) => { s.value = '%1'; s.dispatchEvent(new Event('input')); if (d.checked !== ('%2' === 'on')) d.click() })(%3, %4), 1").arg(step, down, set.arg("[data-key=step]"), set.arg("[data-key=down]")));
         js("(" + set.arg("button") + ".click(), 1)");
     };
     const auto kept = [&] { return js("(globalThis.has = null, ivx.call('settings_of', {name: 'counter'}).then(r => has = r.settings.step.value + ' ' + r.settings.down.value), 1)"), rig.wait([&] { return js("has") != "null"; }), js("has"); };
     save("5", "on");
-    CHECK(rig.wait([&] { return kept() == "5 true"; }) && says(set.arg("[data-key=down]") + ".value", "on"));
-    save("5", "maybe");
-    CHECK(says(set.arg(".msg") + ".textContent", "Count down: on or off") && kept() == "5 true" && js(set.arg("[data-key=down]") + ".value") == "maybe");
+    CHECK(rig.wait([&] { return kept() == "5 true"; }) && says(set.arg("[data-key=down]") + ".checked", "true"));
+    save("many", "on");
+    CHECK(says(set.arg(".msg") + ".textContent.startsWith('Count by: ')", "true") && rig.wait([&] { return kept() == "5 true"; }) && js(set.arg("[data-key=step]") + ".value") == "many");
     save("5000", "on");
     CHECK(says(set.arg(".msg") + ".textContent", "Count by: not taken") && rig.wait([&] { return kept() == "5 true"; }));
     save("", "off");
     CHECK(rig.wait([&] { return kept() == "1 false"; }));
+    // Set by another than this page, it is in the card soon: IVI Core says that a plugin changed.
+    rig.wait([] { return false; }, 2500);
+    js("(ivx.call('settings_of', {name: 'counter', set: {step: 7}}), 1)");
+    CHECK(rig.wait([&] { return js(set.arg("[data-key=step]") + ".value") == "7"; }, 8000));
     js("(ivx.call('settings_of', {name: 'settings'}).then(() => has = 'came', () => has = 'none'), 1)");
     CHECK(says("has", "none"));
     std::puts("PASS NS-08 what a person can set of a car's plugin is in Live's own card for it: kept by the plugin, a wrong one refused with a word");
@@ -125,8 +129,12 @@ int main(int argc, char** argv) {
 
     // Live's lists are chosen from in the page: the engine's own is not in the window's picture.
     const QString voice = "document.querySelector('nina-persona-card').shadowRoot.querySelector('.pvoice')", list = "document.querySelector('ivx-choice')";
-    js("(__ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', active: 'nina', voices: [...Array(12)].map((_, i) => 'Voice ' + i), list: [{name: 'nina', said: 'Nina', voice: 'Aoede', moods: []}]})})), 1)");
-    CHECK(says(voice + ".options.length", "13"));
+    // Her new process may still tell what it has: then once more.
+    CHECK(rig.wait([&] {
+        js("(__ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', active: 'nina', voices: [...Array(12)].map((_, i) => 'Voice ' + i), list: [{name: 'nina', said: 'Nina', voice: 'Aoede', moods: []}]})})), 1)");
+        rig.wait([] { return false; }, 1000);
+        return js(voice + ".options.length") == "13";
+    }, 15000));
     js("(" + voice + ".scrollIntoView({block: 'center'}), 1)");
     rig.wait([] { return false; }, 500);
     const auto press = [&](const QString& of) { return core.ask("touch settings " + js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(" + of + ".getBoundingClientRect())")) == "ok"; };
@@ -138,15 +146,38 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-12 a long list stands on the screen, and its last choice is taken");
 
     js("(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan').scrollIntoView({block: 'center'}), 1)");
-    // On the screen and touched by nobody it needs no more memory: 17 MiB in ten seconds, while its waves were drawn 60 times each.
+    const QString plan = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan')";
+    // On the screen and touched by nobody it needs no more memory, and asks for the plugins only when one of them changed.
     const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt() / 1024; };
-    const QString wave = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.ripple').r.animVal.value";
+    // How far out the waves are, along the axis to the right of her, in pixels of the canvas: the places where something is drawn.
+    const QString out = "((c, e) => { const s = c.width / 5, y = Math.round(e.getAttribute('cy') * s), row = c.getContext('2d').getImageData(0, y, c.width, 1).data, at = [];"
+                        " for (let x = Math.ceil(e.getAttribute('cx') * s); x < c.width; x++) if (row[4 * x + 3] && !row[4 * x - 1]) at.push(x); return at.join() })(" + plan + ".querySelector('canvas'), " + plan + ".querySelector('.edge'))";
+    js("(globalThis.asked = 0, (own => ivx.call = (what, given) => (asked += what === 'plugins', own.call(ivx, what, given)))(ivx.call), 1)");
     const int before = uses();
-    const auto then = js(wave);
+    const auto then = js(out);
     rig.wait([] { return false; }, 10000);
-    qInfo() << "MiB in ten seconds:" << before << "->" << uses() << "a wave:" << then << js(wave);
-    CHECK(uses() < before + 8 && js(wave) != then);
-    std::puts("PASS NS-13 the settings stand on the screen: the waves about her move, and the memory stays");
+    const auto now = js(out);
+    qInfo() << "MiB in ten seconds:" << before << "->" << uses() << "waves at:" << then << now << "asked:" << js("asked");
+    CHECK(uses() < before + 3 && rig.wait([&] { return js(out) != now; }, 1000) && now.split(',').size() >= 2 && js("asked").toInt() <= 1);
+    CHECK(js(plan + ".querySelectorAll('animate').length") == "0");
+    // The canvas lies on the drawing, and the waves end at the bubble's edge.
+    CHECK(js("((a, b) => Math.abs(a.left - b.left) < 6 && Math.abs(a.top - b.top) < 6 && Math.abs(a.right - b.right) < 6 && Math.abs(a.bottom - b.bottom) < 6)(" + plan + ".querySelector('canvas').getBoundingClientRect(), " + plan + ".querySelector('.wall').getBoundingClientRect())") == "true");
+    // A finger beside the edge scrolls the page, on it it moves the edge and not the page.
+    const QString at = "(m => { const e = " + plan + ".querySelector('.edge'), q = " + plan + ".createSVGPoint(); q.x = +e.getAttribute('cx') + +e.getAttribute('r') + m; q.y = +e.getAttribute('cy');"
+                       " const s = q.matrixTransform(" + plan + ".getScreenCTM()); return s.x + ' ' + s.y })", edge = plan + ".querySelector('.edge').getAttribute('r')", top = "Math.round(page.scrollTop)";
+    auto was = std::pair(js(edge), js(top).toInt());
+    CHECK(core.ask("drag settings page 0 -90 " + js(at + "(.5)")) == "ok");
+    CHECK(rig.wait([&] { return js(top).toInt() > was.second + 40; }, 3000) && js(edge) == was.first);
+    js("(" + plan + ".scrollIntoView({block: 'center'}), 1)");
+    rig.wait([] { return false; }, 500);
+    was.second = js(top).toInt();
+    // Let go, the edge is where her panel says; this stand-in does not keep it.
+    js("(globalThis.moved = [], new MutationObserver(() => moved.push(+" + edge + ")).observe(" + plan + ".querySelector('.edge'), {attributes: true}), 1)");
+    CHECK(core.ask("drag settings page 60 -30 " + js(at + "(0)")) == "ok" && js("Math.max(...moved) > " + was.first + " + .2") == "true" && js(top).toInt() == was.second);
+    js("(" + plan + ".querySelector('.edge').setAttribute('r', .5), 1)");
+    CHECK(rig.wait([&] { return js("(at => at && Math.max(...at.split(',')) / (" + plan + ".querySelector('canvas').width / 5) < .8)(" + out + ")") == "true"; }, 3000));
+    CHECK(core.ask("grab settings nina-waves") == "ok");
+    std::puts("PASS NS-13 the settings stand on the screen: the waves about her move, the memory stays, and a finger moves the bubble by its edge only");
     CHECK(rig.supervisor->end());
     return 0;
 }

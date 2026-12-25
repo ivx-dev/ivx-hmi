@@ -34,7 +34,7 @@ Content {
 | `Image` | `from`: the plugin's resources or `data:`, never the network | |
 | `Code` | `rows`: a code to scan, a text of 0 and 1 per row | |
 
-An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup.
+An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup. A `Text` shows six lines and no sign that there are more: a panel that shows whole passages sets `maximumLineCount`.
 The words for `icon` are in `Symbol.qml`; an unknown one gives the sign of any app.
 
 `Look`, `Symbol`, `Line`, `Words` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every

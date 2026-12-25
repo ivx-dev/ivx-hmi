@@ -167,9 +167,10 @@ class NinaSettingsCard extends NinaBase {
 // more, up to the echo canceller's limit (+12 dB). The distance calibration: stand somewhere, set
 // the bubble until she is comfortable there, Save: the slope is fitted to the points.
 const MAX_GAIN = 12; // fsttm-live audio.MaxGain
+const HOLD = 28; // px to each side of the bubble's edge where a finger takes hold of it; beside that it scrolls the page
 class NinaBubbleCard extends NinaBase {
   get css() {
-    return `.plan { width: 100%; display: block; border-radius: 12px; background: rgba(0,0,0,.35); touch-action: none; cursor: crosshair; }
+    return `.plan { width: 100%; display: block; border-radius: 12px; background: rgba(0,0,0,.35); touch-action: pan-y; cursor: crosshair; }
       .plan .grid { stroke: rgba(255,255,255,.08); stroke-width: .02; }
       .plan .wall { fill: none; stroke: rgba(255,255,255,.35); stroke-width: .05; }
       .plan .edge { fill: none; stroke: #f0a37f; stroke-width: .05; }
@@ -223,8 +224,13 @@ class NinaBubbleCard extends NinaBase {
     const svg = q(".plan");
     const say = (t) => { q(".msg").textContent = t; clearTimeout(this.tm); this.tm = setTimeout(() => (q(".msg").textContent = ""), 4000); };
     const point = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = p.matrixTransform(svg.getScreenCTM().inverse()); return Math.hypot(m.x - nx, m.y - ny); };
+    // a finger moves the bubble by its edge; begun anywhere else on the plan it scrolls the page, which on a low screen is
+    // all plan (the car's, 340 px: a swipe to the next card made her louder). A mouse puts the edge where it is pressed.
+    const held = (e) => Math.abs(point(e) - this.b) * svg.getScreenCTM().a <= HOLD;
     let drag = false;
-    svg.addEventListener("pointerdown", (e) => { drag = true; svg.setPointerCapture(e.pointerId); this.draw(point(e)); });
+    svg.addEventListener("touchstart", (e) => { if (e.touches.length === 1 && held(e.touches[0])) e.preventDefault(); }, { passive: false });
+    svg.addEventListener("pointercancel", () => { if (drag) { drag = false; this.load(); } });
+    svg.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && !held(e)) return; drag = true; svg.setPointerCapture(e.pointerId); this.draw(point(e)); });
     svg.addEventListener("pointermove", (e) => drag && this.draw(point(e)));
     svg.addEventListener("pointerup", async (e) => {
       if (!drag) return; drag = false;
@@ -255,7 +261,7 @@ class NinaBubbleCard extends NinaBase {
   }
   draw(b) {
     const q = (s) => this.root.querySelector(s);
-    b = this.clamp(b);
+    this.b = b = this.clamp(b);
     for (const c of this.root.querySelectorAll(".fill, .edge")) c.setAttribute("r", b);
     for (const a of this.root.querySelectorAll(".ripple animate[attributeName=r]")) a.setAttribute("to", b);
     q(".limit").setAttribute("r", this.max());
@@ -2097,7 +2103,8 @@ class NinaPluginsCard extends NinaBase {
 // keys and the feeds' list had fields, a place in her files and nowhere on her screens to set them (found on Nina
 // Pocket, 2026-12-12): side.html gives every such plugin this card on her Settings page, tagged with its name like any
 // plugin's card, so its row in the Plugins card has Configure. A secret shows only as set or not and is typed only to
-// replace it; a form being edited is not redrawn under the fingers.
+// replace it; a form being edited is not redrawn under the fingers. A field of the kind "switch" is her switch on its
+// label's line, its value and default the words "on" or "off" (the car's news: four settings that had to be typed).
 //   type: custom:nina-plugin-settings-card     plugin: kitchen
 const pluginTitle = (name) => (name ? name[0].toUpperCase() + name.slice(1).replaceAll("-", " ") : "Plugin");
 // what Save sends: every plain field as typed (empty clears it), a secret only when one was typed
@@ -2112,6 +2119,7 @@ class NinaPluginSettingsCard extends NinaBase {
     if (this.root) return;
     this.css = `.set label { display: block; font-size: .85em; margin: 8px 0 2px; color: rgba(255,255,255,.85); }
       .set label small { color: rgba(255,255,255,.55); margin-left: 6px; } .set input { width: 100%; box-sizing: border-box; }
+      .set label.swl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 2px; cursor: pointer; }
       .set .help { font-size: .8em; color: rgba(255,255,255,.6); margin-top: 2px; } .row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }`;
     const el = this.frame("explain", 2, "mdi:tune-variant", pluginTitle(this.c.plugin), "its settings, kept on this machine");
     el.innerHTML = `<div class="set"><div class="empty">…</div></div><div class="row"></div><div class="note msg"></div>`;
@@ -2137,6 +2145,14 @@ class NinaPluginSettingsCard extends NinaBase {
       const l = document.createElement("label"); l.textContent = f.label || f.key;
       if (f.kind === "secret") { const sm = document.createElement("small"); sm.textContent = f.set ? "set" : "not set"; l.append(sm); }
       const i = document.createElement("input"); i.autocomplete = "off"; i.spellcheck = false; i.dataset.key = f.key;
+      if (f.kind === "switch") {
+        i.type = "checkbox"; i.checked = (f.value || f.default) === "on"; l.className = "swl"; l.append(i);
+        i.value = f.value || ""; // never touched: as it was, also when nothing is kept
+        i.addEventListener("change", () => { i.value = i.checked ? "on" : "off"; this.editing = true; });
+        inputs[f.key] = i; box.append(l);
+        if (f.help) { const h = document.createElement("div"); h.className = "help"; h.textContent = f.help; box.append(h); }
+        continue;
+      }
       i.type = f.kind === "secret" ? "password" : f.kind === "url" ? "url" : "text";
       if (f.kind === "secret") i.placeholder = f.set ? "kept: type to replace" : "paste it here";
       else { i.value = f.value || ""; i.placeholder = f.default || ""; }
