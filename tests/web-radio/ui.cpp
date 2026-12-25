@@ -169,16 +169,26 @@ int main(int argc, char** argv) {
     CHECK(part("play")->property("icon") == "pause");  // it still has its turn: the button gives it up
     lines << part("line")->property("text").toString();
     shot("card-paused");
-    host.tell(5, radio("waiting", "groove-salad", "SomaFM Groove Salad"));
+    // It waits: with the cause that the audio service told, or with none.
+    auto waits = radio("waiting", "groove-salad", "SomaFM Groove Salad");
+    waits["waits"] = "otherSound";
+    host.tell(5, waits);
     CHECK(says("line", "Waiting for another sound · SomaFM Groove Salad"));
     lines << part("line")->property("text").toString();
+    waits["waits"] = "carsSound";
+    host.tell(6, waits);
+    CHECK(says("line", "Waiting for the car's sound · SomaFM Groove Salad"));
+    lines << part("line")->property("text").toString();
+    waits["waits"] = "turn";
+    host.tell(7, waits);
+    CHECK(says("line", "… SomaFM Groove Salad"));
     host.list = stations(true);
     const char* silent = "No sound from SomaFM Secret Agent · choose another";
-    host.tell(6, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
+    host.tell(8, radio("stopped", "", "", "noSound", "SomaFM Secret Agent"));
     CHECK(says("line", silent));
     lines << part("line")->property("text").toString();
     shot("card-failed");
-    int revision = 6;
+    int revision = 8;
     for (const char* problem : {"didNotPlay", "stoppedAtOnce", "stoppedPlaying", "wentQuiet", "noOtherStation", "playerNotReachable", "playerNoAnswer",
                                 "playerRefused", "otherSource", "audioNoAnswer", "audioGone", "turnRanOut", "noSuchStation", "nothingPlays", "unknown"}) {
         const auto before = part("line")->property("text").toString();
@@ -186,7 +196,7 @@ int main(int argc, char** argv) {
         CHECK(wait([&] { return part("line")->property("text").toString() != before; }));
         lines << part("line")->property("text").toString();
     }
-    CHECK(lines.size() == 21 && !lines.contains(""));  // each its own words
+    CHECK(lines.size() == 22 && !lines.contains(""));  // each its own words
     host.tell(30, radio("tuning", "groove-salad", "SomaFM Groove Salad"));  // a word of a later radio
     CHECK(wait([&] { return part("line")->property("text").toString() == ""; }));
     std::puts("PASS WR-03 stopped, starting, playing, paused by the car, waiting and each failure say so");

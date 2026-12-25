@@ -15,6 +15,13 @@ enum RadioPhase {
     RadioPhase_RADIO_PAUSED = 5;
 }
 
+enum RadioWaits {
+    RadioWaits_RADIO_WAITS_FOR_NOTHING = 0;
+    RadioWaits_RADIO_WAITS_FOR_ITS_TURN = 1;
+    RadioWaits_RADIO_WAITS_FOR_ANOTHER_SOUND = 2;
+    RadioWaits_RADIO_WAITS_FOR_THE_CARS_SOUND = 3;
+}
+
 enum RadioProblem {
     RadioProblem_RADIO_PROBLEM_NONE = 0;
     RadioProblem_RADIO_STATION_DID_NOT_PLAY = 1;
@@ -55,6 +62,7 @@ message RadioState {
     repeated string lately = 10;
     string query = 11;
     RadioSearch search = 12;
+    RadioWaits waits_for = 13;
 }
 
 message RadioStation {

@@ -52,7 +52,10 @@ QtObject {
 
     // Under the title, as Live's: what plays, or what to do.
     readonly property string line: ({
-        waiting: qsTr("Waiting for another sound · %1"),
+        waiting: ({  // no cause but the one the audio service told
+            otherSound: qsTr("Waiting for another sound · %1"),
+            carsSound: qsTr("Waiting for the car's sound · %1")
+        })[now.waits] ?? "… %1",
         starting: "… %1",
         playing: "%1",
         paused: qsTr("Paused by the car · %1"),

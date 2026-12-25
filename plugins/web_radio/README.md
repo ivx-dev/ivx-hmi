@@ -111,7 +111,7 @@ of the state is IVI Core's.
 | `state` | The person reads |
 |---|---|
 | `stopped` | Stopped; with a `problem`, what it was |
-| `waiting` | Waiting for another sound to end… |
+| `waiting` | by `waits`, which is what the audio service told: `otherSound` Waiting for another sound; `carsSound` Waiting for the car's sound; else as `starting`, no cause said |
 | `starting` | Starting… |
 | `playing` | Playing |
 | `paused` | Paused by the car. It goes on by itself. |

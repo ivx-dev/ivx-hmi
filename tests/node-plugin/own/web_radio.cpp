@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
     audio.kill();
     CHECK(wait([&] { return state()["state"] == "waiting" && state()["station"] == "drone-zone"; }) && !mpd.playing);
     QTest::qWait(3000);
-    CHECK(state()["state"] == "waiting" && !mpd.playing && audio.start());
+    CHECK(state()["state"] == "waiting" && state()["waits"] == "carsSound" && !mpd.playing && audio.start());
     audio.tell("play mpd.service");
     CHECK(wait([&] { return state()["state"] == "playing"; }, 10000) && again() && Rig::pid(radio) == same);
     // Its player's stream ends (AUD-T25).

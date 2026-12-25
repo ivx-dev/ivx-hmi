@@ -31,7 +31,7 @@ tools:
   - name: radio_now
     request: RadioNow
     reply: RadioState
-    description: "What the radio does now: stopped, waiting for its turn, starting, playing, or paused by the car; the station; and what went wrong last."
+    description: "What the radio does now: stopped, waiting, starting, playing, or paused by the car; the station; and what went wrong last. While it waits, waits_for says what for: say that, and no other cause."
     deadline_ms: 1000
   - name: radio_stations
     request: RadioList

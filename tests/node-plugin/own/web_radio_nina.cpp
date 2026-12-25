@@ -39,8 +39,8 @@ int main(int argc, char** argv) {
 
     std::tie(right, said) = ask("play Radio Paradise", "radio_play", R"({"station":"Radio Paradise"})", "confirmed");
     CHECK(right && said.contains(R"("status":"sent")"));
-    // By the radio's word that it changed: without it she looks by herself, 12 s later.
-    const auto settled = QRegularExpression("(\\d+) ms  package-carry-later").match(said);
+    // By the radio's word that it changed, while she still waits with her answer or after it: without it she looks by herself, 12 s later.
+    const auto settled = QRegularExpression("(\\d+) ms  package-carry-(?:soon|later)").match(said);
     CHECK(settled.hasMatch() && settled.captured(1).toInt() < 6000);
     CHECK(mpd.playing && mpd.heard().find("radioparadise") != std::string::npos && audio.heard("mpd.service", 1));
     CHECK(core.says("web-radio", "web-radio.line", "Radio Paradise"));

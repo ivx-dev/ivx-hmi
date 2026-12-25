@@ -20,6 +20,15 @@ QString word(RadioPhase p) {
     }
 }
 
+QString word(RadioWaits w) {
+    switch (w) {
+    case RADIO_WAITS_FOR_ITS_TURN: return "turn";
+    case RADIO_WAITS_FOR_ANOTHER_SOUND: return "otherSound";
+    case RADIO_WAITS_FOR_THE_CARS_SOUND: return "carsSound";
+    default: return {};
+    }
+}
+
 QString word(RadioProblem p) {
     switch (p) {
     case RADIO_PROBLEM_NONE: return {};
@@ -83,7 +92,8 @@ QVariantMap RadioInView::map(const State& s) {
             {"liked", ids(s.liked, s.liked_count)},
             {"lately", ids(s.lately, s.lately_count)},
             {"query", QString::fromUtf8(s.query)},
-            {"search", word(s.search)}};
+            {"search", word(s.search)},
+            {"waits", word(s.waits_for)}};
 }
 
 std::optional<QVariantMap> RadioInView::act(Ref& radio, const ivx::ViewCall& call, const Tell& tell) {

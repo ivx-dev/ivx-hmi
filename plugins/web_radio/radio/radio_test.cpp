@@ -255,6 +255,32 @@ void theModule() {
         r.radio.stop();  // nothing is held: nothing is given back
         CHECK(r.audio.ops == "ask|playing|changed|playing|changed|playing|stopped|release");
     }
+    {
+        Rig r({"ok", "ok"});
+        r.radio.play("a");
+        CHECK(r.phase() == Phase::Waiting && r.state().waits == Waits::Turn);  // no other sound is claimed
+        const auto told = r.told.size();
+        r.decide(Lease::Pending);
+        CHECK(r.told.size() == told);  // nothing new
+        r.decide(Lease::Delayed);
+        CHECK(r.state().waits == Waits::OtherSound && r.told.size() == told + 1);
+        r.radio.play("b");
+        CHECK(r.state().waits == Waits::OtherSound && r.state().station == "b");
+        r.decide(Lease::Pending);
+        CHECK(r.state().waits == Waits::Turn);
+        r.grant();
+        CHECK(r.phase() == Phase::Starting && r.state().waits == Waits::Nothing);
+        r.pause();
+        CHECK(r.phase() == Phase::Paused && r.state().waits == Waits::Nothing);
+
+        Rig late({"ok"});
+        late.audio.turn = Lease::Delayed;  // said in the answer itself
+        late.radio.play("a");
+        CHECK(late.state().waits == Waits::OtherSound);
+        late.radio.stop();
+        CHECK(late.state().waits == Waits::Nothing);
+    }
+    std::puts("PASS what it waits for is what the audio service told, and no guess");
     std::puts("PASS it asks for its turn once, keeps it on next and gives it back");
 
     {
@@ -263,7 +289,9 @@ void theModule() {
         r.decide(Lease::Delayed);
         r.ticks(20);
         CHECK(r.phase() == Phase::Waiting && r.state().station == "a" && r.player.plays == 0);
+        CHECK(r.state().waits == Waits::OtherSound);
         r.decide(Lease::Denied);
+        CHECK(r.state().waits == Waits::Nothing);
         CHECK(r.stopped(Problem::OtherSource) && r.audio.ops == "ask");
         r.audio.turn = Lease::Denied;
         CHECK(r.radio.play("a").problem == Problem::OtherSource && r.stopped(Problem::OtherSource));
@@ -573,6 +601,7 @@ void afterTheService() {
         r.audio.ops.clear();
         r.radio.audioGone();
         CHECK(r.phase() == Phase::Waiting && r.state().station == "a" && r.state().wanted && r.state().problem == Problem::None && !r.player.on);
+        CHECK(r.state().waits == Waits::CarsSound);
     };
     {
         Rig r({"ok", "ok"});
@@ -584,6 +613,9 @@ void afterTheService() {
         r.revision = 0;  // it counts anew
         r.ticks(3);
         CHECK(r.audio.ops == "ask|ask|ask|ask|ask|ask" && r.phase() == Phase::Waiting && r.player.plays == 1);  // asked, not given
+        CHECK(r.state().waits == Waits::CarsSound);
+        r.decide(Lease::Delayed);  // it is back, and a call has the turn
+        CHECK(r.state().waits == Waits::OtherSound);
         r.grant();
         r.ticks(1);
         CHECK(r.phase() == Phase::Playing && r.state().station == "a" && r.player.plays == 2 && r.audio.wish == Intent::Playing);

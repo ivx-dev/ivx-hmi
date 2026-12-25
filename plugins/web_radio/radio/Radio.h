@@ -20,6 +20,10 @@ using Clock = std::function<Millis()>;  // never goes back
 
 enum class Phase { Stopped, Waiting, Starting, Playing, Paused };
 
+// What it waits for in Waiting, as the audio service told it: its turn is being arranged, another sound has it, or the
+// service itself went away.
+enum class Waits { Nothing, Turn, OtherSound, CarsSound };
+
 // What went wrong last. A code and no sentence: the view and Nina say it in the
 // person's language.
 enum class Problem {
@@ -37,6 +41,7 @@ enum class Search { None, Searching, Done, Offline };
 struct State {
     uint64_t revision = 1;  // rises with every change since this start
     Phase phase = Phase::Stopped;
+    Waits waits = Waits::Nothing;  // only in Waiting
     std::string station, name;
     bool wanted = false;  // what the person asked last: true is playing
     Problem problem = Problem::None;
@@ -157,6 +162,7 @@ private:
     void silent(Problem why);
     void ended();
     void comeBack();
+    void waits(Lease told);
     Answer end(Problem why, std::string about = {});
     void granted();
     void changed();

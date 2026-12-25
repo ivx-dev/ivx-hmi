@@ -13,6 +13,13 @@ enum RadioPhase {
     RADIO_PLAYING = 4
     RADIO_PAUSED = 5                // by the car; goes on by itself
 }
+// What it waits for while it is RADIO_WAITING: what the audio service told, and nothing guessed.
+enum RadioWaits {
+    RADIO_WAITS_FOR_NOTHING = 0
+    RADIO_WAITS_FOR_ITS_TURN = 1        // the turn is asked and being arranged: less than a second, nearly always
+    RADIO_WAITS_FOR_ANOTHER_SOUND = 2   // the service said that another sound has the turn
+    RADIO_WAITS_FOR_THE_CARS_SOUND = 3  // the service that gives the turn went away, and is waited for
+}
 // What went wrong last. The words are the view's and Nina's, each in the person's language.
 enum RadioProblem {
     RADIO_PROBLEM_NONE = 0
@@ -53,6 +60,7 @@ message RadioState {
     repeated string lately [max_size:48 max_count:16]   // ids of those that were heard, the last one first; kept for good
     string query [max_size:96]      // the name that was looked for last
     RadioSearch search
+    RadioWaits waits_for            // only while RADIO_WAITING
 }
 message RadioStation {
     string station [max_size:48]

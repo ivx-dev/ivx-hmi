@@ -51,6 +51,16 @@ RadioPhase wire(Phase p) {
     return RADIO_PHASE_UNKNOWN;
 }
 
+RadioWaits wire(Waits w) {
+    switch (w) {
+    case Waits::Nothing: return RADIO_WAITS_FOR_NOTHING;
+    case Waits::Turn: return RADIO_WAITS_FOR_ITS_TURN;
+    case Waits::OtherSound: return RADIO_WAITS_FOR_ANOTHER_SOUND;
+    case Waits::CarsSound: return RADIO_WAITS_FOR_THE_CARS_SOUND;
+    }
+    return RADIO_WAITS_FOR_NOTHING;
+}
+
 RadioProblem wire(Problem p) {
     switch (p) {
     case Problem::None: return RADIO_PROBLEM_NONE;
@@ -133,6 +143,7 @@ RadioState whole(const WebRadioPluginState& s) {
     ids(m.lately, m.lately_count, r.lately);
     put(m.query, r.query);
     m.search = wire(r.search);
+    m.waits_for = wire(r.waits);
     return m;
 }
 

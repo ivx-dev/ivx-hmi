@@ -20,6 +20,7 @@ void Radio::changed() {
 
 void Radio::choose(const Station& s, Phase phase) {
     state_.phase = phase;
+    if (phase != Phase::Waiting) state_.waits = Waits::Nothing;
     state_.station = s.id;
     state_.name = s.name;
 }
@@ -38,6 +39,7 @@ Answer Radio::end(Problem why, std::string about) {
     gone_.reset();
     rests_.reset();
     state_.phase = Phase::Stopped;
+    state_.waits = Waits::Nothing;
     state_.station.clear();
     state_.name.clear();
     state_.wanted = false;
@@ -65,6 +67,7 @@ Answer Radio::play(std::string_view words) {
         revision_ = 0;
         renewed_ = clock_();
         turn_ = Turn::Asked;
+        state_.waits = asked.state == Lease::Delayed ? Waits::OtherSound : Waits::Turn;
     }
     if (turn_ == Turn::Mine) return begin(*s);
     // Not its turn (yet, or for the moment): this is what will play then.
@@ -212,6 +215,15 @@ void Radio::comeBack() {
     revision_ = 0;
     renewed_ = clock_();
     turn_ = Turn::Asked;
+    waits(asked.state);
+}
+
+// Of a turn that is asked: what the audio service says of it.
+void Radio::waits(Lease told) {
+    if (turn_ != Turn::Asked) return;
+    // Until it has given the turn once, a service that has just begun may have no sound yet.
+    const Waits now = told == Lease::Delayed ? Waits::OtherSound : gone_ ? Waits::CarsSound : Waits::Turn;
+    if (std::exchange(state_.waits, now) != now) changed();
 }
 
 void Radio::tick() {
@@ -344,11 +356,15 @@ void Radio::decided(const Decision& d) {
     case Lease::Denied:
     case Lease::Revoked:
         turn_ = Turn::None;  // gone already: nothing to give back
-        if (gone_ && d.failed) return;  // a service that has just begun has no sound yet: it is asked again
+        if (gone_ && d.failed) {  // a service that has just begun has no sound yet: it is asked again
+            if (std::exchange(state_.waits, Waits::CarsSound) != Waits::CarsSound) changed();
+            return;
+        }
         end(d.expired ? Problem::TurnRanOut : Problem::OtherSource);
         return;
     case Lease::Pending:
     case Lease::Delayed:
+        waits(d.state);
         return;
     }
 }
@@ -366,6 +382,7 @@ void Radio::audioGone() {
     asked_ = false;
     rests_.reset();
     state_.phase = Phase::Waiting;
+    state_.waits = Waits::CarsSound;
     changed();
 }
 
