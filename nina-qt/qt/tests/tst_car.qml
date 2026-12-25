@@ -321,6 +321,15 @@ TestCase {
         compare(v.persona, "");
         tryVerify(() => v.persona === v.wanted, 2000, "a panel that says nothing: the day's");
     }
+    Component { id: anyFaceC; FaceView { width: 370; height: 400; told: false } }
+    function test_9g_inTheCarHerFirstFaceDoesNotWait() {
+        let v = createTemporaryObject(anyFaceC, tc, { car: true });
+        compare(v.persona, v.lookOn(new Date()), "the day's, before her panel has said anything");
+        verify(!v.swapping && v.fade === 1, "there, not coming");
+        v = createTemporaryObject(anyFaceC, tc);
+        wait(150);
+        compare(v.persona, "", "CONTROL: on a desk it waits");
+    }
 
     // ---- Nina Live's own scenarios, run against the car (ivx-controller, 24 December: the first stage is a port, and
     // Live's scenarios catch what the port got wrong). Each is nina-testing's, its steps and judgements as there; the

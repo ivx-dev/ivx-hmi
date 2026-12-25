@@ -33,14 +33,15 @@ Item {
     readonly property string wanted: personas.indexOf(Presenter.look) >= 0 ? Presenter.look : lookOn(new Date())
     // the look that is up; empty: none yet (her orb). As Live changes it (nina-card.js swap): her face goes out, the new one
     // comes in once it is loaded. She may be speaking: her mouth goes on over it. One just put up stays holdMs, so that two
-    // moods in a row are one change; her first waits for her panel, firstMs at most, so that it is not the day's and then hers
+    // moods in a row are one change; her first waits for her panel, firstMs at most, so that it is not the day's and then hers; in
+    // the car it does not wait: whoever gets in sees a face at once, and her mood's comes over it when her core is up
     property string persona: ""
     property double personaAt: 0
     property bool swapping: false
     property real fade: 1
     property int fadeMs: 900
     property int holdMs: 4000
-    property int firstMs: 8000
+    property int firstMs: car ? 0 : 8000
     property bool told: Presenter.told // her panel has said how she is
     property bool waited: false
     onWantedChanged: dress()
@@ -49,7 +50,7 @@ Item {
     Component.onCompleted: dress()
     onToldChanged: dress()
     Behavior on fade { NumberAnimation { duration: face.fadeMs; easing.type: Easing.InOutQuad } }
-    Timer { interval: face.firstMs; running: !face.told && face.persona === ""; onTriggered: { face.waited = true; face.dress(); } }
+    Timer { interval: face.firstMs; running: face.firstMs > 0 && !face.told && face.persona === ""; onTriggered: { face.waited = true; face.dress(); } }
     Timer { id: hold; onTriggered: face.dress() }
     Timer { id: out; interval: face.fadeMs; onTriggered: { face.put(); back.restart(); if (base.status === Image.Ready) face.shown(); } }
     Timer { id: back; interval: 3000; onTriggered: face.shown() } // one that does not load does not keep her away
@@ -62,7 +63,7 @@ Item {
     }
     function dress() {
         if (swapping || persona === wanted) return;
-        if (persona === "" && !told && !waited) return;
+        if (persona === "" && !told && !waited && firstMs > 0) return;
         if (persona === "" || standInDir !== "" || !visible || base.status !== Image.Ready) { put(); return; } // nobody sees it change
         const wait = personaAt + holdMs - Date.now();
         if (wait > 0) { hold.interval = wait; hold.restart(); return; }
