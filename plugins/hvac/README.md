@@ -8,8 +8,9 @@ driver's and the passenger's temperature and the driver's fan. Simple on purpose
 A request is `ASKED` before it is answered, and ends by what the vehicle says: `CONFIRMED` when it reports the value,
 `REFUSED` when the gateway does not take it, `NOT_SEEN` after three seconds, `OVERTAKEN` when something else is
 set meanwhile or later. So Nina says that it is done when it is. `set_reach` and `fan_reach` say how far a setting can be
-moved, which her rules read before anything is sent: `FIXED` is what the gateway does not let set. Warmer and cooler are a
-degree.
+moved, which her rules read before anything is sent: `FIXED` is what the gateway does not let set. The plugin itself
+answers `PLUGIN_REFUSED` to such a request, and to one for a setting the car says nothing of, and hands neither on. Warmer
+and cooler are a degree.
 
 | Written by hand | What |
 |---|---|

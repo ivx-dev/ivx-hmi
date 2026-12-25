@@ -64,12 +64,19 @@ int main(int argc, char** argv) {
     CHECK(done(R"(set {"zone":"driver","celsius":23.5})") && becomes("driver", "set", "confirmed", 23.5));  // it is so already
     std::puts("PASS HV-05 asked before it is answered, confirmed when the vehicle reports it; of that zone and setting alone");
 
-    CHECK(done(R"(set {"zone":"rear","celsius":20})") && becomes("rear", "set", "refused", 22) && zone("rear")["setReach"] == "fixed" && zone("driver")["setReach"] == "between");
-    CHECK(rig.vehicle(car + "gateway refuses\n") && done(R"(set {"zone":"driver","celsius":19})") && becomes("driver", "set", "refused", 23.5) &&
-          Rig::wait([&] { return zone("driver")["setReach"] == "fixed" && zone("driver")["fanReach"] == "fixed"; }));
-    CHECK(rig.vehicle(car + "gateway away\n") && done(R"(set {"zone":"driver","celsius":19})") &&
-          becomes("driver", "set", "refused", 23.5) && Rig::wait([&] { return zone("driver")["setReach"] == "between"; }));
-    CHECK(rig.vehicle(car + "gateway silent\n") && done(R"(set {"zone":"driver","celsius":19})") && zone("driver")["setPhase"] == "asked");
+    const auto refused = [&](const QString& what) { return core->ask("call hvac " + what) == R"({"done":false})"; };
+    const auto reach = [&](const char* setting, const char* is) { return Rig::wait([&] { return zone("driver")[setting] == is; }); };
+    // Kept by the car itself: no, and it is not handed on, so nothing of a request is told.
+    CHECK(zone("rear")["setReach"] == "fixed" && zone("driver")["setReach"] == "between");
+    CHECK(refused(R"(set {"zone":"rear","celsius":20})") && refused(R"(warmer {"zone":"rear"})") && refused(R"(fan {"zone":"passenger","percent":20})"));
+    QTest::qWait(1500);
+    CHECK(zone("rear")["setPhase"] == "none" && zone("rear")["set"] == 22 && zone("passenger")["fanPhase"] == "none");
+    // It became so since the last look: the gateway says no. Looked at in between: no at once.
+    CHECK(rig.vehicle(car + "gateway refuses\n") && (refused(R"(set {"zone":"driver","celsius":19})") || becomes("driver", "set", "refused", 23.5)) &&
+          reach("setReach", "fixed") && reach("fanReach", "fixed") && refused(R"(set {"zone":"driver","celsius":19})"));
+    CHECK(rig.vehicle(car) && reach("setReach", "between"));
+    CHECK(rig.vehicle(car + "gateway away\n") && (refused(R"(set {"zone":"driver","celsius":19})") || becomes("driver", "set", "refused", 23.5)));
+    CHECK(rig.vehicle(car + "gateway silent\n") && reach("setReach", "between") && done(R"(set {"zone":"driver","celsius":19})") && zone("driver")["setPhase"] == "asked");
     CHECK(becomes("driver", "set", "notSeen", 23.5));
     CHECK(rig.vehicle(car) && done(R"(set {"zone":"driver","celsius":19})") && becomes("driver", "set", "confirmed", 19));
     std::puts("PASS HV-06 what this car does not let set, nobody who carries it out, and silence: each says so, and nothing changes");

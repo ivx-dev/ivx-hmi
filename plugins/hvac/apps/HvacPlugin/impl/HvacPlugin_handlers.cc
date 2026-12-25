@@ -158,6 +158,8 @@ template <class Wanted> HvacAnswer ask(HvacPlugin& node, HvacPluginState& s, con
     const auto zones = s.now.zones, end = zones + s.now.zones_count;
     const auto z = std::find_if(zones, end, [&](const auto& one) { return std::string_view(one.name) == zone; });
     if (z == end) return answer(PLUGIN_NO_SUCH, s);
+    // What the car keeps itself, and what it says nothing of, is not asked for: the gateway is not troubled with it.
+    if (const auto can = what == What::Fan ? z->fan_reach : z->set_reach; can == HVAC_FIXED || can == HVAC_REACH_UNKNOWN) return answer(PLUGIN_REFUSED, s);
     const auto name = zone + std::string(Settings[int(what)]);
     const auto before = s.requests.find(name);
     const std::optional<float> wanted = wantedOf(before != s.requests.end() && before->second.phase == HVAC_ASKED ? std::optional(before->second.wanted) : reported(*z, what));
