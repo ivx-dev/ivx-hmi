@@ -35,6 +35,8 @@ Canvas {
         case "timer": line(5, 2, 17, 2); line(5, 20, 17, 20); line(6, 2, 16, 20); line(16, 2, 6, 20); break
         case "video": c.strokeRect(2, 4, 18, 14); c.beginPath(); c.moveTo(9, 8); c.lineTo(14, 11); c.lineTo(9, 14); c.closePath(); c.fill(); break
         case "agenda": c.strokeRect(2, 4, 18, 15); line(2, 9, 20, 9); line(7, 2, 7, 6); line(15, 2, 15, 6); dot(11, 14, 2); break
+        case "book": line(11, 6, 11, 19); line(11, 6, 8, 4, 2, 4, 2, 17, 8, 17, 11, 19, 14, 17, 20, 17, 20, 4, 14, 4, 11, 6); break
+        case "wrench": line(9, 13, 3.5, 18.5); c.beginPath(); c.arc(14, 8, 5.5, -0.25 * Math.PI + 0.55, 1.75 * Math.PI - 0.55); c.stroke(); line(17.9, 7, 14, 8, 15, 4.1); break
         default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
         }
     }
