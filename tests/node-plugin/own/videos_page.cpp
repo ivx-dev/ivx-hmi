@@ -85,6 +85,18 @@ int main(int argc, char** argv) {
 
     auto& mine = rig.plugin("videos");
     const auto films = rig.root + "/plugins/videos/web/films.json";
+    // The page's long waits are a quarter as long here, in this test's copy. Each is named as the car has it: who changes one there
+    // changes it here.
+    const auto page = rig.root + "/plugins/videos/web/film.js";
+    QFile script(page);
+    CHECK(script.open(QIODevice::ReadOnly));
+    auto code = QString::fromUtf8(script.readAll());
+    for (const auto& [wait, times] : {std::pair{"Date.now() - wish > 8000", 1}, {"Date.now() - begun > 15000", 2}, {"Date.now() - asked > 10000", 1}, {"Date.now() - said > 10000", 1}}) {
+        CHECK(code.count(wait) == times);
+        const auto ms = QString(wait).section(' ', -1);
+        code.replace(wait, QString(wait).replace(ms, QString::number(ms.toInt() / 4)));
+    }
+    CHECK(QFile::remove(page) && write(page, code.toUtf8()));
     // The counter becomes a page too.
     const auto other = rig.root + "/plugins/counter/";
     QFile yaml(other + "plugin.yaml");
@@ -137,7 +149,7 @@ int main(int argc, char** argv) {
     std::puts("PASS VI-03b the film and its buttons are on the screen");
     button("play");
     CHECK(says(card + ".playing", "true"));
-    Rig::wait([] { return false; }, 12000);  // the page asks for its turn again after ten seconds
+    Rig::wait([] { return false; }, 3500);  // the page has asked for its turn again meanwhile
     CHECK(number() == 0 && js(card + ".playing") == "true");
     std::puts("PASS VI-04 the person plays it, and it has its turn");
 
@@ -328,7 +340,7 @@ int main(int argc, char** argv) {
 
     // Behind an opened card it waits with its turn of the sound. The radio takes that: the film is put away and stays so.
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
-    Rig::wait([] { return false; }, 12000);     // longer than the page is silent
+    Rig::wait([] { return false; }, 3500);     // longer than the page is silent
     CHECK(rig.core->ask("unhide videos") == "ok" && says(card + ".playing", "true") && rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));
     const int orders = number();
     rig.audio->tell("take");
@@ -361,7 +373,7 @@ int main(int argc, char** argv) {
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && Rig::wait([&] { return loads() == first + 2; }, 20000));
     CHECK(Rig::wait([&] { return rig.core->ask("text videos videos.line") == "YouTube does not answer"; }, 20000));
     CHECK(rig.core->ask("sign videos videos.act") == "play" && Rig::wait([&] { return tall() < 2; }));
-    Rig::wait([] { return false; }, 12000);
+    Rig::wait([] { return false; }, 4000);
     CHECK(loads() == first + 2);
     stuck.clear();
     CHECK(rig.core->ask("press videos videos.act") == "ok" && Rig::wait([&] { return loads() == first + 3; }, 20000) && says(card + ".playing", "true"));
@@ -370,13 +382,13 @@ int main(int argc, char** argv) {
     const auto cut = loads();
     js("(" + card + ".cmd('cut'), 1)");
     CHECK(line("YouTube stopped the film") && rig.core->ask("sign videos videos.act") == "play" && Rig::wait([&] { return tall() < 2; }));
-    Rig::wait([] { return false; }, 10000);
+    Rig::wait([] { return false; }, 4000);
     CHECK(loads() == cut && line("YouTube stopped the film"));
     CHECK(rig.core->ask("press videos videos.act") == "ok" && says(card + "?.playing", "true") && loads() == cut + 1 && line("Escape Velocity"));
     CHECK(rig.core->ask("show videos full") == "ok" && rig.core->ask("size videos 890 323") == "ok" && says(card + ".playing", "true"));
     js("(" + card + ".cmd('cut'), 1)");
     CHECK(line("YouTube stopped the film") && says(card + "?.playing", "false") && Rig::wait([&] { return loads() == cut + 2; }));
-    Rig::wait([] { return false; }, 10000);
+    Rig::wait([] { return false; }, 4000);
     CHECK(loads() == cut + 2 && js(card + ".playing") == "false");
     std::puts("PASS VI-13 a film that YouTube ends in the middle: that is said, no black player stays, and a press plays it anew");
     CHECK(rig.supervisor->end());
