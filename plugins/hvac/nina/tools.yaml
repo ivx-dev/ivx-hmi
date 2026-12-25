@@ -47,7 +47,9 @@ tools:
   - name: hvac_fan
     request: HvacFan
     reply: HvacAnswer
-    description: Set the fan of one zone, in percent. 0 is off.
+    description: >-
+      Set the fan of one zone, in percent, when they ask for more or less air or for the fan. 0 is off. It is not the
+      air conditioning: asked for that, do not use it.
     thing: zone
     fields:
       zone: {required: true, description: "which zone, by its name in hvac_now"}
