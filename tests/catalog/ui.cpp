@@ -143,6 +143,7 @@ int main(int argc, char** argv) {
         const auto second = in(right).left() / two->width();
         CHECK(qAbs(in(left).left()) < 2 && in(left).right() < in(right).left() - 8 && second > 0.25 && second < 0.3);
         CHECK(in(right).right() < two->width() + 1 && in(right).height() > in(left).height() && two->height() > in(right).height());
+        CHECK(item("long")->property("lineCount").toInt() == 2 && !item("long")->property("truncated").toBool() && item("heading")->property("lineCount").toInt() == 1);
         std::puts("PASS CA-09 two columns beside each other");
     }
 

@@ -62,6 +62,7 @@ Content {
         objectName: "beside"
         share: 0.25
         first: [Heading { objectName: "left"; text: "Left" }, Note { text: "under it" }]
+        Heading { objectName: "long"; maximumLineCount: 3; text: "A heading that is longer than its column is wide, and is not cut because it may have three lines" }
         Text { objectName: "right"; text: "What is open of it, in words that are long enough to need the rest of the line and to go on in the next one" }
         Button { objectName: "besideButton"; text: "Open"; onPressed: sheet.last = "beside" }
     }
