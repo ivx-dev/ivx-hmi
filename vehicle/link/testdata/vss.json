@@ -1,1 +1,884 @@
-{"Vehicle": {"type": "branch", "description": "for a test", "children": {"Speed": {"datatype": "float", "type": "sensor", "description": "for a test", "unit": "km/h"}, "Cabin": {"type": "branch", "description": "for a test", "children": {"HVAC": {"type": "branch", "description": "for a test", "children": {"AmbientAirTemperature": {"datatype": "float", "type": "sensor", "description": "for a test", "unit": "celsius"}, "Station": {"type": "branch", "description": "for a test", "children": {"Row1": {"type": "branch", "description": "for a test", "children": {"Driver": {"type": "branch", "description": "for a test", "children": {"Temperature": {"datatype": "float", "type": "actuator", "description": "for a test", "unit": "celsius"}, "FanSpeed": {"datatype": "uint8", "type": "actuator", "description": "for a test", "unit": "percent"}, "AirDistribution": {"allowed": ["UP", "MIDDLE", "DOWN"], "datatype": "string", "description": "Direction of airstream", "type": "actuator", "uuid": "8b9ee504d72a5932b57e415a551b8ff8"}}}, "Passenger": {"type": "branch", "description": "for a test", "children": {"Temperature": {"datatype": "float", "type": "actuator", "description": "for a test", "unit": "celsius"}}}}}, "Row2": {"type": "branch", "description": "for a test", "children": {"Driver": {"type": "branch", "description": "for a test", "children": {"Temperature": {"datatype": "float", "type": "actuator", "description": "for a test", "unit": "celsius"}}}}}}}, "IsAirConditioningActive": {"datatype": "boolean", "description": "Is air conditioning active.", "type": "actuator", "uuid": "dc4f79e4211c54a6b4eed0236aae84a6"}}}, "Seat": {"type": "branch", "description": "for a test", "children": {"Row1": {"type": "branch", "description": "for a test", "children": {"DriverSide": {"type": "branch", "description": "for a test", "children": {"OccupancyStatus": {"datatype": "string", "type": "sensor", "description": "for a test", "allowed": ["UNKNOWN", "OCCUPIED", "EMPTY"]}}}, "PassengerSide": {"type": "branch", "description": "for a test", "children": {"OccupancyStatus": {"datatype": "string", "type": "sensor", "description": "for a test", "allowed": ["UNKNOWN", "OCCUPIED", "EMPTY"]}}}}}, "Row2": {"type": "branch", "description": "for a test", "children": {"DriverSide": {"type": "branch", "description": "for a test", "children": {"OccupancyStatus": {"datatype": "string", "type": "sensor", "description": "for a test", "allowed": ["UNKNOWN", "OCCUPIED", "EMPTY"]}}}}}}}}}}}}
+{
+ "Vehicle": {
+  "type": "branch",
+  "description": "for a test",
+  "children": {
+   "Speed": {
+    "datatype": "float",
+    "type": "sensor",
+    "description": "for a test",
+    "unit": "km/h"
+   },
+   "Cabin": {
+    "type": "branch",
+    "description": "for a test",
+    "children": {
+     "HVAC": {
+      "type": "branch",
+      "description": "for a test",
+      "children": {
+       "AmbientAirTemperature": {
+        "datatype": "float",
+        "type": "sensor",
+        "description": "for a test",
+        "unit": "celsius"
+       },
+       "Station": {
+        "type": "branch",
+        "description": "for a test",
+        "children": {
+         "Row1": {
+          "type": "branch",
+          "description": "for a test",
+          "children": {
+           "Driver": {
+            "type": "branch",
+            "description": "for a test",
+            "children": {
+             "Temperature": {
+              "datatype": "float",
+              "type": "actuator",
+              "description": "for a test",
+              "unit": "celsius"
+             },
+             "FanSpeed": {
+              "datatype": "uint8",
+              "type": "actuator",
+              "description": "for a test",
+              "unit": "percent"
+             },
+             "AirDistribution": {
+              "allowed": [
+               "UP",
+               "MIDDLE",
+               "DOWN"
+              ],
+              "datatype": "string",
+              "description": "Direction of airstream",
+              "type": "actuator",
+              "uuid": "8b9ee504d72a5932b57e415a551b8ff8"
+             }
+            }
+           },
+           "Passenger": {
+            "type": "branch",
+            "description": "for a test",
+            "children": {
+             "Temperature": {
+              "datatype": "float",
+              "type": "actuator",
+              "description": "for a test",
+              "unit": "celsius"
+             }
+            }
+           }
+          }
+         },
+         "Row2": {
+          "type": "branch",
+          "description": "for a test",
+          "children": {
+           "Driver": {
+            "type": "branch",
+            "description": "for a test",
+            "children": {
+             "Temperature": {
+              "datatype": "float",
+              "type": "actuator",
+              "description": "for a test",
+              "unit": "celsius"
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "IsAirConditioningActive": {
+        "datatype": "boolean",
+        "description": "Is air conditioning active.",
+        "type": "actuator",
+        "uuid": "dc4f79e4211c54a6b4eed0236aae84a6"
+       }
+      }
+     },
+     "Seat": {
+      "type": "branch",
+      "description": "for a test",
+      "children": {
+       "Row1": {
+        "type": "branch",
+        "description": "for a test",
+        "children": {
+         "DriverSide": {
+          "type": "branch",
+          "description": "for a test",
+          "children": {
+           "OccupancyStatus": {
+            "datatype": "string",
+            "type": "sensor",
+            "description": "for a test",
+            "allowed": [
+             "UNKNOWN",
+             "OCCUPIED",
+             "EMPTY"
+            ]
+           }
+          }
+         },
+         "PassengerSide": {
+          "type": "branch",
+          "description": "for a test",
+          "children": {
+           "OccupancyStatus": {
+            "datatype": "string",
+            "type": "sensor",
+            "description": "for a test",
+            "allowed": [
+             "UNKNOWN",
+             "OCCUPIED",
+             "EMPTY"
+            ]
+           }
+          }
+         }
+        }
+       },
+       "Row2": {
+        "type": "branch",
+        "description": "for a test",
+        "children": {
+         "DriverSide": {
+          "type": "branch",
+          "description": "for a test",
+          "children": {
+           "OccupancyStatus": {
+            "datatype": "string",
+            "type": "sensor",
+            "description": "for a test",
+            "allowed": [
+             "UNKNOWN",
+             "OCCUPIED",
+             "EMPTY"
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "ADAS": {
+    "type": "branch",
+    "description": "ADAS",
+    "children": {
+     "ABS": {
+      "type": "branch",
+      "description": "ABS",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     },
+     "CruiseControl": {
+      "type": "branch",
+      "description": "CruiseControl",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     },
+     "DMS": {
+      "type": "branch",
+      "description": "DMS",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       },
+       "IsWarning": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsWarning"
+       }
+      }
+     },
+     "EBA": {
+      "type": "branch",
+      "description": "EBA",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     },
+     "EBD": {
+      "type": "branch",
+      "description": "EBD",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     },
+     "ESC": {
+      "type": "branch",
+      "description": "ESC",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     },
+     "LaneDepartureDetection": {
+      "type": "branch",
+      "description": "LaneDepartureDetection",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       },
+       "IsWarning": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsWarning"
+       }
+      }
+     },
+     "ObstacleDetection": {
+      "type": "branch",
+      "description": "ObstacleDetection",
+      "children": {
+       "Front": {
+        "type": "branch",
+        "description": "Front",
+        "children": {
+         "Center": {
+          "type": "branch",
+          "description": "Center",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         },
+         "Left": {
+          "type": "branch",
+          "description": "Left",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         },
+         "Right": {
+          "type": "branch",
+          "description": "Right",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         }
+        }
+       },
+       "Rear": {
+        "type": "branch",
+        "description": "Rear",
+        "children": {
+         "Center": {
+          "type": "branch",
+          "description": "Center",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         },
+         "Left": {
+          "type": "branch",
+          "description": "Left",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         },
+         "Right": {
+          "type": "branch",
+          "description": "Right",
+          "children": {
+           "IsError": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsError"
+           },
+           "IsWarning": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsWarning"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "TCS": {
+      "type": "branch",
+      "description": "TCS",
+      "children": {
+       "IsError": {
+        "datatype": "boolean",
+        "type": "sensor",
+        "description": "IsError"
+       }
+      }
+     }
+    }
+   },
+   "Body": {
+    "type": "branch",
+    "description": "Body",
+    "children": {
+     "Lights": {
+      "type": "branch",
+      "description": "Lights",
+      "children": {
+       "Backup": {
+        "type": "branch",
+        "description": "Backup",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       },
+       "Beam": {
+        "type": "branch",
+        "description": "Beam",
+        "children": {
+         "High": {
+          "type": "branch",
+          "description": "High",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         },
+         "Low": {
+          "type": "branch",
+          "description": "Low",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         }
+        }
+       },
+       "Brake": {
+        "type": "branch",
+        "description": "Brake",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       },
+       "DirectionIndicator": {
+        "type": "branch",
+        "description": "DirectionIndicator",
+        "children": {
+         "Left": {
+          "type": "branch",
+          "description": "Left",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         },
+         "Right": {
+          "type": "branch",
+          "description": "Right",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         }
+        }
+       },
+       "Fog": {
+        "type": "branch",
+        "description": "Fog",
+        "children": {
+         "Front": {
+          "type": "branch",
+          "description": "Front",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         },
+         "Rear": {
+          "type": "branch",
+          "description": "Rear",
+          "children": {
+           "IsDefect": {
+            "datatype": "boolean",
+            "type": "sensor",
+            "description": "IsDefect"
+           }
+          }
+         }
+        }
+       },
+       "Hazard": {
+        "type": "branch",
+        "description": "Hazard",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       },
+       "LicensePlate": {
+        "type": "branch",
+        "description": "LicensePlate",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       },
+       "Parking": {
+        "type": "branch",
+        "description": "Parking",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       },
+       "Running": {
+        "type": "branch",
+        "description": "Running",
+        "children": {
+         "IsDefect": {
+          "datatype": "boolean",
+          "type": "sensor",
+          "description": "IsDefect"
+         }
+        }
+       }
+      }
+     },
+     "Windshield": {
+      "type": "branch",
+      "description": "Windshield",
+      "children": {
+       "Front": {
+        "type": "branch",
+        "description": "Front",
+        "children": {
+         "WasherFluid": {
+          "type": "branch",
+          "description": "WasherFluid",
+          "children": {
+           "Level": {
+            "datatype": "uint8",
+            "type": "sensor",
+            "description": "Level",
+            "unit": "percent"
+           }
+          }
+         },
+         "Wiping": {
+          "type": "branch",
+          "description": "Wiping",
+          "children": {
+           "WiperWear": {
+            "datatype": "uint8",
+            "type": "sensor",
+            "description": "WiperWear",
+            "unit": "percent"
+           }
+          }
+         }
+        }
+       },
+       "Rear": {
+        "type": "branch",
+        "description": "Rear",
+        "children": {
+         "WasherFluid": {
+          "type": "branch",
+          "description": "WasherFluid",
+          "children": {
+           "Level": {
+            "datatype": "uint8",
+            "type": "sensor",
+            "description": "Level",
+            "unit": "percent"
+           }
+          }
+         },
+         "Wiping": {
+          "type": "branch",
+          "description": "Wiping",
+          "children": {
+           "WiperWear": {
+            "datatype": "uint8",
+            "type": "sensor",
+            "description": "WiperWear",
+            "unit": "percent"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Chassis": {
+    "type": "branch",
+    "description": "Chassis",
+    "children": {
+     "Axle": {
+      "type": "branch",
+      "description": "Axle",
+      "children": {
+       "Row1": {
+        "type": "branch",
+        "description": "Row1",
+        "children": {
+         "Wheel": {
+          "type": "branch",
+          "description": "Wheel",
+          "children": {
+           "Left": {
+            "type": "branch",
+            "description": "Left",
+            "children": {
+             "Brake": {
+              "type": "branch",
+              "description": "Brake",
+              "children": {
+               "IsFluidLevelLow": {
+                "datatype": "boolean",
+                "type": "sensor",
+                "description": "IsFluidLevelLow"
+               },
+               "PadWear": {
+                "datatype": "uint8",
+                "type": "sensor",
+                "description": "PadWear",
+                "unit": "percent"
+               }
+              }
+             }
+            }
+           },
+           "Right": {
+            "type": "branch",
+            "description": "Right",
+            "children": {
+             "Brake": {
+              "type": "branch",
+              "description": "Brake",
+              "children": {
+               "IsFluidLevelLow": {
+                "datatype": "boolean",
+                "type": "sensor",
+                "description": "IsFluidLevelLow"
+               },
+               "PadWear": {
+                "datatype": "uint8",
+                "type": "sensor",
+                "description": "PadWear",
+                "unit": "percent"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "Row2": {
+        "type": "branch",
+        "description": "Row2",
+        "children": {
+         "Wheel": {
+          "type": "branch",
+          "description": "Wheel",
+          "children": {
+           "Left": {
+            "type": "branch",
+            "description": "Left",
+            "children": {
+             "Brake": {
+              "type": "branch",
+              "description": "Brake",
+              "children": {
+               "IsFluidLevelLow": {
+                "datatype": "boolean",
+                "type": "sensor",
+                "description": "IsFluidLevelLow"
+               },
+               "PadWear": {
+                "datatype": "uint8",
+                "type": "sensor",
+                "description": "PadWear",
+                "unit": "percent"
+               }
+              }
+             }
+            }
+           },
+           "Right": {
+            "type": "branch",
+            "description": "Right",
+            "children": {
+             "Brake": {
+              "type": "branch",
+              "description": "Brake",
+              "children": {
+               "IsFluidLevelLow": {
+                "datatype": "boolean",
+                "type": "sensor",
+                "description": "IsFluidLevelLow"
+               },
+               "PadWear": {
+                "datatype": "uint8",
+                "type": "sensor",
+                "description": "PadWear",
+                "unit": "percent"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Diagnostics": {
+    "type": "branch",
+    "description": "Diagnostics",
+    "children": {
+     "DTCCount": {
+      "datatype": "uint8",
+      "type": "sensor",
+      "description": "DTCCount"
+     },
+     "DTCList": {
+      "datatype": "string[]",
+      "type": "sensor",
+      "description": "DTCList"
+     }
+    }
+   },
+   "Exterior": {
+    "type": "branch",
+    "description": "Exterior",
+    "children": {
+     "AirTemperature": {
+      "datatype": "float",
+      "type": "sensor",
+      "description": "AirTemperature",
+      "unit": "Celsius"
+     }
+    }
+   },
+   "IsBrokenDown": {
+    "datatype": "boolean",
+    "type": "sensor",
+    "description": "IsBrokenDown"
+   },
+   "Powertrain": {
+    "type": "branch",
+    "description": "Powertrain",
+    "children": {
+     "CombustionEngine": {
+      "type": "branch",
+      "description": "CombustionEngine",
+      "children": {
+       "EngineCoolant": {
+        "type": "branch",
+        "description": "EngineCoolant",
+        "children": {
+         "Level": {
+          "datatype": "string",
+          "type": "sensor",
+          "description": "Level",
+          "allowed": [
+           "CRITICALLY_LOW",
+           "LOW",
+           "NORMAL"
+          ]
+         }
+        }
+       },
+       "EngineOil": {
+        "type": "branch",
+        "description": "EngineOil",
+        "children": {
+         "Level": {
+          "datatype": "string",
+          "type": "sensor",
+          "description": "Level",
+          "allowed": [
+           "CRITICALLY_LOW",
+           "LOW",
+           "NORMAL",
+           "HIGH",
+           "CRITICALLY_HIGH"
+          ]
+         }
+        }
+       }
+      }
+     },
+     "ElectricMotor": {
+      "type": "branch",
+      "description": "ElectricMotor",
+      "children": {
+       "EngineCoolant": {
+        "type": "branch",
+        "description": "EngineCoolant",
+        "children": {
+         "Level": {
+          "datatype": "string",
+          "type": "sensor",
+          "description": "Level",
+          "allowed": [
+           "CRITICALLY_LOW",
+           "LOW",
+           "NORMAL"
+          ]
+         }
+        }
+       }
+      }
+     },
+     "TractionBattery": {
+      "type": "branch",
+      "description": "TractionBattery",
+      "children": {
+       "ErrorCodes": {
+        "datatype": "string[]",
+        "type": "sensor",
+        "description": "ErrorCodes"
+       }
+      }
+     },
+     "Transmission": {
+      "type": "branch",
+      "description": "Transmission",
+      "children": {
+       "ClutchWear": {
+        "datatype": "uint8",
+        "type": "sensor",
+        "description": "ClutchWear",
+        "unit": "percent"
+       }
+      }
+     }
+    }
+   },
+   "Service": {
+    "type": "branch",
+    "description": "Service",
+    "children": {
+     "IsServiceDue": {
+      "datatype": "boolean",
+      "type": "sensor",
+      "description": "IsServiceDue"
+     }
+    }
+   }
+  }
+ }
+}

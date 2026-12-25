@@ -83,12 +83,17 @@ int main(int argc, char** argv) {
         std::string how;
         std::map<std::string, std::vector<std::string>> air;
         bool said = false;
+        std::vector<std::vector<std::string>> signals;
         std::ifstream file(lines);
         for (std::string line; std::getline(file, line);) {
             std::istringstream in(line);
             std::string what, name;
             in >> what >> name;
             if (what == "gateway") how = name;
+            if (what == "signal") {
+                signals.push_back({name});
+                for (std::string word; in >> word;) signals.back().push_back(word);
+            }
             if (what != "air") continue;
             said = true;
             auto& columns = air[name];
@@ -117,6 +122,19 @@ int main(int argc, char** argv) {
             if (*end || end == word.c_str()) provider.none(path.leaf);
             else if (path.column == 2) provider.fan(uint32_t(std::max(0.f, value)));
             else provider.number(path.leaf, value);
+        }
+        for (const auto& s : signals) {
+            const auto kind = s.size() > 1 ? s[1] : "", word = s.size() > 2 ? s[2] : "";
+            provider.put(s[0], [&](auto& point) {
+                if (kind == "is") point.mutable_value()->set_bool_(word == "true");
+                if (kind == "number") point.mutable_value()->set_float_(std::strtof(word.c_str(), nullptr));
+                if (kind == "whole") point.mutable_value()->set_uint32(uint32_t(std::strtoul(word.c_str(), nullptr, 10)));
+                if (kind == "word") point.mutable_value()->set_string(word);
+                if (kind == "list") {
+                    auto& list = *point.mutable_value()->mutable_string_array();
+                    for (size_t i = 2; i < s.size(); ++i) list.add_values(s[i]);
+                }
+            });
         }
         if (how != "away" && !carrier) {
             carrier = std::make_unique<test::Carrier>(provider, leaves, carry);

@@ -76,7 +76,7 @@ struct Provider {
         context.set_deadline(std::chrono::system_clock::now() + 2s);
         context.set_wait_for_ready(true);
         kuksa_v2::PublishValueRequest request;
-        request.mutable_signal_id()->set_path((path.rfind("Seat.", 0) ? "Vehicle.Cabin.HVAC." : "Vehicle.Cabin.") + path);
+        request.mutable_signal_id()->set_path((path.rfind("Vehicle.", 0) == 0 ? "" : path.rfind("Seat.", 0) ? "Vehicle.Cabin.HVAC." : "Vehicle.Cabin.") + path);
         fill(*request.mutable_data_point());
         kuksa_v2::PublishValueResponse response;
         const auto status = stub->PublishValue(&context, request, &response);

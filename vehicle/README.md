@@ -67,6 +67,9 @@ air driver - 21.5 40
                     `cabin` is measured, `driver`, `passenger` and `rear` have what is set, the driver has the one fan
 gateway refuses     how it takes what is asked for: there is no token to set with; `away`: nobody is there who carries it out;
                     `silent`: taken, and nothing follows. No such line: it is so 300 ms later
+signal Vehicle.Diagnostics.DTCList list B1A00 C0101
+                    any other signal of testdata/vss.json: `is true`, `number 1.5`, `whole 3`, `word LOW`, `list` and its
+                    words, or nothing: it is there and has no value
 ```
 
 Theia's supervisor gives a process 1 GiB of addresses, and gRPC's threads reserve more than that on a machine with many

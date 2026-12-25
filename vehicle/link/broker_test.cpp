@@ -151,6 +151,16 @@ int main(int, char** argv) {
         CHECK(vehicle.ready && its.set(0, 1) == Sent::Taken && within(1000, [&] { return its.now()[0] == 1.f; }));
         CHECK(its.set(1, 1) == Sent::Taken && within(1000, [&] { return its.now()[1] == 1.f; }) && its.set(1, 2) == Sent::Unavailable);
         CHECK(vehicle.actuated == 2);
+        // A list of words: an empty one is known, and not the same as nothing.
+        Broker faults({databroker->address(), "", "", "", ""}, {{"Vehicle.Diagnostics.DTCList", Kind::List, 0, 3}}, [](const std::string&) {});
+        const auto list = [&](std::vector<std::string> all) {
+            return put("Vehicle.Diagnostics.DTCList", [&](auto& v) { v.mutable_string_array(); for (const auto& one : all) v.mutable_string_array()->add_values(one); });
+        };
+        using Words = std::vector<std::string>;
+        CHECK(within(8000, [&] { return list({}) && (std::this_thread::sleep_for(100ms), faults.now()[0] == 0.f); }) && faults.now()[0]->list.empty());
+        CHECK(list({"B1A00", "C0101"}) && within(1000, [&] { return faults.now()[0] && faults.now()[0]->list == Words{"B1A00", "C0101"}; }) && faults.now()[0] == 2.f);
+        CHECK(list({"1", "2", "3", "4"}) && within(1000, [&] { return !faults.now()[0]; }));  // more than the row allows
+        std::puts("PASS VO-08 a list of words is read; an empty one is an answer");
         std::puts("PASS VO-07 a switch and a word are read and asked for; a word or a type that the table does not have is no reading");
     }
     return 0;

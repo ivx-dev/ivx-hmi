@@ -7,14 +7,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace ivx::vehicle {
 
-// How the Databroker has it. Here each is a number: a switch is 0 or 1, a word its place in the row's `words`.
-enum class Kind { Float, Whole, Switch, Word };
+// How the Databroker has it. Here each is a number: a switch is 0 or 1, a word its place in the row's `words`, a list
+// how many words it has, and `Reading::list` says which.
+enum class Kind { Float, Whole, Switch, Word, List };
 
 struct Row {
     std::string_view path;
@@ -28,6 +30,7 @@ struct Row {
 
 struct Reading {
     float value;
+    std::vector<std::string> list{};  // of a List
     uint64_t stay = 0;  // one unbroken stretch, where the row asks for it; never the same number again
     bool operator==(float other) const { return value == other; }
 };
@@ -44,7 +47,7 @@ public:
     void restart() { std::fill(held_.begin(), held_.end(), Held{}); }
     // One path of a message. `published` is the Databroker's own time of receipt: another one is another publication,
     // also when its clock was set back.
-    void take(size_t row, std::optional<float> value, int64_t published, uint64_t now) {
+    void take(size_t row, std::optional<float> value, int64_t published, uint64_t now, std::vector<std::string> list = {}) {
         auto& r = held_[row];
         const auto& is = rows_[row];
         const bool fresh = r.seen && published != r.published;
@@ -55,7 +58,7 @@ public:
         if (!fresh) return;
         const auto before = at(row, now);
         const uint64_t stay = !is.stays || *value == 0 ? 0 : before && before->stay ? before->stay : ++stays_;
-        r.value = Reading{*value, stay};
+        r.value = Reading{*value, std::move(list), stay};
         r.until = now + is.age;
     }
     std::optional<Reading> at(size_t row, uint64_t now) const {

@@ -43,10 +43,17 @@ std::optional<float> number(const kuksa::Datapoint& point, const Row& row) {
         case Kind::Float: return is == kuksa::Value::kFloat ? std::optional(v.float_()) : std::nullopt;
         case Kind::Whole: return is == kuksa::Value::kUint32 ? std::optional(float(v.uint32())) : std::nullopt;
         case Kind::Switch: return is == kuksa::Value::kBool ? std::optional(float(v.bool_())) : std::nullopt;
+        case Kind::List: return is == kuksa::Value::kStringArray ? std::optional(float(v.string_array().values_size())) : std::nullopt;
         case Kind::Word: break;
     }
     const auto word = std::find(row.words.begin(), row.words.end(), v.string());
     return is == kuksa::Value::kString && word != row.words.end() ? std::optional(float(word - row.words.begin())) : std::nullopt;
+}
+
+std::vector<std::string> list(const kuksa::Datapoint& point, const Row& row) {
+    if (row.kind != Kind::List || !point.value().has_string_array()) return {};
+    const auto& all = point.value().string_array().values();
+    return {all.begin(), all.end()};
 }
 
 void fill(kuksa::Value& v, const Row& row, float value) {
@@ -54,6 +61,7 @@ void fill(kuksa::Value& v, const Row& row, float value) {
         case Kind::Float: return v.set_float_(value);
         case Kind::Whole: return v.set_uint32(uint32_t(value));
         case Kind::Switch: return v.set_bool_(value != 0);
+        case Kind::List: return;  // nobody sets one
         case Kind::Word: return v.set_string(std::string(row.words.at(size_t(value))));
     }
 }
@@ -152,7 +160,7 @@ struct Broker::Impl {
                 const auto entry = response.entries().find(std::string(rows()[i].path));
                 if (entry == response.entries().end()) continue;
                 const auto& at = entry->second.timestamp();
-                readings.take(i, number(entry->second, rows()[i]), at.seconds() * 1000000000 + at.nanos(), boot());
+                readings.take(i, number(entry->second, rows()[i]), at.seconds() * 1000000000 + at.nanos(), boot(), list(entry->second, rows()[i]));
             }
         }
         {
@@ -185,7 +193,7 @@ bool Broker::settable(size_t row) const { return impl_->rows().at(row).settable 
 Broker::Sent Broker::set(size_t row, float value) const {
     const auto token = content(impl_->to.actuate);
     const auto& is = impl_->rows().at(row);
-    if (!is.settable || token.empty()) return Sent::ReadOnly;
+    if (!is.settable || is.kind == Kind::List || token.empty()) return Sent::ReadOnly;
     if (!(value >= is.low && value <= is.high)) return Sent::Unavailable;  // what it would not be read as, nobody is asked for
     const auto stub = kuksa::VAL::NewStub(impl_->connect());  // gRPC gives the connection that there is
     grpc::ClientContext context;
