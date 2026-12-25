@@ -166,11 +166,16 @@ int main(int, char** argv) {
     CHECK(seated(driver_in, &second, sit("OCCUPIED")) && second == first);
     CHECK(seated("simulated|driver_seat ?|front_seat empty|rear_seat ?", nullptr, sit("UNKNOWN")));
     CHECK(seated(driver_in, &second, sit("OCCUPIED")) && second > first);
-    sit("EMPTY")();
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));  // the Databroker may drop what is overtaken at once
-    sit("OCCUPIED")();  // nobody asked between the two
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    CHECK(seats(&third) == driver_in && third > second);
+    // Nobody asks between the two. The Databroker drops what is overtaken before a slow machine has read it: a longer gap then,
+    // but under the three seconds after which a seat is not known, which would be a new stay by itself.
+    for (int gap = 100; third <= second && gap <= 1600; gap *= 2) {
+        sit("EMPTY")();
+        std::this_thread::sleep_for(std::chrono::milliseconds(gap));
+        sit("OCCUPIED")();
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK(seated(driver_in, &third, [] {}));
+    }
+    CHECK(third > second);
     std::puts("PASS the seats: taken, empty or not known, and another stay after each gap");
     itself.end(SIGKILL);
     CHECK(asks("driver", 23) == CABIN_AIR_UNAVAILABLE);

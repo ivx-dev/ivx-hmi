@@ -11,6 +11,6 @@ concurrency:  # on main a run that has begun ends, and of those that wait the ne
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   host:
-    uses: ivx-dev/.github/.github/workflows/host.yml@1b73ca4e78e13770ad5ed15d42ae4cd9d51d270f
+    uses: ivx-dev/.github/.github/workflows/host.yml@95ee14df2088a7e5367f82044784a26ccdfce04d
     with:
       mode: host
