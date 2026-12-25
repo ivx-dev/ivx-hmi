@@ -34,7 +34,8 @@ int main(int argc, char** argv) {
         "  list                    the image's, the installed and the listed ones\n"
         "  install NAME[@VERSION]  with what it brings\n"
         "  remove NAME             the plugin, its settings and what else it kept\n"
-        "  verify                  the installed files against their record");
+        "  verify                  the installed files against their record\n"
+        "  check TREE              the plugins of an image that is being built");
     options.addHelpOption();
     options.addOptions({{"commit", "Another commit of the image's listing (40 hex digits).", "commit"},
                         {"base", "The listing's folder at another address, instead of a commit.", "url"},
@@ -43,23 +44,30 @@ int main(int argc, char** argv) {
                         {"installed", "The installed plugins.", "dir", standard.installed},
                         {"services", "The platform's table.", "dir", standard.services},
                         {"state", "What the plugins keep.", "dir", standard.state}});
-    options.addPositionalArgument("command", "list, install, remove or verify.");
+    options.addPositionalArgument("command", "list, install, remove, verify or check.");
     options.process(app);
     const auto words = options.positionalArguments();
     const auto command = words.value(0);
-    const bool named = command == "install" || command == "remove";
+    const bool named = command == "install" || command == "remove" || command == "check";
     if ((!named && command != "list" && command != "verify") || words.size() != (named ? 2 : 1)) {
         std::fputs(qPrintable(options.helpText()), stderr);
         return 2;
     }
 
     try {
+        if (command == "check") {
+            const auto wrong = Store::check(words[1], [](const QString& name, const QString& lacks) {
+                line(lacks.isEmpty() ? "read" : "not here", name, lacks);
+            });
+            for (const auto& what : wrong) std::fprintf(stderr, "wrong: %s\n", qPrintable(what));
+            return wrong.isEmpty() ? 0 : 1;
+        }
         Store store({options.value("platform"), options.value("image"), options.value("installed"), options.value("services"), options.value("state")});
         const auto& device = store.device();
         QString from;
         const auto listing = [&] {
             const auto commit = options.isSet("commit") ? options.value("commit") : device.commit;
-            if (options.isSet("base")) from = options.value("base");
+            if (options.isSet("base")) from = options.value("base").remove(QRegularExpression("/+\\z"));
             else if (device.repo.isEmpty()) throw Refused("this image names no listing");
             else if (!QRegularExpression("\\A[0-9a-f]{40}\\z").match(commit).hasMatch())
                 throw Refused("a commit is 40 hex digits; a branch is not accepted");

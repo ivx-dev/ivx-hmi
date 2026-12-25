@@ -98,6 +98,7 @@ Listed readListed(const QJsonObject& entry, const QJsonObject& version) {
         paths.insert(file.path);
         out.files.append(file);
     }
+    out.sources = version.contains("source") && out.files.isEmpty();
     return out;
 }
 

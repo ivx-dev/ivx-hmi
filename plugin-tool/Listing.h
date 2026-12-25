@@ -24,6 +24,7 @@ struct ListedFile {
 struct Listed {
     QString name, version, withdrawn;
     bool carried = false;  // the image's own: listed for its version, without files
+    bool sources = false;  // listed by its repository and commit alone: an image's build makes it
     QStringList targets, needs, services, brings;
     QStringList views;  // "<machine> <Qt version>"
     QList<ListedFile> files;

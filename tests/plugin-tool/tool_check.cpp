@@ -279,6 +279,71 @@ int main(int argc, char** argv) {
     CHECK(run({"remove", "second"}).code == 0);
     std::puts("PASS PT-03 refused by the bytes, and nothing of them left");
 
+    // PT-07: an update comes from where the plugin came from. "localhost" is another address for the same server.
+    one("extra", {});
+    CHECK(run({"install", "extra"}).code == 0);
+    const auto elsewhere = QString("http://localhost:%1").arg(server.serverPort()), here_ = QString("http://127.0.0.1:%1").arg(server.serverPort());
+    CHECK(refuse({"install", "extra", "--base", elsewhere}, "extra came from " + here_ + ", not from " + elsewhere, 0, false));
+    CHECK(run({"install", "extra", "--base", here_ + "/"}, false).code == 0);
+    const auto record = root + "/var/extra/installed.json";
+    // A listing at one commit, and at the next.
+    for (const auto digit : {'a', 'b'}) {
+        const auto at = "/" + QByteArray(40, digit);
+        for (const QByteArray path : {"/marketplace.json", "/packages/extra/1.0.0/plugin.yaml"}) server.files[at + path] = server.files[path];
+    }
+    const auto at = [&](char digit) { return here_ + "/" + QString(40, digit); };
+    CHECK(run({"install", "extra", "--base", at('a')}, false).code == 0 && run({"install", "extra", "--base", at('b')}, false).code == 0);
+    CHECK(read(record).contains(at('b').toUtf8()));
+    CHECK(write(record, QByteArray(read(record)).replace("\"from\"", "\"form\"")));
+    CHECK(refuse({"install", "extra"}, "where from is not known", 0));
+    CHECK(run({"remove", "extra"}).code == 0 && run({"install", "extra", "--base", elsewhere}, false).code == 0 && run({"remove", "extra"}).code == 0);
+    // Listed by its sources alone.
+    one("hvac", {{"files", QJsonArray{}}, {"source", QJsonObject{{"repository", "a/b"}, {"commit", QString(40, 'a')}}}});
+    CHECK(refuse({"install", "hvac"}, "comes with the image", 0) && run({"list"}).said.contains("not here   hvac 1.0.0: it comes with the image"));
+    one("both", {{"source", QJsonObject{{"repository", "a/b"}, {"commit", QString(40, 'a')}}}});
+    CHECK(run({"install", "both"}).code == 0 && run({"remove", "both"}).code == 0);
+    std::puts("PASS PT-07 an update from its own listing only; what is listed by its sources comes with the image");
+
+    // PT-08: an image's plugins where it is built, for this machine or the other.
+    for (const auto& machine : {here, other}) {
+        const auto tree = root + "/tree-" + machine, plugins = tree + "/usr/share/ivx/plugins";
+        const auto put = [&](const QString& path, const QByteArray& bytes) { return write(plugins + "/" + path, bytes); };
+        const auto looked = [&](int code, const QString& says) {
+            const auto got = run({"check", tree}, false);
+            const bool right = got.code == code && got.said.contains(says);
+            if (!right) qCritical() << "wanted" << code << says << "got" << got.code << got.said;
+            return right;
+        };
+        CHECK(looked(1, "cannot read platform.yaml"));
+        CHECK(write(tree + "/etc/ivx/platform.yaml", "build: test\nmachine: " + machine.toUtf8() + "\nqt: 6.12.0\nfacilities: [ivx-view/1]\n"));
+        CHECK(looked(1, "has no plugin"));
+        CHECK(write(tree + "/etc/ivx/services.d/mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\n"));
+        CHECK(put("test-radio/plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 1.0.0\n")));
+        CHECK(put("test-radio/view/" + machine + "/view.so", view));
+        CHECK(put("nina/plugin.yaml", "name: nina\nid: 12\ntargets: [ivx]\n"));
+        CHECK(put("asks/plugin.yaml", "name: asks\nid: 13\ntargets: [ivx]\nneeds: [web-view/1]\n"));
+        CHECK(looked(0, "not here   asks needs web-view/1"));  // no fault: an image without the web engine
+        CHECK(put("second/plugin.yaml", "name: second\nid: 12\ntargets: [ivx]\n"));
+        CHECK(looked(1, "wrong: second: its id 12 is nina's"));
+        CHECK(put("second/plugin.yaml", "name: second\nid: 14\ntargets: [ivx]\n"));
+        CHECK(looked(0, "read       second"));
+        CHECK(put("second/nina/prompt.md", QByteArray(2049, 'n')));
+        CHECK(looked(1, "wrong: second: nina/messages.binpb is missing"));
+        for (const char* part : {"messages.binpb", "bounds.options", "tools.yaml"}) CHECK(put("second/nina/" + QString(part), "x"));
+        CHECK(looked(1, "second: nina/prompt.md has 2049 bytes"));
+        CHECK(put("second/nina/prompt.md", "x"));
+        CHECK(put("twin/plugin.yaml", manifest("twin", "TestRadio.View", "version: 1.0.0\n")));
+        CHECK(looked(1, "twin: view.library: no view/" + machine + "/view.so"));
+        CHECK(put("twin/view/" + machine + "/view.so", view));
+        CHECK(looked(1, "twin: its view.qml TestRadio.View is test-radio's"));
+        CHECK(put("twin/plugin.yaml", manifest("twin", "Twin.View", "version: 1.0.0\n")));
+        CHECK(put("persona-elio/plugin.yaml", "name: persona-elio\nid: 7\nkind: persona\nversion: 1.0.0\ntargets: [ivx]\nprovides: {persona: elio}\n"));
+        CHECK(looked(1, "persona-elio: persona.yaml is missing"));
+        CHECK(write(tree + "/etc/ivx/services.d/odd.yaml", "name: even\n") && looked(1, "wrong: odd.yaml: "));
+    }
+    CHECK(run({"check"}, false).code == 2);
+    std::puts("PASS PT-08 an image's plugins, checked where it is built");
+
     // PT-06: a persona: files that Nina reads, these and no others.
     Shop::Files elio{{"plugin.yaml", "name: persona-elio\nid: 7\nkind: persona\nversion: 1.0.0\ntargets: [ivx]\nprovides: {persona: elio}\n"}};
     for (const char* file : {"persona.yaml", "persona.md", "temperament.yaml", "ontology.yaml", "CREDIT.md", "face/neutral.webp", "face/blink.webp",

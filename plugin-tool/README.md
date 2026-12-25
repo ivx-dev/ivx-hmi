@@ -9,9 +9,10 @@ ivx-plugin list                     the image's, the installed, the listed; why 
 ivx-plugin install NAME[@VERSION]   with what it brings
 ivx-plugin remove NAME              the plugin, its settings and what else it kept (an update keeps them)
 ivx-plugin verify                   every installed file against its record; no network
+ivx-plugin check TREE               the plugins of an image that is being built, TREE its root; no network
 ```
 
-Exit 0: done. 1: refused, with the reason on stderr, or `verify` found something.
+Exit 0: done. 1: refused, with the reason on stderr, or `verify` or `check` found something.
 2: usage. As root, since the plugins' folder is root's.
 
 ## What decides
@@ -29,6 +30,8 @@ not know.
 | Refused before a file is fetched | Refused by the bytes |
 |---|---|
 | the image does not allow installing | a file missing, short, long, or with another SHA-256; a redirect |
+| the listing has its sources only (`source`, and no files): it comes with the image | |
+| it is installed from another listing, or nobody knows from which: remove it first | |
 | the image has a plugin of that name | a manifest IVI Core would refuse (its own code reads it) |
 | | a `nina/` that lacks a part (one that only reads has no rules), or whose `prompt.md` has more than 2048 bytes |
 | | a persona (`kind: persona`) with a file that no persona has, without one that each has, with a face that lacks `neutral.webp`, or of more than 8 MiB |
@@ -36,6 +39,10 @@ not know.
 | a facility or a system part is missing | a facility or a system part missing that the listing did not name |
 | no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken; an `id` that another plugin has, also one that comes with it |
 | a circle in what plugins bring; a path that is not plain names | rules for Nina (`skill`): not in this version |
+
+`check` is for an image's build, which has no installer at work: every manifest as IVI Core reads it, no `id` and no QML module
+twice, `nina/` and a persona whole. The image may be another machine's; whether a view's library is that plugin's is not looked at.
+A plugin that the image has no part for (a page where there is no web engine) is named and is no fault.
 
 ## Where it writes
 

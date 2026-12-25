@@ -38,7 +38,7 @@ struct Device {
     QStringList facilities;
     QString problem;  // the file is missing or not valid: then nothing is allowed
 };
-Device readDevice(const QString& file);
+Device readDevice(const QString& file, bool ofAnyMachine = false);  // any: an image looked at where it is built
 constexpr auto DeviceFile = "/etc/ivx/platform.yaml";
 constexpr auto ImagePlugins = "/usr/share/ivx/plugins";
 constexpr auto InstalledPlugins = "/var/lib/ivx/plugins";
@@ -82,7 +82,7 @@ struct PluginRead {
     QString reason;  // of a skip or a refusal
     PluginManifest manifest;
 };
-PluginRead readPlugin(const QString& directory);
+PluginRead readPlugin(const QString& directory, const QString& machine = {});  // whose view; empty: this machine's
 
 // Why the file is not this plugin's view library; empty: it is. Read, not run. Not for
 // a `node` plugin: PluginNodes::problem().

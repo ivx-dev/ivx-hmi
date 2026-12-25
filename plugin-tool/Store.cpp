@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
+#include <map>
 #include <sys/file.h>
 #include <unistd.h>
 
@@ -82,6 +83,7 @@ Listed Store::record(const QString& name) const {
 
 QString Store::unfit(const Listed& p) const {
     if (carried().contains(p.name)) return "the image has a plugin of this name";
+    if (p.sources) return "it comes with the image: the listing has its sources only";
     if (p.carried) return "it comes with an image, and this one does not have it";
     if (!p.targets.contains("ivx")) return "it is not for ivx";
     for (const auto& need : p.needs)
@@ -133,6 +135,20 @@ static QString personaProblem(const QString& dir) {
     for (const auto& face : faces)
         if (!QFileInfo::exists(dir + "/" + face + "/neutral.webp")) return face + "/neutral.webp is missing";
     return size > 8 << 20 ? QString("it has %1 bytes; a persona has at most 8 MiB").arg(size) : QString();
+}
+
+// A listing at one commit is the same listing at the next; another address is another one.
+static QString listingOf(const QString& from) {
+    return QString(from).remove(QRegularExpression("/[0-9a-f]{40}\\z"));
+}
+
+// Two listings may have one name for two things: an update comes from where the plugin came from.
+void Store::sameListing(const QString& name, const QString& from) const {
+    if (!installed().contains(name)) return;
+    QFile file(home(name) + "/" + Record);
+    const auto its = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()["from"].toString() : QString();
+    if (its.isEmpty()) throw Refused(name + " is installed, and where from is not known; remove it first");
+    if (listingOf(its) != listingOf(from)) throw Refused(name + " came from " + listingOf(its) + ", not from " + listingOf(from) + "; remove it first");
 }
 
 // What has to be installed for `name`, those it brings before it.
@@ -211,6 +227,7 @@ QStringList Store::install(const Listing& listing, const QString& name, const QS
     QStringList path, out;
     QList<Listed> plugins;
     collect(listing, name, version, path, plugins);
+    for (const auto& p : plugins) sameListing(p.name, from);
     qint64 size = 0;
     for (const auto& p : plugins)
         for (const auto& f : p.files) size += f.size;
@@ -250,6 +267,34 @@ void Store::remove(const QString& name) {
     rename(home(name), staging(name), RENAME_NOREPLACE);
     flush(places_.installed);
     clear(staging());
+}
+
+QStringList Store::check(const QString& tree, const std::function<void(const QString&, const QString&)>& note) {
+    const auto device = readDevice(tree + DeviceFile, true);
+    if (!device.problem.isEmpty()) throw Refused(device.problem);
+    const auto platform = readPlatform(tree + Places().services, device.facilities);
+    QStringList wrong = platform.refused;
+    const auto dirs = pluginDirs({tree + ImagePlugins});
+    if (dirs.isEmpty()) throw Refused(tree + ImagePlugins + " has no plugin");
+    std::map<uint32_t, QString> ids;
+    std::map<QString, QString> modules;
+    for (const auto& dir : dirs) {
+        const auto read = readPlugin(dir.path, device.machine);
+        const auto& m = read.manifest;
+        const auto fault = [&](const QString& why) { wrong.append(dir.name + ": " + why); };
+        if (read.outcome == PluginRead::Refused) {
+            fault(read.reason);
+            continue;
+        }
+        if (m.id)
+            if (const auto [first, is] = ids.emplace(m.id, dir.name); !is) fault(QString("its id %1 is %2's").arg(m.id).arg(first->second));
+        if (read.outcome == PluginRead::Loaded && !m.qml.isEmpty())
+            if (const auto [first, is] = modules.emplace(m.qml, dir.name); !is) fault("its view.qml " + m.qml + " is " + first->second + "'s");
+        if (const auto why = m.persona.isEmpty() ? QString() : personaProblem(dir.path); !why.isEmpty()) fault(why);
+        if (const auto why = ninaProblem(dir.path + "/nina"); !why.isEmpty()) fault(why);
+        note(dir.name, unmet(m, platform));
+    }
+    return wrong;
 }
 
 QStringList Store::verify(const QString& name) const {

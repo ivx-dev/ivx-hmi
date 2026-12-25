@@ -1,6 +1,7 @@
 #pragma once
 
 // The plugins on this device: the image's and the installed ones.
+#include <functional>
 #include "Listing.h"
 #include "Plugin.h"
 #include <map>
@@ -32,6 +33,9 @@ public:
     // place, and those it brings first. Returns what was put in place.
     QStringList install(const Listing& listing, const QString& name, const QString& version, const QString& from);
     void remove(const QString& name);
+    // An image's own plugins, where the image is built: what IVI Core would leave out or Nina not read. `note` is told of
+    // a plugin that this image has no part for: that is no fault. Returns what is wrong.
+    static QStringList check(const QString& tree, const std::function<void(const QString&, const QString&)>& note);
     // Every file against the record. Returns what is wrong.
     QStringList verify(const QString& name) const;
 
@@ -39,6 +43,7 @@ private:
     static QStringList names(const QString& root);
     QString staging(const QString& name = {}) const { return places_.installed + "/.new" + (name.isEmpty() ? "" : "/" + name); }
     QString home(const QString& name) const { return places_.installed + "/" + name; }
+    void sameListing(const QString& name, const QString& from) const;
     void begin();  // allowed here, alone at it, and nothing left of an earlier run
     void collect(const Listing& listing, const QString& name, const QString& version, QStringList& path, QList<Listed>& out) const;
     void stage(const Listing& listing, const Listed& plugin, const QString& from) const;

@@ -142,7 +142,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
 
 }  // namespace
 
-PluginRead readPlugin(const QString& directory) {
+PluginRead readPlugin(const QString& directory, const QString& machine) {
     const QFileInfo dir(directory);
     PluginRead out;
     auto& m = out.manifest;
@@ -259,8 +259,9 @@ PluginRead readPlugin(const QString& directory) {
         }
 
         const auto library = string(view, "library", "view.", "[A-Za-z0-9_-][A-Za-z0-9._-]*");
-        const QFileInfo file(dir.filePath() + "/view/" + Machine + "/" + library);
-        if (!file.isFile()) throw Refusal(QString("view.library: no view/%1/%2").arg(Machine, library));
+        const QString built = machine.isEmpty() ? QString(Machine) : machine;
+        const QFileInfo file(dir.filePath() + "/view/" + built + "/" + library);
+        if (!file.isFile()) throw Refusal(QString("view.library: no view/%1/%2").arg(built, library));
         m.library = file.canonicalFilePath();
         if (!m.library.startsWith(dir.canonicalFilePath() + "/")) throw Refusal("view.library is outside the plugin");
         out.outcome = PluginRead::Loaded;
@@ -289,14 +290,14 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
     return out;
 }
 
-Device readDevice(const QString& file) {
+Device readDevice(const QString& file, bool ofAnyMachine) {
     Device out;
     try {
         const auto root = object(mapping(file), "platform", {"build", "machine", "qt", "facilities", "plugins"});
         Device d;
         d.build = string(root, "build", "", "[A-Za-z0-9._-]+");
         d.machine = string(root, "machine", "", "x86_64|aarch64");
-        if (d.machine != Machine) throw Refusal("machine " + d.machine + " is not this one's, " + Machine);
+        if (!ofAnyMachine && d.machine != Machine) throw Refusal("machine " + d.machine + " is not this one's, " + Machine);
         d.qt = string(root, "qt", "", "[0-9]+\\.[0-9]+\\.[0-9]+");
         d.facilities = strings(root["facilities"], "facilities", "[a-z][a-z0-9-]*/[0-9]+");
         if (root.contains("plugins")) {
