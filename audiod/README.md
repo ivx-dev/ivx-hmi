@@ -130,7 +130,7 @@ With the switch the service decides who hears (IVX-AUD §9, `audio/Capture.h`); 
 
 The System UI says `AssistantActivated` when her orb is tapped and when the keyboard's voice key is switched on, and only to a
 service that decides about the microphone. `MicrophoneMute` it can send (`AudioHost::muteMicrophone`); no screen has the switch yet.
-Not told yet: a tap in her own window, which is another process's (her mic pill, her face).
+A tap on her face in her own window, and her microphone switched on there, come the same way: `ask hear` of `ivx.persona/1`, passed on.
 
 The reasons are `Refusal` in `audio/Capture.h`, by name. The System UI's `GetSnapshot` and `AudioStateChanged` have `capture`:
 `device`, `muted`, `hearing` (who hears now, also one that is not cut off yet), `activated`, `stuck`.
