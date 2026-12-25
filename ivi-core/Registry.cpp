@@ -260,7 +260,9 @@ struct Registry::Entry : QObject {
             made->loadFromModule(plugin->qml, name);
             return made->isReady() || fail(made->errorString());
         };
-        const bool faces = !plugin->qml.isEmpty() && QFile::exists(":/qt/qml/" + QString(plugin->qml).replace('.', '/') + "/Simple.qml");
+        const auto form = plugin->qml.isEmpty() ? ViewForm() : viewForm(":/qt/qml/" + QString(plugin->qml).replace('.', '/'));
+        if (!form.problem.isEmpty()) return fail(form.problem);
+        const bool faces = form.faces;
         if (faces && !(load(simple, "Simple") && load(component, "Full"))) return false;
         for (const auto& value : meta["ui"].toObject()["presentations"].toArray()) {
             if (value.toObject()["web"].toBool()) continue;  // present() asks for the page

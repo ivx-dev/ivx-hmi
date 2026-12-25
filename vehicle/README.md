@@ -72,6 +72,7 @@ read too; `link/conditions.py NARRATIVES` makes `CarConditions.inc` of it, and "
 air driver - 21.5 40
                     a zone: measured, set, fan in percent; `-` for what the vehicle does not say. `air none`: nothing is.
                     `cabin` is measured, `driver`, `passenger` and `rear` have what is set, the driver has the one fan
+takes Vehicle.PATH  asked for it, the simulated car writes it into LINES.carried and moves nothing: whoever writes LINES does
 gateway refuses     how it takes what is asked for: there is no token to set with; `away`: nobody is there who carries it out;
                     `silent`: taken, and nothing follows. No such line: it is so 300 ms later
 signal Vehicle.Diagnostics.DTCList list B1A00 C0101

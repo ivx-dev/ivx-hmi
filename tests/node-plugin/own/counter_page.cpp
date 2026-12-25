@@ -65,6 +65,19 @@ int main(int argc, char** argv) {
     CHECK(QFile::rename(at(counter, "web/x"), at(counter, "web/index.html")) && write(at(counter, "plugin.yaml"), good));
     std::puts("PASS WP-01 a page in plugin.yaml: with web/index.html and web-view/1, and no QML beside it");
 
+    // Which of the two forms a view has is read off its files; both at once is said, and not found out by a view that fails.
+    const auto form = [&](std::initializer_list<const char*> files) {
+        static int number = 0;
+        const auto folder = rig.root + "/form" + QString::number(++number);
+        QDir().mkpath(folder);
+        for (const auto* file : files) write(folder + "/" + file, "x");
+        return ivx::viewForm(folder);
+    };
+    CHECK(form({"Simple.qml", "Full.qml", "Card.qml"}).faces && !form({"Panel.qml", "Pane.qml"}).faces && !form({"Panel.qml", "Full.qml"}).faces);
+    CHECK(form({"Panel.qml", "Pane.qml"}).problem.isEmpty() && form({"Simple.qml", "Full.qml"}).problem.isEmpty() && form({"Card.qml"}).problem.isEmpty());
+    CHECK(form({"Panel.qml", "Pane.qml", "Simple.qml", "Full.qml"}).problem.contains("called otherwise") && form({"Simple.qml"}).problem.contains("one is not there"));
+    std::puts("PASS WP-15 a module with both forms of a view, or with half of one: refused, and the sentence says why");
+
     CHECK(rig.start() && rig.show(counter, "card"));
     auto& core = *rig.core;
     const auto js = [&](const char* plugin, const QString& what) { return rig.core->ask(QString("page %1 ").arg(plugin) + what); };

@@ -361,6 +361,16 @@ QString viewProblem(const PluginManifest& plugin) {
     return {};
 }
 
+ViewForm viewForm(const QString& folder) {
+    const auto has = [&](const char* name) { return QFile::exists(folder + "/" + name); };
+    const bool faces = has("Simple.qml"), one = has("Panel.qml") || has("Pane.qml");
+    if (faces && one)
+        return {false, "its module has Simple.qml and Panel.qml or Pane.qml: Simple.qml and Full.qml are the names of its two faces, so a part of another view is called otherwise"};
+    if (faces != has("Full.qml") && !one)
+        return {false, "of its two faces Simple.qml and Full.qml one is not there"};
+    return {faces, {}};
+}
+
 QString unmet(const PluginManifest& plugin, const Platform& platform) {
     for (const auto& need : plugin.needs)
         if (!platform.facilities.contains(need)) return "needs " + need + ", which this device does not offer";

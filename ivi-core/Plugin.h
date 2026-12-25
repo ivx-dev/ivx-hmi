@@ -88,6 +88,13 @@ PluginRead readPlugin(const QString& directory, const QString& machine = {});  /
 // a `node` plugin: PluginNodes::problem().
 QString viewProblem(const PluginManifest& plugin);
 
+// How a plugin's view stands in the pane and in the middle, by the module's own files (FOLDER, as it is in the library's resources).
+struct ViewForm {
+    bool faces = false;  // Simple.qml and Full.qml, exchanged by the pane's step; else Panel.qml and Pane.qml, and the plugin decides
+    QString problem;     // both forms: nobody can say which is meant
+};
+ViewForm viewForm(const QString& folder);
+
 // Why this device cannot run the plugin, naming the missing part; empty: it can.
 QString unmet(const PluginManifest& plugin, const Platform& platform);
 

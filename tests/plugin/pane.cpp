@@ -162,7 +162,9 @@ int main(int argc, char** argv) {
     CHECK(word({Wish::Show, "Settings"}, Outcome::Done) && shell.host.mode() == "settings");
     CHECK(word({Wish::Show, "home"}, Outcome::Done) && shell.host.mode() == "home" && after.home);
     CHECK(word({Wish::Fold}, Outcome::Done) && shell.layout.pane() == Size::Folded && place(after, "test-radio") == Place::LeftFolded);
-    CHECK(word({Wish::Show, "map"}, Outcome::NoSuchApp));
+    CHECK(word({Wish::Show, "map"}, Outcome::NoSuchApp) && word({Wish::Show, "the map"}, Outcome::NoSuchApp) && word({Wish::Show, "the"}, Outcome::NoSuchApp));
+    CHECK(word({Wish::Show, "The Radio"}, Outcome::Done) && shell.host.active() == "radio.full" && word({Wish::Show, "the home"}, Outcome::Done) && after.home);
+    CHECK(word({Wish::Show, "the test radio"}, Outcome::Done) && place(after, "test-radio") == Place::Left && word({Wish::Fold}, Outcome::Done));
     std::puts("PASS UI-PR-06 by a word: shown at the left or in the middle, larger, folded, Home; what is not there is said");
     parked(Car::Driving);
     CHECK(wait([&] { return !shell.host.textAllowed(); }));

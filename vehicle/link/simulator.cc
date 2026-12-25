@@ -51,6 +51,11 @@ std::string latest(const std::string& leaf, const std::string& word) {
 
 void carry(const std::string& leaf, const test::kuksa_v2::Value& value) {
     std::lock_guard lock(mutex);
+    if (leaf.rfind("Vehicle.", 0) == 0) {  // of a line `takes`: written down, and whoever writes LINES moves it
+        const auto word = value.has_string() ? value.string() : value.has_bool_() ? value.bool_() ? "true" : "false" : value.has_uint32() ? std::to_string(value.uint32()) : std::to_string(value.float_());
+        std::ofstream(carried, std::ios::app) << leaf << ' ' << word << std::endl;
+        return;
+    }
     char word[16];
     std::snprintf(word, sizeof word, "%g", value.has_uint32() ? double(value.uint32()) : double(value.float_()));
     std::ofstream(carried, std::ios::app) << leaf << ' ' << word << std::endl;
@@ -90,6 +95,7 @@ int main(int argc, char** argv) {
             std::string what, name;
             in >> what >> name;
             if (what == "gateway") how = name;
+            if (what == "takes" && std::find(leaves.begin(), leaves.end(), name) == leaves.end()) leaves.push_back(name), carrier.reset();
             if (what == "signal") {
                 signals.push_back({name});
                 for (std::string word; in >> word;) signals.back().push_back(word);

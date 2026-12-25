@@ -1,5 +1,6 @@
 #include "ScreenByWord.h"
 
+#include <QRegularExpression>
 #include <utility>
 
 namespace ivx::ui {
@@ -56,10 +57,18 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         else emit host_.paneStep(larger ? 1 : -1);
         return look();
     }
-    const auto word = wish.app.trimmed();
-    QString id = word.compare("home", Qt::CaseInsensitive) ? QString() : "home";
-    for (const auto& app : now().apps)
-        if (id.isEmpty() && (!app.id.compare(word, Qt::CaseInsensitive) || !app.name.compare(word, Qt::CaseInsensitive))) id = app.id;
+    // As people say it: whatever its case, with an article ("the radio"), an id's hyphen as a space. The name as it stands comes first.
+    const auto called = [this](const QString& word) -> QString {
+        if (!word.compare("home", Qt::CaseInsensitive)) return "home";
+        for (const auto& app : now().apps)
+            for (const auto& name : {app.id, app.name, QString(app.id).replace('-', ' ')})
+                if (!name.compare(word, Qt::CaseInsensitive)) return app.id;
+        return {};
+    };
+    static const QRegularExpression article("\\A(the|a|an)\\s+", QRegularExpression::CaseInsensitiveOption);
+    const auto word = wish.app.simplified();
+    auto id = called(word);
+    if (id.isEmpty()) id = called(QString(word).remove(article));
     if (id.isEmpty()) return end(Screen::Outcome::NoSuchApp);
     if (stands(id)) return end(Screen::Outcome::Done);
     const auto* app = features_.snapshot().find(id);
