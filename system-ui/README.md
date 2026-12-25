@@ -66,7 +66,7 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Messages:** `ready <appId>`, then `place <rev> x y w h visible`, answered by
   `applied <rev> x y w h visible` from her window.
 - **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by her orb among the tabs while she is
-  small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings` from the buttons on her picture: requests to L8
+  small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings`, `ask hear` from the buttons on her picture and a tap on it: requests to L8
   with the origin `persona`. Until her view has those buttons nothing on the screen makes her small.
 
 The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`

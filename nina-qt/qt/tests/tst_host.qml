@@ -34,11 +34,13 @@ TestCase {
         compare(asked.count, 0);
         Presenter.hostAsks = true;
         verify(Presenter.askHost("small"));
+        verify(Presenter.askHost("hear"));
         verify(!Presenter.askHost("quit"), "no word of hers");
         // Home and Settings are the car's top bar's now (the owner, 24 December 2026): no longer hers to ask
         verify(!Presenter.askHost("home"), "home: not hers"); verify(!Presenter.askHost("settings"), "settings: not hers");
-        compare(asked.count, 1);
+        compare(asked.count, 2);
         compare(asked.signalArguments[0][0], "small");
+        compare(asked.signalArguments[1][0], "hear");
         Presenter.hostAsks = false;
     }
 }

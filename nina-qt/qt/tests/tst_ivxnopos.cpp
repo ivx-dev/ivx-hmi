@@ -72,9 +72,10 @@ private slots:
     QVERIFY(!c.ask("home"));     // the top bar's now (the owner, 24 December 2026): not said
     QVERIFY(!c.ask("settings"));
     QVERIFY(c.ask("small"));
+    QVERIFY(c.ask("hear"));
     QVERIFY(!c.ask("hide"));
     QVERIFY(!c.ask("small now"));
-    QCOMPARE(lines().mid(2), (QList<QByteArray>{"state speaking", "ask small"}));
+    QCOMPARE(lines().mid(2), (QList<QByteArray>{"state speaking", "ask small", "ask hear"}));
     QCOMPARE(told, 1);
   }
 

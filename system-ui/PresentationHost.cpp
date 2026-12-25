@@ -414,6 +414,7 @@ void PresentationHost::setPersona(PersonaComponent* component) {
     connect(component, &PersonaComponent::asked, this, [this](const QString& what) {
         if (what == "home") home("persona");
         else if (what == "small") minimize();
+        else if (what == "hear") emit turnedToHer();
         else settings({}, "persona");
     });
 }

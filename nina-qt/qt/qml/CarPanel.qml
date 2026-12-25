@@ -29,6 +29,7 @@ Control {
     contentItem: FocusScope {
         focus: true
         FaceView { anchors.fill: parent; car: true; topInset: bar.implicitHeight; focus: true
+                   TapHandler { objectName: "face-tap"; onTapped: Presenter.askHost("hear") } // as her orb in the top bar: whoever taps her turns to her
                    faceAt: bar.wraps ? 0 : 0.35 } // her row wrapped: her picture from its top, her eyes lower // her top row over her picture
         Label { // her core gone (stopped, restarting): the driver told, over her face, until her panel is back
             objectName: "core-gone"

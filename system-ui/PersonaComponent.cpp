@@ -210,7 +210,7 @@ void PersonaComponent::readLines() {
             sync();
             continue;
         }
-        static const QStringList moods{"asleep", "awake", "hearing", "speaking", "away"}, asks{"home", "small", "settings"};
+        static const QStringList moods{"asleep", "awake", "hearing", "speaking", "away"}, asks{"home", "small", "settings", "hear"};
         if (parts.size() == 2 && parts[0] == "state" && ready() && moods.contains(parts[1])) {
             if (mood_ != parts[1]) {
                 mood_ = parts[1];

@@ -64,8 +64,15 @@ TestCase {
         verify(nm.width >= nm.implicitWidth - 0.5 && nm.width > 0, "her name whole: " + nm.width + " of " + nm.implicitWidth);
         const bar = findChild(car, "car-bar"); compare(findChild(car, "view-nina").faceAt, bar.wraps ? 0 : 0.35, "her picture from its top when her row wraps; wraps " + bar.wraps + ", buttons " + findChild(car, "car-buttons").width);
         const mic = !!Presenter.prefs.mic, voice = !!Presenter.prefs.voice;
+        const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
+        const face = findChild(car, "view-nina");
+        mouseClick(face, face.width / 2, face.height * 0.4);
+        compare(heard(), 1, "her face tapped: a hand turned to her");
+        compare(!!Presenter.prefs.mic, mic, "and nothing of hers is switched by it");
         mouseClick(findChild(car, "car-mic"));
         tryCompare(Presenter.prefs, "mic", !mic);
+        compare(heard(), mic ? 1 : 2, "her microphone switched on says so too; switched off does not");
+        asked.clear();
         mouseClick(findChild(car, "car-voice"));
         tryCompare(Presenter.prefs, "voice", !voice);
         mouseClick(findChild(car, "car-small"));
@@ -73,6 +80,8 @@ TestCase {
         compare(asked.signalArguments[0][0], "small");
         compare(!!Presenter.prefs.mic, !mic, "small changes nothing of hers");
         mouseClick(findChild(car, "car-mic")); mouseClick(findChild(car, "car-voice")); // as it was, for the next tests
+        tryCompare(Presenter.prefs, "mic", mic);
+        compare(heard(), mic ? 1 : 0, "neither her voice nor small is a turning to her");
         tryCompare(Presenter.prefs, "voice", voice);
         Presenter.hostAsks = false;
     }

@@ -193,7 +193,11 @@ Item {
         x: bar.width - bar.pad - width
         y: bar.wraps ? head.y + head.height + 6 * bar.s : head.y + (head.height - height) / 2
         LiveButton { objectName: "car-mic"; text: "mic"; on: !!Presenter.prefs.mic && !bar.unreachable; enabled: !bar.unreachable; focus: true; anchors.verticalCenter: parent.verticalCenter
-                     Accessible.name: "her microphone"; onClicked: Presenter.setPrefs({ mic: !Presenter.prefs.mic }) }
+                     Accessible.name: "her microphone"; onClicked: {
+                         const on = !Presenter.prefs.mic
+                         if (on) Presenter.askHost("hear") // first: she may have to ask for the microphone
+                         Presenter.setPrefs({ mic: on })
+                     } }
         LiveButton { objectName: "car-voice"; text: "voice"; on: !!Presenter.prefs.voice && !bar.unreachable; enabled: !bar.unreachable; anchors.verticalCenter: parent.verticalCenter
                      Accessible.name: "her voice"; onClicked: Presenter.setPrefs({ voice: !Presenter.prefs.voice }) }
         LiveButton { objectName: "car-small"; glyph: "live:small"; visible: Presenter.hostAsks; anchors.verticalCenter: parent.verticalCenter

@@ -18,6 +18,9 @@
 //   24 December 2026. The System UI may go on taking them.)
 //   her -> System UI:  ask small    her button: it hides her by `place ... 0`, as its own button did; she never
 //                                   hides herself
+//   her -> System UI:  ask hear     a hand on her own window turned to her: her face tapped, or her microphone switched on.
+//                                   It changes nothing of hers; the car's audio service may let her ask for the microphone
+//                                   again (after a call, a mute). Never said for anything but a hand
 #pragma once
 #include <QByteArray>
 #include <QList>
@@ -46,7 +49,7 @@ public:
 
   bool asks() const { return two_; } // the System UI takes her asks and her state
   // what: one of Asks. false, and nothing said: the System UI does not take it, or it is no such word
-  static inline const QList<QByteArray> Asks{"small"};
+  static inline const QList<QByteArray> Asks{"small", "hear"};
   bool ask(const QString &what);
   // what stands for her shows: asleep, awake, hearing, speaking, away. Said when it changes; kept until it is taken
   void state(const QByteArray &s);

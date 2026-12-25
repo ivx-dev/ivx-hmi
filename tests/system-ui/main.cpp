@@ -745,12 +745,20 @@ int main(int argc, char** argv) {
     nudge();
     CHECK(wait([&] { return host.mode() == "settings"; }) && healthy() && nina.restarts() == twoRestarts);
     CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && host.card("radio"); }));
+    {   // A hand in her own window turned to her: passed on as a tap on her orb is, and the screen stays as it is.
+        int turned = 0;
+        const auto told = QObject::connect(&host, &ivx::ui::PresentationHost::turnedToHer, [&] { ++turned; });
+        CHECK(mode("ask-hear"));
+        nudge();
+        CHECK(wait([&] { return turned == 1; }) && wait(settled) && projection().appliedPersona && healthy() && nina.restarts() == twoRestarts);
+        QObject::disconnect(told);
+    }
     CHECK(mode("state-drunk"));  // no such word: a protocol failure, and what she said before is forgotten
     nudge();
     CHECK(wait([&] { return nina.restarts() == twoRestarts + 1 && nina.mood().isEmpty(); }));
     CHECK(mode("ok"));
     CHECK(wait([&] { return healthy() && nina.shown(); }, 6000));
-    std::puts("PASS NINA-P11 contract 2: her state in the top bar, home and small on her asking");
+    std::puts("PASS NINA-P11 contract 2: her state in the top bar, home, small and a tap on her on her asking");
 
     // An invalid manifest on the configured component: a state of its own, not
     // the shell-only mode; L8 still works on the layout alone.

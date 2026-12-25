@@ -107,7 +107,7 @@ public:
     }
 
 signals:
-    void turnedToHer();  // by the person's hand, on our own screen
+    void turnedToHer();  // by the person's hand, on our own screen or in her window
     // What a person asks of the left pane by touch; Experience is to answer it with setPane. Two fingers that go sideways on the
     // pane: one size smaller toward the screen's edge, one larger away from it, said when the last finger is lifted. And the
     // cross in its frame, its sign to fold it away, and a finger that comes down on the middle while somebody has the pane.

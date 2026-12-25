@@ -103,11 +103,13 @@ she ignores one she does not know: each side lands when it is ready):
     nina-car -> System UI   state asleep|awake|hearing|speaking|away     at once, and at each change (away: her core
                                                                          does not answer): what stands for her in its bar
                             ask small                                    her button: the System UI hides her by `place`
+                            ask hear                                     a hand turned to her: her face tapped, or her microphone
+                                                                         switched on; it opens nothing that a person switched off
 
 `ask home` and `ask settings` are no longer said: Home and Settings are the car's top bar's, not buttons on her picture
 (the owner, 24 December 2026; ivx-docs HMI 20.3). The System UI may go on taking them.
 
-For her view: `Presenter.mood`, `Presenter.hostAsks` (show her make-small button only then) and `Presenter.askHost("small")`.
+For her view: `Presenter.mood`, `Presenter.hostAsks` (show her make-small button only then) and `Presenter.askHost("small")`, `Presenter.askHost("hear")`.
 
 stdin closed: she ends within 1 s. She never restarts herself (the System UI does). Under Wayland (AGL) the
 compositor places her by app id (`--app-id`, default `ivx-nina`), so the position she reports is the placed one. On
