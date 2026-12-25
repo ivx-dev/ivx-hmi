@@ -180,6 +180,16 @@ int main(int argc, char** argv) {
         js("(" + voice + ".value = '', 1)");
     }
     std::puts("PASS NS-12 a long list stands in the part of the page that is seen, and its last choice is taken");
+
+    // On the screen and touched by nobody it needs no more memory: 17 MiB in ten seconds, while its waves were drawn 60 times each.
+    const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt() / 1024; };
+    const QString wave = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.ripple').r.animVal.value";
+    const int before = uses();
+    const auto then = js(wave);
+    rig.wait([] { return false; }, 10000);
+    qInfo() << "MiB in ten seconds:" << before << "->" << uses() << "a wave:" << then << js(wave);
+    CHECK(uses() < before + 8 && js(wave) != then);
+    std::puts("PASS NS-13 the settings stand on the screen: the waves about her move, and the memory stays");
     CHECK(rig.supervisor->end());
     return 0;
 }

@@ -244,3 +244,13 @@ panel.stream().addEventListener("up", draw)
 main.addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()
 }, true)
+
+// The waves about her in the bubble's drawing: drawn 60 times a second they leave 1 to 2 MiB each second in the pages' process
+// (WebPages.cpp bounds it), on the screen or scrolled away. They move ten times a second, and not in a page nobody sees.
+setInterval(() => {
+    if (document.hidden) return
+    for (const drawn of document.querySelector("nina-bubble-card")?.shadowRoot?.querySelectorAll("svg:has(animate)") ?? []) {
+        drawn.pauseAnimations()
+        drawn.setCurrentTime(performance.now() / 1000)
+    }
+}, 100)
