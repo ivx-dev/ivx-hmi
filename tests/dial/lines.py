@@ -34,8 +34,8 @@ class Host:
             sys.exit(f"at the end: {rest!r}, {self.p.returncode}")
 
 
-def decide(choice, *options, owner="nina", ms=60000):
-    return {"decide": {"choice": choice, "owner": owner, "options": options, "for_ms": ms}}
+def decide(choice, *options, owner="nina", ms=60000, **more):
+    return {"decide": {"choice": choice, "owner": owner, "options": options, "for_ms": ms, **more}}
 
 
 def said(choice, option):
@@ -118,6 +118,35 @@ h.hears(opened("k"), face("k", n + 4, "home", "lake"), GONE)
 h.send(said("k", "home"))
 h.hears(refused("k", "home", "voice", "expired"))
 print("PASS options that change go until they are decided anew, and a choice whose time is over goes by itself")
+
+# A question of Nina's: her core answers, the hand's pick is carried to it.
+def carried(choice, option, by):
+    return {"carried": {"choice": choice, "option": option, "by": by}}
+
+
+def chosen(what, choice, option, by):
+    return {what: {"choice": choice, "option": option, "by": by}}
+
+
+n += 4
+for i in range(10):
+    for hers in ("home", "lake"):  # she took the voice's, or the hand's
+        n += 1
+        c = f"q{n}"
+        h.send(h.view("home", "lake"), decide(c, "home", "lake", answers="owner"))
+        h.hears(opened(c), face(c, n, "home", "lake"))
+        h.send(touch("lake"), touch("home"), {"press": True}, said(c, "home"))
+        h.hears(carried(c, "lake", "touch"), GONE, refused("", "home", "touch", "not painted"), refused("", "home", "dial", "not painted"),
+                refused(c, "home", "voice", "its owner hears that itself"))
+        h.send(chosen("answered", c, hers, "said" if hers == "home" else "tapped"), {"not_taken": {"choice": c, "option": "lake", "reason": "no question waits"}})
+        h.hears(chosen("chosen", c, hers, "said" if hers == "home" else "tapped"), {"ignored": {"line": "not_taken", "reason": "nothing of that is on its way"}})
+h.send(h.view("home", "lake"), decide("r", "home", "lake", answers="owner"), {"press": True})
+h.hears(opened("r"), face("r", n + 1, "home", "lake"), carried("r", "home", "dial"), GONE)
+h.send({"not_taken": {"choice": "r", "option": "home", "reason": "ask again"}})
+h.hears({"refused": {"choice": "r", "option": "home", "by": "dial", "reason": "ask again", "carried": True}}, face("r", n + 2, "home", "lake"))
+h.send(chosen("answered", "r", "lake", "said"))  # by voice alone
+h.hears(chosen("chosen", "r", "lake", "said"), GONE)
+print("PASS a question of Nina's: a hand's pick is carried and never admitted, what her core says is chosen, and what it does not take may be picked again")
 
 # Never silence.
 old = h.view("home", revision=1)

@@ -66,6 +66,24 @@ private:
         if (what == "touch" && in["option"].isString()) return touch(in["option"].toString());
         if (what == "turn" && body.isDouble() && std::abs(body.toDouble()) <= 100) return p_.choices.mark(body.toInt());
         if (what == "press" && body == QJsonValue(true)) return press();
+        if (what == "answered" && in["choice"].isString() && in["option"].isString()) {
+            const auto open = p_.choices.open();
+            const auto a = p_.choices.answered(open ? open->owner : "", word("choice"), word("option"));
+            if (!a.admitted) return ignored(q(a.reason));
+            waiting_.reset();
+            p_.offer.revoked(a.choice);
+            return say("chosen", QJsonObject{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", in["by"].toString()}});
+        }
+        if (what == "not_taken" && in["choice"].isString() && in["option"].isString()) {
+            const auto open = p_.choices.open();
+            const auto a = p_.choices.refused(open ? open->owner : "", word("choice"), word("option"), word("reason"));
+            if (!a.carried) return ignored(q(a.reason));
+            say("refused", QJsonObject{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", by_}, {"reason", q(a.reason)}, {"carried", true}});
+            if (!p_.choices.open()) return;
+            again_.number = ++number_;  // it stands: to be pressed once more
+            waiting_ = again_;
+            return join();
+        }
         if (what == "closed" && in["choice"].isString()) {
             const auto open = p_.choices.open();
             if (!open || open->id != word("choice")) return ignored("not the open choice");
@@ -103,11 +121,12 @@ private:
         if (!in["choice"].isString() || !in["owner"].isString() || !in["options"].isArray() || in["for_ms"].toInteger(-1) < 0) return ignored("needs choice, owner, options, for_ms");
         ivx::experience::Decided d{{}, ++number_, in["choice"].toString().toStdString(), Epoch, p_.now + uint64_t(in["for_ms"].toInteger()), {}};
         for (const auto& one : options) d.options.push_back(one.toString().toStdString());
-        const auto a = p_.choices.offer({d.choice, in["owner"].toString().toStdString(), Epoch, whose_ ? whose_->profile : "", d.until, d.options});
+        if (in.contains("answers") && in["answers"] != "owner") return ignored("answers: only \"owner\"");
+        const auto a = p_.choices.offer({d.choice, in["owner"].toString().toStdString(), Epoch, whose_ ? whose_->profile : "", d.until, d.options, in.contains("answers")});
         if (!a.admitted) return say("refused_choice", QJsonObject{{"choice", q(a.choice)}, {"reason", q(a.reason)}});
         say("admitted_choice", QJsonObject{{"choice", q(a.choice)}});
         p_.offer.revoked(choice_);  // the owner's one before it is closed
-        waiting_ = d;
+        waiting_ = again_ = d;
         join();
     }
     void join() {
@@ -144,6 +163,12 @@ private:
     }
     void chosen(const ivx::experience::Admission& a, const char* by) {
         QJsonObject o{{"choice", q(a.choice)}, {"option", q(a.option)}, {"by", by}};
+        if (a.carried) {  // its owner answers; until then there is nothing to press, and nothing is chosen
+            by_ = by;
+            told_ = p_.carried.size();
+            p_.offer.revoked(a.choice);
+            return say("carried", o);
+        }
         if (!a.admitted) {
             o["reason"] = q(a.reason);
             return say("refused", o);
@@ -175,6 +200,8 @@ private:
     std::optional<ivx::experience::Subject> whose_;
     std::optional<ivx::experience::View> seen_;
     std::optional<ivx::experience::Decided> waiting_;  // it was before its view
+    ivx::experience::Decided again_;                   // the last one, for a pick that its owner did not take
+    QString by_;                                       // whose hand the carried one is
     std::string choice_, shown_;                       // of the decision that Offer has; of the face that is painted
     uint64_t number_ = 0, painted_ = 0;
     size_t told_ = 0;

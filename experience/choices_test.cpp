@@ -109,6 +109,48 @@ static void offered() {
     std::puts("PASS one is open: its owner's newer one takes its place, another owner's does not");
 }
 
+static void its_owner_answers() {  // EXP-T15 for a question of Nina's: one answer, her core's
+    const auto asked = [](const std::string& id = "where-1") { auto c = Rig::where(id); c.owner = "nina"; c.ownerAnswers = true; return c; };
+    for (const bool voiceFirst : {true, false}) {  // a voice says one thing, a hand another, at one moment
+        Rig r;
+        CHECK(r.choices.offer(asked()).admitted);
+        const auto a = r.pick(By::Touch, "lake");
+        CHECK(!a.admitted && a.carried && a.reason.empty() && r.choices.open() && r.ran.size() == 1 && r.ran[0].option == "lake");
+        CHECK(r.pick(By::Dial, "work").reason == "one is on its way" && r.choices.press().reason == "one is on its way" && r.ran.size() == 1);
+        const auto answer = r.choices.answered("nina", "where-1", voiceFirst ? "home" : "lake");
+        CHECK(answer.admitted && answer.option == (voiceFirst ? "home" : "lake") && !r.choices.open());
+        CHECK(!r.choices.refused("nina", "where-1", "lake", "no question waits").carried);  // the word on the carried one, after it
+        CHECK(!r.choices.answered("nina", "where-1", "work").admitted && !r.pick(By::Touch, "work").carried && r.ran.size() == 1);
+    }
+    Rig r;
+    CHECK(r.choices.offer(asked()).admitted);
+    CHECK(r.pick(By::Voice, "home").reason == "its owner hears that itself" && r.ran.empty());
+    CHECK(!r.choices.refused("nina", "where-1", "home", "x").carried && !r.choices.refused("nina", "where-1", "", "x").carried);
+    CHECK(r.pick(By::Touch, "home").carried && !r.choices.answered("phone", "where-1", "home").admitted && !r.choices.refused("phone", "where-1", "home", "x").carried);
+    const auto no = r.choices.refused("nina", "where-1", "home", "ask again");
+    CHECK(!no.admitted && no.carried && no.reason == "ask again" && r.choices.open());
+    CHECK(r.pick(By::Dial, "work").carried && r.ran.size() == 2);  // the person may pick again
+    CHECK(r.choices.answered("nina", "where-1", "moon").reason == "no such option" && r.choices.answered("nina", "where-1", "work").admitted);
+    // Picked in time, and her word comes after it; without a word it does not stand for ever.
+    for (const bool word : {true, false}) {
+        CHECK((r.now = 1000, r.choices.offer(asked(word ? "where-2" : "where-3")).admitted));
+        const std::string id = word ? "where-2" : "where-3";
+        r.now = 30999;
+        CHECK(r.pick(By::Touch, "home", id).carried);
+        r.now = 31500;
+        CHECK(r.pick(By::Touch, "work", id).reason == "expired" && r.choices.open());
+        if (word) CHECK(r.choices.answered("nina", id, "home").admitted);
+        r.now = 33000;
+        CHECK(!r.choices.answered("nina", id, "home").admitted && !r.choices.open());
+    }
+    r.now = 1000;
+    CHECK(r.choices.offer(asked("where-4")).admitted && r.pick(By::Touch, "home", "where-4").carried);
+    r.choices.withdraw("nina");
+    CHECK(!r.choices.open() && !r.choices.answered("nina", "where-4", "home").admitted);
+    CHECK(r.choices.offer(Rig::where("where-5")).admitted && !r.choices.answered("navigation", "where-5", "home").admitted && r.pick(By::Voice, "home", "where-5").admitted);
+    std::puts("PASS EXP-T15 a choice whose owner answers: a hand's pick is carried, never admitted; what its owner says was chosen, once");
+}
+
 static void any() {  // any order of anything: no choice is carried out twice, none after its time, none for another person
     std::mt19937 random(15);
     const auto n = [&](int below) { return int(random() % unsigned(below)); };
@@ -140,5 +182,6 @@ int main() {
     one();
     not_any_more();
     offered();
+    its_owner_answers();
     any();
 }

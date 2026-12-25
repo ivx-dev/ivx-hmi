@@ -62,7 +62,7 @@ Begun, and used by nothing in the car yet:
   Nothing counts as shown and no request is taken until the new one has shown Home. The System UI is still one process
   with L8, so nobody says it; the rules do not know it.
 - [`Choices.h`](Choices.h): a choice that a service offers the person, chosen by voice, touch or a dial with the same id
-  and admitted once (EXP-T15); expired or another person's it is refused and nobody is told (EXP-T16). No screen shows
+  and admitted once (EXP-T15); a question of Nina's is answered by her core alone, a hand's pick is carried to it; expired or another person's it is refused and nobody is told (EXP-T16). No screen shows
   one, and no dial or voice is bound to it.
 - [`Offer.h`](Offer.h): what the Presenter shows, joined with what L8 decided about it, whichever comes first
   (IVX-PLT-002 4). Options can be pressed only while both are there and are about the same presentation, session, activity,

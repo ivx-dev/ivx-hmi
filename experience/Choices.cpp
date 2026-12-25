@@ -18,6 +18,7 @@ void Choices::close() {
     if (closed_.size() > 64) closed_.erase(closed_.begin());
     open_.reset();
     marked_.clear();
+    carried_.clear();
 }
 
 Admission Choices::offer(const Choice& c) {
@@ -40,14 +41,38 @@ Admission Choices::choose(const Pick& p) {
     if (p.epoch != epoch_) return no(p.choice, p.option, "foreign experience session");
     if (!open_ || open_->id != p.choice) return no(p.choice, p.option, "no such choice is open");
     if (over()) {
-        close();
+        tick();
         return no(p.choice, p.option, "expired");
     }
     if (!std::count(open_->options.begin(), open_->options.end(), p.option)) return no(p.choice, p.option, "no such option");
+    if (open_->ownerAnswers && p.by == By::Voice) return no(p.choice, p.option, "its owner hears that itself");
+    if (!carried_.empty()) return no(p.choice, p.option, "one is on its way");
     const auto choice = *open_;
+    if (choice.ownerAnswers) {
+        carried_ = p.option;
+        if (chosen_) chosen_(choice, p);
+        return {false, p.choice, p.option, {}, true};
+    }
     close();  // before its owner hears it: what that does may bring another pick
     if (chosen_) chosen_(choice, p);
     return {true, p.choice, p.option, {}};
+}
+
+Admission Choices::answered(const std::string& owner, const std::string& choice, const std::string& option) {
+    tick();
+    if (!open_ || open_->id != choice || open_->owner != owner) return no(choice, option, "no such choice is open");
+    if (!open_->ownerAnswers) return no(choice, option, "not its owner's to answer");
+    if (!std::count(open_->options.begin(), open_->options.end(), option)) return no(choice, option, "no such option");
+    close();
+    return {true, choice, option, {}};
+}
+
+Admission Choices::refused(const std::string& owner, const std::string& choice, const std::string& option, const std::string& reason) {
+    tick();
+    if (!open_ || open_->id != choice || open_->owner != owner || option.empty() || carried_ != option) return no(choice, option, "nothing of that is on its way");
+    carried_.clear();
+    tick();
+    return {false, choice, option, reason, true};
 }
 
 void Choices::mark(int step) {
@@ -73,7 +98,7 @@ void Choices::withdraw(const std::string& owner) {
 }
 
 void Choices::tick() {
-    if (open_ && over()) close();
+    if (open_ && ended()) close();
 }
 
 }  // namespace ivx::experience

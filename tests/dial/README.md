@@ -43,11 +43,12 @@ object a line, taken in the order read; it ends with its input. `sh tests/dial/r
 | In | |
 |---|---|
 | `{"view": {presentation, session, activity, profile, policy, revision, text, options: [{id, text}]}}` | the first one's profile and policy are the window's |
-| `{"decide": {"choice", "owner", "options": [id], "for_ms"}}` | L8's; it is about the view with the same options that is there, or else the next that comes |
+| `{"decide": {"choice", "owner", "options": [id], "for_ms"}}`, with `"answers": "owner"` for a question of Nina's | L8's; it is about the view with the same options that is there, or else the next that comes |
 | `{"said": {"choice", "option"}}` | by voice; needs no face |
 | `{"touch": {"option"}}` | a finger on the window, where that is painted |
 | `{"turn": N}`, `{"press": true}` | the dial's mark, from the first option; its press takes only what is painted |
 | `{"closed": {"choice"}}` | its owner took it back |
+| `{"answered": {"choice", "option", "by"}}`, `{"not_taken": {"choice", "option", "reason"}}` | her core's word, for a choice that its owner answers |
 
 | Out | |
 |---|---|
@@ -55,6 +56,7 @@ object a line, taken in the order read; it ends with its input. `sh tests/dial/r
 | `{"admitted_choice": {"choice"}}`, `{"refused_choice": {"choice", "reason"}}` | to `decide` |
 | `{"face": {"choice", "painted", "options"}}`, `{"face": null}` | it is painted; it is gone, also when its time is over |
 | `{"admitted": {"choice", "option", "by"}}`, then `{"carried": {"choice", "option"}}` | `by`: voice, touch, dial |
+| `{"carried": {"choice", "option", "by"}}`, later `{"chosen": {"choice", "option", "by"}}` | for a choice that its owner answers: never `admitted`; `chosen` is what `answered` said. A `refused` with `"carried": true` is what she did not take, and the face comes again |
 | `{"refused": {"choice", "option", "by", "reason"}}` | `choice` is empty for a touch or a press with no face |
 | `{"ignored": {"line", "reason"}}` | a line that cannot be followed |
 
