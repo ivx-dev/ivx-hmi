@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""What the marketplace's server has, made from packages. Two steps, and after each the release key signs what it wrote: not here.
+
+    market/release.py plugin --machine x86_64 --qt 6.12.0 [--interface DIGEST] -o OUT PACKAGE.rpm...
+        one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
+    market/release.py listing --number N [--days 28] [--had marketplace.json] -o OUT PLUGIN.mender...
+        the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
+
+A listed version never changes: another file for one that --had has is refused. On the server the .mender files lie side by side.
+Needs rpm, rpm2cpio, cpio, PyYAML, and mender-artifact on PATH or in MENDER_ARTIFACT. README.md has the format.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+TOOL = os.environ.get("MENDER_ARTIFACT", "mender-artifact")
+PLUGINS = "/usr/share/ivx/plugins/"
+CATEGORIES = [
+    {"name": "persons", "title": "Persons"}, {"name": "skills", "title": "Skills"}, {"name": "services", "title": "Services"}, {"name": "management", "title": "Management"}]
+
+
+def run(*what, **more):
+    return subprocess.run([str(w) for w in what], check=True, capture_output=True, **more).stdout
+
+
+def sum_of(file):
+    return hashlib.sha256(pathlib.Path(file).read_bytes()).hexdigest()
+
+
+def manifest(packages):
+    """The plugin.yaml of the one plugin that these packages have."""
+    found = []
+    for rpm in packages:
+        for f in run("rpm", "-qpl", rpm, text=True).split():
+            if re.fullmatch(re.escape(PLUGINS) + "[^/]+/plugin.yaml", f):
+                found.append(yaml.safe_load(run("cpio", "-i", "--quiet", "--to-stdout", "." + f, input=run("rpm2cpio", rpm))))
+    if len(found) != 1:
+        sys.exit(f"{len(found)} plugins in {', '.join(map(str, packages))}: one artifact has one")
+    return found[0]
+
+
+def write(out, name, kind, files, meta=None):
+    with tempfile.TemporaryDirectory() as t:
+        more = []
+        if meta:
+            (pathlib.Path(t) / "meta").write_text(json.dumps(meta))
+            more = ["-m", f"{t}/meta"]
+        run(TOOL, "write", "module-image", "-T", kind, "-n", name, "-t", "ivx", "-o", out, *(x for f in files for x in ("-f", f)), *more)
+    print(out)
+
+
+def plugin(a):
+    its = manifest(a.files)
+    name, version = its["name"], str(its["version"])
+    interface = a.interface or (pathlib.Path(__file__).resolve().parent.parent / "plugins/INTERFACE").read_text().strip()
+    with tempfile.TemporaryDirectory() as t:
+        listed = pathlib.Path(t) / "bundle"
+        listed.write_text(f"plugin {name} {version}\n" + "".join(
+            f"package {run('rpm', '-qp', '--qf', '%{NAME} %{VERSION}-%{RELEASE}', f, text=True)} {sum_of(f)} {f.name}\n" for f in a.files))
+        write(a.o / f"ivx-plugin-{name}-{version}.{a.machine}.mender", f"ivx-plugin-{name}-{version}", "ivx-plugin", [listed, *a.files],
+              {"machine": a.machine, "qt": a.qt, "interface": interface})
+
+
+def listing(a):
+    had = json.loads(a.had.read_text()) if a.had else {"number": 0, "plugins": []}
+    if a.number <= had["number"]:
+        sys.exit(f"the number has to be above {had['number']}")
+    plugins = {p["name"]: p for p in had["plugins"]}
+    for file in a.files:
+        with tempfile.TemporaryDirectory() as t:
+            run(TOOL, "dump", "--files", f"{t}/files", "--meta-data", f"{t}/meta", file)
+            its = manifest(sorted(pathlib.Path(t, "files").glob("*.rpm")))
+            meta = json.loads(next(pathlib.Path(t, "meta").iterdir()).read_text())
+        entry = plugins.setdefault(its["name"], {"name": its["name"], "versions": []})
+        entry |= {"category": its.get("category", "skills"), "description": its.get("description", ""),
+                  "preinstalled": its.get("preinstalled", False), "removable": its.get("removable", True)}
+        needs = {"interface": meta["interface"], "qt": meta["qt"], "needs": its.get("needs", []),
+                 "services": [s["name"] for s in (its.get("system") or {}).get("services", [])]}
+        package = {"machine": meta["machine"], "file": file.name, "size": file.stat().st_size, "sha256": sum_of(file)}
+        same = [v for v in entry["versions"] if v["version"] == str(its["version"])]
+        if not same:
+            entry["versions"].append({"version": str(its["version"]), **needs, "packages": [package]})
+        elif {k: same[0][k] for k in needs} != needs or any(p["machine"] == package["machine"] and p != package for p in same[0]["packages"]):
+            sys.exit(f"{its['name']} {its['version']} is listed already, and is another: give it a new version")
+        elif package not in same[0]["packages"]:
+            same[0]["packages"].append(package)
+        plugins[its["name"]] = entry
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    out = a.o / "marketplace.json"
+    out.write_text(json.dumps({"schema": 2, "number": a.number, "valid_until": str(today + datetime.timedelta(days=a.days)), "categories": CATEGORIES,
+                               "plugins": [plugins[n] for n in sorted(plugins)]}, indent=1) + "\n")
+    write(a.o / "marketplace.mender", f"marketplace-{today:%Y%m%d}", "ivx-marketplace", [out])
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(required=True)
+    one = sub.add_parser("plugin")
+    one.add_argument("--machine", required=True, choices=["x86_64", "aarch64"])
+    one.add_argument("--qt", required=True)
+    one.add_argument("--interface")
+    one.set_defaults(do=plugin)
+    all_ = sub.add_parser("listing")
+    all_.add_argument("--number", required=True, type=int)
+    all_.add_argument("--days", type=int, default=28)
+    all_.add_argument("--had", type=pathlib.Path)
+    all_.set_defaults(do=listing)
+    for s in (one, all_):
+        s.add_argument("-o", required=True, type=pathlib.Path)
+        s.add_argument("files", nargs="+", type=pathlib.Path)
+    a = p.parse_args()
+    a.o.mkdir(parents=True, exist_ok=True)
+    a.do(a)
+
+
+if __name__ == "__main__":
+    main()

@@ -5,7 +5,7 @@ CollectMode=inactive-or-failed
 
 [Service]
 # theia-state, for this and for ivx-bundle
-Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin LC_ALL=C.UTF-8
 ExecStart=/usr/libexec/ivx/ivx-plugind
 StandardInput=socket
 StandardOutput=socket

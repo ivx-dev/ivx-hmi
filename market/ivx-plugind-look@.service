@@ -6,5 +6,5 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin LC_ALL=C.UTF-8
 ExecStart=/usr/libexec/ivx/ivx-plugind --refresh
