@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
     CHECK(write(root + "/mine", ""));
     const QByteArray R = root.toUtf8();
     const QByteArray bundle = "unset LD_LIBRARY_PATH\nR=" + R + "\necho \"$1 $(basename \"$2\")\" >> $R/calls\n"
-        "bad() { echo 'ivx-bundle: looks at it' >&2; echo \"$1\" >&2; exit 1; }\n"
+        "bad() { echo 'ivx-bundle: looks at it' >&2; echo \"bundle: $1\" >&2; exit 1; }\n"
         "[ ! -e $R/fails ] || [ \"$1\" = mine ] || [ \"$1\" = listing ] || bad \"$(cat $R/fails)\"\n"
         "case $1 in\n"
         "listing | plugin) [ \"$(head -n 1 \"$2\")\" = SIGNED ] || bad 'not signed by this fleet' ;;\n"
@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
     // MK-05: the module refuses, or goes back: its reason is what the person reads, and the car is as it was.
     const auto before = disk();
     CHECK(write(root + "/fails", "refused: rights on the vehicle that are not its own") && refused(ask("install", "radio"), "refused: rights on the vehicle", before));
-    CHECK(ask("now")["last"].toObject()["done"] == false && refused(ask("remove", "climate"), "refused: rights", before) && QFile::remove(root + "/fails"));
+    CHECK(!ask("now")["last"].toObject()["said"].toString().contains("bundle:") && ask("now")["last"].toObject()["done"] == false && refused(ask("remove", "climate"), "refused: rights", before) && QFile::remove(root + "/fails"));
     CHECK(QFile::rename(root + "/bundle", root + "/bundle.away") && refused(ask("install", "radio"), "cannot install a plugin yet", before) && QFile::rename(root + "/bundle.away", root + "/bundle"));
     std::puts("PASS MK-05 what the module refuses is told in its words, and nothing changed");
 

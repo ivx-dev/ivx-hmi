@@ -197,7 +197,8 @@ QString Market::bundle(const QStringList& words, QByteArray* out) const {
     p.waitForFinished(-1);  // it has its own ends, and the way back
     if (out) *out = p.readAllStandardOutput();
     if (p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0) return {};
-    const auto said = QString::fromUtf8(p.readAllStandardError()).trimmed().section('\n', -1).trimmed();
+    auto said = QString::fromUtf8(p.readAllStandardError()).trimmed().section('\n', -1).trimmed();
+    if (const QString name = QFileInfo(places_.bundle).fileName() + ": "; said.startsWith(name)) said = said.mid(name.size());
     return said.isEmpty() ? "it did not work, and nobody said why" : said;
 }
 

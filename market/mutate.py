@@ -45,6 +45,7 @@ ALL = [
     (M, "what it kept stays", "!QDir(kept.filePath()).removeRecursively()", "false"),
     (M, "the package stays", 'QDir(market_.file("get")).removeRecursively();\n        QFile::remove', "QFile::remove"),
     (M, "what the module says is lost", ".section('\\n', -1)", ".section('\\n', 0, 0)"),
+    (M, "the module's name before its reason", "said.startsWith(name)", "false"),
     (M, "what was laid is not looked at", 'if (installed(name).version != version) throw', 'if (true) throw'),
 ]
 

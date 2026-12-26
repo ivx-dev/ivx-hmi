@@ -32,10 +32,17 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
 `ivx-bundle listing FILE | plugin FILE | remove NAME | mine` does the work, with the rights on the vehicle, the trial run and the way back. When it
 refuses, its last line is what the person reads.
 
+What it takes, each signed by the release key:
+
+| | Type | Name | Payload |
+|---|---|---|---|
+| the listing | `ivx-marketplace` | `marketplace-20` and digits | `marketplace.json` |
+| a plugin | `ivx-plugin` | `ivx-plugin-NAME-VERSION` | the .rpm files, and `bundle`: a line `plugin NAME VERSION`, and for each file `package PACKAGE VERSION-RELEASE SHA256 FILE` |
+
 What is kept, in `/var/lib/ivx/market`, which root alone writes: `listing.json`, `last.json` (what came of the last request, for a page that is shown anew: `now` tells it for two minutes), and while one
 is at work `doing.json` and `get/`.
 
 `python3 market/mutate.py` takes each rule away in turn; `//tests/market` must notice.
 
 The image: CMake's `-DIVX_MARKET=ON` installs `/usr/libexec/ivx/ivx-plugind`, `/usr/share/ivx/INTERFACE`, `ivx-plugind.socket`,
-`ivx-plugind@.service` and, for a look once a day, `ivx-plugind-refresh.timer` with its service. The socket and the timer are enabled. By hand, as root: `echo '{"do": "now"}' | socat - UNIX:/run/ivx-plugind.sock`.
+`ivx-plugind@.service` and, for a look once a day, `ivx-plugind-look.timer` with `ivx-plugind-look@.service`. The socket and the timer are enabled. By hand, as root: `echo '{"do": "now"}' | socat - UNIX:/run/ivx-plugind.sock`.
