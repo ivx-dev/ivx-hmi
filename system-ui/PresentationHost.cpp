@@ -397,7 +397,7 @@ void PresentationHost::onDecision(const exp::Decision& decision) {
     // (The record says "denied" to the person's: nothing is to be done there.)
     if (decision.kind == exp::IntentKind::Select)
         for (const auto& card : projection_.stack)
-            if (card.up && card.presentation == decision.target) emit paneTurned();
+            if (card.up && card.presentation == decision.target) emit viewAgain();
     emit decided(decision);
 }
 

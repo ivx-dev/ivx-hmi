@@ -68,6 +68,7 @@ struct Shell {
             else stepped = time;
             return;
         }
+        if (who == up) return pane->turned(true);  // what is up is asked for again
         if (who == "climate") pane->opened(who);
         card(who);
     }

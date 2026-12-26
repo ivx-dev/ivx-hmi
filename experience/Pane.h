@@ -61,7 +61,7 @@ public:
     bool step(int by);                     // two fingers: 1 larger, -1 smaller
     bool hide();                           // the fold button, or a word to Nina
     bool close();                          // the cross
-    void turned();                         // they touched the middle, or spoke of it
+    void turned(bool again = false);       // they touched the middle, or (again) asked for what is up there
 
     // Nina's tool of such an application succeeded: her word is the person's, and the priorities are the same (20.11d).
     // Middle: another keeps the pane, so hers is in the middle, and waits.

@@ -41,7 +41,7 @@ def product(s, ev):
     if kind in ("open", "raise"):
         if (kind == "raise") != (who in s["views"]): return False
         if who == "film" and not s["parked"]: return False  # 4
-        if who == f["top"] or (who == f["holder"] and s["notnow"] != who): return False  # up already; 3
+        if who == f["holder"] and s["notnow"] != who: return False  # 3
     if kind == "close" and who not in (f["holder"], f["top"], "climate", "weather"): return False  # it has no cross on the screen
     if kind == "close" and who not in s["views"]: return False
     if kind == "car" and not who and "film" in s["views"] and f["holder"] != "film" and "film" not in s["yielded"]: return False  # 4

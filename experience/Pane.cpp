@@ -193,7 +193,8 @@ void Pane::call(bool hasScreen) {
     look(false);
 }
 
-void Pane::turned() {
+void Pane::turned(bool again) {
+    if (again && !s_->up.empty()) s_->turned[s_->up] = ++s_->turn, s_->beside = {};
     s_->attention = s_->clock();
     if ((s_->at_home = s_->up.empty())) s_->home = ++s_->turn;
     look(false);

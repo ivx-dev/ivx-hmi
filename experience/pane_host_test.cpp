@@ -176,6 +176,17 @@ int main(int argc, char** argv) try {
         t.pane.turned(), t.pass(60);
         CHECK(t.shows("web-radio", 1) && t.pane.step(1) && t.shows("web-radio", 2) && t.pane.step(-1));
         t.pane.middle("", {});
+        // What is up already is asked for again, and the radio came after it: now it makes room.
+        t.pane.opened("weather"), t.pane.middle("weather", {"weather"}), t.pane.close();
+        CHECK(t.asks("web-radio") && t.shows("web-radio", 1));
+        t.pane.turned();  // a touch of it says nothing of the room
+        CHECK(t.shows("web-radio", 1));
+        t.pane.turned(true);
+        CHECK(t.shows("web-radio", 0) && t.pane.answer().why == "room");
+        t.pass(60);
+        CHECK(t.shows("web-radio", 0));
+        t.pane.middle("", {});
+        CHECK(t.shows("web-radio", 1));
         // A view that never comes up holds nothing.
         t.pane.opened("weather");
         CHECK(t.shows("web-radio", 0));

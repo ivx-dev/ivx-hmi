@@ -32,6 +32,7 @@ public:
         on(&PresentationHost::paneHidden, [this] { safely([&] { pane_->hide(); }); });
         on(&PresentationHost::paneClosed, [this] { safely([&] { pane_->close(); }); });
         on(&PresentationHost::paneTurned, [this] { safely([&] { pane_->turned(); }); });
+        on(&PresentationHost::viewAgain, [this] { safely([&] { pane_->turned(true); }); });
         on(&PresentationHost::changed, [this] { safely([&] { look(); }); });
         QObject::connect(&features_, &FeatureModel::revisionChanged, context_.get(), [this] { safely([&] { apps(); }); });
         QObject::connect(&clock_, &QTimer::timeout, context_.get(), [this] { safely([&] { pane_->tick(); }); });

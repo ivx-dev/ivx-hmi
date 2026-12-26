@@ -140,6 +140,7 @@ signals:
     void paneAsked(const QString& feature);
     // A plugin that would like all that is free (its tip is `full`) is opened in the middle.
     void viewOpened(const QString& feature);
+    void viewAgain();  // what is up in the middle was asked for, by the person or by Nina's tool for them
     void changed();
     void sizesChanged();
     void markedChanged();
