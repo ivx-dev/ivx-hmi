@@ -15,7 +15,8 @@ tools:
   - name: hvac_set
     request: HvacSet
     reply: HvacAnswer
-    description: Set the temperature of one zone to a number of degrees Celsius.
+    description: >-
+      Set the temperature of one zone to a number of degrees Celsius. It is not the air conditioning: asked for that, do not use it.
     thing: zone
     fields:
       zone: {required: true, description: "which zone, by its name in hvac_now"}
@@ -39,7 +40,8 @@ tools:
   - name: hvac_cooler
     request: HvacCooler
     reply: HvacAnswer
-    description: Make one zone a step cooler than it is set.
+    description: >-
+      Make one zone a step cooler than it is set. It is not the air conditioning: asked for that, do not use it.
     thing: zone
     fields:
       zone: {required: true, description: "which zone, by its name in hvac_now"}
@@ -130,7 +132,8 @@ tools:
     request: HvacPower
     reply: HvacAnswer
     description: >-
-      Switch the whole climate on or off. Off, no fan blows; on, it blows as it was set.
+      Switch the whole climate on or off. Off, no fan blows; on, it blows as it was set. It is not the air conditioning:
+      asked for that, do not use it.
     thing: zone
     fields:
       zone: {required: true, description: 'always "cabin"'}
@@ -147,6 +150,7 @@ tools:
     reply: HvacAnswer
     description: >-
       Switch automatic on or off: on, fan, air flow and recirculation follow the cabin's temperature by themselves.
+      It is not the air conditioning: asked for that, do not use it.
     thing: zone
     fields:
       zone: {required: true, description: 'always "cabin"'}
