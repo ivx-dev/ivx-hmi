@@ -137,6 +137,15 @@ int main(int argc, char** argv) try {
         t.apps.erase(t.apps.begin());
         t.pane.apps(t.apps);
         CHECK(t.shows("", 0) && !t.asks("videos") && t.asks("web-radio"));
+        // Her tool of navigation: it has the left, and the radio goes on in the middle; the other way round it is a card.
+        t.apps.push_back({"navigation", true, false, false, true, 1});
+        t.pane.apps(t.apps);
+        CHECK(t.shows("web-radio", 1) && t.pane.claim("navigation") == Pane::Where::Pane && t.shows("navigation", 1) && t.pane.answer().middle == "web-radio");
+        CHECK(t.pane.claim("web-radio") == Pane::Where::Middle && t.shows("navigation", 1));
+        t.pane.close();
+        CHECK(t.asks("web-radio") && t.pane.hide() && t.pane.claim("navigation") == Pane::Where::Pane && t.pane.answer().middle.empty());
+        t.pane.close();
+        CHECK(t.asks("web-radio"));
         // Nina's card in the middle is no matter of the pane's: its application goes, and nothing here is left open.
         t.apps = {{"web-radio", false, false, true, true, 2}, {"weather-pane"}};
         t.pane.apps(t.apps);

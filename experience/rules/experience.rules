@@ -158,7 +158,11 @@ R 0 -1 1 claim_pane_same ; v F feature K kind V sight N rank W who ; c claim_pan
 R 0 -1 1 claim_pane_shut ; v F feature ; c claim_pane(F) shut(F) ; o coming(F) by(F,nina) ; p able(F) pane_none
 R 0 -1 1 claim_pane_glyph ; v F feature W who ; c claim_pane(F) docked(F) by(F,W) ; o coming(F) by(F,nina) ; p able(F) pane_none
 R 0 -1 1 claim_pane_card ; v F feature W who ; c claim_pane(F) up(F) by(F,W) front(card) ; o coming(F) by(F,nina) front(home) ; p able(F) pane_none
-R 0 -1 1 claim_pane_taken ; v F feature G feature K kind V sight N rank ; c claim_pane(F) ; o claim(F) ; p able(F) pane(G,K,V,N) ; d F G
+R 0 -1 1 claim_pane_first ; v F feature G feature K kind V sight N lower W who S size ; c claim_pane(F) pane(G,K,V,N) by(G,W) wants(S) ; o claim_pane(F) shut(G) pane_none to_middle(G) ; p able(F) rank_is(first)
+R 0 -1 1 claim_pane_second ; v F feature G feature K kind V sight W who S size ; c claim_pane(F) pane(G,K,V,unranked) by(G,W) wants(S) ; o claim_pane(F) shut(G) pane_none to_middle(G) ; p able(F) rank_is(second)
+R 0 -1 1 claim_pane_kept ; v F feature G feature K kind V sight ; c claim_pane(F) ; o claim(F) ; p able(F) pane(G,K,V,first) ; d F G
+R 0 -1 1 claim_pane_kept_second ; v F feature N lower G feature K kind V sight ; c claim_pane(F) ; o claim(F) ; p able(F) rank_is(N) pane(G,K,V,second) ; d F G
+R 0 -1 1 claim_pane_kept_unranked ; v F feature G feature K kind V sight ; c claim_pane(F) ; o claim(F) ; p able(F) rank_is(unranked) pane(G,K,V,unranked) ; d F G
 R 0 -1 1 close_pane ; v F feature K kind V sight N rank W who S size ; c close(F) pane(F,K,V,N) by(F,W) wants(S) ; o shut(F) pane_none
 R 0 -1 1 gone_pane ; v F feature K kind V sight N rank W who S size ; c gone(F) pane(F,K,V,N) by(F,W) wants(S) ; o shut(F) pane_none
 R 0 -1 1 turn ; c turned not_attending ; o attending

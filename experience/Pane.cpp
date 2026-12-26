@@ -189,17 +189,18 @@ bool Pane::close() {
 
 Pane::Where Pane::claim(const std::string& feature) {
     const auto k = s_->apps.find(feature);
-    if (k == s_->apps.end()) return Where::Denied;
+    if (k == s_->apps.end() || (k->second.app.parkedOnly && s_->car != Car::Parked)) return Where::Denied;
     auto with = s_->about(k->second);
     with.push_back("not_at_settings");
     const auto before = s_->rules.snapshot();
-    const bool denied = s_->ask("claim_pane(" + k->second.name + ")", with).denied;
+    const auto a = s_->ask("claim_pane(" + k->second.name + ")", with);
+    const bool denied = a.denied;
     if (s_->occupant() != feature) {
         s_->rules.restore(before);  // the middle's cards are not kept here
         return denied ? Where::Denied : Where::Middle;
     }
     if (denied) return Where::Denied;
-    look(false);
+    look(false, said_.size ? s_->identity(within(a.said, "to_middle").first) : std::string());  // one that was not seen opens nothing
     return Where::Pane;
 }
 

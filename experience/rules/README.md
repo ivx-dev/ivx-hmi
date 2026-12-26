@@ -128,8 +128,8 @@ from an occupant whose priority is the same or higher*, however large it is.
 
 So no opening takes navigation off the screen: it is one step smaller at most, beside what was opened. Only the person folds it away or closes it.
 
-One whose picture may not be shown now is not opened at all. Nina's does not take a pane that is taken: it is a card in
-the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.
+One whose picture may not be shown now is not opened at all. For Nina's (`claim_pane`) the priorities are the same: her word is the
+person's. Where the occupant keeps the pane hers is a card in the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.
 
 "Not now" (20.11a, cause c) is no state of its own: navigation's step smaller says that the person's attention is in
 the middle, and it ends as that does.

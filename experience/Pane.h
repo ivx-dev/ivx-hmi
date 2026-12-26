@@ -62,7 +62,8 @@ public:
     bool close();                          // the cross
     void turned();                         // they touched the middle, or spoke of it
 
-    // Nina's tool of such an application succeeded. Middle: another has the pane, so hers is a card as any other.
+    // Nina's tool of such an application succeeded: her word is the person's, and the priorities are the same (20.11d).
+    // Middle: another keeps the pane, so hers is a card as any other.
     Where claim(const std::string& feature);
 
     const PaneAnswer& answer() const { return said_; }  // the last one given

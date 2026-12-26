@@ -259,8 +259,16 @@ stage act {
   claim_pane_glyph [dyn] : claim_pane(F) * $able(F) * $pane_none * docked(F) * by(F, W) -o coming(F) * by(F, nina).
   %% Nina's {F} leaves the middle for the pane, which is free: Home.
   claim_pane_card [dyn] : claim_pane(F) * $able(F) * $pane_none * up(F) * by(F, W) * front(card) -o coming(F) * by(F, nina) * front(home).
-  %% {G} has the pane and nothing takes it by itself: Nina's {F} is a card in the middle.
-  claim_pane_taken [dyn] : claim_pane(F) * $able(F) * $pane(G, K, V, N) * F <> G -o claim(F).
+  %% Nina's {F} is of the first priority and has the pane before {G}, which goes on in the middle.
+  claim_pane_first [dyn] : claim_pane(F) * $able(F) * $rank_is(first) * pane(G, K, V, N) * N : lower * by(G, W) * wants(S) -o claim_pane(F) * shut(G) * pane_none * to_middle(G).
+  %% Nina's {F} has a priority and has the pane before {G}, which has none and goes on in the middle.
+  claim_pane_second [dyn] : claim_pane(F) * $able(F) * $rank_is(second) * pane(G, K, V, unranked) * by(G, W) * wants(S) -o claim_pane(F) * shut(G) * pane_none * to_middle(G).
+  %% {G} is of the first priority and keeps the pane: Nina's {F} is a card in the middle.
+  claim_pane_kept [dyn] : claim_pane(F) * $able(F) * $pane(G, K, V, first) * F <> G -o claim(F).
+  %% {G} is of the second priority and Nina's {F} is not of the first: {F} is a card in the middle.
+  claim_pane_kept_second [dyn] : claim_pane(F) * $able(F) * $rank_is(N) * N : lower * $pane(G, K, V, second) * F <> G -o claim(F).
+  %% Neither has a priority, and {G} was first: Nina's {F} is a card in the middle.
+  claim_pane_kept_unranked [dyn] : claim_pane(F) * $able(F) * $rank_is(unranked) * $pane(G, K, V, unranked) * F <> G -o claim(F).
 
   %% {F} is closed: the pane is nobody's.
   close_pane [dyn] : close(F) * pane(F, K, V, N) * by(F, W) * wants(S) -o shut(F) * pane_none.

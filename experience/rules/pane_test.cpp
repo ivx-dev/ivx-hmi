@@ -84,13 +84,16 @@ static bool moves(const std::string& way, const Pane& p, bool call, bool parked)
 // WHERE AN APPLICATION WITH THE TIP `left` OPENS (20.11c, 20.11d): it never takes the pane from one whose priority is the same
 // or higher. If another has the pane: whose the pane is then, and whether that
 // other one goes on in the middle.
+static bool before_(const std::string& a, const std::string& b) {
+    const auto number = [](const std::string& rank) { return rank == "first" ? 1 : rank == "second" ? 2 : 3; };
+    return number(a) < number(b);
+}
 struct Seat {
     bool pane = true, before = false;
 };
 static Seat seat(const App& a, const Pane& p, bool call, bool parked) {
     if (p.of.empty() || shown(p, call, parked).size == 0) return {};                       // free, or nothing is seen of it
-    const auto number = [](const std::string& rank) { return rank == "first" ? 1 : rank == "second" ? 2 : 3; };
-    if (number(a.rank) < number(p.rank)) return {true, true};
+    if (before_(a.rank, p.rank)) return {true, true};
     return {false, false};
 }
 
@@ -217,13 +220,15 @@ static void walk(const char* image, std::vector<App> of) {
                     check(app.rank != "unranked" || was.of.empty() || shown(was, in_call, parked).size == 0 || is.of == was.of, "one without a priority took the pane: " + say);
                 } else {
                     // (1) what the person wants changes only by the person; attention only by the host's word or a step.
-                    check(is.middle == was.middle || (name == "claim_pane" && was.of.empty() && is.middle == std::min(1, was.middle)), "attention changed by itself: " + say);
+                    check(is.middle == was.middle || (name == "claim_pane" && was.of != is.of && is.middle == std::min(1, was.middle)), "attention changed by itself: " + say);
                     const bool leaves = (name == "close" || name == "gone") && about == was.of;
                     if (name == "claim_pane" && can == "able" && was.of.empty()) check(is.of == about && is.wants == 1, "Nina's application did not get the free pane: " + say);
+                    else if (const auto who = std::find_if(apps.begin(), apps.end(), [n = about](const auto& x) { return x.name == n; }); name == "claim_pane" && can == "able" && was.of != about && before_(who->rank, was.rank))
+                        check(is.of == about && is.wants == 1 && has(now, "by(" + about + ",nina)") && has(now, "shut(" + was.of + ")") && has(a.said, "to_middle(" + was.of + ")"), "Nina's application has the higher priority and not the pane: " + say);
                     else if (leaves) check(is.of.empty(), "it left and still has the pane: " + say);
                     else check(is.of == was.of && is.wants == was.wants, "the pane changed without the person: " + say);
                     if (name == "claim_pane" && can == "able" && was.of == about) check(a.kept && has(now, "by(" + about + ",nina)"), "Nina's application has the pane and it is not hers now: " + say);
-                    if (name == "claim_pane" && can == "able" && !was.of.empty() && was.of != about)
+                    if (name == "claim_pane" && can == "able" && !was.of.empty() && was.of != about && is.of == was.of)
                         check(has(now, "up(" + about + ")") || has(now, "docked(" + about + ")"), "Nina's application is nowhere while the pane is taken: " + say);
                 }
                 if (seen.emplace(join(now), rules.snapshot()).second) todo.push_back(join(now));
