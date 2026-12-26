@@ -1,0 +1,30 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+COPTS = ["-std=c++20", "-Wall", "-Wextra", "-Wno-missing-field-initializers"]
+
+# The person's account: plain C++, no Theia, no Qt, no network.
+cc_library(
+    name = "account",
+    copts = COPTS,
+    srcs = ["Account.cpp", "Grant.cpp", "Said.cpp"],
+    hdrs = ["Account.h", "Grant.h", "Said.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = ["@nlohmann_json//:json"],
+)
+
+cc_test(
+    name = "said_test",
+    copts = COPTS,
+    size = "small",
+    srcs = ["said_test.cpp"],
+    deps = [":account"],
+)
+
+cc_test(
+    name = "account_test",
+    copts = COPTS,
+    size = "small",
+    srcs = ["account_test.cpp"],
+    deps = [":account"],
+)

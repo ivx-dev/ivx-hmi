@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <future>
 
 using namespace ivx::net;
 namespace {
@@ -85,6 +86,27 @@ void elsewhere() {
     CHECK(Reader({"a.test"}, "https").read("https://a.test:8443/").what == Answer::NotAllowed);        // its own port only
 }
 
+void posts() {
+    std::string seen;
+    Server other([](const std::string&) { return reply("200 OK", "", "theirs"); });
+    Server s([&](const std::string& in) {
+        seen = in;
+        return in.rfind("POST /away", 0) == 0 ? reply("307 Temporary Redirect", "Location: " + other.url() + "\r\n", "") : reply("400 Bad Request", "", "why");
+    });
+    Reader r({s.host(), other.host()});
+    const auto send = [&](const std::string& path) {
+        std::promise<Answer> came;
+        r.get.post(s.url(path), {{"content-type", "application/x-www-form-urlencoded"}}, "a=b&c=%20", [&](Answer a) { came.set_value(std::move(a)); });
+        return came.get_future().get();
+    };
+    const auto a = send("/form");
+    CHECK(a.what == Answer::Answered && a.status == 400 && a.body == "why");
+    CHECK(seen.rfind("POST /form HTTP/1.1\r\n", 0) == 0 && seen.find("\r\n\r\na=b&c=%20") != seen.npos && seen.find("Content-Length: 9\r\n") != seen.npos);
+    CHECK(seen.find("application/x-www-form-urlencoded\r\n") != seen.npos);
+    CHECK(send("/away").what == Answer::NotAllowed && other.calls == 0);  // a body is not sent on, even to a host of ours
+    CHECK(r.read(s.url("/then")).status == 400 && seen.rfind("GET /then ", 0) == 0 && seen.find("a=b") == seen.npos);
+}
+
 void ends() {  // while a server says nothing, and with more to ask
     std::atomic<bool> hold{true};
     Server s([&](const std::string&) {
@@ -109,7 +131,7 @@ int main(int argc, char** argv) {
         const auto a = Reader({argv[1]}, "https").read(argv[i]);
         std::printf("%d %ld %zu bytes %s\n", a.what, a.status, a.body.size(), a.problem.c_str());
     }
-    answers(), nothing(), elsewhere(), ends();
+    answers(), nothing(), elsewhere(), posts(), ends();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

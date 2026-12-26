@@ -1,0 +1,16 @@
+package system.google
+
+import system.ivx_plugin.*
+
+composition GooglePlugin { prototype GooglePlugin google_plugin }    // a process
+composition GoogleView   { prototype GoogleView   google_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition GoogleWiring {
+    prototype GooglePlugin process
+    prototype GoogleView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition GooglePlugin google }

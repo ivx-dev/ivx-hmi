@@ -1,0 +1,26 @@
+# The person's Google account in the car. As Nina's user, who alone may read the sign-in that her setup writes; so it is no child of
+# Theia's supervisor, which runs its children as another. It reads that one file and what lies beside it, and writes nothing.
+[Unit]
+Description=IVX plugin: the person's Google account
+Wants=network-online.target
+After=network-online.target systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/libexec/ivx/google/google
+Environment=THEIA_CONFIG=/usr/libexec/ivx/google/google.json
+Environment=IVX_GOOGLE_SIGN_IN=/var/lib/nina/.config/nina/google-token.json
+User=nina
+Group=nina
+Restart=always
+RestartSec=2
+MemoryMax=64M
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC
+
+[Install]
+WantedBy=multi-user.target

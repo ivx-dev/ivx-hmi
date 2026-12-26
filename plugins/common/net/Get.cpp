@@ -70,6 +70,14 @@ void Get::ask(std::string url, Headers headers, Done done) {
     wake_.notify_all();
 }
 
+void Get::post(std::string url, Headers headers, std::string body, Done done) {
+    {
+        const std::lock_guard lock(mutex_);
+        asked_.push_back({std::move(url), std::move(headers), std::move(done), true, std::move(body)});
+    }
+    wake_.notify_all();
+}
+
 bool Get::allowed(const std::string& url) const {
     const Url u(curl_url(), curl_url_cleanup);
     if (!u || curl_url_set(u.get(), CURLUPART_URL, url.c_str(), 0) != CURLUE_OK) return false;
@@ -140,6 +148,11 @@ Answer Get::read(void* handle, const Asked& asked) {
         curl_easy_setopt(curl, CURLOPT_HEADERDATA, &a.headers);
         curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, takeHeader);
         curl_easy_setopt(curl, CURLOPT_QUICK_EXIT, 1L);  // does not wait for a name that is still being looked up
+        if (asked.post) {
+            curl_easy_setopt(curl, CURLOPT_POST, 1L);
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, curl_off_t(asked.body.size()));
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDS, asked.body.c_str());
+        }
         const auto r = CURLcode(transfer(curl));
         if (r != CURLE_OK) {
             const bool full = r == CURLE_WRITE_ERROR;
@@ -152,6 +165,7 @@ Answer Get::read(void* handle, const Asked& asked) {
             a.what = Answer::Answered;
             return a;
         }
+        if (asked.post) return {Answer::NotAllowed, 0, {}, {}, "sent on with a body"};
         url = to;
     }
     return {Answer::NotAllowed, 0, {}, {}, "sent on too many times"};

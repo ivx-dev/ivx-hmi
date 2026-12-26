@@ -27,7 +27,7 @@ struct Answer {
     std::string problem = {};  // for the log, without the address: a query may be a person's
 };
 
-// What a plugin reads from the internet. One GET after another, on a thread of its own, and only from the hosts it was
+// What a plugin reads from the internet. One request after another, on a thread of its own, and only from the hosts it was
 // made with, also when a server sends it elsewhere: they are those of the plugin's plugin.yaml, `hosts:`.
 // This keeps an honest plugin to its word. It does not hold a dishonest one.
 class Get {
@@ -45,12 +45,16 @@ public:
 
     // Returns at once. `done` is called once, on the thread of this; it must not destroy this.
     void ask(std::string url, Headers headers, Done done);
+    // The same with a POST of `body`; the headers say what it is. Sent on elsewhere it is NotAllowed: a body goes to nobody else.
+    void post(std::string url, Headers headers, std::string body, Done done);
 
 private:
     struct Asked {
         std::string url;
         Headers headers;
         Done done;
+        bool post = false;
+        std::string body = {};
     };
     void run();
     Answer read(void* curl, const Asked& asked);

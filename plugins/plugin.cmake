@@ -16,6 +16,9 @@
 #   <prefix>/lib/theia/tree.d/ivx-web-radio.json
 #                                        what the supervisor starts of it (tree.cmake); ENV: what the image says to it
 #
+# UNIT: a systemd unit of the plugin's own starts its process in place of the supervisor, which runs all of its children as one user.
+# Only for a process that has to be somebody else.
+#
 # The process, nina/messages.binpb and nina/bounds.options are of one build: the process says the
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
 include(${CMAKE_CURRENT_LIST_DIR}/tree.cmake)
@@ -62,7 +65,7 @@ function(ivx_plugin_messages P_PACKAGE)
 endfunction()
 
 function(ivx_plugin name)
-    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES;ENV" ${ARGN})
+    cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML;UNIT" "SOURCES;INCLUDES;IMPORTS;USES;ENV" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
     set(out ${CMAKE_CURRENT_BINARY_DIR})
     ivx_plugin_messages(${P_PACKAGE} IMPORTS ${P_IMPORTS} USES ${P_USES})
@@ -76,9 +79,13 @@ function(ivx_plugin name)
         target_link_libraries(${P_PACKAGE} PRIVATE ${P_PACKAGE}_pb plugin_process theia::runtime theia::tombstone)
         install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
         install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
-        ivx_plugin_tree(${name} PACKAGE ${P_PACKAGE} MANIFEST ${here}/plugin.yaml LIBEXECDIR ${CMAKE_INSTALL_FULL_LIBEXECDIR}
-                        OUT ${out}/ivx-${name}.json ENV ${P_ENV})
-        install(FILES ${out}/ivx-${name}.json DESTINATION lib/theia/tree.d)
+        if(P_UNIT)
+            install(FILES ${here}/${P_UNIT} DESTINATION lib/systemd/system)
+        else()
+            ivx_plugin_tree(${name} PACKAGE ${P_PACKAGE} MANIFEST ${here}/plugin.yaml LIBEXECDIR ${CMAKE_INSTALL_FULL_LIBEXECDIR}
+                            OUT ${out}/ivx-${name}.json ENV ${P_ENV})
+            install(FILES ${out}/ivx-${name}.json DESTINATION lib/theia/tree.d)
+        endif()
     endif()
 
     # The view: it brings no runtime of its own, and nothing that keeps it in the process

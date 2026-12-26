@@ -35,6 +35,10 @@ public:
                 std::string in;
                 char b[4096];
                 for (ssize_t k; in.find("\r\n\r\n") == in.npos && (k = ::read(c, b, sizeof b)) > 0;) in.append(b, size_t(k));
+                // The body that a POST says it has.
+                const size_t head = in.find("\r\n\r\n"), says = in.find("Content-Length: ");
+                if (head != in.npos && says < head)
+                    for (ssize_t k; in.size() < head + 4 + std::strtoul(in.c_str() + says + 16, nullptr, 10) && (k = ::read(c, b, sizeof b)) > 0;) in.append(b, size_t(k));
                 ++calls;
                 const std::string out = answer_(in);
                 for (size_t at = 0; at < out.size();) {

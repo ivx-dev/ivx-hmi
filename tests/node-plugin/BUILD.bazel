@@ -97,3 +97,5 @@ home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_
     "weather": "Weather",
     "web_radio": "WebRadio",
 })
+
+node_plugin("google", "Google")

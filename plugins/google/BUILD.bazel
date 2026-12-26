@@ -1,0 +1,16 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/google.json", "plugin.yaml"])
+
+# google.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+plugin_folder(
+    name = "google",
+    package = "google",
+    plugin = "google",
+    protos = [
+        "//proto/system/google:google.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/GoogleView/library:GoogleView",
+    web = glob(["web/**"]),
+)

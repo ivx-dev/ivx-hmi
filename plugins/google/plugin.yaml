@@ -1,0 +1,16 @@
+name: google
+id: 27                     # ivx manifests/addresses.yaml
+version: 0.1.0
+category: services/google
+description: your Google account in the car, for the calendar and the tasks
+targets: [ivx]
+needs: [ivx-view/2, web-view/1]
+preinstalled: true
+removable: false           # updated from the marketplace, and never removed: setting the car up needs it
+hosts: [oauth2.googleapis.com, www.googleapis.com, tasks.googleapis.com]
+view:
+  title: Google
+  library: libGoogleView.so
+  web: true
+  launcher: false          # opened from Settings; the calendar and the tasks themselves are Agenda's to show
+  presentations: [{id: full, kind: full}]
