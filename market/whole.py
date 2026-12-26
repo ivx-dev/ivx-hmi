@@ -57,7 +57,20 @@ class Car(host.Car):
         return json.loads(r.stdout.splitlines()[-1])
 
 
+def built(package):
+    """The played packages as the recipes make them: the shell has the plugin interface, and each plugin asks for it."""
+    def made(out, name, version, how="good", needs="", files=(), gives="", pre=""):
+        said = f"ivx-plugin-interface = {D}"
+        if name == "ivx-system-ui":
+            gives = ",".join(filter(None, (gives, said)))
+        elif name.startswith("ivx-plugin-"):
+            needs = ",".join(filter(None, (needs, said)))
+        return package(out, name, version, how, needs, files, gives, pre)
+    return made
+
+
 def main():
+    host.package = built(host.package)
     with tempfile.TemporaryDirectory() as t:
         out = pathlib.Path(t) / "shop"
         shop = host.Shop(out)
@@ -74,7 +87,7 @@ def main():
             number += 1
             new = pathlib.Path(t) / f"new{number}"
             for rpm in rpms:
-                release("plugin", "--machine", "x86_64", "--qt", QT, "--interface", D, "-o", new, rpm)
+                release("plugin", "--machine", "x86_64", "--qt", QT, "-o", new, rpm)
             files = sorted(new.glob("*.mender"))
             for f in files:
                 sign(f)

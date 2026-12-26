@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the marketplace's server has, made from packages. Two steps, and after each the release key signs what it wrote: not here.
 
-    market/release.py plugin --machine x86_64 --qt 6.12.0 [--interface DIGEST] -o OUT PACKAGE.rpm...
+    market/release.py plugin --machine x86_64 --qt 6.12.0 -o OUT PACKAGE.rpm...
         one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
     market/release.py listing --number N [--days 28] [--had marketplace.json] -o OUT PLUGIN.mender...
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
@@ -61,13 +61,15 @@ def write(out, name, kind, files, meta=None):
 def plugin(a):
     its = manifest(a.files)
     name, version = its["name"], str(its["version"])
-    interface = a.interface or (pathlib.Path(__file__).resolve().parent.parent / "plugins/INTERFACE").read_text().strip()
+    asked = {n for f in a.files for n in re.findall(r"^ivx-plugin-interface = ([0-9a-f]{16})$", run("rpm", "-qp", "--requires", f, text=True), re.M)}
+    if len(asked) != 1:  # what it was built with, by its own word: never what this checkout has
+        sys.exit(f"{name} {version}: its packages ask for {len(asked)} plugin interfaces, and need one")
     with tempfile.TemporaryDirectory() as t:
         listed = pathlib.Path(t) / "bundle"
         listed.write_text(f"plugin {name} {version}\n" + "".join(
             f"package {run('rpm', '-qp', '--qf', '%{NAME} %{VERSION}-%{RELEASE}', f, text=True)} {sum_of(f)} {f.name}\n" for f in a.files))
         write(a.o / f"ivx-plugin-{name}-{version}.{a.machine}.mender", f"ivx-plugin-{name}-{version}", "ivx-plugin", [listed, *a.files],
-              {"machine": a.machine, "qt": a.qt, "interface": interface})
+              {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
 
 
 def listing(a):
@@ -107,7 +109,6 @@ def main():
     one = sub.add_parser("plugin")
     one.add_argument("--machine", required=True, choices=["x86_64", "aarch64"])
     one.add_argument("--qt", required=True)
-    one.add_argument("--interface")
     one.set_defaults(do=plugin)
     all_ = sub.add_parser("listing")
     all_.add_argument("--number", required=True, type=int)

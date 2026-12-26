@@ -42,7 +42,7 @@ What it takes, each signed by the release key:
 What is kept, in `/var/lib/ivx/market`, which root alone writes: `listing.json`, `last.json` (what came of the last request, for a page that is shown anew: `now` tells it for two minutes), and while one
 is at work `doing.json` and `get/`.
 
-`market/release.py` makes the artifacts and the listing, unsigned, out of a plugin's packages; the release key signs each after it.
+`market/release.py` makes the artifacts and the listing, unsigned, out of a plugin's packages, which say themselves what interface they were built with; the release key signs each after it.
 `python3 market/whole.py META_IVX_EMU`, by hand, runs all of it together: that tool, this program, the real `ivx-bundle`, rpm and mender-artifact, in a played car.
 
 `python3 market/mutate.py` takes each rule away in turn; `//tests/market` must notice.
