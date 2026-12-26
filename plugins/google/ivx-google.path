@@ -1,6 +1,7 @@
 # Nina's setup writes the sign-in anew, or takes it away.
 [Unit]
 Description=IVX: the Google sign-in is another
+ConditionPathExists=/usr/libexec/ivx/google/google
 
 [Path]
 PathChanged=/var/lib/nina/.config/nina/google-token.json
