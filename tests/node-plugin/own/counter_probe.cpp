@@ -3,6 +3,7 @@
 // for every name and on every way in, so nothing is refused merely because nobody is there. What needs the image is not here:
 // the one persona view, the engine's arguments and the listening ports are looked at in a guest.
 #include "Rig.h"
+#include "WebPages.h"
 #include <QDirIterator>
 #include <QNetworkInterface>
 #include <QRegularExpression>
@@ -315,6 +316,23 @@ int main(int argc, char** argv) {
         CHECK(refused(what));
     CHECK(came("ivx.call('hand', {zone: ivx.state.zones[0].name, celsius: 21}).then(said => { if (!said.done) throw 0 })"));
     std::puts("PASS SP-06 no window, dialog, download, other address or permission; the page is where it was and goes on");
+
+    // ---- What would open the engine again: a proxy that it is given, and a host that is more than a name.
+    const auto given = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+    for (const char* more : {" --proxy-server=http://127.0.0.1:9", " --no-proxy-server", " --proxy-pac-url=http://127.0.0.1/x"}) {
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", given + more);
+        CHECK(rig.startCore() && !rig.show(air, "full") && rig.core->ask("show test-air full").contains("no page is shown") && Rig::renderers().isEmpty());
+    }
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", given);
+    for (const char* host : {"a;*", "*", "*.", "a b.example", "<-loopback>", "a.example/", "a.example:443", "a,EXCLUDE b", "a.example\n", ""}) CHECK(!ivx::plainHost(host));
+    for (const char* host : {"listed.example", "*.wide.example", "de1.api.radio-browser.info"}) CHECK(ivx::plainHost(host));
+    QFile yaml(rig.root + "/plugins/test-air/plugin.yaml");
+    CHECK(yaml.open(QIODevice::ReadOnly));
+    const auto good = yaml.readAll();
+    yaml.close();
+    CHECK(write(yaml.fileName(), QByteArray(good).replace("listed.example,", "\"a;*\",")) && ivx::readPlugin(rig.root + "/plugins/test-air").outcome == ivx::PluginRead::Refused);
+    CHECK(write(yaml.fileName(), good));
+    std::puts("PASS SP-09 with a proxy of somebody's no page is shown at all, and what is not a host's name goes into no argument");
 
     // ---- The log.
     CHECK(anew());

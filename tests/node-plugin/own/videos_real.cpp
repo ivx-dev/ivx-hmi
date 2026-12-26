@@ -1,12 +1,11 @@
 // The real YouTube player with the plugin's own film, by hand: it needs the network. `SECONDS_OF_FILM` (120) of the film are played,
-// and each ten seconds say how far it is and what the player's process has. PROXY=HOST:PORT where the test's namespace has no
-// network of its own.
+// and each ten seconds say how far it is and what the player's process has.
+// Its namespace needs a network of its own: a proxy is refused (WebPages.cpp, reach).
 #include "Rig.h"
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Rig rig(argc, argv);
-    if (const auto by = qgetenv("PROXY"); !by.isEmpty()) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-audio-output --proxy-server=" + by);
     CHECK(qEnvironmentVariableIsSet("IVX_PAGES_ADDRESS"));  // what YouTube is told: the owner's to say
     auto& mine = rig.plugin("videos");
     CHECK(rig.start() && rig.show(mine, "card"));

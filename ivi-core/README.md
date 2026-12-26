@@ -168,7 +168,7 @@ card may have one button of Core's at the end of its line, and then stands over 
 - Each request that a page is refused is one line in the log, `the page NAME asked for SCHEME://HOST: refused`, without the rest of the address; past 20
   in a minute they are counted, each page for itself. A `file:` address is refused by the engine before that, in a message of its own.
 - The engine is told the hosts of all plugins as it starts and connects to no other, whatever asks: a `preconnect`, WebTransport and WebRTC are no requests that
-  could be refused one by one. So the hosts of a plugin that is installed while Core runs are reached from Core's next start; a bundle restarts it. Within the
+  could be refused one by one. When `QTWEBENGINE_CHROMIUM_FLAGS` names a proxy already, no page is shown: that one would undo this. So the hosts of a plugin that is installed while Core runs are reached from Core's next start; a bundle restarts it. Within the
   hosts of all plugins such a connection, which is no request, is not told apart by page. No other name is looked up either.
   `tests/node-plugin/own/counter_probe.cpp` tries all ways out; `scripts/probe-pages` runs it with a network interface, without which WebRTC does not begin, and as the resolver.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,

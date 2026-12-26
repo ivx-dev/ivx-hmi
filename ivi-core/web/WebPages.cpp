@@ -510,10 +510,20 @@ public:
     // Shut is asked of every request. But the engine also connects without one: a preconnect, WebTransport, a relay of a call
     // between browsers. All of it goes by the proxy that it is told, so that is one where nobody is (port 1 of the device
     // itself), but for the hosts by https; that call's UDP is off (prepareWebPages). It reads this when it starts, and never again.
-    void reach(const QStringList& hosts) override {
+    void reach(const QStringList& all) override {
         if (profile_) return qWarning("the pages' engine runs already: new hosts are reached from the next start");
         auto flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
-        if (flags.contains("--proxy-server=")) return qWarning("the pages' engine has a proxy of somebody's: what is no request is not held back");
+        // A proxy of somebody else's, or none by force, would undo this: then there are no pages at all (make).
+        static const QRegularExpression proxied("--(no-)?proxy-");
+        if (proxied.match(QString::fromUtf8(flags)).hasMatch()) {
+            shutFor_ = "the pages' engine is given a proxy (QTWEBENGINE_CHROMIUM_FLAGS): no page is shown";
+            return qCritical("%s", qPrintable(shutFor_));
+        }
+        QStringList hosts;
+        for (const auto& host : all) {  // plugin.yaml was read more strictly (Plugin.cpp); this is where it would do harm
+            if (plainHost(host)) hosts << host;
+            else qWarning("not a host's name, and not reached: %s", qPrintable(host));
+        }
         QStringList direct{"<-loopback>"};  // the device itself is no exception
         if (shut_.named())
             for (const auto& host : hosts) direct << "https://" + host + ":443";
@@ -542,6 +552,10 @@ private:
 
 public:
     QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, QString* error) override {
+        if (!shutFor_.isEmpty()) {
+            *error = shutFor_;
+            return nullptr;
+        }
         if (!profile_) begin();
         auto link = std::make_unique<PageLink>();
         // A finished page (`page`) that knows nothing of the car: it has all the room, as an opened panel, and what it is to
@@ -649,6 +663,7 @@ private:
         });
     }
 
+    QString shutFor_;  // why no page is shown
     QList<QPointer<QQuickItem>> shown_;
     int unseen_ = 0;      // so many looks that nobody looked
     bool small_ = false;  // the process has been under UnseenKiB
