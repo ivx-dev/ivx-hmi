@@ -42,6 +42,9 @@ if(IVX_NAVIGATION)
     message(FATAL_ERROR "IVX_NAVIGATION: the navigation service is in no image yet; it is built with Bazel (plugins/navigation/README.md)")
 endif()
 
+# The simple climate (plugins/hvac). OFF where a climate of its own has its name and its folders.
+option(IVX_HVAC "Install the simple climate's plugin (plugins/hvac)" ON)
+
 # The person's Google account (plugins/google). OFF until the image's recipe has its package.
 option(IVX_GOOGLE "Install the person's Google account's plugin (plugins/google)" OFF)
 
@@ -64,7 +67,9 @@ if(IVX_THEIA)
     add_subdirectory(plugins/web_radio)
     add_subdirectory(plugins/weather)
     add_subdirectory(plugins/feeds)
-    add_subdirectory(plugins/hvac)
+    if(IVX_HVAC)
+        add_subdirectory(plugins/hvac)
+    endif()
     add_subdirectory(plugins/narration)
     add_subdirectory(plugins/agenda)
     add_subdirectory(plugins/timers)

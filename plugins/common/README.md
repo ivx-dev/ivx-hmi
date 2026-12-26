@@ -164,9 +164,15 @@ The answer may be missing: the plugin that asks says so on its view and stays wh
 ## A plugin in the place of one in the image
 
 It keeps the name, the id, the package of messages and the nodes, so that Nina's side is unchanged, and carries the `nina/` folder whole;
-her plugin check passes in its own repository. An image chooses one of the two by its package's name in one variable (for climate
-`IVX_CLIMATE_PLUGIN`, else `ivx-plugin-hvac`); each package conflicts with the other and none claims to provide it. The one that stands in
-brings what the other brought beside its folder: for climate `/etc/ivx/vehicle/ivx-hvac.scope` and `ivx-hvac-set.scope`.
+her plugin check passes in its own repository. Its package has the same name too (for climate `ivx-plugin-hvac`), so a build makes one of the
+two: ivx-hmi's own is left out with `IVX_HVAC=OFF`.
+
+## What a plugin's package may have
+
+The marketplace gives a plugin's package to every car, so it has files in the plugin's own places alone: its folder, its process, its file of
+the supervisor's tree, its `tmpfiles.d`. A unit, a mount, a udev rule, and above all a right to the vehicle (`/etc/ivx/vehicle/*.scope`) are a second
+package, `ivx-NAME-system`, that a bundle brings and the marketplace never does. The plugin's package asks for it, so a car without it
+refuses the plugin.
 
 ## The interface, as one number
 
