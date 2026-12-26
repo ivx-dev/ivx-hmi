@@ -165,6 +165,12 @@ than its own turn turns on for nothing until the dials have rested that many ms 
 A car has no mouse: neither the System UI nor Nina's window shows an arrow. `IVX_POINTER=1` leaves it, for a bench with a
 mouse; Nina's component is given the same variable.
 
+There each window has two arrows in its lower left corner ([`Arrows.qml`](qml/Arrows.qml)), for who has no two fingers: one size
+smaller, one larger, dim where nothing is to be done. For the pane they are `paneStep`, and in place of its fold sign; past its
+largest the right one makes Nina small, and the way back brings her. A card in the middle has only her room to take. Nina's
+window draws its own: its right one makes her small; then the shell draws them where she was, and the left one brings her back, as
+her orb does.
+
 ## Audio
 
 `AudioHost` is the System UI's side of AUD, chosen at start with `IVX_AUDIO_BACKEND`:

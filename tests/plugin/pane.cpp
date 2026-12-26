@@ -28,6 +28,7 @@ struct Said : ivx::PluginNodes {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     CHECK(argc == 7);
+    qputenv("IVX_POINTER", "1");  // a bench: the windows have arrows
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
@@ -134,6 +135,56 @@ int main(int argc, char** argv) {
     CHECK(shell.core.setEnabled("test-radio", true));
     CHECK(wait([&] { return shell.host.card("test-radio") != nullptr; }) && tap("launcher.test-radio") && is(Size::Container));
     std::puts("PASS UI-PR-05 the cross ends it, and so does its plugin turned off; its tab opens it anew");
+
+    // The arrows of a bench with a mouse. They are where they were at every size, and lead back from each.
+    {
+        const auto press = [&](const char* name) {
+            const auto p = at(name);
+            if (p.x() < 0 || !QRect(0, 0, 1280, 400).contains(p)) return false;
+            QTest::mouseClick(shell.window, Qt::LeftButton, {}, p);
+            return true;
+        };
+        const auto able = [&](const char* name) { return shell.item(name)->property("able").toBool(); };
+        const auto wide = [&](int width) { return wait([&] { return shell.item("pane")->isVisible() && shell.item("pane")->width() == width; }, 1500); };
+        const auto nina = [&](bool there) { return wait([&] { return shell.host.projection().appliedPersona == there; }, 1500); };
+        CHECK(is(Size::Container) && nina(true) && wide(455) && able("pane.smaller") && able("pane.larger"));
+        const auto place = at("pane.smaller");
+        CHECK(shell.item("pane.smaller")->width() >= 44 && QRect(0, 340, 60, 60).contains(place) && at("card.smaller").x() < 0);
+        const auto clear = [&] {  // nothing of the occupant is under them
+            const auto* of = shell.item("pane")->childItems().last();
+            return of->mapToScene(QPointF(0, of->height())).y() <= shell.item("pane.arrows")->mapToScene(QPointF()).y();
+        };
+        CHECK(clear());
+        shot("arrows-455");
+        CHECK(press("pane.larger") && wide(910) && at("pane.smaller") == place && able("pane.larger"));
+        CHECK(clear() && !shell.item("pane.home")->isVisible());  // the left arrow is the same step
+        shot("arrows-910");
+        CHECK(press("pane.larger") && nina(false) && wide(1280) && at("pane.smaller") == place && !able("pane.larger") && clear());
+        shot("arrows-1280");
+        CHECK(press("pane.larger") && stays(Size::Over, 200) && shell.item("pane")->width() == 1280);  // it is dim
+        CHECK(press("pane.smaller") && nina(true) && wide(910));
+        CHECK(press("pane.smaller") && wide(455));
+        shell.host.minimize();  // small by her own button: no arrow brings her back
+        CHECK(nina(false) && wide(640) && press("pane.larger") && wide(1280) && press("pane.smaller") && wide(640) && nina(false));
+        CHECK(able("nina.larger") && !able("nina.smaller") && press("nina.larger") && nina(true) && wide(455));  // her own does
+        CHECK(wait([&] { return at("nina.larger").x() < 0; }));  // and is gone: her window has its own
+        shell.experience->call(true);
+        CHECK(wait([&] { return !able("pane.larger"); }));
+        shell.experience->call(false);
+        CHECK(wait([&] { return able("pane.larger"); }));
+        CHECK(press("pane.smaller") && is(Size::Folded) && wait([&] { return at("pane.smaller").x() < 0; }));
+        // A card in the middle has Nina's room to take.
+        shell.host.select("radio.full", "launcher");
+        CHECK(wait([&] { return shell.host.active() == "radio.full" && at("card.larger").x() > 0; }));
+        CHECK(!able("card.smaller") && able("card.larger") && press("card.larger") && nina(false));
+        CHECK(shell.host.full()->mapToScene(QPointF(0, shell.host.full()->height())).y() <= shell.item("card.arrows")->mapToScene(QPointF()).y());
+        shot("arrows-card-1280");
+        CHECK(!able("card.larger") && press("card.smaller") && nina(true) && !able("card.smaller"));
+        shell.host.home();
+        CHECK(wait([&] { return shell.host.mode() == "home" && at("card.larger").x() < 0; }));
+        CHECK(tap("launcher.test-radio") && is(Size::Container));
+        std::puts("PASS UI-PR-08 the arrows: every size and back, dim where nothing is to be done, Nina back only if an arrow made her small");
+    }
 
     // Nina's word (plugins/screen): what a finger does, and the answer says what came of it.
     using Wish = ivx::Screen::Wish;

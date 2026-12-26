@@ -14,6 +14,7 @@ Item {
     // car: her panel in a car's System UI (CarPanel): compact, her voice the way in: no glyphs (the System UI has its
     // own controls), no typing, no profile's setup; more of her conversation
     property bool car: false
+    property real bottomInset: 0                       // what her host has over her lowest edge: her words end above it
     readonly property real glyphRoom: car ? 0 : 52                     // the desktop's glyphs: on her right
     readonly property real carGlyphRoom: car && carGlyphs.keys.length > 0 ? carGlyphs.width + 4 : 0 // the car's: on her left
     readonly property real s: car ? Theme.carScale : 1
@@ -302,7 +303,7 @@ Item {
 
     ColumnLayout { // the car: Live's ha-card padding 14 16, the hint 18 above the bottom
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: face.car ? 16 * face.s : 12
-                  bottomMargin: face.car ? 14 * face.s : 12 }
+                  bottomMargin: face.car ? Math.max(14 * face.s, face.bottomInset) : 12 }
         spacing: 8
         // what her screen shows open: over her lower half
         Flickable {

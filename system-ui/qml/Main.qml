@@ -17,6 +17,9 @@ Window {
     color: Theme.background
     title: "IVX System UI"
 
+    // A bench with a mouse: the middle leaves its lowest strip to the arrows of its card and of a small Nina.
+    readonly property int arrowRoom: host.pointer && !layout.paneOver && (host.sizes.card.shown || host.sizes.nina.shown) ? Theme.px(38) + 4 : 0
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -53,7 +56,7 @@ Window {
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
-                    anchors.bottomMargin: Theme.px(12)
+                    anchors.bottomMargin: window.arrowRoom || Theme.px(12)
                     visible: true  // PresentationHost switches the two slots and verifies the result.
                 }
                 Page {
@@ -62,7 +65,7 @@ Window {
                     anchors.fill: parent
                     anchors.margins: whole ? 0 : Theme.gap
                     anchors.topMargin: 0
-                    anchors.bottomMargin: whole ? 0 : Theme.px(12)
+                    anchors.bottomMargin: window.arrowRoom || (whole ? 0 : Theme.px(12))
                     visible: false
                 }
                 Item {
@@ -70,7 +73,7 @@ Window {
                     anchors.fill: parent
                     anchors.margins: Theme.gap
                     anchors.topMargin: 0
-                    anchors.bottomMargin: Theme.px(12)
+                    anchors.bottomMargin: window.arrowRoom || Theme.px(12)
                     visible: false
                     clip: true
                 }
@@ -87,6 +90,7 @@ Window {
     // The left pane (IVX-HMI 20.11a), from edge to edge; PresentationHost puts its occupant in.
     Rectangle {
         objectName: "pane"
+        readonly property int arrowRoom: window.host.pointer ? Theme.px(38) + 2 : 0
         visible: window.layout.paneShown
         width: window.layout.paneWidth
         height: parent.height
@@ -94,11 +98,33 @@ Window {
         clip: true
         MouseArea { anchors.fill: parent }  // at its largest the middle is under it
     }
+    Arrows {
+        objectName: "pane.arrows"
+        host: window.host
+        who: "pane"
+        x: 1
+        y: parent.height - height - 1
+    }
+    Arrows {
+        objectName: "card.arrows"
+        host: window.host
+        who: "card"
+        x: window.layout.paneRoom + 1
+        y: parent.height - height - 1
+    }
+    // Nina while she is small; while she is not, her own window has them.
+    Arrows {
+        objectName: "nina.arrows"
+        host: window.host
+        who: "nina"
+        x: parent.width - width - 1
+        y: parent.height - height - 1
+    }
     // Over the middle it hides the top bar: Home, and Nina while she is small, are two signs in its upper corners, within 100 by 60.
     // An occupant that may have nothing over it (a film) leaves them free.
     Rectangle {
         objectName: "pane.home"
-        visible: window.layout.paneOver
+        visible: window.layout.paneOver && !window.host.pointer     // the left arrow is the same step
         x: Theme.gap
         y: Theme.gap
         width: Theme.px(34)

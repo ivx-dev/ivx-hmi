@@ -48,6 +48,7 @@ class Presenter : public QObject {
   Q_PROPERTY(QVariantMap standIn READ standIn NOTIFY whoChanged)    // who stands in for her now (Persona: name, said, face…); {}: she
   Q_PROPERTY(QString look READ look NOTIFY lookChanged)             // the look of the mood she is in (Mood.artwork); empty: her panel tells none
   Q_PROPERTY(bool told READ told NOTIFY lookChanged)                // her panel has said how she is, once: with no look then, there is none
+  Q_PROPERTY(bool pointer READ pointer CONSTANT) // a bench with a mouse (IVX_POINTER=1): her window in a car has its two arrows
   Q_PROPERTY(bool hostAsks READ hostAsks WRITE setHostAsks NOTIFY hostAsksChanged) // the System UI that hosts her takes askHost (a car's; else false)
   Q_PROPERTY(QString mood READ mood NOTIFY moodChanged)             // asleep, awake, hearing, speaking, away: for what stands for her elsewhere
   Q_PROPERTY(QString profile READ profile CONSTANT)                 // the profile this window is ("": none)
@@ -91,6 +92,7 @@ public:
   // host is asked, and does it. false: no host takes it (the button is not shown then). Home and Settings are the car's
   // top bar's, not her picture's (the owner, 24 December 2026).
   bool hostAsks() const { return hostAsks_; }
+  bool pointer() const { return qEnvironmentVariable("IVX_POINTER") == QLatin1String("1"); }
   void setHostAsks(bool on) { if (on != hostAsks_) { hostAsks_ = on; emit hostAsksChanged(); } }
   Q_INVOKABLE bool askHost(const QString &what);
   QString mood() const;

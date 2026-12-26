@@ -28,7 +28,7 @@ Control {
     background: Rectangle { color: Theme.ground }
     contentItem: FocusScope {
         focus: true
-        FaceView { anchors.fill: parent; car: true; topInset: bar.implicitHeight; focus: true
+        FaceView { anchors.fill: parent; car: true; topInset: bar.implicitHeight; bottomInset: arrows.visible ? arrows.height + 2 : 0; focus: true
                    TapHandler { objectName: "face-tap"; onTapped: Presenter.askHost("hear") } // as her orb in the top bar: whoever taps her turns to her
                    faceAt: bar.wraps ? 0 : 0.35 } // her row wrapped: her picture from its top, her eyes lower // her top row over her picture
         Label { // her core gone (stopped, restarting): the driver told, over her face, until her panel is back
@@ -55,6 +55,26 @@ Control {
             background: Rectangle { radius: 8; color: Qt.rgba(0, 0, 0, 0.75) }
             Timer { id: clear; interval: 5000; onTriggered: refusal.text = "" }
             Connections { target: Presenter; function onRefused(what) { refusal.text = what; clear.restart(); } }
+        }
+        Row { // for a bench with a mouse: the two arrows of every window of the car. She is at her largest here, so the one is
+              // dim; the other makes her small, as her button does (small, the System UI has the two in her place)
+            id: arrows
+            objectName: "car-arrows"
+            visible: Presenter.pointer && Presenter.hostAsks
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: 1; bottomMargin: 1 }
+            spacing: 5
+            component Arrow: Rectangle {
+                property string glyph
+                property bool able: true
+                signal tapped()
+                width: 48; height: 48; radius: 24
+                color: press.pressed && able ? Theme.accent : Qt.rgba(0, 0, 0, 0.7)
+                opacity: able ? 1 : 0.35
+                Image { anchors.centerIn: parent; source: "image://icon/" + parent.glyph; sourceSize: Qt.size(24, 24) }
+                MouseArea { id: press; anchors.fill: parent; onClicked: if (parent.able) parent.tapped() }
+            }
+            Arrow { objectName: "car-larger"; glyph: "live:left"; able: false }
+            Arrow { objectName: "car-smaller"; glyph: "live:right"; onTapped: Presenter.askHost("small") }
         }
         CarBar { id: bar; anchors { left: parent.left; right: parent.right; top: parent.top } }
     }

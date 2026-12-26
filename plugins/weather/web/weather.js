@@ -56,9 +56,10 @@ globalThis.__ninaTransport = {
 // Live's card is as high as it likes, for a screen that stands upright; the car's is low. So the graphs get what the line on top and
 // the days leave, but never less than their labels need, nor more than Live's.
 const Live = {PA: 156, PB: 116, PC: 76}, Least = {PA: 66, PB: 60, PC: 24}, Rest = 34 + 74 + 3 * 6 + 14 + 2
+const low = () => innerHeight < Rest + 150 + 8     // a bench with a mouse has arrows under the card: what is between the graphs gives way, not their last line
 function heights() {
     const all = of => of.PA + of.PB + of.PC, share = Math.min(1, Math.max(0, (innerHeight - Rest - all(Least)) / (all(Live) - all(Least))))
-    return {GAP: 6, ...Object.fromEntries(Object.keys(Live).map(k => [k, Math.round(Least[k] + share * (Live[k] - Least[k]))]))}
+    return {GAP: low() ? 5 : 6, ...Object.fromEntries(Object.keys(Live).map(k => [k, Math.round(Least[k] + share * (Live[k] - Least[k]))]))}
 }
 
 let card = null    // Live's, while there is a forecast
@@ -81,6 +82,7 @@ async function graph() {
         both.replaceSync(`.scroll { touch-action: pan-x pan-y !important } .now { height: 34px; box-sizing: border-box; padding: 0 270px 0 10px; gap: 10px }
             .now .ic svg { display: block; width: 34px; height: 34px } .now .big { font-size: 30px; line-height: 1 }
             .now .what { white-space: nowrap; overflow: hidden } .now .what :is(b, span) { overflow: hidden; text-overflow: ellipsis } .now .what b { font-size: 14px; line-height: 17px } .now .what span { display: block; line-height: 16px }
+            @media (max-height: 299px) { .now { height: 30px } .now .ic svg { width: 30px; height: 30px } .now .big { font-size: 26px } .now .what b { line-height: 16px } .now .what span { line-height: 14px } }
             @media (max-width: 600px) { .now { padding-right: 56px } .now .big { width: 62px } :host([marked]) .now .what span { visibility: hidden } }`)
         card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, both]
         // Live's writes its labels anew at each step of a finger; here only when the finger is at another hour, for the engine

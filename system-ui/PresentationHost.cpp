@@ -57,6 +57,11 @@ void PresentationHost::attach(QQuickItem* root) {
             connect(own, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
     }
     connect(&layout_, &LayoutManager::changed, this, &PresentationHost::schedule);     // Nina small or not: a view's room
+    connect(&layout_, &LayoutManager::changed, this, [this] {
+        if (layout_.personaExpanded()) madeRoom_ = false;  // whoever brought her
+        emit sizesChanged();
+    });
+    connect(this, &PresentationHost::changed, this, &PresentationHost::sizesChanged);
     if (settingsSlot_) connect(settingsSlot_, &QQuickItem::heightChanged, this, &PresentationHost::arrange);
     schedule();
 }
@@ -305,6 +310,11 @@ bool PresentationHost::swiped(QTouchEvent* event) {
     return true;
 }
 
+// Whether a point is in a slot of the middle. The strip under it, with a bench's arrows, is the slot's too.
+bool PresentationHost::within(const QQuickItem* slot, QPointF point) const {
+    return slot->boundingRect().adjusted(0, 0, 0, window_->property("arrowRoom").toReal()).contains(slot->mapFromScene(point));
+}
+
 // Whether a finger is down, and where it came down.
 void PresentationHost::fingers(QEvent* event) {
     switch (event->type()) {
@@ -313,7 +323,7 @@ void PresentationHost::fingers(QEvent* event) {
         down_ = true;
         if (!paneFeature_.isEmpty() && !layout_.paneOver())
             for (auto* slot : {homeSlot_.data(), fullSlot_.data(), settingsSlot_.data()})
-                if (slot && slot->isVisible() && slot->contains(slot->mapFromScene(static_cast<QPointerEvent*>(event)->points().first().position())))
+                if (slot && slot->isVisible() && within(slot, static_cast<QPointerEvent*>(event)->points().first().position()))
                     return emit paneTurned();
         break;
     case QEvent::MouseMove:
@@ -359,7 +369,7 @@ bool PresentationHost::eventFilter(QObject* to, QEvent* event) {
     if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
     if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && !layout_.paneOver())
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
-            if (fullSlot_->contains(fullSlot_->mapFromScene(point.position()))) {
+            if (within(fullSlot_, point.position())) {
                 use();
                 break;
             }
@@ -746,6 +756,26 @@ void PresentationHost::refreshCards() {
     arrange();
 }
 
+QVariantMap PresentationHost::sizes() const {
+    const bool nina = layout_.personaExpanded(), pane = layout_.paneShown(), over = layout_.paneOver();
+    const bool full = mode() == "full" && fullItem_ && !over;
+    return {{"pane", QVariantMap{{"shown", pane && ruled()}, {"smaller", true}, {"larger", over ? nina : !projection_.call}}},
+            {"card", QVariantMap{{"shown", full}, {"smaller", !nina}, {"larger", nina}}},
+            {"nina", QVariantMap{{"shown", !nina}, {"smaller", false}, {"larger", !nina}}}};
+}
+
+void PresentationHost::resize(const QString& who, int by) {
+    const bool nina = layout_.personaExpanded();
+    const auto may = sizes()[who].toMap();
+    if (!may["shown"].toBool() || !may[by < 0 ? "smaller" : "larger"].toBool()) return;
+    if (who == "nina") restore();
+    else if (who == "card" || (layout_.paneOver() && (by > 0 || (!nina && madeRoom_)))) {
+        madeRoom_ = by > 0;
+        by < 0 ? persona(true, "orb") : persona(false, "persona");
+    } else if (by < 0 && !layout_.paneOver()) emit paneHidden();  // navigation too, which no swipe takes away: its sign did
+    else emit paneStep(by);
+}
+
 void PresentationHost::setPane(const QString& feature, PaneSize size, bool now) {
     held_ = {feature, size};
     if (now || !down_) layPane();
@@ -782,7 +812,7 @@ void PresentationHost::refreshPane() {
             if (paneItem_ && paneItem_->metaObject()->indexOfSignal("fold()") >= 0)
                 connect(paneItem_, SIGNAL(fold()), this, SIGNAL(paneHidden()), Qt::QueuedConnection);
             for (const char* sign : {"closable", "foldable"})
-                if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled());
+                if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled() && !(pointer_ && sign[0] == 'f'));  // an arrow does it
         }
         if (paneItem_ && paneItem_->metaObject()->indexOfProperty("cornered") >= 0) paneItem_->setProperty("cornered", paneSize_ == PaneSize::Over);
         if (paneItem_) registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
@@ -864,16 +894,17 @@ void PresentationHost::closeCard() { close({}, "card"); }
 
 void PresentationHost::place(QQuickItem* panel, QQuickItem* slot) {
     QPointer<QQuickItem> item = panel;
+    const auto high = [slot] { return slot->height() - slot->property("arrowRoom").toReal(); };  // the pane's arrows are under it, never over it
     item->setParentItem(slot);
     if (item) item->setPosition({0, 0});
-    if (item) item->setSize(slot->size());
+    if (item) item->setSize({slot->width(), high()});
     if (item) item->setVisible(true);
     if (!item) return;
     connect(slot, &QQuickItem::widthChanged, item, [item, slot] {
         if (item && item->parentItem() == slot) item->setWidth(slot->width());
     });
-    connect(slot, &QQuickItem::heightChanged, item, [item, slot] {
-        if (item && item->parentItem() == slot) item->setHeight(slot->height());
+    connect(slot, &QQuickItem::heightChanged, item, [item, slot, high] {
+        if (item && item->parentItem() == slot) item->setHeight(high());
     });
 }
 

@@ -37,6 +37,9 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QRectF markedAt READ markedAt NOTIFY markedChanged FINAL)  // where the right dial stands on the page that is seen; empty: nowhere
     Q_PROPERTY(QStringList configurable READ configurable NOTIFY changed FINAL)  // whose settings are on the settings page
     Q_PROPERTY(QString pane READ pane NOTIFY changed FINAL)  // who has the left pane, seen or folded away
+    Q_PROPERTY(bool pointer READ pointer CONSTANT FINAL)  // a bench with a mouse (IVX_POINTER=1): the windows have arrows
+    // What the arrows of a window can do now: {pane, card, nina: {shown, smaller, larger}}. The card is the one that is open in the middle.
+    Q_PROPERTY(QVariantMap sizes READ sizes NOTIFY sizesChanged FINAL)
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
 
 public:
@@ -65,6 +68,11 @@ public:
     // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
     // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call.
     void setPane(const QString& feature, PaneSize size, bool now = false);
+    bool pointer() const { return pointer_; }
+    QVariantMap sizes() const;
+    // An arrow: one size larger (1) or smaller (-1). For the pane it is the step of two fingers, and past its largest Nina made
+    // small, whom the way back brings again. The card in the middle has Nina's room alone to take and to give back.
+    Q_INVOKABLE void resize(const QString& who, int by);
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -119,6 +127,7 @@ signals:
     // somebody is connected to it; else it opens in the middle.
     void paneAsked(const QString& feature);
     void changed();
+    void sizesChanged();
     void markedChanged();
     void decided(const ivx::experience::Decision& decision);
 
@@ -147,6 +156,7 @@ private:
     void refreshPane();
     void layPane();
     void fingers(QEvent* event);
+    bool within(const QQuickItem* slot, QPointF point) const;
     bool ruled() const;  // somebody answers for the pane
     bool swiped(QTouchEvent* event);  // true: it is the swipe's, and nobody else's
     void place(QQuickItem* item, QQuickItem* slot);
@@ -181,6 +191,8 @@ private:
     PaneSize paneSize_ = PaneSize::Folded;
     std::optional<std::pair<QString, PaneSize>> held_;  // the last answer, while a finger is down
     bool down_ = false, taken_ = false;  // a finger; the one that is told that it is gone
+    const bool pointer_ = qEnvironmentVariable("IVX_POINTER") == "1";
+    bool madeRoom_ = false;  // an arrow made Nina small: the one back brings her
     int swipe_ = 0;  // while the fingers of one are down: the step it is
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QPointer<QObject> window_;

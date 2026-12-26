@@ -62,7 +62,7 @@ elseif(IVX_PANE_RULES)
     target_compile_definitions(systemui PUBLIC IVX_PANE_RULES)
 endif()
 
-set(qml Main.qml TopBar.qml Icon.qml Page.qml Orb.qml PersonaPanel.qml Theme.qml)
+set(qml Main.qml Arrows.qml TopBar.qml Icon.qml Page.qml Orb.qml PersonaPanel.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")
 foreach(file IN LISTS qml)
     get_filename_component(alias "${file}" NAME)

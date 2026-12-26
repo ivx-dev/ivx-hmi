@@ -117,6 +117,7 @@ int main(int argc, char** argv) {
     CHECK(laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina) && wait([&] { return row(false); }));
     QPointer<QQuickItem> box = shell.item("pane")->childItems().last();
     const auto seen = [&] { return box ? box->property("seen").toString() : "gone"; };
+    CHECK(!shell.item("pane.arrows")->isVisible());  // a car has no mouse
     CHECK(box && box->size() == QSizeF(455, 400) && shown(box) == "up|playing|1" && seen() == "open");
     CHECK(shell.item("launcher.test-radio")->property("open").toBool() && !shell.item("launcher.radio")->property("open").toBool());
     // What a view is told of its size goes by the step, never by pixels: half beside a small Nina is the first step too.
