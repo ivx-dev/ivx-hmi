@@ -133,7 +133,7 @@ the middle, and it ends as that does.
 | The host keeps | and says to the rules |
 |---|---|
 | when the middle was last touched or spoken of; a card that came up there for the person or in Nina's answer to them | `turned` at each |
-| that the person opened what is up in the middle | `view_opened` if its tip is `full`; no `turned_back` while it is up; `view_left` when it is a glyph |
+| that the person opened what is up in the middle | `view_opened` if its tip is `full`; no `turned_back` while the view is up and the pane is folded away for it (`room`); `view_left` when it is a glyph |
 | T seconds (10 to begin with) since the last of these, or that the card they turned to is closed | `turned_back` |
 | that a finger is down, and T seconds since the person's last step | nothing: it asks `pane_asked` and lays the answer out when neither holds; an answer with `why(barred)` or `why(in_call)` at once |
 

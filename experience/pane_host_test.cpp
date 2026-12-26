@@ -174,21 +174,29 @@ int main(int argc, char** argv) try {
         t.pane.middle("", {});
         t.pass(20);
         CHECK(t.shows("videos", 1));
-        // Over a film and over navigation: they stay, one step smaller for as long as the view is up.
+        // Over a film and over navigation: they stay, one step smaller, and have their width again ten seconds after the last touch.
         for (const char* who : {"videos", "navigation"}) {
             t.pane.close();
             CHECK(t.asks(who) && t.pane.step(1));
             t.pass(11);
             t.pane.opened(), t.pane.middle("weather", {"weather"});
-            t.pass(60);
             CHECK(t.shows(who, 1) && t.pane.answer().why == "attention");
+            t.pass(6), t.pane.turned(), t.pass(9);
+            CHECK(t.shows(who, 1));
+            t.pass(1);
+            CHECK(t.shows(who, 2));  // the view stays open underneath
             t.pane.middle("", {});
+            t.pane.opened(), t.pane.middle("weather", {"weather"});
+            CHECK(t.shows(who, 1));
+            t.pane.middle("", {});  // closed: at once
             CHECK(t.shows(who, 2));
             // `left`, while it is there: in the middle.
             CHECK(t.pane.ask("web-radio") == W::Middle && t.shows(who, 1));
             t.pane.middle("web-radio", {"web-radio"});
-            t.pass(60);
+            t.pass(9);
             CHECK(t.shows(who, 1));
+            t.pass(1);
+            CHECK(t.shows(who, 2));
             t.pane.middle("", {});
         }
         // Navigation has the left before a film, which goes on in the middle; a film before nobody.
@@ -236,7 +244,7 @@ int main(int argc, char** argv) try {
             if (t.said.size() > count && !person && !gone && now.why == "wanted" && before.feature == now.feature) CHECK(t.time >= stepped + 10);
             // Left alone, it is as the person wants it: nothing more moves.
             if (i % 97 == 0) {
-                t.pane.middle("", {});  // a view that they opened holds it as long as it is up
+                t.pane.middle("", {});  // a radio is folded away as long as a view that they opened is up
                 t.pass(11);
                 const size_t rest = t.said.size();
                 t.pass(5);

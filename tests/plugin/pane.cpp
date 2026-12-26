@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
         QTest::touchEvent(shell.window, screen.get()).release(0, {680, 380});
         CHECK(shell.layout.pane() == Size::Container);
     }
-    CHECK(stays(Size::Container, 2500) && shell.host.active() == "radio.full");  // they opened it: no clock covers it again
+    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500) && shell.host.active() == "radio.full");  // not touched: it stays open underneath
     shell.host.close({}, "persona");
     CHECK(wait([&] { return shell.host.mode() == "home" && shell.layout.pane() == Size::Over; }));
     shell.host.settings();

@@ -54,7 +54,7 @@ the left window, the middle and Nina. `borders_test` walks every state with ever
 
 The policy as rules, held to this implementation: [`rules`](rules/README.md). Of these only the left pane's are asked, by
 [`Pane`](Pane.h): it holds the pane's state in the rules and gives them the car and the call, and it keeps the two times of
-IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the middle after its last sign (a view that they opened there keeps it as long as it is up), and how long
+IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the middle after its last sign (a radio that was folded away for a view they opened there waits for that view's end instead), and how long
 the pane does not come back by itself after a step of theirs. Only that way back waits: a card in answer to the person, a
 picture that may not be shown and a call act at once. Each new answer,
 whose the pane is and its size, goes to one sink; the finger that is down is the shell's. `pane_host_test` walks it scene

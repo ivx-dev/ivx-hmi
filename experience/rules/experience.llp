@@ -310,7 +310,7 @@ stage act {
   see_call [dyn] : free(F) * $wants(over) * $call -o shows(F, beside) * why(in_call).
   %% {F} is wanted over the middle, where the person's attention is: beside it until that has left.
   see_attention [dyn] : free(F) * $wants(over) * $no_call * $attending -o shows(F, beside) * why(attention).
-  %% {F} is wanted over the middle, where the person opened a view: beside it until that is gone.
+  %% {F} is wanted over the middle, where the person opened a view: beside it until their attention has left it.
   see_opened [dyn] : free(F) * $wants(over) * $no_call * $opened -o shows(F, beside) * why(attention).
   %% {F} is over the middle, as the person wants.
   see_over [dyn] : free(F) * $wants(over) * $no_call * $not_attending -o shows(F, over) * why(wanted).

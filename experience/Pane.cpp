@@ -36,7 +36,6 @@ struct Pane::State {
     Car car = Car::Unknown;
     bool call = false;
     std::string up;
-    bool view = false;              // what is up there, or on its way, was opened by the person: no clock ends its time
     double attention = 0;           // the last of what turned them to the middle
     std::optional<double> stepped;  // the last step of theirs
 
@@ -68,7 +67,7 @@ struct Pane::State {
 };
 
 Pane::Pane(const std::string& rules, Sink sink, Clock clock, double seconds)
-    : s_(new State{Rules(rules), std::move(sink), std::move(clock), seconds, {}, 0, Car::Unknown, false, {}, false, 0, {}}) {
+    : s_(new State{Rules(rules), std::move(sink), std::move(clock), seconds, {}, 0, Car::Unknown, false, {}, 0, {}}) {
     s_->rules.put({"+front(home)", "+pane_none", "+not_attending"});
 }
 Pane::~Pane() = default;
@@ -132,7 +131,6 @@ void Pane::middle(const std::string& up, const std::vector<std::string>& open) {
     const auto before = std::exchange(s_->up, up);
     if (up == before) return;
     if (!up.empty()) return turned();
-    s_->view = false;
     if (std::find(open.begin(), open.end(), before) != open.end()) {
         s_->ask("view_left");
         return look(false);
@@ -142,7 +140,6 @@ void Pane::middle(const std::string& up, const std::vector<std::string>& open) {
 }
 
 void Pane::opened() {
-    s_->view = true;
     s_->attention = s_->clock();
     s_->ask("view_opened");
     look(false);
@@ -150,10 +147,8 @@ void Pane::opened() {
 
 void Pane::tick() {
     const bool there = has(s_->rules.state(), "attending") || has(s_->rules.state(), "opened");
-    if (there && !(s_->view && !s_->up.empty()) && s_->clock() >= s_->attention + s_->seconds) {  // nor did it come up
-        s_->view = false;
-        s_->ask("turned_back");
-    }
+    const bool room = said_.why == "room" && !s_->up.empty();  // folded away for a view that is up: that has no clock
+    if (there && !room && s_->clock() >= s_->attention + s_->seconds) s_->ask("turned_back");
     look(false);
 }
 
@@ -165,7 +160,6 @@ Pane::Where Pane::ask(const std::string& feature) {
     const auto a = s_->ask("ask_pane(" + k->second.name + ")", with);
     if (a.denied) return Where::Denied;
     if (!within(a.said, "in_middle").first.empty()) {
-        s_->view = true;
         turned();
         return Where::Middle;
     }

@@ -51,7 +51,7 @@ public:
     // The person opens it, or taps its tab. Middle: the pane is taken, and it opens there.
     Where ask(const std::string& feature);
     // The person opens a view in the middle whose tip is `full`: it has all that is free. A pane that loses nothing by it is folded
-    // away, any other is beside the middle at most, both until that view is gone or the person asks for the pane.
+    // away until that view is gone or the person asks for the pane. Any other is beside the middle at most, as for a card.
     void opened();
 
     // What else the person asks. False: refused, or nothing moved.
