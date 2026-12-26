@@ -102,7 +102,7 @@ static const char* const Here =
 struct Shop {
     QJsonArray plugins;
     int number = 0;
-    QString until = QDateTime::currentDateTimeUtc().date().addDays(20).toString(Qt::ISODate);
+    QString until = "9999-12-31";  // as market/release.py says it: a listing does not end
     QByteArray mark = "SIGNED\n";
     QJsonObject version(const QByteArray& name, const QByteArray& v, const QByteArray& flags = {}, const QJsonObject& edit = {}) {
         const QByteArray bytes = "SIGNED\n" + name + " " + v + "\nname: " + name + "\nversion: " + v + "\ntargets: [ivx]\n" + flags;

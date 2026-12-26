@@ -22,7 +22,8 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
   Without it the car has no marketplace.
 - **Whose a file is says `ivx-bundle`** (meta-ivx-emu, the update module): the listing and each package are Mender artifacts signed by the release key, checked by
   Mender's own tool against the keys of the car's security zone. No code here looks at a signature.
-- The listing (schema 2) has a `number`, which never goes down, and `valid_until`. Past that day nothing is installed from it, and nothing removed.
+- The listing (schema 2) has a `number`, which never goes down, and `valid_until`: 9999-12-31, as a listing does not end. (One
+  with a nearer day is for tests: past it nothing is installed from it, and nothing removed.)
   The day is that of the car's own clock. A board without a clock that runs on (the Pi) may be behind until it has the time, so an old listing is kept out only as well as that clock is right.
 - A version fits when it names this shell's interface (`plugins/INTERFACE`), this Qt and this machine, and needs nothing that the car lacks. Never an older one than is there.
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
