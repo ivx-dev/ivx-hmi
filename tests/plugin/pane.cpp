@@ -93,6 +93,10 @@ int main(int argc, char** argv) {
     parked(Car::Parked);
     CHECK(wait([&] { return shell.host.textAllowed(); }));
 
+    // A card that draws itself opens its plugin as one in a frame does.
+    CHECK(shell.host.card("test-radio")->property("expandable").toBool() && QMetaObject::invokeMethod(shell.host.card("test-radio"), "expand") && is(Size::Container) && shell.host.pane() == "test-radio");
+    emit shell.host.paneClosed();
+    CHECK(is(Size::Folded) && wait([&] { return shell.host.pane().isEmpty() && shell.host.card("test-radio"); }));
     CHECK(shell.host.pane().isEmpty() && tap("launcher.test-radio") && is(Size::Container));
     CHECK(shell.host.pane() == "test-radio" && shell.host.mode() == "home" && shell.host.stack().isEmpty());
     shot("rules-container");

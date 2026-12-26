@@ -3,6 +3,8 @@ import QtQuick
 // Draws what the module answers, and says when it may be old.
 Item {
     required property QtObject model
+    property bool expandable: false  // as a card with a look of its own has them: there is no frame around it
+    signal expand
     readonly property string shown: model.link + "|" + (model.state.state ?? "-") + "|" + (model.state.revision ?? "-")
     property string past: ""  // every value shown, for what lasts only a moment
     onShownChanged: past += shown + " "

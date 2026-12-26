@@ -441,6 +441,7 @@ void PresentationHost::personaPlaced() {
     if (component_ && component_->placement() == PersonaComponent::Placement::Pending) return;
     awaitingPersona_.reset();
     settlePersona(d);
+    schedule();  // the layout has settled: it is reported
 }
 
 // One rule for the immediate and the delayed path. The component's latest
@@ -1002,7 +1003,11 @@ void PresentationHost::arrange() {
 }
 
 void PresentationHost::expandCard() {
-    if (const auto* app = features_.snapshot().find(sender()->property("plugin").toString()))
+    // Whose card it is the shell knows: one with a look of its own has no frame that could say it.
+    QString id;
+    for (auto card = cards_.cbegin(); card != cards_.cend(); ++card)
+        if (card.value() == sender()) id = card.key();
+    if (const auto* app = features_.snapshot().find(id))
         if (const auto* full = app->first("full")) select(full->id, "card");
 }
 

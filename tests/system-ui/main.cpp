@@ -594,9 +594,17 @@ int main(int argc, char** argv) {
     CHECK(host.status().contains("did not follow the layout") && host.status().contains("5,6 20x20"));
     CHECK(wait([&] { return item("orb")->isVisible() && rect("persona").isNull(); }));
     CHECK(wait([&] { return healthy() && !nina.shown(); }));
+    QString line;
+    const auto lines = QObject::connect(&host, &ivx::ui::PresentationHost::reported, &app, [&](const QString& l) { line = l; });
     CHECK(mode("ok") && swap());
     CHECK(wait([&] { return settled() && projection().appliedPersona; }));
     CHECK(nina.shown() && nina.appliedRect() == region());
+    // The journal's line of the layout comes once her window has followed, both ways.
+    CHECK(wait([&] { return line.contains(R"("nina":{"open":true,"rect":[)"); }));
+    CHECK(swap() && wait([&] { return settled() && !projection().appliedPersona; }) && wait([&] { return line.contains(R"("nina":{"open":false,"rect":null})"); }));
+    line.clear();
+    CHECK(swap() && wait([&] { return settled() && projection().appliedPersona; }) && wait([&] { return line.contains(R"("nina":{"open":true,"rect":[)"); }));
+    QObject::disconnect(lines);
     std::puts("PASS NINA-P03 a wrong rectangle fails the decision and the layout reverts");
 
     // A duplicate answer changes nothing and is not a second confirmation.
