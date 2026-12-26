@@ -17,6 +17,7 @@ Content {
     function leave() { anchors.fill = undefined }       // before another Frame takes it
     property bool listens: false
     property bool renewed: false                        // IVI Core ends its process itself (WebPages.cpp)
+    property bool unseen: false                         // so ended while nobody saw it: loaded again when it is seen
     property var ends: []                               // of its process, ms, those of the last minute
     readonly property bool stopped: ends.length >= 3
     readonly property Item view: web                    // WebPages.cpp bounds what its process uses
@@ -107,7 +108,11 @@ Content {
         id: web
         objectName: "page"
         visible: !content.stopped
-        onVisibleChanged: if (visible) content.coming = 8
+        onVisibleChanged: {
+            if (!visible) return
+            content.coming = 8
+            if (content.unseen) content.unseen = false, reload()
+        }
         parent: content.contentItem
         width: content.width
         height: content.whole ? content.height : Math.max(content.link.height, 1)
@@ -156,7 +161,11 @@ Content {
             content.listens = false
             if (content.renewed) {              // no fault of a page
                 content.renewed = false
-                return again.start()
+                // Not loaded again while nobody sees it: so loaded, the settings page stayed blank when it was shown on the car
+                // (a test guest, 26 December 2026), and it would take again what the renewal freed. Seen, it is loaded.
+                if (visible) return again.start()
+                content.unseen = true
+                return
             }
             const now = Date.now()
             content.ends = content.ends.filter(at => now - at < 60000).concat(now)

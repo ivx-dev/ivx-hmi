@@ -2,7 +2,8 @@
 // changed): this is put in from outside before it begins (ivi-core/web/WebPages.cpp), as Nina Qt does on a desktop
 // (nina-qt qml/SettingsWeb.qml). Nothing here touches a card. What it gives:
 //   - her transport (/-/nina.js, before this), with the plugins of this car as data in the fields that Live has for its own;
-//   - one style: Live's tabs and the cards that only a host has are not shown;
+//   - one style: Live's tabs and the cards that only a host has are not shown, and the Plugins card's list is not a box that
+//     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026);
 //   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does.
 "use strict"
 ;(() => {
@@ -27,7 +28,8 @@ const notHere = ["nina-android"]
 const style = new CSSStyleSheet()
 style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin]), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
 { display: none !important; }
-html, body { font-family: "Roboto Flex", sans-serif; }`)
+html, body { font-family: "Roboto Flex", sans-serif; }
+nina-plugins-card { --list-height: none; }`)
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
 
 // Live asks for more at once than a plugin's view takes (NodeModel.h, MaxCalls): what is over waits its turn, as in a browser.
@@ -73,14 +75,26 @@ let told = null             // her settings as she told them last
 const Shop = "ivx"
 const later = (a, b) => a.localeCompare(b, "en", {numeric: true}) > 0
 const Doing = {install: name => `installing ${name}…`, remove: name => `uninstalling ${name}…`, refresh: () => "checking the marketplaces…"}
+// What a person's change of one plugin is doing, and what came of it, in that plugin's own row: Live says it only beside Check
+// again, a screen below the row that was pressed (a test guest, 26 December 2026; revisor's decision, s-854bd641). While the
+// marketplace is at it, and as long as it tells its last (two minutes, market/README.md): "Installed", "Removed", or why not.
+const Came = {install: "Installed", remove: "Removed"}
+function noted(name) {
+    if (!shop.there) return ""
+    if (shop.doing?.name === name) return Doing[shop.doing.what]?.(name) ?? ""
+    const last = shop.last
+    if (last?.name !== name || !Came[last.what]) return ""
+    return last.done ? Came[last.what] : last.said || ""
+}
+const about = (text, name) => [text, noted(name)].filter(Boolean).join(" · ")
 function rows() {
     if (!shop.there) return {available: car.map(({name, version, category, about}) => ({name, version, category, description: about, builtin: true})), installed: []}
     const newest = ({name, version}) => (offer => offer && shop.valid && later(offer.version, version) ? offer.version : version)(shop.offers.find(one => one.name === name))
     return {available: [
-        ...car.map(one => ({name: one.name, version: newest(one), category: one.category, description: one.about, marketplace: Shop,
+        ...car.map(one => ({name: one.name, version: newest(one), category: one.category, description: about(one.about, one.name), marketplace: Shop,
             ...(one.removable ? {installed: true} : {builtin: true, shipped: true, shipped_version: one.version})})),
         ...shop.offers.filter(offer => shop.valid && !car.some(one => one.name === offer.name))
-            .map(({name, version, category, about}) => ({name, version, category, description: about, marketplace: Shop}))],
+            .map(offer => ({name: offer.name, version: offer.version, category: offer.category, description: about(offer.about, offer.name), marketplace: Shop}))],
         installed: car.filter(one => one.removable).map(one => ({name: one.name, marketplace: Shop, version: one.version,
             state: one.process || one.state !== "ready" ? one.state : "", error: one.why}))}
 }
@@ -171,8 +185,12 @@ async function change(action, name) {
     const answer = await ivx.call(Changes[action], name ? {name} : {}).catch(() => null)
     if (!answer) return {error: "no answer: nobody knows whether it is done"}
     if (!answer.done) return {error: answer.said}
-    do await new Promise(yes => setTimeout(yes, 1000)), await visit()
-    while (shop.doing.what === what && shop.doing.name === name)
+    for (;;) {      // each look while it is at it, the row says so; what came of it is told below, with `wrong` known
+        await visit()
+        if (shop.doing?.what !== what || shop.doing?.name !== name) break
+        say()
+        await new Promise(yes => setTimeout(yes, 1000))
+    }
     wrong = shop.last.what === what && shop.last.name === name && !shop.last.done ? shop.last.said : ""
     tell(await look() || true)
     return wrong ? {error: wrong} : {ok: true}

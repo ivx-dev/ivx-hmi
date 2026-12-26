@@ -58,6 +58,27 @@ sh_test(
     data = ["//:nina-qt/qt/qml/SettingsWeb.qml", "@settings//:live", "@settings//:live.sha256", "@settings//:web/car.js"],
 )
 
+# The car's marketplace in Settings, the faults of 26 December 2026 (own/settings_market.cpp). Run by hand: not in CI until
+# the owner's test escalation (revisor, s-854bd641).
+SETTINGS_MARKET = [
+    ":settings_market_check",
+    "@pero_theia//platform/supervisor/main:supervisor",
+    "//audiod:ivx-audiod-fixture",
+    ":core_host",
+    "@settings//:settings.tar",
+    "@settings//apps/SettingsPlugin/main:nina_settings",
+    "@settings//:config/nina_settings.json",
+]
+
+sh_test(
+    name = "settings_market_manual_test",
+    size = "medium",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath %s)" % p for p in SETTINGS_MARKET],
+    data = SETTINGS_MARKET + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime", "@roboto_flex//file"],
+    tags = ["manual", "block-network", "resources:tipc:1"],
+)
+
 node_plugin("timers", "Timers", served = True)
 
 node_plugin("agenda", "Agenda", served = True)

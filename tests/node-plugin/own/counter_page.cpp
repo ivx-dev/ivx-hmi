@@ -185,9 +185,12 @@ int main(int argc, char** argv) {
     QTest::qWait(8000);
     CHECK(Rig::renderers() == large);
     js("counter", "(ivx.look({on: false}), 1)");
-    CHECK(rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != large; }, 15000) && core.ask("unhide counter") == "ok");
+    // Not loaded again until it is seen (Page.qml, `unseen`: so loaded, the settings page stayed blank on the car, 26 Dec 2026).
+    CHECK(rig.wait([&] { return Rig::renderers() != large; }, 15000));
+    QTest::qWait(3000);
+    CHECK(Rig::renderers().isEmpty() && core.ask("unhide counter") == "ok");
     CHECK(says("counter", Shown, count()) && says("counter", "typeof eaten", "undefined"));
-    std::puts("PASS WP-13 much memory: a new process when nobody looks at a page and nothing goes on in one, and not before");
+    std::puts("PASS WP-13 much memory: a new process when nobody looks at a page and nothing goes on in one, and not before; the page is loaded again when it is seen");
 
     for (int time = 1; time <= 3; ++time) {
         const auto old = Rig::renderers();
