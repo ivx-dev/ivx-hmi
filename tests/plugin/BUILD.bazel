@@ -5,7 +5,7 @@ exports_files(["Support.h", "pane.cpp", "run.sh", "ui.cpp"])
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
-BESIDE = ["libmusic-view.so", "libnavigation-view.so"]  # beside the first in the left pane's test
+BESIDE = ["libmusic-view.so", "libnavigation-view.so", "libplain-view.so"]  # beside the first in the left pane's test
 
 UI = [
     "//system-ui:plugin_ui_check",
@@ -72,7 +72,7 @@ PANE = [
 
 sh_test(
     name = "pane_ui_test",
-    size = "small",
+    size = "medium",  # every pair of the left window, in real time
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in PANE],
     data = PANE,

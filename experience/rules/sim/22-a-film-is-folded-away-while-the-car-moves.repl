@@ -7,6 +7,7 @@ do +no_call
 do +car_is(parked)
 do +able(film)
 do +kind_is(stays)
+do +rank_is(second)
 do +sight_is(parked_only)
 do +ask_pane(film)
 run

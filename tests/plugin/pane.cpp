@@ -1,4 +1,4 @@
-// The left pane under its rules in the System UI (IVX-HMI 20.11a to 20.11c): what a person does there, and what the car and a call do.
+// The left pane under its rules in the System UI (IVX-HMI 20.11a to 20.11d): what a person does there, and what the car and a call do.
 // The rules' two times are a second here, not ten.
 #include "Shell.h"
 #include "Support.h"
@@ -28,21 +28,22 @@ struct Said : ivx::PluginNodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 9);
+    CHECK(argc == 10);
     qputenv("IVX_POINTER", "1");  // a bench: the windows have arrows
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
-    text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays, parked: true}");
+    text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays, parked: true, priority: 2}");
     CHECK(install(root, "test-radio", argv[2], text));
-    // Beside this film: a radio of the left pane, whose full view goes to the edge, and a navigation.
+    // Beside this film: a radio of the left pane, whose full view goes to the edge, a navigation, and one without a priority.
     const auto beside = [&](const QByteArray& name, const QByteArray& module, const char* library, const QByteArray& folded) {
         auto more = manifest(name, module).replace("order: 20", "order: 50").replace("Test radio", name.mid(5));
         more.replace("{id: full, kind: full}, {id: card, kind: card}", "{id: full, kind: full, head: false, edge: true}, {id: card, kind: card}, {id: pane, kind: pane, folded: " + folded + "}");
         return install(root, name, library, more);
     };
-    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays, on_full: fold") && beside("test-navigation", "TestNavigation.View", argv[8], "returns"));
+    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays, on_full: fold, priority: 2") && beside("test-navigation", "TestNavigation.View", argv[8], "returns, priority: 1") &&
+          beside("test-plain", "TestPlain.View", argv[9], "returns"));  // it says no priority
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
 
@@ -358,6 +359,24 @@ int main(int argc, char** argv) {
             shot(nina ? "tips-open" : "tips-small");
             CHECK(clear());
         }
+        // 20.11d, every pair: an opening never takes the left from one of the same priority or a higher one.
+        const std::pair<const char*, int> all[] = {{"test-navigation", 1}, {"test-radio", 2}, {"test-music", 2}, {"test-plain", 3}};
+        for (const bool nina : {true, false}) for (const bool wide : {false, true}) for (const auto& [there, first] : all) for (const auto& [next, second] : all) {
+            if (there == next) continue;
+            CHECK(clear());
+            nina ? shell.host.restore() : shell.host.minimize();
+            open(there);
+            CHECK(stands(there, "home", nina));
+            if (wide) emit shell.host.paneStep(1);
+            CHECK(is(wide ? Size::Over : Size::Container));
+            open(next);
+            const bool takes = second < first;
+            if (!stands(takes ? next : there, takes ? there : next, nina)) qCritical() << there << "wide" << wide << "and then" << next;
+            CHECK(stands(takes ? next : there, takes ? there : next, nina) && shell.layout.pane() == Size::Container);
+            CHECK(shell.host.stack().size() == 1 && !said.contains("folded"));  // each is there once, and nothing is folded or closed
+        }
+        CHECK(clear());
+        std::puts("PASS UI-PR-13 the priorities: every pair, with Nina open and small, beside the middle and over it; who has the same or a higher one stays on the left, the other is in the middle");
         shell.host.restore();
         CHECK(stands("", "home", true));
         // Nothing opens or moves under a finger that is down.

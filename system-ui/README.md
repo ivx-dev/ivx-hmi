@@ -131,7 +131,8 @@ What the pane covers entirely is not drawn: `Over` the middle, the cards of Home
 **Where a plugin opens** (20.11c) is its tip, read from its manifest when the person opens it: with a presentation of the kind `pane` the left
 window, else (`viewOpened`) the middle with all that is free. The rules answer with what stands on the screen: one that says
 `on_full: fold` (a radio) is folded away for a
-view in the middle and is back after it, a film and navigation stay, and navigation has the left before a film, which goes on in the middle
+view in the middle and is back after it, a film and navigation stay. Of two that would like the left window the one with the higher `priority` has it,
+and of the same priority the one that was there first (20.11d); the other is in the middle, one that has to go there goes on
 without beginning anew if its page `moves` (`middle` of `setPane`). While a finger is down nothing opens and nothing moves, but for a picture that
 may not be shown and a call.
 One finger never asks for a size, but at the largest one, where the

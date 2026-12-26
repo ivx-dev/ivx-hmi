@@ -1,6 +1,6 @@
 #pragma once
 
-// The left pane's host (IVX-HMI 20.11a, and the tip `left` of 20.11c): it holds the pane's state in the rules of rules/experience.llp, asks them, and
+// The left pane's host (IVX-HMI 20.11a, the tip `left` of 20.11c, the priorities of 20.11d): it holds the pane's state in the rules of rules/experience.llp, asks them, and
 // keeps what is a clock's: how long the person's attention stays in the middle, and how long the pane does not come
 // back by itself after a step of theirs. Whose the pane is and how large, the rules say. Plain C++, no Qt; one thread.
 // Not here: the finger that is down. The shell has it, and lays an answer out when there is none, or at once if `now`.
@@ -22,6 +22,7 @@ struct PaneApp {
     bool parkedOnly = false;  // its picture may be shown only while the car is known to be parked
     bool givesWay = false;    // on_full: fold: folded away for an opened view that would like all that is free
     bool able = true;         // neither off nor failed
+    int priority = 0;         // for the pane: 1 the first, 2 the second, 0 none
 };
 
 struct PaneAnswer {

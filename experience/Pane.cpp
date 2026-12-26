@@ -57,7 +57,8 @@ struct Pane::State {
     }
     Rules::Atoms about(const Known& k) const {
         return {(k.app.able ? "able(" : "unable(") + k.name + ")", std::string("kind_is(") + (k.app.returns ? "returns)" : "stays)"),
-                std::string("sight_is(") + (k.app.parkedOnly ? "parked_only)" : k.app.givesWay ? "gives_way)" : "anytime)")};
+                std::string("sight_is(") + (k.app.parkedOnly ? "parked_only)" : k.app.givesWay ? "gives_way)" : "anytime)"),
+                std::string("rank_is(") + (k.app.priority == 1 ? "first)" : k.app.priority == 2 ? "second)" : "unranked)")};
     }
     std::string occupant() const { return identity(within(rules.state(), "pane").first); }
     std::string identity(const std::string& name) const {

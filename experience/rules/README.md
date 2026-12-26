@@ -70,17 +70,17 @@ the protocol: which request was refused as old or foreign, and which decision L7
 
 ## The left pane
 
-The second side window, the mirror of Nina's (ivx-docs HMI 20.11a, and where an application opens, 20.11c): whose it is, how large the person wants it and how
+The second side window, the mirror of Nina's (ivx-docs HMI 20.11a, where an application opens, 20.11c, and who keeps the left, 20.11d): whose it is, how large the person wants it and how
 large it is shown. **These rules have no reference in C++: they are the definition**, and `pane_test` holds them to
 both written out once more. They are there when the host puts `pane_none` and `not_attending` beside `front(home)`;
 without the two, no rule of the pane can fire and the 44 rules above are as they were.
 
 | | Atoms | |
 |---|---|---|
-| State | `pane_none` or `pane(F, K, V)` | exactly one; `K` is `returns` or `stays`, `V` is `anytime`, `gives_way` or `parked_only`, both from `plugin.yaml`. The occupant is none of `shut`, `docked`, `up` |
+| State | `pane_none` or `pane(F, K, V, N)` | exactly one; `K` is `returns` or `stays`, `V` is `anytime`, `gives_way` or `parked_only`, `N` is `first`, `second` or `unranked` (`priority: 1`, `2`, none), all from `plugin.yaml`. The occupant is none of `shut`, `docked`, `up` |
 | | `wants(folded)`, `wants(beside)`, `wants(over)` | with an occupant, exactly one: the size the person wants. Only a person's request changes it |
 | | `attending`, `opened` or `not_attending` | exactly one: the person's attention is in the middle; it is there on a view that they opened and that would like all that is free (its tip is `full`) |
-| Readings | `kind_is(K)`, `sight_is(V)` | with `ask_pane` and `claim_pane` |
+| Readings | `kind_is(K)`, `sight_is(V)`, `rank_is(N)` | with `ask_pane` and `claim_pane` |
 | | `car_is(...)` | with `ask_pane`, `step` and `pane_asked` |
 | | all that goes with `claim` | with `claim_pane` |
 | Requests | `ask_pane(F)`, `claim_pane(F)` | a person opens the application or taps its tab; Nina's tool of it succeeded |
@@ -116,13 +116,17 @@ where nothing would be seen of it.
 | folded away for a view (`room`) | beside, and the view keeps its place | not taken | not taken | not taken |
 
 `ask_pane(F)` of the occupant itself (its tab) brings it beside the middle when it was folded away. A new occupant
-begins beside the middle. **Where another application opens** that would like the pane (20.11c):
+begins beside the middle. **Where another application opens** that would like the pane (20.11c, 20.11d): *an opening never takes the pane
+from an occupant whose priority is the same or higher*, however large it is.
 
-| the pane is | `F` stays | `F` returns (navigation) |
-|---|---|---|
-| nobody's, or nothing is seen of its occupant | the pane; the occupant leaves it | the same |
-| of one that is seen and stays (a film, a radio) | the middle | the pane; the occupant goes on in the middle |
-| of one that is seen and returns | the middle | the middle |
+| the pane is | `F` is `first` (navigation) | `second` (a film, a radio) | `unranked` |
+|---|---|---|---|
+| nobody's, or nothing is seen of its occupant | the pane; the occupant leaves it | the same | the same |
+| of one that is seen and `first` | the middle | the middle | the middle |
+| of one that is seen and `second` | the pane; the occupant goes on in the middle | the middle | the middle |
+| of one that is seen and `unranked` | the pane; the occupant goes on in the middle | the same | the middle |
+
+So no opening takes navigation off the screen: it is one step smaller at most, beside what was opened. Only the person folds it away or closes it.
 
 One whose picture may not be shown now is not opened at all. Nina's does not take a pane that is taken: it is a card in
 the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.

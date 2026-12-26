@@ -1,4 +1,4 @@
-// The left pane's rules alone (ivx-docs HMI 20.11a, 20.11c): every state that three applications can reach, with every request
+// The left pane's rules alone (ivx-docs HMI 20.11a, 20.11c, 20.11d): every state that three applications can reach, with every request
 // in it, held to what always holds. Nothing here is taken from the rules: what the pane shows and what a step does are
 // written out once more below, in C++, and the rules must say the same.
 //   pane_test IMAGE
@@ -12,7 +12,7 @@
 using ivx::experience::Rules;
 using Atoms = Rules::Atoms;
 
-// How many states three applications reach, in each of the three walks. Another number: look what changed, then write it here.
+// How many states three applications reach, in each of the four walks. Another number: look what changed, then write it here.
 constexpr size_t States = 1944;
 
 static int bad = 0;
@@ -29,14 +29,15 @@ static bool has(const Atoms& atoms, const std::string& atom) { return std::count
 
 // An application as its plugin.yaml says it: what a step smaller means, and when its picture may be shown.
 struct App {
-    std::string name, kind, sight;
+    std::string name, kind, sight, rank;
 };
-static const App Film{"film", "stays", "parked_only"}, Nav{"nav", "returns", "anytime"}, Radio{"radio", "stays", "gives_way"}, Plain{"plain", "stays", "anytime"}, Auto{"auto", "returns", "anytime"};
+static const App Film{"film", "stays", "parked_only", "second"}, Nav{"nav", "returns", "anytime", "first"}, Radio{"radio", "stays", "gives_way", "second"}, Plain{"plain", "stays", "anytime", "unranked"},
+    Other{"other", "returns", "anytime", "unranked"}, Auto{"auto", "returns", "anytime", "first"};
 static std::vector<App> apps;
 
 // The pane as the state has it.
 struct Pane {
-    std::string of, kind, sight;  // nobody's: of is empty
+    std::string of, kind, sight, rank;  // nobody's: of is empty
     int wants = -1;               // 0 folded, 1 beside the middle, 2 over it
     int middle = 0;               // the person's attention there: 0 none, 1 it is there, 2 on a view that they opened for all that is free
 };
@@ -45,8 +46,8 @@ static Pane pane(const Atoms& state) {
     Pane p;
     for (const auto& a : state) {
         if (begins(a, "pane(")) {
-            const auto c1 = a.find(','), c2 = a.find(',', c1 + 1);
-            p.of = a.substr(5, c1 - 5), p.kind = a.substr(c1 + 1, c2 - c1 - 1), p.sight = a.substr(c2 + 1, a.size() - c2 - 2);
+            const auto c1 = a.find(','), c2 = a.find(',', c1 + 1), c3 = a.find(',', c2 + 1);
+            p.of = a.substr(5, c1 - 5), p.kind = a.substr(c1 + 1, c2 - c1 - 1), p.sight = a.substr(c2 + 1, c3 - c2 - 1), p.rank = a.substr(c3 + 1, a.size() - c3 - 2);
         }
         for (int s = 0; s < 3; ++s) if (a == std::string("wants(") + Size[s] + ")") p.wants = s;
         p.middle += a == "attending" ? 1 : a == "opened" ? 2 : 0;
@@ -80,14 +81,16 @@ static bool moves(const std::string& way, const Pane& p, bool call, bool parked)
     return s.size == 0;  // forth
 }
 
-// WHERE AN APPLICATION WITH THE TIP `left` OPENS (20.11c), if another has the pane: whose the pane is then, and whether that
+// WHERE AN APPLICATION WITH THE TIP `left` OPENS (20.11c, 20.11d): it never takes the pane from one whose priority is the same
+// or higher. If another has the pane: whose the pane is then, and whether that
 // other one goes on in the middle.
 struct Seat {
     bool pane = true, before = false;
 };
 static Seat seat(const App& a, const Pane& p, bool call, bool parked) {
     if (p.of.empty() || shown(p, call, parked).size == 0) return {};                       // free, or nothing is seen of it
-    if (a.kind == "returns" && p.kind == "stays") return {true, true};                      // navigation, before a film or the radio
+    const auto number = [](const std::string& rank) { return rank == "first" ? 1 : rank == "second" ? 2 : 3; };
+    if (number(a.rank) < number(p.rank)) return {true, true};
     return {false, false};
 }
 
@@ -115,10 +118,10 @@ static void walk(const char* image, std::vector<App> of) {
             for (const auto& a : apps) {
                 const auto able = can + "(" + a.name + ")";
                 for (const char* r : {"ask", "switch", "close", "rested", "faded", "gone"}) requests.push_back({r, a.name, {able}});
-                for (const char* car : {"parked", "driving"}) requests.push_back({"ask_pane", a.name, {able, "kind_is(" + a.kind + ")", "sight_is(" + a.sight + ")", std::string("car_is(") + car + ")"}});
+                for (const char* car : {"parked", "driving"}) requests.push_back({"ask_pane", a.name, {able, "kind_is(" + a.kind + ")", "sight_is(" + a.sight + ")", "rank_is(" + a.rank + ")", std::string("car_is(") + car + ")"}});
                 for (const char* settings : {"at_settings", "not_at_settings"}) {
                     requests.push_back({"claim", a.name, {able, settings}});
-                    requests.push_back({"claim_pane", a.name, {able, settings, "kind_is(" + a.kind + ")", "sight_is(" + a.sight + ")"}});
+                    requests.push_back({"claim_pane", a.name, {able, settings, "kind_is(" + a.kind + ")", "sight_is(" + a.sight + ")", "rank_is(" + a.rank + ")"}});
                 }
             }
             if (can == "able") {  // of what is about no application: once
@@ -210,7 +213,8 @@ static void walk(const char* image, std::vector<App> of) {
                         check(shown(is, in_call, parked).size == 1, "it was opened and is not seen: " + say);
                         check(was.of.empty() || shown(was, in_call, parked).size == 0 || moves_on, "one that was seen is gone from the screen: " + say);
                     }
-                    check(!(was.kind == "returns" && shown(was, in_call, parked).size > 0) || is.of == was.of, "navigation lost the pane: " + say);
+                    check(!(was.rank == "first" && shown(was, in_call, parked).size > 0) || (is.of == was.of && shown(is, in_call, parked).size > 0), "navigation lost the pane: " + say);
+                    check(app.rank != "unranked" || was.of.empty() || shown(was, in_call, parked).size == 0 || is.of == was.of, "one without a priority took the pane: " + say);
                 } else {
                     // (1) what the person wants changes only by the person; attention only by the host's word or a step.
                     check(is.middle == was.middle || (name == "claim_pane" && was.of.empty() && is.middle == std::min(1, was.middle)), "attention changed by itself: " + say);
@@ -234,7 +238,8 @@ int main(int argc, char** argv) try {
     if (argc < 2) return 2;
     walk(argv[1], {Film, Nav, Radio});
     walk(argv[1], {Nav, Auto, Radio});  // two that return: Android Auto beside navigation
-    walk(argv[1], {Film, Plain, Radio});  // one that stays and does not say that it gives way: it is not folded away
+    walk(argv[1], {Film, Plain, Radio});  // one that stays and does not say that it gives way: it is not folded away; and has no priority
+    walk(argv[1], {Nav, Plain, Other});   // two without a priority, one of which returns: that alone displaces nobody
     if (!bad) std::puts("PASS the pane: in every state one rule at most, a sound screen, shown as defined, a step is one step or none");
     return bad != 0;
 } catch (const std::exception& e) {

@@ -18,6 +18,7 @@ struct PresentationDescriptor {
     bool givesWay = false;    // of a pane: folded away for a view that the person opens for all that is free (on_full: fold)
     bool returns = false;     // of a pane: folded away by a person it comes back by itself, or stays so
     bool parkedOnly = false;  // of a pane: its picture is shown only while the car is known to be parked
+    int priority = 0;         // of a pane: who keeps the left window (ivx-docs HMI 20.11d): 1 the first, 2 the second, 0 none
     bool edge = false;        // drawn from edge to edge
 };
 

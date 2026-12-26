@@ -57,7 +57,7 @@ private:
         std::vector<exp::PaneApp> apps;
         for (const auto& app : features_.snapshot().applications)
             if (const auto* pane = app.first("pane"))
-                apps.push_back({app.id.toStdString(), pane->returns, pane->parkedOnly, pane->givesWay, app.state != "Disabled" && app.state != "Stopping" && app.state != "Failed"});
+                apps.push_back({app.id.toStdString(), pane->returns, pane->parkedOnly, pane->givesWay, app.state != "Disabled" && app.state != "Stopping" && app.state != "Failed", pane->priority});
         pane_->apps(apps);
     }
     void look() {

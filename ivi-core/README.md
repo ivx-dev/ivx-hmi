@@ -70,6 +70,8 @@ view:
                                                 # `stays` so (a film, the radio) or `returns` by itself (navigation);
                                                 # `on_full: fold`: it is folded away when the person opens a view that has all that is free,
                                                 # and is back after it (the radio). Without it, it stays beside that view;
+                                                # `priority: 1` (navigation, Android Auto) or `2` (a film, the radio): an opening never takes the left
+                                                # window from one of the same priority or a higher one; without it, from nobody;
                                                 # `parked: true`: its picture is shown only while the car is known to be parked
   ui: [/ui/play]                # what the view may call
 system:
