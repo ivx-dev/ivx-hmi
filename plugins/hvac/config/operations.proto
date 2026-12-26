@@ -10,4 +10,12 @@ service HvacControl {
     rpc Warmer(HvacWarmer) returns (HvacAnswer);
     rpc Cooler(HvacCooler) returns (HvacAnswer);
     rpc Fan(HvacFan) returns (HvacAnswer);
+    rpc AirFlow(HvacAir) returns (HvacAnswer);
+    rpc Recirculation(HvacRecirculation) returns (HvacAnswer);
+    rpc FrontDefroster(HvacFrontDefroster) returns (HvacAnswer);
+    rpc RearDefroster(HvacRearDefroster) returns (HvacAnswer);
+    rpc Power(HvacPower) returns (HvacAnswer);
+    rpc Automatic(HvacAutomatic) returns (HvacAnswer);
+    rpc Sync(HvacSync) returns (HvacAnswer);
+    rpc MaxDefrost(HvacMaxDefrost) returns (HvacAnswer);
 }

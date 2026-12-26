@@ -6,3 +6,11 @@ HVAC_SET:    {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(un
 HVAC_WARMER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], HvacReach_HVAC_HIGHEST: ["reach(at_end)"], "*": ["reach(free)"]}}
 HVAC_COOLER: {field: set_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], HvacReach_HVAC_LOWEST: ["reach(at_end)"], "*": ["reach(free)"]}}
 HVAC_FAN:    {field: fan_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_AIR_FLOW: {field: air_flow_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_RECIRCULATION: {field: recirculation_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_FRONT_DEFROSTER: {field: front_defroster_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_REAR_DEFROSTER: {field: rear_defroster_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_POWER: {field: modes_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_AUTOMATIC: {field: modes_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_SYNC: {field: modes_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}
+HVAC_MAX_DEFROST: {field: modes_reach, atoms: {HvacReach_HVAC_REACH_UNKNOWN: ["reach(unseen)"], HvacReach_HVAC_FIXED: ["reach(fixed)"], "*": ["reach(free)"]}}

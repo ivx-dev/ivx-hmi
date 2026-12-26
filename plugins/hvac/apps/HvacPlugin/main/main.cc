@@ -191,6 +191,22 @@ int main(int argc, char** argv) {
             hvac_plugin_cfg, hvac_plugin);
         config_mux.register_call<HvacFan, HvacAnswer>(
             hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacAir, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacRecirculation, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacFrontDefroster, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacRearDefroster, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacPower, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacAutomatic, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacSync, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
+        config_mux.register_call<HvacMaxDefrost, HvacAnswer>(
+            hvac_plugin_cfg, hvac_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its

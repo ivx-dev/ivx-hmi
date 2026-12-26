@@ -57,6 +57,38 @@ THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacCooler)
 #define THEIA_CODEC_system_hvac_HvacFan
 THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacFan)
 #endif
+#ifndef THEIA_CODEC_system_hvac_HvacAir
+#define THEIA_CODEC_system_hvac_HvacAir
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacAir)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacRecirculation
+#define THEIA_CODEC_system_hvac_HvacRecirculation
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacRecirculation)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacFrontDefroster
+#define THEIA_CODEC_system_hvac_HvacFrontDefroster
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacFrontDefroster)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacRearDefroster
+#define THEIA_CODEC_system_hvac_HvacRearDefroster
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacRearDefroster)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacPower
+#define THEIA_CODEC_system_hvac_HvacPower
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacPower)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacAutomatic
+#define THEIA_CODEC_system_hvac_HvacAutomatic
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacAutomatic)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacSync
+#define THEIA_CODEC_system_hvac_HvacSync
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacSync)
+#endif
+#ifndef THEIA_CODEC_system_hvac_HvacMaxDefrost
+#define THEIA_CODEC_system_hvac_HvacMaxDefrost
+THEIA_DECLARE_REMOTE_CODEC(system_hvac_HvacMaxDefrost)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `HvacPhase` / `HVAC_NONE`
@@ -78,4 +110,13 @@ inline constexpr HvacReach HVAC_FIXED = system_hvac_HvacReach_HvacReach_HVAC_FIX
 inline constexpr HvacReach HVAC_LOWEST = system_hvac_HvacReach_HvacReach_HVAC_LOWEST;
 inline constexpr HvacReach HVAC_BETWEEN = system_hvac_HvacReach_HvacReach_HVAC_BETWEEN;
 inline constexpr HvacReach HVAC_HIGHEST = system_hvac_HvacReach_HvacReach_HVAC_HIGHEST;
+using HvacAirFlow = system_hvac_HvacAirFlow;
+inline constexpr HvacAirFlow HVAC_FLOW_NOT_KNOWN = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_FLOW_NOT_KNOWN;
+inline constexpr HvacAirFlow HVAC_TO_FACE = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_FACE;
+inline constexpr HvacAirFlow HVAC_TO_FLOOR = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_FLOOR;
+inline constexpr HvacAirFlow HVAC_TO_FACE_AND_FLOOR = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_FACE_AND_FLOOR;
+inline constexpr HvacAirFlow HVAC_TO_WINDSCREEN = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_WINDSCREEN;
+inline constexpr HvacAirFlow HVAC_TO_FACE_AND_WINDSCREEN = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_FACE_AND_WINDSCREEN;
+inline constexpr HvacAirFlow HVAC_TO_FLOOR_AND_WINDSCREEN = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_FLOOR_AND_WINDSCREEN;
+inline constexpr HvacAirFlow HVAC_TO_ALL = system_hvac_HvacAirFlow_HvacAirFlow_HVAC_TO_ALL;
 }  // namespace system_hvac

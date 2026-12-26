@@ -3,17 +3,41 @@ include "ontology/port/terms.llp".
 % A zone of the cabin's air is a thing of her class climate: it warms and it cools.
 type hvac_zone < individual open.
 is_a(X, climate) :- X : hvac_zone.
-type hvac_verb < offered {hvac_set hvac_warmer hvac_cooler hvac_fan}.
+type hvac_verb < offered {hvac_set hvac_warmer hvac_cooler hvac_fan hvac_air_flow hvac_recirculation hvac_front_defroster hvac_rear_defroster hvac_power hvac_automatic hvac_sync hvac_max_defrost}.
 does(hvac_set, set, X) :- X : hvac_zone.
 does(hvac_warmer, raise, X) :- X : hvac_zone.
 does(hvac_cooler, lower, X) :- X : hvac_zone.
 does(hvac_fan, set, X) :- X : hvac_zone.
+does(hvac_air_flow, set, X) :- X : hvac_zone.
+does(hvac_recirculation, set, X) :- X : hvac_zone.
+does(hvac_front_defroster, set, X) :- X : hvac_zone.
+does(hvac_rear_defroster, set, X) :- X : hvac_zone.
+does(hvac_power, set, X) :- X : hvac_zone.
+does(hvac_automatic, set, X) :- X : hvac_zone.
+does(hvac_sync, set, X) :- X : hvac_zone.
+does(hvac_max_defrost, set, X) :- X : hvac_zone.
 persons(hvac_set).                    % a person's only: she changes nobody's air on an idea of her own
 persons(hvac_warmer).
 persons(hvac_cooler).
 persons(hvac_fan).
-type hvac_command < command {set warmer cooler fan}.
+persons(hvac_air_flow).
+persons(hvac_recirculation).
+persons(hvac_front_defroster).
+persons(hvac_rear_defroster).
+persons(hvac_power).
+persons(hvac_automatic).
+persons(hvac_sync).
+persons(hvac_max_defrost).
+type hvac_command < command {set warmer cooler fan air_flow recirculation front_defroster rear_defroster power automatic sync max_defrost}.
 runs(hvac_set, set).
 runs(hvac_warmer, warmer).
 runs(hvac_cooler, cooler).
 runs(hvac_fan, fan).
+runs(hvac_air_flow, air_flow).
+runs(hvac_recirculation, recirculation).
+runs(hvac_front_defroster, front_defroster).
+runs(hvac_rear_defroster, rear_defroster).
+runs(hvac_power, power).
+runs(hvac_automatic, automatic).
+runs(hvac_sync, sync).
+runs(hvac_max_defrost, max_defrost).

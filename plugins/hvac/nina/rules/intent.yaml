@@ -3,12 +3,30 @@ verbs:
   - {verb: HVAC_WARMER, meaning: "make a zone a step warmer (zone)"}
   - {verb: HVAC_COOLER, meaning: "make a zone a step cooler (zone)"}
   - {verb: HVAC_FAN, meaning: "set a zone's fan (zone, percent)"}
+  - {verb: HVAC_AIR_FLOW, meaning: "set where a seat's air goes (zone, air_flow)"}
+  - {verb: HVAC_RECIRCULATION, meaning: "switch recirculation (zone, on)"}
+  - {verb: HVAC_FRONT_DEFROSTER, meaning: "switch the windscreen's defroster (zone, on)"}
+  - {verb: HVAC_REAR_DEFROSTER, meaning: "switch the rear window's defroster (zone, on)"}
+  - {verb: HVAC_POWER, meaning: "switch the climate on or off (zone, on)"}
+  - {verb: HVAC_AUTOMATIC, meaning: "switch automatic (zone, on)"}
+  - {verb: HVAC_SYNC, meaning: "switch sync (zone, on)"}
+  - {verb: HVAC_MAX_DEFROST, meaning: "switch maximum defrost (zone, on)"}
 slots:
   zone: string
   celsius: string
   percent: string
+  air_flow: string
+  on: string
 map:
   - {verb: HVAC_SET, atom: "cmd(set)", act: set}
   - {verb: HVAC_WARMER, atom: "cmd(warmer)", act: warmer}
   - {verb: HVAC_COOLER, atom: "cmd(cooler)", act: cooler}
   - {verb: HVAC_FAN, atom: "cmd(fan)", act: fan}
+  - {verb: HVAC_AIR_FLOW, atom: "cmd(air_flow)", act: air_flow}
+  - {verb: HVAC_RECIRCULATION, atom: "cmd(recirculation)", act: recirculation}
+  - {verb: HVAC_FRONT_DEFROSTER, atom: "cmd(front_defroster)", act: front_defroster}
+  - {verb: HVAC_REAR_DEFROSTER, atom: "cmd(rear_defroster)", act: rear_defroster}
+  - {verb: HVAC_POWER, atom: "cmd(power)", act: power}
+  - {verb: HVAC_AUTOMATIC, atom: "cmd(automatic)", act: automatic}
+  - {verb: HVAC_SYNC, atom: "cmd(sync)", act: sync}
+  - {verb: HVAC_MAX_DEFROST, atom: "cmd(max_defrost)", act: max_defrost}

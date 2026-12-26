@@ -8,8 +8,9 @@ tools:
     request: HvacNow
     reply: HvacState
     description: >-
-      The air in the car's cabin now, by zone: the temperature measured there, the temperature that is set, and the
-      fan in percent. What a zone does not have in the answer is not known.
+      The air in the car's cabin now, by zone: the temperature measured there, the temperature that is set, the
+      fan in percent and where the air goes; of the zone "cabin" its switches: recirculation, the defrosters, power,
+      automatic, sync and maximum defrost. What a zone does not have in the answer is not known.
     deadline_ms: 1000
   - name: hvac_set
     request: HvacSet
@@ -60,4 +61,132 @@ tools:
       ok: {fan_phase: [HvacPhase_HVAC_CONFIRMED]}
       unknown: {fan_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
       overtaken: {fan_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_air_flow
+    request: HvacAir
+    reply: HvacAnswer
+    description: >-
+      Set where the air of one seat's vents goes: to the face, to the floor, to the windscreen, or to more than one of them.
+    thing: zone
+    fields:
+      zone: {required: true, description: '"driver" or "passenger"'}
+      air_flow: {required: true, description: "where the air goes"}
+    deadline_ms: 1000
+    sent:
+      while: {air_flow_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {air_flow_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {air_flow_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {air_flow_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_recirculation
+    request: HvacRecirculation
+    reply: HvacAnswer
+    description: >-
+      Switch recirculation on or off: on, the air is taken from inside the car; off, from outside.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {recirculation_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {recirculation_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {recirculation_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {recirculation_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_front_defroster
+    request: HvacFrontDefroster
+    reply: HvacAnswer
+    description: >-
+      Switch the windscreen's defroster on or off.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {front_defroster_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {front_defroster_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {front_defroster_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {front_defroster_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_rear_defroster
+    request: HvacRearDefroster
+    reply: HvacAnswer
+    description: >-
+      Switch the rear window's defroster on or off.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {rear_defroster_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {rear_defroster_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {rear_defroster_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {rear_defroster_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_power
+    request: HvacPower
+    reply: HvacAnswer
+    description: >-
+      Switch the whole climate on or off. Off, no fan blows; on, it blows as it was set.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {power_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {power_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {power_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {power_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_automatic
+    request: HvacAutomatic
+    reply: HvacAnswer
+    description: >-
+      Switch automatic on or off: on, fan, air flow and recirculation follow the cabin's temperature by themselves.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {automatic_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {automatic_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {automatic_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {automatic_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_sync
+    request: HvacSync
+    reply: HvacAnswer
+    description: >-
+      Switch sync on or off: on, the passenger's side has the driver's temperature, fan and air flow.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {sync_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {sync_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {sync_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {sync_phase: [HvacPhase_HVAC_OVERTAKEN]}
+      within_ms: 5000
+  - name: hvac_max_defrost
+    request: HvacMaxDefrost
+    reply: HvacAnswer
+    description: >-
+      Switch maximum defrost on or off: the highest fan, all the air to the windscreen. Off: back to what was set.
+    thing: zone
+    fields:
+      zone: {required: true, description: 'always "cabin"'}
+      on: {required: true, description: "true: on, false: off"}
+    deadline_ms: 1000
+    sent:
+      while: {max_defrost_phase: [HvacPhase_HVAC_ASKED]}
+      ok: {max_defrost_phase: [HvacPhase_HVAC_CONFIRMED]}
+      unknown: {max_defrost_phase: [HvacPhase_HVAC_NOT_SEEN, HvacPhase_HVAC_NONE]}
+      overtaken: {max_defrost_phase: [HvacPhase_HVAC_OVERTAKEN]}
       within_ms: 5000

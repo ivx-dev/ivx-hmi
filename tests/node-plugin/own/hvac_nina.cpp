@@ -47,6 +47,22 @@ int main(int argc, char** argv) {
     CHECK(right && said.contains("do not try another way") && calls() == made);
     std::puts("PASS HN-04 what the car keeps itself is refused before anything is sent");
 
+    // This plugin has no signal for them: each is known to her, refused before anything is sent, and no fan moves in its place.
+    const QJsonValue fan = zone("driver")["fan"];
+    for (const auto& [words, tool, args] : {std::tuple{"air to the windscreen", "hvac_air_flow", R"({"zone":"driver","air_flow":"HVAC_TO_WINDSCREEN"})"},
+                                            {"recirculate", "hvac_recirculation", R"({"zone":"cabin","on":true})"},
+                                            {"defrost the windscreen", "hvac_front_defroster", R"({"zone":"cabin","on":true})"},
+                                            {"heat the rear window", "hvac_rear_defroster", R"({"zone":"cabin","on":true})"},
+                                            {"climate off", "hvac_power", R"({"zone":"cabin","on":false})"},
+                                            {"climate on automatic", "hvac_automatic", R"({"zone":"cabin","on":true})"},
+                                            {"sync", "hvac_sync", R"({"zone":"cabin","on":true})"},
+                                            {"max defrost", "hvac_max_defrost", R"({"zone":"cabin","on":true})"}}) {
+        std::tie(right, said) = rig.ask(words, tool, args, "refused");
+        CHECK(right && said.contains("cannot be changed from here"));
+    }
+    CHECK(calls() == made && zone("driver")["fan"] == fan);
+    std::puts("PASS HN-06 air flow and the cabin's switches: refused where the car has none of them to set, and nothing else is moved");
+
     // HMI-T25: "Service state changes externally": "All modalities converge on authoritative state". A hand at the car's own
     // knob, after what she had set: the open page, the card, her word for it, and what "warmer" starts from.
     CHECK(rig.vehicle("air cabin 21 - -\nair driver - 26 60\nair passenger - 18 -\nair rear - 22 -\n"));

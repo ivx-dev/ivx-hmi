@@ -3,7 +3,7 @@ provenance text "design: the car's climate on Nina's ontology, as a plugin of Ni
 layers (dyn).
 stages (serve).
 namespace hvac produce (dyn).
-type verb {set warmer cooler fan}.
+type verb {set warmer cooler fan air_flow recirculation front_defroster rear_defroster power automatic sync max_defrost}.
 pred cmd(verb) : hvac.
 % Reading of the zone asked about, of the setting the deed moves: reach(R), exactly one with each request, in the
 % words every plugin of the car has for it (nina-narratives interfaces/car/car_reach: free, at_end, fixed, barred,
@@ -56,4 +56,84 @@ stage serve {
   fan_barred [dyn] : cmd(fan) * $reach(barred) -o refused(fan).
   %% This car has no fan for such a zone.
   fan_absent [dyn] : cmd(fan) * $reach(absent) -o refused(fan).
+  %% That seat's air goes where it was asked to.
+  air_flow [dyn] : cmd(air_flow) * $reach(free) -o done(air_flow).
+  %% This car directs that seat's air itself: it cannot be changed from here.
+  air_flow_fixed [dyn] : cmd(air_flow) * $reach(fixed) -o refused(air_flow).
+  %% The car does not say where that seat's air goes now.
+  air_flow_unseen [dyn] : cmd(air_flow) * $reach(unseen) -o refused(air_flow).
+  %% Where that seat's air goes cannot be changed as the car is now.
+  air_flow_barred [dyn] : cmd(air_flow) * $reach(barred) -o refused(air_flow).
+  %% This car has no such seat whose air can be directed.
+  air_flow_absent [dyn] : cmd(air_flow) * $reach(absent) -o refused(air_flow).
+  %% Recirculation is switched.
+  recirculation [dyn] : cmd(recirculation) * $reach(free) -o done(recirculation).
+  %% This car keeps recirculation as it is: it cannot be changed from here.
+  recirculation_fixed [dyn] : cmd(recirculation) * $reach(fixed) -o refused(recirculation).
+  %% The car does not say how recirculation is set now.
+  recirculation_unseen [dyn] : cmd(recirculation) * $reach(unseen) -o refused(recirculation).
+  %% Recirculation cannot be changed as the car is now.
+  recirculation_barred [dyn] : cmd(recirculation) * $reach(barred) -o refused(recirculation).
+  %% This car has no recirculation to switch.
+  recirculation_absent [dyn] : cmd(recirculation) * $reach(absent) -o refused(recirculation).
+  %% The windscreen's defroster is switched.
+  front_defroster [dyn] : cmd(front_defroster) * $reach(free) -o done(front_defroster).
+  %% This car keeps the windscreen's defroster as it is: it cannot be changed from here.
+  front_defroster_fixed [dyn] : cmd(front_defroster) * $reach(fixed) -o refused(front_defroster).
+  %% The car does not say how the windscreen's defroster is set now.
+  front_defroster_unseen [dyn] : cmd(front_defroster) * $reach(unseen) -o refused(front_defroster).
+  %% The windscreen's defroster cannot be changed as the car is now.
+  front_defroster_barred [dyn] : cmd(front_defroster) * $reach(barred) -o refused(front_defroster).
+  %% This car has no windscreen defroster to switch.
+  front_defroster_absent [dyn] : cmd(front_defroster) * $reach(absent) -o refused(front_defroster).
+  %% The rear window's defroster is switched.
+  rear_defroster [dyn] : cmd(rear_defroster) * $reach(free) -o done(rear_defroster).
+  %% This car keeps the rear window's defroster as it is: it cannot be changed from here.
+  rear_defroster_fixed [dyn] : cmd(rear_defroster) * $reach(fixed) -o refused(rear_defroster).
+  %% The car does not say how the rear window's defroster is set now.
+  rear_defroster_unseen [dyn] : cmd(rear_defroster) * $reach(unseen) -o refused(rear_defroster).
+  %% The rear window's defroster cannot be changed as the car is now.
+  rear_defroster_barred [dyn] : cmd(rear_defroster) * $reach(barred) -o refused(rear_defroster).
+  %% This car has no rear window defroster to switch.
+  rear_defroster_absent [dyn] : cmd(rear_defroster) * $reach(absent) -o refused(rear_defroster).
+  %% The climate is switched.
+  power [dyn] : cmd(power) * $reach(free) -o done(power).
+  %% This car switches its climate on and off itself: it cannot be changed from here.
+  power_fixed [dyn] : cmd(power) * $reach(fixed) -o refused(power).
+  %% The car does not say whether the climate is on now.
+  power_unseen [dyn] : cmd(power) * $reach(unseen) -o refused(power).
+  %% The climate cannot be switched on or off as the car is now.
+  power_barred [dyn] : cmd(power) * $reach(barred) -o refused(power).
+  %% This car's climate cannot be switched on or off.
+  power_absent [dyn] : cmd(power) * $reach(absent) -o refused(power).
+  %% Automatic climate is switched.
+  automatic [dyn] : cmd(automatic) * $reach(free) -o done(automatic).
+  %% This car keeps the automatic climate as it is: it cannot be changed from here.
+  automatic_fixed [dyn] : cmd(automatic) * $reach(fixed) -o refused(automatic).
+  %% The car does not say how the automatic climate is set now.
+  automatic_unseen [dyn] : cmd(automatic) * $reach(unseen) -o refused(automatic).
+  %% The automatic climate cannot be changed as the car is now.
+  automatic_barred [dyn] : cmd(automatic) * $reach(barred) -o refused(automatic).
+  %% This car has no automatic climate.
+  automatic_absent [dyn] : cmd(automatic) * $reach(absent) -o refused(automatic).
+  %% Sync of the two sides is switched.
+  sync [dyn] : cmd(sync) * $reach(free) -o done(sync).
+  %% This car keeps the sync of the two sides as it is: it cannot be changed from here.
+  sync_fixed [dyn] : cmd(sync) * $reach(fixed) -o refused(sync).
+  %% The car does not say how the sync of the two sides is set now.
+  sync_unseen [dyn] : cmd(sync) * $reach(unseen) -o refused(sync).
+  %% The sync of the two sides cannot be changed as the car is now.
+  sync_barred [dyn] : cmd(sync) * $reach(barred) -o refused(sync).
+  %% This car has no sync of the two sides.
+  sync_absent [dyn] : cmd(sync) * $reach(absent) -o refused(sync).
+  %% Maximum defrost is switched.
+  max_defrost [dyn] : cmd(max_defrost) * $reach(free) -o done(max_defrost).
+  %% This car keeps maximum defrost as it is: it cannot be changed from here.
+  max_defrost_fixed [dyn] : cmd(max_defrost) * $reach(fixed) -o refused(max_defrost).
+  %% The car does not say how maximum defrost is set now.
+  max_defrost_unseen [dyn] : cmd(max_defrost) * $reach(unseen) -o refused(max_defrost).
+  %% Maximum defrost cannot be changed as the car is now.
+  max_defrost_barred [dyn] : cmd(max_defrost) * $reach(barred) -o refused(max_defrost).
+  %% This car has no maximum defrost.
+  max_defrost_absent [dyn] : cmd(max_defrost) * $reach(absent) -o refused(max_defrost).
 }

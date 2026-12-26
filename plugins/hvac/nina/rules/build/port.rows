@@ -19,22 +19,38 @@ T report - open
 T sensor - base
 T skill - base
 T hvac_zone individual open
-T hvac_verb offered closed hvac_set hvac_warmer hvac_cooler hvac_fan
-T hvac_command command closed set warmer cooler fan
+T hvac_verb offered closed hvac_set hvac_warmer hvac_cooler hvac_fan hvac_air_flow hvac_recirculation hvac_front_defroster hvac_rear_defroster hvac_power hvac_automatic hvac_sync hvac_max_defrost
+T hvac_command command closed set warmer cooler fan air_flow recirculation front_defroster rear_defroster power automatic sync max_defrost
 H approved_for
 H by
 H does
+h hvac_air_flow set *hvac_zone
+h hvac_automatic set *hvac_zone
 h hvac_cooler lower *hvac_zone
 h hvac_fan set *hvac_zone
+h hvac_front_defroster set *hvac_zone
+h hvac_max_defrost set *hvac_zone
+h hvac_power set *hvac_zone
+h hvac_rear_defroster set *hvac_zone
+h hvac_recirculation set *hvac_zone
 h hvac_set set *hvac_zone
+h hvac_sync set *hvac_zone
 h hvac_warmer raise *hvac_zone
 H drafts
 H filled
 H fired_by
 H fits
+h hvac_air_flow
+h hvac_automatic
 h hvac_cooler
 h hvac_fan
+h hvac_front_defroster
+h hvac_max_defrost
+h hvac_power
+h hvac_rear_defroster
+h hvac_recirculation
 h hvac_set
+h hvac_sync
 h hvac_warmer
 H gives
 H happened
@@ -48,9 +64,17 @@ H opens_wait
 H passes
 h *own
 H persons
+h hvac_air_flow
+h hvac_automatic
 h hvac_cooler
 h hvac_fan
+h hvac_front_defroster
+h hvac_max_defrost
+h hvac_power
+h hvac_rear_defroster
+h hvac_recirculation
 h hvac_set
+h hvac_sync
 h hvac_warmer
 H proposes
 H provides
@@ -63,9 +87,17 @@ h *replayed
 H reports
 h *report
 H runs
+h hvac_air_flow air_flow
+h hvac_automatic automatic
 h hvac_cooler cooler
 h hvac_fan fan
+h hvac_front_defroster front_defroster
+h hvac_max_defrost max_defrost
+h hvac_power power
+h hvac_rear_defroster rear_defroster
+h hvac_recirculation recirculation
 h hvac_set set
+h hvac_sync sync
 h hvac_warmer warmer
 H shows
 H signs

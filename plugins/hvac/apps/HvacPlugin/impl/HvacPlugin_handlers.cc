@@ -79,6 +79,7 @@ constexpr float Least[] = {16, 0}, Most[] = {28, 100}, Step = 1;
 void reach(const HvacPluginState& s, HvacState& now) {
     for (size_t i = 0; i < now.zones_count; ++i) {
         auto& z = now.zones[i];
+        z.air_flow_reach = z.recirculation_reach = z.front_defroster_reach = z.rear_defroster_reach = z.modes_reach = HVAC_FIXED;  // no signal of ours
         for (const auto what : {What::Set, What::Fan}) {
             const auto is = reported(z, what);
             const auto signal = signalOf(z.name, what);
@@ -168,6 +169,12 @@ void send(HvacPluginState& s, uint32_t number, const std::string& name) {
     s.requests.sent(name, number, sent == Sent::Taken || sent == Sent::Lost);  // lost: it may have been handed on, and only the vehicle can say
 }
 
+// Air flow and the cabin's switches: this plugin has no signal for them, and says so of each zone (`reach`).
+HvacAnswer notOurs(const char* zone, const HvacPluginState& s) {
+    const auto end = s.now.zones + s.now.zones_count;
+    return answer(std::any_of(s.now.zones, end, [&](const auto& z) { return std::string_view(z.name) == zone; }) ? PLUGIN_REFUSED : PLUGIN_NO_SUCH, s);
+}
+
 // While something is open the vehicle is asked more often.
 void soon(HvacPlugin& node, HvacPluginState& s) {
     s.soon = s.requests.open();
@@ -222,5 +229,13 @@ HvacAnswer HvacPlugin::handle_call(const HvacCooler& m, HvacPluginState& s) {
     return ask(*this, s, m.zone, What::Set, [](auto is) { return is && *is > Least[0] ? std::optional(std::min(Most[0], std::max(*is - Step, Least[0]))) : std::nullopt; });
 }
 HvacAnswer HvacPlugin::handle_call(const HvacFan& m, HvacPluginState& s) { return ask(*this, s, m.zone, What::Fan, [&](auto) { return float(m.percent); }); }
+HvacAnswer HvacPlugin::handle_call(const HvacAir& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacRecirculation& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacFrontDefroster& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacRearDefroster& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacPower& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacAutomatic& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacSync& m, HvacPluginState& s) { return notOurs(m.zone, s); }
+HvacAnswer HvacPlugin::handle_call(const HvacMaxDefrost& m, HvacPluginState& s) { return notOurs(m.zone, s); }
 
 }  // namespace system_hvac

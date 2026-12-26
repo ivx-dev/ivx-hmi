@@ -18,11 +18,14 @@ and cooler are a degree.
 | `system/hvac/package.art` | the model. After a change: `plugins/generate plugins/hvac` |
 | `apps/HvacPlugin/impl/` | the process: looks each second at what the vehicle reports, five times a second while a request is open, and tells a change |
 | `apps/HvacView/impl/`, `qml/` | the view: `Card` (Nina Live's Sensors card, folded), `Panel` (a tile a zone), `Air`, the words for both |
-| `nina/` | her tools, `hvac_now`, `hvac_set`, `hvac_warmer`, `hvac_cooler` and `hvac_fan`, their rules (`plugins/build-rules hvac`), and her prompt |
+| `nina/` | her tools: `hvac_now`, `hvac_set`, `hvac_warmer`, `hvac_cooler`, `hvac_fan`, `hvac_air_flow`, and the cabin's switches `hvac_recirculation`, `hvac_front_defroster`, `hvac_rear_defroster`, `hvac_power`, `hvac_automatic`, `hvac_sync`, `hvac_max_defrost`; their rules (`plugins/build-rules hvac`), and her prompt |
 | `tests/node-plugin/own/hvac.cpp` | its own test, beside the check that every plugin has |
 
 A number that is not known is absent, in the state, on the screen and for Nina: never 0, and never the last one after
 the Databroker has stopped answering.
+
+Air flow and the switches are in the model and in `nina/` for the climate plugin that takes this one's place. This one has no signal
+for them: their reach is `FIXED`, and Nina says that they cannot be changed from here.
 
 Not there yet, and what each waits for:
 

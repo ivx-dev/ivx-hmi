@@ -1,7 +1,7 @@
 {
  "format": "metis-sidecar/1",
  "catalog": "hvac",
- "key": "765571bbcf77c558bf055eba6283fe19c6c9f942113fb8241b793d6c21b5f87c",
+ "key": "37db9ae534cc16e41a95a7b832f8efc48ea8a92226a39aa7ccb7f077e9ca5b4c",
  "extensions": [],
  "init": {},
  "steps": 0,
@@ -11,7 +11,7 @@
  "events": [
   {
    "i": 0,
-   "canon": 11,
+   "canon": 46,
    "name": "set",
    "rule": "set",
    "kind": "clause",
@@ -20,7 +20,7 @@
   },
   {
    "i": 1,
-   "canon": 14,
+   "canon": 49,
    "name": "set_fixed",
    "rule": "set_fixed",
    "kind": "clause",
@@ -29,7 +29,7 @@
   },
   {
    "i": 2,
-   "canon": 15,
+   "canon": 50,
    "name": "set_unseen",
    "rule": "set_unseen",
    "kind": "clause",
@@ -38,7 +38,7 @@
   },
   {
    "i": 3,
-   "canon": 13,
+   "canon": 48,
    "name": "set_barred",
    "rule": "set_barred",
    "kind": "clause",
@@ -47,7 +47,7 @@
   },
   {
    "i": 4,
-   "canon": 12,
+   "canon": 47,
    "name": "set_absent",
    "rule": "set_absent",
    "kind": "clause",
@@ -56,7 +56,7 @@
   },
   {
    "i": 5,
-   "canon": 16,
+   "canon": 56,
    "name": "warmer",
    "rule": "warmer",
    "kind": "clause",
@@ -65,7 +65,7 @@
   },
   {
    "i": 6,
-   "canon": 18,
+   "canon": 58,
    "name": "warmer_end",
    "rule": "warmer_end",
    "kind": "clause",
@@ -74,7 +74,7 @@
   },
   {
    "i": 7,
-   "canon": 20,
+   "canon": 60,
    "name": "warmer_fixed",
    "rule": "warmer_fixed",
    "kind": "clause",
@@ -83,7 +83,7 @@
   },
   {
    "i": 8,
-   "canon": 21,
+   "canon": 61,
    "name": "warmer_unseen",
    "rule": "warmer_unseen",
    "kind": "clause",
@@ -92,7 +92,7 @@
   },
   {
    "i": 9,
-   "canon": 19,
+   "canon": 59,
    "name": "warmer_barred",
    "rule": "warmer_barred",
    "kind": "clause",
@@ -101,7 +101,7 @@
   },
   {
    "i": 10,
-   "canon": 17,
+   "canon": 57,
    "name": "warmer_absent",
    "rule": "warmer_absent",
    "kind": "clause",
@@ -110,7 +110,7 @@
   },
   {
    "i": 11,
-   "canon": 0,
+   "canon": 10,
    "name": "cooler",
    "rule": "cooler",
    "kind": "clause",
@@ -119,7 +119,7 @@
   },
   {
    "i": 12,
-   "canon": 2,
+   "canon": 12,
    "name": "cooler_end",
    "rule": "cooler_end",
    "kind": "clause",
@@ -128,7 +128,7 @@
   },
   {
    "i": 13,
-   "canon": 4,
+   "canon": 14,
    "name": "cooler_fixed",
    "rule": "cooler_fixed",
    "kind": "clause",
@@ -137,7 +137,7 @@
   },
   {
    "i": 14,
-   "canon": 5,
+   "canon": 15,
    "name": "cooler_unseen",
    "rule": "cooler_unseen",
    "kind": "clause",
@@ -146,7 +146,7 @@
   },
   {
    "i": 15,
-   "canon": 3,
+   "canon": 13,
    "name": "cooler_barred",
    "rule": "cooler_barred",
    "kind": "clause",
@@ -155,7 +155,7 @@
   },
   {
    "i": 16,
-   "canon": 1,
+   "canon": 11,
    "name": "cooler_absent",
    "rule": "cooler_absent",
    "kind": "clause",
@@ -164,7 +164,7 @@
   },
   {
    "i": 17,
-   "canon": 6,
+   "canon": 16,
    "name": "fan",
    "rule": "fan",
    "kind": "clause",
@@ -173,7 +173,7 @@
   },
   {
    "i": 18,
-   "canon": 9,
+   "canon": 19,
    "name": "fan_fixed",
    "rule": "fan_fixed",
    "kind": "clause",
@@ -182,7 +182,7 @@
   },
   {
    "i": 19,
-   "canon": 10,
+   "canon": 20,
    "name": "fan_unseen",
    "rule": "fan_unseen",
    "kind": "clause",
@@ -191,7 +191,7 @@
   },
   {
    "i": 20,
-   "canon": 8,
+   "canon": 18,
    "name": "fan_barred",
    "rule": "fan_barred",
    "kind": "clause",
@@ -200,12 +200,372 @@
   },
   {
    "i": 21,
-   "canon": 7,
+   "canon": 17,
    "name": "fan_absent",
    "rule": "fan_absent",
    "kind": "clause",
    "stage": "serve",
    "line": "This car has no fan for such a zone."
+  },
+  {
+   "i": 22,
+   "canon": 0,
+   "name": "air_flow",
+   "rule": "air_flow",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "That seat's air goes where it was asked to."
+  },
+  {
+   "i": 23,
+   "canon": 3,
+   "name": "air_flow_fixed",
+   "rule": "air_flow_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car directs that seat's air itself: it cannot be changed from here."
+  },
+  {
+   "i": 24,
+   "canon": 4,
+   "name": "air_flow_unseen",
+   "rule": "air_flow_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say where that seat's air goes now."
+  },
+  {
+   "i": 25,
+   "canon": 2,
+   "name": "air_flow_barred",
+   "rule": "air_flow_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Where that seat's air goes cannot be changed as the car is now."
+  },
+  {
+   "i": 26,
+   "canon": 1,
+   "name": "air_flow_absent",
+   "rule": "air_flow_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no such seat whose air can be directed."
+  },
+  {
+   "i": 27,
+   "canon": 41,
+   "name": "recirculation",
+   "rule": "recirculation",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Recirculation is switched."
+  },
+  {
+   "i": 28,
+   "canon": 44,
+   "name": "recirculation_fixed",
+   "rule": "recirculation_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps recirculation as it is: it cannot be changed from here."
+  },
+  {
+   "i": 29,
+   "canon": 45,
+   "name": "recirculation_unseen",
+   "rule": "recirculation_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how recirculation is set now."
+  },
+  {
+   "i": 30,
+   "canon": 43,
+   "name": "recirculation_barred",
+   "rule": "recirculation_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Recirculation cannot be changed as the car is now."
+  },
+  {
+   "i": 31,
+   "canon": 42,
+   "name": "recirculation_absent",
+   "rule": "recirculation_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no recirculation to switch."
+  },
+  {
+   "i": 32,
+   "canon": 21,
+   "name": "front_defroster",
+   "rule": "front_defroster",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The windscreen's defroster is switched."
+  },
+  {
+   "i": 33,
+   "canon": 24,
+   "name": "front_defroster_fixed",
+   "rule": "front_defroster_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps the windscreen's defroster as it is: it cannot be changed from here."
+  },
+  {
+   "i": 34,
+   "canon": 25,
+   "name": "front_defroster_unseen",
+   "rule": "front_defroster_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how the windscreen's defroster is set now."
+  },
+  {
+   "i": 35,
+   "canon": 23,
+   "name": "front_defroster_barred",
+   "rule": "front_defroster_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The windscreen's defroster cannot be changed as the car is now."
+  },
+  {
+   "i": 36,
+   "canon": 22,
+   "name": "front_defroster_absent",
+   "rule": "front_defroster_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no windscreen defroster to switch."
+  },
+  {
+   "i": 37,
+   "canon": 36,
+   "name": "rear_defroster",
+   "rule": "rear_defroster",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The rear window's defroster is switched."
+  },
+  {
+   "i": 38,
+   "canon": 39,
+   "name": "rear_defroster_fixed",
+   "rule": "rear_defroster_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps the rear window's defroster as it is: it cannot be changed from here."
+  },
+  {
+   "i": 39,
+   "canon": 40,
+   "name": "rear_defroster_unseen",
+   "rule": "rear_defroster_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how the rear window's defroster is set now."
+  },
+  {
+   "i": 40,
+   "canon": 38,
+   "name": "rear_defroster_barred",
+   "rule": "rear_defroster_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The rear window's defroster cannot be changed as the car is now."
+  },
+  {
+   "i": 41,
+   "canon": 37,
+   "name": "rear_defroster_absent",
+   "rule": "rear_defroster_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no rear window defroster to switch."
+  },
+  {
+   "i": 42,
+   "canon": 31,
+   "name": "power",
+   "rule": "power",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The climate is switched."
+  },
+  {
+   "i": 43,
+   "canon": 34,
+   "name": "power_fixed",
+   "rule": "power_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car switches its climate on and off itself: it cannot be changed from here."
+  },
+  {
+   "i": 44,
+   "canon": 35,
+   "name": "power_unseen",
+   "rule": "power_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say whether the climate is on now."
+  },
+  {
+   "i": 45,
+   "canon": 33,
+   "name": "power_barred",
+   "rule": "power_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The climate cannot be switched on or off as the car is now."
+  },
+  {
+   "i": 46,
+   "canon": 32,
+   "name": "power_absent",
+   "rule": "power_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car's climate cannot be switched on or off."
+  },
+  {
+   "i": 47,
+   "canon": 5,
+   "name": "automatic",
+   "rule": "automatic",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Automatic climate is switched."
+  },
+  {
+   "i": 48,
+   "canon": 8,
+   "name": "automatic_fixed",
+   "rule": "automatic_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps the automatic climate as it is: it cannot be changed from here."
+  },
+  {
+   "i": 49,
+   "canon": 9,
+   "name": "automatic_unseen",
+   "rule": "automatic_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how the automatic climate is set now."
+  },
+  {
+   "i": 50,
+   "canon": 7,
+   "name": "automatic_barred",
+   "rule": "automatic_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The automatic climate cannot be changed as the car is now."
+  },
+  {
+   "i": 51,
+   "canon": 6,
+   "name": "automatic_absent",
+   "rule": "automatic_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no automatic climate."
+  },
+  {
+   "i": 52,
+   "canon": 51,
+   "name": "sync",
+   "rule": "sync",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Sync of the two sides is switched."
+  },
+  {
+   "i": 53,
+   "canon": 54,
+   "name": "sync_fixed",
+   "rule": "sync_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps the sync of the two sides as it is: it cannot be changed from here."
+  },
+  {
+   "i": 54,
+   "canon": 55,
+   "name": "sync_unseen",
+   "rule": "sync_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how the sync of the two sides is set now."
+  },
+  {
+   "i": 55,
+   "canon": 53,
+   "name": "sync_barred",
+   "rule": "sync_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The sync of the two sides cannot be changed as the car is now."
+  },
+  {
+   "i": 56,
+   "canon": 52,
+   "name": "sync_absent",
+   "rule": "sync_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no sync of the two sides."
+  },
+  {
+   "i": 57,
+   "canon": 26,
+   "name": "max_defrost",
+   "rule": "max_defrost",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Maximum defrost is switched."
+  },
+  {
+   "i": 58,
+   "canon": 29,
+   "name": "max_defrost_fixed",
+   "rule": "max_defrost_fixed",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car keeps maximum defrost as it is: it cannot be changed from here."
+  },
+  {
+   "i": 59,
+   "canon": 30,
+   "name": "max_defrost_unseen",
+   "rule": "max_defrost_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The car does not say how maximum defrost is set now."
+  },
+  {
+   "i": 60,
+   "canon": 28,
+   "name": "max_defrost_barred",
+   "rule": "max_defrost_barred",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Maximum defrost cannot be changed as the car is now."
+  },
+  {
+   "i": 61,
+   "canon": 27,
+   "name": "max_defrost_absent",
+   "rule": "max_defrost_absent",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "This car has no maximum defrost."
   }
  ],
  "cards": [
@@ -771,6 +1131,1006 @@
      "effects": [
       {
        "atom": "refused(fan)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "air_flow",
+     "stage": "serve",
+     "doc": "That seat's air goes where it was asked to.",
+     "premises": [
+      {
+       "atom": "cmd(air_flow)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(air_flow)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "air_flow_fixed",
+     "stage": "serve",
+     "doc": "This car directs that seat's air itself: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(air_flow)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(air_flow)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "air_flow_unseen",
+     "stage": "serve",
+     "doc": "The car does not say where that seat's air goes now.",
+     "premises": [
+      {
+       "atom": "cmd(air_flow)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(air_flow)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "air_flow_barred",
+     "stage": "serve",
+     "doc": "Where that seat's air goes cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(air_flow)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(air_flow)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "air_flow_absent",
+     "stage": "serve",
+     "doc": "This car has no such seat whose air can be directed.",
+     "premises": [
+      {
+       "atom": "cmd(air_flow)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(air_flow)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "recirculation",
+     "stage": "serve",
+     "doc": "Recirculation is switched.",
+     "premises": [
+      {
+       "atom": "cmd(recirculation)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(recirculation)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "recirculation_fixed",
+     "stage": "serve",
+     "doc": "This car keeps recirculation as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(recirculation)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(recirculation)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "recirculation_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how recirculation is set now.",
+     "premises": [
+      {
+       "atom": "cmd(recirculation)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(recirculation)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "recirculation_barred",
+     "stage": "serve",
+     "doc": "Recirculation cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(recirculation)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(recirculation)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "recirculation_absent",
+     "stage": "serve",
+     "doc": "This car has no recirculation to switch.",
+     "premises": [
+      {
+       "atom": "cmd(recirculation)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(recirculation)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "front_defroster",
+     "stage": "serve",
+     "doc": "The windscreen's defroster is switched.",
+     "premises": [
+      {
+       "atom": "cmd(front_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(front_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "front_defroster_fixed",
+     "stage": "serve",
+     "doc": "This car keeps the windscreen's defroster as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(front_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(front_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "front_defroster_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how the windscreen's defroster is set now.",
+     "premises": [
+      {
+       "atom": "cmd(front_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(front_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "front_defroster_barred",
+     "stage": "serve",
+     "doc": "The windscreen's defroster cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(front_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(front_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "front_defroster_absent",
+     "stage": "serve",
+     "doc": "This car has no windscreen defroster to switch.",
+     "premises": [
+      {
+       "atom": "cmd(front_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(front_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "rear_defroster",
+     "stage": "serve",
+     "doc": "The rear window's defroster is switched.",
+     "premises": [
+      {
+       "atom": "cmd(rear_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(rear_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "rear_defroster_fixed",
+     "stage": "serve",
+     "doc": "This car keeps the rear window's defroster as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(rear_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(rear_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "rear_defroster_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how the rear window's defroster is set now.",
+     "premises": [
+      {
+       "atom": "cmd(rear_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(rear_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "rear_defroster_barred",
+     "stage": "serve",
+     "doc": "The rear window's defroster cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(rear_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(rear_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "rear_defroster_absent",
+     "stage": "serve",
+     "doc": "This car has no rear window defroster to switch.",
+     "premises": [
+      {
+       "atom": "cmd(rear_defroster)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(rear_defroster)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "power",
+     "stage": "serve",
+     "doc": "The climate is switched.",
+     "premises": [
+      {
+       "atom": "cmd(power)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(power)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "power_fixed",
+     "stage": "serve",
+     "doc": "This car switches its climate on and off itself: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(power)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(power)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "power_unseen",
+     "stage": "serve",
+     "doc": "The car does not say whether the climate is on now.",
+     "premises": [
+      {
+       "atom": "cmd(power)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(power)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "power_barred",
+     "stage": "serve",
+     "doc": "The climate cannot be switched on or off as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(power)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(power)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "power_absent",
+     "stage": "serve",
+     "doc": "This car's climate cannot be switched on or off.",
+     "premises": [
+      {
+       "atom": "cmd(power)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(power)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "automatic",
+     "stage": "serve",
+     "doc": "Automatic climate is switched.",
+     "premises": [
+      {
+       "atom": "cmd(automatic)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(automatic)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "automatic_fixed",
+     "stage": "serve",
+     "doc": "This car keeps the automatic climate as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(automatic)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(automatic)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "automatic_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how the automatic climate is set now.",
+     "premises": [
+      {
+       "atom": "cmd(automatic)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(automatic)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "automatic_barred",
+     "stage": "serve",
+     "doc": "The automatic climate cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(automatic)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(automatic)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "automatic_absent",
+     "stage": "serve",
+     "doc": "This car has no automatic climate.",
+     "premises": [
+      {
+       "atom": "cmd(automatic)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(automatic)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "sync",
+     "stage": "serve",
+     "doc": "Sync of the two sides is switched.",
+     "premises": [
+      {
+       "atom": "cmd(sync)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(sync)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "sync_fixed",
+     "stage": "serve",
+     "doc": "This car keeps the sync of the two sides as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(sync)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(sync)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "sync_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how the sync of the two sides is set now.",
+     "premises": [
+      {
+       "atom": "cmd(sync)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(sync)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "sync_barred",
+     "stage": "serve",
+     "doc": "The sync of the two sides cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(sync)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(sync)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "sync_absent",
+     "stage": "serve",
+     "doc": "This car has no sync of the two sides.",
+     "premises": [
+      {
+       "atom": "cmd(sync)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(sync)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "max_defrost",
+     "stage": "serve",
+     "doc": "Maximum defrost is switched.",
+     "premises": [
+      {
+       "atom": "cmd(max_defrost)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(free)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(max_defrost)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "max_defrost_fixed",
+     "stage": "serve",
+     "doc": "This car keeps maximum defrost as it is: it cannot be changed from here.",
+     "premises": [
+      {
+       "atom": "cmd(max_defrost)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(fixed)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(max_defrost)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "max_defrost_unseen",
+     "stage": "serve",
+     "doc": "The car does not say how maximum defrost is set now.",
+     "premises": [
+      {
+       "atom": "cmd(max_defrost)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(max_defrost)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "max_defrost_barred",
+     "stage": "serve",
+     "doc": "Maximum defrost cannot be changed as the car is now.",
+     "premises": [
+      {
+       "atom": "cmd(max_defrost)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(barred)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(max_defrost)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "max_defrost_absent",
+     "stage": "serve",
+     "doc": "This car has no maximum defrost.",
+     "premises": [
+      {
+       "atom": "cmd(max_defrost)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "reach(absent)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(max_defrost)",
        "n": 1,
        "kept": false
       }

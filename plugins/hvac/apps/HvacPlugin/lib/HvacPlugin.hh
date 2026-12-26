@@ -49,6 +49,14 @@ using HvacAnswer = system_hvac_HvacAnswer;
 using HvacWarmer = system_hvac_HvacWarmer;
 using HvacCooler = system_hvac_HvacCooler;
 using HvacFan = system_hvac_HvacFan;
+using HvacAir = system_hvac_HvacAir;
+using HvacRecirculation = system_hvac_HvacRecirculation;
+using HvacFrontDefroster = system_hvac_HvacFrontDefroster;
+using HvacRearDefroster = system_hvac_HvacRearDefroster;
+using HvacPower = system_hvac_HvacPower;
+using HvacAutomatic = system_hvac_HvacAutomatic;
+using HvacSync = system_hvac_HvacSync;
+using HvacMaxDefrost = system_hvac_HvacMaxDefrost;
 
 
 
@@ -191,6 +199,30 @@ public:
                                             HvacPluginState& s);
 
     HvacAnswer handle_call(const HvacFan& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacAir& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacRecirculation& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacFrontDefroster& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacRearDefroster& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacPower& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacAutomatic& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacSync& req,
+                                            HvacPluginState& s);
+
+    HvacAnswer handle_call(const HvacMaxDefrost& req,
                                             HvacPluginState& s);
 
 

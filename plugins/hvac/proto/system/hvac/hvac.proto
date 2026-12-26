@@ -23,6 +23,17 @@ enum HvacReach {
     HvacReach_HVAC_HIGHEST = 4;
 }
 
+enum HvacAirFlow {
+    HvacAirFlow_HVAC_FLOW_NOT_KNOWN = 0;
+    HvacAirFlow_HVAC_TO_FACE = 1;
+    HvacAirFlow_HVAC_TO_FLOOR = 2;
+    HvacAirFlow_HVAC_TO_FACE_AND_FLOOR = 3;
+    HvacAirFlow_HVAC_TO_WINDSCREEN = 4;
+    HvacAirFlow_HVAC_TO_FACE_AND_WINDSCREEN = 5;
+    HvacAirFlow_HVAC_TO_FLOOR_AND_WINDSCREEN = 6;
+    HvacAirFlow_HVAC_TO_ALL = 7;
+}
+
 message HvacZone {
     string name = 1;
     repeated float celsius = 2;
@@ -32,6 +43,27 @@ message HvacZone {
     HvacPhase set_phase = 6;
     HvacReach fan_reach = 7;
     HvacPhase fan_phase = 8;
+    HvacAirFlow air_flow = 9;
+    HvacReach air_flow_reach = 10;
+    HvacPhase air_flow_phase = 11;
+    repeated bool recirculation = 12;
+    HvacReach recirculation_reach = 13;
+    HvacPhase recirculation_phase = 14;
+    repeated bool front_defroster = 15;
+    HvacReach front_defroster_reach = 16;
+    HvacPhase front_defroster_phase = 17;
+    repeated bool rear_defroster = 18;
+    HvacReach rear_defroster_reach = 19;
+    HvacPhase rear_defroster_phase = 20;
+    repeated bool power = 21;
+    repeated bool automatic = 22;
+    repeated bool sync = 23;
+    repeated bool max_defrost = 24;
+    HvacReach modes_reach = 25;
+    HvacPhase power_phase = 26;
+    HvacPhase automatic_phase = 27;
+    HvacPhase sync_phase = 28;
+    HvacPhase max_defrost_phase = 29;
 }
 
 message HvacState {
@@ -65,5 +97,45 @@ message HvacCooler {
 message HvacFan {
     string zone = 1;
     uint32 percent = 2;
+}
+
+message HvacAir {
+    string zone = 1;
+    HvacAirFlow air_flow = 2;
+}
+
+message HvacRecirculation {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacFrontDefroster {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacRearDefroster {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacPower {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacAutomatic {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacSync {
+    string zone = 1;
+    bool on = 2;
+}
+
+message HvacMaxDefrost {
+    string zone = 1;
+    bool on = 2;
 }
 
