@@ -13,7 +13,7 @@ T out size closed beside over
 T kind - closed returns stays
 T sight - closed anytime parked_only
 T way - closed larger smaller hide forth
-T reason - closed wanted barred in_call attention
+T reason - closed wanted barred in_call attention room
 P shut feature
 P docked feature
 P up feature
@@ -51,6 +51,7 @@ P pane_none
 P pane feature kind sight
 P wants size
 P attending
+P opened
 P not_attending
 P kind_is kind
 P sight_is sight
@@ -58,14 +59,24 @@ P ask_pane feature
 P claim_pane feature
 P step way
 P turned
+P view_opened
+P view_left
 P turned_back
 P pane_asked
 P shows feature size
 P shows_none
 P why reason
+P in_middle feature
+P to_middle feature
 P moved
 P unmoved
+P asked feature
+P forbidden feature
+P weighing feature
+P arriving feature
 P coming feature
+P heeded
+P yields feature
 P look
 P free feature
 P stepping way
@@ -115,12 +126,27 @@ R 0 -1 1 dials_front ; v P place ; c dials_asked ; o dials(P) ; p no_call front(
 R 0 -1 1 typing_parked ; c typing_asked ; o typing ; p car_is(parked)
 R 0 -1 1 typing_not ; v C unparked ; c typing_asked ; o no_typing ; p car_is(C)
 R 0 -1 1 pane_unable ; v F feature ; c ask_pane(F) ; o denied(F) ; p unable(F)
-R 0 -1 1 pane_from_shut ; v F feature ; c ask_pane(F) shut(F) ; o coming(F) by(F,person) ; p able(F)
-R 0 -1 1 pane_from_glyph ; v F feature W who ; c ask_pane(F) docked(F) by(F,W) ; o coming(F) by(F,person) ; p able(F)
-R 0 -1 1 pane_from_card ; v F feature W who ; c ask_pane(F) up(F) by(F,W) front(card) ; o coming(F) by(F,person) front(home) ; p able(F)
-R 0 -1 1 pane_same ; v F feature K kind V sight W who ; c ask_pane(F) by(F,W) ; o by(F,person) stepping(forth) look ; p able(F) pane(F,K,V)
-R 0 -1 1 seat_free ; v F feature K kind V sight ; c coming(F) pane_none ; o pane(F,K,V) wants(beside) ; p kind_is(K) sight_is(V)
-R 0 -1 1 seat_taken ; v F feature G feature K2 kind V2 sight W who S size K kind V sight ; c coming(F) pane(G,K2,V2) by(G,W) wants(S) ; o pane(F,K,V) wants(beside) shut(G) ; p kind_is(K) sight_is(V)
+R 0 -1 1 pane_anytime ; v F feature ; c ask_pane(F) ; o asked(F) ; p able(F) sight_is(anytime)
+R 0 -1 1 pane_parked ; v F feature ; c ask_pane(F) ; o asked(F) ; p able(F) sight_is(parked_only) car_is(parked)
+R 0 -1 1 pane_forbidden ; v F feature C unparked ; c ask_pane(F) ; o forbidden(F) ; p able(F) sight_is(parked_only) car_is(C)
+R 0 -1 1 forbidden_has ; v F feature K kind V sight ; c forbidden(F) ; o unmoved ; p pane(F,K,V)
+R 0 -1 1 forbidden_shut ; v F feature ; c forbidden(F) ; o denied(F) ; p shut(F)
+R 0 -1 1 forbidden_glyph ; v F feature ; c forbidden(F) ; o denied(F) ; p docked(F)
+R 0 -1 1 forbidden_card ; v F feature ; c forbidden(F) ; o denied(F) ; p up(F)
+R 0 -1 1 pane_same ; v F feature K kind V sight W who ; c asked(F) by(F,W) ; o by(F,person) stepping(forth) look ; p pane(F,K,V)
+R 0 -1 1 seat_free ; v F feature ; c asked(F) ; o arriving(F) ; p pane_none
+R 0 -1 1 seat_weigh ; v F feature G feature K kind V sight ; c asked(F) ; o weighing(F) look ; p pane(G,K,V) ; d F G
+R 0 -1 1 seat_unseen ; v F feature G feature R reason K kind V sight W who S size ; c weighing(F) shows(G,folded) why(R) pane(G,K,V) by(G,W) wants(S) ; o shut(G) pane_none arriving(F)
+R 0 -1 1 seat_before ; v F feature G feature S out R reason V sight W who S2 size ; c weighing(F) shows(G,S) why(R) pane(G,stays,V) by(G,W) wants(S2) ; o shut(G) pane_none arriving(F) to_middle(G) ; p kind_is(returns)
+R 0 -1 1 seat_taken ; v F feature G feature S out R reason ; c weighing(F) shows(G,S) why(R) ; o in_middle(F) ; p kind_is(stays)
+R 0 -1 1 seat_both ; v F feature G feature S out R reason V sight ; c weighing(F) shows(G,S) why(R) ; o in_middle(F) ; p kind_is(returns) pane(G,returns,V)
+R 0 -1 1 pane_from_shut ; v F feature ; c arriving(F) shut(F) ; o coming(F) by(F,person)
+R 0 -1 1 pane_from_glyph ; v F feature W who ; c arriving(F) docked(F) by(F,W) ; o coming(F) by(F,person)
+R 0 -1 1 pane_from_card ; v F feature W who ; c arriving(F) up(F) by(F,W) front(card) ; o coming(F) by(F,person) front(home)
+R 0 -1 1 seat ; v F feature K kind V sight ; c coming(F) pane_none ; o pane(F,K,V) wants(beside) heeded ; p kind_is(K) sight_is(V)
+R 0 -1 1 heeded_opened ; c heeded opened ; o attending
+R 0 -1 1 heeded_attending ; c heeded ; p attending
+R 0 -1 1 heeded_not ; c heeded ; p not_attending
 R 0 -1 1 claim_pane_unable ; v F feature ; c claim_pane(F) ; o denied(F) ; p unable(F)
 R 0 -1 1 claim_pane_same ; v F feature K kind V sight W who ; c claim_pane(F) by(F,W) ; o by(F,nina) kept(F) ; p able(F) pane(F,K,V)
 R 0 -1 1 claim_pane_shut ; v F feature ; c claim_pane(F) shut(F) ; o coming(F) by(F,nina) ; p able(F) pane_none
@@ -131,27 +157,46 @@ R 0 -1 1 close_pane ; v F feature K kind V sight W who S size ; c close(F) pane(
 R 0 -1 1 gone_pane ; v F feature K kind V sight W who S size ; c gone(F) pane(F,K,V) by(F,W) wants(S) ; o shut(F) pane_none
 R 0 -1 1 turn ; c turned not_attending ; o attending
 R 0 -1 1 turn_again ; c turned ; p attending
+R 0 -1 1 turn_opened ; c turned ; p opened
 R 0 -1 1 turn_back ; c turned_back attending ; o not_attending
 R 0 -1 1 turn_back_again ; c turned_back ; p not_attending
+R 0 -1 1 turn_back_opened ; c turned_back opened ; o not_attending
+R 0 -1 1 view_opens ; c view_opened not_attending ; o opened
+R 0 -1 1 view_opens_there ; c view_opened attending ; o opened
+R 0 -1 1 view_opens_again ; c view_opened ; p opened
+R 0 -1 1 view_leaves ; c view_left opened ; o attending
+R 0 -1 1 view_leaves_attending ; c view_left ; p attending
+R 0 -1 1 view_leaves_not ; c view_left ; p not_attending
 R 0 -1 1 pane_look ; c pane_asked ; o look
 R 0 -1 1 look_none ; c look ; o shows_none ; p pane_none
 R 0 -1 1 look_barred ; v F feature K kind C unparked ; c look ; o shows(F,folded) why(barred) ; p pane(F,K,parked_only) car_is(C)
 R 0 -1 1 look_parked ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,parked_only) car_is(parked)
-R 0 -1 1 look_anytime ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,anytime)
+R 0 -1 1 look_returns ; v F feature ; c look ; o free(F) ; p pane(F,returns,anytime)
+R 0 -1 1 look_stays ; v F feature ; c look ; o free(F) ; p pane(F,stays,anytime) not_attending
+R 0 -1 1 look_stays_attending ; v F feature ; c look ; o free(F) ; p pane(F,stays,anytime) attending
+R 0 -1 1 look_stays_opened ; v F feature ; c look ; o yields(F) ; p pane(F,stays,anytime) opened
+R 0 -1 1 see_room ; v F feature S out ; c yields(F) ; o shows(F,folded) why(room) ; p wants(S)
+R 0 -1 1 see_room_folded ; v F feature ; c yields(F) ; o shows(F,folded) why(wanted) ; p wants(folded)
 R 0 -1 1 see_folded ; v F feature ; c free(F) ; o shows(F,folded) why(wanted) ; p wants(folded)
 R 0 -1 1 see_beside ; v F feature ; c free(F) ; o shows(F,beside) why(wanted) ; p wants(beside)
 R 0 -1 1 see_call ; v F feature ; c free(F) ; o shows(F,beside) why(in_call) ; p wants(over) call
 R 0 -1 1 see_attention ; v F feature ; c free(F) ; o shows(F,beside) why(attention) ; p wants(over) no_call attending
+R 0 -1 1 see_opened ; v F feature ; c free(F) ; o shows(F,beside) why(attention) ; p wants(over) no_call opened
 R 0 -1 1 see_over ; v F feature ; c free(F) ; o shows(F,over) why(wanted) ; p wants(over) no_call not_attending
 R 0 -1 1 step_begin ; v D way F feature K kind V sight ; c step(D) ; o stepping(D) look ; p pane(F,K,V)
 R 0 -1 1 step_barred ; v D way F feature S size ; c stepping(D) shows(F,S) why(barred) ; o unmoved
-R 0 -1 1 larger_folded ; v F feature ; c stepping(larger) shows(F,folded) why(wanted) wants(folded) ; o wants(beside) moved
+R 0 -1 1 larger_folded ; v F feature ; c stepping(larger) shows(F,folded) why(wanted) wants(folded) ; o wants(beside) moved heeded
+R 0 -1 1 larger_room ; v F feature ; c stepping(larger) shows(F,folded) why(room) opened ; o attending moved
+R 0 -1 1 forth_room ; v F feature ; c stepping(forth) shows(F,folded) why(room) opened ; o attending moved
+R 0 -1 1 smaller_room ; v F feature ; c stepping(smaller) shows(F,folded) why(room) ; o unmoved
+R 0 -1 1 hide_room ; v F feature ; c stepping(hide) shows(F,folded) why(room) ; o unmoved
 R 0 -1 1 larger_beside ; v F feature ; c stepping(larger) shows(F,beside) why(wanted) wants(beside) ; o wants(over) unheed ; p no_call
 R 0 -1 1 larger_beside_call ; v F feature ; c stepping(larger) shows(F,beside) why(wanted) ; o unmoved ; p call
 R 0 -1 1 larger_attention ; v F feature ; c stepping(larger) shows(F,beside) why(attention) ; o unheed
 R 0 -1 1 larger_call ; v F feature ; c stepping(larger) shows(F,beside) why(in_call) ; o unmoved
 R 0 -1 1 larger_over ; v F feature ; c stepping(larger) shows(F,over) why(wanted) ; o unmoved
 R 0 -1 1 unheed_attending ; c unheed attending ; o not_attending moved
+R 0 -1 1 unheed_opened ; c unheed opened ; o not_attending moved
 R 0 -1 1 unheed_not ; c unheed ; o moved ; p not_attending
 R 0 -1 1 smaller_over_stays ; v F feature V sight ; c stepping(smaller) shows(F,over) why(wanted) wants(over) ; o wants(beside) moved ; p pane(F,stays,V)
 R 0 -1 1 smaller_over_returns ; v F feature V sight ; c stepping(smaller) shows(F,over) why(wanted) not_attending ; o attending moved ; p pane(F,returns,V)
@@ -160,7 +205,7 @@ R 0 -1 1 smaller_beside_returns ; v F feature R reason V sight ; c stepping(smal
 R 0 -1 1 smaller_folded ; v F feature ; c stepping(smaller) shows(F,folded) why(wanted) ; o unmoved
 R 0 -1 1 hide_out ; v F feature S out R reason S2 size ; c stepping(hide) shows(F,S) why(R) wants(S2) ; o wants(folded) moved
 R 0 -1 1 hide_folded ; v F feature ; c stepping(hide) shows(F,folded) why(wanted) ; o unmoved
-R 0 -1 1 forth_folded ; v F feature ; c stepping(forth) shows(F,folded) why(wanted) wants(folded) ; o wants(beside) moved
+R 0 -1 1 forth_folded ; v F feature ; c stepping(forth) shows(F,folded) why(wanted) wants(folded) ; o wants(beside) moved heeded
 R 0 -1 1 forth_out ; v F feature S out R reason ; c stepping(forth) shows(F,S) why(R) ; o kept(F)
 A shut(F) 1
 I

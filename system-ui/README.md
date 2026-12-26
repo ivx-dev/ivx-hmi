@@ -117,14 +117,20 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## The left pane
 
 IVX-HMI 20.11a. One plugin at a time has it, with its presentation of the kind `pane`: the full height at the left, Home beside it in one
-column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size, now, under)` carries it out: when no
+column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size, now, under, middle)` carries it out: when no
 finger is down, or `now`: `Folded` away, when its card is on Home, its `Container`, or `Over` the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
 `model.folded` (a page: `ivx.folded`) before it is hidden, so that it can tell this from being left. Its tab has an outline while
 it has the pane. A plugin that is off or has failed leaves no hole.
 
 What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, a step of a swipe that ends at its size (below, "The
 swipe"); `paneClosed()` and `paneHidden()`, the cross and the fold sign in its frame; `paneTurned()`, a finger that comes
-down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it. One finger never asks for a size, but at the largest one, where the
+down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it.
+**Where a plugin opens** (20.11c) is its tip, read from its manifest when the person opens it: with a presentation of the kind `pane` the left
+window, else (`viewOpened`) the middle with all that is free. The rules answer with what stands on the screen: a radio is folded away for a
+view in the middle and is back after it, a film and navigation stay, and navigation has the left before a film, which goes on in the middle
+without beginning anew if its page `moves` (`middle` of `setPane`). While a finger is down nothing opens and nothing moves, but for a picture that
+may not be shown and a call.
+One finger never asks for a size, but at the largest one, where the
 top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
 
 [`PaneKeeper`](PaneKeeper.h) answers these from the rules of Experience ([`../experience/Pane.h`](../experience/Pane.h)): it gives them what
@@ -134,6 +140,15 @@ CMake's with `-DIVX_PANE_RULES=ON`, which is off as it stands and needs metis' r
 sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. In the emulator F8 and F9 are two fingers on the pane ([`dials`](../dials/README.md)), by the
 compositor's own road. Not tried: a real finger.
 Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../plugins/screen`](../plugins/screen)), as a finger does, where that is installed.
+
+## What the log says of the layout
+
+One line whenever it has come to rest in another form, with the rectangles as they were measured:
+
+    ivx-system-ui: layout {"left":{"app":"navigation","rect":[0,0,455,400],"step":1},"middle":{"app":"hvac","rect":[455,62,455,338],"view":"simple"},"nina":{"open":true,"rect":[910,0,370,400]}}
+
+A window that is not there is `null`, and so is the middle under a left window at step 2. `app` is the plugin, `home` or `settings`; `view` is what the
+plugin's root item says in a property of that name, if it has one.
 
 ## The swipe
 

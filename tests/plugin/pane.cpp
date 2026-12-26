@@ -1,4 +1,4 @@
-// The left pane under its rules in the System UI (IVX-HMI 20.11a): what a person does there, and what the car and a call do.
+// The left pane under its rules in the System UI (IVX-HMI 20.11a to 20.11c): what a person does there, and what the car and a call do.
 // The rules' two times are a second here, not ten.
 #include "Shell.h"
 #include "Support.h"
@@ -27,7 +27,7 @@ struct Said : ivx::PluginNodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 7);
+    CHECK(argc == 9);
     qputenv("IVX_POINTER", "1");  // a bench: the windows have arrows
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
@@ -35,6 +35,13 @@ int main(int argc, char** argv) {
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays, parked: true}");
     CHECK(install(root, "test-radio", argv[2], text));
+    // Beside this film: a radio of the left pane, whose full view goes to the edge, and a navigation.
+    const auto beside = [&](const QByteArray& name, const QByteArray& module, const char* library, const QByteArray& folded) {
+        auto more = manifest(name, module).replace("order: 20", "order: 50").replace("Test radio", name.mid(5));
+        more.replace("{id: full, kind: full}, {id: card, kind: card}", "{id: full, kind: full, head: false, edge: true}, {id: card, kind: card}, {id: pane, kind: pane, folded: " + folded + "}");
+        return install(root, name, library, more);
+    };
+    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays") && beside("test-navigation", "TestNavigation.View", argv[8], "returns"));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
 
@@ -48,7 +55,7 @@ int main(int argc, char** argv) {
     auto* vehicle = nodes.get();
     shell.core.useNodes(std::move(nodes));
     CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
-    CHECK(shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })[0].outcome == ivx::PluginRead::Loaded);
+    for (const auto& read : shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })) { if (read.outcome != ivx::PluginRead::Loaded) qCritical() << read.reason; CHECK(read.outcome == ivx::PluginRead::Loaded); }
     CHECK(shell.usePane(argv[6], 1));
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
@@ -106,14 +113,14 @@ int main(int argc, char** argv) {
         QTest::touchEvent(shell.window, screen.get()).release(0, {680, 380});
         CHECK(shell.layout.pane() == Size::Container);
     }
-    CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2000) && shell.host.active() == "radio.full");  // under it, still open
+    CHECK(stays(Size::Container, 2500) && shell.host.active() == "radio.full");  // they opened it: no clock covers it again
     shell.host.close({}, "persona");
-    CHECK(wait([&] { return shell.host.mode() == "home"; }) && stays(Size::Over, 300));
+    CHECK(wait([&] { return shell.host.mode() == "home" && shell.layout.pane() == Size::Over; }));
     shell.host.settings();
     CHECK(is(Size::Container));
     shell.host.home();
     CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500));
-    std::puts("PASS UI-PR-03 over the middle it makes room for a card and for the settings, and comes back when they are left alone");
+    std::puts("PASS UI-PR-03 over the middle it makes room for a card and for the settings, and comes back when they are gone");
 
     shell.experience->call(true);
     CHECK(is(Size::Container) && stays(Size::Container, 1500));
@@ -254,6 +261,117 @@ int main(int argc, char** argv) {
         }
         CHECK(!shell.host.step("left", "up") && !shell.host.step("home", "left"));
         std::puts("PASS UI-PR-09 a swipe moves its border on every window and its opposite leads back; pushed small she comes back, small by the person not; fingers, mouse, arrows and a message alike");
+    }
+
+    // The tips (IVX-HMI 20.11c): where a view opens, by what stands on the screen, with Nina open and small.
+    {
+        const auto left = [&] { return shell.layout.paneShown() ? shell.host.pane() : QString(); };
+        const auto middle = [&] { return shell.host.mode() == "full" ? shell.host.active().section('.', 0, 0) : shell.host.mode(); };
+        const auto stands = [&](const char* l, const char* m, bool nina) {
+            const int all = nina ? 910 : 1280, beside = *l ? all / 2 : all;
+            const bool so = wait([&] {
+                const auto* full = shell.host.full();
+                return left() == l && middle() == m && shell.layout.pane() != Size::Over && shell.host.projection().appliedPersona == nina && shell.layout.application().width() == beside &&
+                       (middle() == "home" || (full && full->isVisible() && full->width() > beside - 21));
+            }, 1500);
+            if (!so) qCritical() << "not" << l << m << nina << "but" << left() << middle() << shell.layout.application();
+            return so;
+        };
+        const auto open = [&](const char* who) { shell.host.select(QString(who) + ".full", "launcher"); };
+        const auto clear = [&] {
+            for (int i = 0; i < 6 && (shell.host.mode() != "home" || !shell.host.stack().isEmpty() || !shell.host.pane().isEmpty()); ++i) {
+                if (!shell.host.pane().isEmpty()) emit shell.host.paneClosed();
+                for (const auto& card : shell.host.stack()) shell.host.close(card.toMap()["presentation"].toString(), "persona");
+                QTest::qWait(60);
+            }
+            return shell.host.mode() == "home" && shell.host.pane().isEmpty();
+        };
+        for (const bool nina : {true, false}) {
+            CHECK(clear());
+            nina ? shell.host.restore() : shell.host.minimize();
+            // `full`: the left is free; a film stays; navigation stays; the radio makes room, and is back.
+            open("radio");
+            CHECK(stands("", "radio", nina) && clear());
+            for (const char* who : {"test-radio", "test-navigation"}) {
+                open(who);
+                CHECK(stands(who, "home", nina));
+                open("radio");
+                CHECK(stands(who, "radio", nina) && stays(Size::Container, 1500) && clear());
+            }
+            open("test-music");
+            CHECK(stands("test-music", "home", nina));
+            open("radio");
+            CHECK(stands("", "radio", nina) && shell.host.pane() == "test-music" && stays(Size::Folded, 1500));
+            shell.host.close({}, "card");
+            CHECK(stands("test-music", "home", nina));
+            open("radio");
+            CHECK(stands("", "radio", nina));
+            open("test-music");  // called back, beside the view
+            CHECK(stands("test-music", "radio", nina) && clear());
+            // `left`: a film and a radio beside navigation are in the middle; navigation has the left before either.
+            for (const char* who : {"test-radio", "test-music"}) {
+                open("test-navigation");
+                CHECK(stands("test-navigation", "home", nina));
+                open(who);
+                CHECK(stands("test-navigation", who, nina) && clear());
+                open(who);
+                CHECK(stands(who, "home", nina));
+                open("radio");  // a card in the middle: it is a glyph then
+                CHECK(wait([&] { return middle() == "radio"; }));
+                if (left() != who) open(who);
+                open("test-navigation");
+                CHECK(stands("test-navigation", who, nina) && shell.host.stack().size() == 2);
+                CHECK(shell.item("pane.larger")->property("able").toBool() && !shell.item("pane.smaller")->property("able").toBool() && clear());
+            }
+            open("test-music");
+            CHECK(stands("test-music", "home", nina));
+            open("test-radio");
+            CHECK(stands("test-music", "test-radio", nina) && clear());
+            // What stands over the middle is one step smaller for what is opened, and has it again.
+            open("test-navigation");
+            CHECK(stands("test-navigation", "home", nina));
+            emit shell.host.paneStep(1);
+            CHECK(is(Size::Over));
+            open("test-radio");
+            CHECK(stands("test-navigation", "test-radio", nina));
+            shell.host.close({}, "card");
+            CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500) && clear());
+            // Its room changes: it is the same view.
+            open("radio");
+            CHECK(stands("", "radio", nina));
+            const QPointer<QQuickItem> view = shell.host.full();
+            open("test-navigation");
+            CHECK(stands("test-navigation", "radio", nina) && view && shell.host.full() == view);
+            // From edge to edge where the manifest says so, with the margins of a card where it does not.
+            open("test-music");
+            CHECK(stands("test-navigation", "test-music", nina));
+            const auto* full = shell.host.full();
+            const auto at = full->mapRectToScene(full->boundingRect());
+            CHECK(at.x() == shell.layout.paneRoom() && at.width() == shell.layout.application().width() && at.y() == 62);
+            shot(nina ? "tips-open" : "tips-small");
+            CHECK(clear());
+        }
+        shell.host.restore();
+        CHECK(stands("", "home", true));
+        // Nothing opens or moves under a finger that is down.
+        open("test-music");
+        CHECK(stands("test-music", "home", true));
+        QTest::touchEvent(shell.window, screen.get()).press(0, {200, 200});
+        open("radio");
+        QTest::qWait(400);
+        CHECK(left() == "test-music" && middle() == "home");
+        QTest::touchEvent(shell.window, screen.get()).release(0, {200, 200});
+        CHECK(stands("", "radio", true) && clear());
+        // A film while the car drives: nowhere, and not later by itself.
+        parked(Car::Driving);
+        CHECK(wait([&] { return !shell.host.textAllowed(); }));
+        open("test-radio");
+        QTest::qWait(300);
+        CHECK(shell.host.pane().isEmpty() && middle() == "home");
+        parked(Car::Parked);
+        CHECK(wait([&] { return shell.host.textAllowed(); }) && stays(Size::Folded, 300) && shell.host.pane().isEmpty());
+        CHECK(tap("launcher.test-radio") && is(Size::Container));
+        std::puts("PASS UI-PR-10 the tips: every row with Nina open and small; nothing is closed for it, the radio makes room, navigation is on the left, and nothing moves under a finger");
     }
 
     // Nina's word (plugins/screen): what a finger does, and the answer says what came of it.

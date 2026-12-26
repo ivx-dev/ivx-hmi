@@ -70,7 +70,9 @@ public:
     // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
     // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call. `under`: something
     // holds it under the size that the person wants, and it will have it again.
-    void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false);
+    // `middle`: who had it until now and goes on in the middle, opened there without a break.
+    void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false, const QString& middle = {});
+    void open(const QString& feature);  // in the middle, whatever its manifest would like
     bool pointer() const { return pointer_; }
     QVariantMap sizes() const;  // of each window: is it there for an arrow, and what would a step left or right do now
     bool textAllowed() const { return projection_.text; }
@@ -129,6 +131,8 @@ signals:
     // A plugin that has a presentation for the pane is opened, by its tab or its card. Said in place of a selection while
     // somebody is connected to it; else it opens in the middle.
     void paneAsked(const QString& feature);
+    // A plugin that would like all that is free (its tip is `full`) is opened in the middle.
+    void viewOpened();
     void changed();
     void sizesChanged();
     void markedChanged();
@@ -195,9 +199,14 @@ private:
         QString feature;
         PaneSize size;
         bool under;
+        QString middle;
     };
     std::optional<Held> held_;  // the last answer, while a finger is down
-    bool down_ = false;  // a finger
+    bool down_ = false;  // a finger: nothing moves under it but a picture that may not be shown, and a call
+    QString leaving_;    // it goes from the pane to the middle: until it is there it is seen where it was
+    QString reported_;   // the last line of the layout
+    void report();
+    bool toTheEdge(const QString& feature) const;
     const bool pointer_ = qEnvironmentVariable("IVX_POINTER") == "1";
     exp::Borders borders_;
     bool under_ = false;  // something holds the pane under the size that the person wants

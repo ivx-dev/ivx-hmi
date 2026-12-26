@@ -70,25 +70,27 @@ the protocol: which request was refused as old or foreign, and which decision L7
 
 ## The left pane
 
-The second side window, the mirror of Nina's (ivx-docs HMI 20.11a): whose it is, how large the person wants it and how
+The second side window, the mirror of Nina's (ivx-docs HMI 20.11a, and where an application opens, 20.11c): whose it is, how large the person wants it and how
 large it is shown. **These rules have no reference in C++: they are the definition**, and `pane_test` holds them to
-20.11a written out once more. They are there when the host puts `pane_none` and `not_attending` beside `front(home)`;
+both written out once more. They are there when the host puts `pane_none` and `not_attending` beside `front(home)`;
 without the two, no rule of the pane can fire and the 44 rules above are as they were.
 
 | | Atoms | |
 |---|---|---|
 | State | `pane_none` or `pane(F, K, V)` | exactly one; `K` is `returns` or `stays`, `V` is `anytime` or `parked_only`, both from `plugin.yaml`. The occupant is none of `shut`, `docked`, `up` |
 | | `wants(folded)`, `wants(beside)`, `wants(over)` | with an occupant, exactly one: the size the person wants. Only a person's request changes it |
-| | `attending` or `not_attending` | exactly one: the person's attention is in the middle |
+| | `attending`, `opened` or `not_attending` | exactly one: the person's attention is in the middle; it is there on a view that they opened and that would like all that is free (its tip is `full`) |
 | Readings | `kind_is(K)`, `sight_is(V)` | with `ask_pane` and `claim_pane` |
 | | `car_is(...)` | with `ask_pane`, `step` and `pane_asked` |
 | | all that goes with `claim` | with `claim_pane` |
 | Requests | `ask_pane(F)`, `claim_pane(F)` | a person opens the application or taps its tab; Nina's tool of it succeeded |
 | | `step(larger)`, `step(smaller)`, `step(hide)` | two fingers on the pane, away from its edge or toward it; its fold button or a word to Nina |
 | | `turned`, `turned_back` | the host's: the person's attention went to the middle; it has left it |
+| | `view_opened`, `view_left` | the host's: the person opens a view in the middle whose tip is `full`; Home is there again and the view is a glyph |
 | | `close(F)`, `gone(F)` | as for a card: the pane is nobody's |
 | | `pane_asked` | after a change, and when a call or the car's state changes |
-| Conclusions | `shows(F, S)` with `why(R)`, or `shows_none` | `R`: `wanted`, or what holds it under what is wanted: `barred`, `in_call`, `attention` |
+| Conclusions | `shows(F, S)` with `why(R)`, or `shows_none` | `R`: `wanted`, or what holds it under what is wanted: `barred`, `in_call`, `attention`, `room` |
+| | `in_middle(F)`; `to_middle(G)` | of `ask_pane(F)`: the pane is taken and it opens in the middle; `G`, which had the pane, goes on there |
 | | `moved` or `unmoved`; `kept(F)`, `denied(F)` | of a step; of `ask_pane` and `claim_pane` |
 
 **What is shown** is the least of what the person wants and what the living causes allow, asked in this order:
@@ -96,6 +98,7 @@ without the two, no rule of the pane can fire and the 44 rules above are as they
 | | shown | `why` |
 |---|---|---|
 | its picture is `parked_only` and the car is not known to be parked | folded away | `barred` |
+| wanted beside the middle or over it, a view was `opened` there, and it loses nothing by it (`stays`, `anytime`: a radio) | folded away | `room` |
 | wanted folded away or beside the middle | as wanted | `wanted` |
 | wanted over the middle, in a call | beside the middle | `in_call` |
 | wanted over the middle, the person's attention in the middle | beside the middle | `attention` |
@@ -110,10 +113,19 @@ where nothing would be seen of it.
 | beside the middle | over, and the attention is with it; not taken in a call | folded away | not taken: no swipe takes it off the screen | folded away |
 | over the middle | not taken | wanted beside | "not now": the attention is in the middle, what is wanted stays | folded away |
 | `barred` | not taken | not taken | not taken | not taken |
+| folded away for a view (`room`) | beside, and the view keeps its place | not taken | not taken | not taken |
 
 `ask_pane(F)` of the occupant itself (its tab) brings it beside the middle when it was folded away. A new occupant
-begins beside the middle. The person's application takes a pane that is taken, and the one that had it is closed;
-Nina's does not: it is a card in the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.
+begins beside the middle. **Where another application opens** that would like the pane (20.11c):
+
+| the pane is | `F` stays | `F` returns (navigation) |
+|---|---|---|
+| nobody's, or nothing is seen of its occupant | the pane; the occupant leaves it | the same |
+| of one that is seen and stays (a film, a radio) | the middle | the pane; the occupant goes on in the middle |
+| of one that is seen and returns | the middle | the middle |
+
+One whose picture may not be shown now is not opened at all. Nina's does not take a pane that is taken: it is a card in
+the middle (`claim_pane` becomes `claim`), and the pane steps aside for it as for any.
 
 "Not now" (20.11a, cause c) is no state of its own: navigation's step smaller says that the person's attention is in
 the middle, and it ends as that does.
@@ -121,12 +133,13 @@ the middle, and it ends as that does.
 | The host keeps | and says to the rules |
 |---|---|
 | when the middle was last touched or spoken of; a card that came up there for the person or in Nina's answer to them | `turned` at each |
+| that the person opened what is up in the middle | `view_opened` if its tip is `full`; no `turned_back` while it is up; `view_left` when it is a glyph |
 | T seconds (10 to begin with) since the last of these, or that the card they turned to is closed | `turned_back` |
 | that a finger is down, and T seconds since the person's last step | nothing: it asks `pane_asked` and lays the answer out when neither holds; an answer with `why(barred)` or `why(in_call)` at once |
 
 `pane_test` walks every state that three applications reach (a film that stays and is shown only when parked, a
-navigation that returns, a radio that stays), with every request in it: one rule at most can fire at every step, the
-state is sound, nothing is left between two rules, what is shown and what a step does are as the two tables say
+navigation that returns, a radio that stays; and once more with a second one that returns in place of the film), with every request in it: one rule at most can fire at every step, the
+state is sound, nothing is left between two rules, what is shown and what a step does are as the two tables say, and where one opens
 (written out in C++ in the test, not read from the rules), what is wanted changes only by the person, and nothing takes
 a taken pane by itself.
 
@@ -145,7 +158,10 @@ Can `equal_test` fail? Each of the 44 rules was taken out in turn: 40 times it f
 `ask_unable`, `switch_unable`, `claim_unable` and `close_shut`: they only refuse, and a request no rule takes is
 refused too. They are kept for their sentences, which say why.
 
-**The left pane**, on the same day: 1,296 states and 254,016 requests in them, 45,792 of them steps; no draw, no state
+**The left pane** has changed since: on 26 December 2026, with 20.11c, 1,944 states and 388,800 requests in each of two
+walks, no draw and nothing otherwise than the tables say. The rules were not taken out in turn again.
+
+**The left pane**, on 24 December: 1,296 states and 254,016 requests in them, 45,792 of them steps; no draw, no state
 that is not sound, nothing shown or stepped otherwise than the two tables say. All 48 rules of the pane fired. Each was
 taken out in turn: 46 times `pane_test` failed; the two it cannot see are `pane_unable` and `claim_pane_unable`, which
 only refuse. The 44 rules above are untouched by it: `rules_test` still walks its 108 states without a pane, and

@@ -17,13 +17,16 @@ public:
         : host_(host), features_(features) {
         safely([&] {
             pane_ = std::make_unique<exp::Pane>(rules.toStdString(),
-                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now, a.why != "wanted" && !a.feature.empty()); },
+                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now, a.why != "wanted" && !a.feature.empty(), QString::fromStdString(a.middle)); },
                 [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }, seconds);
         });
         if (!pane_) return;
         static_assert(int(PaneSize::Folded) == 0 && int(PaneSize::Container) == 1 && int(PaneSize::Over) == 2);
         const auto on = [&](auto signal, auto what) { QObject::connect(&host_, signal, context_.get(), what); };
-        on(&PresentationHost::paneAsked, [this](const QString& who) { safely([&] { pane_->ask(who.toStdString()); }); });
+        on(&PresentationHost::paneAsked, [this](const QString& who) { safely([&] {
+            if (pane_->ask(who.toStdString()) == exp::Pane::Where::Middle) host_.open(who);
+        }); });
+        on(&PresentationHost::viewOpened, [this] { safely([&] { pane_->opened(); }); });
         on(&PresentationHost::paneStep, [this](int by) { safely([&] { pane_->step(by); }); });
         on(&PresentationHost::paneHidden, [this] { safely([&] { pane_->hide(); }); });
         on(&PresentationHost::paneClosed, [this] { safely([&] { pane_->close(); }); });

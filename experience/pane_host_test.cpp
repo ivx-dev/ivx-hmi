@@ -19,6 +19,7 @@ struct Table {
         pane.apps(apps);
         pane.car(Car::Parked);
     }
+    bool asks(const std::string& who) { return pane.ask(who) == Pane::Where::Pane; }
     void pass(int seconds) { while (seconds--) ++time, pane.tick(); }
     bool shows(const std::string& feature, int size) const { return pane.answer().feature == feature && pane.answer().size == size; }
 };
@@ -28,12 +29,12 @@ int main(int argc, char** argv) try {
     {   // Opened, larger, smaller, folded, its tab, the cross; every one at once.
         Table t(argv[1]);
         CHECK(t.said.empty() && t.shows("", 0));
-        CHECK(t.pane.ask("web-radio") && t.shows("web-radio", 1));
-        CHECK(!t.pane.ask("nobody") && t.pane.step(1) && t.shows("web-radio", 2) && !t.pane.step(1));
+        CHECK(t.asks("web-radio") && t.shows("web-radio", 1));
+        CHECK(!t.asks("nobody") && t.pane.step(1) && t.shows("web-radio", 2) && !t.pane.step(1));
         CHECK(t.pane.step(-1) && t.pane.step(-1) && t.shows("web-radio", 0) && !t.pane.step(-1));
         t.pass(60);
         CHECK(t.shows("web-radio", 0));  // it stays folded
-        CHECK(t.pane.ask("web-radio") && t.shows("web-radio", 1) && t.pane.hide() && t.shows("web-radio", 0));
+        CHECK(t.asks("web-radio") && t.shows("web-radio", 1) && t.pane.hide() && t.shows("web-radio", 0));
         CHECK(t.pane.close() && t.shows("", 0) && !t.pane.close() && !t.pane.step(1));
         for (const auto& a : t.said) CHECK(!a.now);
         std::puts("PASS PH-01 opened, a step at a time, folded, its tab, closed");
@@ -121,27 +122,87 @@ int main(int argc, char** argv) try {
     }
     {   // Who has it.
         Table t(argv[1]);
-        CHECK(t.pane.claim("web-radio") == Pane::Claimed::Pane && t.shows("web-radio", 1));
-        CHECK(t.pane.claim("videos") == Pane::Claimed::Middle && t.shows("web-radio", 1));
-        CHECK(t.pane.claim("web-radio") == Pane::Claimed::Pane && t.pane.claim("nobody") == Pane::Claimed::Denied);
-        CHECK(t.pane.ask("videos") && t.shows("videos", 1));  // the person's does take it, after her claim too
+        CHECK(t.pane.claim("web-radio") == Pane::Where::Pane && t.shows("web-radio", 1));
+        CHECK(t.pane.claim("videos") == Pane::Where::Middle && t.shows("web-radio", 1));
+        CHECK(t.pane.claim("web-radio") == Pane::Where::Pane && t.pane.claim("nobody") == Pane::Where::Denied);
+        CHECK(t.pane.ask("videos") == Pane::Where::Middle && t.shows("web-radio", 1));  // nor does the person's
+        t.pane.close();
+        CHECK(t.asks("videos") && t.shows("videos", 1));
         t.apps[0].able = false;
         t.pane.apps(t.apps);
-        CHECK(t.shows("", 0) && !t.pane.ask("videos") && t.pane.claim("videos") == Pane::Claimed::Denied);
+        CHECK(t.shows("", 0) && !t.asks("videos") && t.pane.claim("videos") == Pane::Where::Denied);
         t.apps[0].able = true;
         t.pane.apps(t.apps);
-        CHECK(t.pane.ask("videos") && t.shows("videos", 1));
+        CHECK(t.asks("videos") && t.shows("videos", 1));
         t.apps.erase(t.apps.begin());
         t.pane.apps(t.apps);
-        CHECK(t.shows("", 0) && !t.pane.ask("videos") && t.pane.ask("web-radio"));
+        CHECK(t.shows("", 0) && !t.asks("videos") && t.asks("web-radio"));
         // Nina's card in the middle is no matter of the pane's: its application goes, and nothing here is left open.
         t.apps = {{"web-radio", false, false, true}, {"weather-pane", false, false, true}};
         t.pane.apps(t.apps);
-        CHECK(t.pane.claim("weather-pane") == Pane::Claimed::Middle);
+        CHECK(t.pane.claim("weather-pane") == Pane::Where::Middle);
         t.apps.pop_back();
         t.pane.apps(t.apps);
         CHECK(t.shows("web-radio", 1));
-        std::puts("PASS PH-07 the person's application takes the pane, Nina's does not; one that is gone leaves it");
+        std::puts("PASS PH-07 the pane is whose it is until it is free; one that is gone leaves it");
+    }
+    {   // The tips (20.11c): who opens where, and what makes room for it.
+        Table t(argv[1]);
+        using W = Pane::Where;
+        // `full`, over a radio: it is folded away, however long, and back when the view is gone.
+        t.asks("web-radio");
+        t.pane.opened(), t.pane.middle("weather", {"weather"});
+        CHECK(t.shows("web-radio", 0) && t.pane.answer().why == "room" && !t.pane.answer().now);
+        t.pane.turned(), t.pass(60), t.pane.middle("cabin", {"cabin", "weather"}), t.pass(60);
+        CHECK(t.shows("web-radio", 0));
+        t.pane.middle("", {"cabin", "weather"});  // Home, and the views are glyphs
+        CHECK(t.shows("web-radio", 1));
+        // Its tab calls it back beside the view, and it stays there.
+        t.pane.opened(), t.pane.middle("weather", {"weather"});
+        CHECK(t.asks("web-radio") && t.shows("web-radio", 1));
+        t.pane.turned(), t.pass(60);
+        CHECK(t.shows("web-radio", 1) && t.pane.step(1) && t.shows("web-radio", 2) && t.pane.step(-1));
+        t.pane.middle("", {});
+        // A view that never comes up holds nothing.
+        t.pane.opened();
+        CHECK(t.shows("web-radio", 0));
+        t.pass(11);
+        CHECK(t.shows("web-radio", 1));
+        // What takes the place of a radio that is not seen is seen, and the radio does not push it out later.
+        t.pane.opened(), t.pane.middle("weather", {"weather"});
+        CHECK(t.asks("videos") && t.shows("videos", 1));
+        t.pane.middle("", {});
+        t.pass(20);
+        CHECK(t.shows("videos", 1));
+        // Over a film and over navigation: they stay, one step smaller for as long as the view is up.
+        for (const char* who : {"videos", "navigation"}) {
+            t.pane.close();
+            CHECK(t.asks(who) && t.pane.step(1));
+            t.pass(11);
+            t.pane.opened(), t.pane.middle("weather", {"weather"});
+            t.pass(60);
+            CHECK(t.shows(who, 1) && t.pane.answer().why == "attention");
+            t.pane.middle("", {});
+            CHECK(t.shows(who, 2));
+            // `left`, while it is there: in the middle.
+            CHECK(t.pane.ask("web-radio") == W::Middle && t.shows(who, 1));
+            t.pane.middle("web-radio", {"web-radio"});
+            t.pass(60);
+            CHECK(t.shows(who, 1));
+            t.pane.middle("", {});
+        }
+        // Navigation has the left before a film, which goes on in the middle; a film before nobody.
+        t.pane.close();
+        CHECK(t.asks("videos") && t.asks("navigation") && t.shows("navigation", 1) && t.pane.answer().middle == "videos");
+        CHECK(t.pane.ask("videos") == W::Middle && t.shows("navigation", 1) && t.pane.answer().feature == "navigation");
+        t.pane.hide();  // folded away the left is free
+        CHECK(t.asks("videos") && t.shows("videos", 1) && t.pane.answer().middle.empty());
+        // A film is not opened while the car moves, on the left or in the middle, nor later by itself.
+        t.pane.close(), t.pane.car(Car::Driving);
+        CHECK(t.pane.ask("videos") == W::Denied && t.shows("", 0) && t.asks("navigation") && t.pane.ask("videos") == W::Denied);
+        t.pane.car(Car::Parked), t.pass(20);
+        CHECK(t.shows("navigation", 1));
+        std::puts("PASS PH-09 the tips: a radio makes room and comes back, a film and navigation stay, navigation is on the left");
     }
     {   // Any order of all of it, against what always holds.
         Table t(argv[1]);
@@ -153,8 +214,8 @@ int main(int argc, char** argv) try {
             const auto before = t.pane.answer();
             const size_t count = t.said.size();
             bool person = false, gone = false;
-            switch (const auto what = random() % 14) {
-            case 0: person = t.pane.ask(t.apps[random() % 3].id); break;
+            switch (const auto what = random() % 15) {
+            case 0: person = t.asks(t.apps[random() % 3].id); break;
             case 1: case 2: person = t.pane.step(1); break;
             case 3: person = t.pane.step(-1); break;
             case 4: person = random() % 4 == 0 && t.pane.hide(); break;
@@ -164,6 +225,7 @@ int main(int argc, char** argv) try {
             case 8: t.pane.middle("", random() % 2 ? std::vector<std::string>{"weather"} : std::vector<std::string>{}); break;
             case 9: t.pane.car(car = Car(random() % 4)); break;
             case 10: t.pane.call(call = random() % 2); break;
+            case 13: t.pane.opened(); break;
             case 11: if (random() % 4 == 0) t.pane.claim(t.apps[random() % 3].id); break;
             default: t.pass(1 + random() % (what == 12 ? 2 : 12)); break;
             }
@@ -174,6 +236,7 @@ int main(int argc, char** argv) try {
             if (t.said.size() > count && !person && !gone && now.why == "wanted" && before.feature == now.feature) CHECK(t.time >= stepped + 10);
             // Left alone, it is as the person wants it: nothing more moves.
             if (i % 97 == 0) {
+                t.pane.middle("", {});  // a view that they opened holds it as long as it is up
                 t.pass(11);
                 const size_t rest = t.said.size();
                 t.pass(5);

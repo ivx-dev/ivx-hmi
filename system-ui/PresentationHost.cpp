@@ -4,9 +4,12 @@
 #include <QGuiApplication>
 #include <QInputMethod>
 #include <QTouchEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointerEvent>
 #include <QQuickWindow>
+#include <algorithm>
 #include <utility>
 
 namespace ivx::ui {
@@ -87,11 +90,26 @@ void PresentationHost::submit(exp::Intent intent) {
 
 bool PresentationHost::ruled() const { return isSignalConnected(QMetaMethod::fromSignal(&PresentationHost::paneAsked)); }
 
+// Where a plugin would like to open (IVX-HMI 20.11c) is read here, once, from its manifest: with a presentation for the pane at the left,
+// else in the middle with all that is free there. One that is open in the middle comes up where it is, but for what returns to the
+// pane by itself.
 void PresentationHost::select(const QString& presentation, const QString& origin) {
     if (ruled())
-        for (const auto& app : features_.snapshot().applications)
-            if (const auto* full = app.first("full"); full && full->id == presentation && app.first("pane")) return emit paneAsked(app.id);
+        for (const auto& app : features_.snapshot().applications) {
+            const auto* full = app.first("full");
+            if (!full || full->id != presentation) continue;
+            const auto card = std::find_if(projection_.stack.begin(), projection_.stack.end(), [&](const auto& c) { return c.feature == app.id.toStdString(); });
+            const auto* pane = app.first("pane");
+            if (pane && (pane->returns || card == projection_.stack.end())) return emit paneAsked(app.id);
+            if (!pane && !(card != projection_.stack.end() && card->up)) emit viewOpened();
+            break;
+        }
     submit({0, origin.toStdString(), exp::IntentKind::Select, presentation.toStdString(), true, 0});
+}
+
+void PresentationHost::open(const QString& feature) {
+    const auto* app = features_.snapshot().find(feature);
+    if (const auto* full = app ? app->first("full") : nullptr) submit({0, "launcher", exp::IntentKind::Select, full->id.toStdString(), true, 0});
 }
 
 void PresentationHost::home(const QString& origin) {
@@ -318,7 +336,11 @@ void PresentationHost::fingers(QEvent* event) {
     case QEvent::TouchCancel:
     case QEvent::MouseButtonRelease:
         down_ = false;
-        if (held_) QTimer::singleShot(0, this, [this] { if (!down_) layPane(); });
+        QTimer::singleShot(0, this, [this] {
+            if (down_) return;
+            layPane();
+            if (persona_ || presenting_) schedule();
+        });
         break;
     default:
         break;
@@ -449,7 +471,8 @@ void PresentationHost::settlePersona(const exp::Decision& d) {
 void PresentationHost::execute() {
     queued_ = false;
     executing_ = true;
-    if (persona_) {
+    const bool may = !down_ || projection_.call;  // what is decided waits for the finger; Core goes on
+    if (persona_ && may) {
         const auto d = *persona_;
         if (current(d)) {
             if (d.personaVisible) layout_.restore();
@@ -461,7 +484,7 @@ void PresentationHost::execute() {
         }
         if (persona_ && persona_->decision == d.decision && persona_->epoch == d.epoch) persona_.reset();
     }
-    if (presenting_) {
+    if (presenting_ && may) {
         const auto d = *presenting_;
         bool done = true;
         if (current(d)) {
@@ -475,10 +498,12 @@ void PresentationHost::execute() {
         if (done && presenting_ && presenting_->decision == d.decision && presenting_->epoch == d.epoch)
             presenting_.reset();
     }
+    if (!leaving_.isEmpty() && !(presenting_ && presenting_->feature == leaving_.toStdString())) registry_.leavePane(std::exchange(leaving_, {}));
     refreshPane();
     refreshCards();
     executing_ = false;
     if (std::exchange(again_, false)) schedule();
+    else report();
 }
 
 // Read the actual slot and the descriptor for the hosted kind. No attachment
@@ -516,7 +541,14 @@ bool PresentationHost::acknowledge(const exp::Decision& d, exp::Outcome outcome,
     return outcome == exp::Outcome::Applied;
 }
 
+bool PresentationHost::toTheEdge(const QString& feature) const {
+    const auto* app = features_.snapshot().find(feature);
+    const auto* full = app ? app->first("full") : nullptr;
+    return full && full->edge;
+}
+
 void PresentationHost::front(const QQuickItem* slot) {
+    if (slot == fullSlot_) fullSlot_->setProperty("edge", toTheEdge(shownFeature_));
     for (QQuickItem* each : {homeSlot_.data(), fullSlot_.data(), settingsSlot_.data()}) each->setVisible(each == slot);
     if (slot != settingsSlot_) {
         settings_.clear();
@@ -593,6 +625,7 @@ bool PresentationHost::show(const exp::Decision& d, QQuickItem* item) {
     QPointer<QQuickItem> candidate = item;
     if (candidate && candidate != previous) {
         cards_.remove(QString::fromStdString(d.feature));
+        fullSlot_->setProperty("edge", toTheEdge(QString::fromStdString(d.feature)));
         place(candidate, fullSlot_);
     }
     if (live(d) && previous && previous != candidate) previous->setVisible(false);
@@ -776,17 +809,20 @@ bool PresentationHost::move(exp::Borders::Move move) {
     return true;
 }
 
-void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under) {
-    held_ = {feature, size, under};
+void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under, const QString& middle) {
+    held_ = {feature, size, under, !middle.isEmpty() ? middle : held_ ? held_->middle : QString()};
     if (now || !down_) layPane();
 }
 
 void PresentationHost::layPane() {
     if (!held_) return;
-    const auto [feature, size, under] = *std::exchange(held_, std::nullopt);
+    const auto [feature, size, under, middle] = *std::exchange(held_, std::nullopt);
     if (feature != paneFeature_) {
-        registry_.leavePane(paneFeature_);
+        const bool goesOn = !middle.isEmpty() && middle == paneFeature_ && paneItem_;
+        if (goesOn) leaving_ = paneFeature_, paneItem_ = nullptr;
+        else registry_.leavePane(paneFeature_);
         paneFeature_ = feature;
+        if (goesOn) open(leaving_);
         for (const auto& card : projection_.stack)
             if (card.feature == feature.toStdString()) {  // it goes from the middle to the pane, and is no open card any more
                 close(QString::fromStdString(card.presentation), "system");
@@ -814,6 +850,7 @@ void PresentationHost::refreshPane() {
                 connect(paneItem_, SIGNAL(fold()), this, SIGNAL(paneHidden()), Qt::QueuedConnection);
             for (const char* sign : {"closable", "foldable"})
                 if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled());
+            emit sizesChanged();  // another occupant, perhaps at the same size
         }
         if (paneItem_ && paneItem_->metaObject()->indexOfProperty("cornered") >= 0) paneItem_->setProperty("cornered", paneSize_ == PaneSize::Over);
         if (paneItem_) registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
@@ -823,6 +860,33 @@ void PresentationHost::refreshPane() {
     if (const std::pair now(int(layout_.pane()), under_); std::exchange(told_, now) != now) move(borders_.left(stand(), under_));
     layout_.measure();
     if (fullItem_ && !shownFeature_.isEmpty() && shownFeature_ != paneFeature_) registry_.give(shownFeature_, layout_.middle());
+}
+
+// One line for the log when the layout has come to rest in another form, as it was measured. Who tests the car reads it.
+void PresentationHost::report() {
+    if (queued_ || held_ || presenting_ || persona_ || awaitingPersona_ || projection_.pending || projection_.pendingPersona) return;
+    const auto at = layout_.measure();
+    if (!at.revision) return;
+    const auto rect = [](const QRect& r) { return QJsonArray{r.x(), r.y(), r.width(), r.height()}; };
+    // What a view says of itself: its root item's property `view`. IVI Core's frame is around that.
+    const auto view = [](const QQuickItem* item, QJsonObject& out) {
+        const auto* content = item ? item->property("content").value<QQuickItem*>() : nullptr;
+        if (const auto said = (content ? content : item) ? (content ? content : item)->property("view").toString() : QString(); !said.isEmpty()) out["view"] = said;
+    };
+    QJsonValue left, middle;
+    if (layout_.paneShown()) {
+        QJsonObject of{{"app", paneFeature_}, {"step", int(layout_.pane())}, {"rect", rect(at.pane)}};
+        view(paneItem_, of);
+        left = of;
+    }
+    if (!layout_.paneOver()) {
+        QJsonObject of{{"app", mode() == "full" ? shownFeature_ : mode()}, {"rect", rect(at.application)}};
+        if (mode() == "full") view(fullItem_, of);
+        middle = of;
+    }
+    const QJsonObject nina{{"open", at.personaExpanded}, {"rect", at.personaExpanded ? QJsonValue(rect(at.persona)) : QJsonValue()}};
+    const auto line = QString::fromUtf8(QJsonDocument(QJsonObject{{"left", left}, {"middle", middle}, {"nina", nina}}).toJson(QJsonDocument::Compact));
+    if (std::exchange(reported_, line) != line) qInfo("ivx-system-ui: layout %s", qPrintable(line));
 }
 
 // Hidden, Home keeps its places: the card that is up is away from it, and where the person was

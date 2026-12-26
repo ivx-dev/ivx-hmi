@@ -1,4 +1,4 @@
-% the radio has the pane: the film that Nina starts is a card in the middle; the film that the person opens takes the pane, and the radio has ended
+% the radio has the pane: the film that Nina starts is a card in the middle; the film that the person opens is one too, and the radio stays
 member feature nav film radio weather
 do +front(home)
 do +pane_none

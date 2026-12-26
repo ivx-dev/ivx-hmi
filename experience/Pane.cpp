@@ -36,6 +36,7 @@ struct Pane::State {
     Car car = Car::Unknown;
     bool call = false;
     std::string up;
+    bool view = false;              // what is up there, or on its way, was opened by the person: no clock ends its time
     double attention = 0;           // the last of what turned them to the middle
     std::optional<double> stepped;  // the last step of theirs
 
@@ -67,14 +68,14 @@ struct Pane::State {
 };
 
 Pane::Pane(const std::string& rules, Sink sink, Clock clock, double seconds)
-    : s_(new State{Rules(rules), std::move(sink), std::move(clock), seconds, {}, 0, Car::Unknown, false, {}, 0, {}}) {
+    : s_(new State{Rules(rules), std::move(sink), std::move(clock), seconds, {}, 0, Car::Unknown, false, {}, false, 0, {}}) {
     s_->rules.put({"+front(home)", "+pane_none", "+not_attending"});
 }
 Pane::~Pane() = default;
 
 // Asks what is shown and says it, if it is another answer. Only the way back to what is wanted waits, until the person
 // has had their size for a while: a card that has their attention is their doing too, and the other causes do not wait.
-void Pane::look(bool person) {
+void Pane::look(bool person, const std::string& middle) {
     const auto a = s_->ask("pane_asked", {s_->carIs()});
     PaneAnswer now;
     if (const auto [name, size] = within(a.said, "shows"); !name.empty()) {
@@ -83,6 +84,7 @@ void Pane::look(bool person) {
         now.why = within(a.said, "why").first;
         now.now = now.why == "barred" || now.why == "in_call";
     }
+    now.middle = middle;
     const bool same = now.feature == said_.feature;
     if (same && now.size == said_.size && (!now.now || said_.now)) return;
     if (same && !person && now.why == "wanted" && s_->stepped && s_->clock() < *s_->stepped + s_->seconds) return;  // tick asks again
@@ -130,25 +132,46 @@ void Pane::middle(const std::string& up, const std::vector<std::string>& open) {
     const auto before = std::exchange(s_->up, up);
     if (up == before) return;
     if (!up.empty()) return turned();
-    if (std::find(open.begin(), open.end(), before) != open.end()) return;
+    s_->view = false;
+    if (std::find(open.begin(), open.end(), before) != open.end()) {
+        s_->ask("view_left");
+        return look(false);
+    }
     s_->ask("turned_back");
     look(false);
 }
 
-void Pane::tick() {
-    if (s_->clock() >= s_->attention + s_->seconds && has(s_->rules.state(), "attending")) s_->ask("turned_back");
+void Pane::opened() {
+    s_->view = true;
+    s_->attention = s_->clock();
+    s_->ask("view_opened");
     look(false);
 }
 
-bool Pane::ask(const std::string& feature) {
+void Pane::tick() {
+    const bool there = has(s_->rules.state(), "attending") || has(s_->rules.state(), "opened");
+    if (there && !(s_->view && !s_->up.empty()) && s_->clock() >= s_->attention + s_->seconds) {  // nor did it come up
+        s_->view = false;
+        s_->ask("turned_back");
+    }
+    look(false);
+}
+
+Pane::Where Pane::ask(const std::string& feature) {
     const auto k = s_->apps.find(feature);
-    if (k == s_->apps.end()) return false;
+    if (k == s_->apps.end()) return Where::Denied;
     auto with = s_->about(k->second);
     with.push_back(s_->carIs());
-    if (s_->ask("ask_pane(" + k->second.name + ")", with).denied) return false;
+    const auto a = s_->ask("ask_pane(" + k->second.name + ")", with);
+    if (a.denied) return Where::Denied;
+    if (!within(a.said, "in_middle").first.empty()) {
+        s_->view = true;
+        turned();
+        return Where::Middle;
+    }
     s_->stepped = s_->clock();
-    look(true);
-    return true;
+    look(true, s_->identity(within(a.said, "to_middle").first));
+    return Where::Pane;
 }
 
 bool Pane::step(int by) { return take(by > 0 ? "step(larger)" : "step(smaller)"); }
@@ -169,20 +192,20 @@ bool Pane::close() {
     return true;
 }
 
-Pane::Claimed Pane::claim(const std::string& feature) {
+Pane::Where Pane::claim(const std::string& feature) {
     const auto k = s_->apps.find(feature);
-    if (k == s_->apps.end()) return Claimed::Denied;
+    if (k == s_->apps.end()) return Where::Denied;
     auto with = s_->about(k->second);
     with.push_back("not_at_settings");
     const auto before = s_->rules.snapshot();
     const bool denied = s_->ask("claim_pane(" + k->second.name + ")", with).denied;
     if (s_->occupant() != feature) {
         s_->rules.restore(before);  // the middle's cards are not kept here
-        return denied ? Claimed::Denied : Claimed::Middle;
+        return denied ? Where::Denied : Where::Middle;
     }
-    if (denied) return Claimed::Denied;
+    if (denied) return Where::Denied;
     look(false);
-    return Claimed::Pane;
+    return Where::Pane;
 }
 
 }  // namespace ivx::experience

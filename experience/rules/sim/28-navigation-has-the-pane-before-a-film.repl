@@ -1,0 +1,21 @@
+% a film has the pane; the person opens navigation: it takes the pane, and the film goes on in the middle
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(parked)
+do +able(film)
+do +kind_is(stays)
+do +sight_is(parked_only)
+do +ask_pane(film)
+run
+do -kind_is(stays)
+do -sight_is(parked_only)
+do +kind_is(returns)
+do +sight_is(anytime)
+do +able(nav)
+do +ask_pane(nav)
+run
+do +pane_asked
+run

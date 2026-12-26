@@ -70,10 +70,11 @@ Window {
                 }
                 Item {
                     objectName: "fullSlot"
+                    property bool edge: false       // what is in it goes from edge to edge (plugin.yaml)
                     anchors.fill: parent
-                    anchors.margins: Theme.gap
+                    anchors.margins: edge ? 0 : Theme.gap
                     anchors.topMargin: 0
-                    anchors.bottomMargin: window.arrowRoom || Theme.px(12)
+                    anchors.bottomMargin: window.arrowRoom || (edge ? 0 : Theme.px(12))
                     visible: false
                     clip: true
                 }

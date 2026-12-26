@@ -5,6 +5,8 @@ exports_files(["Support.h", "pane.cpp", "run.sh", "ui.cpp"])
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
+BESIDE = ["libmusic-view.so", "libnavigation-view.so"]  # beside the first in the left pane's test
+
 UI = [
     "//system-ui:plugin_ui_check",
     ":fake_host",
@@ -22,7 +24,7 @@ qt_build(
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["fake_host", "manifest_check", "plugin_check"] + VIEWS,
+    outs = ["fake_host", "manifest_check", "plugin_check"] + VIEWS + BESIDE,
     args = " ".join([
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
@@ -66,7 +68,7 @@ PANE = [
     "//features/radio:radio-backend",
     "//features/radio:scaffold",
     "//experience/rules:experience.rules",
-]
+] + BESIDE
 
 sh_test(
     name = "pane_ui_test",

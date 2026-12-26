@@ -17,6 +17,7 @@ struct PresentationDescriptor {
     QString kind;    // card | full | pane | persona | external
     bool returns = false;     // of a pane: folded away by a person it comes back by itself, or stays so
     bool parkedOnly = false;  // of a pane: its picture is shown only while the car is known to be parked
+    bool edge = false;        // drawn from edge to edge
 };
 
 // application descriptor: a registered feature as the System UI sees it.

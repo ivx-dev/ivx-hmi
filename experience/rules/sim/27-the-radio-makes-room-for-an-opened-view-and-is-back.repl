@@ -1,0 +1,20 @@
+% the radio has the pane; the person opens the weather, which would like all that is free: the radio is out of sight, and back when they are at Home
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +not_attending
+do +no_call
+do +car_is(parked)
+do +able(radio)
+do +kind_is(stays)
+do +sight_is(anytime)
+do +ask_pane(radio)
+run
+do +view_opened
+run
+do +pane_asked
+run
+do +view_left
+run
+do +pane_asked
+run

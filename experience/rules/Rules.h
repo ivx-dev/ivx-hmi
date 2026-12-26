@@ -20,7 +20,7 @@ public:
         Atoms fired;          // the rules, with what they were about
         bool denied = false;  // a rule said so, or no rule took the request
         bool kept = false;
-        Atoms said;           // what else the rules concluded: dials(card), typing; of the pane shows(F,S), why(R), moved
+        Atoms said;           // what else the rules concluded: dials(card), typing; of the pane shows(F,S), why(R), moved, in_middle(F)
         bool taken = false;   // a rule took the request
         size_t could = 0;     // how many rules could fire at once, at any step: more than one would be a draw
     };
@@ -55,7 +55,7 @@ public:
         for (const auto& atom : state()) {
             const bool denied = begins(atom, "denied("), kept = begins(atom, "kept("), left = atom == request;
             const bool said = !left && (begins(atom, "dials(") || atom == "dials_none" || atom == "typing" || atom == "no_typing" || begins(atom, "shows(") ||
-                                        atom == "shows_none" || begins(atom, "why(") || atom == "moved" || atom == "unmoved");
+                                        atom == "shows_none" || begins(atom, "in_middle(") || begins(atom, "to_middle(") || begins(atom, "why(") || atom == "moved" || atom == "unmoved");
             a.denied |= denied || left;
             a.kept |= kept;
             a.taken &= !left;
