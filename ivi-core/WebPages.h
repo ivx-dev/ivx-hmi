@@ -17,6 +17,9 @@ namespace ivx {
 class WebPages {
 public:
     virtual ~WebPages() = default;
+    // The hosts of all plugins that were found, once and before the first page: the engine is told them as it starts, and
+    // connects to no other whatever asks for it. So a plugin that is installed later has its hosts from IVI Core's next start.
+    virtual void reach(const QStringList& hosts) = 0;
     // For the page of the settings: what a person can set of another plugin of this car, {name}, and set it, {name, set: {key:
     // value}}. False: it is not there, or has nothing to set. The reply is the plugin's own (SettingsView.h), and `declared`.
     using Other = std::function<bool(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer)>;

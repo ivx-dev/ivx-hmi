@@ -1,0 +1,11 @@
+#!/bin/sh
+# The probe of the pages' ways out (tests/node-plugin/own/counter_probe.cpp) in a network namespace that has an interface beside
+# the loopback, as a car has (no root): the engine begins no call between browsers without one. bazel test has the loopback alone.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+scripts/bazel run --script_path="$tmp/probe" //tests/node-plugin:counter_probe_test
+TEST_TMPDIR=$tmp unshare -Urn sh -c 'ip link set lo up; ip link add outside type dummy; ip address add 10.9.0.1/24 dev outside; ip link set outside up
+    ip route add default via 10.9.0.2; exec "$@"' sh "$tmp/probe" 2>&1 | tee "$tmp/log"
+grep -q '^PASS SP-05 a call between browsers' "$tmp/log" && grep -q '^PASS SP-07' "$tmp/log"

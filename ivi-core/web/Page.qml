@@ -118,8 +118,8 @@ Content {
         }
         profile: content.profile
         backgroundColor: "transparent"
-        // `shut`: calls between browsers and WebTransport would leave the car without WebPages.cpp being asked. They are taken from
-        // our own documents, and a host's frame is left as it is. Not closed by this: an empty frame that a page makes, a worker.
+        // `shut`: calls between browsers and WebTransport reach nobody (WebPages.cpp, reach), so our own documents do not have
+        // them. A host's frame is left as it is.
         userScripts.collection: [{name: "shut", sourceCode: "if (!/^http/.test(location.protocol)) for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) delete globalThis[name]",
             injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld, runsOnSubFrames: true}].concat(content.before === "" ? [] : [
             {name: "before", sourceCode: content.before, injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld}])

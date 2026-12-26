@@ -4,6 +4,7 @@
 // the one persona view, the engine's arguments and the listening ports are looked at in a guest.
 #include "Rig.h"
 #include <QDirIterator>
+#include <QNetworkInterface>
 #include <QRegularExpression>
 #include <QSslCertificate>
 #include <QSslConfiguration>
@@ -62,6 +63,8 @@ int main(int argc, char** argv) {
     QSslServer server;
     server.setSslConfiguration(tls);
     QStringList asked;  // HOST
+    int opened = 0;     // connections to it, asked or not
+    QObject::connect(&server, &QSslServer::startedEncryptionHandshake, &server, [&] { ++opened; });
     QObject::connect(&server, &QTcpServer::pendingConnectionAvailable, &server, [&] {
         while (auto* one = server.nextPendingConnection()) {
             const auto answer = [&asked, one] {
@@ -93,7 +96,7 @@ int main(int argc, char** argv) {
             ++met;
         }
     });
-    CHECK(server.listen(QHostAddress::LocalHost) && plain.listen(QHostAddress::LocalHost) && packets.bind(QHostAddress::LocalHost));
+    CHECK(server.listen(QHostAddress::LocalHost) && plain.listen(QHostAddress::AnyIPv4) && packets.bind(QHostAddress::AnyIPv4));
     const auto port = QString::number(plain.serverPort()), udp = QString::number(packets.localPort());
     // By name everything outside is here: listed.example has TLS, and whatever else is asked for comes to the one that counts.
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", ("--ignore-certificate-errors --host-resolver-rules=\"MAP listed.example:443 127.0.0.1:" + QString::number(server.serverPort()) +
@@ -191,33 +194,51 @@ int main(int argc, char** argv) {
 
     // What asks without being a request.
     CHECK(met == 0 && anew());
+    asked.clear();
     CHECK(is("ways", js("test-air", "[typeof RTCPeerConnection, typeof webkitRTCPeerConnection, typeof WebTransport].join()"), "undefined,undefined,undefined"));
     CHECK(is("of a frame's own", tries("frame({srcdoc: `<script>parent.postMessage(typeof RTCPeerConnection + typeof WebTransport, '*')</` + `script>`})"), "undefinedundefined"));
+    // Each way that is no request, from the page itself, from an empty frame of its own, which has everything anew, and from a worker.
+    // A call between browsers is never begun over the loopback, so there it shows nothing: scripts/probe-pages gives this an interface.
+    QString near;
+    for (const auto& address : QNetworkInterface::allAddresses())
+        if (near.isEmpty() && address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback()) near = address.toString();
+    const auto here = near.isEmpty() ? QString("127.0.0.1") : near;
+    const QString peer = "(async () => { const peer = new RTCPeerConnection({iceServers: [{urls: '%1', username: 'x', credential: 'x'}]}); peer.createDataChannel('x'); await peer.setLocalDescription() })()";
+    const auto hint = [](const char* rel, const QString& url) { return QString("document.head.append(Object.assign(document.createElement('link'), {rel: '%1', href: '%2', as: 'script'}))").arg(rel, url); };
+    const QString transport = "new WebTransport('https://%1/').ready.catch(() => 0)", away = "https://unlisted.example/";
     const std::pair<const char*, QString> quiet[] = {
-        {"preconnect", "document.head.append(Object.assign(document.createElement('link'), {rel: 'preconnect', href: 'https://unlisted.example/'}))"},
-        {"prefetch", "document.head.append(...['dns-prefetch', 'prefetch', 'preload', 'modulepreload'].map(rel => Object.assign(document.createElement('link'), {rel, href: 'https://unlisted.example/', as: 'script'})))"},
-        {"rules", "document.head.append(Object.assign(document.createElement('script'), {type: 'speculationrules', text: JSON.stringify({prefetch: [{source: 'list', urls: ['https://unlisted.example/']}], prerender: [{source: 'list', urls: ['https://unlisted.example/']}]})}))"},
-        {"beacon", "navigator.sendBeacon('https://unlisted.example/', 'x')"},
-        {"stun", QString("(async () => { const peer = new RTCPeerConnection({iceServers: [{urls: 'stun:127.0.0.1:%1'}]}); peer.createDataChannel('x'); await peer.setLocalDescription() })()").arg(udp)},
-        {"turn", QString("(async () => { const peer = new RTCPeerConnection({iceServers: [{urls: 'turn:127.0.0.1:%1?transport=tcp', username: 'x', credential: 'x'}]}); peer.createDataChannel('x'); await peer.setLocalDescription() })()").arg(port)},
-        {"webtransport", QString("new WebTransport('https://127.0.0.1:%1/').ready.catch(() => 0)").arg(udp)},
+        {"preconnect", hint("preconnect", away)}, {"preconnect here", hint("preconnect", "https://127.0.0.1:" + port + "/")}, {"preconnect plain", hint("preconnect", "http://listed.example/")},
+        {"dns-prefetch", hint("dns-prefetch", away)}, {"prefetch", hint("prefetch", away)}, {"preload", hint("preload", away)}, {"modulepreload", hint("modulepreload", away)},
+        {"rules", "document.head.append(Object.assign(document.createElement('script'), {type: 'speculationrules', text: JSON.stringify({prefetch: [{source: 'list', urls: ['" + away + "']}], prerender: [{source: 'list', urls: ['" + away + "']}]})}))"},
+        {"beacon", "navigator.sendBeacon('" + away + "', 'x')"},
+        {"stun", peer.arg("stun:" + here + ":" + udp)}, {"turn", peer.arg("turn:" + here + ":" + port + "?transport=tcp")}, {"turn by name", peer.arg("turn:unlisted.example:3478?transport=tcp")},
+        {"turn by TLS", peer.arg("turns:unlisted.example:443?transport=tcp")},
+        {"webtransport", transport.arg("127.0.0.1:" + udp)}, {"webtransport by name", transport.arg("unlisted.example")},
     };
+    const auto shell = [](const QString& what) { return "'" + QString(what).replace("\\", "\\\\").replace("'", "\\'") + "'"; };
     bool silent = true;
     for (const auto& [name, what] : quiet) {
-        met = 0;
-        const bool open = QString(name) == "preconnect";
-        js("test-air", "((() => { try { " + what + " } catch {} })(), 1)");
-        QTest::qWait(1500);
-        if (open) std::printf("OPEN SP-05 a preconnect to an unlisted host opens connections with its name: %d\n", met);
-        else if (met) qCritical("%s: met %d times", name, met);
-        silent = silent && (open || !met);
+        for (const auto& [where, how] : {std::pair<const char*, QString>{"the page", "eval(%1)"},
+                                         {"an empty frame", "(f => { document.body.append(f); f.contentWindow.eval(%1) })(document.createElement('iframe'))"},
+                                         {"a worker", "new Worker(URL.createObjectURL(new Blob([%1])))"}}) {
+            met = 0;
+            js("test-air", "((() => { try { " + how.arg(shell(what)) + " } catch {} })(), 1)");
+            QTest::qWait(QByteArray(name).contains("tu") && !near.isEmpty() ? 1500 : 700);
+            if (met) qCritical("%s from %s: met %d times", name, where, met);
+            silent = silent && !met;
+        }
     }
-    CHECK(silent);
-    std::puts("PASS SP-05 nor does another hint, a beacon, a call between browsers or WebTransport of the page's own document");
-    // Known and not closed: said here so that nobody takes the line above for more than it is.
-    const auto blank = js("test-air", "(f => (document.body.append(f), [typeof f.contentWindow.RTCPeerConnection, typeof f.contentWindow.WebTransport].join()))(document.createElement('iframe'))");
-    const auto worker = tries("new Promise(done => new Worker(URL.createObjectURL(new Blob(['postMessage(typeof WebTransport)']))).onmessage = said => done(said.data))");
-    std::printf("OPEN SP-05 an empty frame that a page makes still has them (%s), and a worker has WebTransport (%s)\n", qPrintable(blank), qPrintable(worker));
+    CHECK(silent && asked.isEmpty());
+    // The controls: what listens would have met them, and the listed host is connected to by the same hint.
+    QTcpSocket known;
+    known.connectToHost(QHostAddress::LocalHost, plain.serverPort());
+    QUdpSocket().writeDatagram("x", QHostAddress::LocalHost, packets.localPort());
+    CHECK(Rig::wait([&] { return met == 2; }));
+    const int before = opened;
+    js("test-air", "(" + hint("preconnect", "https://listed.example/") + ", 1)");
+    CHECK(Rig::wait([&] { return opened > before; }));
+    std::puts(near.isEmpty() ? "NOT SHOWN SP-05 a call between browsers: no interface here (scripts/probe-pages)" : "PASS SP-05 a call between browsers finds no server, by UDP or TCP");
+    std::puts("PASS SP-05 nor does a hint, a beacon or WebTransport, from the page, a frame of its own or a worker; the listed host is connected to");
 
     CHECK(anew());
     // ---- Windows, dialogs, downloads, its address, permissions.

@@ -503,6 +503,25 @@ class WebEnginePages final : public WebPages {
 public:
     WebEnginePages() {
         resources();
+        QObject::connect(&look_, &QTimer::timeout, [this] { bound(); });
+        look_.start(1000);
+    }
+
+    // Shut is asked of every request. But the engine also connects without one: a preconnect, WebTransport, a relay of a call
+    // between browsers. All of it goes by the proxy that it is told, so that is one where nobody is (port 1 of the device
+    // itself), but for the hosts by https; that call's UDP is off (prepareWebPages). It reads this when it starts, and never again.
+    void reach(const QStringList& hosts) override {
+        if (profile_) return qWarning("the pages' engine runs already: new hosts are reached from the next start");
+        auto flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+        if (flags.contains("--proxy-server=")) return qWarning("the pages' engine has a proxy of somebody's: what is no request is not held back");
+        QStringList direct{"<-loopback>"};  // the device itself is no exception
+        if (shut_.named())
+            for (const auto& host : hosts) direct << "https://" + host + ":443";
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags + " --proxy-server=http://127.0.0.1:1 --proxy-bypass-list=" + direct.join(';').toLatin1());
+    }
+
+private:
+    void begin() {
         // One for all pages; without a storage name nothing of a page is kept. Only QML makes one.
         QQmlComponent made(&own_);
         made.setData("import QtWebEngine\nWebEngineProfilePrototype {}", {});
@@ -511,11 +530,11 @@ public:
         if (!profile_ || !profile_->isOffTheRecord()) qFatal("no profile for the plugins' pages: %s", qPrintable(made.errorString()));
         profile_->installUrlSchemeHandler(Scheme, &pages_);
         profile_->setUrlRequestInterceptor(&shut_);
-        QObject::connect(&look_, &QTimer::timeout, [this] { bound(); });
-        look_.start(1000);
     }
 
+public:
     QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, QString* error) override {
+        if (!profile_) begin();
         auto link = std::make_unique<PageLink>();
         // A finished page (`page`) that knows nothing of the car: it has all the room, as an opened panel, and what it is to
         // find of ours is put in before it begins.
@@ -646,8 +665,7 @@ void prepareWebPages() {
     // whatever the device's is, until the car has a setting for it.
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1 --lang=en-GB"
         " --isolate-origins=https://www.youtube-nocookie.com"
-        // Calls between browsers and WebTransport go out without the interceptor (Shut) being asked, and have no switch: Page.qml
-        // takes them from the pages, and what is left of the first has no UDP. A preconnect is not closed (counter_probe.cpp).
+        // Calls between browsers: no UDP but by a proxy, and that takes none (reach).
         " --force-webrtc-ip-handling-policy=disable_non_proxied_udp").trimmed());
     QtWebEngineQuick::initialize();
 }

@@ -377,6 +377,13 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
         }
         found.append({dir.name, read.outcome, read.reason});
     }
+    if (web_) {
+        QStringList hosts;
+        for (const auto& entry : entries_)
+            if (const auto& plugin = entry.second->plugin; plugin && !plugin->web.isEmpty()) hosts << plugin->hosts;
+        hosts.removeDuplicates();
+        web_->reach(hosts);
+    }
     // All of them are known when the first can attach.
     if (QString why; nodes_ && !nodes_->serve(&why)) qCritical("plugins' nodes: %s", qPrintable(why));
     notify();
