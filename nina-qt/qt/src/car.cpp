@@ -74,7 +74,8 @@ int main(int argc, char **argv) {
   cl.process(app);
   const bool ivx = cl.isSet("ivx-control");
   if (ivx) QGuiApplication::setDesktopFileName(cl.value("app-id")); // before her window: agl-shell places her by it
-  if (ivx) QGuiApplication::setOverrideCursor(Qt::BlankCursor);      // a car has no mouse: no arrow over her, as over IVX's own screen
+  // a car has no mouse: no arrow over her, as over IVX's own screen (IVX_POINTER=1: a bench that has one)
+  if (ivx && qEnvironmentVariable("IVX_POINTER") != "1") QGuiApplication::setOverrideCursor(Qt::BlankCursor);
 
   Port *port = nullptr;
   FakePort *fake = nullptr;

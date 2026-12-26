@@ -142,6 +142,7 @@ int main(int argc, char** argv) {
     qputenv("NINA_TOKEN", "from-l8");
     qputenv("QML_IMPORT_PATH", "/not/for/her");
     qputenv("QT_PLUGIN_PATH", "/not/for/her");
+    qputenv("IVX_POINTER", "1");
     CHECK(shell.usePersona(manifestPath, &personaError));
     CHECK(qEnvironmentVariable("NINA_TOKEN").isEmpty());  // it left the System UI's environment
     qputenv("NINA_LATE", "set-after-load");  // only Core's backend filter keeps this one in
@@ -177,6 +178,7 @@ int main(int argc, char** argv) {
     {   // Her environment: NINA_* from L8's, none of the System UI's QML/library paths.
         const auto vars = environment(nina.pid());
         CHECK(vars.contains("NINA_TOKEN=from-l8"));
+        CHECK(vars.contains("IVX_POINTER=1"));  // the arrow is over both windows or over neither
         CHECK(!hasPrefix(vars, "QML_IMPORT_PATH=") && !hasPrefix(vars, "QT_PLUGIN_PATH="));
     }
     {   // Her Qt and its indirect dependencies come from her own pinned runtime (her

@@ -22,7 +22,7 @@ QProcessEnvironment componentEnvironment() {
     static QProcessEnvironment credentials;
     static const QStringList pass{"PATH", "HOME", "USER", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                   "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "QT_QPA_PLATFORM",
-                                  "QT_QUICK_BACKEND", "QT_QPA_FONTDIR", "QT_SCALE_FACTOR"};
+                                  "QT_QUICK_BACKEND", "QT_QPA_FONTDIR", "QT_SCALE_FACTOR", "IVX_POINTER"};
     const auto system = QProcessEnvironment::systemEnvironment();
     QProcessEnvironment env;
     for (const auto& key : system.keys()) {

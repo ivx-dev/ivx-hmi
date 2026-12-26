@@ -109,8 +109,8 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
     QScreen* screen = home->screen() ? home->screen() : QGuiApplication::primaryScreen();
     state.output = static_cast<wl_output*>(native->nativeResourceForScreen("output", screen));
     // A car has no mouse: a pointer that the compositor knows (the emulator's, for a finger) has no arrow. It hides its own
-    // only until the shell is started a second time.
-    QGuiApplication::setOverrideCursor(Qt::BlankCursor);
+    // only until the shell is started a second time. IVX_POINTER=1: a bench with a mouse sees its arrow.
+    if (qEnvironmentVariable("IVX_POINTER") != "1") QGuiApplication::setOverrideCursor(Qt::BlankCursor);
     home->setFlags(home->flags() | Qt::FramelessWindowHint);
     home->show();
     auto* surface = static_cast<wl_surface*>(native->nativeResourceForWindow("surface", home));

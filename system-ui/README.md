@@ -160,6 +160,11 @@ In settings the dial uses buttons, switches and choices. A slider and a text fie
 `IVX_DIALS_REST=400` (off as it stands): a hand that is turning the right dial when the screen changes by something else
 than its own turn turns on for nothing until the dials have rested that many ms (HMI-T04).
 
+## The arrow
+
+A car has no mouse: neither the System UI nor Nina's window shows an arrow. `IVX_POINTER=1` leaves it, for a bench with a
+mouse; Nina's component is given the same variable.
+
 ## Audio
 
 `AudioHost` is the System UI's side of AUD, chosen at start with `IVX_AUDIO_BACKEND`:
