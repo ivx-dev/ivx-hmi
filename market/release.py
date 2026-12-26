@@ -13,13 +13,16 @@ Needs rpm, rpm2cpio, cpio, PyYAML, and mender-artifact on PATH or in MENDER_ARTI
 """
 import argparse
 import datetime
+import gzip
 import hashlib
+import io
 import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 
 import yaml
@@ -50,6 +53,19 @@ def manifest(packages):
     return found[0]
 
 
+def nobodys(archive):
+    """The same archive with root as every file's owner: who built it, and on which account, is nobody's to read in a public file."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=io.BytesIO(archive)) as old, tarfile.open(fileobj=out, mode="w", format=tarfile.GNU_FORMAT) as new:
+        for m in old:
+            data = old.extractfile(m).read() if m.isfile() else b""
+            if m.name.startswith("data/"):
+                data = gzip.compress(nobodys(gzip.decompress(data)), mtime=0)
+            m.uid, m.gid, m.uname, m.gname, m.size, m.pax_headers = 0, 0, "root", "root", len(data), {}
+            new.addfile(m, io.BytesIO(data))
+    return out.getvalue()
+
+
 def write(out, name, kind, files, meta=None):
     with tempfile.TemporaryDirectory() as t:
         more = []
@@ -57,6 +73,9 @@ def write(out, name, kind, files, meta=None):
             (pathlib.Path(t) / "meta").write_text(json.dumps(meta))
             more = ["-m", f"{t}/meta"]
         run(TOOL, "write", "module-image", "-T", kind, "-n", name, "-t", "ivx", "-o", out, *(x for f in files for x in ("-f", f)), *more)
+    # header.tar.gz stays as it is, since the manifest has its sum; the data's archive is summed by the files in it.
+    out.write_bytes(nobodys(out.read_bytes()))
+    run(TOOL, "validate", out)
     print(out)
 
 
