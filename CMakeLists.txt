@@ -73,6 +73,12 @@ find_package(Qt6 6.12 QUIET OPTIONAL_COMPONENTS WebEngineQuick)
 if(TARGET Qt6::WebEngineQuick)
     add_subdirectory(ivi-core/web)
 endif()
+# The marketplace's program (market/README.md). OFF until the image's recipe packages it.
+option(IVX_MARKET "Build and install ivx-plugind and its units" OFF)
+if(IVX_MARKET)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Network)
+    add_subdirectory(market)
+endif()
 add_subdirectory(system-ui)
 if(IVX_NINA_QT)
     block() # her tests run in the build tree, so a search path there; installed, only her own ($ORIGIN, her

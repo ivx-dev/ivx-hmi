@@ -196,10 +196,10 @@ int main(int argc, char** argv) {
         std::vector<Step> s;
         for (int i = 0; i < 8; ++i) s.push_back(at(i * 24, i, 1, "cloudy", 0));
         for (const auto& d : days(s, kNoon, 8)) CHECK(when(d.at, kNoon) == names[d.low == 0 ? 0 : int(d.low)]);
-        setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4", 1);  // Bucharest, without its file
+        setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);  // Berlin, without its file
         tzset();
-        CHECK(when(kNoon + 10 * kHour, kNoon) == "tomorrow" && when(kNoon + 9 * kHour, kNoon) == "today");  // midnight there is 22:00
-        const int64_t spring = 1774735200;  // 2026-03-29 00:00 there, a day of 23 hours
+        CHECK(when(kNoon + 11 * kHour, kNoon) == "tomorrow" && when(kNoon + 10 * kHour, kNoon) == "today");  // midnight there is 23:00
+        const int64_t spring = 1774738800;  // 2026-03-29 00:00 there, a day of 23 hours
         CHECK(when(spring + 23 * kHour, spring) == "tomorrow" && when(spring + 22 * kHour, spring) == "today");
         setenv("TZ", "UTC", 1);
         tzset();

@@ -1,14 +1,9 @@
 #include "Listing.h"
-#include <QCryptographicHash>
 #include <QBuffer>
-#include <QEventLoop>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSet>
-#include <memory>
 
 namespace ivx {
 namespace {
@@ -31,38 +26,6 @@ QStringList texts(const QJsonValue& value, const QString& where, const char* pat
 
 constexpr auto Name = "[a-z][a-z0-9-]{0,63}";
 constexpr auto Number = "[0-9]+\\.[0-9]+\\.[0-9]+";
-
-// At most `limit` bytes of `url` into `out`; what arrives is hashed on its way.
-QByteArray get(const QUrl& url, qint64 limit, QIODevice& out) {
-    QNetworkAccessManager network;
-    QNetworkRequest request(url);
-    request.setTransferTimeout(15000);  // of silence
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    const std::unique_ptr<QNetworkReply> reply(network.get(request));
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    qint64 size = 0;
-    QString problem;
-    const auto take = [&] {
-        const auto part = reply->readAll();
-        if (!problem.isEmpty() || part.isEmpty()) return;
-        size += part.size();
-        if (size > limit) problem = "is larger than the listing says";
-        else if (out.write(part) != part.size()) problem = "cannot be written: " + out.errorString();
-        hash.addData(part);
-        if (!problem.isEmpty()) reply->abort();
-    };
-    QEventLoop loop;
-    QObject::connect(reply.get(), &QNetworkReply::readyRead, &loop, take);
-    QObject::connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
-    if (!reply->isFinished()) loop.exec();
-    const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
-    if (reply->error() == QNetworkReply::NoError) take();
-    if (problem.isEmpty() && reply->error() != QNetworkReply::NoError) problem = "did not arrive: " + reply->errorString();
-    if (problem.isEmpty() && status.isValid() && status.toInt() != 200)
-        problem = "did not arrive: HTTP " + status.toString();
-    if (!problem.isEmpty()) throw Refused(url.fileName() + " " + problem);
-    return hash.result().toHex();
-}
 
 QUrl below(const QUrl& base, const QString& path) {
     auto url = base;
@@ -110,7 +73,7 @@ Listed readListed(const QJsonObject& entry, const QJsonObject& version) {
 Listing::Listing(QUrl base) : base_(std::move(base)) {
     QBuffer raw;
     raw.open(QIODevice::ReadWrite);
-    get(below(base_, "marketplace.json"), MaxListing, raw);
+    ivx::fetch(below(base_, "marketplace.json"), MaxListing, raw);
     const auto root = QJsonDocument::fromJson(raw.data()).object();
     if (root["schema"] != 1) throw Refused("marketplace.json is not a listing of schema 1");
     for (const auto value : root["plugins"].toArray()) {
@@ -138,7 +101,7 @@ Listed Listing::find(const QString& name, const QString& version) const {
 }
 
 void Listing::fetch(const Listed& plugin, const ListedFile& file, QIODevice& out) const {
-    const auto hash = get(below(base_, "packages/" + plugin.name + "/" + plugin.version + "/" + file.path), file.size, out);
+    const auto hash = ivx::fetch(below(base_, "packages/" + plugin.name + "/" + plugin.version + "/" + file.path), file.size, out);
     if (out.size() != file.size) throw Refused(file.path + " is shorter than the listing says");
     if (hash != file.sha256) throw Refused(file.path + " is not the listed file: its SHA-256 is " + hash);
 }

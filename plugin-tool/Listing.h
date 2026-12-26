@@ -6,14 +6,9 @@
 #include <QJsonObject>
 #include <QStringList>
 #include <QUrl>
-#include <stdexcept>
+#include "Fetch.h"
 
 namespace ivx {
-
-// A request this tool does not carry out; the text is the reason.
-struct Refused : std::runtime_error {
-    explicit Refused(const QString& why) : std::runtime_error(why.toStdString()) {}
-};
 
 struct ListedFile {
     QString path;  // relative, plain names only

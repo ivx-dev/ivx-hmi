@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Mutation check for ivx-plugind (run by hand, not by CI): each entry takes one rule away and expects //tests/market to fail. The source
+is restored. Never two at once in one checkout. Exit 0 when every mutation is killed.
+
+    python3 market/mutate.py [NAME-PART]
+"""
+import pathlib
+import subprocess
+import sys
+
+root = pathlib.Path(__file__).resolve().parent.parent
+M, C = "market/Market.cpp", "market/main.cpp"
+ALL = [
+    (C, "any user asks", "(!one || peer.uid != one->pw_uid)", "false"),
+    (C, "a request with more in it", "request.size() != (named ? 2 : 1)", "false"),
+    (C, "a line without its end", "if (c != '\\n') throw", "if (false) throw"),
+    (M, "any name to install", 'QString Market::install(const QString& name) {\n    if (!is(name, Name))', 'QString Market::install(const QString& name) {\n    if (false)'),
+    (M, "any name to remove", 'QString Market::remove(const QString& name) {\n    if (!is(name, Name))', 'QString Market::remove(const QString& name) {\n    if (false)'),
+    (M, "a listing of nobody's", 'if (const auto why = bundle({"listing", path}, &bytes); !why.isEmpty())', 'if (const auto why = bundle({"listing", path}, &bytes); (bytes = bytes.isEmpty() ? read(path).mid(7) : bytes).isEmpty())'),
+    (M, "an older listing", "if (number < before) throw", "if (false) throw"),
+    (M, "two of one number", "if (number == before && next != had) throw", "if (false) throw"),
+    (M, "no look at what a listing is", 'if (const auto why = problem(next); !why.isEmpty()) throw', 'if (const auto why = problem(next); false) throw'),
+    (M, "installed from one out of date", 'if (!valid(has)) throw', 'if (false) throw'),
+    (M, "removed by one out of date", 'if (!valid(next)) return', 'if (false) return'),
+    (M, "one that is not listed", 'if (of.isEmpty()) throw', 'if (false) throw'),
+    (M, "another interface", 'if (interface.isEmpty() || v["interface"] != interface)', 'if (false)'),
+    (M, "another Qt", 'else if (v["qt"] != device.qt)', 'else if (false)'),
+    (M, "a need", "!device.facilities.contains(need)", "false"),
+    (M, "a system part", "!services.count(need)", "false"),
+    (M, "another machine", 'if (p["machine"] != device.machine) continue;', ""),
+    (M, "a path for a file", r'!is(one.file, "\\A[A-Za-z0-9][A-Za-z0-9._+-]*\\.mender\\z")', "one.file.isEmpty()"),
+    (M, "the first version in place of the newest", "|| one.version > to.version) to = one", ") to = one"),
+    (M, "an older one laid", "best.version <= QVersionNumber::fromString(had.version)", "best.version == QVersionNumber::fromString(had.version)"),
+    (M, "another file laid", "|| hash != best.sha256) throw", ") throw"),
+    (M, "removed though the car's", "if (!its.removable) throw", "if (false) throw"),
+    (M, "removed while driving", 'if (!parked()) throw Refused("only while the car is parked");\n        drop(name);', "drop(name);"),
+    (M, "installed while driving", 'if (!parked()) throw', 'if (false) throw'),
+    (M, "vanished while driving", "if (!parked() || ", "if ("),
+    (M, "what the car brought vanishes", 'words[0] != "added" || ', ""),
+    (M, "nothing vanishes", "drop(its.name);", ""),
+    (M, "two at once", "if (::flock(lock_, LOCK_EX | LOCK_NB) != 0)", "if (false)"),
+    (M, "what it kept stays", "!QDir(kept.filePath()).removeRecursively()", "false"),
+    (M, "the package stays", 'QDir(market_.file("get")).removeRecursively();\n        QFile::remove', "QFile::remove"),
+    (M, "what the module says is lost", ".section('\\n', -1)", ".section('\\n', 0, 0)"),
+    (M, "what was laid is not looked at", 'if (installed(name).version != version) throw', 'if (true) throw'),
+]
+
+part = sys.argv[1] if len(sys.argv) > 1 else ""
+left = ran = 0
+for file, name, old, new in ALL:
+    if part not in name:
+        continue
+    path = root / file
+    text = path.read_text()
+    if old not in text:
+        sys.exit(f"stale: {name}")
+    try:
+        path.write_text(text.replace(old, new))
+        did = subprocess.run([root / "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=4", "//tests/market:market_test"], cwd=root, capture_output=True, text=True)
+    finally:
+        path.write_text(text)
+    ran += 1
+    said = "killed" if did.returncode == 3 else "NOT KILLED" if did.returncode == 0 else "DOES NOT BUILD"
+    left += did.returncode != 3
+    print(f"{said:14} {name}", flush=True)
+print(f"{ran} mutations run, {left} not killed")
+sys.exit(bool(left or not ran))

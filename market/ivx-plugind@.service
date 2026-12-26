@@ -1,0 +1,12 @@
+# One for each request, in a control group of its own: it goes on when the System UI starts anew with the plugin that it laid.
+[Unit]
+Description=IVX: a request about the car's plugins
+CollectMode=inactive-or-failed
+
+[Service]
+# theia-state, for this and for ivx-bundle
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin
+ExecStart=/usr/libexec/ivx/ivx-plugind
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal

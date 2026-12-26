@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(ivx_market_tests LANGUAGES CXX)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Network)
+qt_standard_project_setup(REQUIRES 6.12)
+set(CMAKE_CXX_STANDARD 20)
+qt_add_executable(market_check market_check.cpp)
+target_include_directories(market_check PRIVATE ../../ivi-core)
+target_link_libraries(market_check PRIVATE "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" Qt6::Network)

@@ -5,6 +5,7 @@ qt_build(
     srcs = glob(["*.cpp", "*.h"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
+        "//market:fetch",
         "@noble_yaml//:ROOT",
     ],
     outs = ["ivx-plugin"],

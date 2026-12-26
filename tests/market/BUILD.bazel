@@ -1,0 +1,28 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "market_check.cpp",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//tests/plugin:Support.h",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["market_check"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)
+
+# The marketplace's program: who may ask, the listing, every refusal, install, update, remove, and what vanishes.
+sh_test(
+    name = "market_test",
+    size = "medium",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)"],
+    data = [":market_check", "//market:ivx-plugind"],
+)

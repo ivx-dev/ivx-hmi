@@ -1,0 +1,12 @@
+[Unit]
+Description=IVX: the System UI's requests about the car's plugins
+
+[Socket]
+ListenStream=/run/ivx-plugind.sock
+SocketUser=agl-driver
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

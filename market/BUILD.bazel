@@ -1,0 +1,21 @@
+load("//bazel:qt.bzl", "qt_build")
+
+package(default_visibility = ["//visibility:public"])
+
+# A file from the network, which the installer of development images has too.
+filegroup(name = "fetch", srcs = ["Fetch.cpp", "Fetch.h"])
+
+qt_build(
+    name = "market",
+    srcs = glob(["*.cpp", "*.h"]) + [
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//plugins:INTERFACE",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["ivx-plugind"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)

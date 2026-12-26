@@ -48,6 +48,7 @@ case "${1:-host}" in
         install -m 0644 "$log" "reports/node-plugin-${test##*/}.log"
     done
     install -m 0644 bazel-testlogs/tests/plugin-tool/tool_test/test.log reports/plugin-tool.log
+    install -m 0644 bazel-testlogs/tests/market/market_test/test.log reports/market.log
     install -m 0644 bazel-testlogs/tests/plugin/plugin_ui_test/test.outputs/*.png reports/system-ui/
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.log reports/web-radio.log
     install -m 0644 bazel-testlogs/tests/web-radio/web_radio_ui_test/test.outputs/*.png reports/system-ui/

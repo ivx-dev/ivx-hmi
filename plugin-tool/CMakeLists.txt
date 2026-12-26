@@ -10,8 +10,8 @@ if(NOT CMAKE_BUILD_RPATH)  # Bazel's tests need theirs; nothing that is installe
     set(CMAKE_SKIP_RPATH ON)
 endif()
 
-qt_add_executable(ivx-plugin main.cpp Listing.cpp Listing.h Store.cpp Store.h)
-target_include_directories(ivx-plugin PRIVATE ../ivi-core)
+qt_add_executable(ivx-plugin main.cpp Listing.cpp Listing.h Store.cpp Store.h ../market/Fetch.cpp ../market/Fetch.h)
+target_include_directories(ivx-plugin PRIVATE ../ivi-core ../market)
 if(IVI_CORE)
     target_link_libraries(ivx-plugin PRIVATE "${IVI_CORE}"
         "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" Qt6::Network)
