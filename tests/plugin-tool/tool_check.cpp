@@ -185,6 +185,8 @@ int main(int argc, char** argv) {
         one("escape", {{"files", QJsonArray{QJsonObject{{"path", path}, {"size", 1}, {"sha256", QString(64, '0')}}}}});
         CHECK(refuse({"install", "escape"}, "path is not valid", 0));
     }
+    one("odd", {{"removable", "no"}});
+    CHECK(refuse({"install", "odd"}, "removable is not true or false", 0));
     r = run({"list"});
     CHECK(r.code == 0 && r.said.contains("not here   needy 1.0.0: it needs audio-focus/1") && r.said.contains("not here   escape"));
     // The image decides, and is asked before the network.
@@ -433,6 +435,27 @@ int main(int argc, char** argv) {
     CHECK(QFile::remove(home + "/radio.wasm") && write(home + "/radio.wasm", good) && write(home + "/.more", "x") && broken(".more was added"));
     CHECK(QFile::remove(home + "/" + "installed.json") && broken("test-radio has no record"));
     CHECK(run({"remove", "test-radio"}).code == 0 && run({"remove", "extra"}).code == 0 && disk().isEmpty());
+
+    // PT-FLAGS: what belongs to the car is updated and not removed, by its own word.
+    const auto keeper = [&](const QByteArray& number, const QByteArray& flags, const QJsonObject& listed) {
+        shop.list("keeper", {shop.version("keeper", number, {{"plugin.yaml", "name: keeper\nversion: " + number + "\ntargets: [ivx]\n" + flags}}, listed)});
+    };
+    const QJsonObject both{{"preinstalled", true}, {"removable", false}};
+    keeper("1.0.0", "preinstalled: true\nremovable: false\n", {});
+    CHECK(refuse({"install", "keeper"}, "the listing says otherwise", 1));
+    keeper("1.0.0", "", both);
+    CHECK(refuse({"install", "keeper"}, "the listing says otherwise", 1));
+    keeper("1.0.0", "removable: false\n", {{"removable", false}});
+    CHECK(refuse({"install", "keeper"}, "removable: false is of a plugin that is preinstalled", 1));
+    keeper("1.0.0", "preinstalled: maybe\n", both);
+    CHECK(refuse({"install", "keeper"}, "preinstalled must be true or false", 1));
+    keeper("1.0.0", "preinstalled: true\nremovable: false\n", both);
+    CHECK(run({"install", "keeper"}).code == 0 && refuse({"remove", "keeper"}, "belongs to the car", -1));
+    keeper("1.1.0", "preinstalled: true\nremovable: false\n", both);
+    CHECK(run({"install", "keeper"}).code == 0 && run({"list"}).said.contains("installed  keeper 1.1.0") && refuse({"remove", "keeper"}, "belongs to the car", -1));
+    keeper("1.2.0", "preinstalled: true\n", {{"preinstalled", true}});
+    CHECK(run({"install", "keeper"}).code == 0 && run({"remove", "keeper"}).code == 0 && disk().isEmpty());
+    std::puts("PASS PT-FLAGS what belongs to the car is updated and not removed; the listing and the plugin say the same of it");
     CHECK(run({}).code == 2 && run({"install"}).code == 2 && run({"install", "a", "b"}).code == 2);
     std::puts("PASS PT-05 an update, what it brings, removing, and a changed file found");
 }

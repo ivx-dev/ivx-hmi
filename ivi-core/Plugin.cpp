@@ -174,6 +174,12 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
                 throw Refusal("id must be a whole number, 1 to 65535");
             m.id = uint32_t(id.toInteger());
         }
+        for (const auto& [key, into] : {std::pair{"preinstalled", &m.preinstalled}, {"removable", &m.removable}}) {
+            if (!root.contains(key)) continue;
+            if (!root[key].isBool()) throw Refusal(QString(key) + " must be true or false");
+            *into = root[key].toBool();
+        }
+        if (!m.removable && !m.preinstalled) throw Refusal("removable: false is of a plugin that is preinstalled");
         if (root["kind"] == "persona") {
             m.persona = string(object(root["provides"], "provides", {"persona"}), "persona", "provides.", Name);
             if (m.name != "persona-" + m.persona) throw Refusal("a persona's name is persona- and provides.persona");

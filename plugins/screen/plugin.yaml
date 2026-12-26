@@ -5,5 +5,7 @@ version: 0.1.0
 category: skills
 description: Nina opens an application on the screen, folds it away or makes it larger
 targets: [ivx]
+preinstalled: true         # one of Nina's own
+removable: false
 needs: [ivx-view/2]
 served_by: ivi-core        # its node is in the System UI's process, while this folder is installed; it has no view

@@ -56,6 +56,7 @@ QStringList pluginRoots(const QString& image, const QString& installed, const De
 
 struct PluginManifest {
     QString name, version, category, about;  // about: `description`
+    bool preinstalled = false, removable = true;  // the first bundle has it; a person may remove it (README, the marketplace)
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
     bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
     QString web;        // the folder web/ of its page (WebPages.h); which of `ui.presentations` are the page: `web`. Empty: all are QML

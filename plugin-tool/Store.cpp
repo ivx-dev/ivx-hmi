@@ -56,6 +56,7 @@ QJsonObject json(const Listed& p, const QString& from) {
     for (const auto& view : p.views)
         views.append(QJsonObject{{"machine", view.section(' ', 0, 0)}, {"qt", view.section(' ', 1)}});
     return {{"name", p.name}, {"version", p.version}, {"from", from},
+            {"preinstalled", p.preinstalled}, {"removable", p.removable},
             {"targets", QJsonArray::fromStringList(p.targets)}, {"needs", QJsonArray::fromStringList(p.needs)},
             {"services", QJsonArray::fromStringList(p.services)}, {"brings", QJsonArray::fromStringList(p.brings)},
             {"views", views}, {"files", files}};
@@ -188,6 +189,8 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
     if (read.outcome == PluginRead::Refused) throw fault(read.reason);
     if (!plugin.targets.contains("ivx") || read.reason.startsWith("targets")) throw fault("it is not for ivx");
     if (m.version != plugin.version) throw fault("its plugin.yaml says version " + m.version);
+    if (m.preinstalled != plugin.preinstalled || m.removable != plugin.removable)
+        throw fault("the listing says otherwise than its plugin.yaml whether it is preinstalled or removable");
     if (m.rules) throw fault("it brings rules for Nina (skill), which this version does not install");
     if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);
     if (const auto why = m.persona.isEmpty() ? QString() : personaProblem(dir); !why.isEmpty()) throw fault(why);
@@ -251,6 +254,9 @@ void Store::remove(const QString& name) {
     begin();
     if (carried().contains(name)) throw Refused(name + " is the image's and cannot be removed");
     if (!installed().contains(name)) throw Refused(name + " is not installed");
+    // Its own word, not the listing's of today. One that cannot be read may go.
+    if (const auto its = readPlugin(home(name)); its.outcome != PluginRead::Refused && !its.manifest.removable)
+        throw Refused(name + " belongs to the car and cannot be removed; it can be updated");
     for (const auto& other : installed()) {
         if (other == name) continue;
         QStringList brings;

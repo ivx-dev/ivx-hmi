@@ -26,6 +26,9 @@ view: {...}                     # as below, without `ui`: its operations are typ
 system: {...}                   # as below
 ```
 
+`preinstalled: true` (absent: false): the first bundle has it. `removable: false` (absent: true): a person can update it and not
+remove it; only with `preinstalled: true`. The shell knows no plugin by its name.
+
 An `id` and no `module`. Its process is the supervisor's child; its view is a library with a node
 (`plugins/common/README.md`), which Core loads when the plugin is first shown, and unloads. Such a plugin
 comes with the image: nothing installs one. Core refuses a library that was built for another plugin, Qt, Theia

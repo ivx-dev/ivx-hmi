@@ -39,6 +39,9 @@ not know.
 | a facility or a system part is missing | a facility or a system part missing that the listing did not name |
 | no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken; an `id` that another plugin has, also one that comes with it |
 | a circle in what plugins bring; a path that is not plain names | rules for Nina (`skill`): not in this version |
+| | `preinstalled` or `removable` otherwise in the listing than in `plugin.yaml` |
+
+A plugin whose `plugin.yaml` says `removable: false` is updated and never removed.
 
 `check` is for an image's build, which has no installer at work: every manifest as IVI Core reads it, no `id` and no QML module
 twice, `nina/` and a persona whole. The image may be another machine's; whether a view's library is that plugin's is not looked at.

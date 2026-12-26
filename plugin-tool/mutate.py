@@ -25,6 +25,8 @@ M = [
  (S, "a circle followed", "if (path.contains(name)) throw", "if (false) throw"),
  (S, "the manifest's needs not checked", "if (const auto why = unmet(m, platform_); !why.isEmpty()) throw fault(why);", ""),
  (S, "the manifest's version not compared", "if (m.version != plugin.version) throw", "if (false) throw"),
+ (S, "the listing's flags not compared", "if (m.preinstalled != plugin.preinstalled || m.removable != plugin.removable)", "if (false)"),
+ (S, "removed though it belongs to the car", "!its.manifest.removable)", "false)"),
  (S, "rules installed", "if (m.rules) throw", "if (false) throw"),
  (S, "any file in a persona", 'if (!frame.match(file).hasMatch()) return', "if (false) return"),
  (S, "a persona without its credit", "if (!must.isEmpty()) return", "if (false) return"),

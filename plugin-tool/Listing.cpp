@@ -78,6 +78,11 @@ Listed readListed(const QJsonObject& entry, const QJsonObject& version) {
     const auto of = [&](const char* key) { return out.name + ": " + key; };
     out.version = text(version["version"], of("version"), Number);
     out.carried = entry["carried"].toBool();
+    for (const auto& [key, into] : {std::pair{"preinstalled", &out.preinstalled}, {"removable", &out.removable}}) {
+        if (!version.contains(key)) continue;
+        if (!version[key].isBool()) throw Refused("the listing's " + of(key) + " is not true or false");
+        *into = version[key].toBool();
+    }
     if (version.contains("withdrawn")) out.withdrawn = text(version["withdrawn"], of("withdrawn"), "[^\\x00-\\x1f]+");
     out.targets = texts(version["targets"], of("targets"), "[a-z][a-z0-9-]*");
     out.needs = texts(version["needs"], of("needs"), "[a-z][a-z0-9-]*/[0-9]+");
