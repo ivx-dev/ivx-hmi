@@ -211,7 +211,7 @@ local_path_override(
     path = "plugins/profile",
 )
 
-bazel_dep(name = "google", version = "0.1.0")
+bazel_dep(name = "google", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "google",
     path = "plugins/google",
