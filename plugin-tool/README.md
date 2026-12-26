@@ -66,8 +66,7 @@ accident, not somebody who also changes the record.
 
 ## Who acts on it
 
-Nobody at once. IVI Core and ivx-audiod read the folders when they start; the
-plugin's host is the supervisor's to start and stop (IVX-HMI §19.2), from the
-installed folders. This tool starts and stops nothing and says what to restart.
+Nobody at once. IVI Core and ivx-audiod read the folders when they start, and Nina
+a persona when she does. This tool starts and stops nothing and says what to restart.
 
 `python3 plugin-tool/mutate.py` takes each rule away in turn; the test must notice.

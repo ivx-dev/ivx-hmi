@@ -80,11 +80,11 @@ int main(int argc, char** argv) {
                               (device.problem.isEmpty() ? QString("its platform.yaml does not allow it") : device.problem));
             const auto name = words[1].section('@', 0, 0), version = words[1].section('@', 1);
             for (const auto& done : store.install(listing(), name, version, from)) line("installed", done, {});
-            std::puts("Restart the audio service, the plugin's host, the System UI and, for a persona, Nina to use it.");
+            std::puts("Restart the audio service, the System UI and, for a persona, Nina to use it.");
         } else if (command == "remove") {
             store.remove(words[1]);
             line("removed", words[1], "(its data stays)");
-            std::puts("Restart the System UI and the audio service, and stop the plugin's host.");
+            std::puts("Restart the System UI and the audio service.");
         } else if (command == "verify") {
             bool right = true;
             for (const auto& name : store.installed()) {
