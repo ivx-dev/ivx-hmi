@@ -169,8 +169,8 @@ card may have one button of Core's at the end of its line, and then stands over 
   in a minute they are counted, each page for itself. A `file:` address is refused by the engine before that, in a message of its own.
 - The engine is told the hosts of all plugins as it starts and connects to no other, whatever asks: a `preconnect`, WebTransport and WebRTC are no requests that
   could be refused one by one. So the hosts of a plugin that is installed while Core runs are reached from Core's next start; a bundle restarts it. Within the
-  hosts of all plugins such a connection, which is no request, is not told apart by page. A name that a page gives to WebRTC is still looked up in the DNS.
-  `tests/node-plugin/own/counter_probe.cpp` tries all ways out; `scripts/probe-pages` runs it with a network interface, without which WebRTC does not begin.
+  hosts of all plugins such a connection, which is no request, is not told apart by page. No other name is looked up either.
+  `tests/node-plugin/own/counter_probe.cpp` tries all ways out; `scripts/probe-pages` runs it with a network interface, without which WebRTC does not begin, and as the resolver.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,

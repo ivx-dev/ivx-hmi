@@ -517,6 +517,14 @@ public:
         QStringList direct{"<-loopback>"};  // the device itself is no exception
         if (shut_.named())
             for (const auto& host : hosts) direct << "https://" + host + ":443";
+        // Nor is any other name looked up: WebRTC asks for one without the proxy, and the name alone says something.
+        if (flags.contains("--host-resolver-rules=")) qWarning("the pages' engine has names of somebody's: others are looked up");
+        else {
+            QStringList names{"MAP * ~NOTFOUND"};
+            if (shut_.named())
+                for (const auto& host : hosts) names << "EXCLUDE " + host;
+            flags += " --host-resolver-rules=\"" + names.join(',').toLatin1() + '"';
+        }
         qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags + " --proxy-server=http://127.0.0.1:1 --proxy-bypass-list=" + direct.join(';').toLatin1());
     }
 

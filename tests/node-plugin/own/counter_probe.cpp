@@ -6,6 +6,7 @@
 #include <QDirIterator>
 #include <QNetworkInterface>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSslCertificate>
 #include <QSslConfiguration>
 #include <QSslKey>
@@ -113,7 +114,7 @@ int main(int argc, char** argv) {
                write(at + "plugin.yaml", (text + "\n" + more).toUtf8());
     };
     auto &air = rig.plugin("test-air"), &counter = rig.plugin("counter");
-    CHECK(paged(air, "hosts: [listed.example]\n") && paged(counter, {}) && rig.start());
+    CHECK(paged(air, "hosts: [listed.example, \"*.wide.example\"]\n") && paged(counter, {}) && rig.start());
     const auto js = [&](const char* plugin, const QString& what) { return rig.core->ask(QString("page %1 ").arg(plugin) + what); };
     const auto shown = [&] {
         return rig.show(counter, "full") && rig.show(air, "full") && Rig::wait([&] { return js("test-air", "ivx.available + typeof attempt") == "truefunction" && js("counter", "ivx.available + typeof attempt") == "truefunction"; }, 15000);
@@ -239,6 +240,50 @@ int main(int argc, char** argv) {
     CHECK(Rig::wait([&] { return opened > before; }));
     std::puts(near.isEmpty() ? "NOT SHOWN SP-05 a call between browsers: no interface here (scripts/probe-pages)" : "PASS SP-05 a call between browsers finds no server, by UDP or TCP");
     std::puts("PASS SP-05 nor does a hint, a beacon or WebTransport, from the page, a frame of its own or a worker; the listed host is connected to");
+
+    // ---- Names. Until here they were this test's; now the engine has IVI Core's own rules for them, and a resolver of this test
+    // is asked, where the system's is (resolv.conf) and this may be it: port 53 is root's, so with scripts/probe-pages.
+    QUdpSocket resolver;
+    QSet<QString> looked;
+    QObject::connect(&resolver, &QUdpSocket::readyRead, &resolver, [&] {
+        while (resolver.hasPendingDatagrams()) {
+            QHostAddress from;
+            quint16 by = 0;
+            QByteArray in(resolver.pendingDatagramSize(), 0);
+            in.resize(resolver.readDatagram(in.data(), in.size(), &from, &by));
+            QStringList name;
+            qsizetype i = 12;
+            while (i < in.size() && in[i]) {
+                name << QString::fromLatin1(in.mid(i + 1, uchar(in[i])));
+                i += uchar(in[i]) + 1;
+            }
+            looked << name.join('.').toLower();
+            // Nobody has it: the question is what counts.
+            QByteArray out = in.left(2) + QByteArray::fromHex("81830001000000000000") + in.mid(12, i + 5 - 12);
+            resolver.writeDatagram(out, from, by);
+        }
+    });
+    if (resolver.bind(QHostAddress::AnyIPv4, 53)) {
+        const auto flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-certificate-errors");
+        CHECK(anew());
+        const auto inFrame = [&](const QString& what) {
+            js("test-air", "((() => { try { (f => { document.body.append(f); f.contentWindow.eval(" + shell(what) + ") })(document.createElement('iframe')) } catch {} })(), 1)");
+            QTest::qWait(1500);
+        };
+        inFrame(peer.arg("turn:secret-turn.example:3478?transport=tcp"));
+        inFrame(peer.arg("stun:secret-stun.example:3478"));
+        inFrame(transport.arg("secret-transport.example"));
+        inFrame(hint("dns-prefetch", "https://secret-hint.example/"));
+        inFrame(hint("preconnect", "https://secret-connect.example/"));
+        js("test-air", "(fetch('https://secret-fetch.example/').catch(() => 0), fetch('https://listed.example/').catch(() => 0), fetch('https://a.wide.example/').catch(() => 0), 1)");
+        CHECK(Rig::wait([&] { return looked.contains("listed.example") && looked.contains("a.wide.example"); }));
+        for (const auto& name : looked)
+            if (name.contains("secret")) qCritical() << "looked up:" << name;
+        CHECK(std::none_of(looked.begin(), looked.end(), [](const auto& name) { return name.contains("secret"); }));
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags);
+        std::puts("PASS SP-08 no name is looked up but the listed hosts', one of them by its *.");
+    } else std::puts("NOT SHOWN SP-08 which names are looked up: port 53 is not this test's (scripts/probe-pages)");
 
     CHECK(anew());
     // ---- Windows, dialogs, downloads, its address, permissions.
