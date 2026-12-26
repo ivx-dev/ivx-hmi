@@ -5,7 +5,7 @@
         one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
     market/release.py listing --number N [--days N] [--had marketplace.json] [--drop NAME]... -o OUT [PLUGIN.mender...]
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
-        --days: it ends then, for a test. Without it the listing does not end: nobody has to sign a new one for cars to go on installing.
+        --days: when it ends, a year if not said. A new one is signed before that: market/ends.py says when.
         --drop: a plugin of that one which goes. Every car that has it takes it out without a word.
 
 A listed version never changes: another file for one that --had has is refused. On the server the .mender files lie side by side.
@@ -74,9 +74,6 @@ def plugin(a):
               {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
 
 
-Never = "9999-12-31"  # a car asks for a date
-
-
 def listing(a):
     had = json.loads(a.had.read_text()) if a.had else {"number": 0, "plugins": []}
     if a.number <= had["number"]:
@@ -108,7 +105,7 @@ def listing(a):
         plugins[its["name"]] = entry
     today = datetime.datetime.now(datetime.timezone.utc).date()
     out = a.o / "marketplace.json"
-    out.write_text(json.dumps({"schema": 2, "number": a.number, "valid_until": Never if a.days is None else str(today + datetime.timedelta(days=a.days)), "categories": CATEGORIES,
+    out.write_text(json.dumps({"schema": 2, "number": a.number, "valid_until": str(today + datetime.timedelta(days=a.days)), "categories": CATEGORIES,
                                "plugins": [plugins[n] for n in sorted(plugins)]}, indent=1) + "\n")
     write(a.o / "marketplace.mender", f"marketplace-{today:%Y%m%d}", "ivx-marketplace", [out])
 
@@ -122,7 +119,7 @@ def main():
     one.set_defaults(do=plugin)
     all_ = sub.add_parser("listing")
     all_.add_argument("--number", required=True, type=int)
-    all_.add_argument("--days", type=int)
+    all_.add_argument("--days", type=int, default=365)
     all_.add_argument("--had", type=pathlib.Path)
     all_.add_argument("--drop", action="append", default=[], metavar="NAME")
     all_.set_defaults(do=listing)

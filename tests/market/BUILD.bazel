@@ -1,3 +1,4 @@
+load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
@@ -25,4 +26,12 @@ sh_test(
     srcs = ["//tests/plugin:run.sh"],
     args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)"],
     data = [":market_check", "//market:ivx-plugind"],
+)
+
+# The reminder that the public listing ends.
+py_test(
+    name = "ends_test",
+    size = "small",
+    srcs = ["ends_test.py"],
+    data = ["//market:ends.py"],
 )

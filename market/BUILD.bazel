@@ -19,3 +19,5 @@ qt_build(
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
     ]),
 )
+
+exports_files(["ends.py"])
