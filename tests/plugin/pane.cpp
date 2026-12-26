@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
         more.replace("{id: full, kind: full}, {id: card, kind: card}", "{id: full, kind: full, head: false, edge: true}, {id: card, kind: card}, {id: pane, kind: pane, folded: " + folded + "}");
         return install(root, name, library, more);
     };
-    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays") && beside("test-navigation", "TestNavigation.View", argv[8], "returns"));
+    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays, on_full: fold") && beside("test-navigation", "TestNavigation.View", argv[8], "returns"));
     Host host(argv[1], run + "/test-radio/ui.sock");
     CHECK(host.start(state("a", 1, "stopped")));
 
@@ -287,6 +287,12 @@ int main(int argc, char** argv) {
             }
             return shell.host.mode() == "home" && shell.host.pane().isEmpty();
         };
+        QJsonObject said;
+        int lines = 0;
+        const auto hears = QObject::connect(&shell.host, &ivx::ui::PresentationHost::reported, shell.window, [&](const QString& line) {
+            said = QJsonDocument::fromJson(line.toUtf8()).object();
+            ++lines;
+        });
         for (const bool nina : {true, false}) {
             CHECK(clear());
             nina ? shell.host.restore() : shell.host.minimize();
@@ -362,7 +368,21 @@ int main(int argc, char** argv) {
         QTest::qWait(400);
         CHECK(left() == "test-music" && middle() == "home");
         QTest::touchEvent(shell.window, screen.get()).release(0, {200, 200});
-        CHECK(stands("", "radio", true) && clear());
+        CHECK(stands("", "radio", true));
+        // Who tests the car reads it: how long until the way back, and what is folded away.
+        CHECK(wait([&] { return said["folded"].toObject()["app"] == "test-music"; }) && said["folded"].toObject()["active"].isNull() && said["back_s"] == 1 && said["left"].isNull());
+        CHECK(said["middle"].toObject()["app"] == "radio" && clear());
+        // A finger rests on what is opened, and a word opens navigation: no line of the layout before it is lifted, and then one.
+        open("radio");
+        CHECK(stands("", "radio", true));
+        QTest::qWait(1500);
+        QTest::touchEvent(shell.window, screen.get()).press(0, {700, 250});
+        const int before = lines;
+        open("test-navigation");
+        QTest::qWait(1500);
+        CHECK(lines == before && left().isEmpty() && middle() == "radio");
+        QTest::touchEvent(shell.window, screen.get()).release(0, {700, 250});
+        CHECK(stands("test-navigation", "radio", true) && wait([&] { return lines == before + 1; }) && said["left"].toObject()["app"] == "test-navigation" && !said.contains("folded") && clear());
         // A film while the car drives: nowhere, and not later by itself.
         parked(Car::Driving);
         CHECK(wait([&] { return !shell.host.textAllowed(); }));
@@ -372,6 +392,7 @@ int main(int argc, char** argv) {
         parked(Car::Parked);
         CHECK(wait([&] { return shell.host.textAllowed(); }) && stays(Size::Folded, 300) && shell.host.pane().isEmpty());
         CHECK(tap("launcher.test-radio") && is(Size::Container));
+        QObject::disconnect(hears);
         std::puts("PASS UI-PR-10 the tips: every row with Nina open and small; nothing is closed for it, the radio makes room, navigation is on the left, and nothing moves under a finger");
     }
 

@@ -166,6 +166,10 @@ int main(int argc, char** argv) {
             views[name]->setSize({part.toDouble(), w.value(3).toDouble()});
             return "ok";
         }
+        if (w[0] == "starts") {  // how often its page began anew what plays in it
+            const auto* content = views[name] ? views[name]->property("content").value<QQuickItem*>() : nullptr;
+            return content ? content->property("starts").toString() : "not shown";
+        }
         if (w[0] == "fold") {
             if (!views[name]) return "not shown";
             core.fold(name, part == "yes");

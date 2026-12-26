@@ -7,7 +7,7 @@ do +no_call
 do +car_is(parked)
 do +able(radio)
 do +kind_is(stays)
-do +sight_is(anytime)
+do +sight_is(gives_way)
 do +ask_pane(radio)
 run
 do +view_opened

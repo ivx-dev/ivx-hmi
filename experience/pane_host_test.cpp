@@ -14,7 +14,7 @@ struct Table {
     double time = 100;
     std::vector<PaneAnswer> said;
     Pane pane;
-    std::vector<PaneApp> apps{{"videos", false, true, true}, {"web-radio", false, false, true}, {"navigation", true, false, true}};
+    std::vector<PaneApp> apps{{"videos", false, true}, {"web-radio", false, false, true}, {"navigation", true}};
     explicit Table(const char* rules) : pane(rules, [this](const PaneAnswer& a) { said.push_back(a); }, [this] { return time; }) {
         pane.apps(apps);
         pane.car(Car::Parked);
@@ -138,7 +138,7 @@ int main(int argc, char** argv) try {
         t.pane.apps(t.apps);
         CHECK(t.shows("", 0) && !t.asks("videos") && t.asks("web-radio"));
         // Nina's card in the middle is no matter of the pane's: its application goes, and nothing here is left open.
-        t.apps = {{"web-radio", false, false, true}, {"weather-pane", false, false, true}};
+        t.apps = {{"web-radio", false, false, true}, {"weather-pane"}};
         t.pane.apps(t.apps);
         CHECK(t.pane.claim("weather-pane") == Pane::Where::Middle);
         t.apps.pop_back();

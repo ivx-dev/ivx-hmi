@@ -209,6 +209,8 @@ int main(int argc, char** argv) {
     auto& again = *rig.core;
     CHECK(rig.show(counter, "card") && says("counter", "ivx.kind + ivx.available", "cardtrue"));
     js("counter", "(globalThis.log = '', globalThis.hid = 0, document.addEventListener('visibilitychange', () => hid += document.hidden), globalThis.beats = 0, setInterval(() => ++beats, 50), ivx.addEventListener('state', () => { if (!log.endsWith(ivx.kind + ' ')) log += ivx.kind + ' ' }), 1)");
+    // What plays in it is begun once, and goes on through every place: that is what the log of the layout says (`starts`).
+    CHECK(again.ask("starts counter") == "0" && js("counter", "(ivx.look({begun: Date.now()}), 1)") == "1" && rig.wait([&] { return again.ask("starts counter") == "1"; }));
     const auto place = [&] { return js("counter", "[innerWidth, innerHeight].join()"); };
     for (const char* kind : {"full", "card", "pane", "card", "full", "pane", "full", "card"}) {
         CHECK(again.ask(QString("show counter ") + kind) == "ok" && says("counter", "ivx.kind + document.hidden", QString(kind) + "false"));
@@ -217,7 +219,8 @@ int main(int argc, char** argv) {
         CHECK(again.press("counter", "#add") && says("counter", Shown, more));
     }
     CHECK(js("counter", "log") == "full card pane card full pane full card " && js("counter", "beats").toInt() > 10);
-    CHECK(js("counter", "hid") == "0");
+    CHECK(js("counter", "hid") == "0" && again.ask("starts counter") == "1");
+    CHECK(js("counter", "(ivx.look({begun: Date.now() + 1}), 1)") == "1" && rig.wait([&] { return again.ask("starts counter") == "2"; }));
     CHECK(rig.wait([&] { return Rig::renderers().size() == 1; }));
     CHECK(again.ask("show counter pane") == "ok" && again.ask("fold counter yes") == "ok" && says("counter", "ivx.folded + '' + document.hidden", "truetrue"));
     CHECK(again.ask("show counter card") == "ok" && says("counter", "ivx.kind + ivx.folded + document.hidden", "cardfalsefalse") && !js("counter", "log").isEmpty());

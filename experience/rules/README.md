@@ -77,7 +77,7 @@ without the two, no rule of the pane can fire and the 44 rules above are as they
 
 | | Atoms | |
 |---|---|---|
-| State | `pane_none` or `pane(F, K, V)` | exactly one; `K` is `returns` or `stays`, `V` is `anytime` or `parked_only`, both from `plugin.yaml`. The occupant is none of `shut`, `docked`, `up` |
+| State | `pane_none` or `pane(F, K, V)` | exactly one; `K` is `returns` or `stays`, `V` is `anytime`, `gives_way` or `parked_only`, both from `plugin.yaml`. The occupant is none of `shut`, `docked`, `up` |
 | | `wants(folded)`, `wants(beside)`, `wants(over)` | with an occupant, exactly one: the size the person wants. Only a person's request changes it |
 | | `attending`, `opened` or `not_attending` | exactly one: the person's attention is in the middle; it is there on a view that they opened and that would like all that is free (its tip is `full`) |
 | Readings | `kind_is(K)`, `sight_is(V)` | with `ask_pane` and `claim_pane` |
@@ -98,7 +98,7 @@ without the two, no rule of the pane can fire and the 44 rules above are as they
 | | shown | `why` |
 |---|---|---|
 | its picture is `parked_only` and the car is not known to be parked | folded away | `barred` |
-| wanted beside the middle or over it, a view was `opened` there, and it loses nothing by it (`stays`, `anytime`: a radio) | folded away | `room` |
+| wanted beside the middle or over it, a view was `opened` there, and it `gives_way` (`on_full: fold`: a radio) | folded away | `room` |
 | wanted folded away or beside the middle | as wanted | `wanted` |
 | wanted over the middle, in a call | beside the middle | `in_call` |
 | wanted over the middle, the person's attention in the middle | beside the middle | `attention` |
@@ -138,7 +138,7 @@ the middle, and it ends as that does.
 | that a finger is down, and T seconds since the person's last step | nothing: it asks `pane_asked` and lays the answer out when neither holds; an answer with `why(barred)` or `why(in_call)` at once |
 
 `pane_test` walks every state that three applications reach (a film that stays and is shown only when parked, a
-navigation that returns, a radio that stays; and once more with a second one that returns in place of the film), with every request in it: one rule at most can fire at every step, the
+navigation that returns, a radio that stays; once more with a second one that returns in place of the film, and once with one that stays and does not give way in place of navigation), with every request in it: one rule at most can fire at every step, the
 state is sound, nothing is left between two rules, what is shown and what a step does are as the two tables say, and where one opens
 (written out in C++ in the test, not read from the rules), what is wanted changes only by the person, and nothing takes
 a taken pane by itself.
@@ -158,7 +158,7 @@ Can `equal_test` fail? Each of the 44 rules was taken out in turn: 40 times it f
 `ask_unable`, `switch_unable`, `claim_unable` and `close_shut`: they only refuse, and a request no rule takes is
 refused too. They are kept for their sentences, which say why.
 
-**The left pane** has changed since: on 26 December 2026, with 20.11c, 1,944 states and 388,800 requests in each of two
+**The left pane** has changed since: on 26 December 2026, with 20.11c, 1,944 states and 388,800 requests in each of three
 walks, no draw and nothing otherwise than the tables say. The rules were not taken out in turn again.
 
 **The left pane**, on 24 December: 1,296 states and 254,016 requests in them, 45,792 of them steps; no draw, no state

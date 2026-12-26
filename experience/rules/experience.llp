@@ -13,7 +13,8 @@ type unparked < car {ready driving not_known}.
 type size {folded}.                     % how much of the screen the left pane has: none; its own place; the middle too
 type out < size {beside over}.
 type kind {returns stays}.              % what its occupant does when the person makes it smaller (plugin.yaml)
-type sight {anytime parked_only}.       % when its picture may be shown (plugin.yaml)
+type sight {anytime gives_way parked_only}. % when its picture may be shown; gives_way: at any time, but not beside a view that would
+                                        % like all that is free (plugin.yaml, on_full: fold)
 type way {larger smaller hide forth}.   % a step of the person's: the two swipes, the fold button or word, its own tab
 type reason {wanted barred in_call attention room}.
 namespace exp produce (dyn).
@@ -198,6 +199,8 @@ stage act {
   pane_unable [dyn] : ask_pane(F) * $unable(F) -o denied(F).
   %% {F} may be shown at any time.
   pane_anytime [dyn] : ask_pane(F) * $able(F) * $sight_is(anytime) -o asked(F).
+  %% {F} may be shown at any time, and gives way to an opened view.
+  pane_gives_way [dyn] : ask_pane(F) * $able(F) * $sight_is(gives_way) -o asked(F).
   %% {F}'s picture may be shown: the car is parked.
   pane_parked [dyn] : ask_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(parked) -o asked(F).
   %% {F}'s picture is shown only while the car is known to be parked, and it is not.
@@ -291,13 +294,13 @@ stage act {
   %% {F}'s picture may be shown: the car is parked.
   look_parked [dyn] : look * $pane(F, K, parked_only) * $car_is(parked) -o free(F).
   %% {F} may be shown at any time, and has its place whatever is opened.
-  look_returns [dyn] : look * $pane(F, returns, anytime) -o free(F).
-  %% {F}'s picture may be shown at any time, and nothing asks for its room.
-  look_stays [dyn] : look * $pane(F, stays, anytime) * $not_attending -o free(F).
-  %% {F}'s picture may be shown at any time, beside the middle where their attention is.
-  look_stays_attending [dyn] : look * $pane(F, stays, anytime) * $attending -o free(F).
-  %% {F} loses nothing while it is not seen, and a view that the person opened would like its room.
-  look_stays_opened [dyn] : look * $pane(F, stays, anytime) * $opened -o yields(F).
+  look_anytime [dyn] : look * $pane(F, K, anytime) -o free(F).
+  %% {F} gives way to an opened view, and there is none.
+  look_gives_way [dyn] : look * $pane(F, K, gives_way) * $not_attending -o free(F).
+  %% {F} gives way to an opened view: what has their attention is none.
+  look_gives_way_attending [dyn] : look * $pane(F, K, gives_way) * $attending -o free(F).
+  %% {F} gives way to the view that the person opened.
+  look_gives_way_opened [dyn] : look * $pane(F, K, gives_way) * $opened -o yields(F).
   %% {F} is folded away for the opened view.
   see_room [dyn] : yields(F) * $wants(S) * S : out -o shows(F, folded) * why(room).
   %% {F} was folded away already, as the person wants.

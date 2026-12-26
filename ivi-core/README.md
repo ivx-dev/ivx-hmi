@@ -68,6 +68,8 @@ view:
     - {id: card, kind: card, compact: true}     # Card.qml; compact, scene and focus: catalog/README.md
     - {id: pane, kind: pane, folded: stays}     # the same two; of a plugin with one, Pane.qml. In the left pane (system-ui/README.md). Folded away by a person it
                                                 # `stays` so (a film, the radio) or `returns` by itself (navigation);
+                                                # `on_full: fold`: it is folded away when the person opens a view that has all that is free,
+                                                # and is back after it (the radio). Without it, it stays beside that view;
                                                 # `parked: true`: its picture is shown only while the car is known to be parked
   ui: [/ui/play]                # what the view may call
 system:

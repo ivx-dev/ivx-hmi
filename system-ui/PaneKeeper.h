@@ -21,6 +21,7 @@ public:
                 [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }, seconds);
         });
         if (!pane_) return;
+        host_.backAfter(seconds);
         static_assert(int(PaneSize::Folded) == 0 && int(PaneSize::Container) == 1 && int(PaneSize::Over) == 2);
         const auto on = [&](auto signal, auto what) { QObject::connect(&host_, signal, context_.get(), what); };
         on(&PresentationHost::paneAsked, [this](const QString& who) { safely([&] {
@@ -56,7 +57,7 @@ private:
         std::vector<exp::PaneApp> apps;
         for (const auto& app : features_.snapshot().applications)
             if (const auto* pane = app.first("pane"))
-                apps.push_back({app.id.toStdString(), pane->returns, pane->parkedOnly, app.state != "Disabled" && app.state != "Stopping" && app.state != "Failed"});
+                apps.push_back({app.id.toStdString(), pane->returns, pane->parkedOnly, pane->givesWay, app.state != "Disabled" && app.state != "Stopping" && app.state != "Failed"});
         pane_->apps(apps);
     }
     void look() {

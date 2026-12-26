@@ -24,4 +24,4 @@ view:
   presentations:
     - {id: full, kind: full, web: true, head: false}    # Nina Live's Radio card: web/
     - {id: card, kind: card, compact: true}
-    - {id: pane, kind: pane, folded: stays, web: true, head: false}
+    - {id: pane, kind: pane, folded: stays, on_full: fold, web: true, head: false}

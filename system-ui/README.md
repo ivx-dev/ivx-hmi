@@ -129,7 +129,8 @@ What the pane covers entirely is not drawn: `Over` the middle, the cards of Home
 `visible` until it is smaller again, and a film among them is paused as wherever nobody sees it. An animation of a view must have
 `running: visible`, or it has the window drawn for nothing.
 **Where a plugin opens** (20.11c) is its tip, read from its manifest when the person opens it: with a presentation of the kind `pane` the left
-window, else (`viewOpened`) the middle with all that is free. The rules answer with what stands on the screen: a radio is folded away for a
+window, else (`viewOpened`) the middle with all that is free. The rules answer with what stands on the screen: one that says
+`on_full: fold` (a radio) is folded away for a
 view in the middle and is back after it, a film and navigation stay, and navigation has the left before a film, which goes on in the middle
 without beginning anew if its page `moves` (`middle` of `setPane`). While a finger is down nothing opens and nothing moves, but for a picture that
 may not be shown and a call.
@@ -148,10 +149,13 @@ Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../
 
 One line whenever it has come to rest in another form, with the rectangles as they were measured:
 
-    ivx-system-ui: layout {"left":{"app":"navigation","rect":[0,0,455,400],"step":1},"middle":{"app":"hvac","rect":[455,62,455,338],"view":"simple"},"nina":{"open":true,"rect":[910,0,370,400]}}
+    ivx-system-ui: layout {"left":{"app":"navigation","rect":[0,0,455,400],"step":1},"middle":{"app":"hvac","rect":[455,62,455,338],"view":"simple"},"nina":{"open":true,"rect":[910,0,370,400]},"back_s":10}
 
 A window that is not there is `null`, and so is the middle under a left window at step 2. `app` is the plugin, `home` or `settings`; `view` is what the
-plugin's root item says in a property of that name, if it has one.
+plugin's root item says in a property of that name, if it has one, and `starts` how often it began anew what plays in it (a page: `ivx.look({begun})`): the
+same number before and after a film was moved, and it went on. `back_s`: after so many seconds the left window takes its width again. While it is folded
+away there is `"folded":{"app":"web-radio","active":true}`: `active` is the plugin's own word that something of it goes on, `null` that nobody knows. A line
+comes also when one of these changes.
 
 ## The swipe
 

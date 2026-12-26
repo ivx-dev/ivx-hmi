@@ -12,7 +12,7 @@
 using ivx::experience::Rules;
 using Atoms = Rules::Atoms;
 
-// How many states three applications reach, in each of the two walks. Another number: look what changed, then write it here.
+// How many states three applications reach, in each of the three walks. Another number: look what changed, then write it here.
 constexpr size_t States = 1944;
 
 static int bad = 0;
@@ -31,7 +31,7 @@ static bool has(const Atoms& atoms, const std::string& atom) { return std::count
 struct App {
     std::string name, kind, sight;
 };
-static const App Film{"film", "stays", "parked_only"}, Nav{"nav", "returns", "anytime"}, Radio{"radio", "stays", "anytime"}, Auto{"auto", "returns", "anytime"};
+static const App Film{"film", "stays", "parked_only"}, Nav{"nav", "returns", "anytime"}, Radio{"radio", "stays", "gives_way"}, Plain{"plain", "stays", "anytime"}, Auto{"auto", "returns", "anytime"};
 static std::vector<App> apps;
 
 // The pane as the state has it.
@@ -56,7 +56,7 @@ static Pane pane(const Atoms& state) {
 
 // WHAT THE PANE SHOWS, from 20.11a: the least of what the person wants and what the living causes allow. A picture
 // that may not be shown: nothing. A call, or the person's attention in the middle: beside the middle at most. A view that
-// they opened there, with the tip `full`: nothing of an occupant that loses nothing by it (20.11c).
+// they opened there, with the tip `full`: nothing of an occupant that says it gives way (20.11c).
 struct Shown {
     int size = -1;
     std::string why;
@@ -64,7 +64,7 @@ struct Shown {
 static Shown shown(const Pane& p, bool call, bool parked) {
     if (p.of.empty()) return {};
     if (p.sight == "parked_only" && !parked) return {0, "barred"};
-    if (p.wants > 0 && p.middle == 2 && p.kind == "stays" && p.sight == "anytime") return {0, "room"};
+    if (p.wants > 0 && p.middle == 2 && p.sight == "gives_way") return {0, "room"};
     if (p.wants == 2 && call) return {1, "in_call"};
     if (p.wants == 2 && p.middle) return {1, "attention"};
     return {p.wants, "wanted"};
@@ -198,7 +198,7 @@ static void walk(const char* image, std::vector<App> of) {
                 } else if (name == "ask_pane") {
                     // 20.11c, for one that has not the pane: every row, and nothing is closed or begun that the table does not say.
                     const auto& app = *std::find_if(apps.begin(), apps.end(), [who = about](const auto& x) { return x.name == who; });
-                    const bool allowed = can == "able" && (app.sight == "anytime" || parked);
+                    const bool allowed = can == "able" && (app.sight != "parked_only" || parked);
                     const auto to = seat(app, was, in_call, parked);
                     const bool in_middle = has(a.said, "in_middle(" + about + ")"), moves_on = has(a.said, "to_middle(" + was.of + ")");
                     check(a.denied == !allowed && in_middle == (allowed && !to.pane) && moves_on == (allowed && to.before), "opened otherwise than the table says: " + say);
@@ -234,6 +234,7 @@ int main(int argc, char** argv) try {
     if (argc < 2) return 2;
     walk(argv[1], {Film, Nav, Radio});
     walk(argv[1], {Nav, Auto, Radio});  // two that return: Android Auto beside navigation
+    walk(argv[1], {Film, Plain, Radio});  // one that stays and does not say that it gives way: it is not folded away
     if (!bad) std::puts("PASS the pane: in every state one rule at most, a sound screen, shown as defined, a step is one step or none");
     return bad != 0;
 } catch (const std::exception& e) {

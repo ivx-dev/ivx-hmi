@@ -70,6 +70,7 @@ function open() {
     main.replaceChildren(card)
     playing = answered = ran = false
     begun = Date.now()
+    ivx.look({begun})
     trouble = ""
 }
 function close() {

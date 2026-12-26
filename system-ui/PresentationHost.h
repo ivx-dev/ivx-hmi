@@ -113,6 +113,8 @@ public:
     // Where it is kept that the person made Nina small, over a start of the shell; as it says there she begins. Without it: open.
     void keep(const QString& file);
 
+    void backAfter(double seconds) { back_ = seconds; }  // the pane's rules, for report()
+
     // One step of a border (IVX-HMI 20.11b): whatever asks for one asks here. False: nothing is to be done.
     bool step(exp::Step step);
     Q_INVOKABLE bool step(const QString& window, const QString& way);  // left | middle | nina, left | right
@@ -123,6 +125,7 @@ public:
     }
 
 signals:
+    void reported(const QString& layout);  // a new line of report()
     void turnedToHer();  // by the person's hand, on our own screen or in her window
     // What a person asks of the left pane; Experience is to answer it with setPane. A step of the border beside it, one size
     // larger or smaller; the cross in its frame, its sign to fold it away, and a finger that comes down on the middle while
@@ -148,12 +151,12 @@ private slots:
     // The head that IVI Core draws around a plugin's card (ivi-core/catalog/Frame.qml).
     void expandCard();
     void closeCard();
+    void schedule();
 
 private:
     void persona(bool visible, const QString& origin);
     void submit(exp::Intent intent);
     void onDecision(const exp::Decision& decision);
-    void schedule();
     void execute();
     bool current(const exp::Decision& decision) const;
     bool live(const exp::Decision& decision) const;
@@ -208,6 +211,7 @@ private:
     bool down_ = false;  // a finger: nothing moves under it but a picture that may not be shown, and a call
     QString leaving_;    // it goes from the pane to the middle: until it is there it is seen where it was
     QString reported_;   // the last line of the layout
+    double back_ = 0;    // after so many seconds the left window takes its width again; 0: there are no rules for it
     void report();
     bool covered_ = false;  // the left window is over the middle: what is there is hidden, and stays what it is
     void cover();

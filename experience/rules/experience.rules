@@ -11,7 +11,7 @@ T unparked car closed ready driving not_known
 T size - closed folded
 T out size closed beside over
 T kind - closed returns stays
-T sight - closed anytime parked_only
+T sight - closed anytime gives_way parked_only
 T way - closed larger smaller hide forth
 T reason - closed wanted barred in_call attention room
 P shut feature
@@ -127,6 +127,7 @@ R 0 -1 1 typing_parked ; c typing_asked ; o typing ; p car_is(parked)
 R 0 -1 1 typing_not ; v C unparked ; c typing_asked ; o no_typing ; p car_is(C)
 R 0 -1 1 pane_unable ; v F feature ; c ask_pane(F) ; o denied(F) ; p unable(F)
 R 0 -1 1 pane_anytime ; v F feature ; c ask_pane(F) ; o asked(F) ; p able(F) sight_is(anytime)
+R 0 -1 1 pane_gives_way ; v F feature ; c ask_pane(F) ; o asked(F) ; p able(F) sight_is(gives_way)
 R 0 -1 1 pane_parked ; v F feature ; c ask_pane(F) ; o asked(F) ; p able(F) sight_is(parked_only) car_is(parked)
 R 0 -1 1 pane_forbidden ; v F feature C unparked ; c ask_pane(F) ; o forbidden(F) ; p able(F) sight_is(parked_only) car_is(C)
 R 0 -1 1 forbidden_has ; v F feature K kind V sight ; c forbidden(F) ; o unmoved ; p pane(F,K,V)
@@ -171,10 +172,10 @@ R 0 -1 1 pane_look ; c pane_asked ; o look
 R 0 -1 1 look_none ; c look ; o shows_none ; p pane_none
 R 0 -1 1 look_barred ; v F feature K kind C unparked ; c look ; o shows(F,folded) why(barred) ; p pane(F,K,parked_only) car_is(C)
 R 0 -1 1 look_parked ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,parked_only) car_is(parked)
-R 0 -1 1 look_returns ; v F feature ; c look ; o free(F) ; p pane(F,returns,anytime)
-R 0 -1 1 look_stays ; v F feature ; c look ; o free(F) ; p pane(F,stays,anytime) not_attending
-R 0 -1 1 look_stays_attending ; v F feature ; c look ; o free(F) ; p pane(F,stays,anytime) attending
-R 0 -1 1 look_stays_opened ; v F feature ; c look ; o yields(F) ; p pane(F,stays,anytime) opened
+R 0 -1 1 look_anytime ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,anytime)
+R 0 -1 1 look_gives_way ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,gives_way) not_attending
+R 0 -1 1 look_gives_way_attending ; v F feature K kind ; c look ; o free(F) ; p pane(F,K,gives_way) attending
+R 0 -1 1 look_gives_way_opened ; v F feature K kind ; c look ; o yields(F) ; p pane(F,K,gives_way) opened
 R 0 -1 1 see_room ; v F feature S out ; c yields(F) ; o shows(F,folded) why(room) ; p wants(S)
 R 0 -1 1 see_room_folded ; v F feature ; c yields(F) ; o shows(F,folded) why(wanted) ; p wants(folded)
 R 0 -1 1 see_folded ; v F feature ; c free(F) ; o shows(F,folded) why(wanted) ; p wants(folded)

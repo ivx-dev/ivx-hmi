@@ -13,6 +13,7 @@
 //   ivx.seen                          of a page with such a button: all of it is on the screen. While something goes on in it, it is
 //                                     brought into view when a person comes back to it, and not when they scroll it
 //                                     away; pressed with the sign "play", in any case
+//   ivx.look({begun: ms})             when what plays in it was begun anew, for the log: a film that is moved goes on, and says nothing
 //   ivx.call(operation, arguments)    a promise of the answer; it fails when nobody knows whether it was done
 //   ivx.look({line, standIn})         the line under the title, and whether it is not the car's own
 //   "heard" {detail: {name, data}}    what the plugin tells beside its state (a card that Nina serves: nina.js)
@@ -40,7 +41,7 @@ globalThis.ivx = new class extends EventTarget {
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
     #field = null   // for text, with the focus: {at, was}
-    #look = {line: "", standIn: false, height: 0, act: "", on: false, off: false, dials: false, mark: null, rest: null}
+    #look = {line: "", standIn: false, height: 0, act: "", on: false, off: false, dials: false, mark: null, rest: null, begun: 0}
 
     async #post(path, body) {
         const answer = await fetch("/-/" + path, {method: "POST", body: JSON.stringify(body)})

@@ -123,6 +123,7 @@ class PageLink : public QObject {
     Q_PROPERTY(bool dials MEMBER dials NOTIFY looked FINAL)
     Q_PROPERTY(QRectF mark MEMBER mark NOTIFY looked FINAL)
     Q_PROPERTY(QPoint rest MEMBER rest NOTIFY looked FINAL)
+    Q_PROPERTY(double begun MEMBER begun NOTIFY looked FINAL)
 
 public:
     using QObject::QObject;
@@ -143,6 +144,7 @@ public:
     bool off = false;    // it cannot be pressed now
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
+    double begun = 0;    // when what plays in it was begun anew, ms; 0: nothing was
     QPoint rest;         // how many of its places are before that one and after it
     bool pressed = false;  // a finger is down, anywhere in the window
     QPointer<QQuickItem> view;
@@ -259,6 +261,7 @@ public:
                 link->dials = asked["dials"].toBool();
                 const auto mark = asked["mark"].toArray();
                 link->mark = mark.size() == 4 ? QRectF(mark[0].toDouble(), mark[1].toDouble(), mark[2].toDouble(), mark[3].toDouble()) : QRectF();
+                link->begun = asked["begun"].toDouble();
                 const auto rest = asked["rest"].toArray();
                 link->rest = {rest[0].toInt(), rest[1].toInt()};
                 emit link->looked();

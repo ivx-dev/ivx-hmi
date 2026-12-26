@@ -20,6 +20,9 @@ Content {
     property var ends: []                               // of its process, ms, those of the last minute
     readonly property bool stopped: ends.length >= 3
     readonly property Item view: web                    // WebPages.cpp bounds what its process uses
+    property int starts: 0                              // how often it began anew what plays in it, for the log (system-ui/README.md)
+    readonly property double begun: link.begun
+    onBegunChanged: if (begun > 0) ++starts
     // The car's dials (system-ui/Dials.h): whether both are the page's now, where in it the dial stands, and a move for it.
     readonly property bool dials: !stopped && link.dials
     readonly property point rest: stopped ? Qt.point(0, 0) : link.rest

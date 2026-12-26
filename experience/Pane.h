@@ -20,6 +20,7 @@ struct PaneApp {
     std::string id;
     bool returns = false;     // folded: returns | stays
     bool parkedOnly = false;  // its picture may be shown only while the car is known to be parked
+    bool givesWay = false;    // on_full: fold: folded away for an opened view that would like all that is free
     bool able = true;         // neither off nor failed
 };
 
@@ -50,7 +51,7 @@ public:
 
     // The person opens it, or taps its tab. Middle: the pane is taken, and it opens there.
     Where ask(const std::string& feature);
-    // The person opens a view in the middle whose tip is `full`: it has all that is free. A pane that loses nothing by it is folded
+    // The person opens a view in the middle whose tip is `full`: it has all that is free. A pane that gives way is folded
     // away until that view is gone or the person asks for the pane. Any other is beside the middle at most, as for a card.
     void opened();
 

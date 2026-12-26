@@ -903,10 +903,16 @@ void PresentationHost::report() {
     const auto at = layout_.measure();
     if (!at.revision) return;
     const auto rect = [](const QRect& r) { return QJsonArray{r.x(), r.y(), r.width(), r.height()}; };
-    // What a view says of itself: its root item's property `view`. IVI Core's frame is around that.
-    const auto view = [](const QQuickItem* item, QJsonObject& out) {
-        const auto* content = item ? item->property("content").value<QQuickItem*>() : nullptr;
-        if (const auto said = (content ? content : item) ? (content ? content : item)->property("view").toString() : QString(); !said.isEmpty()) out["view"] = said;
+    // What a view says of itself, by properties of its root item: `view`, and `starts`, how often it began its film anew. IVI Core's
+    // frame is around that.
+    const auto view = [this](QQuickItem* item, QJsonObject& out) {
+        auto* content = item ? item->property("content").value<QQuickItem*>() : nullptr;
+        if (!content) content = item;
+        if (!content) return;
+        if (const auto said = content->property("view").toString(); !said.isEmpty()) out["view"] = said;
+        if (content->metaObject()->indexOfProperty("starts") < 0) return;
+        if (const int starts = content->property("starts").toInt()) out["starts"] = starts;
+        connect(content, SIGNAL(startsChanged()), this, SLOT(schedule()), Qt::UniqueConnection);
     };
     QJsonValue left, middle;
     if (layout_.paneShown()) {
@@ -920,8 +926,16 @@ void PresentationHost::report() {
         middle = of;
     }
     const QJsonObject nina{{"open", at.personaExpanded}, {"rect", at.personaExpanded ? QJsonValue(rect(at.persona)) : QJsonValue()}};
-    const auto line = QString::fromUtf8(QJsonDocument(QJsonObject{{"left", left}, {"middle", middle}, {"nina", nina}}).toJson(QJsonDocument::Compact));
-    if (std::exchange(reported_, line) != line) qInfo("ivx-system-ui: layout %s", qPrintable(line));
+    QJsonObject all{{"left", left}, {"middle", middle}, {"nina", nina}};
+    if (back_ > 0) all["back_s"] = back_;
+    if (paneItem_ && !layout_.paneShown()) {
+        const auto active = registry_.goesOn(paneFeature_);
+        all["folded"] = QJsonObject{{"app", paneFeature_}, {"active", active ? QJsonValue(*active) : QJsonValue()}};
+    }
+    const auto line = QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact));
+    if (std::exchange(reported_, line) == line) return;
+    qInfo("ivx-system-ui: layout %s", qPrintable(line));
+    emit reported(line);
 }
 
 // Hidden, Home keeps its places: the card that is up is away from it, and where the person was

@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     QFile yaml(argv[1]);
     CHECK(yaml.open(QIODevice::ReadOnly) && install(plugins, "web-radio", argv[2], yaml.readAll().replace("libWebRadioView.so", "view.so")
         .replace("web-view/1, ", "").replace("kind: full, web: true, head: false}", "kind: full}")
-        .replace("    - {id: pane, kind: pane, folded: stays, web: true, head: false}\n", "")));  // no engine here: its QML panel, qml/Panel.qml
+        .replace("    - {id: pane, kind: pane, folded: stays, on_full: fold, web: true, head: false}\n", "")));  // no engine here: its QML panel, qml/Panel.qml
     CHECK(install(plugins, "broken", argv[3], manifest("broken", "Broken.View", system).replace("order: 20", "order: 60")
                                                   .replace("title: Test radio", "title: Broken")
                                                   .replace(", {id: card, kind: card}", "")));
