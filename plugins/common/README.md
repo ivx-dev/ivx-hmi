@@ -164,8 +164,8 @@ The answer may be missing: the plugin that asks says so on its view and stays wh
 ## A plugin in the place of one in the image
 
 It keeps the name, the id, the package of messages and the nodes, so that Nina's side is unchanged, and carries the `nina/` folder whole;
-her plugin check passes in its own repository. Its package has the same name too (for climate `ivx-plugin-hvac`), so a build makes one of the
-two: ivx-hmi's own is left out with `IVX_HVAC=OFF`.
+her plugin check passes in its own repository. The car's climate is such a plugin: `ivx-plugin-hvac`, of its own repository. What Nina has of
+it (its messages and `nina/`) is the public `ivx-dev/ivx-climate`; ivx-hmi's simple climate is removed (26 December 2026).
 
 ## What a plugin's package may have
 

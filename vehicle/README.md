@@ -2,7 +2,7 @@
 
 A plugin that has a branch of the vehicle's signals is connected to the KUKSA Databroker itself, reads the branch and is
 the one that sets it (ivx-docs IVX-VEH-002 §2; ivx `manifests/addresses.yaml`, `vehicle`). Climate is the first
-(`plugins/hvac`). `link/` is the library for that. What no plugin has as its own, the car's place, its state and who sits
+(the car's climate plugin, `ivx-plugin-hvac`). `link/` is the library for that. What no plugin has as its own, the car's place, its state and who sits
 where, is the Vehicle Observer's (IVX-VEH §4.0), which is not built yet. Here are its messages and a stand-in for it.
 
 `vehicle-standin` answers at the observer's address (ivx `manifests/addresses.yaml`) for tests and the emulator. It reads

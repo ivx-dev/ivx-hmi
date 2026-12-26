@@ -2,7 +2,6 @@ plugins/web_radio
 tests/plugins/counter
 plugins/weather
 plugins/feeds
-plugins/hvac
 tests/plugins/test_air
 plugins/narration
 plugins/settings

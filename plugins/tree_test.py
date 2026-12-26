@@ -65,7 +65,7 @@ class Tree(unittest.TestCase):
 
     def test_ours(self):
         """Every plugin of the image with a process: Theia refuses two of one address, and a group called like a child."""
-        self.assertEqual(len(MANIFESTS), 5)
+        self.assertEqual(len(MANIFESTS), 4)
         addresses, names = set(), set()
         for manifest in MANIFESTS:
             text = pathlib.Path(manifest).read_text()
@@ -75,7 +75,7 @@ class Tree(unittest.TestCase):
             child = tree["children"][0]
             addresses.add(child["nodes"][0]["tipc_instance"])
             names |= {tree["name"], child["name"]}
-        self.assertEqual((len(addresses), len(names)), (5, 10))
+        self.assertEqual((len(addresses), len(names)), (4, 8))
 
 
 if __name__ == "__main__":

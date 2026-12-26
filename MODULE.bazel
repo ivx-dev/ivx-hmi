@@ -151,12 +151,6 @@ local_path_override(
     path = "plugins/feeds",
 )
 
-bazel_dep(name = "hvac", version = "0.1.0", dev_dependency = True)
-local_path_override(
-    module_name = "hvac",
-    path = "plugins/hvac",
-)
-
 bazel_dep(name = "test_air", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "test_air",

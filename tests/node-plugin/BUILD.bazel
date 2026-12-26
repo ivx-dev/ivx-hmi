@@ -44,8 +44,6 @@ node_plugin("weather", "Weather", nina = True, vehicle = True)
 
 node_plugin("feeds", "Feeds", nina = True)
 
-node_plugin("hvac", "Hvac", nina = True, databroker = True)
-
 node_plugin("test_air", "TestAir", nina = True)
 
 node_plugin("narration", "Narration", beside = {"test_air": "TestAir"}, served = True)
@@ -87,10 +85,9 @@ sh_binary(
 )
 
 # Their cards together, as Home has them.
-home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "hvac": "", "videos": "", "weather": "", "web_radio": ""}, {
+home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "videos": "", "weather": "", "web_radio": ""}, {
     "agenda": "Agenda",
     "feeds": "Feeds",
-    "hvac": "Hvac",
     "narration": "Narration",
     "timers": "Timers",
     "videos": "Videos",
