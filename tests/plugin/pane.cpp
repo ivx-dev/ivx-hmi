@@ -4,6 +4,7 @@
 #include "Support.h"
 #include <QElapsedTimer>
 #include <QGuiApplication>
+#include <QQmlComponent>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cstdio>
@@ -417,6 +418,38 @@ int main(int argc, char** argv) {
     CHECK(word({Wish::Larger}, Outcome::NotSeen) && shell.layout.pane() == Size::Container);
     shell.experience->call(false);
     std::puts("PASS UI-PR-07 by a word: no film while the car drives, nor later by itself; what did not come about is not said to be there");
+    {   // What is covered entirely is not drawn (20.11a): counted by the pictures of the window. What moves on Home rests while it is not visible.
+        CHECK(word({Wish::Show, "home"}, Outcome::Done));
+        QQmlComponent moves(qmlEngine(shell.item("home.cards")));
+        moves.setData("import QtQuick\nRectangle { width: 40; height: 40; NumberAnimation on rotation { from: 0; to: 360; duration: 700; loops: Animation.Infinite; running: visible } }", {});
+        std::unique_ptr<QQuickItem> on_home(qobject_cast<QQuickItem*>(moves.create()));
+        CHECK(on_home);
+        on_home->setParentItem(shell.item("home.cards"));
+        int pictures = 0;
+        const auto counting = QObject::connect(shell.window, &QQuickWindow::frameSwapped, shell.window, [&] { ++pictures; });
+        const auto drawn = [&] {
+            QTest::qWait(500);  // it has come to rest
+            pictures = 0;
+            QTest::qWait(1000);
+            return pictures;
+        };
+        CHECK(word({Wish::Show, "test-radio"}, Outcome::Done) && shell.layout.pane() == Size::Container);
+        const int beside = drawn();
+        CHECK(word({Wish::Larger}, Outcome::Done) && shell.layout.pane() == Size::Over);
+        const int over = drawn();
+        std::printf("Home beside the left window: %d pictures in a second, under it: %d\n", beside, over);
+        CHECK(beside > 10 && over < 3 && !on_home->isVisible() && shell.host.mode() == "home");
+        // A view under it too, and it is still what is up.
+        CHECK(word({Wish::Show, "radio"}, Outcome::Done) && shell.layout.pane() == Size::Container);
+        CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500) && shell.host.active() == "radio.full" && !shell.item("fullSlot")->childItems().last()->isVisible());
+        shell.host.minimize();
+        CHECK(wait([&] { return !shell.host.projection().appliedPersona; }) && shell.host.active() == "radio.full");
+        shell.host.restore();
+        CHECK(wait([&] { return shell.host.projection().appliedPersona; }) && word({Wish::Smaller}, Outcome::Done) && shell.item("fullSlot")->childItems().last()->isVisible());
+        CHECK(word({Wish::Show, "home"}, Outcome::Done) && wait([&] { return on_home->isVisible() || shell.layout.paneOver(); }));
+        QObject::disconnect(counting);
+        std::puts("PASS UI-PR-12 what the left window covers is not drawn, and is there again as it was");
+    }
     {   // Her size over a start: small by the person, not by the left window.
         const auto file = run + "/kept/system-ui.json";
         const auto begins = [&](const QString& with) {  // a shell that finds this: is Nina open in it?

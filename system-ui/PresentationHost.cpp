@@ -504,6 +504,7 @@ void PresentationHost::execute() {
     if (!leaving_.isEmpty() && !(presenting_ && presenting_->feature == leaving_.toStdString())) registry_.leavePane(std::exchange(leaving_, {}));
     refreshPane();
     refreshCards();
+    cover();
     executing_ = false;
     if (std::exchange(again_, false)) schedule();
     else report();
@@ -517,7 +518,7 @@ std::optional<std::string> PresentationHost::visiblePresentation() const {
         return homeSlot_->isVisible() || fullSlot_->isVisible() ? std::nullopt : std::optional<std::string>("settings");
     if (homeSlot_->isVisible() && !fullSlot_->isVisible() && !homeSlot_->size().isEmpty())
         return std::string();
-    if (homeSlot_->isVisible() || !fullItem_ || !fullItem_->isVisible() ||
+    if (homeSlot_->isVisible() || !fullItem_ || !(fullItem_->isVisible() || covered_) ||
         fullItem_->parentItem() != fullSlot_ || fullItem_->position() != QPointF() ||
         fullItem_->size().isEmpty() || fullItem_->size() != fullSlot_->size()) return {};
     const auto* app = features_.snapshot().find(shownFeature_);
@@ -548,6 +549,14 @@ bool PresentationHost::toTheEdge(const QString& feature) const {
     const auto* app = features_.snapshot().find(feature);
     const auto* full = app ? app->first("full") : nullptr;
     return full && full->edge;
+}
+
+// What is covered entirely is not drawn, and a film there is paused as anywhere else where nobody sees it. The slots stay as they are:
+// they say what is up.
+void PresentationHost::cover() {
+    covered_ = layout_.paneOver();
+    for (QQuickItem* each : {homeCards_.data(), settingsCards_.data(), fullItem_.data()})
+        if (each) each->setVisible(!covered_);
 }
 
 void PresentationHost::front(const QQuickItem* slot) {
@@ -881,6 +890,7 @@ void PresentationHost::refreshPane() {
         }
     }
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
+    cover();
     // A Nina that the pane had pushed small comes back with the space, and goes again.
     if (const std::pair now(int(layout_.pane()), under_); std::exchange(told_, now) != now) move(borders_.left(stand(), under_));
     layout_.measure();

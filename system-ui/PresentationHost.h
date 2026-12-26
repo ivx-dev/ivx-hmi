@@ -209,6 +209,8 @@ private:
     QString leaving_;    // it goes from the pane to the middle: until it is there it is seen where it was
     QString reported_;   // the last line of the layout
     void report();
+    bool covered_ = false;  // the left window is over the middle: what is there is hidden, and stays what it is
+    void cover();
     bool toTheEdge(const QString& feature) const;
     const bool pointer_ = qEnvironmentVariable("IVX_POINTER") == "1";
     exp::Borders borders_;

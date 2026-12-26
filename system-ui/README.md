@@ -125,6 +125,9 @@ it has the pane. A plugin that is off or has failed leaves no hole.
 What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, a step of a swipe that ends at its size (below, "The
 swipe"); `paneClosed()` and `paneHidden()`, the cross and the fold sign in its frame; `paneTurned()`, a finger that comes
 down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it.
+What the pane covers entirely is not drawn: `Over` the middle, the cards of Home and of the settings and the view that is up there are not
+`visible` until it is smaller again, and a film among them is paused as wherever nobody sees it. An animation of a view must have
+`running: visible`, or it has the window drawn for nothing.
 **Where a plugin opens** (20.11c) is its tip, read from its manifest when the person opens it: with a presentation of the kind `pane` the left
 window, else (`viewOpened`) the middle with all that is free. The rules answer with what stands on the screen: a radio is folded away for a
 view in the middle and is back after it, a film and navigation stay, and navigation has the left before a film, which goes on in the middle
