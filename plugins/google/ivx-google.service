@@ -5,6 +5,8 @@
 Description=IVX plugin: the person's Google account
 Wants=network-online.target
 After=network-online.target systemd-modules-load.service
+# The plugin is another package: without it this stays down, and is not started again every two seconds.
+ConditionPathExists=/usr/libexec/ivx/google/google
 
 [Service]
 ExecStart=/usr/libexec/ivx/google/google
