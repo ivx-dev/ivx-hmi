@@ -12,6 +12,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 #include <algorithm>
@@ -787,6 +788,30 @@ int main(int argc, char** argv) {
     const auto radioPid = core.backendPid("radio");
     CHECK(core.deactivate("radio"));
     CHECK(wait([&] { return core.state("radio") == State::Registered && reaped(radioPid); }));
+    {   // A shell that begins with a small Nina, as it was kept: her sign opens her, with her own window and by a real click.
+        QTemporaryDir dir;
+        QFile kept(dir.filePath("system-ui.json"));
+        CHECK(kept.open(QIODevice::WriteOnly) && kept.write("{\"nina\":\"small\"}") > 0);
+        kept.close();
+        for (int start = 0; start < 3; ++start) {
+            ivx::ui::Shell next;
+            CHECK(next.usePersona(manifestPath) && next.load());
+            next.host.keep(kept.fileName());
+            CHECK(QTest::qWaitForWindowExposed(next.window) && wait([&] { return next.persona.ready() && next.persona.placement() == ivx::ui::PersonaComponent::Placement::Applied; }));
+            CHECK(!next.layout.personaExpanded() && !next.persona.shown() && !next.host.projection().desiredPersona);
+            auto* sign = next.item("orb");
+            CHECK(sign && sign->isVisible());
+            QTest::mouseClick(next.window, Qt::LeftButton, {}, sign->mapToScene(sign->boundingRect().center()).toPoint());
+            CHECK(wait([&] { return next.layout.personaExpanded() && next.persona.shown() && next.host.projection().appliedPersona; }));
+            next.layout.minimize();  // on the screen she is small and the record has her open, however that came: it is a tap on what is seen
+            CHECK(wait([&] { return sign->isVisible() && !next.persona.shown(); }) && next.host.projection().desiredPersona);
+            QTest::mouseClick(next.window, Qt::LeftButton, {}, sign->mapToScene(sign->boundingRect().center()).toPoint());
+            CHECK(wait([&] { return next.layout.personaExpanded() && next.persona.shown(); }));
+            next.host.minimize();  // kept again for the next start
+            CHECK(wait([&] { return !next.persona.shown() && !next.host.projection().appliedPersona; }));
+        }
+        std::puts("PASS UI-P02k a shell that begins with Nina small, three times: a click on her sign opens her");
+    }
     return 0;
 }
 

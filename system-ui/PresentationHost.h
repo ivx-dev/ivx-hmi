@@ -119,10 +119,7 @@ public:
     bool step(exp::Step step);
     Q_INVOKABLE bool step(const QString& window, const QString& way);  // left | middle | nina, left | right
     Q_INVOKABLE void minimize() { step({exp::Window::Nina, exp::Way::Right}); }
-    Q_INVOKABLE void restore() {  // her orb was tapped
-        emit turnedToHer();
-        step({exp::Window::Nina, exp::Way::Left});
-    }
+    Q_INVOKABLE void restore();  // her sign was tapped
 
 signals:
     void reported(const QString& layout);  // a new line of report()
@@ -221,6 +218,7 @@ private:
     QString kept_;
     bool under_ = false;  // something holds the pane under the size that the person wants
     std::pair<int, bool> told_;  // the pane's size and under_, as the borders know them
+    void wish(bool small);  // how the person wants Nina, kept over a start
     exp::Stand stand() const;
     exp::LeftCan leftCan() const;
     bool move(exp::Borders::Move move);
