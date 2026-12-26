@@ -68,7 +68,8 @@ let car = [], sets = {}     // IVI Core's plugins, and by name what can be set: 
 let shop = {}, asked = 0    // the car's marketplace, and when it was asked; not there: its plugins are as built in
 let wrong = ""              // why the last change was refused, which the card has as the answer: told as news too it would go after a while
 let told = null             // her settings as she told them last
-// What the car has and what it can have, in the fields that Live's card reads. One that belongs to the car is "shipped": updated, never removed.
+// What the car has and what it can have, in the fields that Live's card reads. One that belongs to the car is "shipped": updated, never removed. And
+// "builtin", which Live's row does not say of a shipped one: without it the branch's "4 of 5 in use" leaves it out.
 const Shop = "ivx"
 const later = (a, b) => a.localeCompare(b, "en", {numeric: true}) > 0
 const Doing = {install: name => `installing ${name}…`, remove: name => `uninstalling ${name}…`, refresh: () => "checking the marketplaces…"}
@@ -77,7 +78,7 @@ function rows() {
     const newest = ({name, version}) => (offer => offer && shop.valid && later(offer.version, version) ? offer.version : version)(shop.offers.find(one => one.name === name))
     return {available: [
         ...car.map(one => ({name: one.name, version: newest(one), category: one.category, description: one.about, marketplace: Shop,
-            ...(one.removable ? {installed: true} : {shipped: true, shipped_version: one.version})})),
+            ...(one.removable ? {installed: true} : {builtin: true, shipped: true, shipped_version: one.version})})),
         ...shop.offers.filter(offer => shop.valid && !car.some(one => one.name === offer.name))
             .map(({name, version, category, about}) => ({name, version, category, description: about, marketplace: Shop}))],
         installed: car.filter(one => one.removable).map(one => ({name: one.name, marketplace: Shop, version: one.version,

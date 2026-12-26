@@ -173,6 +173,9 @@ int main(int argc, char** argv) {
     CHECK(js("told('counter')").contains("|counter@ivx \u00b7 0.1.0|") && js("told('counter')").endsWith("Configure|Restart|Upgrade to 0.10.0|Test|Uninstall"));
     CHECK(js("told('settings')").endsWith("ships with her (0.1.0)|Upgrade to 0.2.0") && !js("told('settings')").contains("Uninstall") && js("told('recipes').startsWith('installed|')") == "true");
     CHECK(js("plugs.querySelector('.mks .mk b').textContent") == "ivx");
+    // A closed branch counts what the car has, its own among them, and not what is only offered.
+    CHECK(js("[...plugs.querySelectorAll('.br')].every(b => { const has = [...b.querySelectorAll('.pl')], offered = has.filter(r => [...r.querySelectorAll('button')].some(x => x.textContent === 'Install'));"
+             " return b.querySelector('.tally').textContent.startsWith(`${has.length - offered.length} of ${has.length} in use`) })") == "true");
     js("(plugs.querySelectorAll('.br > summary').forEach(s => s.click()), 1)");
     rig.wait([] { return false; }, 300);
     CHECK(core.ask("grab settings nina-market") == "ok");

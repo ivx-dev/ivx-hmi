@@ -3,8 +3,9 @@
 
     market/release.py plugin --machine x86_64 --qt 6.12.0 -o OUT PACKAGE.rpm...
         one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
-    market/release.py listing --number N [--days 28] [--had marketplace.json] -o OUT PLUGIN.mender...
+    market/release.py listing --number N [--days 28] [--had marketplace.json] [--drop NAME]... -o OUT [PLUGIN.mender...]
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
+        --drop: a plugin of that one which goes. Every car that has it takes it out without a word.
 
 A listed version never changes: another file for one that --had has is refused. On the server the .mender files lie side by side.
 Needs rpm, rpm2cpio, cpio, PyYAML, and mender-artifact on PATH or in MENDER_ARTIFACT. README.md has the format.
@@ -77,6 +78,11 @@ def listing(a):
     if a.number <= had["number"]:
         sys.exit(f"the number has to be above {had['number']}")
     plugins = {p["name"]: p for p in had["plugins"]}
+    for name in a.drop:
+        if not plugins.pop(name, None):
+            sys.exit(f"there is no {name} to drop in the listing until now")
+    if not a.files and not a.drop:
+        sys.exit("a listing needs a plugin's file, or a plugin to drop")
     for file in a.files:
         with tempfile.TemporaryDirectory() as t:
             run(TOOL, "dump", "--files", f"{t}/files", "--meta-data", f"{t}/meta", file)
@@ -114,10 +120,11 @@ def main():
     all_.add_argument("--number", required=True, type=int)
     all_.add_argument("--days", type=int, default=28)
     all_.add_argument("--had", type=pathlib.Path)
+    all_.add_argument("--drop", action="append", default=[], metavar="NAME")
     all_.set_defaults(do=listing)
     for s in (one, all_):
         s.add_argument("-o", required=True, type=pathlib.Path)
-        s.add_argument("files", nargs="+", type=pathlib.Path)
+        s.add_argument("files", nargs="+" if s is one else "*", type=pathlib.Path)
     a = p.parse_args()
     a.o.mkdir(parents=True, exist_ok=True)
     a.do(a)
