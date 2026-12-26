@@ -59,6 +59,8 @@ void PresentationHost::attach(QQuickItem* root) {
     signs_ = {find(root, "orb"), find(root, "pane.nina")};
     swipe_ = std::make_unique<Swipe>(qobject_cast<QQuickWindow*>(window_), [this](QPointF at) { return windowAt(at); },
         [this](int window, int to) { step({exp::Window(window), to > 0 ? exp::Way::Right : exp::Way::Left}); });
+    // While Nina is small nothing but her sign is hers, and two fingers do not both find room on it.
+    swipe_->between = [this](int a, int b) { return !layout_.personaExpanded() && (a == int(exp::Window::Nina) || b == int(exp::Window::Nina)) ? int(exp::Window::Nina) : -1; };
     for (QQuickItem* cards : {homeCards_.data(), settingsCards_.data()}) {
         if (!cards) continue;
         connect(cards, &QQuickItem::widthChanged, this, &PresentationHost::arrange);
@@ -391,6 +393,11 @@ void PresentationHost::onDecision(const exp::Decision& decision) {
         else presenting_ = decision;
         schedule();
     }
+    // What is up already was asked for again, by the person or by Nina's tool for them: the left window makes room for it too.
+    // (The record says "denied" to the person's: nothing is to be done there.)
+    if (decision.kind == exp::IntentKind::Select)
+        for (const auto& card : projection_.stack)
+            if (card.up && card.presentation == decision.target) emit paneTurned();
     emit decided(decision);
 }
 
@@ -464,6 +471,7 @@ void PresentationHost::settlePersona(const exp::Decision& d) {
         // Her window is not where the layout puts it: undo the layout change, so
         // the shell, L8 and the screen agree again (L8 keeps the previous state).
         const auto reason = component_->name() + " window did not follow the layout: " + component_->error();
+        qWarning("ivx-system-ui: Nina is not made %s: %s", d.personaVisible ? "large" : "small", qPrintable(reason));
         if (d.personaVisible) layout_.minimize();
         else layout_.restore();
         acknowledge(d, exp::Outcome::Failed, reason);

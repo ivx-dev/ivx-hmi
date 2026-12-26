@@ -170,7 +170,7 @@ and nowhere without it.
 [`../gesture/Swipe.h`](../gesture/Swipe.h) recognises it, here and in Nina's window, which tells the shell over the contract of her component
 (`step left`, `step right`, version 3). It judges by where each finger came down and where it is, at each movement and at the lifting, so that a
 machine that draws few frames does not lose it. What the fingers had touched is told that they are gone, and the step is made when the last one is
-lifted. The mouse needs no other program. Not tried: a real finger.
+lifted. The mouse needs no other program. While Nina is small her sign is hers, and a swipe is too of which only one finger came down on it.
 
 Two fingers on another program's window are the compositor's.
 
