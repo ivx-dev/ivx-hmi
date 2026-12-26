@@ -8,7 +8,7 @@
 namespace ivx {
 
 // What the host gives a feature's QML as `model`, on the Qt thread: a snapshot
-// projection (SnapshotModel, the FM fixture) or a plugin's link (PluginModel).
+// projection (SnapshotModel, the FM fixture) or what a plugin's view node holds (NodeModel).
 // Core owns it and revokes it before the feature's code is unloaded.
 class HostModel : public QObject {
     Q_OBJECT

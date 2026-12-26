@@ -187,6 +187,8 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
     const auto& m = read.manifest;
     const auto fault = [&](const QString& why) { return Refused(plugin.name + " " + plugin.version + ": " + why); };
     if (read.outcome == PluginRead::Refused) throw fault(read.reason);
+    // A view is a node's, and a node comes with its package (its process, its place in Theia's tree), never from here.
+    if (read.outcome == PluginRead::Loaded) throw fault("it has a view, and so a node of its own: that comes with its package, not from this tool");
     if (!plugin.targets.contains("ivx") || read.reason.startsWith("targets")) throw fault("it is not for ivx");
     if (m.version != plugin.version) throw fault("its plugin.yaml says version " + m.version);
     if (m.preinstalled != plugin.preinstalled || m.removable != plugin.removable)
@@ -200,11 +202,6 @@ void Store::stage(const Listing& listing, const Listed& listed, const QString& f
         if (other.shadowed || other.name == plugin.name) continue;
         const auto its = readPlugin(other.path).manifest;
         if (m.id && its.id == m.id) throw fault(QString("its id %1 is %2's").arg(m.id).arg(other.name));
-        if (read.outcome == PluginRead::Loaded && !m.qml.isEmpty() && its.qml == m.qml) throw fault("its view.qml " + m.qml + " is " + other.name + "'s");
-    }
-    if (read.outcome == PluginRead::Loaded) {
-        if (!plugin.views.contains(device_.machine + " " + device_.qt)) throw fault("the listing does not name its view");
-        if (const auto why = viewProblem(m); !why.isEmpty()) throw fault(why);
     }
 
     QFile record(dir + "/" + Record);

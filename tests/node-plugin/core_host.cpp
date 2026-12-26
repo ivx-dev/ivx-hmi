@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
     core.useNodes(ivx::makePluginNodes());
     core.useWeb(ivx::makeWebPages());
     QHash<QString, QString> refused;
-    for (const auto& f : core.discoverPlugins({argv[1]}, {}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", ivx::WebView, "audio-focus/1"}); }))
+    for (const auto& f : core.discoverPlugins({argv[1]}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", ivx::WebView, "audio-focus/1"}); }))
     {
         const bool loaded = f.outcome == ivx::PluginRead::Loaded;
         if (!loaded) refused[f.name] = f.reason;

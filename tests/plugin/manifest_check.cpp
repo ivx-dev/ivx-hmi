@@ -23,6 +23,7 @@ static void write(const QString& path, const QByteArray& text) {
 
 static const QByteArray good = R"(# a comment
 name: test-radio
+id: 7
 kind: full
 category: skills/media
 targets: [host, ivx]
@@ -31,12 +32,6 @@ line: "a radio: for tests"
 needs: [ivx-view/1]
 brings: []
 hosts: [api.example.org, 1a.example.org, "*.example.org"]
-module:
-  wasm: radio.wasm
-  limits: {call_ms: 300, memory_mb: 32}
-  tools:
-    - {name: radio_play, input_schema: {type: object, required: [station]}}
-  routes: [/ui/state, {path: /ui/play, answer: {type: object}}, /ui/stop]
 view:
   title: Test radio
   library: libtest-view.so
@@ -47,7 +42,6 @@ view:
   presentations:
     - {id: full, kind: full}
     - {id: card, kind: card}
-  ui: [/ui/play, /ui/stop]
 system:
   folders: [run, state]
   memory_mb: 48
@@ -72,18 +66,14 @@ int main() {
     if (!ok.reason.isEmpty()) qCritical() << ok.reason;
     CHECK(ok.outcome == PluginRead::Loaded);
     const auto& m = ok.manifest;
-    CHECK(m.name == "test-radio" && m.qml == "TestRadio.View" && m.callMs == 300);
+    CHECK(m.name == "test-radio" && m.id == 7 && m.qml == "TestRadio.View");
     CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
-    CHECK(m.needs == QStringList{"ivx-view/1"} && (m.routes == QStringList{"/ui/play", "/ui/stop"}));
+    CHECK(m.needs == QStringList{"ivx-view/1"});
     CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music" && m.folders == QStringList({"run", "state"}));
     CHECK(m.memoryMb == 48 && m.hosts.size() == 3 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[0].toObject()["note"] == "At each press." && m.settings[1].toObject()["note"] == "" && m.settings[1].toObject()["label"] == "Loud");
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
     CHECK(card["id"] == "test-radio.card");
-    for (const char* limits : {"  limits: {call_ms: 300, memory_mb: 32}\n", "call_ms: 300, "}) {
-        const auto standard = read(QByteArray(good).replace(limits, ""));
-        CHECK(standard.outcome == PluginRead::Loaded && standard.manifest.callMs == 2000);
-    }
     const auto look = read(QByteArray(good).replace("kind: card", "kind: card, size: half").replace("  icon: radio", "  icon: radio\n  scene: music\n  focus: 92% 100%")).manifest.ui;
     CHECK(look["scene"] == "music" && look["focus"] == "92% 100%" && look["presentations"].toArray()[1].toObject()["size"] == "half");
     CHECK(!m.ui.contains("scene") && !card.contains("size"));
@@ -142,11 +132,10 @@ int main() {
         {"library: libtest-view.so", "library: ../x86_64/libtest-view.so", "view.library is not valid"},
         {"library: libtest-view.so", "library: libnone.so", "/libnone.so"},
         {"qml: TestRadio.View", "qml: ../../Main", "view.qml"},
-        {"ui: [/ui/play, /ui/stop]", "ui: [/ui/play, /ui/volume]", "not in module.routes: /ui/volume"},
-        {"ui: [/ui/play, /ui/stop]", "ui: [/tools/play]", "view.ui: not valid"},
-        {"ui: [/ui/play, /ui/stop]", "ui: [/ui/state]", "the host's to read"},
-        {"routes: [/ui/state, ", "routes: [", "no /ui/state"},
-        {"call_ms: 300", "call_ms: 0", "call_ms"},
+        // The old form, a module served by a plugin host on a socket, is gone: a view is a node's, and a node has no routes.
+        {"id: 7\n", "id: 7\nmodule:\n  wasm: radio.wasm\n  routes: [/ui/state]\n", "module: that form is gone; a plugin with a process is a node of Theia's, by its id"},
+        {"  order: 31\n", "  order: 31\n  ui: [/ui/play]\n", "view.ui: a node has no routes"},
+        {"id: 7\n", "", "view: id is missing: a plugin with a view is a node"},
         {"provided_by: image", "provided_by: plugin", "provided_by"},
         {"provided_by: image", "provided_by: image, unit: mpd.service", "unknown key system.services[].unit"},
         {"system:\n", "system:\n  packages: [mpd]\n", "unknown key system.packages"},
@@ -164,7 +153,7 @@ int main() {
         {"label: Loud", "label: Loud, default: true", "unknown key settings[].default"},
         {"{role: Music}", "{role: Music, volume: 1}", "unknown key system.services[].audio.volume"},
         {"{role: Music}", "{role: 7}", "role is not valid"},
-        {"module:\n", "module: [\n", "line"},
+        {"view:\n", "view: [\n", "line"},
     };
     for (const auto& c : refused) {
         if (good.count(c.from) != 1) { qCritical() << "bad case" << c.from; return 1; }
@@ -181,32 +170,27 @@ int main() {
     CHECK(ivx::readPlugin(root + "/nothing").reason.contains("cannot read"));
     std::printf("PASS %zu broken manifests and 6 broken files, each refused for its own reason\n", std::size(refused));
 
-    // With an id and no module: a node, whose operations are typed messages.
-    const QByteArray node = QByteArray(good).replace("name: test-radio\n", "name: test-radio\nid: 7\n").replace("  ui: [/ui/play, /ui/stop]\n", "")
-                                .replace("[ivx-view/1]", "[ivx-view/2]");
-    const QByteArray module = node.mid(node.indexOf("module:"), node.indexOf("view:") - node.indexOf("module:"));
-    const auto asNode = read(QByteArray(node).replace(module, ""));
-    CHECK(asNode.outcome == PluginRead::Loaded && asNode.manifest.node && asNode.manifest.id == 7 && asNode.manifest.routes.isEmpty());
-    CHECK(ivx::viewProblem(asNode.manifest).contains("comes with the image"));  // so nothing installs it
+    // A plugin with a view is a node, whose operations are typed messages.
+    const QByteArray node = QByteArray(good).replace("[ivx-view/1]", "[ivx-view/2]");
+    const auto asNode = read(node);
+    CHECK(asNode.outcome == PluginRead::Loaded && asNode.manifest.id == 7);
     // Its node is in Nina's process: it has none, and nothing that is a process's.
     const auto hers = [&](const QByteArray& more, const QByteArray& of = "id: 7\n") {
-        QByteArray text = QByteArray(node).replace(module, "").replace("id: 7\n", of + more);
+        QByteArray text = QByteArray(node).replace("id: 7\n", of + more);
         return read(text.replace("hosts: [api.example.org, 1a.example.org, \"*.example.org\"]\n", "").left(text.indexOf("system:")));
     };
     CHECK(!asNode.manifest.served && hers("served_by: nina\n").outcome == PluginRead::Loaded && hers("served_by: nina\n").manifest.served);
     CHECK(hers("served_by: radio\n").reason.contains("served_by") && hers("served_by: nina\n", "").reason.contains("id is missing"));
     CHECK(hers("served_by: nina\nhosts: [a.example]\n").reason.contains("no process, and so no hosts"));
-    CHECK(read(QByteArray(node).replace(module, "").replace("id: 7\n", "id: 7\nserved_by: nina\n")).reason.contains("so no system"));
+    CHECK(read(QByteArray(node).replace("id: 7\n", "id: 7\nserved_by: nina\n")).reason.contains("so no system"));
     // Its node is IVI Core's own: files for Nina, and no view.
     const auto own = read("name: test-radio\nid: 7\nversion: 0.1.0\ntargets: [ivx]\nserved_by: ivi-core\n");
     CHECK(own.outcome == PluginRead::Skipped && own.manifest.own && !own.manifest.served && own.manifest.version == "0.1.0" && own.reason.contains("IVI Core's own"));
     CHECK(hers("served_by: ivi-core\n").reason.contains("without a view") && !hers("served_by: nina\n").manifest.own);
-    CHECK(read(node).outcome == PluginRead::Loaded && !read(node).manifest.node && !m.node);  // it has a module as well
-    CHECK(read(QByteArray(good).replace(module, "")).outcome == PluginRead::Refused);  // neither
-    CHECK(read(QByteArray(node).replace(module, "").replace("  order: 31\n", "  order: 31\n  ui: []\n")).reason.contains("a node has no routes"));
+    CHECK(read(QByteArray(node).replace("  order: 31\n", "  order: 31\n  ui: []\n")).reason.contains("a node has no routes"));
     for (const char* id : {"0", "65536", "1.5", "one"})
         CHECK(read(QByteArray(node).replace("id: 7", QByteArray("id: ") + id)).reason.contains("1 to 65535"));
-    std::puts("PASS a plugin that is a node: an id, no module, no routes");
+    std::puts("PASS a plugin with a view is a node: an id, no routes");
 
     // Not for this device's target: skipped, whatever its IVX sections say.
     CHECK(read(QByteArray(good).replace("[host, ivx]", "[host]").replace("order: 31", "colour: 1")).outcome == PluginRead::Skipped);
@@ -219,8 +203,9 @@ int main() {
     const QByteArray elio = "name: persona-elio\nid: 7\nkind: persona\nversion: 0.2.2\ntargets: [ivx]\nneeds: []\nprovides: {persona: elio}\n";
     const auto its = persona(elio);
     CHECK(its.outcome == PluginRead::Skipped && its.reason == "a persona: Nina reads it" && its.manifest.persona == "elio" &&
-          its.manifest.id == 7 && its.manifest.version == "0.2.2" && !its.manifest.node && read(good).manifest.persona.isEmpty());
-    for (const char* part : {"module: {wasm: x.wasm}", "view: {title: x}", "system: {memory_mb: 8}", "process: x", "hosts: [a.example]",
+          its.manifest.id == 7 && its.manifest.version == "0.2.2" && read(good).manifest.persona.isEmpty());
+    CHECK(persona(elio + "module: {wasm: x.wasm}\n").reason.contains("module: that form is gone"));
+    for (const char* part : {"view: {title: x}", "system: {memory_mb: 8}", "process: x", "hosts: [a.example]",
                              "settings: [{key: a, label: A}]", "skill: {composition: x}"}) {
         const auto refused = persona(elio + part + "\n");
         CHECK(refused.outcome == PluginRead::Refused && refused.reason == "a persona has files only, and no " + QString(part).section(':', 0, 0));

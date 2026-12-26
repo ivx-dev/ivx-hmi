@@ -10,7 +10,7 @@ one checkout (use a worktree). Exit 0 when every mutation is killed.
 import pathlib, re, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-Y, P, L, R = "ivi-core/Yaml.cpp", "ivi-core/Plugin.cpp", "ivi-core/PluginModel.cpp", "ivi-core/Registry.cpp"
+Y, P, R = "ivi-core/Yaml.cpp", "ivi-core/Plugin.cpp", "ivi-core/Registry.cpp"
 M = [
  (Y, "duplicate keys accepted", 'if (map.contains(key)) return fail("duplicate key " + key);', ""),
  (Y, "anchors accepted", 'if (anchor) return fail("an anchor is not allowed");', ""),
@@ -19,37 +19,18 @@ M = [
  (P, "unknown keys accepted", "if (!known.contains(key))", "if (false)"),
  (P, "the directory's name not compared", "if (m.name != dir.fileName())", "if (false)"),
  (P, "targets not looked at", '.contains("ivx"))\n', '.contains("ivx") && false)\n'),
- (P, "view.ui not compared with module.routes", "if (!served.contains(route)) throw", "if (false) throw"),
+ (P, "the old module form accepted", 'if (root.contains("module")) throw', "if (false) throw"),
+ (P, "a view without an id", "if (!m.id) throw Refusal(\"view: id is missing", "if (false) throw Refusal(\"view: id is missing"),
  (P, "a library outside the plugin", 'if (!m.library.startsWith(dir.canonicalFilePath() + "/"))', "if (false)"),
  (P, "a missing need accepted", "if (!platform.facilities.contains(need))", "if (false)"),
- (P, "no standard for call_ms", '.toObject().value("call_ms")', '.toObject()["call_ms"]'),
  (P, "the audio role not compared", "if (s->second.role != role)", "if (false)"),
  (R, "the device not checked at activation", "!missing.isEmpty()) return entry->fail(missing);", "false) return entry->fail(missing);"),
- (P, "another plugin's library accepted", 'metadata["MetaData"].toObject()["plugin"] != plugin.name', "false", "plugin"),
- (P, "another view interface accepted", 'metadata["IID"] != IVX_VIEW_IID', "false", "plugin"),
+ (R, "the nodes' word on a view not asked", "if (const auto problem = nodes_->problem(plugin); !problem.isEmpty())", "if (QString problem; false)", "plugin"),
  (R, "one QML module for two plugins", "std::any_of(entries_.begin(), entries_.end(), taken)", "false"),
- (L, "the state read before the events are open", "if (status(events_) == 200 && !reading_) snapshot();\n    });", "});\n    snapshot();"),
- (L, "a gap applied", "if (revision(next) > revision(state_) + 1) return snapshot();", ""),
- (L, "an old event applied", "if (revision(next) <= revision(state_)) return;", ""),
- (L, "another start not noticed", "if (start(next) != start(state_)) return snapshot();", ""),
- (L, "a bare state taken for an event", 'told["data"].toObject()', "told"),
- (L, "a restart not noticed", "        if (!reading_) return snapshot();\n", ""),
- (L, "a restart during the reading lost", "        passed_.emplace();\n", ""),
- (L, "an event during the reading lost", "        passed_ = next;\n", ""),
- (L, "undeclared routes sent", "&& routes_.contains(route)", ""),
- (L, "no bound on calls under way", "calls_ < 8", "true"),
- (L, "no bound on a call's time", "QTimer::singleShot(callMs_ + 500, reply, &QNetworkReply::abort);", ""),
- (L, "no bound on an answer's size", "if (reply->bytesAvailable() > MaxBody) reply->abort();", ""),
- (L, "no bound on an event's size", "if (line_.size() + data_.size() > MaxBody) return lost();", ""),
- (L, "a silent host not noticed", "    handshake_.start(Handshake);\n    connect(events_", "    connect(events_"),
  (P, "an installed plugin takes the image's name", "earlier.contains(dir.fileName())", "false"),
  (P, "installed plugins read on every image", "return device.install ? ", "return true ? "),
  (P, "platform.yaml of another machine", "if (d.machine != Machine)", "if (false)"),
- (L, "a call cut off when the events end", "if (!calls_) network_.clearConnectionCache();", "network_.clearConnectionCache();"),
- (L, "failed connections kept", "    if (!calls_) network_.clearConnectionCache();\n", ""),
- (L, "no reconnection", "    retry_.start(backoff_);\n", ""),
  (R, "one plugin's process for another's", "processes_.find(entry->plugin->id)", "std::prev(processes_.end())", "plugin_ui"),
- (L, "the state dropped with the host", '    link_ = "away";\n', '    link_ = "away";\n    state_ = {};\n'),
 ]
 
 

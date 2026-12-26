@@ -5,6 +5,7 @@
 #include "../audiod/Fixture.h"
 #include "Shell.h"
 #include <QGuiApplication>
+#include <QPluginLoader>
 #include <QResource>
 #include <QSet>
 #include <QTest>
@@ -42,7 +43,16 @@ struct Radio : ivx::PluginNodes {
     QString problem(const ivx::PluginManifest&) const override { return {}; }
     void know(const ivx::PluginManifest& p) override { attached(p.id, "a", {}); }
     bool serve(QString*) override { return true; }
-    std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink* to, QString*) override {
+    std::unique_ptr<View> load(const ivx::PluginManifest& plugin, ivx::ViewLink* to, QString* error) override {
+        if (plugin.name != "web-radio") {  // the broken one: its library alone, which Core finds broken
+            struct Library : View {
+                QPluginLoader loader;
+            };
+            auto view = std::make_unique<Library>();
+            view->loader.setFileName(plugin.library);
+            if (!view->loader.load()) return *error = view->loader.errorString(), nullptr;
+            return view;
+        }
         struct Shown : View {
             QString qml;
             ~Shown() override { QResource::unregisterResource(qml); }
@@ -94,7 +104,7 @@ int main(int argc, char** argv) {
     shell.core.useNodes(std::move(nodes));
     CHECK(shell.discover(argv[5], argv[6], QString(argv[7]) + "/manifest.json"));
     const auto platform = [&] { return ivx::readPlatform(run + "/services", {"ivx-view/1", "ivx-view/2", "audio-focus/1"}); };
-    for (const auto& found : shell.core.discoverPlugins({plugins}, run, platform)) {
+    for (const auto& found : shell.core.discoverPlugins({plugins}, platform)) {
         if (!found.reason.isEmpty()) qCritical() << found.name << found.reason;
         CHECK(found.outcome == ivx::PluginRead::Loaded);
     }

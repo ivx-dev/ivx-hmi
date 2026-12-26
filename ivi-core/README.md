@@ -1,10 +1,11 @@
 # IVI Core
 
-One registry, three kinds of entry. A fixture feature (`features/radio`) is a
+One registry, two kinds of entry. A fixture feature (`features/radio`) is a
 generated package whose backend is Core's child process. A plugin has a
-`plugin.yaml` and a Qt view (IVX-HMI §19), and is one of two: a node of the car's
-own (§19.2), or an installed Nina plugin, whose module runs in a plugin host that
-the platform owns. Core never starts or stops either.
+`plugin.yaml`, and a plugin with a view is a node (IVX-HMI §19.2): its process is the
+supervisor's, and Core never starts or stops it. The old form, a module served by a
+plugin host on a socket, is gone (26 December 2026): Core refuses a `plugin.yaml` with
+`module`.
 
 | File | What |
 |---|---|
@@ -12,7 +13,6 @@ the platform owns. Core never starts or stops either.
 | `Plugin` | `plugin.yaml`, the platform's table, and whether this device can run a plugin |
 | `PluginNodes`, `node/` | Core's own Theia node, and the view nodes that it loads; `node/` alone knows Theia |
 | `NodeModel` | what the QML of a node's view gets as `model` |
-| `PluginModel` | the same for a module: the link to its plugin host |
 | `Registry` | discovery, states, generations, the view's library and its items |
 
 ## A plugin that is a node
@@ -29,7 +29,7 @@ system: {...}                   # as below
 `preinstalled: true` (absent: false): the first bundle has it. `removable: false` (absent: true): a person can update it and not
 remove it; only with `preinstalled: true`. The shell knows no plugin by its name.
 
-An `id` and no `module`. Its process is the supervisor's child; its view is a library with a node
+An `id`. Its process is the supervisor's child; its view is a library with a node
 (`plugins/common/README.md`), which Core loads when the plugin is first shown, and unloads. Such a plugin
 comes with the image: nothing installs one. Core refuses a library that was built for another plugin, Qt, Theia
 runtime or interface, before any of its code runs, and an id that another plugin has.
@@ -39,24 +39,19 @@ and goes on without them. It has one heartbeat, its own. A view node has no hand
 plugin, and Core's window does not wait for it. The program that hosts such views must link `node/` whole and
 export it (`-rdynamic`), as `system-ui/CMakeLists.txt` does.
 
-## An installed plugin
-
-A plugin with a module. This repository has none any more.
+## Every field
 
 ```
 /usr/share/ivx/plugins/tuner/plugin.yaml
-/usr/share/ivx/plugins/tuner/view/x86_64/libtuner-view.so     (or aarch64)
+/usr/share/ivx/plugins/tuner/view/x86_64/libtuner-view.so     (or aarch64): its view node
 /etc/ivx/services.d/mpd.yaml                                  the platform's
-/run/nina-plugins/tuner/ui.sock                               its host's
 ```
 
 ```yaml
 name: tuner                     # the directory's name
+id: 30                          # of its node; a plugin with a view has one
 targets: [ivx]                  # without ivx: skipped
-needs: [ivx-view/1]
-module:
-  routes: [/ui/state, /ui/play] # or {path: ..., ...}
-  limits: {call_ms: 2000}       # 1 to 60000, default 2000
+needs: [ivx-view/2]
 view:
   title: Radio                  # in the launcher and on the card, at most 12 characters
   library: libtuner-view.so
@@ -76,7 +71,6 @@ view:
                                                 # `priority: 1` (navigation, Android Auto) or `2` (a film, the radio): an opening never takes the left
                                                 # window from one of the same priority or a higher one; without it, from nobody;
                                                 # `parked: true`: its picture is shown only while the car is known to be parked
-  ui: [/ui/play]                # what the view may call
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)
   memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. An image's plugin gets it so (plugins/tree.cmake)
@@ -116,26 +110,24 @@ plugins:                        # absent: nothing is installed here
 ```
 
 `kind: persona` is somebody who may stand in for Nina: files that she reads, with an `id` and
-`provides: {persona: NAME}`, named `persona-NAME`. It has no module, view, system part, host or setting; Core skips it.
+`provides: {persona: NAME}`, named `persona-NAME`. It has no view, system part, host or setting; Core skips it.
 
 A refusal names its reason on stderr, and holds back only that plugin. `needs`
 and `system.services` are checked at discovery and again at each activation.
 
 ## The view's library
 
-A Qt plugin with the IID `org.ivx.hmi.View/1` and the metadata
-`{"plugin": "tuner"}`, and in its resources `/qt/qml/Tuner/View/` with a
-`qmldir`, `Panel.qml` and `Card.qml`, made of the elements of [`catalog/`](catalog/README.md): each root is a
+A library with a node (`plugins/common/README.md`, `IVX_VIEW_NODE` in `plugins/common/ViewLink.h`), and in its resources
+`/qt/qml/Tuner/View/` with a `qmldir`, `Panel.qml` and `Card.qml`, made of the elements of [`catalog/`](catalog/README.md): each root is a
 `Content`, and Core draws the ground and the head around it. A root that is another `Item` with
 `required property QtObject model` is shown as it is; `tests/catalog/lint.py`, in the gate, lets one in where the view says `look: own`: a look that the owner of the car's design approved.
 The lint then leaves out its rules on colours, fonts and imports. A person looks after the rest: both upper corners stay free, 100 by 60.
-A plugin with `settings` has a third presentation, `settings`, made by Core. `tests/plugin/view` and the `view()` function
-in `tests/plugin/CMakeLists.txt` are a complete example. Give each library its own
-`qt_add_resources` name: two of the same name in one CMake project share one file.
+A plugin with `settings` has a third presentation, `settings`, made by Core. `plugins/template` is a complete example;
+the views of `tests/plugin/view` are Qt plugins that the tests' own node (`tests/plugin/Nodes.h`) loads in Theia's place. Give each
+library its own `qt_add_resources` name: two of the same name in one CMake project share one file.
 
-`model` has `state`, `link`, `available`, `get(route, answer)` and
-`post(route, body, answer)`; the rules are at the top of `PluginModel.h`. A view is
-native code in the System UI's process: the interface is compatibility, not isolation.
+`model` has `state`, `link`, `available`, `revision` and `call(operation, arguments, answer)`; the rules are at the top of
+`NodeModel.h`. A view is native code in the System UI's process: the interface is compatibility, not isolation.
 
 ### Two faces
 
@@ -190,19 +182,6 @@ card may have one button of Core's at the end of its line, and then stands over 
 
 `plugins/generate plugins/NAME --id N --web` starts such a plugin. `tests/node-plugin/own/counter_page.cpp` tries all of it.
 
-What Core expects of the plugin host: the headers of `GET /ui/events` sent at once
-(Core reads the state only after them, and gives up after 3 s), and each event one
-`data:` line, as `nina-plugin-host` sends it:
-
-```
-data: {"kind":"radio_state","data":{"start":"mxz6elf4","revision":1,"state":"stopped"}}
-data: {"kind":"plugin_restarted","data":{"count":1,"why":"..."}}
-```
-
-`data` is the whole `/ui/state` document, with `start` and `revision`; its `kind` is
-the module's own word. After `plugin_restarted` Core reads the state again. Any other
-event is ignored.
-
 ## Tests
 
 ```sh
@@ -210,4 +189,4 @@ scripts/bazel test --lockfile_mode=error //tests/plugin/... //tests/lifecycle/..
 python3 ivi-core/mutate.py     # by hand: each rule reverted must fail its test
 ```
 
-`tests/plugin/fake_host.cpp` is a plugin host that does what its stdin says.
+`tests/plugin/Nodes.h` is IVI Core's node without Theia: it loads a test's view library, and the test tells the state as the plugin would.

@@ -27,6 +27,7 @@ qt_build(
         "//tests/system-ui:dials.cpp",
         "//tests/audiod:Fixture.h",
         "//tests/audiod:ui.cpp",
+        "//tests/plugin:Nodes.h",
         "//tests/plugin:Support.h",
         "//tests/plugin:pane.cpp",
         "//tests/plugin:ui.cpp",

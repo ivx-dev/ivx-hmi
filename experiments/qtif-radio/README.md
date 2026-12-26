@@ -1,6 +1,7 @@
 # Qt 6.12 Interface Framework / Neptune 3 Radio exploration
 
-Status: exploratory, **not an implementation of IVX Radio**. No architecture decision is implied.
+Status: exploratory, **not an implementation of IVX Radio**. No architecture decision is implied. Since this was written the WASM
+form of a plugin is gone from IVI Core (26 December 2026): a plugin's process is a node of Theia's (`ivi-core/README.md`).
 
 ## Question
 Can we reuse Qt Interface Framework's QFace-driven frontend and dynamic backend system for IVX feature APIs while retaining IVX's native Qt application host, native AGL compositor, Theia-owned functional service, WASM backend adaptation, and Metis LLP composition?

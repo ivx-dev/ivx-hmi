@@ -1,6 +1,7 @@
 // The left pane under its rules in the System UI (IVX-HMI 20.11a to 20.11d): what a person does there, and what the car and a call do.
 // The rules' two times are a second here, not ten.
 #include "Shell.h"
+#include "Nodes.h"
 #include "Support.h"
 #include <QElapsedTimer>
 #include <QGuiApplication>
@@ -15,37 +16,30 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 using Size = ivx::ui::PaneSize;
 using Car = ivx::CarState;
 
-// IVI Core's node without Theia: what State Management says of the car is the test's.
-struct Said : ivx::PluginNodes {
-    QString problem(const ivx::PluginManifest&) const override { return "no nodes here"; }
-    void know(const ivx::PluginManifest&) override {}
-    bool serve(QString*) override { return true; }
-    std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
-    void restart(uint32_t) override {}
+// IVI Core's node without Theia (Nodes.h): what the plugins and State Management say is the test's.
+struct Said : Nodes {
     void screen(const ivx::Screen& now) override { stands = now; }
     ivx::Screen stands;  // as Nina is told
 };
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 10);
+    CHECK(argc == 9);
     qputenv("IVX_POINTER", "1");  // a bench: the windows have arrows
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
     auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays, parked: true, priority: 2}");
-    CHECK(install(root, "test-radio", argv[2], text));
+    CHECK(install(root, "test-radio", argv[1], text));
     // Beside this film: a radio of the left pane, whose full view goes to the edge, a navigation, and one without a priority.
     const auto beside = [&](const QByteArray& name, const QByteArray& module, const char* library, const QByteArray& folded) {
         auto more = manifest(name, module).replace("order: 20", "order: 50").replace("Test radio", name.mid(5));
         more.replace("{id: full, kind: full}, {id: card, kind: card}", "{id: full, kind: full, head: false, edge: true}, {id: card, kind: card}, {id: pane, kind: pane, folded: " + folded + "}");
         return install(root, name, library, more);
     };
-    CHECK(beside("test-music", "TestMusic.View", argv[7], "stays, on_full: fold, priority: 2") && beside("test-navigation", "TestNavigation.View", argv[8], "returns, priority: 1") &&
-          beside("test-plain", "TestPlain.View", argv[9], "returns"));  // it says no priority
-    Host host(argv[1], run + "/test-radio/ui.sock");
-    CHECK(host.start(state("a", 1, "stopped")));
+    CHECK(beside("test-music", "TestMusic.View", argv[6], "stays, on_full: fold, priority: 2") && beside("test-navigation", "TestNavigation.View", argv[7], "returns, priority: 1") &&
+          beside("test-plain", "TestPlain.View", argv[8], "returns"));  // it says no priority
 
     {   // Rules that are not there: the shell is as without them.
         ivx::ui::Shell none;
@@ -56,9 +50,10 @@ int main(int argc, char** argv) {
     auto nodes = std::make_unique<Said>();
     auto* vehicle = nodes.get();
     shell.core.useNodes(std::move(nodes));
-    CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
-    for (const auto& read : shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })) { if (read.outcome != ivx::PluginRead::Loaded) qCritical() << read.reason; CHECK(read.outcome == ivx::PluginRead::Loaded); }
-    CHECK(shell.usePane(argv[6], 1));
+    CHECK(shell.discover(argv[2], argv[3], QString(argv[4]) + "/manifest.json"));
+    for (const auto& read : shell.core.discoverPlugins({root}, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })) { if (read.outcome != ivx::PluginRead::Loaded) qCritical() << read.reason; CHECK(read.outcome == ivx::PluginRead::Loaded); }
+    vehicle->start("test-radio", "a", 1, "stopped");
+    CHECK(shell.usePane(argv[5], 1));
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
     const auto at = [&](const char* name) {

@@ -3,6 +3,10 @@
 Installs plugins from a listing on a **development image** (IVX-HMI §19.1). A product
 image gets its plugins from the platform's update service, not from this tool, and
 does not carry it: it is a CMake project of its own, not part of the top-level build.
+What it installs is files: a persona, and what a plugin brings for Nina. A plugin with a
+view is a node, with a process and a place in Theia's tree, and comes with its package:
+this tool refuses it (since 26 December 2026, when the old form, a module served by a
+plugin host, went).
 
 ```
 ivx-plugin list                     the image's, the installed, the listed; why one does not fit
@@ -37,7 +41,7 @@ not know.
 | | a persona (`kind: persona`) with a file that no persona has, without one that each has, with a face that lacks `neutral.webp`, or of more than 8 MiB |
 | not for `ivx`; withdrawn; not in the listing | another version than listed; targets without `ivx` |
 | a facility or a system part is missing | a facility or a system part missing that the listing did not name |
-| no view for this machine with exactly this Qt | a view that is another plugin's, or a QML module already taken; an `id` that another plugin has, also one that comes with it |
+| no view for this machine with exactly this Qt | a view: a node's, which comes with its package; an `id` that another plugin has, also one that comes with it |
 | a circle in what plugins bring; a path that is not plain names | rules for Nina (`skill`): not in this version |
 | | `preinstalled` or `removable` otherwise in the listing than in `plugin.yaml` |
 

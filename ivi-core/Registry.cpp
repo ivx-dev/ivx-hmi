@@ -1,7 +1,6 @@
 #include "Registry.h"
 #include "Feature.h"
 #include "NodeModel.h"
-#include "PluginModel.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -31,8 +30,7 @@ struct Registry::Entry : QObject {
     const QJsonObject meta;
     const QJsonArray required;
     const std::optional<PluginManifest> plugin;
-    const QString socket;  // of the plugin's host
-    QPluginLoader loader;
+    QPluginLoader loader;  // a feature's; a plugin's view is its node's library (PluginNodes.h)
     QProcess backend;
     QTimer timeout;
     State state = State::Registered;
@@ -89,9 +87,8 @@ struct Registry::Entry : QObject {
         });
     }
 
-    Entry(Registry& owner, const PluginManifest& plugin, const QString& socket)
-        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"number", int(plugin.id)}, {"version", plugin.version}, {"ui", plugin.ui}}), plugin(plugin),
-          socket(socket), loader(plugin.library) {}
+    Entry(Registry& owner, const PluginManifest& plugin)
+        : owner(owner), id(plugin.name), meta({{"id", plugin.name}, {"number", int(plugin.id)}, {"version", plugin.version}, {"ui", plugin.ui}}), plugin(plugin) {}
 
     ~Entry() override {
         backend.disconnect(this);
@@ -198,16 +195,6 @@ struct Registry::Entry : QObject {
         });
     }
 
-    void startPlugin() {
-        if (plugin->node) return startNode();
-        auto link = std::make_unique<PluginModel>(socket, plugin->routes, plugin->callMs);
-        auto* opening = link.get();
-        begin(std::move(link));
-        QTimer::singleShot(0, opening, [this, opening] {
-            if (state == State::Starting && loadView()) opening->open();
-        });
-    }
-
     void start(std::unique_ptr<SnapshotModel> next) {
         projection = next.get();
         begin(std::move(next));
@@ -252,7 +239,6 @@ struct Registry::Entry : QObject {
     // The view: code from the plugin's own directory, vouched for by who installed it.
     bool loadView() {
         const auto guard = model->dispatch();
-        if (!view && !loader.load()) return fail(loader.errorString());
         engine = std::make_unique<QQmlEngine>();
         if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
         const auto load = [&](std::unique_ptr<QQmlComponent>& made, const char* name) {
@@ -336,8 +322,7 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
     return true;
 }
 
-QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const QString& sockets,
-                                                 PlatformSource platform) {
+QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, PlatformSource platform) {
     platform_ = std::move(platform);
     const auto offered = platform_();
     QList<Found> found;
@@ -363,13 +348,11 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, const
                 refuse("view.qml " + plugin.qml + " is taken");
             else if (const auto other = std::find_if(entries_.begin(), entries_.end(), same); other != entries_.end())
                 refuse(QString("id %1 is already %2's").arg(plugin.id).arg(other->first));
-            else if (plugin.node && !nodes_) refuse("this build has no node of IVI Core's");
+            else if (!nodes_) refuse("this build has no node of IVI Core's");
         }
         if (read.outcome == PluginRead::Loaded) {
-            auto entry = std::make_unique<Entry>(*this, plugin, sockets + "/" + plugin.name + "/ui.sock");
-            if (const auto problem = plugin.node ? nodes_->problem(plugin) : viewProblem(plugin); !problem.isEmpty()) refuse(problem);
-            else entries_.emplace(plugin.name, std::move(entry));
-            if (plugin.node && read.outcome == PluginRead::Loaded) nodes_->know(plugin);
+            if (const auto problem = nodes_->problem(plugin); !problem.isEmpty()) refuse(problem);
+            else entries_.emplace(plugin.name, std::make_unique<Entry>(*this, plugin)), nodes_->know(plugin);
         }
         if (plugin.own && nodes_ && read.outcome == PluginRead::Skipped) {
             nodes_->know(plugin);
@@ -559,7 +542,7 @@ bool Registry::initialize(const QString& id) {
     if (!entry || !entry->plugin || (entry->state != State::Registered && entry->state != State::Failed))
         return false;
     if (const auto missing = unmet(*entry->plugin, platform_()); !missing.isEmpty()) return entry->fail(missing);
-    entry->startPlugin();
+    entry->startNode();
     return true;
 }
 

@@ -37,13 +37,13 @@ public:
     void useNodes(std::unique_ptr<PluginNodes> nodes);
     // For the plugins whose panels are pages. Without it, what offers no WebView refuses them.
     void useWeb(std::unique_ptr<WebPages> web) { web_ = std::move(web); }
-    // Read <root>/*/plugin.yaml in name order. Hosts listen at <sockets>/<name>/ui.sock.
+    // Read <root>/*/plugin.yaml in name order. A plugin with a view is a node: without useNodes() it is refused.
     struct Found {
         QString name;
         PluginRead::Outcome outcome;
         QString reason;
     };
-    QList<Found> discoverPlugins(const QStringList& roots, const QString& sockets, PlatformSource platform);
+    QList<Found> discoverPlugins(const QStringList& roots, PlatformSource platform);
     bool isPlugin(const QString& id) const;
     QStringList ids() const;
     State state(const QString& id) const;

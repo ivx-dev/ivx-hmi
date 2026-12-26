@@ -1,11 +1,11 @@
 // IVX System UI, host SITL:
 //   ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR]
-//                 [--platform FILE] [--services DIR] [--sockets DIR] [--rules experience.rules] [--kept FILE]
+//                 [--platform FILE] [--services DIR] [--rules experience.rules] [--kept FILE]
 //                 (<app.so> <backend> <manifest.json>)...
 // --sitl feeds each radio-provider feature a fixed sample (a labelled provider fixture).
 // Plugins (IVX-HMI 19) are read from the image's directory and, where the image's
-// platform.yaml allows installing, from the installed ones. The options move these,
-// the platform's table and the plugin hosts' sockets.
+// platform.yaml allows installing, from the installed ones. The options move these
+// and the platform's table.
 #include "AglShell.h"
 #include "Fonts.h"
 #include "Shell.h"
@@ -49,13 +49,12 @@ int main(int argc, char** argv) {
     const auto installed = directory("--installed", ivx::InstalledPlugins);
     const auto device = ivx::readDevice(directory("--platform", ivx::DeviceFile));
     const auto services = directory("--services", "/etc/ivx/services.d");
-    const auto sockets = directory("--sockets", "/run/nina-plugins");
     const auto rules = directory("--rules", "/usr/share/ivx/experience.rules");  // the left pane's, where this build has their engine
     // What the person set on the screen and finds again after a start: of itself only on the image (its environment file).
     const auto kept = directory("--kept", qEnvironmentVariable("IVX_REQUIRE_AGL_SHELL") == "1"
         ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/ivx/system-ui.json" : QString());
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] [--rules FILE] [--kept FILE] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--rules FILE] [--kept FILE] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
     if (!device.problem.isEmpty())
@@ -78,7 +77,7 @@ int main(int argc, char** argv) {
     const auto platform = [&] { return ivx::readPlatform(services, facilities); };
     for (const auto& refused : platform().refused)
         std::fprintf(stderr, "platform table: not used: %s\n", qPrintable(refused));
-    for (const auto& found : shell.core.discoverPlugins(ivx::pluginRoots(plugins, installed, device), sockets, platform))
+    for (const auto& found : shell.core.discoverPlugins(ivx::pluginRoots(plugins, installed, device), platform))
         if (found.outcome != ivx::PluginRead::Loaded)
             std::fprintf(stderr, "plugin %s %s: %s\n", qPrintable(found.name),
                          found.outcome == ivx::PluginRead::Skipped ? "skipped" : "refused", qPrintable(found.reason));

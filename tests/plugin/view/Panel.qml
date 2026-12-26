@@ -1,6 +1,6 @@
 import QtQuick
 
-// Draws what the module answers, and says when it may be old.
+// Draws what its plugin tells, and says when it may be old.
 Item {
     required property QtObject model
     readonly property string shown: model.link + "|" + (model.state.state ?? "-") + "|" + (model.state.revision ?? "-")
@@ -8,9 +8,8 @@ Item {
     onShownChanged: past += shown + " "
     property string answered: ""
     property int answers: 0
-    function answer(status, body) { answers++; answered = status + " " + JSON.stringify(body) }
-    function read(route) { return model.get(route, answer) }
-    function send(route, body) { return model.post(route, body, answer) }
+    function answer(came, reply) { answers++; answered = came + " " + JSON.stringify(reply) }
+    function send(operation, args) { return model.call(operation, args, answer) }
 
     Text {
         anchors.centerIn: parent

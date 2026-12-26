@@ -1,6 +1,7 @@
 // A plugin in the System UI (IVX-HMI §19): the launcher, its Home card and its
 // full view through L8, beside the FM fixture, which must not notice.
 #include "Shell.h"
+#include "Nodes.h"
 #include "Support.h"
 #include <QGuiApplication>
 #include <QTest>
@@ -12,14 +13,8 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 using State = ivx::Registry::State;
 using Size = ivx::ui::PaneSize;
 
-// IVI Core's node without Theia: what the supervisor says is the test's.
-struct Said : ivx::PluginNodes {
-    std::vector<uint32_t> restarted;
-    QString problem(const ivx::PluginManifest&) const override { return "no nodes here"; }
-    void know(const ivx::PluginManifest&) override {}
-    bool serve(QString*) override { return true; }
-    std::unique_ptr<View> load(const ivx::PluginManifest&, ivx::ViewLink*, QString*) override { return nullptr; }
-    void restart(uint32_t id) override { restarted.push_back(id); }
+// IVI Core's node without Theia (Nodes.h): what the plugin and the supervisor say is the test's.
+struct Said : Nodes {
     void plugins(const std::vector<ivx::CarPlugin>& now) override { all = now; }
     std::vector<ivx::CarPlugin> all;
     ivx::CarPlugin of(const QString& name) const {
@@ -30,29 +25,28 @@ struct Said : ivx::PluginNodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 6);
-    const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
+    CHECK(argc == 5);
+    const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
-    CHECK(install(root, "web-radio", argv[2], manifest("web-radio", "TestRadio.View").replace("order: 20", "order: 40")));
+    CHECK(install(root, "web-radio", argv[1], manifest("web-radio", "TestRadio.View").replace("order: 20", "order: 40")));
 
     ivx::ui::Shell shell;
     auto nodes = std::make_unique<Said>();
     auto* supervisor = nodes.get();
     shell.core.useNodes(std::move(nodes));
-    CHECK(shell.discover(argv[3], argv[4], QString(argv[5]) + "/manifest.json"));
+    CHECK(shell.discover(argv[2], argv[3], QString(argv[4]) + "/manifest.json"));
     // The library says it is test-radio's: under another name it is refused, and the shell runs on.
-    auto found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
+    auto found = shell.core.discoverPlugins({root}, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].reason.contains("another plugin") && shell.core.ids() == QStringList{"radio"});
     CHECK(QDir(root + "/web-radio").removeRecursively());
-    auto text = manifest("test-radio", "TestRadio.View").replace("order: 20", "order: 40");
+    auto text = manifest("test-radio", "TestRadio.View", "id: 77\n").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");
-    text += "version: 0.1.0\ndescription: a radio for the tests\nhosts: [radio.example]\nid: 77\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
-    CHECK(install(root, "test-radio", argv[2], text));
-    Host host(argv[1], run + "/test-radio/ui.sock");
-    CHECK(host.start(state("a", 1, "stopped")));
-    found = shell.core.discoverPlugins({root}, run, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
+    text += "version: 0.1.0\ndescription: a radio for the tests\nhosts: [radio.example]\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
+    CHECK(install(root, "test-radio", argv[1], text));
+    found = shell.core.discoverPlugins({root}, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].outcome == ivx::PluginRead::Loaded);
+    supervisor->start("test-radio", "a", 1, "stopped");
 
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     auto shown = [&](QQuickItem* item) { return item ? item->property("shown").toString() : QString("none"); };
@@ -78,18 +72,19 @@ int main(int argc, char** argv) {
     // Selected in the launcher, decided by L8, shown full.
     CHECK(click("launcher.test-radio") && wait([&] { return shell.host.active() == "test-radio.full"; }));
     CHECK(shown(shell.host.full()) == "up|stopped|1");
-    host.tell("event " + state("a", 2, "playing"));
+    supervisor->event("test-radio", 2, "playing");
     CHECK(wait([&] { return shown(shell.host.full()) == "up|playing|2"; }));
     const auto generation = shell.core.generation("test-radio");
-    host.kill();
+    supervisor->kill("test-radio");
     CHECK(wait([&] { return shown(shell.host.full()) == "away|playing|2"; }));
     shot("plugin-away");
     CHECK(shell.host.active() == "test-radio.full" && shell.core.generation("test-radio") == generation);
     CHECK(shell.core.state("radio") == State::Active);
-    CHECK(host.start(state("b", 1, "playing")) && wait([&] { return shown(shell.host.full()) == "up|playing|1"; }, 6000));
+    supervisor->start("test-radio", "b", 1, "playing");
+    CHECK(wait([&] { return shown(shell.host.full()) == "up|playing|1"; }, 6000));
     CHECK(click("launcher.home") && wait([&] { return shell.host.mode() == "home"; }));
     CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
-    std::puts("PASS UI-PL-02 full through L8; its host killed and back, the presentation kept");
+    std::puts("PASS UI-PL-02 full through L8; its process killed and back, the presentation kept");
 
     // The left pane (IVX-HMI 20.11a), with a coloured box for its occupant: the four rectangles, full size, folded, gone.
     auto rect = [&](const char* name) {
@@ -133,7 +128,7 @@ int main(int argc, char** argv) {
     CHECK(box->property("past").toString().endsWith("open folded folded,hidden ") || box->property("past").toString().endsWith("folded folded,hidden "));
     CHECK(shell.item("launcher.test-radio")->property("open").toBool() && wait([&] { return row(true) && shown(shell.host.card("test-radio")) == "up|playing|1"; }));  // its card is on Home
     shot("pane-folded-nina-small");
-    host.tell("event " + state("b", 2, "stopped"));
+    supervisor->event("test-radio", 2, "stopped");
     CHECK(wait([&] { return shown(box) == "up|stopped|2"; }));  // it goes on
     CHECK(minimized(false) && laidOut({}, {0, 62, 910, 338}, Nina) && box->width() == 455);
     const auto same = box;
@@ -206,7 +201,7 @@ int main(int argc, char** argv) {
     CHECK(shell.core.setEnabled("test-radio", false) && laidOut({}, {0, 62, 910, 338}, Nina) && !box);
     CHECK(shell.core.setEnabled("test-radio", true) && laidOut({0, 0, 455, 400}, {455, 62, 455, 338}, Nina));
     shell.host.setPane({}, Size::Container);
-    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|2"; }));
     CHECK(shell.item("pane")->childItems().size() == 1);
     std::puts("PASS UI-PL-11 over the middle too, with a sign for Home and one for Nina; an occupant that is off leaves no hole; left, its card is on Home again");
 
@@ -248,7 +243,7 @@ int main(int argc, char** argv) {
     QObject::disconnect(asks);
     QObject::disconnect(turns);
     shell.host.setPane({}, Size::Folded);
-    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    CHECK(laidOut({}, {0, 62, 910, 338}, Nina) && wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|2"; }));
     std::puts("PASS UI-PL-13 its tab asks for the pane when somebody answers for it; no size changes under a finger, but one that may not wait");
 
     // Settings: one card per plugin that has some; Configure, on Live's Plugins card (plugins/settings), leads to it.
@@ -444,7 +439,7 @@ int main(int argc, char** argv) {
     CHECK(reads("ready", ""));
     std::puts("PASS UI-PL-06 a plugin that the supervisor stopped: how often it failed, its memory, and Restart");
 
-    supervisor->attached(77, "a", "Made for a <b>newer</b> Nina.");
+    supervisor->attached(77, "b", "Made for a <b>newer</b> Nina.");
     const auto nina = reads;
     CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
     shot("plugin-nina-refuses");
@@ -452,7 +447,7 @@ int main(int argc, char** argv) {
     CHECK(nina("stopped", "It failed 4 times."));
     supervisor->processes({});
     CHECK(nina("Nina does not take it", "Made for a <b>newer</b> Nina."));
-    supervisor->attached(77, "a", "");
+    supervisor->attached(77, "b", "");
     CHECK(nina("ready", ""));
     std::puts("PASS UI-PL-07 a plugin that Nina does not take: her words, under what the supervisor says");
 
@@ -462,13 +457,13 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.test-radio") && wait([&] { return shell.host.active() == "test-radio.full"; }));
     CHECK((shell.host.settings("test-radio"), wait([&] { return shell.host.mode() == "settings"; })));
     CHECK((shell.host.close(), wait([&] { return shell.host.active() == "test-radio.full"; })));  // back to what was there
-    CHECK(click("launcher.home") && wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    CHECK(click("launcher.home") && wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|2"; }));
     std::puts("PASS UI-PL-04 the settings page: a card per plugin with settings, Configure, and back; what the Plugins card is told");
 
     // Gone from the device: refused at activation, in words, and only this one.
     CHECK(shell.core.setEnabled("test-radio", false) && wait([&] { return shell.core.state("test-radio") == State::Disabled; }));
     CHECK(wait([&] { return !shell.host.card("test-radio"); }) && shell.core.state("radio") == State::Active);
     CHECK(shell.core.setEnabled("test-radio", true));
-    CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|playing|1"; }));
+    CHECK(wait([&] { return shown(shell.host.card("test-radio")) == "up|stopped|2"; }));
     std::puts("PASS UI-PL-03 disabled and enabled again without a trace of the first time");
 }

@@ -125,10 +125,10 @@ int main(int argc, char** argv) {
         if (!QTest::qWaitFor([&] { return p.state() == QProcess::NotRunning; }, 20000)) return Run{-2, "did not end"};
         return Run{p.exitStatus() == QProcess::NormalExit ? p.exitCode() : -3, p.readAll()};
     };
+    // What this tool installs: files, for Nina and for a plugin of the image. A plugin with a view is a node, which comes with its package.
     const auto radio = [&](const QByteArray& version, const QByteArray& more = {}) {
-        return Shop::Files{{"plugin.yaml", manifest("test-radio", "TestRadio.View", "version: " + version + "\n" + more)},
-                           {"radio.wasm", "module " + version + QByteArray(200000, 'w')},
-                           {"view/" + here + "/view.so", view}, {"view/" + other + "/view.so", "not for this machine"}};
+        return Shop::Files{{"plugin.yaml", "name: test-radio\nversion: " + version + "\ntargets: [ivx]\n" + more},
+                           {"radio.data", "data " + version + QByteArray(200000, 'w')}};
     };
     const auto plain = [](const QByteArray& name) { return Shop::Files{{"plugin.yaml", "name: " + name + "\nversion: 1.0.0\ntargets: [ivx]\n"}}; };
     const auto home = root + "/var/test-radio";
@@ -140,11 +140,9 @@ int main(int argc, char** argv) {
     r = run({"install", "test-radio"});
     if (r.code) qCritical() << r.said;
     CHECK(r.code == 0 && r.said.contains("installed  test-radio 1.0.0"));
-    CHECK(ivx::readPlugin(home).outcome == ivx::PluginRead::Loaded && read(home + "/view/" + here + "/view.so") == view);
-    CHECK(!QFile::exists(home + "/view/" + other) && !QFile::exists(root + "/var/.new"));
-    CHECK(!server.asked.contains(("/packages/test-radio/1.0.0/view/" + other + "/view.so").toUtf8()));
+    CHECK(ivx::readPlugin(home).reason == "no view" && read(home + "/radio.data").startsWith("data 1.0.0") && !QFile::exists(root + "/var/.new"));
     CHECK(run({"verify"}).code == 0 && run({"list"}).said.contains("installed  test-radio 1.0.0"));
-    std::puts("PASS PT-01 installed, listed, right; the other machine's view not fetched");
+    std::puts("PASS PT-01 installed, listed, right");
 
     // PT-02: what the listing or the image already tells: refused before a file is fetched.
     const auto refuse = [&](const QStringList& words, const QString& why, int fetched, bool base = true) {
@@ -209,31 +207,32 @@ int main(int argc, char** argv) {
     };
     const QStringList install{"install", "test-radio"};
     update(radio("2.0.0"));
-    auto& wasm = server.files[two + "radio.wasm"];
-    const auto good = wasm;
-    wasm[100000] = 'x';
-    CHECK(refuse(install, "radio.wasm is not the listed file", -1));
-    wasm = good + "more";
-    CHECK(refuse(install, "radio.wasm is larger", -1));
-    wasm = good.left(good.size() - 1);
-    CHECK(refuse(install, "radio.wasm is shorter", -1));
-    wasm = good;
-    server.shorter = two + "radio.wasm";
-    CHECK(refuse(install, "radio.wasm is shorter", -1));
+    auto& data = server.files[two + "radio.data"];
+    const auto good = data;
+    data[100000] = 'x';
+    CHECK(refuse(install, "radio.data is not the listed file", -1));
+    data = good + "more";
+    CHECK(refuse(install, "radio.data is larger", -1));
+    data = good.left(good.size() - 1);
+    CHECK(refuse(install, "radio.data is shorter", -1));
+    data = good;
+    server.shorter = two + "radio.data";
+    CHECK(refuse(install, "radio.data is shorter", -1));
     server.shorter.clear();
-    server.moved = two + "radio.wasm";
+    server.moved = two + "radio.data";
     CHECK(refuse(install, "HTTP 302", -1));
     server.moved.clear();
-    server.files.erase(two + "radio.wasm");
-    CHECK(refuse(install, "radio.wasm did not arrive", -1));
+    server.files.erase(two + "radio.data");
+    CHECK(refuse(install, "radio.data did not arrive", -1));
     const struct { Shop::Files files; QJsonObject edit; const char* why; } bad[] = {
         {radio("2.0.1"), {}, "says version 2.0.1"},
         {radio("2.0.0", "skill: {composition: x}\n"), {}, "rules for Nina"},
         {radio("2.0.0", "needs: [audio-focus/1]\n"), {}, "needs audio-focus/1"},
         {radio("2.0.0", "system: {services: [{name: tunerd, provided_by: image}]}\n"), {}, "system part tunerd"},
         {radio("2.0.0", "nonsense: [\n"), {}, "plugin.yaml"},
-        {radio("2.0.0"), {{"views", QJsonArray{}}}, "does not name its view"},
-        {{{"plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 2.0.0\n")}}, {}, "no view/" },
+        {{{"plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 2.0.0\n")}, {"view/" + here + "/view.so", view}}, {},
+         "it has a view, and so a node of its own: that comes with its package, not from this tool"},
+        {{{"plugin.yaml", "name: test-radio\nversion: 2.0.0\ntargets: [ivx]\nmodule: {wasm: radio.wasm}\n"}}, {}, "module: that form is gone"},
         {{{"plugin.yaml", "name: test-radio\nversion: 2.0.0\ntargets: [host]\n"}}, {}, "not for ivx"},
         {{{"plugin.yaml", "name: somebody\nversion: 2.0.0\ntargets: [ivx]\n"}}, {}, "not the directory's"},
         {{{"plugin.yaml", "name: test-radio\nversion: 2.0.0\ntargets: [ivx]\n"}, {"installed.json", "{}"}}, {}, "own name"},
@@ -257,16 +256,6 @@ int main(int argc, char** argv) {
     told["nina/prompt.md"] += 'n';
     update(told);
     CHECK(refuse(install, "nina/prompt.md has 2049 bytes", -1));
-    const auto lent = [&](const QByteArray& qml) {
-        return Shop::Files{{"plugin.yaml", manifest("lent", qml, "version: 1.0.0\n")}, {"view/" + here + "/view.so", view}};
-    };
-    shop.list("lent", {shop.version("lent", "1.0.0", lent("Lent.View"))});
-    CHECK(refuse({"install", "lent"}, "belongs to another plugin", -1));
-    const auto its = QByteArray(view).replace("test-radio", "test-other");  // same length: the library's own name for itself
-    CHECK(its != view);
-    shop.list("test-other", {shop.version("test-other", "1.0.0", {{"plugin.yaml", manifest("test-other", "TestRadio.View", "version: 1.0.0\n")},
-                                                                  {"view/" + here + "/view.so", its}})});
-    CHECK(refuse({"install", "test-other"}, "TestRadio.View is test-radio's", -1));
     // One id is one node's address: the image's, an installed one's, one that comes with it.
     const auto numbered = [&](const char* name, int id, const QJsonObject& edit = {}) {
         shop.list(name, {shop.version(name, "1.0.0", {{"plugin.yaml", QString("name: %1\nid: %2\nversion: 1.0.0\ntargets: [ivx]\n").arg(name).arg(id).toUtf8()}}, edit)});
@@ -402,13 +391,13 @@ int main(int argc, char** argv) {
         for (const auto& dir : ivx::pluginDirs({root + "/var"})) if (dir.name.startsWith('.')) return false;
         return there && alone && part && now == before;
     };
-    CHECK(killed(install, two + "radio.wasm") && ivx::readPlugin(home).manifest.version == "1.0.0" && run({"verify"}).code == 0);
+    CHECK(killed(install, two + "radio.data") && ivx::readPlugin(home).manifest.version == "1.0.0" && run({"verify"}).code == 0);
     const auto kept = root + "/state/test-radio", others = root + "/state/other/settings";
     CHECK(write(kept + "/settings", "step=5\n") && write(kept + "/deep/er", "x") && write(others, "x"));
     CHECK(run(install).code == 0 && QFile::exists(kept + "/settings"));
     CHECK(run({"remove", "test-radio"}).code == 0 && !QFile::exists(home) && !QFile::exists(root + "/var/.new"));
     CHECK(!QFile::exists(kept) && QFile::exists(others));  // what it kept goes with it, and nobody else's
-    CHECK(killed(install, two + "radio.wasm") && !QFile::exists(home));
+    CHECK(killed(install, two + "radio.data") && !QFile::exists(home));
     CHECK(run({"install", "test-radio@1.0.0"}).code == 0 && !QFile::exists(root + "/var/.new"));
     std::puts("PASS PT-04 killed: the old one or none, never a half; one installer at a time");
 
@@ -429,10 +418,10 @@ int main(int argc, char** argv) {
         const auto got = run({"verify"});
         return got.code == 1 && got.said.contains("wrong      test-radio " + why) && got.said.contains("right      extra");
     };
-    CHECK(write(home + "/radio.wasm", "x") && broken("radio.wasm was changed"));
-    CHECK(QFile::remove(home + "/radio.wasm") && broken("radio.wasm is missing"));
-    CHECK(write(root + "/outside", good) && QFile::link(root + "/outside", home + "/radio.wasm") && broken("radio.wasm is a link"));
-    CHECK(QFile::remove(home + "/radio.wasm") && write(home + "/radio.wasm", good) && write(home + "/.more", "x") && broken(".more was added"));
+    CHECK(write(home + "/radio.data", "x") && broken("radio.data was changed"));
+    CHECK(QFile::remove(home + "/radio.data") && broken("radio.data is missing"));
+    CHECK(write(root + "/outside", good) && QFile::link(root + "/outside", home + "/radio.data") && broken("radio.data is a link"));
+    CHECK(QFile::remove(home + "/radio.data") && write(home + "/radio.data", good) && write(home + "/.more", "x") && broken(".more was added"));
     CHECK(QFile::remove(home + "/" + "installed.json") && broken("test-radio has no record"));
     CHECK(run({"remove", "test-radio"}).code == 0 && run({"remove", "extra"}).code == 0 && disk().isEmpty());
 

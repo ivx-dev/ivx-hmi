@@ -3,7 +3,7 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["Car.h", "Dial.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginModel.h", "PluginNodes.h", "Registry.h", "Screen.h", "SnapshotModel.h", "WebPages.h", "Yaml.h", "//plugins/common:link"],
+    srcs = ["Car.h", "Dial.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginNodes.h", "Registry.h", "Screen.h", "SnapshotModel.h", "WebPages.h", "Yaml.h", "//plugins/common:link"],
     visibility = ["//visibility:public"],
 )
 
@@ -28,7 +28,6 @@ qt_build(
     srcs = [
         "NodeModel.cpp",
         "Plugin.cpp",
-        "PluginModel.cpp",
         "Registry.cpp",
         "Yaml.cpp",
         ":headers",

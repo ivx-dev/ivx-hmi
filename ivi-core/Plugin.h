@@ -58,7 +58,6 @@ struct PluginManifest {
     QString name, version, category, about;  // about: `description`
     bool preinstalled = false, removable = true;  // the first bundle has it; a person may remove it (README, the marketplace)
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
-    bool node = false;  // its module is a Theia node (PluginNodes.h), not a plugin host on a socket
     QString web;        // the folder web/ of its page (WebPages.h); which of `ui.presentations` are the page: `web`. Empty: all are QML
     bool served = false;  // `served_by: nina`: the node is in her process, and the plugin has none
     bool own = false;     // `served_by: ivi-core`: the node is IVI Core's, and the plugin has files for Nina only (plugins/screen)
@@ -67,13 +66,11 @@ struct PluginManifest {
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources; empty: all of its panels are the page
     QStringList needs;
-    QStringList routes;  // the /ui routes the view may call
     std::map<QString, QString> services;  // name -> the role asked for, or empty
     QStringList folders;  // `run`, `state`: its own, made by the image (plugins/common/Kept.h)
     int memoryMb = 64;    // of real memory, for its process. Declared: the image sets the limit
     QStringList hosts;    // whom it calls in the network, "*.NAME": all under it. A page reaches these alone; of a process: not yet enforced
     QJsonArray settings;  // {key, label, unit}: what a person can set, in the order to show it. The rest is in its model
-    int callMs = 2000;
     QJsonObject ui;  // the System UI descriptor, as a feature's ui.json
 };
 
@@ -84,10 +81,6 @@ struct PluginRead {
     PluginManifest manifest;
 };
 PluginRead readPlugin(const QString& directory, const QString& machine = {});  // whose view; empty: this machine's
-
-// Why the file is not this plugin's view library; empty: it is. Read, not run. Not for
-// a `node` plugin: PluginNodes::problem().
-QString viewProblem(const PluginManifest& plugin);
 
 // How a plugin's view stands in the pane and in the middle, by the module's own files (FOLDER, as it is in the library's resources).
 struct ViewForm {
@@ -100,7 +93,3 @@ ViewForm viewForm(const QString& folder);
 QString unmet(const PluginManifest& plugin, const Platform& platform);
 
 }  // namespace ivx
-
-// A view library is a Qt plugin with this IID and the metadata {"plugin": NAME}.
-// The IID is the version of what the host gives its QML (PluginModel.h).
-#define IVX_VIEW_IID "org.ivx.hmi.View/1"

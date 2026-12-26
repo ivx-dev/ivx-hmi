@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     shell.core.useNodes(ivx::makePluginNodes());
     int moves = 0;
     QObject::connect(&shell.core, &ivx::Registry::dialed, [&] { ++moves; });
-    shell.core.discoverPlugins({}, {}, [] { return ivx::Platform{}; });
+    shell.core.discoverPlugins({}, [] { return ivx::Platform{}; });
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     const auto touch = (folder + "/../fingers").toLocal8Bit();  // the touch screen's place: a pipe
     int fingers = -1;

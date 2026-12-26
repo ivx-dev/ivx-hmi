@@ -12,8 +12,8 @@ qt_ifcodegen_add_qml_module(ivx_radio_feature
     TEMPLATE frontend
 )
 
-# Simulation only. This backend is native Qt generated code, NOT the future
-# bounded WASM adapter or independent radio-service implementation.
+# Simulation only. This backend is native Qt generated code, NOT a radio service
+# (which is a node of Theia's: ivi-core/README.md).
 qt_ifcodegen_add_plugin(ivx_radio_simulator
     IDL_FILES radio.qface
     TEMPLATE backend_simulator

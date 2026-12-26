@@ -3,9 +3,6 @@ project(ivx_plugin_tests LANGUAGES CXX)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
-qt_add_executable(fake_host fake_host.cpp)
-target_link_libraries(fake_host PRIVATE Qt6::Network)
-
 foreach(test manifest_check plugin_check)
     qt_add_executable(${test} ${test}.cpp)
     target_include_directories(${test} PRIVATE ../../ivi-core)
