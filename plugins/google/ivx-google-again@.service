@@ -1,0 +1,7 @@
+# A template, as it ends: ivx-bundle takes a plugin's other units for what has to stay up.
+[Unit]
+Description=IVX: the Google plugin reads the sign-in anew
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart ivx-google.service

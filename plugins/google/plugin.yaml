@@ -10,6 +10,7 @@ removable: false           # updated from the marketplace, and never removed: se
 hosts: [oauth2.googleapis.com, www.googleapis.com, tasks.googleapis.com]
 view:
   title: Google
+  icon: agenda             # the calendar is what is read with it; it has no card
   library: libGoogleView.so
   web: true
   launcher: false          # opened from Settings; the calendar and the tasks themselves are Agenda's to show

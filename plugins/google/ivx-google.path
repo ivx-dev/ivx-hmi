@@ -1,0 +1,11 @@
+# Nina's setup writes the sign-in anew, or takes it away.
+[Unit]
+Description=IVX: the Google sign-in is another
+
+[Path]
+PathChanged=/var/lib/nina/.config/nina/google-token.json
+PathChanged=/var/lib/nina/.config/nina/google-token-services.json
+Unit=ivx-google-again@now.service
+
+[Install]
+WantedBy=multi-user.target

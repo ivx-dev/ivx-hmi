@@ -1,5 +1,6 @@
-# The person's Google account in the car. As Nina's user, who alone may read the sign-in that her setup writes; so it is no child of
-# Theia's supervisor, which runs its children as another. It reads that one file and what lies beside it, and writes nothing.
+# The person's Google account in the car. The sign-in is a file of Nina's user, in her own folder with her other keys. This process is a
+# user of its own and sees none of that: systemd reads the two files as it starts and gives them to it alone. So a new sign-in starts it
+# anew (ivx-google.path). For the same reason it is no child of Theia's supervisor, which runs all of its children as one user.
 [Unit]
 Description=IVX plugin: the person's Google account
 Wants=network-online.target
@@ -8,18 +9,21 @@ After=network-online.target systemd-modules-load.service
 [Service]
 ExecStart=/usr/libexec/ivx/google/google
 Environment=THEIA_CONFIG=/usr/libexec/ivx/google/google.json
-Environment=IVX_GOOGLE_SIGN_IN=/var/lib/nina/.config/nina/google-token.json
-User=nina
-Group=nina
+Environment=IVX_GOOGLE_SIGN_IN=%d/google-token.json
+LoadCredential=google-token.json:/var/lib/nina/.config/nina/google-token.json
+LoadCredential=google-token-services.json:/var/lib/nina/.config/nina/google-token-services.json
+# Where there is no such file: nobody has signed in, or nobody chose. The process runs all the same, and says so.
+SetCredential=google-token.json:{}
+SetCredential=google-token-services.json:{}
+DynamicUser=yes
 Restart=always
 RestartSec=2
 MemoryMax=64M
-NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=yes
-PrivateTmp=yes
 PrivateDevices=yes
+InaccessiblePaths=-/var/lib/nina
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC
 
 [Install]

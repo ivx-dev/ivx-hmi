@@ -4,8 +4,9 @@ The person's Google account in the car (id 27, IVX-HMI §19.2): whether its sign
 it. Ported from Nina Live's Google plugin, in C++, as a process of its own. It is for demonstrations, only reads, and keeps nothing.
 
 **The sign-in is Nina's.** Her setup writes `google-token.json` into her own configuration, and the services that the person chose beside it, in
-`google-token-services.json`. Only her user may read them, so this process runs as her user, from a systemd unit of its own
-(`ivx-google.service`) and not from Theia's supervisor. A file that is written, changed or removed is noticed within a second.
+`google-token-services.json`. They are her user's alone. This process is a user of its own and never enters her folder: `ivx-google.service`
+has systemd read the two files and give it copies (`LoadCredential`), and `ivx-google.path` starts it anew when one is written or goes. So it
+is no child of Theia's supervisor. Without a sign-in it runs too, and says so.
 Nothing of it is in a message, a log or an error: those have the end that was asked, its status and one word of Google's.
 
 | Written by hand | What |
