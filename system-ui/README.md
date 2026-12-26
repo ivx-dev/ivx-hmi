@@ -156,7 +156,8 @@ IVX-HMI 20.11b. Two fingers that go sideways, or a mouse dragged with its left b
 came down on by one step, left or right: the left window, the middle or Nina. What a step does is one function without Qt,
 [`../experience/Borders.h`](../experience/Borders.h); the arrows, a word to Nina and her own window ask the same one, by
 `PresentationHost::step(window, way)`. A Nina that the left window pushed small comes back when it gives the room back; one that the person
-made small stays small.
+made small stays small, also over a start of the shell: that is kept in `~/.config/ivx/system-ui.json` on the image, in the file of `--kept` elsewhere,
+and nowhere without it.
 
 [`../gesture/Swipe.h`](../gesture/Swipe.h) recognises it, here and in Nina's window, which tells the shell over the contract of her component
 (`step left`, `step right`, version 3). It judges by where each finger came down and where it is, at each movement and at the lifting, so that a

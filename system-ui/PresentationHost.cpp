@@ -1,12 +1,15 @@
 #include "PresentationHost.h"
 #include "HomeColumn.h"
 #include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QInputMethod>
 #include <QTouchEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QPointerEvent>
 #include <QQuickWindow>
 #include <algorithm>
@@ -794,7 +797,25 @@ bool PresentationHost::step(const QString& window, const QString& way) {
     return w && to && step({*w, *to});
 }
 
-bool PresentationHost::step(exp::Step step) { return move(borders_.step(step, stand(), leftCan())); }
+bool PresentationHost::step(exp::Step step) {
+    using Move = exp::Borders::Move;
+    const auto what = borders_.step(step, stand(), leftCan());
+    if (!kept_.isEmpty() && (what == Move::NinaSmall || what == Move::NinaOpen)) {
+        const bool small = what == Move::NinaSmall && !borders_.pushed();  // by the left window: not their wish of her
+        const auto text = QJsonDocument(QJsonObject{{"nina", small ? "small" : "open"}}).toJson(QJsonDocument::Compact);
+        QSaveFile file(kept_);
+        if (!QDir().mkpath(QFileInfo(kept_).path()) || !file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
+            qWarning("Nina's size is not kept: %s: %s", qPrintable(kept_), qPrintable(file.errorString()));
+    }
+    return move(what);
+}
+
+void PresentationHost::keep(const QString& file) {
+    QFile was(file);
+    const bool small = was.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(was.readAll()).object()["nina"] == "small";
+    if (small) minimize();
+    kept_ = file;
+}
 
 bool PresentationHost::move(exp::Borders::Move move) {
     using Move = exp::Borders::Move;

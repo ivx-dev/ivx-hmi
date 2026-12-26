@@ -417,5 +417,31 @@ int main(int argc, char** argv) {
     CHECK(word({Wish::Larger}, Outcome::NotSeen) && shell.layout.pane() == Size::Container);
     shell.experience->call(false);
     std::puts("PASS UI-PR-07 by a word: no film while the car drives, nor later by itself; what did not come about is not said to be there");
+    {   // Her size over a start: small by the person, not by the left window.
+        const auto file = run + "/kept/system-ui.json";
+        const auto begins = [&](const QString& with) {  // a shell that finds this: is Nina open in it?
+            ivx::ui::Shell next;
+            if (!next.load()) return -1;
+            next.host.keep(with);
+            QTest::qWait(300);
+            return int(next.layout.personaExpanded() && next.host.projection().appliedPersona);
+        };
+        const auto nina = [&](bool there) { return wait([&] { return shell.host.projection().appliedPersona == there; }); };
+        shell.host.restore();
+        CHECK(nina(true) && begins(file) == 1);  // nothing is kept yet
+        shell.host.keep(file);
+        CHECK(word({Wish::Show, "test-radio"}, Outcome::Done) && word({Wish::Larger}, Outcome::Done) && shell.host.step("left", "right") && nina(false));
+        CHECK(begins(file) == 1);  // the left window pushed her
+        CHECK(shell.host.step("left", "left") && nina(true));
+        shell.host.minimize();
+        CHECK(nina(false) && begins(file) == 0 && begins(file) == 0);
+        shell.host.restore();
+        CHECK(nina(true) && begins(file) == 1);
+        QFile broken(file);
+        CHECK(broken.open(QIODevice::WriteOnly) && broken.write("{\"nina\":") > 0);
+        broken.close();
+        CHECK(begins(file) == 1);
+    }
+    std::puts("PASS UI-PR-11 small by the person she is small after a start, by the left window or with a file that cannot be read she is open");
     return 0;
 }

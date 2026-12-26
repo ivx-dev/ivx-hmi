@@ -110,6 +110,9 @@ public:
     // new session (Home stops no activity and no audio).
     void rebind(exp::Experience& experience);
 
+    // Where it is kept that the person made Nina small, over a start of the shell; as it says there she begins. Without it: open.
+    void keep(const QString& file);
+
     // One step of a border (IVX-HMI 20.11b): whatever asks for one asks here. False: nothing is to be done.
     bool step(exp::Step step);
     Q_INVOKABLE bool step(const QString& window, const QString& way);  // left | middle | nina, left | right
@@ -209,6 +212,7 @@ private:
     bool toTheEdge(const QString& feature) const;
     const bool pointer_ = qEnvironmentVariable("IVX_POINTER") == "1";
     exp::Borders borders_;
+    QString kept_;
     bool under_ = false;  // something holds the pane under the size that the person wants
     std::pair<int, bool> told_;  // the pane's size and under_, as the borders know them
     exp::Stand stand() const;

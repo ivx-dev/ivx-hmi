@@ -1,6 +1,6 @@
 // IVX System UI, host SITL:
 //   ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR]
-//                 [--platform FILE] [--services DIR] [--sockets DIR] [--rules experience.rules]
+//                 [--platform FILE] [--services DIR] [--sockets DIR] [--rules experience.rules] [--kept FILE]
 //                 (<app.so> <backend> <manifest.json>)...
 // --sitl feeds each radio-provider feature a fixed sample (a labelled provider fixture).
 // Plugins (IVX-HMI 19) are read from the image's directory and, where the image's
@@ -9,6 +9,7 @@
 #include "AglShell.h"
 #include "Shell.h"
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QtQml/qqmlextensionplugin.h>
@@ -48,8 +49,11 @@ int main(int argc, char** argv) {
     const auto services = directory("--services", "/etc/ivx/services.d");
     const auto sockets = directory("--sockets", "/run/nina-plugins");
     const auto rules = directory("--rules", "/usr/share/ivx/experience.rules");  // the left pane's, where this build has their engine
+    // What the person set on the screen and finds again after a start: of itself only on the image (its environment file).
+    const auto kept = directory("--kept", qEnvironmentVariable("IVX_REQUIRE_AGL_SHELL") == "1"
+        ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/ivx/system-ui.json" : QString());
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] [--rules FILE] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--sockets DIR] [--rules FILE] [--kept FILE] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
     if (!device.problem.isEmpty())
@@ -85,6 +89,7 @@ int main(int argc, char** argv) {
     shell.usePane(rules);  // it says why not
 #endif
     if (!shell.load()) return 1;
+    if (!kept.isEmpty()) shell.host.keep(kept);
     // One line on stdout when Home is on the screen: its first frame drawn and,
     // under agl-compositor, the compositor told the shell is ready (the rig and
     // the unit read it). Without agl_shell Home is an ordinary window.
