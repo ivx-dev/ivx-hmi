@@ -38,3 +38,5 @@ py_test(
         "@web_radio//:plugin.yaml",
     ],
 )
+
+exports_files(["INTERFACE"])

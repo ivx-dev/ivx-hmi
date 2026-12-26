@@ -6,3 +6,5 @@ qt_build(
     outs = ["libcore_web.a"],
     visibility = ["//visibility:public"],
 )
+
+exports_files(["ivx.js"])

@@ -174,3 +174,9 @@ cc_test(
     copts = ["-Wall", "-Wextra"],
     deps = [":net", ":net_server"],
 )
+
+# What scripts/plugin-interface reads here.
+filegroup(
+    name = "interface",
+    srcs = ["ViewLink.h"] + glob(["proto/system/*/*.proto", "proto/system/*/*.options"]),
+)

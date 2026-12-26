@@ -167,3 +167,10 @@ It keeps the name, the id, the package of messages and the nodes, so that Nina's
 her plugin check passes in its own repository. An image chooses one of the two by its package's name in one variable (for climate
 `IVX_CLIMATE_PLUGIN`, else `ivx-plugin-hvac`); each package conflicts with the other and none claims to provide it. The one that stands in
 brings what the other brought beside its folder: for climate `/etc/ivx/vehicle/ivx-hvac.scope` and `ivx-hvac-set.scope`.
+
+## The interface, as one number
+
+`plugins/INTERFACE` is a number of all that crosses between a plugin and the shell when they run: `ViewLink.h`, the messages here, what the
+catalog's elements let a view set and call, what a page has as `ivx`. A plugin that is released alone asks for this number and not for the
+shell's commit. `scripts/plugin-interface --text` prints what it is made of. A comment or a new look leaves it; when it changes, every plugin has
+to be built again, so `//tests/plugin-tool:interface_test` fails until `scripts/plugin-interface --write` says that it is meant.

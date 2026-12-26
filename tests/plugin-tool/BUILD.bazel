@@ -1,3 +1,4 @@
+load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
@@ -25,4 +26,19 @@ sh_test(
     srcs = ["//tests/plugin:run.sh"],
     args = ["$(rootpath :tool_check)", "$(rootpath //plugin-tool:ivx-plugin)", "$(rootpath //tests/plugin:libtest-view.so)"],
     data = [":tool_check", "//plugin-tool:ivx-plugin", "//tests/plugin:libtest-view.so"],
+)
+
+# The number that a plugin's package asks for: written down, and seen when it changes.
+py_test(
+    name = "interface_test",
+    size = "small",
+    srcs = ["interface_test.py"],
+    args = ["$(rootpath //scripts:plugin-interface)"],
+    data = [
+        "//ivi-core:interface",
+        "//ivi-core/web:ivx.js",
+        "//plugins:INTERFACE",
+        "//plugins/common:interface",
+        "//scripts:plugin-interface",
+    ],
 )

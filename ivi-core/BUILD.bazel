@@ -42,3 +42,10 @@ qt_build(
            "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
     visibility = ["//visibility:public"],
 )
+
+# What scripts/plugin-interface reads here.
+filegroup(
+    name = "interface",
+    srcs = glob(["catalog/*.qml"]) + ["catalog/qmldir"],
+    visibility = ["//visibility:public"],
+)

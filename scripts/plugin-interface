@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""What a plugin that was built apart is built on, as one number: `scripts/plugin-interface`. --parts says of what, a line each.
+
+A plugin asks for this number of the shell and not for its commit (IVX-HMI 19.1), so the shell may change while the plugins stay.
+In it is what crosses between the two when they run: the interface of a view's library, the messages on the shell's ports, what the
+catalog's elements let a view set and call, and what a page has as `ivx`. Comments, and how an element looks inside, are not in it.
+Qt and Theia's runtime are not either: a package asks for those by their own versions.
+
+Another number means: every plugin is to be built again. So it is written down, in plugins/INTERFACE, where a build reads it, and
+//tests/plugin-tool:interface_test fails when it is another: is the change worth that? Then `scripts/plugin-interface --write`.
+"""
+import hashlib
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CATALOG = "ivi-core/catalog"
+PAGE = "ivi-core/web/ivx.js"
+OWN = {"Frame.qml", "Look.qml"}       # the catalog's own: tests/catalog/lint.py lets no view use them
+WHOLE = ["plugins/common/ViewLink.h", *(f"plugins/common/proto/system/{p}/{p}.{end}"
+         for p in ("ivx_plugin", "ivi_core", "nina_page", "profile") for end in ("proto", "options"))]
+GIVEN = re.compile(r"(default |required |readonly )*property\b|signal\b|function\b|enum\b")
+
+
+def bare(text, marks):
+    """The text without its comments and spaces: `marks` begin a comment that ends with the line."""
+    out, i, quote = [], 0, ""
+    while i < len(text):
+        c = text[i]
+        if quote:
+            out.append(text[i:i + 2] if c == "\\" else c)
+            i += 2 if c == "\\" else 1
+            quote = "" if c == quote else quote
+        elif any(text.startswith(m, i) for m in marks):
+            i = len(text) if text.find("\n", i) < 0 else text.find("\n", i)
+        elif text.startswith("/*", i) and "//" in marks:
+            end = text.find("*/", i)
+            i = len(text) if end < 0 else end + 2
+        else:
+            quote = c if c in "\"'`" else ""
+            out.append(c)
+            i += 1
+    return "\n".join(line for line in (" ".join(x.split()) for x in "".join(out).split("\n")) if line)
+
+
+def given(name, text):
+    """What an element gives: its root's type, and its own properties without their values, signals and functions."""
+    out, depth = [], 0
+    for line in bare(text, ("//",)).split("\n"):
+        if depth == 0 and (m := re.match(r"([A-Za-z.]+) \{", line)):
+            out.append(m[1])
+        elif depth == 1 and (m := GIVEN.match(line)) and not re.search(r"\b_\w+", line):
+            out.append(re.sub(r"\s*\{.*", "", line) if re.match(r"function|enum", line) and not line.startswith("enum") else
+                       line if line.startswith(("enum", "signal")) or " alias " in line else line.split(":")[0].strip())
+        plain = re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])*\'', "", line)
+        depth += plain.count("{") - plain.count("}")
+    if depth:
+        raise SystemExit(f"plugin-interface: {name}: its braces do not end")
+    return "\n".join(out)
+
+
+def page(text):
+    """What `ivx` has for a page: the names of its class's members, a function's with its arguments; what begins with # is its own."""
+    body = text[text.index("globalThis.ivx = new class"):].split("\n}", 1)[0].split("\n")[1:]
+    out = [re.sub(r"\s*(\{|=).*" if "(" not in line.split("=")[0] else r"\s*\{\s*(//.*)?$", "", line.strip()) for line in body
+           if re.match(r"    (async |get |set )?[a-z]\w*( =|\()", line)]
+    return "\n".join(out)
+
+
+def parts(root=ROOT):
+    out = {PAGE: page((root / PAGE).read_text())}
+    for file in WHOLE:
+        out[file] = bare((root / file).read_text(), ("#",) if file.endswith(".options") else ("//",))
+    for line in (root / CATALOG / "qmldir").read_text().splitlines():
+        words = line.split()
+        if words and words[0] not in ("module", "internal") and words[-1] not in OWN:
+            out[f"{CATALOG}/{words[-1]}"] = " ".join(words[:-1]) + "\n" + given(words[-1], (root / CATALOG / words[-1]).read_text())
+    return out
+
+
+def number(root=ROOT):
+    all_ = "".join(f"{name}\n{text}\n\n" for name, text in sorted(parts(root).items()))
+    return hashlib.sha256(all_.encode()).hexdigest()[:16]
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--parts"]:
+        for name, text in sorted(parts().items()):
+            print(hashlib.sha256(text.encode()).hexdigest()[:16], name)
+    elif sys.argv[1:] == ["--text"]:
+        for name, text in sorted(parts().items()):
+            print(f"== {name}\n{text}")
+    elif sys.argv[1:] == ["--write"]:
+        (ROOT / "plugins/INTERFACE").write_text(number() + "\n")
+    elif sys.argv[1:]:
+        sys.exit(__doc__)
+    else:
+        print(number())
