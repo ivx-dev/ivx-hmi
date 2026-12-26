@@ -1,6 +1,6 @@
 // IvxControl under Wayland (nopos): her ready line ends in nopos, and each applied carries "-" for x and y with her
 // real size and visibility; off Wayland, numbers and no flag (tst_ivx: the real binary, offscreen). In process, her
-// window offscreen, nopos given as the wayland platform gives it (a compositor is nina-car-tests' ivx-wayland.spec).
+// window offscreen, nopos given as the wayland platform gives it (a compositor is ivx-testing's ivx-wayland.spec).
 #include "ivxcontrol.h"
 #include <QQuickWindow>
 #include <QRegularExpression>
