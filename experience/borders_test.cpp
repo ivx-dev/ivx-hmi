@@ -25,7 +25,7 @@ struct Screen {
     bool step(Step s) {
         const auto move = borders.step(s, at, can());
         put(move);
-        if (move == Move::LeftLarger || move == Move::LeftSmaller) put(borders.left(at, false));
+        if (move == Move::LeftLarger || move == Move::LeftSmaller) put(borders.left("p", at, false));
         return move != Move::None;
     }
     void put(Move m) {
@@ -124,21 +124,38 @@ int main() {
     Screen s{{1, true}, false, true, {}};
     CHECK(s.step({Window::Left, Way::Right}) && s.step({Window::Left, Way::Right}) && s.at == (Stand{2, false}));
     s.at.left = 1;
-    s.put(s.borders.left(s.at, true));  // the card has the middle, for now
+    s.put(s.borders.left("p", s.at, true));  // the card has the middle, for now
     CHECK(s.at == (Stand{1, true}));
     s.at.left = 2;
-    s.put(s.borders.left(s.at, false));
+    s.put(s.borders.left("p", s.at, false));
     CHECK(s.at == (Stand{2, false}) && s.step({Window::Left, Way::Left}) && s.at == (Stand{2, true}));
     here = "the left window ends while she is pushed small";
     CHECK(s.step({Window::Left, Way::Right}));
     s.at.left = 0;
-    s.put(s.borders.left(s.at, false));
+    s.put(s.borders.left("", s.at, false));
     CHECK(s.at == (Stand{0, true}) && !s.borders.pushed());
+    here = "another has the left window for a while";
+    s = {{1, true}, false, true, {}};
+    s.borders.left("p", s.at, false);
+    CHECK(s.step({Window::Left, Way::Right}) && s.step({Window::Left, Way::Right}) && s.at == (Stand{2, false}));
+    s.at.left = 1;
+    s.put(s.borders.left("q", s.at, false));
+    CHECK(s.at == (Stand{1, true}));
+    s.at.left = 2;
+    s.put(s.borders.left("p", s.at, false));
+    CHECK(s.at == (Stand{2, false}));
+    // The owner's way with her: a swipe to the right on Home, or on an opened card, makes her small, whatever the left window has.
+    for (const int left : {0, 1}) {
+        here = "a swipe on the middle, left " + std::to_string(left);
+        s = {{left, true}, true, true, {}};
+        CHECK(s.step({Window::Middle, Way::Right}) && s.at == (Stand{left, false}) && !s.borders.pushed());
+        CHECK(!s.step({Window::Middle, Way::Right}) && s.step({Window::Middle, Way::Left}) && s.at == (Stand{left, true}));
+    }
     here = "she is small by the person";
     s = {{2, true}, false, true, {}};
     CHECK(s.step({Window::Nina, Way::Right}));
     s.at.left = 1;
-    s.put(s.borders.left(s.at, false));
+    s.put(s.borders.left("p", s.at, false));
     CHECK(s.at == (Stand{1, false}));
 
     if (!bad) std::printf("PASS the borders: %zu states, %zu steps taken: one border goes the way of the hand, the opposite leads back, nothing overlaps\n", states, taken);

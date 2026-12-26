@@ -104,7 +104,7 @@ void PresentationHost::select(const QString& presentation, const QString& origin
             const auto card = std::find_if(projection_.stack.begin(), projection_.stack.end(), [&](const auto& c) { return c.feature == app.id.toStdString(); });
             const auto* pane = app.first("pane");
             if (pane && (pane->returns || card == projection_.stack.end())) return emit paneAsked(app.id);
-            if (!pane && !(card != projection_.stack.end() && card->up)) emit viewOpened();
+            if (!pane && !(card != projection_.stack.end() && card->up)) emit viewOpened(app.id);
             break;
         }
     submit({0, origin.toStdString(), exp::IntentKind::Select, presentation.toStdString(), true, 0});
@@ -788,7 +788,7 @@ exp::LeftCan PresentationHost::leftCan() const {
     const auto* app = features_.snapshot().find(paneFeature_);
     const auto* pane = app ? app->first("pane") : nullptr;
     const int left = stand().left;
-    return {left == 1 && !projection_.call, left == 2 || (left == 1 && !(pane && pane->returns))};
+    return {left == 1 && !projection_.call, left == 2 || (left == 1 && !(pane && pane->priority == 1))};
 }
 
 QVariantMap PresentationHost::sizes() const {
@@ -841,7 +841,7 @@ bool PresentationHost::move(exp::Borders::Move move) {
 }
 
 void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under, const QString& middle) {
-    held_ = {feature, size, under, !middle.isEmpty() ? middle : held_ ? held_->middle : QString()};
+    held_ = {feature, size, under, !middle.isEmpty() ? middle : held_ && held_->middle != feature ? held_->middle : QString()};
     if (now || !down_) layPane();
 }
 
@@ -859,7 +859,10 @@ void PresentationHost::layPane() {
                 close(QString::fromStdString(card.presentation), "system");
                 break;
             }
+        if (!middle.isEmpty() && !goesOn) open(middle);
         emit changed();
+    } else if (!middle.isEmpty()) {
+        open(middle);  // the car stands: its picture may be shown again
     }
     paneSize_ = size;
     under_ = under;
@@ -893,7 +896,7 @@ void PresentationHost::refreshPane() {
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
     cover();
     // A Nina that the pane had pushed small comes back with the space, and goes again.
-    if (const std::pair now(int(layout_.pane()), under_); std::exchange(told_, now) != now) move(borders_.left(stand(), under_));
+    if (const std::tuple now(int(layout_.pane()), under_, paneFeature_); std::exchange(told_, now) != now) move(borders_.left(paneFeature_.toStdString(), stand(), under_));
     layout_.measure();
     if (fullItem_ && !shownFeature_.isEmpty() && shownFeature_ != paneFeature_) registry_.give(shownFeature_, layout_.middle());
 }

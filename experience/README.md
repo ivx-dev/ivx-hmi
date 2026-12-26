@@ -53,12 +53,13 @@ The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_te
 the left window, the middle and Nina. `borders_test` walks every state with every step.
 
 The policy as rules, held to this implementation: [`rules`](rules/README.md). Of these only the left pane's are asked, by
-[`Pane`](Pane.h): it holds the pane's state in the rules and gives them the car and the call, and it keeps the two times of
-IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the middle after its last sign (a radio that was folded away for a view they opened there waits for that view's end instead), and how long
-the pane does not come back by itself after a step of theirs. Only that way back waits: a card in answer to the person, a
+[`Pane`](Pane.h): it holds the pane's state in the rules, gives them the car, the call and what the person turned to last, and asks after
+each change whether one that waits has the pane now. It keeps the two times of IVX-HMI 20.11a, ten seconds each: how long the person's
+attention stays in the middle after its last sign, and how long the pane does not grow back by itself after a step of theirs. Only that way back waits: a card in answer to the person, a
 picture that may not be shown and a call act at once. Each new answer,
 whose the pane is and its size, goes to one sink; the finger that is down is the shell's. `pane_host_test` walks it scene
-by scene and at random. The System UI asks it by [`PaneKeeper`](../system-ui/PaneKeeper.h).
+by scene and at random, and `layout_test` beside the layout's reference model of 20.11e, step by step the same screen:
+`layout_scenes.py` writes its scenes from ivx-docs and says where the product is meant to be another. The System UI asks it by [`PaneKeeper`](../system-ui/PaneKeeper.h).
 
 Begun, and used by nothing in the car yet:
 - `shown(false)` and `shown(true)`: L7's process is away, or there again (EXP-T33, [`screen_lost_test.cpp`](screen_lost_test.cpp)).

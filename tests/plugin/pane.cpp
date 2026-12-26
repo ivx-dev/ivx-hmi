@@ -380,6 +380,57 @@ int main(int argc, char** argv) {
             CHECK(shell.host.stack().size() == 1 && !said.contains("folded"));  // each is there once, and nothing is folded or closed
         }
         CHECK(clear());
+        // 20.11e: one that waited has the left when it is free, and what gave it up has it again; the same view, no new one.
+        shell.host.restore();
+        open("test-music");
+        CHECK(stands("test-music", "home", true));
+        open("test-navigation");
+        CHECK(stands("test-navigation", "test-music", true));
+        emit shell.host.paneClosed();  // the route is driven
+        CHECK(stands("test-music", "home", true) && shell.host.stack().isEmpty());
+        open("test-radio");
+        CHECK(stands("test-music", "test-radio", true));
+        shell.host.home();
+        CHECK(stands("test-music", "home", true));
+        emit shell.host.paneHidden();  // put away by the person: a film that waited has it
+        CHECK(stands("test-radio", "home", true));
+        open("test-music");
+        CHECK(stands("test-radio", "test-music", true));
+        shell.host.close({}, "card");  // closed while it waits: it comes no more
+        CHECK(stands("test-radio", "home", true));
+        emit shell.host.paneClosed();
+        CHECK(stands("", "home", true) && stays(Size::Folded, 1500));
+        // The car drives: the radio has the left meanwhile, and the film again when the car stands.
+        open("test-radio");
+        CHECK(stands("test-radio", "home", true));
+        open("test-music");
+        CHECK(stands("test-radio", "test-music", true));
+        parked(Car::Driving);
+        CHECK(stands("test-music", "home", true));
+        parked(Car::Parked);
+        CHECK(wait([&] { return left() == "test-radio" && shell.layout.pane() == Size::Container; }) && clear());
+        // Navigation made smaller by a swipe stays so; its fold button is "not now". A view made it smaller: it grows again.
+        open("test-navigation");
+        CHECK(stands("test-navigation", "home", true));
+        swipe(1);
+        CHECK(is(Size::Over));
+        swipe(-1);
+        CHECK(is(Size::Container) && stays(Size::Container, 2500));
+        swipe(-1);
+        CHECK(stays(Size::Container, 300));
+        CHECK(sign("fold") && is(Size::Folded) && wait([&] { return shell.layout.pane() == Size::Container; }, 2500));
+        // A swipe to the right on Home, or on an opened view, makes Nina small and nothing else.
+        swipe(1, 600);
+        CHECK(stands("test-navigation", "home", false));
+        swipe(-1, 1000);
+        CHECK(stands("test-navigation", "home", true));
+        open("radio");
+        CHECK(stands("test-navigation", "radio", true));
+        swipe(1, 600);
+        CHECK(stands("test-navigation", "radio", false));
+        swipe(-1, 1000);
+        CHECK(stands("test-navigation", "radio", true) && clear());
+        std::puts("PASS UI-PR-14 one that waited has the left when it is free and one that gave it up has it again; navigation made smaller stays so; a swipe on the middle makes Nina small");
         std::puts("PASS UI-PR-13 the priorities: every pair, with Nina open and small, beside the middle and over it; who has the same or a higher one stays on the left, the other is in the middle");
         shell.host.restore();
         CHECK(stands("", "home", true));
@@ -449,7 +500,7 @@ int main(int argc, char** argv) {
     CHECK(word({Wish::Fold}, Outcome::Done) && shell.layout.pane() == Size::Folded && place(after, "test-radio") == Place::LeftFolded);
     CHECK(word({Wish::Show, "map"}, Outcome::NoSuchApp) && word({Wish::Show, "the map"}, Outcome::NoSuchApp) && word({Wish::Show, "the"}, Outcome::NoSuchApp));
     CHECK(word({Wish::Show, "The Radio"}, Outcome::Done) && shell.host.active() == "radio.full" && word({Wish::Show, "the home"}, Outcome::Done) && after.home);
-    CHECK(word({Wish::Show, "the test radio"}, Outcome::Done) && place(after, "test-radio") == Place::Left && word({Wish::Fold}, Outcome::Done));
+    CHECK(word({Wish::Show, "the test radio"}, Outcome::Done) && place(after, "test-radio") == Place::LeftLarge && word({Wish::Fold}, Outcome::Done));
     CHECK(word({Wish::Show, "test-music"}, Outcome::Done) && place(after, "test-music") == Place::Left && word({Wish::Show, "test-navigation"}, Outcome::Done));
     CHECK(wait([&] { return place(vehicle->stands, "test-navigation") == Place::Left && place(vehicle->stands, "test-music") == Place::Middle; }) && word({Wish::Show, "test-radio"}, Outcome::Done) && place(after, "test-navigation") == Place::Left && place(after, "test-radio") == Place::Middle);
     for (int i = 0; i < 6 && !shell.host.stack().isEmpty(); ++i) {

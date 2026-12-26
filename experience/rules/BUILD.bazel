@@ -32,16 +32,19 @@ cc_test(
     deps = [":rules"],
 )
 
-# The left pane's rules alone, held to what always holds of it (ivx-docs HMI 20.11a).
-cc_test(
-    name = "pane_test",
+# The left pane's rules alone, held to what always holds of it (ivx-docs HMI 20.11a to 20.11e): four walks of three applications.
+[cc_test(
+    name = "pane_test_%d" % walk,
     size = "medium",
     srcs = ["pane_test.cpp"],
-    args = ["$(location experience.rules)"],
+    args = [
+        "$(location experience.rules)",
+        str(walk),
+    ],
     copts = COPTS,
     data = ["experience.rules"],
     deps = [":rules"],
-)
+) for walk in range(4)]
 
 # The rules under a small host beside the reference, in random walks: the same open cards and the same answer.
 cc_test(

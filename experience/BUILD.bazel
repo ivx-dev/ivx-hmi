@@ -82,6 +82,23 @@ cc_test(
     deps = [":pane"],
 )
 
+# The left window and the borders beside the layout's reference model (20.11e); layout_scenes.py makes the scenes.
+cc_test(
+    name = "layout_test",
+    size = "small",
+    srcs = ["Borders.h", "layout_test.cpp"],
+    args = [
+        "$(location //experience/rules:experience.rules)",
+        "$(location layout.scenes)",
+    ],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    data = [
+        "layout.scenes",
+        "//experience/rules:experience.rules",
+    ],
+    deps = [":pane"],
+)
+
 # The two borders of the screen and the step that moves one (IVX-HMI 20.11b).
 cc_test(
     name = "borders_test",

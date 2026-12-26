@@ -55,7 +55,7 @@ public:
         for (const auto& atom : state()) {
             const bool denied = begins(atom, "denied("), kept = begins(atom, "kept("), left = atom == request;
             const bool said = !left && (begins(atom, "dials(") || atom == "dials_none" || atom == "typing" || atom == "no_typing" || begins(atom, "shows(") ||
-                                        atom == "shows_none" || begins(atom, "in_middle(") || begins(atom, "to_middle(") || begins(atom, "why(") || atom == "moved" || atom == "unmoved");
+                                        atom == "shows_none" || begins(atom, "in_middle(") || begins(atom, "to_middle(") || begins(atom, "why(") || atom == "moved" || atom == "unmoved" || atom == "to_pane");
             a.denied |= denied || left;
             a.kept |= kept;
             a.taken &= !left;

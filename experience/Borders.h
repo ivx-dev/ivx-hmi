@@ -6,7 +6,10 @@
 // and what may not be is not taken. Plain C++, no Qt, no clock.
 
 #include <optional>
+#include <set>
+#include <string>
 #include <string_view>
+#include <utility>
 
 namespace ivx::experience {
 
@@ -75,23 +78,27 @@ public:
     // The person's step. The caller does what it says.
     Move step(Step step, Stand at, LeftCan can) {
         const auto move = would(step, at, can);
-        if (move != Move::None) pushed_ = move == Move::NinaSmall && step.window == Window::Left;
+        if (move != Move::None) push(pushed_ = move == Move::NinaSmall && step.window == Window::Left);
         return move;
     }
 
-    // The left window was given another size, by whomever: a Nina whom it had pushed small comes back with the space, and is
-    // small again when it takes it again. `held`: something holds it under the size that the person wants, for now.
-    Move left(Stand at, bool held) {
-        if (!pushed_) return Move::None;
-        if (at.left == 2) return at.nina ? Move::NinaSmall : Move::None;
-        pushed_ = held;
-        return at.nina ? Move::None : Move::NinaOpen;
+    // The left window is `who`'s, at this size: a Nina whom it had pushed small comes back with the space, and is small again
+    // when it takes it again, another having had it between or not. `held`: something holds it under the size that the person
+    // wants, for now.
+    Move left(const std::string& who, Stand at, bool held) {
+        who_ = who;
+        if (at.left == 2 && pushers_.count(who)) return at.nina ? pushed_ = true, Move::NinaSmall : Move::None;
+        if (at.left && !held) push(false);
+        return std::exchange(pushed_, false) && !at.nina ? Move::NinaOpen : Move::None;
     }
 
-    bool pushed() const { return pushed_; }  // she is small, or would be, because of the left window and not by the person
+    bool pushed() const { return pushed_; }  // she is small because of the left window and not by the person
 
 private:
+    void push(bool so) { so ? void(pushers_.insert(who_)) : void(pushers_.erase(who_)); }
+    std::string who_;
     bool pushed_ = false;
+    std::set<std::string> pushers_;  // whose size, as the person wants it, is the whole screen
 };
 
 }  // namespace ivx::experience

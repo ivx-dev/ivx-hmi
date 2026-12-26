@@ -1,0 +1,22 @@
+% the radio has the pane: the film that Nina starts is in the middle and waits; asked for again by the person it is there still, and the radio stays
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +no_call
+do +able(radio)
+do +kind_is(stays)
+do +sight_is(gives_way)
+do +rank_is(second)
+do +car_is(parked)
+do +middle_quiet
+do +no_room_asked
+do +ask_pane(radio)
+run
+do -able(radio)
+do -sight_is(gives_way)
+do +able(film)
+do +sight_is(parked_only)
+do +claim_pane(film)
+run
+do +ask_pane(film)
+run

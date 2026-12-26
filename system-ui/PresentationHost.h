@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <tuple>
 
 namespace ivx::ui {
 
@@ -138,7 +139,7 @@ signals:
     // somebody is connected to it; else it opens in the middle.
     void paneAsked(const QString& feature);
     // A plugin that would like all that is free (its tip is `full`) is opened in the middle.
-    void viewOpened();
+    void viewOpened(const QString& feature);
     void changed();
     void sizesChanged();
     void markedChanged();
@@ -220,7 +221,7 @@ private:
     exp::Borders borders_;
     QString kept_;
     bool under_ = false;  // something holds the pane under the size that the person wants
-    std::pair<int, bool> told_;  // the pane's size and under_, as the borders know them
+    std::tuple<int, bool, QString> told_;  // the pane's size, under_ and whose it is, as the borders know them
     exp::Stand stand() const;
     exp::LeftCan leftCan() const;
     bool move(exp::Borders::Move move);

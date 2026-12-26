@@ -2,15 +2,20 @@
 member feature nav film radio weather
 do +front(home)
 do +pane_none
-do +not_attending
 do +no_call
-do +car_is(parked)
 do +able(film)
 do +kind_is(stays)
-do +rank_is(second)
 do +sight_is(parked_only)
+do +rank_is(second)
+do +car_is(parked)
+do +middle_quiet
+do +no_room_asked
 do +ask_pane(film)
 run
+do -able(film)
+do -kind_is(stays)
+do -sight_is(parked_only)
+do -rank_is(second)
 do +step(larger)
 run
 do -car_is(parked)

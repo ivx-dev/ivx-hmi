@@ -12,13 +12,15 @@ type car {parked}.                      % what is known of the car, from State M
 type unparked < car {ready driving not_known}.
 type size {folded}.                     % how much of the screen the left pane has: none; its own place; the middle too
 type out < size {beside over}.
-type kind {returns stays}.              % what its occupant does when the person makes it smaller (plugin.yaml)
-type sight {anytime gives_way parked_only}. % when its picture may be shown; gives_way: at any time, but not beside a view that would
+type kind {returns stays}.              % what its fold button means (plugin.yaml): not now, or put away
+type sight {gives_way anytime parked_only}. % when its picture may be shown; gives_way: at any time, but not beside a view that would
                                         % like all that is free (plugin.yaml, on_full: fold)
-type rank {first}.                     % its priority for the left pane (plugin.yaml, ivx-docs HMI 20.11d)
+type rank {first}.                      % its priority for the left pane (plugin.yaml, ivx-docs HMI 20.11d)
 type lower < rank {second unranked}.
-type way {larger smaller hide forth}.   % a step of the person's: the two swipes, the fold button or word, its own tab
-type reason {wanted barred in_call attention room}.
+type stance {put_away}.                 % what the person made of the application that has the pane: folded away until they ask for it;
+type held < stance {here set_aside}.    % nothing; or not now: folded away until they are done with what they turned to
+type way {larger smaller hide}.         % a step of the person's: the two swipes, and the fold button or word
+type reason {wanted barred in_call attention room not_now}.
 namespace exp produce (dyn).
 % STATE. Of every plugin exactly one of shut, docked, up; of the screen exactly one front; at most one plugin is up,
 % and one is up exactly when front(card).
@@ -60,49 +62,59 @@ pred dials(place) : exp.                % the dials are for Home, for the settin
 pred dials_none : exp.                  % they are for nothing
 pred typing : exp.
 pred no_typing : exp.
-% THE LEFT PANE (ivx-docs HMI 20.11a). STATE, when the host has put pane_none and not_attending beside front(home): exactly
-% one of pane_none and pane(F, K, V, N), and its occupant F is none of shut, docked, up; wants(S) exactly with an
-% occupant; exactly one of attending, opened and not_attending. Only a person's request changes wants.
+% THE LEFT PANE (ivx-docs HMI 20.11a to 20.11e). STATE, when the host has put pane_none beside front(home): of every
+% application exactly one of idle, pane, waits, away; exactly one of pane_none and pane(F, K, V, N), whose F is none of shut,
+% docked, up; with a pane exactly one wants(S) and one stance(T). Only a person's request changes S, or makes a T that is not here.
+pred idle(feature) : exp.               % it asks for nothing: not open, or no application for the pane
 pred pane_none : exp.
-pred pane(feature, kind, sight, rank) : exp.  % F has the left pane
-pred wants(size) : exp.                 % the size the person wants it to have
-pred attending : exp.                   % the person's attention is in the middle: on a card, the settings or Home
-pred opened : exp.                      % so it is, and a view that they opened there would like all that is free (20.11c)
-pred not_attending : exp.
+pred pane(feature, kind, sight, rank) : exp.              % F has the left pane
+pred wants(out) : exp.                  % the size the person wants it to have
+pred stance(stance) : exp.
+pred waits(feature, kind, sight, rank, out) : exp.        % F is open and another has the pane: it has it again when it may
+pred away(feature, kind, sight, rank, out) : exp.         % the person put F away, and another has the pane
 % READINGS for the pane: kind_is, sight_is and rank_is with ask_pane and claim_pane, from the plugin's descriptor; car_is with
-% ask_pane, step and pane_asked; with claim_pane also all that goes with claim.
+% these, seat_asked, step and pane_asked; earlier or later with seat_asked; one of each of the last two pairs with ask_pane,
+% claim_pane, step and pane_asked.
 pred kind_is(kind) : exp.
 pred sight_is(sight) : exp.
 pred rank_is(rank) : exp.
+pred earlier : exp.                     % it was opened before the one that has the pane
+pred later : exp.
+pred middle_turned : exp.               % the person's attention is on what is in the middle
+pred middle_quiet : exp.
+pred room_asked : exp.                  % what is up there would like all that is free, and was turned to after the occupant was opened
+pred no_room_asked : exp.
 % REQUESTS for the pane.
 pred ask_pane(feature) : exp.           % the person opens an application that asks for the pane, or taps its tab
-pred claim_pane(feature) : exp.         % Nina: a tool of such an application was called and succeeded
+pred claim_pane(feature) : exp.         % Nina: a tool of such an application was called and succeeded; her word is the person's
+pred seat_asked(feature) : exp.         % F waits: does it have the pane now? Asked of each that waits, after a change
+pred given_up(feature) : exp.           % F, which waits or was put away, is closed or gone
 pred step(way) : exp.                   % the person: two fingers on the pane, its fold button, or a word to Nina
-pred turned : exp.                      % the person touched the middle or spoke of it, or a card came up there for them
-pred view_opened : exp.                 % the person opens a view in the middle whose tip is `full`
-pred view_left : exp.                   % it is open still, and Home is in the middle
-pred turned_back : exp.                 % the card they turned to is closed, or nothing of that for the host's time
+pred quiet : exp.                       % the person is done with what they turned to
 pred pane_asked : exp.                  % whose is the pane and how large is it shown? Asked after a change
 % CONCLUSIONS for the pane.
 pred shows(feature, size) : exp.
 pred shows_none : exp.
 pred why(reason) : exp.                 % why it is shown so: wanted so, or what holds it under what is wanted
-pred in_middle(feature) : exp.          % the left pane is taken: it opens in the middle
-pred to_middle(feature) : exp.          % it had the left pane, and goes on in the middle
-pred moved : exp.                       % the step was taken
-pred unmoved : exp.                     % it was not: nothing would be seen of it, or it is not a swipe's to do
+pred in_middle(feature) : exp.          % another keeps the pane: it comes up in the middle
+pred to_middle(feature) : exp.          % it had the pane, and goes on in the middle
+pred moved : exp.                       % the step was taken, or its tab brought it back
+pred unmoved : exp.                     % the step was not taken: nothing would be seen of it, or it is not a swipe's to do
+pred to_pane : exp.                     % the person's attention is with the pane now
 % Between two rules of one request; none is left when the rules rest.
 pred asked(feature) : exp.
-pred forbidden(feature) : exp.
-pred weighing(feature) : exp.
-pred arriving(feature) : exp.
-pred coming(feature) : exp.
-pred heeded : exp.
+pred asking(who) : exp.
+pred weighing(feature, kind, sight, rank, out) : exp.
+pred trying(feature, kind, sight, rank, out) : exp.
+pred probe : exp.
+pred seat_open : exp.
+pred seat_held : exp.
+pred arriving(feature, kind, sight, rank, out) : exp.
 pred yields(feature) : exp.
 pred look : exp.
 pred free(feature) : exp.
 pred stepping(way) : exp.
-pred unheed : exp.
+#init idle(F) 1
 #init shut(F) 1
 stage act {
   %% {F} cannot be shown.
@@ -201,104 +213,116 @@ stage act {
   %% {F} cannot be shown.
   pane_unable [dyn] : ask_pane(F) * $unable(F) -o denied(F).
   %% {F} may be shown at any time.
-  pane_anytime [dyn] : ask_pane(F) * $able(F) * $sight_is(anytime) -o asked(F).
+  pane_anytime [dyn] : ask_pane(F) * $able(F) * $sight_is(anytime) -o asked(F) * asking(person).
   %% {F} may be shown at any time, and gives way to an opened view.
-  pane_gives_way [dyn] : ask_pane(F) * $able(F) * $sight_is(gives_way) -o asked(F).
+  pane_gives_way [dyn] : ask_pane(F) * $able(F) * $sight_is(gives_way) -o asked(F) * asking(person).
   %% {F}'s picture may be shown: the car is parked.
-  pane_parked [dyn] : ask_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(parked) -o asked(F).
-  %% {F}'s picture is shown only while the car is known to be parked, and it is not.
-  pane_forbidden [dyn] : ask_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(C) * C : unparked -o forbidden(F).
-  %% {F} has the pane, and nothing brings its picture now.
-  forbidden_has [dyn] : forbidden(F) * $pane(F, K, V, N) -o unmoved.
-  %% {F} is not opened now.
-  forbidden_shut [dyn] : forbidden(F) * $shut(F) -o denied(F).
-  %% {F} is not opened now: its glyph stays.
-  forbidden_glyph [dyn] : forbidden(F) * $docked(F) -o denied(F).
-  %% {F} is not taken out of the middle now.
-  forbidden_card [dyn] : forbidden(F) * $up(F) -o denied(F).
-  %% {F} has the pane already: the person asks for it again.
-  pane_same [dyn] : asked(F) * $pane(F, K, V, N) * by(F, W) -o by(F, person) * stepping(forth) * look.
-  %% The pane is free for {F}.
-  seat_free [dyn] : asked(F) * $pane_none -o arriving(F).
-  %% {G} has the pane: what is seen of it?
-  seat_weigh [dyn] : asked(F) * $pane(G, K, V, N) * F <> G -o weighing(F) * look.
-  %% Nothing is seen of {G}: the pane is free for {F}.
-  seat_unseen [dyn] : weighing(F) * shows(G, folded) * why(R) * pane(G, K, V, N) * by(G, W) * wants(S) -o shut(G) * pane_none * arriving(F).
-  %% {F} is of the first priority and has the pane before {G}, which goes on in the middle.
-  seat_first [dyn] : weighing(F) * shows(G, S) * S : out * why(R) * $rank_is(first) * pane(G, K, V, N) * N : lower * by(G, W) * wants(S2) -o shut(G) * pane_none * arriving(F) * to_middle(G).
-  %% {F} has a priority and has the pane before {G}, which has none and goes on in the middle.
-  seat_second [dyn] : weighing(F) * shows(G, S) * S : out * why(R) * $rank_is(second) * pane(G, K, V, unranked) * by(G, W) * wants(S2) -o shut(G) * pane_none * arriving(F) * to_middle(G).
-  %% {G} is of the first priority and keeps the pane: {F} opens in the middle.
-  seat_kept [dyn] : weighing(F) * shows(G, S) * S : out * why(R) * $rank_is(N) * $pane(G, K, V, first) -o in_middle(F).
-  %% {G} is of the second priority and {F} is not of the first: {G} keeps the pane, {F} opens in the middle.
-  seat_kept_second [dyn] : weighing(F) * shows(G, S) * S : out * why(R) * $rank_is(N) * N : lower * $pane(G, K, V, second) -o in_middle(F).
-  %% Neither has a priority, and {G} was first: {F} opens in the middle.
-  seat_kept_unranked [dyn] : weighing(F) * shows(G, S) * S : out * why(R) * $rank_is(unranked) * $pane(G, K, V, unranked) -o in_middle(F).
-  %% {F} is on its way into the pane.
-  pane_from_shut [dyn] : arriving(F) * shut(F) -o coming(F) * by(F, person).
-  %% {F} leaves its glyph for the pane.
-  pane_from_glyph [dyn] : arriving(F) * docked(F) * by(F, W) -o coming(F) * by(F, person).
-  %% {F} leaves the middle for the pane: Home.
-  pane_from_card [dyn] : arriving(F) * up(F) * by(F, W) * front(card) -o coming(F) * by(F, person) * front(home).
-  %% {F} has the pane, beside the middle.
-  seat [dyn] : coming(F) * pane_none * $kind_is(K) * $sight_is(V) * $rank_is(N) -o pane(F, K, V, N) * wants(beside) * heeded.
-  %% What was opened in the middle has no more than its place now.
-  heeded_opened [dyn] : heeded * opened -o attending.
-  %% Nothing in the middle has more than its place.
-  heeded_attending [dyn] : heeded * $attending -o ().
-  %% Their attention is not in the middle.
-  heeded_not [dyn] : heeded * $not_attending -o ().
-
-  %% {F} cannot be shown.
+  pane_parked [dyn] : ask_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(parked) -o asked(F) * asking(person).
+  %% {F}'s picture is shown only while the car is known to be parked, and it is not: it is not opened.
+  pane_forbidden [dyn] : ask_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(C) * C : unparked -o denied(F).
+  %% Nina's {F} cannot be shown.
   claim_pane_unable [dyn] : claim_pane(F) * $unable(F) -o denied(F).
-  %% {F} has the pane already: it is Nina's now, and as large as the person wants it.
-  claim_pane_same [dyn] : claim_pane(F) * $able(F) * $pane(F, K, V, N) * by(F, W) -o by(F, nina) * kept(F).
-  %% Nina's {F} is on its way into the pane, which is free.
-  claim_pane_shut [dyn] : claim_pane(F) * $able(F) * $pane_none * shut(F) -o coming(F) * by(F, nina).
-  %% Nina's {F} leaves its glyph for the pane, which is free.
-  claim_pane_glyph [dyn] : claim_pane(F) * $able(F) * $pane_none * docked(F) * by(F, W) -o coming(F) * by(F, nina).
-  %% Nina's {F} leaves the middle for the pane, which is free: Home.
-  claim_pane_card [dyn] : claim_pane(F) * $able(F) * $pane_none * up(F) * by(F, W) * front(card) -o coming(F) * by(F, nina) * front(home).
-  %% Nina's {F} is of the first priority and has the pane before {G}, which goes on in the middle.
-  claim_pane_first [dyn] : claim_pane(F) * $able(F) * $rank_is(first) * pane(G, K, V, N) * N : lower * by(G, W) * wants(S) -o claim_pane(F) * shut(G) * pane_none * to_middle(G).
-  %% Nina's {F} has a priority and has the pane before {G}, which has none and goes on in the middle.
-  claim_pane_second [dyn] : claim_pane(F) * $able(F) * $rank_is(second) * pane(G, K, V, unranked) * by(G, W) * wants(S) -o claim_pane(F) * shut(G) * pane_none * to_middle(G).
-  %% {G} is of the first priority and keeps the pane: Nina's {F} is a card in the middle.
-  claim_pane_kept [dyn] : claim_pane(F) * $able(F) * $pane(G, K, V, first) * F <> G -o claim(F).
-  %% {G} is of the second priority and Nina's {F} is not of the first: {F} is a card in the middle.
-  claim_pane_kept_second [dyn] : claim_pane(F) * $able(F) * $rank_is(N) * N : lower * $pane(G, K, V, second) * F <> G -o claim(F).
-  %% Neither has a priority, and {G} was first: Nina's {F} is a card in the middle.
-  claim_pane_kept_unranked [dyn] : claim_pane(F) * $able(F) * $rank_is(unranked) * $pane(G, K, V, unranked) * F <> G -o claim(F).
+  %% Nina's {F} may be shown at any time.
+  claim_pane_anytime [dyn] : claim_pane(F) * $able(F) * $sight_is(anytime) -o asked(F) * asking(nina).
+  %% Nina's {F} may be shown at any time, and gives way to an opened view.
+  claim_pane_gives_way [dyn] : claim_pane(F) * $able(F) * $sight_is(gives_way) -o asked(F) * asking(nina).
+  %% Nina's {F}'s picture may be shown: the car is parked.
+  claim_pane_parked [dyn] : claim_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(parked) -o asked(F) * asking(nina).
+  %% Nina's {F}'s picture is shown only while the car is known to be parked, and it is not: it is not opened.
+  claim_pane_forbidden [dyn] : claim_pane(F) * $able(F) * $sight_is(parked_only) * $car_is(C) * C : unparked -o denied(F).
+
+  %% {F} has the pane already and has its place whatever is opened.
+  pane_again_anytime [dyn] : asked(F) * asking(W) * $pane(F, K, anytime, N) * by(F, W2) * $stance(here) -o by(F, W) * kept(F).
+  %% {F} has the pane already.
+  pane_again_parked [dyn] : asked(F) * asking(W) * $pane(F, K, parked_only, N) * by(F, W2) * $stance(here) -o by(F, W) * kept(F).
+  %% {F} has the pane already, and nothing asks it for room.
+  pane_again_gives_way [dyn] : asked(F) * asking(W) * $pane(F, K, gives_way, N) * by(F, W2) * $stance(here) * $no_room_asked -o by(F, W) * kept(F).
+  %% {F} is folded away for the view in the middle: asked for now, it is beside that.
+  pane_again_room [dyn] : asked(F) * asking(W) * $pane(F, K, gives_way, N) * by(F, W2) * $stance(here) * $room_asked -o by(F, W) * moved.
+  %% {F} was put away by the person: it is there again, as large as it was wanted.
+  pane_again_put_away [dyn] : asked(F) * asking(W) * $pane(F, K, V, N) * by(F, W2) * stance(put_away) -o by(F, W) * stance(here) * moved.
+  %% "Not now" is over for {F}: the person asks for it.
+  pane_again_set_aside [dyn] : asked(F) * asking(W) * $pane(F, K, V, N) * by(F, W2) * stance(set_aside) -o by(F, W) * stance(here) * moved.
+  %% {F} waits for the pane: it comes up in the middle.
+  pane_again_waits [dyn] : asked(F) * asking(W) * $waits(F, K, V, N, S) -o in_middle(F).
+  %% {F} was put away and is asked for: whose is the pane?
+  pane_again_away [dyn] : asked(F) * away(F, K, V, N, S) -o weighing(F, K, V, N, S) * probe.
+  %% {F} is opened: whose is the pane?
+  opens [dyn] : asked(F) * idle(F) * $kind_is(K) * $sight_is(V) * $rank_is(N) -o weighing(F, K, V, N, beside) * probe.
+
+  %% The pane is nobody's.
+  seat_none [dyn] : probe * $pane_none -o seat_open.
+  %% {G} was put away by the person: the pane is free.
+  seat_put_away [dyn] : probe * pane(G, K, V, N) * by(G, W) * wants(S) * stance(put_away) -o shut(G) * away(G, K, V, N, S) * pane_none * seat_open.
+  %% {G}'s picture may not be shown now: the pane is free, and {G} waits.
+  seat_barred [dyn] : probe * pane(G, K, parked_only, N) * by(G, W) * wants(S) * stance(T) * T : held * $car_is(C) * C : unparked -o shut(G) * waits(G, K, parked_only, N, S) * pane_none * seat_open.
+  %% {G} has the pane, and the car is parked.
+  seat_parked [dyn] : probe * $pane(G, K, parked_only, N) * $stance(T) * T : held * $car_is(parked) -o seat_held.
+  %% {G} has the pane.
+  seat_anytime [dyn] : probe * $pane(G, K, anytime, N) * $stance(T) * T : held -o seat_held.
+  %% {G} has the pane, folded away for a view or not.
+  seat_gives_way [dyn] : probe * $pane(G, K, gives_way, N) * $stance(T) * T : held -o seat_held.
+
+  %% The pane is {F}'s.
+  weigh_open [dyn] : weighing(F, K, V, N, S) * seat_open -o arriving(F, K, V, N, S).
+  %% {F} is of the first priority and has the pane before {G}, which goes on in the middle.
+  weigh_first [dyn] : weighing(F, K, V, first, S) * seat_held * pane(G, K2, V2, N) * N : lower * by(G, W) * wants(S2) * stance(T) -o arriving(F, K, V, first, S) * shut(G) * waits(G, K2, V2, N, S2) * pane_none * to_middle(G).
+  %% {F} has a priority and has the pane before {G}, which has none and goes on in the middle.
+  weigh_second [dyn] : weighing(F, K, V, second, S) * seat_held * pane(G, K2, V2, unranked) * by(G, W) * wants(S2) * stance(T) -o arriving(F, K, V, second, S) * shut(G) * waits(G, K2, V2, unranked, S2) * pane_none * to_middle(G).
+  %% {G} is of the first priority and keeps the pane: {F} waits, in the middle.
+  kept_first [dyn] : weighing(F, K, V, N, S) * seat_held * asking(W) * $pane(G, K2, V2, first) -o waits(F, K, V, N, S) * in_middle(F).
+  %% {G} is of the second priority and {F} is not of the first: {F} waits, in the middle.
+  kept_second [dyn] : weighing(F, K, V, N, S) * N : lower * seat_held * asking(W) * $pane(G, K2, V2, second) -o waits(F, K, V, N, S) * in_middle(F).
+  %% Neither has a priority, and {G} was first: {F} waits, in the middle.
+  kept_unranked [dyn] : weighing(F, K, V, unranked, S) * seat_held * asking(W) * $pane(G, K2, V2, unranked) -o waits(F, K, V, unranked, S) * in_middle(F).
+
+  %% {F} waits: may it have the pane now?
+  try_anytime [dyn] : seat_asked(F) * waits(F, K, anytime, N, S) -o trying(F, K, anytime, N, S) * probe.
+  %% {F}, which gives way to an opened view, waits: may it have the pane now?
+  try_gives_way [dyn] : seat_asked(F) * waits(F, K, gives_way, N, S) -o trying(F, K, gives_way, N, S) * probe.
+  %% {F} waits and the car is parked: may it have the pane now?
+  try_parked [dyn] : seat_asked(F) * waits(F, K, parked_only, N, S) * $car_is(parked) -o trying(F, K, parked_only, N, S) * probe.
+  %% {F} waits, and its picture may not be shown now.
+  try_barred [dyn] : seat_asked(F) * $waits(F, K, parked_only, N, S) * $car_is(C) * C : unparked -o ().
+  %% The pane is {F}'s again.
+  tried_open [dyn] : trying(F, K, V, N, S) * seat_open -o arriving(F, K, V, N, S) * asking(person).
+  %% {F} is of the first priority: {G} waits.
+  tried_first [dyn] : trying(F, K, V, first, S) * seat_held * pane(G, K2, V2, N) * N : lower * by(G, W) * wants(S2) * stance(T) -o arriving(F, K, V, first, S) * asking(person) * shut(G) * waits(G, K2, V2, N, S2) * pane_none.
+  %% {F} has a priority and {G} has none: {G} waits.
+  tried_second [dyn] : trying(F, K, V, second, S) * seat_held * pane(G, K2, V2, unranked) * by(G, W) * wants(S2) * stance(T) -o arriving(F, K, V, second, S) * asking(person) * shut(G) * waits(G, K2, V2, unranked, S2) * pane_none.
+  %% {F} was opened before {G}, which has the same priority: {G} waits.
+  tried_earlier [dyn] : trying(F, K, V, N, S) * seat_held * $earlier * pane(G, K2, V2, N) * by(G, W) * wants(S2) * stance(T) -o arriving(F, K, V, N, S) * asking(person) * shut(G) * waits(G, K2, V2, N, S2) * pane_none.
+  %% {G} was there before {F}, which has the same priority and waits on.
+  tried_later [dyn] : trying(F, K, V, N, S) * seat_held * $later * $pane(G, K2, V2, N) -o waits(F, K, V, N, S).
+  %% {G} is of the first priority: {F} waits on.
+  tried_under_first [dyn] : trying(F, K, V, N, S) * N : lower * seat_held * $pane(G, K2, V2, first) -o waits(F, K, V, N, S).
+  %% {G} has a priority and {F} has none: {F} waits on.
+  tried_under_second [dyn] : trying(F, K, V, unranked, S) * seat_held * $pane(G, K2, V2, second) -o waits(F, K, V, unranked, S).
+
+  %% {F} has the pane.
+  pane_from_shut [dyn] : arriving(F, K, V, N, S) * asking(W) * pane_none * shut(F) -o pane(F, K, V, N) * wants(S) * stance(here) * by(F, W).
+  %% {F} leaves its glyph and has the pane.
+  pane_from_glyph [dyn] : arriving(F, K, V, N, S) * asking(W) * pane_none * docked(F) * by(F, W2) -o pane(F, K, V, N) * wants(S) * stance(here) * by(F, W).
+  %% {F} leaves the middle and has the pane: Home.
+  pane_from_card [dyn] : arriving(F, K, V, N, S) * asking(W) * pane_none * up(F) * by(F, W2) * front(card) -o pane(F, K, V, N) * wants(S) * stance(here) * by(F, W) * front(home).
 
   %% {F} is closed: the pane is nobody's.
-  close_pane [dyn] : close(F) * pane(F, K, V, N) * by(F, W) * wants(S) -o shut(F) * pane_none.
+  close_pane [dyn] : close(F) * pane(F, K, V, N) * by(F, W) * wants(S) * stance(T) -o shut(F) * idle(F) * pane_none.
   %% {F} is gone: the pane is nobody's.
-  gone_pane [dyn] : gone(F) * pane(F, K, V, N) * by(F, W) * wants(S) -o shut(F) * pane_none.
+  gone_pane [dyn] : gone(F) * pane(F, K, V, N) * by(F, W) * wants(S) * stance(T) -o shut(F) * idle(F) * pane_none.
+  %% {F} waits for the pane no longer.
+  given_up_waits [dyn] : given_up(F) * waits(F, K, V, N, S) -o idle(F).
+  %% {F}, which was put away, is closed.
+  given_up_away [dyn] : given_up(F) * away(F, K, V, N, S) -o idle(F).
 
-  %% The person's attention is in the middle.
-  turn [dyn] : turned * not_attending -o attending.
-  %% It is there already.
-  turn_again [dyn] : turned * $attending -o ().
-  %% It is there, on what they opened.
-  turn_opened [dyn] : turned * $opened -o ().
-  %% Their attention has left the middle.
-  turn_back [dyn] : turned_back * attending -o not_attending.
-  %% It had left already.
-  turn_back_again [dyn] : turned_back * $not_attending -o ().
-  %% Their attention has left the middle, and what they had opened there is gone.
-  turn_back_opened [dyn] : turned_back * opened -o not_attending.
-  %% They open a view that would like all that is free.
-  view_opens [dyn] : view_opened * not_attending -o opened.
-  %% Their attention was in the middle: they open a view there that would like all that is free.
-  view_opens_there [dyn] : view_opened * attending -o opened.
-  %% They open another such view.
-  view_opens_again [dyn] : view_opened * $opened -o ().
-  %% They are at Home: the view that they opened needs no room.
-  view_leaves [dyn] : view_left * opened -o attending.
-  %% No view of theirs had more than its place.
-  view_leaves_attending [dyn] : view_left * $attending -o ().
-  %% No view of theirs had more than its place, and their attention is elsewhere.
-  view_leaves_not [dyn] : view_left * $not_attending -o ().
+  %% "Not now" is over: the person is done with what they turned to.
+  quiet_set_aside [dyn] : quiet * stance(set_aside) -o stance(here).
+  %% What the person put away stays away.
+  quiet_put_away [dyn] : quiet * $stance(put_away) -o ().
+  %% Nothing was folded away by the person.
+  quiet_here [dyn] : quiet * $stance(here) -o ().
+  %% The pane is nobody's.
+  quiet_none [dyn] : quiet * $pane_none -o ().
 
   %% What does the pane show?
   pane_look [dyn] : pane_asked -o look.
@@ -310,75 +334,51 @@ stage act {
   look_parked [dyn] : look * $pane(F, K, parked_only, N) * $car_is(parked) -o free(F).
   %% {F} may be shown at any time, and has its place whatever is opened.
   look_anytime [dyn] : look * $pane(F, K, anytime, N) -o free(F).
-  %% {F} gives way to an opened view, and there is none.
-  look_gives_way [dyn] : look * $pane(F, K, gives_way, N) * $not_attending -o free(F).
-  %% {F} gives way to an opened view: what has their attention is none.
-  look_gives_way_attending [dyn] : look * $pane(F, K, gives_way, N) * $attending -o free(F).
-  %% {F} gives way to the view that the person opened.
-  look_gives_way_opened [dyn] : look * $pane(F, K, gives_way, N) * $opened -o yields(F).
-  %% {F} is folded away for the opened view.
-  see_room [dyn] : yields(F) * $wants(S) * S : out -o shows(F, folded) * why(room).
-  %% {F} was folded away already, as the person wants.
-  see_room_folded [dyn] : yields(F) * $wants(folded) -o shows(F, folded) * why(wanted).
-  %% {F} is folded away, as the person wants.
-  see_folded [dyn] : free(F) * $wants(folded) -o shows(F, folded) * why(wanted).
+  %% {F} gives way to a view that asks for room, and there is none.
+  look_gives_way [dyn] : look * $pane(F, K, gives_way, N) * $no_room_asked -o free(F).
+  %% {F} gives way to the view that the person turned to after it.
+  look_room [dyn] : look * $pane(F, K, gives_way, N) * $room_asked -o yields(F).
+  %% {F} is folded away for that view.
+  see_room [dyn] : yields(F) * $stance(here) -o shows(F, folded) * why(room).
+  %% {F} was put away already, by the person.
+  see_room_put_away [dyn] : yields(F) * $stance(put_away) -o shows(F, folded) * why(wanted).
+  %% {F} was folded away already: not now.
+  see_room_set_aside [dyn] : yields(F) * $stance(set_aside) -o shows(F, folded) * why(not_now).
+  %% {F} is put away, as the person wants.
+  see_put_away [dyn] : free(F) * $stance(put_away) -o shows(F, folded) * why(wanted).
+  %% {F} is folded away: not now.
+  see_set_aside [dyn] : free(F) * $stance(set_aside) -o shows(F, folded) * why(not_now).
   %% {F} is beside the middle, as the person wants.
-  see_beside [dyn] : free(F) * $wants(beside) -o shows(F, beside) * why(wanted).
+  see_beside [dyn] : free(F) * $stance(here) * $wants(beside) -o shows(F, beside) * why(wanted).
   %% {F} is wanted over the middle, and a call has it: beside it while the call lasts.
-  see_call [dyn] : free(F) * $wants(over) * $call -o shows(F, beside) * why(in_call).
+  see_call [dyn] : free(F) * $stance(here) * $wants(over) * $call -o shows(F, beside) * why(in_call).
   %% {F} is wanted over the middle, where the person's attention is: beside it until that has left.
-  see_attention [dyn] : free(F) * $wants(over) * $no_call * $attending -o shows(F, beside) * why(attention).
-  %% {F} is wanted over the middle, where the person opened a view: beside it until their attention has left it.
-  see_opened [dyn] : free(F) * $wants(over) * $no_call * $opened -o shows(F, beside) * why(attention).
+  see_attention [dyn] : free(F) * $stance(here) * $wants(over) * $no_call * $middle_turned -o shows(F, beside) * why(attention).
   %% {F} is over the middle, as the person wants.
-  see_over [dyn] : free(F) * $wants(over) * $no_call * $not_attending -o shows(F, over) * why(wanted).
+  see_over [dyn] : free(F) * $stance(here) * $wants(over) * $no_call * $middle_quiet -o shows(F, over) * why(wanted).
 
   %% A step of the person's is a step from what they see.
   step_begin [dyn] : step(D) * $pane(F, K, V, N) -o stepping(D) * look.
-  %% {F}'s picture may not be shown now: no step brings it.
-  step_barred [dyn] : stepping(D) * shows(F, S) * why(barred) -o unmoved.
-  %% {F} was folded away: beside the middle.
-  larger_folded [dyn] : stepping(larger) * shows(F, folded) * why(wanted) * wants(folded) -o wants(beside) * moved * heeded.
-  %% {F} was folded away for an opened view: the person calls it back beside that.
-  larger_room [dyn] : stepping(larger) * shows(F, folded) * why(room) * opened -o attending * moved.
-  %% {F} was folded away for an opened view: its tab brings it back beside that.
-  forth_room [dyn] : stepping(forth) * shows(F, folded) * why(room) * opened -o attending * moved.
-  %% {F} is folded away for an opened view: there is nothing smaller.
-  smaller_room [dyn] : stepping(smaller) * shows(F, folded) * why(room) -o unmoved.
-  %% {F} is folded away for an opened view: it is out of sight already.
-  hide_room [dyn] : stepping(hide) * shows(F, folded) * why(room) -o unmoved.
+  %% Nothing is seen of {F}: no step moves it. Its tab brings it back.
+  step_unseen [dyn] : stepping(D) * shows(F, folded) * why(R) -o unmoved.
   %% {F} was beside the middle: over it, and the person's attention is with it.
-  larger_beside [dyn] : stepping(larger) * shows(F, beside) * why(wanted) * wants(beside) * $no_call -o wants(over) * unheed.
+  larger_beside [dyn] : stepping(larger) * shows(F, beside) * why(wanted) * wants(beside) * $no_call -o wants(over) * moved * to_pane.
   %% {F} is beside the middle and a call has the middle: it stays.
   larger_beside_call [dyn] : stepping(larger) * shows(F, beside) * why(wanted) * $call -o unmoved.
-  %% {F} stepped aside for what was in the middle: the person calls it back over it.
-  larger_attention [dyn] : stepping(larger) * shows(F, beside) * why(attention) -o unheed.
+  %% {F} stepped aside for what is in the middle: the person calls it back over it.
+  larger_attention [dyn] : stepping(larger) * shows(F, beside) * why(attention) -o moved * to_pane.
   %% {F} stepped aside for a call: it stays there while the call lasts.
   larger_call [dyn] : stepping(larger) * shows(F, beside) * why(in_call) -o unmoved.
   %% {F} is over the middle: there is nothing larger.
-  larger_over [dyn] : stepping(larger) * shows(F, over) * why(wanted) -o unmoved.
-  %% Their attention is with the pane now.
-  unheed_attending [dyn] : unheed * attending -o not_attending * moved.
-  %% Their attention is with the pane now, not with what they had opened.
-  unheed_opened [dyn] : unheed * opened -o not_attending * moved.
-  %% Their attention was not in the middle.
-  unheed_not [dyn] : unheed * $not_attending -o moved.
-  %% {F} was over the middle and stays as it is put: beside the middle.
-  smaller_over_stays [dyn] : stepping(smaller) * shows(F, over) * why(wanted) * $pane(F, stays, V, N) * wants(over) -o wants(beside) * moved.
-  %% {F} was over the middle and returns: not now. It is beside the middle until the person's attention has left that.
-  smaller_over_returns [dyn] : stepping(smaller) * shows(F, over) * why(wanted) * $pane(F, returns, V, N) * not_attending -o attending * moved.
-  %% {F} was beside the middle and stays as it is put: folded away.
-  smaller_beside_stays [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, stays, V, N) * wants(S) -o wants(folded) * moved.
-  %% {F} returns: no swipe takes it off the screen.
-  smaller_beside_returns [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, returns, V, N) -o unmoved.
-  %% {F} is folded away: there is nothing smaller.
-  smaller_folded [dyn] : stepping(smaller) * shows(F, folded) * why(wanted) -o unmoved.
-  %% {F} is folded away, by its button or the person's word.
-  hide_out [dyn] : stepping(hide) * shows(F, S) * S : out * why(R) * wants(S2) -o wants(folded) * moved.
-  %% {F} is folded away already.
-  hide_folded [dyn] : stepping(hide) * shows(F, folded) * why(wanted) -o unmoved.
-  %% {F} was folded away and the person asks for it: beside the middle.
-  forth_folded [dyn] : stepping(forth) * shows(F, folded) * why(wanted) * wants(folded) -o wants(beside) * moved * heeded.
-  %% {F} is on the screen already.
-  forth_out [dyn] : stepping(forth) * shows(F, S) * S : out * why(R) -o kept(F).
+  larger_over [dyn] : stepping(larger) * shows(F, over) * why(R) -o unmoved.
+  %% {F} was over the middle: beside it, and it stays so.
+  smaller_over [dyn] : stepping(smaller) * shows(F, over) * why(R) * wants(over) -o wants(beside) * moved.
+  %% {F} is of the first priority: no swipe takes it off the screen.
+  smaller_first [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, K, V, first) -o unmoved.
+  %% {F} was beside the middle: put away.
+  smaller_beside [dyn] : stepping(smaller) * shows(F, beside) * why(R) * $pane(F, K, V, N) * N : lower * stance(here) * wants(S) -o stance(put_away) * wants(beside) * moved.
+  %% {F} is put away, by its button or the person's word.
+  hide_stays [dyn] : stepping(hide) * shows(F, S) * S : out * why(R) * $pane(F, stays, V, N) * stance(here) -o stance(put_away) * moved.
+  %% Not now, says the person of {F}, by its button or a word: it is folded away until they are done with what they turned to.
+  hide_returns [dyn] : stepping(hide) * shows(F, S) * S : out * why(R) * $pane(F, returns, V, N) * stance(here) -o stance(set_aside) * moved.
 }

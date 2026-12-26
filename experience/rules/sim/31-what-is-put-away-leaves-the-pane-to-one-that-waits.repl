@@ -1,0 +1,49 @@
+% the radio waits for a film, which the person puts away: the radio has the pane; the film's tab: in the middle now; closed there, it waits no more
+member feature nav film radio weather
+do +front(home)
+do +pane_none
+do +no_call
+do +able(film)
+do +kind_is(stays)
+do +sight_is(parked_only)
+do +rank_is(second)
+do +car_is(parked)
+do +middle_quiet
+do +no_room_asked
+do +ask_pane(film)
+run
+do -able(film)
+do -sight_is(parked_only)
+do +able(radio)
+do +sight_is(gives_way)
+do +ask_pane(radio)
+run
+do -able(radio)
+do -kind_is(stays)
+do -sight_is(gives_way)
+do -rank_is(second)
+do +step(hide)
+run
+do -middle_quiet
+do -no_room_asked
+do +later
+do +seat_asked(radio)
+run
+do -later
+do +able(film)
+do +kind_is(stays)
+do +sight_is(parked_only)
+do +rank_is(second)
+do +middle_quiet
+do +no_room_asked
+do +ask_pane(film)
+run
+do -able(film)
+do -kind_is(stays)
+do -sight_is(parked_only)
+do -rank_is(second)
+do -car_is(parked)
+do -middle_quiet
+do -no_room_asked
+do +given_up(film)
+run
