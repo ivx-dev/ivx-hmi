@@ -29,6 +29,9 @@ public:
     Swipe(QQuickWindow* window, std::function<int(QPointF)> at, std::function<void(int, int)> step, QObject* parent = nullptr)
         : QObject(parent), window_(window), at_(std::move(at)), step_(std::move(step)) {}
 
+    // Whose a swipe is whose two fingers came down on different windows; without it, or negative: nobody's, and it is none.
+    std::function<int(int, int)> between;
+
     // Every event of the window goes through it first. True: it is the swipe's, and nobody else gets it.
     bool takes(QEvent* event) {
         if (telling_) return false;
@@ -61,6 +64,8 @@ private:
         int window, way;
     };
 
+    int over(int a, int b) const { return a == b ? a : a < 0 || b < 0 || !between ? -1 : between(a, b); }
+
     static int way(const Finger& f) {
         const auto went = f.to - f.from;
         return std::abs(went.x()) < Far || std::abs(went.x()) < 2 * std::abs(went.y()) ? 0 : went.x() > 0 ? 1 : -1;
@@ -80,7 +85,7 @@ private:
         if (!found_ && fingers_.size() == 2) {
             const auto a = fingers_.cbegin().value(), b = std::next(fingers_.cbegin()).value();
             if (const int to = way(a); to && to == way(b))
-                if (const int window = at_(a.from); window >= 0 && window == at_(b.from)) {
+                if (const int window = over(at_(a.from), at_(b.from)); window >= 0) {
                     found_ = Found{window, to};
                     tell(event->pointingDevice());
                 }

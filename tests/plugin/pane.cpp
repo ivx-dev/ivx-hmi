@@ -120,6 +120,11 @@ int main(int argc, char** argv) {
         CHECK(shell.layout.pane() == Size::Container);
     }
     CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500) && shell.host.active() == "radio.full");  // not touched: it stays open underneath
+    // Asked for again while it is under there: it is seen, and not only said to be open. By a word, and by Nina's own tool.
+    shell.host.select("radio.full", "persona");
+    CHECK(is(Size::Container) && shell.host.active() == "radio.full" && wait([&] { return shell.layout.pane() == Size::Over; }, 2500));
+    shell.experience->claim({"asked", 1, shell.host.projection().epoch, "radio", "tool", "asked", false});
+    CHECK(is(Size::Container) && shell.host.active() == "radio.full" && wait([&] { return shell.layout.pane() == Size::Over; }, 2500));
     shell.host.close({}, "persona");
     CHECK(wait([&] { return shell.host.mode() == "home" && shell.layout.pane() == Size::Over; }));
     shell.host.settings();
@@ -241,6 +246,29 @@ int main(int argc, char** argv) {
         CHECK(at("orb").x() > 0);
         swipe(-1, at("orb").x());  // and by her sign she is open
         CHECK(stands(455, 455, true));
+        // Her sign is small: one finger is on it and the other beside it, or both beside it. It is hers all the same.
+        const auto from_sign = [&](const char* sign, QPoint second) {
+            const QPoint a = at(sign), b = a + second, way(-120, 0);
+            for (int i = 0; i <= 4; ++i) {
+                auto touch = QTest::touchEvent(shell.window, screen.get());
+                i ? touch.move(0, a + way * i / 4).move(1, b + way * i / 4) : touch.press(0, a).press(1, b);
+            }
+            QTest::touchEvent(shell.window, screen.get()).release(0, a + way).release(1, b + way);
+        };
+        for (const QPoint second : {QPoint(0, 60), QPoint(-50, 20), QPoint(0, 20)}) {
+            shell.host.minimize();
+            CHECK(stands(640, 640, false));
+            from_sign("orb", second);
+            CHECK(stands(455, 455, true));
+            swipe(1);
+            CHECK(stands(910, 0, true));
+            shell.host.minimize();
+            CHECK(stands(1280, 0, false));
+            from_sign("pane.nina", second);
+            CHECK(stands(910, 0, true));
+            swipe(-1);
+            CHECK(stands(455, 455, true));
+        }
         const QPoint from(300, 200), to(450, 205);  // Ctrl and a drag of the mouse: the same step
         QTest::mousePress(shell.window, Qt::LeftButton, Qt::ControlModifier, from);
         QTest::mouseRelease(shell.window, Qt::LeftButton, Qt::ControlModifier, to);
