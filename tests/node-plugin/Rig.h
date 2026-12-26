@@ -135,8 +135,13 @@ struct Rig {
     // What the vehicle's stand-in and the simulated one say from now on: vehicle/README.md.
     bool vehicle(const QByteArray& lines) const {
         const bool good = write(root + "/vehicle", lines);
-        if (simulated_) QTest::qWait(400);  // it reads them ten times a second, and is so when this returns
-        return good;
+        if (!good || !simulated_) return good;
+        QTest::qWait(400);  // it reads them ten times a second, and the Databroker tells who listens
+        const auto so = [&] {
+            QFile file(root + "/vehicle.so");
+            return file.open(QIODevice::ReadOnly) && file.readAll() == lines;
+        };
+        return wait(so, 15000);
     }
     bool area(const char* words) const { return vehicle(QByteArray("area ") + words + "\n"); }
     int vehiclePid() const { return pidOf(vehicle_); }

@@ -3,7 +3,8 @@
 // It starts the Databroker on the socket file SOCKET, and another one when that ends. It publishes what the file LINES says,
 // read again each time, ten times a second, and carries out what it is asked for 300 ms later (README.md, "The simulator").
 // TOKEN is the file of the token that may set something: made here, and gone while nobody may.
-// What reached the vehicle to be carried out is a line each in the file LINES.carried.
+// What reached the vehicle to be carried out is a line each in the file LINES.carried. What of LINES is so by now, published and
+// with the Databroker's yes to who carries it out, is in the file LINES.so: the Databroker lets go of the one before when it likes.
 #include "Databroker.h"
 
 #include <algorithm>
@@ -82,14 +83,18 @@ int main(int argc, char** argv) {
     for (const auto& path : Paths)
         if (path.settable) leaves.push_back(path.leaf);
     std::unique_ptr<test::Carrier> carrier;
+    std::optional<std::string> so;
 
     for (;; std::this_thread::sleep_for(100ms)) {
-        if (::waitpid(databroker.pid, nullptr, WNOHANG) == databroker.pid) databroker.start();
+        if (::waitpid(databroker.pid, nullptr, WNOHANG) == databroker.pid) databroker.start(), so.reset();
         std::string how;
         std::map<std::string, std::vector<std::string>> air;
         bool said = false;
         std::vector<std::vector<std::string>> signals;
-        std::ifstream file(lines);
+        std::stringstream file;
+        file << std::ifstream(lines).rdbuf();
+        const auto all = file.str();
+        file.clear();
         for (std::string line; std::getline(file, line);) {
             std::istringstream in(line);
             std::string what, name;
@@ -150,7 +155,12 @@ int main(int argc, char** argv) {
         }
         if (how != "away" && !carrier) {
             carrier = std::make_unique<test::Carrier>(provider, leaves, carry);
-            if (!carrier->ready) carrier.reset();
+            if (!carrier->ready) carrier.reset();  // the next round asks again
+        }
+        if ((how == "away" || carrier) && so != all) {
+            std::ofstream(lines + ".so.new") << all;
+            std::filesystem::rename(lines + ".so.new", lines + ".so");
+            so = all;
         }
     }
 }
