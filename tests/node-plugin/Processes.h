@@ -27,9 +27,11 @@ struct Child {
 };
 
 struct Core : Child {
-    Core(const QString& program, const QString& root) : Child(program, {root + "/plugins", root + "/services"}) {
+    Core(const QString& program, const QString& root) : Child(program, {root + "/plugins", root + "/services"}, {}, true) {
         if (!QTest::qWaitFor([this] { return seen.contains("listening"); }, 10000)) qFatal("no IVI Core");
     }
+    // How often it has said this in its log.
+    int logs(const QByteArray& line) const { return int(logged.split('\n').count(line)); }
     QString ask(const QString& command) {
         const auto from = seen.size();
         process.write(command.toUtf8() + "\n");

@@ -118,8 +118,11 @@ Content {
         }
         profile: content.profile
         backgroundColor: "transparent"
-        userScripts.collection: content.before === "" ? [] : [{name: "before", sourceCode: content.before,
-            injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld}]
+        // `shut`: calls between browsers and WebTransport would leave the car without WebPages.cpp being asked. They are taken from
+        // our own documents, and a host's frame is left as it is. Not closed by this: an empty frame that a page makes, a worker.
+        userScripts.collection: [{name: "shut", sourceCode: "if (!/^http/.test(location.protocol)) for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) delete globalThis[name]",
+            injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld, runsOnSubFrames: true}].concat(content.before === "" ? [] : [
+            {name: "before", sourceCode: content.before, injectionPoint: WebEngineScript.DocumentCreation, worldId: WebEngineScript.MainWorld}])
         url: content.address
         settings.javascriptCanOpenWindows: false
         settings.localStorageEnabled: content.before !== ""   // a finished page counts on it; the profile keeps it in memory only
@@ -129,8 +132,15 @@ Content {
         settings.errorPageEnabled: false
         onContextMenuRequested: request => request.accepted = true
         onJavaScriptDialogRequested: request => { request.accepted = true; request.dialogReject() }
+        onFileDialogRequested: request => { request.accepted = true; request.dialogReject() }
+        onColorDialogRequested: request => { request.accepted = true; request.dialogReject() }
+        onAuthenticationDialogRequested: request => { request.accepted = true; request.dialogReject() }
+        onPermissionRequested: permission => permission.deny()
+        onNewWindowRequested: request => content.link.refused(request.requestedUrl)     // and none is opened
         onNavigationRequested: request => {
-            if (request.isMainFrame ? request.url.toString().split("#")[0] !== content.address.toString() : !content.link.framed(request.url)) request.reject()
+            if (request.isMainFrame ? request.url.toString().split("#")[0] === content.address.toString() : content.link.framed(request.url)) return
+            request.reject()
+            content.link.refused(request.url)
         }
         onLoadingChanged: info => {
             if (info.status === WebEngineView.LoadStartedStatus) {

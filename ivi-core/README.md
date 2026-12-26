@@ -165,6 +165,10 @@ card may have one button of Core's at the end of its line, and then stands over 
 - `ivx-card://NAME/FILE` is that plugin's `web/FILE`, answered in the process: no socket. Of the network a page, and a frame of such
   a host in it, reaches its plugin's `hosts` by https; every other address is blocked before it leaves the process, and a page reaches no other
   plugin's. `IVX_PAGES_ADDRESS` (https://…, or http://localhost:… as Nina Live's own page) is what such a frame gets as its Referer, by which YouTube asks who shows it. Where it is not set, no host is reached and `ivx.named` is false. Nothing of a page is kept.
+- Each request that a page is refused is one line in the log, `the page NAME asked for SCHEME://HOST: refused`, without the rest of the address; past 20
+  in a minute they are counted, each page for itself. A `file:` address is refused by the engine before that, in a message of its own. Not closed yet: a
+  `preconnect` opens a connection to any name, without a request; WebRTC (over TCP) and WebTransport are taken from a page's own document, and an empty
+  frame that it makes has them again, a worker WebTransport. `tests/node-plugin/own/counter_probe.cpp` tries all ways out and says these.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
   standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,

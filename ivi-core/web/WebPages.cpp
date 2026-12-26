@@ -15,6 +15,7 @@
 
 #include <QBuffer>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -104,6 +105,41 @@ void answer(Job* job, const QJsonObject& with) {
     job->reply("application/json", body);
 }
 
+// One line in the log for each request that a page is refused: whose page, and the scheme and host asked for. Nothing else of
+// the address, which may hold what is private. A page that goes on asking fills nothing: past Lines in a minute they are
+// counted, for each page by itself, so none hides another's.
+class Refusals {
+public:
+    void say(const QString& page, const QUrl& to) {
+        look();
+        auto& its = pages_[page];
+        if (its.said == 0) its.since.start();
+        if (its.said == Lines) return void(++its.more);
+        ++its.said;
+        qWarning("the page %s asked for %s://%s: refused", qPrintable(page), qPrintable(to.scheme().left(20)), qPrintable(to.host(QUrl::FullyEncoded).left(100)));
+    }
+    void look() {  // each second
+        for (auto at = pages_.begin(); at != pages_.end();) {
+            const auto& [page, its] = *at;
+            if (!its.since.hasExpired(60000)) {
+                ++at;
+                continue;
+            }
+            if (its.more) qWarning("the page %s: %lld more requests refused within a minute", qPrintable(page), its.more);
+            at = pages_.erase(at);
+        }
+    }
+
+private:
+    static constexpr int Lines = 20;
+    struct Page {
+        QElapsedTimer since;
+        int said = 0;
+        qint64 more = 0;
+    };
+    std::map<QString, Page> pages_;  // names of plugins, so a few
+};
+
 // What scrolls and has this in it.
 QQuickItem* listAround(const QQuickItem* view) {
     for (auto* over = view ? view->parentItem() : nullptr; over; over = over->parentItem())
@@ -131,6 +167,8 @@ public:
     using QObject::QObject;
     QStringList hosts;  // the plugin's
     WebPages::Other other;  // of the page of the settings; else none
+    std::function<void(const QUrl&)> refusal;
+    Q_INVOKABLE void refused(const QUrl& to) const { if (refusal) refusal(to); }
     // Whether a frame within the page may go there.
     Q_INVOKABLE bool framed(const QUrl& to) const { return to.scheme() == "about" || reaches(hosts, to); }
     static bool reaches(const QStringList& hosts, const QUrl& to) {
@@ -305,7 +343,7 @@ public:
 class Shut final : public QWebEngineUrlRequestInterceptor {
 public:
     bool named() const { return !us_.isEmpty(); }
-    explicit Shut(const Pages& pages) : pages_(pages) {
+    Shut(const Pages& pages, Refusals& refusals) : pages_(pages), refusals_(refusals) {
         const QUrl us(qEnvironmentVariable("IVX_PAGES_ADDRESS"), QUrl::StrictMode);
         const bool own = us.scheme() == "http" && us.host() == "localhost";
         if (us.isValid() && (own || us.scheme() == "https") && !us.host().isEmpty()) us_ = us.toEncoded();
@@ -316,21 +354,33 @@ private:
         const auto to = info.requestUrl(), by = info.initiator();
         if (to.scheme() == "data" || to.scheme() == "blob") return;
         if (to.scheme() == Scheme) {  // a page's own, and not what a host sent into its frame
-            if (!by.isEmpty() && (by.scheme() != Scheme || by.host() != to.host())) info.block(true);
+            // Nobody asks for a view's first page. What is asked in nobody's name otherwise comes from a frame that hides whose it is.
+            const bool first = by.isEmpty() && info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeMainFrame;
+            if (!first && (by.scheme() != Scheme || by.host() != to.host())) refuse(info);
             return;
         }
-        if (us_.isEmpty()) return info.block(true);  // nobody has said who shows it: then nobody outside is asked
+        if (us_.isEmpty()) return refuse(info);  // nobody has said who shows it: then nobody outside is asked
         // Who asks is a page, or what a host of a page's plugin sent: that is only in a frame of this page.
         const bool page = by.scheme() == Scheme;
         const bool may = std::any_of(pages_.pages.begin(), pages_.pages.end(), [&](const auto& one) {
             const auto& [name, its] = one;
             return its.link && (page ? by.host() == name : PageLink::reaches(its.link->hosts, by)) && PageLink::reaches(its.link->hosts, to);
         });
-        if (!may) return info.block(true);
+        if (!may) return refuse(info);
         if (page && info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeSubFrame) info.setHttpHeader("Referer", us_);
     }
 
+    void refuse(QWebEngineUrlRequestInfo& info) const {
+        info.block(true);
+        const auto by = info.initiator(), over = info.firstPartyUrl();
+        QString page = by.scheme() == Scheme ? by.host() : over.scheme() == Scheme ? over.host() : QString();
+        for (const auto& [name, its] : pages_.pages)  // a frame of one of its hosts
+            if (page.isEmpty() && its.link && PageLink::reaches(its.link->hosts, by)) page = name;
+        refusals_.say(pages_.pages.count(page) ? page : "(unknown)", info.requestUrl());
+    }
+
     const Pages& pages_;
+    Refusals& refusals_;
     QByteArray us_;
 };
 
@@ -489,6 +539,7 @@ public:
             }
         }
         link->hosts = plugin.hosts;
+        link->refusal = [refusals = refusals_, name = plugin.name](const QUrl& to) { refusals->say(name, to); };
         pages_.pages[plugin.name] = {plugin.web, link.get()};
         QUrl url;
         url.setScheme(Scheme);
@@ -519,6 +570,7 @@ public:
 private:
     // Which page it is that takes so much is not known: they have one process, and all are loaded again (Page.qml).
     void bound() {
+        refusals_->look();
         shown_.removeIf([](const auto& item) { return !item; });
         std::set<int> processes;
         for (const auto& item : shown_) {  // asked each time: a binding to it stays at the first one
@@ -575,7 +627,8 @@ private:
     bool small_ = false;  // the process has been under UnseenKiB
     QTimer look_;
     Pages pages_;
-    Shut shut_{pages_};
+    std::shared_ptr<Refusals> refusals_ = std::make_shared<Refusals>();
+    Shut shut_{pages_, *refusals_};
     QQmlEngine own_;
     std::unique_ptr<QObject> prototype_;
     QQuickWebEngineProfile* profile_ = nullptr;  // the prototype's; it goes before the two that it asks
@@ -592,7 +645,10 @@ void prepareWebPages() {
     // player has a process of its own (the engine must be told whose before any plugin is read). Their language is Live's, "Thu 24" and 24 hours,
     // whatever the device's is, until the car has a setting for it.
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1 --lang=en-GB"
-        " --isolate-origins=https://www.youtube-nocookie.com").trimmed());
+        " --isolate-origins=https://www.youtube-nocookie.com"
+        // Calls between browsers and WebTransport go out without the interceptor (Shut) being asked, and have no switch: Page.qml
+        // takes them from the pages, and what is left of the first has no UDP. A preconnect is not closed (counter_probe.cpp).
+        " --force-webrtc-ip-handling-policy=disable_non_proxied_udp").trimmed());
     QtWebEngineQuick::initialize();
 }
 
