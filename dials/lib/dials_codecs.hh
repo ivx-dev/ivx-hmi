@@ -33,6 +33,10 @@
 #define THEIA_CODEC_system_dials_DialMoved
 THEIA_DECLARE_REMOTE_CODEC(system_dials_DialMoved)
 #endif
+#ifndef THEIA_CODEC_system_dials_StepAsked
+#define THEIA_CODEC_system_dials_StepAsked
+THEIA_DECLARE_REMOTE_CODEC(system_dials_StepAsked)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `DialMove` / `DIAL_MOVE_UNKNOWN`
@@ -49,4 +53,13 @@ inline constexpr DialMove DIAL_LEFT_FORWARD = system_dials_DialMove_DialMove_DIA
 inline constexpr DialMove DIAL_RIGHT_BACK = system_dials_DialMove_DialMove_DIAL_RIGHT_BACK;
 inline constexpr DialMove DIAL_RIGHT_PRESSED = system_dials_DialMove_DialMove_DIAL_RIGHT_PRESSED;
 inline constexpr DialMove DIAL_RIGHT_FORWARD = system_dials_DialMove_DialMove_DIAL_RIGHT_FORWARD;
+using StepWindow = system_dials_StepWindow;
+inline constexpr StepWindow STEP_WINDOW_UNKNOWN = system_dials_StepWindow_StepWindow_STEP_WINDOW_UNKNOWN;
+inline constexpr StepWindow STEP_WINDOW_LEFT = system_dials_StepWindow_StepWindow_STEP_WINDOW_LEFT;
+inline constexpr StepWindow STEP_WINDOW_MIDDLE = system_dials_StepWindow_StepWindow_STEP_WINDOW_MIDDLE;
+inline constexpr StepWindow STEP_WINDOW_NINA = system_dials_StepWindow_StepWindow_STEP_WINDOW_NINA;
+using StepWay = system_dials_StepWay;
+inline constexpr StepWay STEP_WAY_UNKNOWN = system_dials_StepWay_StepWay_STEP_WAY_UNKNOWN;
+inline constexpr StepWay STEP_WAY_LEFT = system_dials_StepWay_StepWay_STEP_WAY_LEFT;
+inline constexpr StepWay STEP_WAY_RIGHT = system_dials_StepWay_StepWay_STEP_WAY_RIGHT;
 }  // namespace system_dials

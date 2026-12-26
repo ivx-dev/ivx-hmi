@@ -70,6 +70,7 @@ struct Shell {
     Dials dials{host, audio};
     QMetaObject::Connection configured = QObject::connect(&core, &Registry::configure, &host, [this](const QString& id) { host.settings(id, "settings"); });
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
+    QMetaObject::Connection stepped = QObject::connect(&core, &Registry::stepped, &host, [this](const QString& window, const QString& way) { host.step(window, way); });
     bool dialsRest = (qEnvironmentVariableIntValue("IVX_DIALS_REST") > 0 ? dials.restBetween(qEnvironmentVariableIntValue("IVX_DIALS_REST")) : void(), true);
     ScreenByWord screen{core, host, features, layout};
 #ifdef IVX_PANE_RULES

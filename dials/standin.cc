@@ -31,7 +31,7 @@ namespace rt = ::theia::runtime;
 
 constexpr rt::TipcAddr SystemUi{0xD0495306u, 0u, "dial_port"};
 
-// Beside the dials' moves: two fingers on the left pane, one size smaller or larger.
+// Beside the dials' moves: a step of the left window, to the left or the right.
 constexpr int Smaller = -1, Larger = -2;
 
 // What a key of one keyboard means; 0: nothing. A key held down goes on turning, and presses once.
@@ -65,8 +65,8 @@ private:
 };
 
 // Two fingers for a person who has a mouse: a touch screen that is not there, made by /dev/uinput, or a test's pipe that gets what
-// the screen would say. They come down on the left pane, go
-// sideways and are lifted, by the road that any finger takes. The places are the emulator's screen's, 1280 by 400.
+// the screen would say. They go
+// where the mouse is dragged, by the road that any finger takes. The places are the emulator's screen's, 1280 by 400.
 class Fingers {
 public:
     Fingers() {
@@ -94,18 +94,6 @@ public:
     Fingers& operator=(const Fingers&) = delete;
 
     bool there() const { return fd_ >= 0; }
-
-    // One size larger, to the right, or smaller.
-    void swipe(int by) {
-        constexpr int Steps = 12, Way = 140;
-        const int from = by > 0 ? 120 : 260;
-        for (int i = 0; i <= Steps; ++i) {
-            const int x = from + by * Way * i / Steps;
-            show({true, {{x, 130}, {x, 270}}});
-            std::this_thread::sleep_for(std::chrono::milliseconds(16));
-        }
-        show({false, {}});
-    }
 
     void show(const Drag::Frame& frame) {
         for (int finger = 0; finger < 2; ++finger) {
@@ -188,7 +176,7 @@ private:
         }
         if (open_.size() != before) {
             const auto mice = std::count_if(open_.begin(), open_.end(), [](const auto& one) { return one.second.mouse; });
-            node_.log().warn(("STAND-IN: the dials are F1 F2 F3 and F5 F6 F7 of keyboards: " + std::to_string(open_.size() - mice) + "; Ctrl and a drag are two fingers, of mice: " + std::to_string(mice)).c_str());
+            node_.log().warn(("STAND-IN: the dials are F1 F2 F3 and F5 F6 F7 and the left window's steps F8 F9, of keyboards: " + std::to_string(open_.size() - mice) + "; Ctrl and a drag are two fingers, of mice: " + std::to_string(mice)).c_str());
         }
         if (refused && !refused_) node_.log().error("there are input devices that may not be read here");
         refused_ = refused;
@@ -227,20 +215,25 @@ private:
     }
 
     void tell(int move) {
+        const auto cast = [this](const auto& m) { return rt::cast(node_, m, SystemUi, nullptr, 100); };
+        bool there = false;
         if (move < 0) {
-            if (fingers_.there() && !drag_.down()) fingers_.swipe(move == Larger ? 1 : -1);
-            return;
+            StepAsked m{};
+            m.window = STEP_WINDOW_LEFT;
+            m.way = move == Larger ? STEP_WAY_RIGHT : STEP_WAY_LEFT;
+            there = cast(m);
+        } else {
+            DialMoved m{};
+            m.move = static_cast<DialMove>(move);
+            there = cast(m);
         }
-        DialMoved m{};
-        m.move = static_cast<DialMove>(move);
-        const bool there = rt::cast(node_, m, SystemUi, nullptr, 100);
         if (there != there_) node_.log().info(there ? "the System UI takes them" : "no System UI: a turn is for nothing");
         there_ = there;
     }
 
     void run() {
         if (!std::getenv("IVX_DIALS_STANDIN_FROM")) node_.log().error("IVX_DIALS_STANDIN_FROM names no folder of keyboards: no dial here");
-        node_.log().info(fingers_.there() ? "two fingers on the left pane: F8 smaller, F9 larger; anywhere: Ctrl and a drag of the mouse" : "IVX_DIALS_STANDIN_FINGERS names no /dev/uinput: F8, F9 and Ctrl with the mouse are for nothing");
+        node_.log().info(fingers_.there() ? "two fingers: Ctrl and a drag of the mouse" : "IVX_DIALS_STANDIN_FINGERS names no /dev/uinput: Ctrl with the mouse is for nothing");
         for (;;) {
             look();
             for (const auto next = std::chrono::steady_clock::now() + std::chrono::seconds(2); std::chrono::steady_clock::now() < next;) {

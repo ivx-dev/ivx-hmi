@@ -14,7 +14,25 @@ enum DialMove {
     DialMove_DIAL_RIGHT_FORWARD = 6;
 }
 
+enum StepWindow {
+    StepWindow_STEP_WINDOW_UNKNOWN = 0;
+    StepWindow_STEP_WINDOW_LEFT = 1;
+    StepWindow_STEP_WINDOW_MIDDLE = 2;
+    StepWindow_STEP_WINDOW_NINA = 3;
+}
+
+enum StepWay {
+    StepWay_STEP_WAY_UNKNOWN = 0;
+    StepWay_STEP_WAY_LEFT = 1;
+    StepWay_STEP_WAY_RIGHT = 2;
+}
+
 message DialMoved {
     DialMove move = 1;
+}
+
+message StepAsked {
+    StepWindow window = 1;
+    StepWay way = 2;
 }
 

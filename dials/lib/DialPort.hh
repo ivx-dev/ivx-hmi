@@ -43,6 +43,7 @@ namespace system_dials {
 // (system_dials_*); aliasing them here keeps callers'
 // signatures readable.
 using DialMoved = system_dials_DialMoved;
+using StepAsked = system_dials_StepAsked;
 
 
 
@@ -172,6 +173,8 @@ public:
     // request type, not by port.
 
     void handle_cast(const DialMoved& msg, DialPortState& s);
+
+    void handle_cast(const StepAsked& msg, DialPortState& s);
 
 
 

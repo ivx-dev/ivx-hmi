@@ -415,6 +415,7 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
         QMetaObject::invokeMethod(this, [this, id, configured] { configured ? emit configure(id) : restart(id); }, Qt::QueuedConnection);
     };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
+    nodes_->step = [this](const QString& window, const QString& way) { QMetaObject::invokeMethod(this, [this, window, way] { emit stepped(window, way); }, Qt::QueuedConnection); };
     nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {
         QMetaObject::invokeMethod(this, [this, wish, answer = std::move(answer)]() mutable {
             screenAsked ? screenAsked(wish, std::move(answer)) : answer(Screen::Outcome::NotSeen, {});

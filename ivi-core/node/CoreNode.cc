@@ -52,6 +52,7 @@ namespace system_dials {
 void DialPort::init(DialPortState&) {}
 void DialPort::handle_info(const char*, DialPortState&) {}
 void DialPort::handle_cast(const DialMoved& m, DialPortState& s) { s.moved(m.move); }
+void DialPort::handle_cast(const StepAsked& m, DialPortState& s) { s.stepped(m.window, m.way); }
 
 }  // namespace system_dials
 
@@ -136,6 +137,12 @@ public:
             default: return;
             }
         };
+        dials_.state().stepped = [this](system_dials_StepWindow window, system_dials_StepWay way) {
+            using namespace system_dials;
+            const char* of = window == STEP_WINDOW_LEFT ? "left" : window == STEP_WINDOW_MIDDLE ? "middle" : window == STEP_WINDOW_NINA ? "nina" : nullptr;
+            const char* to = way == STEP_WAY_LEFT ? "left" : way == STEP_WAY_RIGHT ? "right" : nullptr;
+            if (step && of && to) step(of, to);
+        };
         screen_.state().now = [this] {
             const std::lock_guard lock(mutex_);
             return wire(stands_);
@@ -193,7 +200,7 @@ public:
         mux_.register_call<system_ivi_core_CarPluginRestart, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginConfigure, system_ivi_core_CarPluginAnswer>(bound, node_);
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
-        if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
+        if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_), mux_.register_cast<system_dials_StepAsked>(turned, dials_);
         else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");
         auto* shown = asked && version_ ? mux_.bind_node(screen_, ScreenPlugin::kTipcType, ScreenPlugin::kTipcInstance) : nullptr;
         if (shown) {

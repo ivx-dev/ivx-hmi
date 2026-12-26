@@ -109,6 +109,7 @@ signals:
     void changed();
     void carChanged();
     void dialed(ivx::Dial move);
+    void stepped(const QString& window, const QString& way);  // PresentationHost::step
     void dictated(const QString& text, bool final);
     void dictation(bool on, const QString& why);
     void configure(const QString& id);  // asked on the Plugins card: to the plugin's card of settings

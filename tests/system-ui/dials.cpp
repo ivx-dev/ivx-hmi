@@ -108,28 +108,16 @@ int main(int argc, char** argv) {
     key(Left);
     CHECK(made.isEmpty());
     CHECK(!touchesTheDesk(standin));
-    const auto swipe = [&](int code) {  // how far each finger went, of what the touch screen would say
-        input_event e[64];
-        while (::read(fingers, e, sizeof e) > 0) {}
-        int slot = 0, first[2] = {-1, -1}, last[2] = {-1, -1}, down = 0, up = 0;
-        give(code, 1), give(code, 0);
-        QTest::qWaitFor([&] {
-            for (ssize_t n; (n = ::read(fingers, e, sizeof e)) > 0;)
-                for (size_t i = 0; i < size_t(n) / sizeof *e; ++i) {
-                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_SLOT) slot = e[i].value;
-                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_TRACKING_ID) ++(e[i].value < 0 ? up : down);
-                    if (e[i].type == EV_ABS && e[i].code == ABS_MT_POSITION_X) {
-                        if (first[slot] < 0) first[slot] = e[i].value;
-                        last[slot] = e[i].value;
-                    }
-                }
-            return up == 2;
-        }, 4000);
-        return down == 2 && up == 2 && last[0] - first[0] == last[1] - first[1] ? last[0] - first[0] : 0;
-    };
-    CHECK(swipe(KEY_F9) == 140);
-    CHECK(swipe(KEY_F8) == -140);
-    std::puts("PASS DIAL-00 F9 and F8 are two fingers side by side; no device of this machine is opened, named or not");
+    QStringList steps;
+    QObject::connect(&shell.core, &ivx::Registry::stepped, [&](const QString& window, const QString& way) { steps << window + " " + way; });
+    CHECK(give(KEY_F9, 1) && give(KEY_F9, 2) && give(KEY_F9, 0) && give(KEY_F8, 1) && give(KEY_F8, 0));  // held it steps once
+    CHECK(give(KEY_LEFTSHIFT, 1) && give(KEY_F9, 1) && give(KEY_F9, 0) && give(KEY_LEFTSHIFT, 0));
+    key(RightBack);  // the way after them: nothing more comes
+    CHECK(steps == QStringList({"left right", "left left"}));
+    char any;
+    CHECK(::read(fingers, &any, 1) < 0 && made.isEmpty());  // no finger is played for it
+    key(Right);
+    std::puts("PASS DIAL-00 F9 and F8 are a step of the left window to the right and the left, and no fingers; no device of this machine is opened, named or not");
     key(RightForward);
     CHECK(on("one"));
     key(RightBack);

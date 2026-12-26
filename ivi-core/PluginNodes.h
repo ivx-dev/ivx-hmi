@@ -69,6 +69,8 @@ public:
     std::function<void(bool on, const QString& why)> dictation;
     // On a node's thread, once this serves: a dial was moved.
     std::function<void(Dial)> dial;
+    // The same: a step of the layout is asked, by a key or a bench: of the window left, middle or nina, to the left or the right.
+    std::function<void(const QString& window, const QString& way)> step;
     // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.
     std::function<void(const Screen::Wish&, Screen::Answer)> asked;
     virtual void screen(const Screen&) {}  // what stands there, at each change

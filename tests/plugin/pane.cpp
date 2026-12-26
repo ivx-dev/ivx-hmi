@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
         const auto arrow = [&](const char* name) { QTest::mouseClick(shell.window, Qt::LeftButton, {}, at(name)); };
         const std::vector<std::pair<const char*, std::function<void(int)>>> sources{
             {"fingers", [&](int by) { swipe(by); }}, {"arrows", [&](int by) { arrow(by > 0 ? "pane.larger" : "pane.smaller"); }},
-            {"a message", [&](int by) { shell.host.step("left", by > 0 ? "right" : "left"); }}};
+            {"a message", [&](int by) { emit shell.core.stepped("left", by > 0 ? "right" : "left"); }}};
         for (const auto& [name, step] : sources) {
             step(1);
             CHECK(stands(910, 0, true));
