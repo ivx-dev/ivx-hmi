@@ -29,7 +29,7 @@ M = [
  (R, "one QML module for two plugins", "std::any_of(entries_.begin(), entries_.end(), taken)", "false"),
  (P, "an installed plugin takes the image's name", "earlier.contains(dir.fileName())", "false"),
  (P, "installed plugins read on every image", "return device.install ? ", "return true ? "),
- (P, "platform.yaml of another machine", "if (d.machine != Machine)", "if (false)"),
+ (P, "platform.yaml of another machine", "if (!ofAnyMachine && d.machine != Machine)", "if (false)"),
  (R, "one plugin's process for another's", "processes_.find(entry->plugin->id)", "std::prev(processes_.end())", "plugin_ui"),
 ]
 
