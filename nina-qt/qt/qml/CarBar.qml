@@ -43,7 +43,7 @@ Item {
             objectName: "car-orb"
             // Live's classes, each on its own: asleep (not awake), hearing, speaking
             readonly property bool asleep: !bar.st.awake
-            readonly property bool hearing: !!bar.st.hearing
+            readonly property bool hearing: !!bar.st.hearing && (!asleep || !!bar.st.heeding)   // asleep, a voice is only a voice
             readonly property bool speaking: !!bar.st.speaking
             width: 42 * bar.s; height: width
             anchors.verticalCenter: parent.verticalCenter

@@ -112,7 +112,12 @@ Item {
     // wakes. After a reply she may smile. With her voice off, her face "speaks" her written reply as long as saying it
     // would take. No depth map, or no shader (Qt's software renderer): the frames crossfade and sway as the CSS face.
     readonly property var st: Presenter.status
-    readonly property bool asleep: !st.mind && !st.awake
+    // The car rests as Live's still screen does (nina-card.js, still): not awake is asleep, though her mind's link stays open to
+    // hear her name, unless she speaks or replies (a note told asleep).
+    readonly property bool asleep: !st.awake && (car ? !st.speaking && !st.replying : !st.mind)
+    // Asleep and her eyes closed: a still picture. No timer runs and nothing is drawn until she wakes.
+    property bool rests: false
+    readonly property bool moves: motion.running || blinker.running || mouther.running || blinkOff.running || blinkAgain.running || smileOff.running
     // her mind cannot be reached (no key yet): her words for it (her status's unreachable), in place of the invitation
     readonly property string unreachable: !st.mind && st.unreachable ? String(st.unreachable) : ""
     readonly property bool lean: !!st.hearing && !st.speaking        // she listens: her head leans in
@@ -126,7 +131,7 @@ Item {
             if (Presenter.prefs.voice === false && Presenter.said)
                 face.talkUntil = Math.max(face.talkUntil, Date.now() + Math.min(20000, 600 + Presenter.said.length * 65));
         }
-        function onStatusChanged() { motion.wake(); }
+        function onStatusChanged() { if (!face.asleep) motion.wake(); }
     }
     // targets (0 or 1) her timers set; weights eased towards them each frame
     property real tTalkA: 0; property real tTalkB: 0; property real tBlink: 0; property real tSmile: 0
@@ -150,26 +155,30 @@ Item {
         target: face.senses
         ignoreUnknownSignals: true
         function onVoice(l) { face.voice = l; face.voiceAt = Date.now(); }
-        function onHeard(x) { face.gaze += (x - face.gaze) * 0.4; face.gazeAt = Date.now(); motion.wake(); }
+        function onHeard(x) { face.gaze += (x - face.gaze) * 0.4; face.gazeAt = Date.now(); if (!face.asleep) motion.wake(); }
     }
-    onAsleepChanged: tBlink = asleep ? 1 : 0
+    onAsleepChanged: {
+        tBlink = asleep ? 1 : 0;
+        if (asleep) { tTalkA = 0; tTalkB = 0; tSmile = 0; wasSpeaking = false; talkUntil = 0; smileOff.stop(); blinkOff.stop(); blinkAgain.stop(); }
+        motion.wake();
+    }
 
     Timer { // her blinks: every 2.5–6.3 s awake, now and then a double one
         id: blinker
-        interval: 1500; repeat: false; running: face.visible && base.status === Image.Ready
+        interval: 1500; repeat: false; running: face.visible && base.status === Image.Ready && !face.asleep
         onTriggered: {
             if (!face.asleep) {
                 face.tBlink = 1; blinkOff.start();
                 if (Math.random() < 0.15) blinkAgain.start();
             }
-            interval = 2500 + Math.random() * 3800; start();
+            interval = 2500 + Math.random() * 3800; restart();
         }
     }
     Timer { id: blinkOff; interval: 120; onTriggered: face.tBlink = face.asleep ? 1 : 0 }
     Timer { id: blinkAgain; interval: 300; onTriggered: { face.tBlink = 1; blinkOff.interval = 110; blinkOff.start(); } }
     Timer { // her mouth while she speaks: a or b or closed, at random every 85–180 ms; after, maybe a smile
         id: mouther
-        interval: 120; repeat: false; running: face.visible && base.status === Image.Ready
+        interval: 120; repeat: false; running: face.visible && base.status === Image.Ready && !face.asleep
         onTriggered: {
             if (face.talking() && face.synced()) { // by her voice: opening with its loudness
                 const o = face.voice, c = (v) => Math.max(0, Math.min(1, v));
@@ -196,10 +205,11 @@ Item {
         id: motion
         property double last: Date.now()
         property int still: 0
-        function wake() { still = 0; if (!running && face.visible) { last = Date.now(); start(); } }
+        function wake() { still = 0; face.rests = false; }
         interval: (face.st.speaking || face.st.hearing || face.talking()) ? 33 : 66
         repeat: true
-        running: face.visible && base.status === Image.Ready
+        running: face.visible && base.status === Image.Ready && !face.rests
+        onRunningChanged: if (running) last = Date.now()
         onTriggered: {
             const now = Date.now(), dt = Math.min(250, now - last); last = now;
             const ease = (w, t, tau) => w + (t - w) * Math.min(1, dt / tau);
@@ -207,7 +217,7 @@ Item {
             face.wBlink = ease(face.wBlink, face.tBlink, 110); face.wSmile = ease(face.wSmile, face.tSmile, 400);
             const settled = Math.abs(face.tTalkA - face.wTalkA) + Math.abs(face.tTalkB - face.wTalkB)
                           + Math.abs(face.tBlink - face.wBlink) + Math.abs(face.tSmile - face.wSmile) < 0.02;
-            if (face.asleep && settled) { if (++still > 8) { stop(); return; } } else still = 0;
+            if (face.asleep && settled) { if (++still > 8) { face.rests = true; return; } } else still = 0;
             const s = now / 1000, slow = face.asleep, fast = !!face.st.speaking;
             const amp = slow ? 0.012 : fast ? 0.03 : 0.025, sp = slow ? 0.6 : fast ? 1.4 : 1;
             // toward the person who spoke: while they speak and 8 s after, then back to her own drift
@@ -282,6 +292,12 @@ Item {
         vertexShader: "qrc:/qt/qml/Nina/shaders/face.vert.qsb"
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("nina-qt: her face's shader:", log)
+    }
+    Rectangle { // the car: she sleeps, and her picture is as dark as her orb
+        objectName: "asleep-veil"
+        anchors.fill: parent
+        visible: face.car && face.asleep && base.there
+        color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.45)
     }
     Rectangle { // darker at the top (her bar) and at the bottom (nina-card.js .face::after)
         anchors.fill: parent

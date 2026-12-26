@@ -19,7 +19,7 @@ Column {
     property real room: 0         // the car: the height it may take (her picture's, from 22% down)
     readonly property int fits: Math.min(5, Math.floor((room + 8 * s) / (76 * s)))
     property real now: Date.now()
-    Timer { interval: 1000; repeat: true; running: true; onTriggered: g.now = Date.now() }
+    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: g.visible && g.keys.some(k => k.end > 0); onTriggered: g.now = Date.now() } // for what counts down alone
     readonly property var keys: {
         if (!g.active) return [];
         const s = Presenter.screen, open = s.openGuest;

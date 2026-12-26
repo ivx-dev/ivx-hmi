@@ -388,6 +388,34 @@ TestCase {
         tryCompare(orb, "asleep", false);
         tryCompare(orb, "speaking", true);
     }
+    // Asleep she is a still picture, dimmed: no timer runs and not one frame is drawn, though her mind's link is open to hear
+    // her name, and though the room is heard. CONTROL: awake she moves. Back within a moment.
+    SignalSpy { id: swaps; signalName: "frameSwapped" }
+    function test_11b_asleepNothingMoves() {
+        car = createTemporaryObject(carC, tc);
+        tryVerify(() => Presenter.up);
+        const view = findChild(car, "view-nina"), veil = findChild(car, "asleep-veil");
+        const here = asleepWith({ awake: true, mind: true });
+        liveStatus(here);
+        tryVerify(() => view.moves && !veil.visible && findChild(car, "face").status === Image.Ready, 5000, "CONTROL: awake");
+        swaps.target = tc.Window.window;
+        swaps.clear(); wait(500); verify(swaps.count > 2, "CONTROL: awake, frames are drawn: " + swaps.count);
+        liveStatus(asleepWith({ mind: true }));
+        tryVerify(() => view.rests && !view.moves, 4000, "she rests");
+        verify(veil.visible); compare(view.tBlink, 1);
+        wait(600); swaps.clear(); // the orb's ring is still
+        liveStatus(asleepWith({ mind: true, hearing: true })); wait(300);
+        liveStatus(asleepWith({ mind: true })); wait(1500);
+        verify(!view.moves); verify(swaps.count <= 1, "nothing is drawn: " + swaps.count);
+        const at = Date.now();
+        liveStatus(here);
+        tryVerify(() => view.moves && !veil.visible && view.wBlink < 0.5, 1000, "awake within a moment");
+        liveStatus(asleepWith({ mind: true, speaking: true })); // a note told asleep: her mouth moves
+        wait(300); verify(view.moves && !veil.visible);
+        liveStatus(liveAsleep);
+        tryVerify(() => !view.moves, 4000);
+        swaps.target = null;
+    }
     // "asleep through Google: one word and a cloud, on the phone's screen too" (the car's screen here)
     function test_12_live_asleepThroughGoogleOneWordAndACloud() {
         car = createTemporaryObject(carC, tc);
