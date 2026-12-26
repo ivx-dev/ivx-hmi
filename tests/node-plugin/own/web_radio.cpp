@@ -126,6 +126,16 @@ int main(int argc, char** argv) {
     CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 890 323") == "ok");
     QTest::qWait(1500);
     CHECK(core->ask("grab web-radio radio-page") == "ok");
+    // As in Live the picture is seen behind the card: IVI Core's, so nothing of the card's own lies over it.
+    CHECK(page("getComputedStyle(" + card + "querySelector('ha-card')).backgroundColor", "rgba(0, 0, 0, 0)") && page("getComputedStyle(" + card + "querySelector('.bg')).display", "none"));
+    CHECK(core->ask("tall web-radio web-radio.scene.0").toDouble() > 323);
+    std::puts("PASS NP-15 the opened radio lets its picture through");
+    CHECK(page("getComputedStyle(" + card + "querySelector('.title')).fontFamily", "\"Roboto Flex\", sans-serif"));
+    CHECK(page("[...document.fonts].map(f => f.family + f.status).join()", "Roboto Flexloaded,Robotoloaded"));
+    // Loaded is not drawn: a number is as wide as the next in it, and no word is as wide as in the font that it would have been.
+    CHECK(page("(() => { const c = document.createElement('canvas').getContext('2d'), w = (f, t) => { c.font = f; return c.measureText(t).width }; const f = '500 20px \"Roboto Flex\"'; "
+               "return w(f, '1111') === w(f, '8888') && w(f, 'Radio') !== w('500 20px sans-serif', 'Radio') })()", "true"));
+    std::puts("PASS NP-16 the page is drawn in the car's typeface");
     // A finger on what has this label, or this text.
     const auto finger = [&](const QString& what) {
         const auto at = core->ask("page web-radio (e => { if (!e || e.disabled) return ''; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(' ') })"

@@ -19,6 +19,7 @@ qt_build(
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
         "//ivi-core/web",
+        "//system-ui:Fonts.h",
         "//system-ui:HomeColumn.h",
         "//tests/audiod:Fixture.h",
         "//tests/plugin:Support.h",

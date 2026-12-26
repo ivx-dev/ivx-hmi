@@ -7,6 +7,7 @@
 //   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
+//   GET  /-/font     the car's typeface, a file of the image (ivx.js names it)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
 //   POST /-/look     {line, standIn, height, act, on, off, dials, mark}: for the Frame and the car's dials
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
@@ -27,6 +28,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QWebEngineUrlRequestInfo>
 #include <QWebEngineUrlRequestInterceptor>
@@ -62,7 +64,7 @@ using Job = QWebEngineUrlRequestJob;
 QByteArray type(const QString& file) {
     static const std::map<QString, QByteArray> types{
         {"html", "text/html"}, {"js", "text/javascript"}, {"css", "text/css"}, {"json", "application/json"}, {"svg", "image/svg+xml"},
-        {"webp", "image/webp"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"woff2", "font/woff2"}};
+        {"webp", "image/webp"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"woff2", "font/woff2"}, {"ttf", "font/ttf"}};
     const auto at = types.find(QFileInfo(file).suffix());
     return at == types.end() ? QByteArray() : at->second;
 }
@@ -281,6 +283,12 @@ public:
             return answer(job, {});
         }
         if (job->requestMethod() != "GET") return job->fail(Job::RequestDenied);
+        if (path == "/-/font") {
+            const auto file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, "fonts/truetype/RobotoFlex.ttf");
+            auto* font = new QFile(file, job);
+            if (file.isEmpty() || !font->open(QIODevice::ReadOnly)) return job->fail(Job::UrlNotFound);
+            return job->reply("font/ttf", font);
+        }
         // The pictures behind Live's cards are the catalog's own: live/scenes/NAME/N.webp.
         static const QRegularExpression scene("/scenes/([a-z]+/\\d)(\\.sm)?\\.webp$");
         const auto drawn = QFile::exists(root + path) ? QRegularExpressionMatch() : scene.match(path);

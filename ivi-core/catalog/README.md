@@ -49,7 +49,7 @@ is only its head, as Live's Timers. In `plugin.yaml`, under `view`:
 
 ```yaml
 title: Radio                    # at most 12 characters
-scene: music                    # its ground, one of scenes/; without it plain
+scene: music                    # the ground of its open view, one of scenes/; without it plain
 focus: 92% 55%                  # where a card cuts that picture; the open panel shows its middle
 presentations:
   - {id: card, kind: card, compact: true}   # Live's smallest: no head, its icon and then the title and `line`, in two
@@ -63,6 +63,7 @@ pane the cross is then at the bottom right, and a page keeps that corner free (4
 
 Where a card stands on Home, and that all but the weather's share a row, is Home's to say (`system-ui/HomeColumn.h`).
 
+A small card on Home has a thin frame in place of its scene; `drawn` in Frame.qml holds the one line that gives the scene back.
 The scenes are Nina's (NOTICE). Only their edges are darkened: put no ground of your own over them.
 
 ## What IVI Core adds

@@ -17,6 +17,11 @@ loader=$(readelf -l "$1" | sed -n 's/.*program interpreter: \(.*\)\]/\1/p')
 engine=$(echo "$libs" | tr ':' '\n' | grep '/qt/lib$' | head -n 1)/../libexec/QtWebEngineProcess
 printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$loader" "$engine" >"$run/web-process"
 chmod +x "$run/web-process"
+# The car's typeface, for a test that has it among its files: found as on the image, below a data directory. With none it is as on an image without it.
+mkdir -p "$run/share/fonts/truetype"
+for font in "${libs##*:}"/../../share/fonts/truetype/dejavu/* "$PWD"/../*roboto_flex/file/RobotoFlex.ttf; do
+    [ ! -f "$font" ] || ln -s "$font" "$run/share/fonts/truetype/"
+done
 shift
 for file; do
     shift
@@ -24,7 +29,7 @@ for file; do
     set -- "$@" "$file"
 done
 timeout "${DRIVE_SECONDS:-270}" env -i TZ=UTC HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
-    QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINEPROCESS_PATH="$run/web-process" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="${libs##*:}/../../share/fonts/truetype/dejavu" \
+    QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINEPROCESS_PATH="$run/web-process" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="$run/share/fonts/truetype" XDG_DATA_HOME="$run/share" \
     PIPEWIRE_MODULE_DIR="$pw/pipewire-0.3" SPA_PLUGIN_DIR="$pw/spa-0.2" \
     PIPEWIRE_CONFIG_DIR="$pw/../../share/pipewire" PIPEWIRE_RUNTIME_DIR="$run" \
     TEST_TMPDIR="$TEST_TMPDIR" RUN="$run" DRIVE="${DRIVE:-}" JUDGE="${JUDGE:-}" OUT="${TEST_UNDECLARED_OUTPUTS_DIR:-}" \

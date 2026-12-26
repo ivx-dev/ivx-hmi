@@ -61,7 +61,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, datab
             testonly = True,
             srcs = ["//tests/plugin:run.sh"],
             args = ["$(rootpath %s)" % p for p in parts],
-            data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"] + (_KEYS if databroker else []),
+            data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime", "@roboto_flex//file"] + (_KEYS if databroker else []),
             # TIPC's names are the namespace's: nothing outside is met.
             **({"size": "medium", "tags": ["block-network", "resources:tipc:1"]} if rule == sh_test else {})
         )
@@ -82,7 +82,7 @@ def home_test(models, nodes):
         testonly = True,
         srcs = ["//tests/plugin:run.sh"],
         args = ["$(rootpath %s)" % p for p in parts],
-        data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime"] + _KEYS,
+        data = parts + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime", "@roboto_flex//file"] + _KEYS,
         size = "medium",
         tags = ["block-network", "resources:tipc:1"],
     )

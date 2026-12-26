@@ -7,6 +7,7 @@
 // platform.yaml allows installing, from the installed ones. The options move these,
 // the platform's table and the plugin hosts' sockets.
 #include "AglShell.h"
+#include "Fonts.h"
 #include "Shell.h"
 #include <QGuiApplication>
 #include <QStandardPaths>
@@ -29,6 +30,7 @@ int main(int argc, char** argv) {
     ivx::prepareWebPages();
 #endif
     QGuiApplication app(argc, argv);
+    if (!ivx::ui::useFamily()) std::fprintf(stderr, "ivx-system-ui: %s is not installed: another font is used\n", ivx::ui::Family);
     auto args = app.arguments().mid(1);
     const bool sitl = args.removeAll("--sitl") > 0;
     QString personaManifest;

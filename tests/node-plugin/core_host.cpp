@@ -25,6 +25,7 @@
 //   page NAME JAVASCRIPT the value of it in the panel's page, as a word
 //   tall NAME ITEM       how high it is
 //   place NAME ITEM      where it is in its frame, and how large: X,Y,W,H
+//   font NAME ITEM       the family that its words are really drawn in, and the weight; with | where there are more
 //   sign NAME ITEM       the sign on a button
 //   wished               what Nina asked last of the screen (plugins/screen), which a stand-in for the shell answered:
 //                        web-radio can be shown, videos only while the car is parked, and only the radio can be folded or sized
@@ -33,9 +34,11 @@
 //   close NAME           unloads it: "gone", or "mapped" when the library is still in the process
 #include "NodeModel.h"
 #include "Registry.h"
+#include "Fonts.h"
 #include "HomeColumn.h"
 #include <QDateTime>
 #include <QFile>
+#include <QFontInfo>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QMouseEvent>
@@ -61,6 +64,7 @@ static QString words(const QQuickItem* item) {
 int main(int argc, char** argv) {
     ivx::prepareWebPages();
     QGuiApplication app(argc, argv);
+    ivx::ui::useFamily();
     if (argc != 3) return 2;
     ivx::Registry core;
     core.useNodes(ivx::makePluginNodes());
@@ -299,6 +303,18 @@ int main(int argc, char** argv) {
             if (!at) return "nothing";
             const auto r = at->mapRectToItem(views[name], QRectF({}, at->size()));
             return QString("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+        }
+        if (w[0] == "font") {
+            QStringList all;
+            const std::function<void(const QQuickItem*)> look = [&](const QQuickItem* at) {
+                if (at->property("font").isValid()) {
+                    const QFontInfo drawn(at->property("font").value<QFont>());
+                    if (const auto one = drawn.family() + " " + QString::number(drawn.weight()); !all.contains(one)) all << one;
+                }
+                for (const auto* child : at->childItems()) look(child);
+            };
+            if (const auto* at = item(name, part)) look(at);
+            return all.isEmpty() ? "nothing" : all.join('|');
         }
         if (w[0] == "sign") return item(name, part) ? item(name, part)->property("icon").toString() : "nothing";
         if (w[0] == "page") return onPage(name, w.mid(2).join(' '));

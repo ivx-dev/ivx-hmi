@@ -24,7 +24,7 @@ QtObject {
     readonly property color ok: "#5d8a5b"                 // .pill.ruled, .pill.ok
     readonly property color line: Qt.rgba(1, 1, 1, 0.1)   // between a list's items
     readonly property color over: Qt.rgba(180 / 255, 40 / 255, 30 / 255, 0.45) // .item.over
-    readonly property string family: "DejaVu Sans"        // in the car's image (nina-qt: DejaVu, Liberation, Noto Emoji)
+    readonly property string family: "Roboto Flex"        // IVX-HMI 8.1; the System UI's package brings it. Not there: Qt takes another
     readonly property int font: 15
     readonly property int small: 12                       // .note .8em
     readonly property int padY: 14                        // ha-card padding 14px 16px

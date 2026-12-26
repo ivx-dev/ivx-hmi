@@ -226,6 +226,8 @@ int main(int argc, char** argv) {
     CHECK(least->height() == 48 && !visual("Weather.name", least)->isVisible());  // 4 + two lines of 20 + 4
     CHECK(visual("Weather.line", least)->property("text").toString().startsWith("fog") && visual("Weather.line", least)->height() == 40);
     CHECK(visual("Weather.ground", least)->isVisible() && !visual("Radio.ground", controls)->isVisible());
+    CHECK(!visual("Radio.scene.0", controls) && visual("Radio.edge", controls)->isVisible());  // a small card has a frame and no picture
+    controls->setProperty("drawn", controls->property("scene"));                                // and could have it again
     auto* ground = [&](const QQuickItem* in) { for (auto* i : in->childItems()) if (i->objectName() == "Radio.scene.0") return i; return static_cast<QQuickItem*>(nullptr); }(controls);
     CHECK(ground && ground->width() == 632 && qRound(ground->height()) == qRound(632 * 1402. / 1122));
     CHECK(qAbs(ground->y() - (126 - ground->height()) * 0.55) < 0.5 && QTest::qWaitFor([&] { return ground->property("status").toInt() == 1; }));
@@ -279,7 +281,7 @@ int main(int argc, char** argv) {
     keep.clear();
     look->setProperty("scale", scale);
     CHECK(warnings.isEmpty());
-    std::puts("PASS CA-07 a card is as high as its content, on its scene cut where it says; small ones are only a head");
+    std::puts("PASS CA-07 a card is as high as its content, in its frame, or on its scene cut where it says; small ones are only a head");
     frame->setVisible(true);
     std::puts("PASS CA-05 it scrolls when it must, and no element complains");
 

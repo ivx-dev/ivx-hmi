@@ -31,6 +31,12 @@ Q.Rectangle {
     function take() { place.take() }    // its content is another one
 
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
+    readonly property bool small: kind === "card"
+    // A/B (26 December 2026): a small card on Home has no picture, and a thin frame with round corners instead. To have the
+    // pictures back: the line that is commented out here in place of the one under it, and `framed` false.
+    // readonly property list<string> drawn: scene
+    property list<string> drawn: small ? [] : scene
+    readonly property bool framed: small
     readonly property bool here: model.available
     readonly property bool halted: !here && (model.link === "stopped" || model.link === "failed")
     readonly property string said: here ? content.line : model.link === "failed" ? qsTr("Stopped: it kept failing") : halted ? qsTr("Stopped")
@@ -50,13 +56,23 @@ Q.Rectangle {
     readonly property real above: upper ? ends : bare ? 0 : inLine || noHead ? ends : ends + (compact ? words.height : head.height) + (compact && !needed ? 0 : Look.px(compact ? 4 : 8))
     implicitHeight: Math.max(Look.px(compact ? 44 : 64), inLine ? Math.max(needed, wordless ? 0 : words.height) + 2 * ends : upper || acts && !needed ? (needed ? needed + Look.px(4) : 0) + row + 2 * ends : above + needed + ends)
     color: bare ? "transparent" : Look.ground
+    radius: framed ? Look.cardRadius : 0
     clip: true
+    Q.Rectangle {   // over the content: a page or a film in the card does not cover it
+        objectName: frame.framed ? frame.plugin + ".edge" : ""
+        anchors.fill: parent
+        z: 4
+        visible: frame.framed
+        color: "transparent"
+        radius: frame.radius
+        border.color: Look.cardLine
+    }
 
     // Its ground: one of Nina's scenes, the first picture and after a pause the next, held on the last.
     Q.Repeater {
         id: pictures
         property int shown: 0
-        model: frame.scene
+        model: frame.drawn
         Q.Image {
             required property int index
             required property string modelData
@@ -76,14 +92,14 @@ Q.Rectangle {
         }
     }
     Q.Timer {
-        running: pictures.shown + 1 < frame.scene.length
+        running: pictures.shown + 1 < frame.drawn.length
         interval: 4000
         repeat: true
         onTriggered: ++pictures.shown
     }
     Q.Rectangle {   // only the edges are darkened, the picture stays whole in the middle; a form is read all over
         anchors.fill: parent
-        visible: frame.scene.length > 0 && !frame.bare
+        visible: frame.drawn.length > 0 && !frame.bare
         gradient: frame.kind === "settings" ? form : edges
         Q.Gradient {
             id: edges

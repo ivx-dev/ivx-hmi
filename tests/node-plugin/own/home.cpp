@@ -23,6 +23,16 @@ int main(int argc, char** argv) {
     CHECK(high(0) < 70 && high(1) < 90 && high(1) == high(2) && high(3) == high(4) && high(5) == high(6));
     std::puts("PASS HO-01 the weather's line, radio and climate, agenda and timers, news and videos, then the others");
 
+    // Where one card ends: each has the same thin frame, as large as it is, and no picture of its own.
+    for (const auto& one : places) {
+        const auto name = one.split(' ')[0];
+        CHECK(core.ask("place " + name + " " + name + ".edge").startsWith("0,0,") && core.ask("tall " + name + " " + name + ".edge") == core.ask("tall " + name + " " + name + ".head"));
+        CHECK(core.ask("tall " + name + " " + name + ".scene.0") == "nothing");
+    }
+    std::puts("PASS HO-04 a small card on Home has a frame in place of its picture");
+    CHECK(core.ask("font hvac hvac.numbers") == "Roboto Flex 600" && core.ask("font weather weather.line") == "Roboto Flex 600|Roboto Flex 400");
+    std::puts("PASS HO-05 the words are drawn in the car's typeface, a number and a name in 600, a line in 400");
+
     CHECK(core.ask("press web-radio web-radio.play") == "ok" && Rig::wait([&] { return core.ask("text web-radio web-radio.line") != "ask for a station"; }));
     std::printf("the radio says: %s\n", qPrintable(core.ask("text web-radio web-radio.line")));
     std::puts("PASS HO-02 the radio's button is over its card");

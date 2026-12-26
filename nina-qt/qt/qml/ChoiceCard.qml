@@ -137,7 +137,7 @@ Rectangle {
                     visible: o.on
                     text: card.open ? "\u2713" : "\u2713 Chosen"
                     font.pixelSize: card.fontSize
-                    font.bold: true
+                    font.weight: Font.DemiBold
                     color: "#f0a585"
                 }
                 Label {

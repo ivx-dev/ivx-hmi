@@ -41,6 +41,16 @@ filegroup(name = "all", srcs = glob(["bin/**", "share/**"]))
     urls = ["https://github.com/Kitware/CMake/releases/download/v3.31.1/cmake-3.31.1-linux-x86_64.tar.gz"],
 )
 
+# The car's typeface, IVX-HMI 8.1 (SIL OFL 1.1), for the tests: the file that meta-ivx's ivx-font-roboto-flex puts into the image.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "roboto_flex",
+    downloaded_file_path = "RobotoFlex.ttf",
+    sha256 = "9b523f7d82593df0107173849ebb8c817471a1df4b4fb2c3cbf40cfd810c8281",
+    urls = ["https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/robotoflex/RobotoFlex%5BGRAD%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf"],
+)
+
 http_archive(
     name = "ninja",
     build_file_content = """

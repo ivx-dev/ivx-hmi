@@ -26,7 +26,8 @@ const cards = ["nina-plugins-card", "nina-persona-card", "nina-settings-card", "
 const notHere = ["nina-android"]
 const style = new CSSStyleSheet()
 style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin]), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
-{ display: none !important; }`)
+{ display: none !important; }
+html, body { font-family: "Roboto Flex", sans-serif; }`)
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
 
 // Live asks for more at once than a plugin's view takes (NodeModel.h, MaxCalls): what is over waits its turn, as in a browser.

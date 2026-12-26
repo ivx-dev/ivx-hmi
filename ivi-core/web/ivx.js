@@ -30,6 +30,12 @@
 //                                     the same page is the card and then the opened panel, and is not loaded anew
 //   ivx.named                         this car says who shows a page to the hosts of its plugin; else none of them is reached
 "use strict"
+// The car's typeface (IVX-HMI 8.1), of the image and not of a host. Live's cards are not changed, and ask for Roboto: it is that for them.
+for (const name of ["Roboto Flex", "Roboto"]) {
+    const face = new FontFace(name, "url(/-/font)", {weight: "100 1000"})
+    document.fonts.add(face)
+    face.load().catch(() => document.fonts.delete(face))      // not installed: the next of the page's list
+}
 globalThis.ivx = new class extends EventTarget {
     state = {}
     available = false

@@ -143,11 +143,11 @@ const card = document.createElement("nina-domain-card")
 card.setConfig({scene: "music", title: "Radio", subtitle: "a station, or one found by its name", icon: "mdi:radio",
                 view: "^music\\.", empty: "The radio's stations come when it is there."})
 // The car has no mute, quieter or louder of the radio's own (the car's volume is the car's): those buttons are not shown.
-// The scene behind is the Frame's (Live's card draws its own). Live's card opens large by its icon; here the page is the
+// The scene behind is the Frame's (Live's card draws its own): so neither Live's picture nor the dark ground under it. Live's card opens large by its icon; here the page is the
 // large one.
 const car = new CSSStyleSheet()
 car.replaceSync(`.mbtns button:is([aria-label="Mute"], [aria-label="Sound on"], [aria-label="Quieter"], [aria-label="Louder"]) { display: none }
-    .fold, .bg img { display: none }`)
+    .fold, .bg { display: none } ha-card { background: transparent }`)
 card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, car]
 document.querySelector("main").addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()

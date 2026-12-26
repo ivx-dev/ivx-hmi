@@ -27,5 +27,8 @@ QtObject {
     readonly property color tile: Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.62)       // .stations .st
     readonly property color tileLine: Qt.rgba(233 / 255, 221 / 255, 211 / 255, 0.12)
     readonly property color tileOn: Qt.rgba(217 / 255, 119 / 255, 87 / 255, 0.85)
+    // The frame of a small card on Home, as Climate's own has it: not through px(), so that all of them are the same.
+    readonly property real cardRadius: 14
+    readonly property color cardLine: Qt.rgba(233 / 255, 221 / 255, 211 / 255, 0.18)
     readonly property real off: 0.5         // what cannot be pressed
 }
