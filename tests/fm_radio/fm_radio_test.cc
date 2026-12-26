@@ -110,7 +110,7 @@ static void tell(const std::string& command) {
     CHECK(write(toFixture, line.data(), line.size()) == ssize_t(line.size()) && saw("done\n"));
 }
 
-// Its sockets of the internet's families, bound or not, used or not (as tests/navigation asks).
+// Its sockets of the internet's families, bound or not, used or not.
 static int networked(int pid) {
     const int self = int(syscall(SYS_pidfd_open, pid, 0));
     CHECK(self >= 0);

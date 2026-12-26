@@ -10,7 +10,6 @@ plugins/videos
 plugins/agenda
 plugins/screen
 plugins/notices
-plugins/navigation
 plugins/fm_radio
 plugins/profile
 plugins/google

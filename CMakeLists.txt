@@ -34,14 +34,6 @@ if(IVX_PROFILES)
     message(FATAL_ERROR "IVX_PROFILES: the active profile's node is in no image yet; it is built with Bazel (plugins/profile/README.md)")
 endif()
 
-# The navigation service (plugins/navigation, plugin 20, ivx s-fd30baf8 INF-WP04): the service alone, of stand-ins, no
-# view. OFF: no image takes it; it is built and tested with Bazel only (plugins/navigation/README.md), so ON is refused
-# until the owner's choices (its map, provider and position) and an image's build have it.
-option(IVX_NAVIGATION "Install the navigation service (plugins/navigation)" OFF)
-if(IVX_NAVIGATION)
-    message(FATAL_ERROR "IVX_NAVIGATION: the navigation service is in no image yet; it is built with Bazel (plugins/navigation/README.md)")
-endif()
-
 # The person's Google account (plugins/google). OFF until the image's recipe has its package.
 option(IVX_GOOGLE "Install the person's Google account's plugin (plugins/google)" OFF)
 
