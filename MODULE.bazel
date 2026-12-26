@@ -63,13 +63,7 @@ git_override(
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "12b7ff0b84695909acf85ad00c6a293bb349828c",
-    # Theia writes the hour and the commit into its supervisor, so it was another program in each run, and every test
-    # that starts one ran again. Here they stay the same; an image's supervisor is built by its recipe and has them.
-    patch_cmds = [
-        "sed -i 's/sha=[$][$](git[^)]*)/sha=not-stamped/; s/ts=[$][$](date[^)]*)/ts=not-stamped/; s/^    local = True,$//' platform/supervisor/impl/BUILD.bazel",
-        "test 2 = $(grep -c not-stamped platform/supervisor/impl/BUILD.bazel)",
-    ],
+    commit = "6410273fb19c2f140de21694c91b2f0f65e8c5f3",
     remote = "https://github.com/perotheia/theia.git",
 )
 

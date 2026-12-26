@@ -122,9 +122,10 @@ struct Rig {
         auto manifest = tree("root", children);
         manifest["machine"] = "m";
         if (!write(root + "/executor.json", QJsonDocument(manifest).toJson())) return false;
-        supervisor = std::make_unique<Supervisor>(args_[0], root);
+        startSupervisor();
         return wait([&] { return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return hers(p) || pid(p); }); }) && startCore();
     }
+    void startSupervisor() { supervisor = std::make_unique<Supervisor>(args_[0], root); }
     bool startCore() {
         core.reset();
         core = std::make_unique<Core>(args_[2], root);
