@@ -17,7 +17,7 @@ public:
         : host_(host), features_(features) {
         safely([&] {
             pane_ = std::make_unique<exp::Pane>(rules.toStdString(),
-                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now, a.why != "wanted" && !a.feature.empty(), QString::fromStdString(a.middle)); },
+                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now, a.why != "wanted" && !a.feature.empty(), QString::fromStdString(a.middle), QString::fromStdString(a.away)); },
                 [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }, seconds);
         });
         if (!pane_) return;
@@ -32,6 +32,8 @@ public:
         on(&PresentationHost::paneHidden, [this] { safely([&] { pane_->hide(); }); });
         on(&PresentationHost::paneClosed, [this] { safely([&] { pane_->close(); }); });
         on(&PresentationHost::paneTurned, [this] { safely([&] { pane_->turned(); }); });
+        on(&PresentationHost::paneUrgent, [this](const QString& who) { safely([&] { pane_->urgent(who.toStdString()); }); });
+        on(&PresentationHost::homeAgain, [this] { safely([&] { pane_->home(); }); });
         on(&PresentationHost::viewAgain, [this] { safely([&] { pane_->turned(true); }); });
         on(&PresentationHost::changed, [this] { safely([&] { look(); }); });
         QObject::connect(&features_, &FeatureModel::revisionChanged, context_.get(), [this] { safely([&] { apps(); }); });

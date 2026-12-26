@@ -72,7 +72,7 @@ public:
     // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call. `under`: something
     // holds it under the size that the person wants, and it will have it again.
     // `middle`: who had it until now and goes on in the middle, opened there without a break.
-    void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false, const QString& middle = {});
+    void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false, const QString& middle = {}, const QString& away = {});
     void open(const QString& feature);  // in the middle, whatever its manifest would like
     bool pointer() const { return pointer_; }
     QVariantMap sizes() const;  // of each window: is it there for an arrow, and what would a step left or right do now
@@ -137,6 +137,8 @@ signals:
     void paneAsked(const QString& feature);
     // A plugin that would like all that is free (its tip is `full`) is opened in the middle.
     void viewOpened(const QString& feature);
+    void paneUrgent(const QString& feature);  // it has something that cannot wait (navigation: a turn)
+    void homeAgain();  // Home was asked for and is there already
     void viewAgain();  // what is up in the middle was asked for, by the person or by Nina's tool for them
     void changed();
     void sizesChanged();
@@ -205,6 +207,7 @@ private:
         PaneSize size;
         bool under;
         QString middle;
+        QString away;
     };
     std::optional<Held> held_;  // the last answer, while a finger is down
     bool down_ = false;  // a finger: nothing moves under it but a picture that may not be shown, and a call

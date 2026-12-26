@@ -84,7 +84,7 @@ beside `front(home)`; without it no rule of the pane can fire and the 44 rules a
 | Readings | `kind_is(K)`, `sight_is(V)`, `rank_is(N)` | with `ask_pane` and `claim_pane` |
 | | `car_is(...)` | with these, `seat_asked`, `step` and `pane_asked` |
 | | `middle_turned` or `middle_quiet` | with `step` and `pane_asked`: the person's attention is in the middle, or not |
-| | `room_asked` or `no_room_asked` | with `ask_pane`, `claim_pane`, `step` and `pane_asked`: what is up there would like all that is free (its tip is `full`) and was turned to after the occupant was opened |
+| | `room_asked` or `no_room_asked` | with `ask_pane`, `claim_pane`, `step` and `pane_asked`: what is up there would like all that is free (its tip is `full`) and was turned to after the occupant was last asked for |
 | | `earlier` or `later` | with `seat_asked`: opened before the occupant, or after it |
 | Requests | `ask_pane(F)`, `claim_pane(F)` | a person opens the application or taps its tab; Nina's tool of it succeeded: her word is the person's |
 | | `step(larger)`, `step(smaller)`, `step(hide)` | two fingers on the pane, away from its edge or toward it; its fold button or a word to Nina |
@@ -128,8 +128,10 @@ One whose picture may not be shown now is not opened at all. A new occupant begi
 
 | The host keeps | and says to the rules |
 |---|---|
-| in which order they were opened, and what in the middle was turned to last | `earlier` or `later`; `room_asked` |
-| when the middle was last touched or spoken of, or a card came up there for the person or in Nina's answer to them; T seconds (10 to begin with) since, or that the card they turned to is closed | `middle_turned` until then; `quiet` |
+| in which order they were opened, when each was last asked for, and what in the middle was turned to last | `earlier` or `later`; `room_asked` |
+| what is on top in the middle: what was turned to there last, if it lies there now and may be shown; else Home. So a film goes to its card on Home when the car moves, and is on top again when it stands if nothing was turned to meanwhile | nothing: it says it to the shell with the answer |
+| that a turn cannot wait (navigation's to say; no plugin does yet) | `quiet`, if it was folded away for now |
+| when the middle was last touched or spoken of, Home was asked for, the fold button was used, or a card came up there for the person or in Nina's answer to them; T seconds (10 to begin with) since, or that the card they turned to is closed | `middle_turned` until then; `quiet` |
 | that a finger is down, and T seconds since the person's last step | nothing: it asks `pane_asked` and lays the answer out when neither holds; an answer with `why(barred)` or `why(in_call)` at once |
 | that one which waits is no longer open in the middle | `given_up(F)` |
 

@@ -32,6 +32,7 @@ struct PaneAnswer {
     bool now = false;     // it waits for no finger: a picture that may not be shown, or a call
     std::string why;      // wanted | barred | in_call | attention | room | not_now; for the log
     std::string middle = {};  // said once: who comes up in the middle with this: it had the pane, or may be shown again
+    std::string away = {};    // said once: who leaves the middle for its card on Home: its picture may not be shown now
 };
 
 class Pane {
@@ -62,6 +63,11 @@ public:
     bool hide();                           // the fold button, or a word to Nina
     bool close();                          // the cross
     void turned(bool again = false);       // they touched the middle, or (again) asked for what is up there
+    void home();                           // Home's button, there already
+
+    // The occupant has something that cannot wait (navigation: a turn). One that was folded away for now is there again, at once;
+    // nothing else changes by it, and nothing at all if it is another's.
+    void urgent(const std::string& feature);
 
     // Nina's tool of such an application succeeded: her word is the person's, and the priorities are the same (20.11d).
     // Middle: another keeps the pane, so hers is in the middle, and waits.
@@ -71,7 +77,7 @@ public:
 
 private:
     PaneAnswer shown() const;
-    void look(bool person, const std::string& middle = {});
+    void look(bool person, const std::string& middle = {}, const std::string& away = {});
     Where open(const char* request, const std::string& feature);
     bool take(const char* step);
     struct State;

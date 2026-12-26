@@ -88,7 +88,9 @@ int main(int argc, char** argv) try {
         t.pass(10);
         CHECK(t.shows("navigation", 2));
         t.pane.hide();
-        CHECK(t.asks("navigation") && t.shows("navigation", 2));
+        CHECK(t.asks("navigation") && t.shows("navigation", 1));  // the button was a turn to the middle: beside it, for these seconds
+        t.pass(10);
+        CHECK(t.shows("navigation", 2));
         std::puts("PASS PH-04 navigation made smaller stays so, folded away it comes back, and no swipe takes it off the screen");
     }
     {   // (b) the car: at once, also right after a step; back by itself.
@@ -112,6 +114,50 @@ int main(int argc, char** argv) try {
         t.pass(30);
         CHECK(t.shows("videos", 0));
         std::puts("PASS PH-05 a film is folded away at once when the car moves, and is as it was when it stands");
+    }
+    {   // In the middle too: to its card on Home at once, and up again when the car stands, but for who turned to something else.
+        Table t(argv[1]);
+        const auto film = [&] { return t.pane.ask("videos") == Pane::Where::Middle && (t.pane.middle("videos", {"videos"}), true); };
+        t.asks("navigation");
+        CHECK(film());
+        t.said.clear();
+        t.pane.car(Car::Driving);
+        CHECK(t.said.size() == 1 && t.said[0].away == "videos" && t.said[0].now && t.said[0].middle.empty() && t.shows("navigation", 1));
+        t.pane.middle("", {"videos"}), t.pass(700);
+        t.pane.middle("", {});  // its sign on Home was there long enough
+        t.said.clear();
+        t.pane.car(Car::Ready);
+        CHECK(t.said.empty());
+        t.pane.car(Car::Parked);
+        CHECK(t.pane.answer().middle == "videos" && t.shows("navigation", 1));
+        t.pane.middle("videos", {"videos"});
+        t.pane.car(Car::Driving), t.pane.middle("", {"videos"}), t.pane.middle("weather", {"videos", "weather"});
+        t.said.clear();
+        t.pane.car(Car::Parked);
+        for (const auto& a : t.said) CHECK(a.middle.empty());
+        // The dial goes through the cards while the car drives: it is no way to a film.
+        t.pane.car(Car::Driving), t.said.clear();
+        t.pane.middle("videos", {"videos", "weather"});
+        CHECK(!t.said.empty() && t.said.back().away == "videos");
+        std::puts("PASS PH-05b a film in the middle goes to its card when the car moves, and is up again when it stands");
+    }
+    {   // A turn that cannot wait: navigation that was folded away for now is there at once, as it was.
+        Table t(argv[1]);
+        t.asks("navigation"), t.pane.step(1), t.pane.hide();
+        t.said.clear();
+        t.pane.urgent("web-radio"), t.pane.urgent("");
+        CHECK(t.said.empty() && t.shows("navigation", 0));
+        t.pane.urgent("navigation");
+        CHECK(t.shows("navigation", 1) && t.said.size() == 1);
+        t.pane.urgent("navigation");
+        CHECK(t.said.size() == 1);
+        t.pass(10);
+        CHECK(t.shows("navigation", 2));
+        t.pane.middle("weather", {"weather"}), t.pane.hide(), t.pane.urgent("navigation");
+        CHECK(t.shows("navigation", 1) && t.pane.answer().why == "attention");
+        t.pane.close(), t.asks("web-radio"), t.pane.hide(), t.pane.urgent("web-radio");
+        CHECK(t.shows("web-radio", 0));  // put away, not "not now"
+        std::puts("PASS PH-04b a turn that cannot wait ends 'not now' at once, and nothing else");
     }
     {   // A call: at once, no clock ends it, and no step.
         Table t(argv[1]);

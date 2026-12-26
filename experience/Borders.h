@@ -78,6 +78,7 @@ public:
     // The person's step. The caller does what it says.
     Move step(Step step, Stand at, LeftCan can) {
         const auto move = would(step, at, can);
+        if (move == Move::NinaSmall && step.window != Window::Left) pushers_.clear();  // by the person: nobody is left to push
         if (move != Move::None) push(pushed_ = move == Move::NinaSmall && step.window == Window::Left);
         return move;
     }

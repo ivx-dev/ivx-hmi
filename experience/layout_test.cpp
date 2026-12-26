@@ -17,7 +17,7 @@ using namespace ivx::experience;
 namespace {
 struct Shell {
     double time = 100, stepped = -100;
-    bool call = false, nina = true;
+    bool call = false, nina = true, barred = false;
     std::string up;
     std::vector<std::string> open;
     PaneAnswer at;
@@ -43,6 +43,7 @@ struct Shell {
         move(borders.left(a.feature, stand(), a.why != "wanted" && !a.feature.empty()));
         drop(a.feature);
         if (!a.middle.empty()) card(a.middle);
+        if (!a.away.empty() && up == a.away) up.clear(), tell();
     }
     void tell() { pane->middle(up, open); }
     void card(const std::string& who) {
@@ -63,6 +64,7 @@ struct Shell {
     }
     void bring(const std::string& who) {
         const bool lies = std::find(open.begin(), open.end(), who) != open.end();
+        if (who == "film" && lies && barred) return;  // the shell refuses it
         if (left(who) && !lies) {
             if (pane->ask(who) == Pane::Where::Middle) card(who);
             else stepped = time;
@@ -76,18 +78,17 @@ struct Shell {
         if (what == "open" || what == "raise") bring(about);
         else if (what == "close" && about == at.feature) pane->close(), stepped = time;
         else if (what == "close") {
-            const bool was_up = up == about;
             drop(about);
-            if (!was_up) pane->turned();
-        } else if (what == "home" && up.empty()) pane->turned();
+        } else if (what == "home" && up.empty()) pane->home();
         else if (what == "home") up.clear(), tell();
         else if (what == "touch") pane->turned();
         else if (what == "quiet") for (int i = 0; i < 11; ++i) ++time, pane->tick();
+        else if (what == "urgent") { if (at.why == "not_now") pane->urgent(at.feature); }
         else if (what == "corner") { if (pane->hide()) stepped = time; }
         else if (what == "left") step(Window::Left, about == "1" ? Way::Right : Way::Left), stepped = time;
         else if (what == "nina") step(time > 0 && at.size < 2 ? Window::Middle : Window::Nina, about == "1" ? Way::Left : Way::Right);
         else if (what == "call") pane->call(call = about == "yes");
-        else if (what == "car") pane->car(about == "yes" ? Car::Parked : Car::Driving);
+        else if (what == "car") barred = about != "yes", pane->car(barred ? Car::Driving : Car::Parked);
         else throw std::runtime_error("no such event: " + what);
     }
 };
@@ -115,7 +116,7 @@ int main(int argc, char** argv) try {
         if (!shell || !(in >> what >> about >> who >> left >> nina >> top)) throw std::runtime_error("no scene: " + line);
         if (who == "-") who.clear();
         // Smaller still, for those seconds: a step is one from what is seen, and the model sees more.
-        if ((what == "left" || what == "corner") && later) { skip = true, ++cut; continue; }
+        if ((what == "left" || what == "corner" || what == "nina") && later) { skip = true, ++cut; continue; }
         shell->event(what, about);
         scene.push_back(line);
         ++steps;

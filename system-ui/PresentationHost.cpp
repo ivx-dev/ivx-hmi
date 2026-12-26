@@ -107,6 +107,7 @@ void PresentationHost::select(const QString& presentation, const QString& origin
             if (!full || full->id != presentation) continue;
             const auto card = std::find_if(projection_.stack.begin(), projection_.stack.end(), [&](const auto& c) { return c.feature == app.id.toStdString(); });
             const auto* pane = app.first("pane");
+            if (pane && pane->parkedOnly && projection_.car != exp::Car::Parked) return;  // it is not brought up by its card or tab either
             if (pane && (pane->returns || card == projection_.stack.end())) return emit paneAsked(app.id);
             if (!pane && !(card != projection_.stack.end() && card->up)) emit viewOpened(app.id);
             break;
@@ -120,6 +121,8 @@ void PresentationHost::open(const QString& feature) {
 }
 
 void PresentationHost::home(const QString& origin) {
+    if (origin != "system" && projection_.appliedValid && !projection_.settings && std::none_of(projection_.stack.begin(), projection_.stack.end(), [](const auto& card) { return card.up; }))
+        emit homeAgain();
     submit({0, origin.toStdString(), exp::IntentKind::Home, {}, true, 0});
 }
 
@@ -866,14 +869,14 @@ bool PresentationHost::move(exp::Borders::Move move) {
     return true;
 }
 
-void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under, const QString& middle) {
-    held_ = {feature, size, under, !middle.isEmpty() ? middle : held_ && held_->middle != feature ? held_->middle : QString()};
+void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under, const QString& middle, const QString& away) {
+    held_ = {feature, size, under, !middle.isEmpty() ? middle : held_ && held_->middle != feature ? held_->middle : QString(), !away.isEmpty() ? away : held_ && middle.isEmpty() ? held_->away : QString()};
     if (now || !down_) layPane();
 }
 
 void PresentationHost::layPane() {
     if (!held_) return;
-    const auto [feature, size, under, middle] = *std::exchange(held_, std::nullopt);
+    const auto [feature, size, under, middle, away] = *std::exchange(held_, std::nullopt);
     if (feature != paneFeature_) {
         const bool goesOn = !middle.isEmpty() && middle == paneFeature_ && paneItem_;
         if (goesOn) leaving_ = paneFeature_, paneItem_ = nullptr;
@@ -890,6 +893,9 @@ void PresentationHost::layPane() {
     } else if (!middle.isEmpty()) {
         open(middle);  // the car stands: its picture may be shown again
     }
+    // Its picture may not be shown now: it goes on as its card on Home.
+    const auto up = std::find_if(projection_.stack.begin(), projection_.stack.end(), [](const auto& card) { return card.up; });
+    if (!away.isEmpty() && up != projection_.stack.end() && up->feature == away.toStdString()) home("system");
     paneSize_ = size;
     under_ = under;
     schedule();
