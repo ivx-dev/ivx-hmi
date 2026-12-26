@@ -700,6 +700,13 @@ void Registry::leavePane(const QString& id) {
     entry->model->fold(false);
 }
 
+void Registry::leaveCard(const QString& id) {
+    auto* entry = find(id);
+    if (!entry || !entry->aside || !entry->panel) return;
+    const auto guard = entry->model->dispatch();
+    entry->panel.reset();
+}
+
 void Registry::fold(const QString& id, bool folded) {
     auto* entry = find(id);
     if (!entry || !entry->model) return;

@@ -67,6 +67,7 @@ public:
     // "pane" (Pane.qml), for the left pane, is beside these: it takes the plugin's card or full item away, and stays when
     // its settings are presented, until leavePane.
     void leavePane(const QString& id);
+    void leaveCard(const QString& id);  // what it has beside its pane, which is seen again
     void fold(const QString& id, bool folded);  // what its view is told of its pane
     // How much of the screen its expanded view has (HostModel::room). A plugin with two faces (Simple.qml, Full.qml) is shown
     // by the one for it: in a third the simple one. Its frame stays.

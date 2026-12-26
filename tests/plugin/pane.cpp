@@ -301,9 +301,9 @@ int main(int argc, char** argv) {
             open("test-music");
             CHECK(stands("test-music", "home", nina));
             open("radio");
-            CHECK(stands("", "radio", nina) && shell.host.pane() == "test-music" && stays(Size::Folded, 1500));
+            CHECK(stands("", "radio", nina) && shell.host.pane() == "test-music" && stays(Size::Folded, 1500) && shell.host.card("test-music"));
             shell.host.close({}, "card");
-            CHECK(stands("test-music", "home", nina));
+            CHECK(stands("test-music", "home", nina) && wait([&] { return !shell.host.card("test-music"); }));  // it is no card of Home and the left window at once
             open("radio");
             CHECK(stands("", "radio", nina));
             open("test-music");  // called back, beside the view
