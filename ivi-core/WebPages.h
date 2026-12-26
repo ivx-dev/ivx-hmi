@@ -27,9 +27,10 @@ public:
     // A Content of the catalog with the page in it; `kind` is card or full. Null with the reason. The model outlives it.
     virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, QString* error) = 0;
 };
-// A host as it may stand among the engine's arguments: a name, or "*.NAME", and nothing that means something there.
+// A host as it may stand among the engine's arguments: a name, or "*." and a name of two parts or more ("*.com" is half the
+// network), and nothing that means something there.
 inline bool plainHost(const QString& host) {
-    static const QRegularExpression plain("\\A(\\*\\.)?[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\z");
+    static const QRegularExpression plain("\\A(\\*\\.[A-Za-z0-9-]+\\.)?[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\z");
     return plain.match(host).hasMatch();
 }
 constexpr auto WebView = "web-view/1";  // in `needs` of a plugin with a page, and in what the device offers

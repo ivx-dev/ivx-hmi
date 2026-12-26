@@ -324,7 +324,7 @@ int main(int argc, char** argv) {
         CHECK(rig.startCore() && !rig.show(air, "full") && rig.core->ask("show test-air full").contains("no page is shown") && Rig::renderers().isEmpty());
     }
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", given);
-    for (const char* host : {"a;*", "*", "*.", "a b.example", "<-loopback>", "a.example/", "a.example:443", "a,EXCLUDE b", "a.example\n", ""}) CHECK(!ivx::plainHost(host));
+    for (const char* host : {"a;*", "*", "*.", "*.com", "*.co", "a b.example", "<-loopback>", "a.example/", "a.example:443", "a,EXCLUDE b", "a.example\n", ""}) CHECK(!ivx::plainHost(host));
     for (const char* host : {"listed.example", "*.wide.example", "de1.api.radio-browser.info"}) CHECK(ivx::plainHost(host));
     QFile yaml(rig.root + "/plugins/test-air/plugin.yaml");
     CHECK(yaml.open(QIODevice::ReadOnly));
