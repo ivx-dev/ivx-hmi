@@ -54,6 +54,9 @@ namespace ivx::ui {
 //   component -> System UI:  state asleep|awake|hearing|speaking|away   what stands for her in the top bar shows it
 //   component -> System UI:  ask home | ask small | ask settings | ask hear    her buttons were tapped: a request like the System UI's own
 //              buttons; hear: a hand on her window turned to her, as on her orb. She is hidden by place, never by herself. Another word is a protocol failure.
+//   Contract 3, as 2 (after its line "speaks 2" the System UI says "speaks 3"):
+//   component -> System UI:  step left | step right    two fingers went that way over her window (gesture/Swipe.h). What comes of it is
+//              the System UI's to say, as of a swipe over its own
 //   The System UI closes stdin to stop the component, and kills it after 1 s.
 //   Under AGL the compositor positions the window by appId (agl-shell); the
 //   component still applies size and visibility and reports them.
@@ -110,6 +113,7 @@ public:
 signals:
     void changed();
     void asked(const QString& what);  // home | small | settings | hear
+    void stepped(const QString& way);  // left | right
     void applied(quint64 revision);  // the latest placement was answered (validly or not)
 
 private:

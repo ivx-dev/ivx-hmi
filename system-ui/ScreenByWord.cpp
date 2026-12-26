@@ -48,13 +48,14 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     answer_ = std::move(answer);
     if (wish.what != Screen::Wish::Show) {
         const auto was = layout_.pane();
+        const int wide = layout_.paneWidth();
         const bool larger = wish.what == Screen::Wish::Larger;
         if (!layout_.paneShown()) return end(Screen::Outcome::NothingThere);
-        if (larger && layout_.paneOver()) return end(Screen::Outcome::AtItsLargest);
-        so_ = [this, was, wish, larger] { return wish.what == Screen::Wish::Fold ? !layout_.paneShown() : larger ? layout_.pane() > was : layout_.pane() < was; };
+        if (larger && layout_.paneOver() && !layout_.personaExpanded()) return end(Screen::Outcome::AtItsLargest);
+        so_ = [this, was, wide, wish, larger] { return wish.what == Screen::Wish::Fold ? !layout_.paneShown() : larger ? layout_.paneWidth() > wide : layout_.paneWidth() < wide || layout_.pane() < was; };
         late_.start(Within);
         if (wish.what == Screen::Wish::Fold) emit host_.paneHidden();
-        else emit host_.paneStep(larger ? 1 : -1);
+        else if (!host_.step({exp::Window::Left, larger ? exp::Way::Right : exp::Way::Left})) return end(Screen::Outcome::NotSeen);
         return look();
     }
     // As people say it: whatever its case, with an article ("the radio"), an id's hyphen as a space. The name as it stands comes first.

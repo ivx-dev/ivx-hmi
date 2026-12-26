@@ -206,7 +206,7 @@ void PersonaComponent::readLines() {
             readyTimeout_.stop();
             healthy_.start(timing_.healthy);
             set("ready");
-            process_.write("speaks 2\n");
+            process_.write("speaks 2\nspeaks 3\n");  // one of contract 2 ignores the second
             sync();
             continue;
         }
@@ -220,6 +220,10 @@ void PersonaComponent::readLines() {
         }
         if (parts.size() == 2 && parts[0] == "ask" && ready() && asks.contains(parts[1])) {
             emit asked(parts[1]);
+            continue;
+        }
+        if (parts.size() == 2 && parts[0] == "step" && ready() && (parts[1] == "left" || parts[1] == "right")) {
+            emit stepped(parts[1]);
             continue;
         }
         if (parts.size() != 7 || parts[0] != "applied" || !ready())

@@ -18,7 +18,7 @@ cc_static_library(
 
 filegroup(
     name = "headers",
-    srcs = ["Experience.h", "Pane.h", "Reference.h"],
+    srcs = ["Borders.h", "Experience.h", "Pane.h", "Reference.h"],
     visibility = ["//visibility:public"],
 )
 
@@ -80,6 +80,14 @@ cc_test(
     args = ["$(location //experience/rules:experience.rules)"],
     data = ["//experience/rules:experience.rules"],
     deps = [":pane"],
+)
+
+# The two borders of the screen and the step that moves one (IVX-HMI 20.11b).
+cc_test(
+    name = "borders_test",
+    size = "small",
+    srcs = ["Borders.h", "borders_test.cpp"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
 )
 
 # EXP-T33, this layer's half: nothing calls `shown` in the car yet, the System UI is one process with L8.

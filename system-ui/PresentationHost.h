@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../experience/Borders.h"
+#include "../gesture/Swipe.h"
 #include "Contracts.h"
 #include "Dial.h"
 #include "Experience.h"
@@ -66,13 +68,11 @@ public:
     QString pane() const { return paneFeature_; }
     // Carries out what is decided of the left pane: whose it is (empty: nobody's), and its size.
     // Its plugin runs on when it is folded and when it leaves. One that is not there leaves no hole.
-    // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call.
-    void setPane(const QString& feature, PaneSize size, bool now = false);
+    // While a finger is down it waits for that, but `now`: a picture that may not be shown, or a call. `under`: something
+    // holds it under the size that the person wants, and it will have it again.
+    void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false);
     bool pointer() const { return pointer_; }
-    QVariantMap sizes() const;
-    // An arrow: one size larger (1) or smaller (-1). For the pane it is the step of two fingers, and past its largest Nina made
-    // small, whom the way back brings again. The card in the middle has Nina's room alone to take and to give back.
-    Q_INVOKABLE void resize(const QString& who, int by);
+    QVariantMap sizes() const;  // of each window: is it there for an arrow, and what would a step left or right do now
     bool textAllowed() const { return projection_.text; }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
@@ -108,17 +108,20 @@ public:
     // new session (Home stops no activity and no audio).
     void rebind(exp::Experience& experience);
 
-    Q_INVOKABLE void minimize() { persona(false, "persona"); }
+    // One step of a border (IVX-HMI 20.11b): whatever asks for one asks here. False: nothing is to be done.
+    bool step(exp::Step step);
+    Q_INVOKABLE bool step(const QString& window, const QString& way);  // left | middle | nina, left | right
+    Q_INVOKABLE void minimize() { step({exp::Window::Nina, exp::Way::Right}); }
     Q_INVOKABLE void restore() {  // her orb was tapped
         emit turnedToHer();
-        persona(true, "orb");
+        step({exp::Window::Nina, exp::Way::Left});
     }
 
 signals:
     void turnedToHer();  // by the person's hand, on our own screen or in her window
-    // What a person asks of the left pane by touch; Experience is to answer it with setPane. Two fingers that go sideways on the
-    // pane: one size smaller toward the screen's edge, one larger away from it, said when the last finger is lifted. And the
-    // cross in its frame, its sign to fold it away, and a finger that comes down on the middle while somebody has the pane.
+    // What a person asks of the left pane; Experience is to answer it with setPane. A step of the border beside it, one size
+    // larger or smaller; the cross in its frame, its sign to fold it away, and a finger that comes down on the middle while
+    // somebody has the pane.
     void paneStep(int by);
     void paneClosed();
     void paneHidden();
@@ -158,7 +161,6 @@ private:
     void fingers(QEvent* event);
     bool within(const QQuickItem* slot, QPointF point) const;
     bool ruled() const;  // somebody answers for the pane
-    bool swiped(QTouchEvent* event);  // true: it is the swipe's, and nobody else's
     void place(QQuickItem* item, QQuickItem* slot);
     void showSettings(const exp::Decision& decision);
     void refreshSettings();
@@ -189,11 +191,23 @@ private:
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
     QString paneFeature_;
     PaneSize paneSize_ = PaneSize::Folded;
-    std::optional<std::pair<QString, PaneSize>> held_;  // the last answer, while a finger is down
-    bool down_ = false, taken_ = false;  // a finger; the one that is told that it is gone
+    struct Held {
+        QString feature;
+        PaneSize size;
+        bool under;
+    };
+    std::optional<Held> held_;  // the last answer, while a finger is down
+    bool down_ = false;  // a finger
     const bool pointer_ = qEnvironmentVariable("IVX_POINTER") == "1";
-    bool madeRoom_ = false;  // an arrow made Nina small: the one back brings her
-    int swipe_ = 0;  // while the fingers of one are down: the step it is
+    exp::Borders borders_;
+    bool under_ = false;  // something holds the pane under the size that the person wants
+    std::pair<int, bool> told_;  // the pane's size and under_, as the borders know them
+    exp::Stand stand() const;
+    exp::LeftCan leftCan() const;
+    bool move(exp::Borders::Move move);
+    int windowAt(QPointF point) const;  // whose is a point: an exp::Window
+    QList<QPointer<QQuickItem>> signs_;  // hers, while she is small
+    std::unique_ptr<Swipe> swipe_;
     QPointer<QQuickItem> pane_, paneItem_;  // the shell's, and what is in it
     QPointer<QObject> window_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item

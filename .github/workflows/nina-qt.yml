@@ -4,10 +4,10 @@
 name: Nina Qt
 on:
   pull_request:
-    paths: ['nina-qt/**', '.github/workflows/nina-qt.yml']
+    paths: ['nina-qt/**', 'gesture/**', '.github/workflows/nina-qt.yml']
   push:
     branches: [main]
-    paths: ['nina-qt/**', '.github/workflows/nina-qt.yml']
+    paths: ['nina-qt/**', 'gesture/**', '.github/workflows/nina-qt.yml']
   workflow_dispatch:
 permissions:
   contents: read

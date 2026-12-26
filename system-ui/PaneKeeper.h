@@ -17,7 +17,7 @@ public:
         : host_(host), features_(features) {
         safely([&] {
             pane_ = std::make_unique<exp::Pane>(rules.toStdString(),
-                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now); },
+                [this](const exp::PaneAnswer& a) { host_.setPane(QString::fromStdString(a.feature), PaneSize(a.size), a.now, a.why != "wanted" && !a.feature.empty()); },
                 [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }, seconds);
         });
         if (!pane_) return;

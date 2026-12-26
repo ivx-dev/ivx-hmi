@@ -117,14 +117,13 @@ bazel-bin/system-ui/ivx-system-ui --persona /usr/share/ivx/components/nina.json 
 ## The left pane
 
 IVX-HMI 20.11a. One plugin at a time has it, with its presentation of the kind `pane`: the full height at the left, Home beside it in one
-column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size, now)` carries it out: when no
+column without that plugin's card, an opened card in the middle too. `PresentationHost::setPane(plugin, size, now, under)` carries it out: when no
 finger is down, or `now`: `Folded` away, when its card is on Home, its `Container`, or `Over` the middle, which keeps its place under it. Folded away the plugin's view is kept as it is and is told
 `model.folded` (a page: `ivx.folded`) before it is hidden, so that it can tell this from being left. Its tab has an outline while
 it has the pane. A plugin that is off or has failed leaves no hole.
 
-What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, two fingers that go sideways on the
-pane, one size smaller toward the screen's edge or one larger away from it, said when the last finger is lifted (what they had touched is
-told that they are gone); `paneClosed()` and `paneHidden()`, the cross and the fold sign in its frame; `paneTurned()`, a finger that comes
+What a person asks of it by touch comes out of `PresentationHost` and decides nothing: `paneStep(by)`, a step of a swipe that ends at its size (below, "The
+swipe"); `paneClosed()` and `paneHidden()`, the cross and the fold sign in its frame; `paneTurned()`, a finger that comes
 down on the middle; and `paneAsked(plugin)`, its tab or its card, in place of a selection while somebody is connected to it. One finger never asks for a size, but at the largest one, where the
 top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
 
@@ -136,8 +135,20 @@ sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a
 compositor's own road. Not tried: a real finger.
 Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../plugins/screen`](../plugins/screen)), as a finger does, where that is installed.
 
-Two fingers on Nina's window are hers to read, and on another program's
-window the compositor's.
+## The swipe
+
+IVX-HMI 20.11b. Two fingers that go sideways, or a mouse dragged with its left button while Ctrl is held, move the border of the window they
+came down on by one step, left or right: the left window, the middle or Nina. What a step does is one function without Qt,
+[`../experience/Borders.h`](../experience/Borders.h); the arrows, a word to Nina and her own window ask the same one, by
+`PresentationHost::step(window, way)`. A Nina that the left window pushed small comes back when it gives the room back; one that the person
+made small stays small.
+
+[`../gesture/Swipe.h`](../gesture/Swipe.h) recognises it, here and in Nina's window, which tells the shell over the contract of her component
+(`step left`, `step right`, version 3). It judges by where each finger came down and where it is, at each movement and at the lifting, so that a
+machine that draws few frames does not lose it. What the fingers had touched is told that they are gone, and the step is made when the last one is
+lifted. The mouse needs no other program. Not tried: a real finger.
+
+Two fingers on another program's window are the compositor's.
 
 ## The on-screen keyboard
 
@@ -165,11 +176,9 @@ than its own turn turns on for nothing until the dials have rested that many ms 
 A car has no mouse: neither the System UI nor Nina's window shows an arrow. `IVX_POINTER=1` leaves it, for a bench with a
 mouse; Nina's component is given the same variable.
 
-There each window has two arrows in its lower left corner ([`Arrows.qml`](qml/Arrows.qml)), for who has no two fingers: one size
-smaller, one larger, dim where nothing is to be done. For the pane they are `paneStep`, and in place of its fold sign; past its
-largest the right one makes Nina small, and the way back brings her. A card in the middle has only her room to take. Nina's
-window draws its own: its right one makes her small; then the shell draws them where she was, and the left one brings her back, as
-her orb does.
+There each window has two arrows in its lower left corner ([`Arrows.qml`](qml/Arrows.qml)), for who has no two fingers: a step to the left and
+one to the right, the same as the swipe's, dim where nothing is to be done. Nina's window draws its own; while she is small the shell draws them
+where she was, and the left one brings her back, as her orb does.
 
 ## Audio
 

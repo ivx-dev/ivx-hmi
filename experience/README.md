@@ -49,6 +49,9 @@ The open cards (IVX-HMI 20.5, ported from Nina Live; [`cards_test.cpp`](cards_te
 - Whether the car is parked (`car`) decides one thing here: `text`, whether text may be typed.
 - It has no timer of its own: L7 calls `tick` each second and `use` at a touch.
 
+[`Borders.h`](Borders.h) is the function of IVX-HMI 20.11b: what a step to the left or the right on a window does to the two borders between
+the left window, the middle and Nina. `borders_test` walks every state with every step.
+
 The policy as rules, held to this implementation: [`rules`](rules/README.md). Of these only the left pane's are asked, by
 [`Pane`](Pane.h): it holds the pane's state in the rules and gives them the car and the call, and it keeps the two times of
 IVX-HMI 20.11a, ten seconds each: how long the person's attention stays in the middle after its last sign, and how long

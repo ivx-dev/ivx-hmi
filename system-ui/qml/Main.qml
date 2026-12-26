@@ -18,7 +18,7 @@ Window {
     title: "IVX System UI"
 
     // A bench with a mouse: the middle leaves its lowest strip to the arrows of its card and of a small Nina.
-    readonly property int arrowRoom: host.pointer && !layout.paneOver && (host.sizes.card.shown || host.sizes.nina.shown) ? Theme.px(38) + 4 : 0
+    readonly property int arrowRoom: host.pointer && !layout.paneOver && (host.sizes.middle.shown || host.sizes.nina.shown) ? Theme.px(38) + 4 : 0
 
     RowLayout {
         anchors.fill: parent
@@ -101,14 +101,14 @@ Window {
     Arrows {
         objectName: "pane.arrows"
         host: window.host
-        who: "pane"
+        who: "left"
         x: 1
         y: parent.height - height - 1
     }
     Arrows {
         objectName: "card.arrows"
         host: window.host
-        who: "card"
+        who: "middle"
         x: window.layout.paneRoom + 1
         y: parent.height - height - 1
     }
@@ -124,7 +124,7 @@ Window {
     // An occupant that may have nothing over it (a film) leaves them free.
     Rectangle {
         objectName: "pane.home"
-        visible: window.layout.paneOver && !window.host.pointer     // the left arrow is the same step
+        visible: window.layout.paneOver
         x: Theme.gap
         y: Theme.gap
         width: Theme.px(34)

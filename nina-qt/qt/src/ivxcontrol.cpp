@@ -42,6 +42,11 @@ bool IvxControl::ask(const QString &what) {
   return true;
 }
 
+void IvxControl::step(int way) {
+  if (three_) print(way > 0 ? "step right" : "step left");
+  else if (way > 0) ask("small");
+}
+
 void IvxControl::state(const QByteArray &s) {
   static const QList<QByteArray> words{"asleep", "awake", "hearing", "speaking", "away"};
   if (!words.contains(s) || s == state_) return;
@@ -55,6 +60,10 @@ void IvxControl::line(const QByteArray &l) {
     two_ = true;
     if (!state_.isEmpty()) print("state " + state_);
     emit asksChanged();
+    return;
+  }
+  if (l == "speaks 3") {
+    three_ = true;
     return;
   }
   const QList<QByteArray> p = l.split(' ');

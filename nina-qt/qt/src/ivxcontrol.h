@@ -21,6 +21,9 @@
 //   her -> System UI:  ask hear     a hand on her own window turned to her: her face tapped, or her microphone switched on.
 //                                   It changes nothing of hers; the car's audio service may let her ask for the microphone
 //                                   again (after a call, a mute). Never said for anything but a hand
+// Contract 3's line, after "speaks 3" (said beside "speaks 2"):
+//   her -> System UI:  step left | step right    two fingers went that way over her window, or Ctrl and a drag (gesture/Swipe.h).
+//                                   What comes of it is the System UI's: she neither hides nor sizes herself
 #pragma once
 #include <QByteArray>
 #include <QList>
@@ -51,6 +54,8 @@ public:
   // what: one of Asks. false, and nothing said: the System UI does not take it, or it is no such word
   static inline const QList<QByteArray> Asks{"small", "hear"};
   bool ask(const QString &what);
+  // a swipe over her window: 1 to the right, -1 to the left. To a System UI of contract 2 the one to the right is her button's "small"
+  void step(int way);
   // what stands for her shows: asleep, awake, hearing, speaking, away. Said when it changes; kept until it is taken
   void state(const QByteArray &s);
 
@@ -72,6 +77,7 @@ private:
   QByteArray buffer_;
   bool skipping_ = false; // the rest of a line too long
   bool two_ = false;    // the System UI said "speaks 2"
+  bool three_ = false;  // and "speaks 3"
   QByteArray state_;    // the last state given ("": none yet)
   quint64 pending_ = 0; // the place waiting for a frame (0: none)
   QRect placed_;        // what the pending place asked for

@@ -191,6 +191,7 @@ endif()
 # System UI's persona component (ivx.persona/1) in her own window
 qt_add_executable(nina-car src/car.cpp src/ivxcontrol.h src/ivxcontrol.cpp)
 target_link_libraries(nina-car PRIVATE ${NINA_LINK})
+target_include_directories(nina-car PRIVATE ../../gesture) # the swipe that the whole car's screen has in common
 set(_nina_assets_rel "")
 set(_nina_qml_rel "")
 if(NINA_QT_CAR)
@@ -256,6 +257,11 @@ qt_add_executable(tst_ivxnopos tests/tst_ivxnopos.cpp src/ivxcontrol.h src/ivxco
 target_include_directories(tst_ivxnopos PRIVATE src)
 target_link_libraries(tst_ivxnopos PRIVATE Qt6::Quick Qt6::Test)
 add_test(NAME ivxnopos COMMAND tst_ivxnopos)
+# the swipe that moves a border of the car's screen, with few and late frames
+qt_add_executable(tst_swipe tests/tst_swipe.cpp)
+target_include_directories(tst_swipe PRIVATE ../../gesture)
+target_link_libraries(tst_swipe PRIVATE Qt6::Quick Qt6::Test)
+add_test(NAME swipe COMMAND tst_swipe)
 set_tests_properties(ivxnopos PROPERTIES ENVIRONMENT "${TEST_ENV}")
 qt_add_executable(tst_qml tests/tst_qml.cpp)
 target_link_libraries(tst_qml PRIVATE ${NINA_LINK} Qt6::QuickTest)

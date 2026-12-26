@@ -7,6 +7,7 @@ qt_build(
     name = "system-ui",
     srcs = glob(["*.h", "*.cpp", "qml/*.qml", "persona/*.cpp"]) + [
         "//experience:headers",
+        "//gesture:Swipe.h",
         "//experience:libexperience",
         "//experience:libpane",
         "//audio:headers",

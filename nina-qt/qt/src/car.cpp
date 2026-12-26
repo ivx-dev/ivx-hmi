@@ -12,6 +12,7 @@
 // Installed (the car build): her www and the module Nina are found beside her (../share/nina/www, the QML dir).
 // Offscreen: QT_QPA_PLATFORM=offscreen; her face's shader needs QT_QUICK_BACKEND=rhi there (the software renderer draws
 // her plain frames).
+#include "Swipe.h"
 #include "fakeport.h"
 #include "ivxcontrol.h"
 #include "presenter.h"
@@ -39,6 +40,19 @@
 #ifndef NINA_QT_SHARED_MODULE
 Q_IMPORT_QML_PLUGIN(NinaPlugin) // the module linked in (the desktop build); shared (the car's): found on the import path
 #endif
+
+// The swipe over her window that moves a border of the car's screen: seen before anything of hers.
+class Steps : public QObject {
+public:
+  Steps(QQuickView *view, IvxControl *control)
+      : QObject(control), swipe_(view, [](QPointF) { return 0; }, [control](int, int way) { control->step(way); }) {
+    view->installEventFilter(this);
+  }
+  bool eventFilter(QObject *, QEvent *event) override { return swipe_.takes(event); }
+
+private:
+  ivx::Swipe swipe_;
+};
 
 static QJsonObject fixture(const QString &dir, const QString &name) {
   QFile f(dir + "/" + name);
@@ -136,6 +150,7 @@ int main(int argc, char **argv) {
     QObject::connect(p, &Presenter::moodChanged, control, [p, control] { control->state(p->mood().toLatin1()); });
     QObject::connect(control, &IvxControl::asksChanged, p, [p, control] { p->setHostAsks(control->asks()); });
     QObject::connect(p, &Presenter::hostAsk, control, [control](const QString &what) { control->ask(what); });
+    new Steps(&view, control);
     control->ready(cl.value("app-id"));
     return app.exec();
   }

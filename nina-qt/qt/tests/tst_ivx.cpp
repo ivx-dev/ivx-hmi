@@ -65,6 +65,16 @@ private slots:
     QCOMPARE(next(), QByteArray("applied 1 910 0 370 400 1"));
   }
 
+  // Contract 3 is said beside 2, and places go on as before.
+  void speaksThree() {
+    QCOMPARE(next(), QByteArray("ivx.persona/1 ready ivx-nina"));
+    send("speaks 2");
+    QVERIFY(next().startsWith("state "));
+    send("speaks 3");
+    send("place 1 910 0 370 400 1");
+    QCOMPARE(next(), QByteArray("applied 1 910 0 370 400 1"));
+  }
+
   void herAppId() {
     her.kill();
     her.waitForFinished();

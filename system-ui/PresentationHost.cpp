@@ -50,6 +50,9 @@ void PresentationHost::attach(QQuickItem* root) {
     homeCards_ = find(root, "home.cards");
     settingsSlot_ = find(root, "settings");
     settingsCards_ = find(root, "settings.cards");
+    signs_ = {find(root, "orb"), find(root, "pane.nina")};
+    swipe_ = std::make_unique<Swipe>(qobject_cast<QQuickWindow*>(window_), [this](QPointF at) { return windowAt(at); },
+        [this](int window, int to) { step({exp::Window(window), to > 0 ? exp::Way::Right : exp::Way::Left}); });
     for (QQuickItem* cards : {homeCards_.data(), settingsCards_.data()}) {
         if (!cards) continue;
         connect(cards, &QQuickItem::widthChanged, this, &PresentationHost::arrange);
@@ -58,7 +61,6 @@ void PresentationHost::attach(QQuickItem* root) {
     }
     connect(&layout_, &LayoutManager::changed, this, &PresentationHost::schedule);     // Nina small or not: a view's room
     connect(&layout_, &LayoutManager::changed, this, [this] {
-        if (layout_.personaExpanded()) madeRoom_ = false;  // whoever brought her
         emit sizesChanged();
     });
     connect(this, &PresentationHost::changed, this, &PresentationHost::sizesChanged);
@@ -284,30 +286,13 @@ bool PresentationHost::leaveMarked() {
     return !page;  // there was no going into it
 }
 
-bool PresentationHost::swiped(QTouchEvent* event) {
-    constexpr double Far = 48;  // how far both fingers go
-    if (swipe_) {
-        if (event->type() == QEvent::TouchEnd) emit paneStep(std::exchange(swipe_, 0));
-        else if (event->type() == QEvent::TouchCancel) swipe_ = 0;
-        return true;
-    }
-    if (event->type() != QEvent::TouchUpdate || !pane_ || !pane_->isVisible() || event->pointCount() != 2) return false;
-    int by = 0;
-    for (const auto& point : event->points()) {
-        const auto way = point.position() - point.pressPosition();
-        const int to = way.x() > 0 ? 1 : -1;
-        if (!pane_->contains(pane_->mapFromScene(point.pressPosition())) || std::abs(way.x()) < Far ||
-            std::abs(way.x()) < 2 * std::abs(way.y()) || (by && by != to))
-            return false;
-        by = to;
-    }
-    // Whatever the fingers had touched is told that they are gone.
-    QTouchEvent gone(QEvent::TouchCancel, event->pointingDevice());
-    taken_ = true;
-    QCoreApplication::sendEvent(pane_->window(), &gone);
-    taken_ = false;
-    swipe_ = by;
-    return true;
+// Whose is a point of our window. Nina's sign while she is small is hers, and a little around it: a hand is no needle.
+int PresentationHost::windowAt(QPointF point) const {
+    for (const auto& orb : signs_)
+        if (!layout_.personaExpanded() && orb && orb->isVisible() && orb->boundingRect().adjusted(-16, -16, 16, 16).contains(orb->mapFromScene(point)))
+            return int(exp::Window::Nina);
+    const auto space = exp::space({int(layout_.pane()), layout_.personaExpanded()}, LayoutManager::Width, LayoutManager::PersonaWidth);
+    return int(point.x() < space.left.width ? exp::Window::Left : point.x() < space.nina.x ? exp::Window::Middle : exp::Window::Nina);
 }
 
 // Whether a point is in a slot of the middle. The strip under it, with a bench's arrows, is the slot's too.
@@ -355,17 +340,8 @@ bool PresentationHost::eventFilter(QObject* to, QEvent* event) {
         if (keys->isVisible() && !points.isEmpty() && static_cast<QPointerEvent*>(event)->isBeginEvent() && !(field && field->contains(field->mapFromScene(points.first().position()))))
             QGuiApplication::inputMethod()->hide();
     }
-    if (!taken_) fingers(event);
-    switch (event->type()) {
-    case QEvent::TouchBegin:
-    case QEvent::TouchUpdate:
-    case QEvent::TouchEnd:
-    case QEvent::TouchCancel:
-        if (swiped(static_cast<QTouchEvent*>(event))) return true;
-        break;
-    default:
-        break;
-    }
+    if (!swipe_->telling()) fingers(event);
+    if (swipe_->takes(event)) return true;
     if (event->isPointerEvent() && (!marked_.isEmpty() || settingsCard_)) unmark();
     if (event->isPointerEvent() && fullSlot_ && fullSlot_->isVisible() && !layout_.paneOver())
         for (const auto& point : static_cast<QPointerEvent*>(event)->points())
@@ -428,6 +404,7 @@ void PresentationHost::setPersona(PersonaComponent* component) {
         else if (what == "hear") emit turnedToHer();
         else settings({}, "persona");
     });
+    connect(component, &PersonaComponent::stepped, this, [this](const QString& way) { step("nina", way); });
 }
 
 // The component answered a placement, or its state changed: settle a waiting
@@ -756,34 +733,57 @@ void PresentationHost::refreshCards() {
     arrange();
 }
 
+// Where the borders stand once all that was decided is laid out.
+exp::Stand PresentationHost::stand() const { return {paneItem_ ? int(held_ ? held_->size : paneSize_) : 0, experience_->projection().desiredPersona}; }
+
+// What the left window's rules would take of a swipe: over the middle not in a call; and what returns by itself (navigation) no
+// swipe takes off the screen.
+exp::LeftCan PresentationHost::leftCan() const {
+    const auto* app = features_.snapshot().find(paneFeature_);
+    const auto* pane = app ? app->first("pane") : nullptr;
+    const int left = stand().left;
+    return {left == 1 && !projection_.call, left == 2 || (left == 1 && !(pane && pane->returns))};
+}
+
 QVariantMap PresentationHost::sizes() const {
-    const bool nina = layout_.personaExpanded(), pane = layout_.paneShown(), over = layout_.paneOver();
-    const bool full = mode() == "full" && fullItem_ && !over;
-    return {{"pane", QVariantMap{{"shown", pane && ruled()}, {"smaller", true}, {"larger", over ? nina : !projection_.call}}},
-            {"card", QVariantMap{{"shown", full}, {"smaller", !nina}, {"larger", nina}}},
-            {"nina", QVariantMap{{"shown", !nina}, {"smaller", false}, {"larger", !nina}}}};
+    using W = exp::Window;
+    const auto at = stand();
+    const auto may = [&](W window, exp::Way way) { return borders_.would({window, way}, at, leftCan()) != exp::Borders::Move::None; };
+    const auto of = [&](bool shown, W window) { return QVariantMap{{"shown", shown}, {"left", may(window, exp::Way::Left)}, {"right", may(window, exp::Way::Right)}}; };
+    return {{"left", of(layout_.paneShown() && ruled(), W::Left)},
+            {"middle", of(mode() == "full" && fullItem_ && !layout_.paneOver(), W::Middle)},
+            {"nina", of(!layout_.personaExpanded(), W::Nina)}};
 }
 
-void PresentationHost::resize(const QString& who, int by) {
-    const bool nina = layout_.personaExpanded();
-    const auto may = sizes()[who].toMap();
-    if (!may["shown"].toBool() || !may[by < 0 ? "smaller" : "larger"].toBool()) return;
-    if (who == "nina") restore();
-    else if (who == "card" || (layout_.paneOver() && (by > 0 || (!nina && madeRoom_)))) {
-        madeRoom_ = by > 0;
-        by < 0 ? persona(true, "orb") : persona(false, "persona");
-    } else if (by < 0 && !layout_.paneOver()) emit paneHidden();  // navigation too, which no swipe takes away: its sign did
-    else emit paneStep(by);
+bool PresentationHost::step(const QString& window, const QString& way) {
+    const auto w = exp::windowOf(window.toStdString());
+    const auto to = exp::wayOf(way.toStdString());
+    return w && to && step({*w, *to});
 }
 
-void PresentationHost::setPane(const QString& feature, PaneSize size, bool now) {
-    held_ = {feature, size};
+bool PresentationHost::step(exp::Step step) { return move(borders_.step(step, stand(), leftCan())); }
+
+bool PresentationHost::move(exp::Borders::Move move) {
+    using Move = exp::Borders::Move;
+    switch (move) {
+    case Move::None: return false;
+    case Move::LeftLarger: emit paneStep(1); break;
+    case Move::LeftSmaller: emit paneStep(-1); break;
+    case Move::NinaSmall: persona(false, "persona"); break;
+    case Move::NinaOpen: persona(true, "orb"); break;
+    }
+    emit sizesChanged();
+    return true;
+}
+
+void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under) {
+    held_ = {feature, size, under};
     if (now || !down_) layPane();
 }
 
 void PresentationHost::layPane() {
     if (!held_) return;
-    const auto [feature, size] = *std::exchange(held_, std::nullopt);
+    const auto [feature, size, under] = *std::exchange(held_, std::nullopt);
     if (feature != paneFeature_) {
         registry_.leavePane(paneFeature_);
         paneFeature_ = feature;
@@ -795,6 +795,7 @@ void PresentationHost::layPane() {
         emit changed();
     }
     paneSize_ = size;
+    under_ = under;
     schedule();
 }
 
@@ -812,12 +813,14 @@ void PresentationHost::refreshPane() {
             if (paneItem_ && paneItem_->metaObject()->indexOfSignal("fold()") >= 0)
                 connect(paneItem_, SIGNAL(fold()), this, SIGNAL(paneHidden()), Qt::QueuedConnection);
             for (const char* sign : {"closable", "foldable"})
-                if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled() && !(pointer_ && sign[0] == 'f'));  // an arrow does it
+                if (paneItem_ && paneItem_->metaObject()->indexOfProperty(sign) >= 0) paneItem_->setProperty(sign, ruled());
         }
         if (paneItem_ && paneItem_->metaObject()->indexOfProperty("cornered") >= 0) paneItem_->setProperty("cornered", paneSize_ == PaneSize::Over);
         if (paneItem_) registry_.fold(paneFeature_, paneSize_ == PaneSize::Folded);  // before it is out of sight
     }
     layout_.setPane(paneItem_ ? paneSize_ : PaneSize::Folded);
+    // A Nina that the pane had pushed small comes back with the space, and goes again.
+    if (const std::pair now(int(layout_.pane()), under_); std::exchange(told_, now) != now) move(borders_.left(stand(), under_));
     layout_.measure();
     if (fullItem_ && !shownFeature_.isEmpty() && shownFeature_ != paneFeature_) registry_.give(shownFeature_, layout_.middle());
 }
