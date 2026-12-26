@@ -3,6 +3,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -59,5 +61,22 @@ int main() {
     });
     CHECK(before() == "two");
     std::puts("PASS what cannot be written leaves no old word behind");
+
+    // With a time: an orderly end keeps it too, for the process that comes soon.
+    const auto ended = file + ".ended";
+    const auto life = [&](auto what) { Kept k("x", 60); what(k); };
+    const auto left = [&] { std::string got; crash([&](Kept&) {}); life([&](Kept& k) { got = k.before(); k.keep(""); }); return got; };
+    life([](Kept& k) { CHECK(k.before().empty() && k.keep("one")); });
+    CHECK(!there() && ::access(ended.c_str(), F_OK) == 0);
+    life([](Kept& k) { CHECK(k.before() == "one"); });        // ended again before it was taken up
+    life([](Kept& k) { CHECK(k.before() == "one" && k.keep("one") && k.held() && k.keep("")); });       // and given up
+    life([](Kept& k) { CHECK(k.before().empty() && k.keep("two")); });
+    const timespec long_ago[2] = {{::time(nullptr) - 61, 0}, {::time(nullptr) - 61, 0}};
+    CHECK(::utimensat(AT_FDCWD, ended.c_str(), long_ago, 0) == 0);
+    life([](Kept& k) { CHECK(k.before().empty()); });         // turned on again later
+    CHECK(::access(ended.c_str(), F_OK) != 0);
+    life([](Kept& k) { k.keep("three"); });
+    CHECK(left().empty());                                    // one without a time takes nothing of it, and leaves nothing
+    std::puts("PASS an orderly end with a time: what went on goes on in a process that begins soon, and not later");
     return 0;
 }

@@ -15,11 +15,14 @@ std::string folder(Folder which, const std::string& plugin);
 // notice. Needs the folder `run`. The text is gone after the car's start and after an orderly
 // end of the process, which is what this object's own end stands for.
 //
+// With `over`: an orderly end keeps it too, for so many seconds: what a person is in the middle of (a drive they are guided on)
+// goes on when the process is only started anew, and not when the plugin is turned on again later.
+//
 // What is taken up again is written down only once it held(): if that is what kills the
 // process, the next one begins with nothing.
 class Kept {
 public:
-    explicit Kept(const std::string& plugin);  // takes what the process before left, and leaves nothing
+    explicit Kept(const std::string& plugin, int over = 0);  // takes what the process before left, and leaves nothing
     ~Kept();
     Kept(const Kept&) = delete;
 
@@ -33,7 +36,8 @@ public:
 private:
     bool write(const std::string& what);
 
-    const std::string file_;
+    const std::string file_, ended_;
+    const int over_;
     std::string before_, now_, written_;
     bool unproven_ = false;
 };

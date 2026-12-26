@@ -3,7 +3,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <ctime>
 #include <iterator>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace ivx::plugin {
@@ -14,14 +16,27 @@ std::string folder(Folder which, const std::string& plugin) {
     return std::string(other ? other : run ? "/run/ivx-plugins" : "/var/lib/ivx-plugin-state") + "/" + plugin;
 }
 
-Kept::Kept(const std::string& plugin) : file_(folder(Folder::Run, plugin) + "/goes-on") {
-    std::ifstream in(file_);
-    before_.assign(std::istreambuf_iterator<char>(in), {});
+Kept::Kept(const std::string& plugin, int over) : file_(folder(Folder::Run, plugin) + "/goes-on"), ended_(file_ + ".ended"), over_(over) {
+    const auto take = [this](const std::string& file) {
+        std::ifstream in(file);
+        before_.assign(std::istreambuf_iterator<char>(in), {});
+    };
+    take(file_);
+    struct stat at {};
+    timespec now{};
+    ::clock_gettime(CLOCK_REALTIME, &now);
+    if (before_.empty() && ::stat(ended_.c_str(), &at) == 0 && now.tv_sec - at.st_mtim.tv_sec <= over_ && now.tv_sec >= at.st_mtim.tv_sec) take(ended_);
     ::unlink(file_.c_str());
+    ::unlink(ended_.c_str());
     unproven_ = !before_.empty();
 }
 
-Kept::~Kept() { write({}); }
+Kept::~Kept() {
+    const auto last = unproven_ && now_.empty() ? before_ : now_;  // not taken up yet is not given up
+    written_.clear();
+    if (over_ > 0 && !last.empty() && write(last) && std::rename(file_.c_str(), ended_.c_str()) == 0) return;
+    ::unlink(file_.c_str());
+}
 
 bool Kept::keep(const std::string& what) {
     now_ = what;
