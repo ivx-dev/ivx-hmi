@@ -1,6 +1,7 @@
 #include "PluginNodes.h"
 #include "CarWatch.h"
 #include "Hearing.h"
+#include "Marketplace.h"
 #include "SupervisorWatch.h"
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
@@ -14,6 +15,8 @@
 #include "NodeLibrary.hh"
 #include "TimerService.hh"
 #include "TipcMux.hh"
+
+#include <QJsonArray>
 
 #include <algorithm>
 #include <chrono>
@@ -44,6 +47,10 @@ static CarPluginAnswer asked(bool known) {
 CarPlugins CorePort::handle_call(const CarPluginsNow&, CorePortState& s) { return s.plugins(); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRestart& m, CorePortState& s) { return asked(s.plugin(m.name, false)); }
 CarPluginAnswer CorePort::handle_call(const CarPluginConfigure& m, CorePortState& s) { return asked(s.plugin(m.name, true)); }
+CarMarket CorePort::handle_call(const CarMarketNow&, CorePortState& s) { return s.market(); }
+CarPluginAnswer CorePort::handle_call(const CarPluginInstall& m, CorePortState& s) { return s.change("install", m.name); }
+CarPluginAnswer CorePort::handle_call(const CarPluginRemove& m, CorePortState& s) { return s.change("remove", m.name); }
+CarPluginAnswer CorePort::handle_call(const CarMarketRefresh&, CorePortState& s) { return s.change("refresh", ""); }
 
 }  // namespace system_ivi_core
 
@@ -111,6 +118,7 @@ public:
                 put(to.why, p.why);
                 to.process = p.process;
                 to.settings = p.settings;
+                to.removable = p.removable;
             }
             return m;
         };
@@ -123,6 +131,44 @@ public:
             }
             if (pluginAsked) pluginAsked(id, configure);
             return true;
+        };
+        node_.state().market = [] {
+            system_ivi_core_CarMarket m{};
+            m.has_doing = m.has_last = true;
+            const auto now = askMarket({{"do", "now"}}, 2000);
+            m.there = now && (*now)["there"].toBool();
+            if (!m.there) return m;
+            m.valid = (*now)["valid"].toBool();
+            const auto did = [&](system_ivi_core_CarMarketDid& to, const char* key) {
+                const auto from = (*now)[key].toObject();
+                put(to.what, from["what"].toString());
+                put(to.name, from["name"].toString());
+                to.done = from["done"].toBool();
+                put(to.said, from["said"].toString());
+            };
+            did(m.doing, "doing");
+            did(m.last, "last");
+            for (const auto one : (*now)["plugins"].toArray()) {
+                const auto p = one.toObject();
+                if (p["version"].toString().isEmpty() || m.offers_count == std::size(m.offers)) continue;  // none is for this car
+                auto& to = m.offers[m.offers_count++];
+                put(to.name, p["name"].toString());
+                put(to.category, p["category"].toString());
+                put(to.about, p["about"].toString());
+                put(to.version, p["version"].toString());
+            }
+            return m;
+        };
+        // What is refused is refused at once; what is not goes on, and `last` says what came of it.
+        node_.state().change = [](const char* what, const char* name) {
+            QJsonObject request{{"do", what}};
+            if (*name) request["name"] = QString::fromUtf8(name);
+            const auto answer = askMarket(request, 500);
+            system_ivi_core_CarPluginAnswer out{};
+            const bool taken = answer && (answer->isEmpty() || (*answer)["done"].toBool());
+            out.reason = taken ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
+            if (!taken) put(out.said, answer ? (*answer)["said"].toString() : QStringLiteral("this car has no marketplace"));
+            return out;
         };
         dials_.state().moved = [this](system_dials_DialMove move) {
             using namespace system_dials;
@@ -192,6 +238,10 @@ public:
         mux_.register_call<system_ivi_core_CarPluginsNow, system_ivi_core_CarPlugins>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginRestart, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginConfigure, system_ivi_core_CarPluginAnswer>(bound, node_);
+        mux_.register_call<system_ivi_core_CarMarketNow, system_ivi_core_CarMarket>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginInstall, system_ivi_core_CarPluginAnswer>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginRemove, system_ivi_core_CarPluginAnswer>(bound, node_);
+        mux_.register_call<system_ivi_core_CarMarketRefresh, system_ivi_core_CarPluginAnswer>(bound, node_);
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
         if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
         else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");

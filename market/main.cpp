@@ -1,5 +1,5 @@
 // ivx-plugind: one request of the System UI's about the car's plugins, and its answer (README.md). systemd starts one for each
-// connection; the connection is its standard input and output.
+// connection; the connection is its standard input and output. With --refresh it looks at the listing, and answers nobody.
 #include "Market.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -42,13 +42,22 @@ int main(int argc, char** argv) {
     MarketPlaces places;
     QCommandLineParser options;
     options.addHelpOption();
+    options.addOption({"refresh", "Look at the listing once, for the timer."});
     options.addOption({"user", "Who may ask, beside root.", "name", "agl-driver"});
     const std::pair<const char*, QString*> all[] = {{"config", &places.config}, {"state", &places.state}, {"plugins", &places.plugins}, {"platform", &places.platform},
-        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}};
+        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}, {"scheme", &places.scheme}};
     for (const auto& [name, into] : all) options.addOption({name, "Where it is, for a test.", "path", *into});
     options.process(app);
     for (const auto& [name, into] : all) *into = options.value(name);
 
+    if (options.isSet("refresh")) {
+        try {
+            Market(places).refresh();
+        } catch (const Refused& refused) {  // no network, or no marketplace: the next day
+            std::fprintf(stderr, "ivx-plugind: %s\n", refused.what());
+        }
+        return 0;
+    }
     QJsonObject out;
     try {
         known(options.value("user"));

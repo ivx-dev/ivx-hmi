@@ -1,0 +1,9 @@
+[Unit]
+Description=IVX: a look at the marketplace's listing
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin
+ExecStart=/usr/libexec/ivx/ivx-plugind --refresh

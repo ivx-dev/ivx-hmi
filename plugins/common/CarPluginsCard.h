@@ -24,6 +24,26 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginConfigure)
 #define THEIA_CODEC_system_ivi_core_CarPluginAnswer
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginAnswer)
 #endif
+#ifndef THEIA_CODEC_system_ivi_core_CarMarketNow
+#define THEIA_CODEC_system_ivi_core_CarMarketNow
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketNow)
+#endif
+#ifndef THEIA_CODEC_system_ivi_core_CarMarket
+#define THEIA_CODEC_system_ivi_core_CarMarket
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarket)
+#endif
+#ifndef THEIA_CODEC_system_ivi_core_CarPluginInstall
+#define THEIA_CODEC_system_ivi_core_CarPluginInstall
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginInstall)
+#endif
+#ifndef THEIA_CODEC_system_ivi_core_CarPluginRemove
+#define THEIA_CODEC_system_ivi_core_CarPluginRemove
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginRemove)
+#endif
+#ifndef THEIA_CODEC_system_ivi_core_CarMarketRefresh
+#define THEIA_CODEC_system_ivi_core_CarMarketRefresh
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketRefresh)
+#endif
 
 namespace ivx {
 
@@ -32,23 +52,31 @@ struct CorePortNode {
 };
 
 // A PageCard whose page also asks IVI Core for the plugins of this car (ivx manifests/ivi_core.art): `plugins` {}: {plugins},
-// `plugin_restart` {name}, `plugin_configure` {name}.
+// `plugin_restart` {name}, `plugin_configure` {name}. And for the marketplace: `market` {}: {there, valid, doing, last, offers};
+// `plugin_install` {name}, `plugin_remove` {name}, `market_refresh` {}: {done, said}, done: it was asked, and is in `doing` or `last`.
 template <class R> struct CarPluginsCard : PageCard<R> {
     using Page = PageCard<R>;
 
     static std::optional<QVariantMap> act(R& nina, const ViewCall& call, const typename Page::Tell& tell) {
         rt::RemoteRef<CorePortNode, 0xd0495302, 0> core;
         const auto name = call.arguments["name"].toString().toUtf8();
+        const auto send = [&](const auto& m) -> std::optional<QVariantMap> {
+            if (!core.connect(500)) return std::nullopt;
+            const auto r = rt::call<system_ivi_core_CarPluginAnswer>(core, m, 0, 1500);
+            if (r.tag != rt::CallTag::Reply) return std::nullopt;
+            return QVariantMap{{"done", r.reply.reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK}, {"said", QString::fromUtf8(r.reply.said)}};
+        };
         const auto ask = [&](auto m) -> std::optional<QVariantMap> {
             if (name.size() >= qsizetype(sizeof m.name)) return QVariantMap{{"done", false}};
             std::copy(name.begin(), name.end(), m.name);
-            if (!core.connect(500)) return std::nullopt;
-            const auto r = rt::call<system_ivi_core_CarPluginAnswer>(core, m, 0, 1000);
-            if (r.tag != rt::CallTag::Reply) return std::nullopt;
-            return QVariantMap{{"done", r.reply.reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK}};
+            return send(m);
         };
         if (call.operation == QLatin1String("plugin_restart")) return ask(system_ivi_core_CarPluginRestart{});
         if (call.operation == QLatin1String("plugin_configure")) return ask(system_ivi_core_CarPluginConfigure{});
+        if (call.operation == QLatin1String("plugin_install")) return ask(system_ivi_core_CarPluginInstall{});
+        if (call.operation == QLatin1String("plugin_remove")) return ask(system_ivi_core_CarPluginRemove{});
+        if (call.operation == QLatin1String("market_refresh")) return send(system_ivi_core_CarMarketRefresh{});
+        if (call.operation == QLatin1String("market")) return market(core);
         if (call.operation != QLatin1String("plugins")) return Page::act(nina, call, tell);
         if (!core.connect(500)) return std::nullopt;
         const auto r = rt::call<system_ivi_core_CarPlugins>(core, system_ivi_core_CarPluginsNow{}, 0, 1000);
@@ -58,9 +86,25 @@ template <class R> struct CarPluginsCard : PageCard<R> {
             const auto& p = r.reply.plugins[i];
             all.append(QVariantMap{{"name", QString::fromUtf8(p.name)}, {"version", QString::fromUtf8(p.version)}, {"category", QString::fromUtf8(p.category)},
                                    {"about", QString::fromUtf8(p.about)}, {"state", QString::fromUtf8(p.state)}, {"why", QString::fromUtf8(p.why)},
-                                   {"process", p.process}, {"settings", p.settings}});
+                                   {"process", p.process}, {"settings", p.settings}, {"removable", p.removable}});
         }
         return QVariantMap{{"plugins", all}};
+    }
+
+private:
+    static std::optional<QVariantMap> market(rt::RemoteRef<CorePortNode, 0xd0495302, 0>& core) {
+        if (!core.connect(500)) return std::nullopt;
+        const auto r = rt::call<system_ivi_core_CarMarket>(core, system_ivi_core_CarMarketNow{}, 0, 3000);
+        if (r.tag != rt::CallTag::Reply) return std::nullopt;
+        const auto did = [](const system_ivi_core_CarMarketDid& d) {
+            return QVariantMap{{"what", QString::fromUtf8(d.what)}, {"name", QString::fromUtf8(d.name)}, {"done", d.done}, {"said", QString::fromUtf8(d.said)}};
+        };
+        QVariantList offers;
+        for (pb_size_t i = 0; i < r.reply.offers_count; ++i) {
+            const auto& o = r.reply.offers[i];
+            offers.append(QVariantMap{{"name", QString::fromUtf8(o.name)}, {"category", QString::fromUtf8(o.category)}, {"about", QString::fromUtf8(o.about)}, {"version", QString::fromUtf8(o.version)}});
+        }
+        return QVariantMap{{"there", r.reply.there}, {"valid", r.reply.valid}, {"doing", did(r.reply.doing)}, {"last", did(r.reply.last)}, {"offers", offers}};
     }
 };
 

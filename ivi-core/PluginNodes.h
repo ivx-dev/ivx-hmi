@@ -25,7 +25,7 @@ struct PluginProcess {
 // A plugin of this car as the Plugins card of the settings page has it (ivx manifests/ivi_core.art, CarPlugin).
 struct CarPlugin {
     QString name, version, category, about, state, why;
-    bool process = false, settings = false;
+    bool process = false, settings = false, removable = true;
 };
 
 // What Nina's ear is for while the on-screen keyboard is up: for her as always, for the field in focus (its voice key), or for nobody (a secret).

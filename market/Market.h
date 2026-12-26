@@ -11,7 +11,7 @@ namespace ivx {
 struct MarketPlaces {
     QString config = "/etc/ivx/marketplace.json", state = "/var/lib/ivx/market", plugins = ImagePlugins, platform = DeviceFile,
             services = "/etc/ivx/services.d", interface = "/usr/share/ivx/INTERFACE", kept = "/var/lib/ivx-plugin-state",
-            bundle = "/usr/share/mender/modules/v3/ivx-bundle", parked = "theia-state";
+            bundle = "/usr/share/mender/modules/v3/ivx-bundle", parked = "theia-state", scheme = "https";
 };
 
 class Market {

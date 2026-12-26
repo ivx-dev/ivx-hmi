@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 static QString root, tool, user;
+static QByteArray scheme = "file";  // the product's is https, and only it
 
 static QByteArray read(const QString& path) {
     QFile f(path);
@@ -34,6 +35,7 @@ struct Asked {
         if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, ends) != 0) return;
         QList<QByteArray> words{tool.toUtf8(), "--user", who.toUtf8()};
         for (const char* at : {"config", "state", "plugins", "platform", "services", "interface", "kept", "bundle", "parked"}) words << QByteArray("--") + at << (root + "/" + at).toUtf8();
+        words << "--scheme" << scheme;
         std::vector<char*> args;
         for (auto& w : words) args.push_back(w.data());
         args.push_back(nullptr);
@@ -210,6 +212,7 @@ int main(int argc, char** argv) {
                              "{\"schema\": 2, \"number\": 9, \"valid_until\": \"2099-01-01\", \"plugins\": [{\"name\": \"x\"}, {\"name\": \"x\"}]}"})
         CHECK(serve("marketplace.mender", QByteArray("SIGNED\n") + text) && refused(ask("refresh"), "listing is not taken", start) && read(root + "/state/listing.json") == had);
     shop.plugins = plugins;
+    CHECK(::system(("touch -d '3 minutes ago' " + root + "/state/last.json").toUtf8().constData()) == 0 && ask("now")["last"].toObject().isEmpty());
     std::puts("PASS MK-02 a listing that is not signed, older, of the same number or none is not taken; the car keeps the one it has");
 
     // MK-03: what is refused before the module lays anything.
@@ -232,6 +235,9 @@ int main(int argc, char** argv) {
     shop.version("radio", "1.0.0");
     CHECK(script("parked", "exit 1\n") && refused(ask("install", "radio"), "only while the car is parked", start) && refused(ask("remove", "climate"), "only while the car is parked", start));
     CHECK(QFile::remove(root + "/parked") && refused(ask("install", "radio"), "only while the car is parked", start));
+    scheme = "https";
+    CHECK(refused(ask("refresh"), "address is not https://", start) && refused(ask("install", "radio"), "address is not https://", start));
+    scheme = "file";
     CHECK(script("parked", "echo it stands\n") && !calls().contains("plugin ") && !calls().contains("remove "));
     std::puts("PASS MK-03 what does not fit, is not listed, is another file or comes while the car is not parked is refused before anything is laid");
 

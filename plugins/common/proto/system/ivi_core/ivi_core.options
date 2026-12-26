@@ -16,3 +16,14 @@ system_ivi_core.CarPlugin.why   max_size:200
 system_ivi_core.CarPlugins.plugins   max_count:32
 system_ivi_core.CarPluginRestart.name   max_size:48
 system_ivi_core.CarPluginConfigure.name   max_size:48
+system_ivi_core.CarPluginAnswer.said   max_size:200
+system_ivi_core.CarOffer.name   max_size:48
+system_ivi_core.CarOffer.category   max_size:48
+system_ivi_core.CarOffer.about   max_size:200
+system_ivi_core.CarOffer.version   max_size:24
+system_ivi_core.CarMarketDid.what   max_size:12
+system_ivi_core.CarMarketDid.name   max_size:48
+system_ivi_core.CarMarketDid.said   max_size:200
+system_ivi_core.CarMarket.offers   max_count:32
+system_ivi_core.CarPluginInstall.name   max_size:48
+system_ivi_core.CarPluginRemove.name   max_size:48

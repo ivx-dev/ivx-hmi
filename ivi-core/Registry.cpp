@@ -464,7 +464,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
     const auto add = [&](const PluginManifest& m) -> CarPlugin& {
         // A plugin that names no branch of the card: it is under Services when it reaches outside, else under Skills.
         const auto category = !m.category.isEmpty() ? m.category : m.hosts.isEmpty() ? QStringLiteral("skills") : QStringLiteral("services");
-        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false});
+        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable});
     };
     for (const auto& m : own_) add(m);
     for (const auto& [id, entry] : entries_) {

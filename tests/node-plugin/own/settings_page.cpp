@@ -1,9 +1,81 @@
 // Nina Live's own settings page in the car, not a byte of it changed, over a node that stands in for hers. All else is real:
 // Theia, IVI Core, the engine.
 #include "Rig.h"
+#include <QJsonArray>
+#include <mutex>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <thread>
+
+// ivx-plugind's place (market/README.md; its own rules are //tests/market's): what it tells is the test's, and what it is asked is kept.
+struct Market {
+    QByteArray folder = "/tmp/ivx-market-XXXXXX";  // short: it is a socket's name
+    int fd = -1;
+    std::mutex mutex;
+    QJsonObject now{{"there", false}};
+    QJsonObject refuse;  // what the next change is answered; else it has begun, and nothing is said
+    QStringList asked;
+    std::vector<int> open;
+    std::atomic<bool> end = false;
+    std::thread thread;
+    Market() {
+        Rig::need(::mkdtemp(folder.data()) != nullptr);
+        sockaddr_un at{};
+        at.sun_family = AF_UNIX;
+        qstrcpy(at.sun_path, (folder + "/s").constData());
+        fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        Rig::need(::bind(fd, reinterpret_cast<const sockaddr*>(&at), sizeof at) == 0 && ::listen(fd, 8) == 0);
+        qputenv("IVX_PLUGIND", folder + "/s");
+        thread = std::thread([this] {
+            while (!end) {
+                pollfd on{fd, POLLIN, 0};
+                if (::poll(&on, 1, 100) != 1) continue;
+                const int one = ::accept(fd, nullptr, nullptr);
+                char line[256];
+                const auto n = ::read(one, line, sizeof line);
+                const auto what = QJsonDocument::fromJson(QByteArray(line, std::max<ssize_t>(n, 0))).object();
+                const std::lock_guard lock(mutex);
+                const bool reads = what["do"] == "now";
+                if (!reads) asked << what["do"].toString() + " " + what["name"].toString();
+                if (!reads && refuse.isEmpty()) {
+                    open.push_back(one);  // it is at it
+                    now["doing"] = QJsonObject{{"what", what["do"]}, {"name", what["name"]}};
+                    continue;
+                }
+                const auto text = QJsonDocument(reads ? now : std::exchange(refuse, {})).toJson(QJsonDocument::Compact) + "\n";
+                (void)!::write(one, text.constData(), size_t(text.size()));
+                ::close(one);
+            }
+        });
+    }
+    ~Market() {
+        end = true;
+        thread.join();
+        ::close(fd);
+        for (int one : open) ::close(one);
+        QDir(folder).removeRecursively();
+    }
+    void tell(const QJsonObject& more) {
+        const std::lock_guard lock(mutex);
+        for (const auto& key : more.keys()) now[key] = more[key];
+    }
+    void did(bool done, const char* said) {  // it is at it no more
+        const std::lock_guard lock(mutex);
+        auto last = now.take("doing").toObject();
+        last["done"] = done;
+        last["said"] = said;
+        now["last"] = last;
+    }
+    QString all() {
+        const std::lock_guard lock(mutex);
+        return asked.join('|');
+    }
+};
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    Market shop;
     Rig rig(argc, argv);
     auto& mine = rig.plugin("settings");
     CHECK(rig.start() && rig.show(mine, "settings"));
@@ -83,6 +155,72 @@ int main(int argc, char** argv) {
     js("(ivx.call('settings_of', {name: 'settings'}).then(() => has = 'came', () => has = 'none'), 1)");
     CHECK(says("has", "none"));
     std::puts("PASS NS-08 what a person can set of a car's plugin is in Live's own card for it: kept by the plugin, a wrong one refused with a word");
+
+    // The marketplace: the same rows, with Live's own buttons.
+    const auto offer = [](const char* name, const char* version) { return QJsonObject{{"name", name}, {"category", "services/information"}, {"about", "What it is"}, {"version", version}}; };
+    shop.tell({{"there", true}, {"valid", true}, {"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.2.0"), offer("elsewhere", "")}}});
+    const auto msg = QString("plugs.querySelector('.msg').textContent");
+    const auto press_ = [&](const char* name, const char* button) {
+        js(QString("([...row('%1').querySelectorAll('button')].find(b => b.textContent === '%2').click(), 1)").arg(name, button));
+    };
+    const auto check = [&] { js("(plugs.querySelector('.refresh').click(), 1)"); };
+    // Not known to the page yet: it asks now and then. A page that begins asks at once.
+    js("(location.reload(), 1)");
+    const QString again = "(globalThis.plugs = document.querySelector('nina-plugins-card')?.shadowRoot, globalThis.row = name => [...plugs.querySelectorAll('.pl')].find(r => r.querySelector('b').textContent === name),"
+       " globalThis.told = name => (r => r && [...r.querySelectorAll('.pill, .what > div, button, .plugsw')].map(e => e.textContent || 'switch').join('|'))(row(name)), !!plugs)";
+    CHECK(rig.wait([&] { return js(again) == "true" && js("told('tides')") != "undefined"; }, 15000));
+    CHECK(js("told('tides')") == "plugin|What it is \u00b7 1.2.0 \u00b7 from ivx|Install" && js("told('elsewhere')") == "undefined");
+    CHECK(js("told('counter')").contains("|counter@ivx \u00b7 0.1.0|") && js("told('counter')").endsWith("Configure|Restart|Upgrade to 0.10.0|Test|Uninstall"));
+    CHECK(js("told('settings')").endsWith("ships with her (0.1.0)|Upgrade to 0.2.0") && !js("told('settings')").contains("Uninstall") && js("told('recipes').startsWith('installed|')") == "true");
+    CHECK(js("plugs.querySelector('.mks .mk b').textContent") == "ivx");
+    js("(plugs.querySelectorAll('.br > summary').forEach(s => s.click()), 1)");
+    rig.wait([] { return false; }, 300);
+    CHECK(core.ask("grab settings nina-market") == "ok");
+    std::puts("PASS NS-14 with a marketplace: Install, Upgrade, Uninstall and Restart are Live's own; what belongs to the car has no Uninstall, what does not fit is not there");
+
+    shop.refuse = {{"done", false}, {"said", "only while the car is parked"}};
+    press_("tides", "Install");
+    CHECK(says(msg, "only while the car is parked") && shop.all() == "install tides");
+    press_("tides", "Install");
+    CHECK(says(msg, "installing tides\u2026") && rig.wait([&] { return shop.all() == "install tides|install tides"; }));
+    rig.wait([] { return false; }, 2500);
+    CHECK(js(msg) == "installing tides\u2026");
+    shop.did(false, "refused: rights on the vehicle that are not its own");
+    CHECK(says(msg, "refused: rights on the vehicle that are not its own"));
+    rig.wait([] { return false; }, 6500);  // Live takes a good word away after five seconds; a refusal stays
+    CHECK(js(msg) == "refused: rights on the vehicle that are not its own");
+    press_("counter", "Upgrade to 0.10.0");
+    CHECK(says(msg, "upgrading counter\u2026") && rig.wait([&] { return shop.all().endsWith("|install counter"); }));
+    shop.did(true, "counter 0.10.0 installed");
+    CHECK(says(msg, "counter 0.10.0 installed"));
+    press_("counter", "Uninstall");
+    CHECK(rig.wait([&] { return shop.all().endsWith("|remove counter"); }));
+    shop.did(true, "counter removed");
+    CHECK(says(msg, "counter removed"));
+    // The listing has something else now, and is out of date the next time.
+    check();
+    CHECK(says(msg, "checking the marketplaces\u2026") && rig.wait([&] { return shop.all().endsWith("|refresh "); }));
+    shop.tell({{"plugins", QJsonArray{offer("news", "1.0.0"), offer("counter", "0.0.9")}}});
+    shop.did(true, "the marketplace is up to date");
+    CHECK(says("told('news')", "plugin|What it is \u00b7 1.0.0 \u00b7 from ivx|Install") && js("told('tides')") == "undefined" && !js("told('counter')").contains("Upgrade"));
+    check();
+    CHECK(rig.wait([&] { return shop.all().endsWith("|refresh |refresh "); }));
+    shop.tell({{"valid", false}});
+    shop.did(true, "the marketplace's listing is out of date");
+    CHECK(says("told('news')", "undefined") && js("told('counter')").endsWith("|Uninstall"));
+    std::puts("PASS NS-15 what a person presses is asked with the plugin's name alone; the card waits, and says what came of it in the installer's words");
+
+    js("(row('counter').querySelector('.plugsw').click(), 1)");
+    CHECK(says(msg, "not in the car yet") && says("row('counter').querySelector('.plugsw').checked", "true"));
+    press_("counter", "Test");
+    CHECK(says(msg, "counter is ready"));
+    const auto old = rig.life(rig.plugin("counter"));
+    press_("counter", "Restart");
+    CHECK(rig.anew(rig.plugin("counter"), old));
+    js("(plugs.querySelector('.from').value = 'someone/else', plugs.querySelector('.addmk').click(), 1)");
+    CHECK(says(msg, "not in the car: it has its own") && shop.all().endsWith("|refresh |refresh "));
+    std::puts("PASS NS-16 the switch goes back and says that it is not in the car; Test and Restart are the car's; no other marketplace is added");
+    js("(globalThis.page = document.querySelector('section.page.on'), 1)");
 
     // So does the right dial.
     js("(page.scrollTop = 0, ivx.turned({dial: 'in', by: 1}), 1)");

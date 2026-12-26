@@ -65,19 +65,44 @@ function meant(is, text) {      // undefined: it is none
 }
 
 let car = [], sets = {}     // IVI Core's plugins, and by name what can be set: {declared, settings}
+let shop = {}, asked = 0    // the car's marketplace, and when it was asked; not there: its plugins are as built in
+let wrong = ""              // why the last change was refused, which the card has as the answer: told as news too it would go after a while
 let told = null             // her settings as she told them last
+// What the car has and what it can have, in the fields that Live's card reads. One that belongs to the car is "shipped": updated, never removed.
+const Shop = "ivx"
+const later = (a, b) => a.localeCompare(b, "en", {numeric: true}) > 0
+const Doing = {install: name => `installing ${name}…`, remove: name => `uninstalling ${name}…`, refresh: () => "checking the marketplaces…"}
+function rows() {
+    if (!shop.there) return {available: car.map(({name, version, category, about}) => ({name, version, category, description: about, builtin: true})), installed: []}
+    const newest = ({name, version}) => (offer => offer && shop.valid && later(offer.version, version) ? offer.version : version)(shop.offers.find(one => one.name === name))
+    return {available: [
+        ...car.map(one => ({name: one.name, version: newest(one), category: one.category, description: one.about, marketplace: Shop,
+            ...(one.removable ? {installed: true} : {shipped: true, shipped_version: one.version})})),
+        ...shop.offers.filter(offer => shop.valid && !car.some(one => one.name === offer.name))
+            .map(({name, version, category, about}) => ({name, version, category, description: about, marketplace: Shop}))],
+        installed: car.filter(one => one.removable).map(one => ({name: one.name, marketplace: Shop, version: one.version,
+            state: one.process || one.state !== "ready" ? one.state : "", error: one.why}))}
+}
 function market(of) {
-    const others = (list, less) => (list || []).filter(one => !less.some(own => own.name === one.name)), settable = Object.entries(sets)
+    const {available, installed} = rows(), others = (list, less) => (list || []).filter(one => !less.some(own => own.name === one.name)), settable = Object.entries(sets)
+    const doing = shop.there && Doing[shop.doing.what]?.(shop.doing.name)
     return {...of, categories: of?.categories?.length ? of.categories : Branches,
-        available: [...others(of?.available, car), ...car.map(({name, version, category, about}) => ({name, version, category, description: about, builtin: true}))],
-        installed: others(of?.installed, car),
+        available: [...others(of?.available, available), ...available], installed: [...others(of?.installed, available), ...installed],
+        ...(shop.there ? {last: doing || shop.last.said !== wrong && shop.last.said || of?.last, marketplaces: [{name: Shop, from: "for this car", official: true}, ...(of?.marketplaces || [])]} : {}),
         settings: [...others(of?.settings, car), ...settable.map(([name, {declared, settings}]) =>
             ({name, fields: declared.filter(one => settings[one.key]).map(one => field(one, settings[one.key]))}))]}
 }
 const joined = settings => ({...settings, plugins: settings.plugins || [], market: market(settings.market)})
 const say = () => told && stream.dispatchEvent(new MessageEvent("ev", {data: JSON.stringify({...joined(told), ev: "settings"})}))
 
-async function look() {
+// The marketplace is asked now and then, and while it is at work: each question starts a program there.
+async function visit() {
+    asked = Date.now()
+    shop = await ivx.call("market").catch(() => null) ?? shop
+}
+async function look(anew) {
+    const was = JSON.stringify(shop)
+    if (anew || !asked || shop.doing?.what || Date.now() - asked > 300000) await visit()
     const now = (await ivx.call("plugins").catch(() => ({}))).plugins
     if (!now) return false
     const can = {}
@@ -87,7 +112,7 @@ async function look() {
             if (its?.settings) can[name] = {declared: its.declared, settings: its.settings}
             else if (sets[name]) can[name] = sets[name]     // it is away: as it was
         }
-    if (JSON.stringify([now, can]) === JSON.stringify([car, sets])) return false
+    if (JSON.stringify([now, can]) === JSON.stringify([car, sets])) return JSON.stringify(shop) !== was
     const before = Object.keys(sets).join()
     car = now
     sets = can
@@ -137,11 +162,41 @@ async function set(name, values) {
     setTimeout(say)     // after Live's card has this answer
     return {ok: true}
 }
+// A person changed a plugin of the car. Live's card says "installing…" until this has an answer. With a plugin that is new the System UI
+// starts anew, and this page: then the marketplace's `last` says it.
+const Changes = {plugin_install: "plugin_install", plugin_upgrade: "plugin_install", plugin_uninstall: "plugin_remove", plugin_market_update: "market_refresh"}
+async function change(action, name) {
+    const what = {plugin_install: "install", plugin_remove: "remove", market_refresh: "refresh"}[Changes[action]]
+    const answer = await ivx.call(Changes[action], name ? {name} : {}).catch(() => null)
+    if (!answer) return {error: "no answer: nobody knows whether it is done"}
+    if (!answer.done) return {error: answer.said}
+    do await new Promise(yes => setTimeout(yes, 1000)), await visit()
+    while (shop.doing.what === what && shop.doing.name === name)
+    wrong = shop.last.what === what && shop.last.name === name && !shop.last.done ? shop.last.said : ""
+    tell(await look() || true)
+    return wrong ? {error: wrong} : {ok: true}
+}
+// One of the car's own rows; undefined: Nina's.
+async function row(action, arg) {
+    const name = arg.split("@")[0], own = car.find(one => one.name === name)
+    if (!shop.there || !own && !shop.offers.some(one => one.name === name)) return
+    if (Changes[action]) return change(action, name)
+    if (action === "plugin_restart") return (await ivx.call("plugin_restart", {name}).catch(() => null))?.done ? {ok: true} : {error: `${name} was not started again`}
+    if (action === "plugin_test") return own?.state === "ready" ? (shop.last = {said: `${name} is ready`}, say(), {ok: true}) : {error: `${name}: ${own?.why || own?.state}`}
+    setTimeout(say)     // the switch goes back
+    return {error: "not in the car yet"}
+}
 globalThis.__ninaTransport = {...hers, stream: () => stream, async call(at, path, body, ...more) {
     if (path === "/api/state") return state(at, path, body, ...more)
     if (path === "/api/do" && body?.action === "plugin_config") {
         const {plugin, values} = JSON.parse(body.arg)
         if (sets[plugin]) return set(plugin, values)
+    }
+    if (path === "/api/do" && shop.there && /^plugin_/.test(body?.action)) {
+        if (body.action === "plugin_market_update") return change(body.action, "")
+        if (body.action === "plugin_market_add") return {error: "not in the car: it has its own"}
+        const answer = await row(body.action, body.arg ?? "")
+        if (answer) return answer
     }
     return ask(at, path, body, ...more)
 }}
@@ -160,14 +215,16 @@ for (const kind of ["ev", "status"]) hers.stream().addEventListener(kind, ({data
 })
 // IVI Core says when something of a plugin is another. What a plugin changes and tells nobody is seen within half a minute.
 let last = 0, soon = 0
-async function again() {
-    clearTimeout(soon)
-    soon = setTimeout(again, 30000)
-    if (document.hidden || !told) return
-    last = Date.now()
-    const changed = await look()
+function tell(changed) {
     if (changed?.cards) location.replace(location.href)     // Live makes a plugin's card as the page begins
     else if (changed) say()
+}
+async function again() {
+    clearTimeout(soon)
+    soon = setTimeout(again, shop.doing?.what ? 3000 : 30000)
+    if (document.hidden || !told) return
+    last = Date.now()
+    tell(await look())
 }
 again()
 const others = () => {

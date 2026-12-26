@@ -13,5 +13,7 @@ struct CorePortState {
     // For the Plugins card of the settings page.
     std::function<system_ivi_core_CarPlugins()> plugins;
     std::function<bool(const char* name, bool configure)> plugin;  // else: restart. False: there is none of that name
+    std::function<system_ivi_core_CarMarket()> market;
+    std::function<system_ivi_core_CarPluginAnswer(const char* what, const char* name)> change;
 };
 }  // namespace system_ivi_core

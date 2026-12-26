@@ -169,8 +169,10 @@ Market::Offer Market::offer(const QJsonObject& of) const {
 QJsonObject Market::now() const {
     const auto config = object(places_.config);
     const auto has = listing();
+    const QFileInfo last(file("last.json"));
+    const auto ago = last.lastModified().secsTo(QDateTime::currentDateTime());
     QJsonObject out{{"there", !config["server"].toString().isEmpty()}, {"number", has["number"].toInteger()}, {"valid", !has.isEmpty() && valid(has)},
-                    {"last", object(file("last.json"))}};
+                    {"last", ago < 120 ? object(last.filePath()) : QJsonObject()}};
     const int lock = ::open(QFile::encodeName(file(".lock")).constData(), O_RDONLY | O_CLOEXEC);
     if (lock >= 0) {
         if (::flock(lock, LOCK_SH | LOCK_NB) != 0) out["doing"] = object(file("doing.json"));
@@ -220,6 +222,7 @@ QString Market::refresh() {
         const auto config = object(places_.config);
         const auto server = config["server"].toString();
         if (server.isEmpty()) throw Refused("this car has no marketplace");
+        if (QUrl(server).scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
         const auto path = file("get/marketplace.mender");
         QFile artifact(path);
         if (!artifact.open(QIODevice::WriteOnly)) throw Refused(path + " cannot be written: " + artifact.errorString());
@@ -268,14 +271,16 @@ QString Market::install(const QString& name) {
         const auto version = best.version.toString();
         const auto had = installed(name);
         if (!had.name.isEmpty() && best.version <= QVersionNumber::fromString(had.version)) throw Refused(name + " " + had.version + " is the newest there is");
+        const auto config = object(places_.config);
+        const QUrl from(config["server"].toString() + "/" + best.file);
+        if (from.scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
         if (!parked()) throw Refused("only while the car is parked");
         if (const auto left = QStorageInfo(places_.state).bytesAvailable(); left < 4 * best.size)
             throw Refused(QString("there is not enough room: %1 MB are left").arg(left >> 20));
-        const auto config = object(places_.config);
         const auto path = file("get/") + best.file;
         QFile package(path);
         if (!package.open(QIODevice::WriteOnly)) throw Refused(path + " cannot be written: " + package.errorString());
-        const auto hash = fetch(QUrl(config["server"].toString() + "/" + best.file), best.size, package, config["ca"].toString());
+        const auto hash = fetch(from, best.size, package, config["ca"].toString());
         package.close();
         if (package.size() != best.size || hash != best.sha256) throw Refused(best.file + " is not the file of the listing");
         if (!parked()) throw Refused("only while the car is parked");

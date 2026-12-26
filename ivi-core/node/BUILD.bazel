@@ -22,7 +22,7 @@ cc_library(
 
 cc_library(
     name = "node",
-    srcs = ["CoreNode.cc", "Hearing.cc", "Hearing.h", "SupervisorWatch.cc", "SupervisorWatch.h"],
+    srcs = ["CoreNode.cc", "Hearing.cc", "Hearing.h", "Marketplace.cc", "Marketplace.h", "SupervisorWatch.cc", "SupervisorWatch.h"],
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-DQT_NO_KEYWORDS"],
     deps = [
         ":car_watch",

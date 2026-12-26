@@ -1,0 +1,9 @@
+[Unit]
+Description=IVX: a look at the marketplace's listing, once a day
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target

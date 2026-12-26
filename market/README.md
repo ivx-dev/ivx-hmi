@@ -18,11 +18,12 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
 
 ## What decides
 
-- `/etc/ivx/marketplace.json`: `{"server": "https://…"}`, and `ca`, a file, where that server's certificate is not signed by a public one.
+- `/etc/ivx/marketplace.json`: `{"server": "https://…"}`, and no other scheme; and `ca`, a file, where that server's certificate is not signed by a public one.
   Without it the car has no marketplace.
 - **Whose a file is says `ivx-bundle`** (meta-ivx-emu, the update module): the listing and each package are Mender artifacts signed by the release key, checked by
   Mender's own tool against the keys of the car's security zone. No code here looks at a signature.
 - The listing (schema 2) has a `number`, which never goes down, and `valid_until`. Past that day nothing is installed from it, and nothing removed.
+  The day is that of the car's own clock. A board without a clock that runs on (the Pi) may be behind until it has the time, so an old listing is kept out only as well as that clock is right.
 - A version fits when it names this shell's interface (`plugins/INTERFACE`), this Qt and this machine, and needs nothing that the car lacks. Never an older one than is there.
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
 - `removable: false` in the plugin's own `plugin.yaml`: updated, never removed.
@@ -31,10 +32,10 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
 `ivx-bundle listing FILE | plugin FILE | remove NAME | mine` does the work, with the rights on the vehicle, the trial run and the way back. When it
 refuses, its last line is what the person reads.
 
-What is kept, in `/var/lib/ivx/market`, which root alone writes: `listing.json`, `last.json` (what came of the last request, for a page that is shown anew), and while one
+What is kept, in `/var/lib/ivx/market`, which root alone writes: `listing.json`, `last.json` (what came of the last request, for a page that is shown anew: `now` tells it for two minutes), and while one
 is at work `doing.json` and `get/`.
 
 `python3 market/mutate.py` takes each rule away in turn; `//tests/market` must notice.
 
-The image: CMake's `-DIVX_MARKET=ON` installs `/usr/libexec/ivx/ivx-plugind`, `/usr/share/ivx/INTERFACE`, `ivx-plugind.socket` (which is enabled) and
-`ivx-plugind@.service`. By hand, as root: `echo '{"do": "now"}' | socat - UNIX:/run/ivx-plugind.sock`.
+The image: CMake's `-DIVX_MARKET=ON` installs `/usr/libexec/ivx/ivx-plugind`, `/usr/share/ivx/INTERFACE`, `ivx-plugind.socket`,
+`ivx-plugind@.service` and, for a look once a day, `ivx-plugind-refresh.timer` with its service. The socket and the timer are enabled. By hand, as root: `echo '{"do": "now"}' | socat - UNIX:/run/ivx-plugind.sock`.

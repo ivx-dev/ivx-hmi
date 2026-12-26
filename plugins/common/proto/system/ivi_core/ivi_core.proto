@@ -15,6 +15,7 @@ message CarPlugin {
     string why = 6;
     bool process = 7;
     bool settings = 8;
+    bool removable = 9;
 }
 
 message CarPluginsNow {
@@ -35,5 +36,44 @@ message CarPluginConfigure {
 
 message CarPluginAnswer {
     system_ivx_plugin.PluginReason reason = 1;
+    string said = 2;
+}
+
+message CarOffer {
+    string name = 1;
+    string category = 2;
+    string about = 3;
+    string version = 4;
+}
+
+message CarMarketNow {
+    // empty body
+}
+
+message CarMarketDid {
+    string what = 1;
+    string name = 2;
+    bool done = 3;
+    string said = 4;
+}
+
+message CarMarket {
+    bool there = 1;
+    bool valid = 2;
+    CarMarketDid doing = 3;
+    CarMarketDid last = 4;
+    repeated CarOffer offers = 5;
+}
+
+message CarPluginInstall {
+    string name = 1;
+}
+
+message CarPluginRemove {
+    string name = 1;
+}
+
+message CarMarketRefresh {
+    // empty body
 }
 
