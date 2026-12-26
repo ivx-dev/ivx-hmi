@@ -72,6 +72,8 @@ void PresentationHost::attach(QQuickItem* root) {
         emit sizesChanged();
     });
     connect(this, &PresentationHost::changed, this, &PresentationHost::sizesChanged);
+    for (const auto grown : {&QQuickItem::widthChanged, &QQuickItem::heightChanged})
+        connect(root, grown, this, [this] { if (persona_) schedule(); });
     if (settingsSlot_) connect(settingsSlot_, &QQuickItem::heightChanged, this, &PresentationHost::arrange);
     schedule();
 }
@@ -484,7 +486,7 @@ void PresentationHost::execute() {
     queued_ = false;
     executing_ = true;
     const bool may = !down_ || projection_.call;  // what is decided waits for the finger; Core goes on
-    if (persona_ && may) {
+    if (persona_ && may && layout_.measure().revision) {  // before the window has its size nothing of it can be confirmed
         const auto d = *persona_;
         if (current(d)) {
             if (d.personaVisible) layout_.restore();
@@ -818,14 +820,30 @@ bool PresentationHost::step(const QString& window, const QString& way) {
 bool PresentationHost::step(exp::Step step) {
     using Move = exp::Borders::Move;
     const auto what = borders_.step(step, stand(), leftCan());
-    if (!kept_.isEmpty() && (what == Move::NinaSmall || what == Move::NinaOpen)) {
-        const bool small = what == Move::NinaSmall && !borders_.pushed();  // by the left window: not their wish of her
+    if (what == Move::NinaSmall || what == Move::NinaOpen) wish(what == Move::NinaSmall && !borders_.pushed());  // by the left window: not their wish of her
+    return move(what);
+}
+
+void PresentationHost::wish(bool small) {
+    if (!kept_.isEmpty()) {
         const auto text = QJsonDocument(QJsonObject{{"nina", small ? "small" : "open"}}).toJson(QJsonDocument::Compact);
         QSaveFile file(kept_);
         if (!QDir().mkpath(QFileInfo(kept_).path()) || !file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
             qWarning("Nina's size is not kept: %s: %s", qPrintable(kept_), qPrintable(file.errorString()));
     }
-    return move(what);
+}
+
+void PresentationHost::restore() {
+    emit turnedToHer();
+    const bool stepped = step({exp::Window::Nina, exp::Way::Left});
+    // Her sign is seen, so she is small, whatever the record says of her: a tap on it is never for nothing.
+    const bool behind = !stepped && !layout_.personaExpanded();
+    if (behind) {
+        wish(false);
+        persona(true, "orb");
+    }
+    // Said each time: with no line the tap never came here, and somebody else on the screen has it.
+    qInfo("ivx-system-ui: Nina's sign: %s", stepped ? "she is opened" : behind ? "she is opened, though the record had her open" : "she is open already");
 }
 
 void PresentationHost::keep(const QString& file) {
