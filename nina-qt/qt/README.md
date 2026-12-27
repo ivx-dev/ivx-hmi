@@ -54,7 +54,7 @@ scenes are WebP: without Qt's WebP image plugin (qtimageformats) a card shows he
   the gRPC port, through fsttm-live's panel-bridge).
 
 Tests (`ctest`, offscreen): `tst_port` (the reading; the copies equal fsttm-live's with `-DFSTTM_LIVE_DIR`),
-`tst_screen` (the record's rules), `tst_ivx` (nina-car --ivx-control as the System UI drives it), `tst_qml` (her catalog, the host's card, Home, Settings), `tst_grpcjson` (fsttm-live's
+`tst_screen` (the record's rules), `tst_ivx` (nina-car --ivx-control as the System UI drives it), `tst_ivxnopos` (contracts 2 and 4 in process), `tst_doorlook` (day and night at the door, its reconnects), `tst_qml` (her catalog, the host's card, Home, Settings), `tst_grpcjson` (fsttm-live's
 protojson fixtures through QtProtobuf's typed messages and back, the same).
 
 ## Her car panel (`-DNINA_QT_CAR=ON`)
@@ -85,7 +85,7 @@ The IVX System UI starts her as its mandatory persona component (contract `ivx.p
 `system-ui/PersonaComponent.h`), in her own window, updated on her own. The car build installs her manifest,
 `share/ivx/components/nina.json`: `exec` is `nina-car --ivx-control` (absolute: the prefix installed to, DESTDIR
 not in it), `env` is
-`NINA_GRPC` (`-DNINA_IVX_GRPC=...`, by default `127.0.0.1:8771`); `NINA_TOKEN` comes from the System UI's own
+`NINA_GRPC` (`-DNINA_IVX_GRPC=...`, by default `127.0.0.1:8771`); `NINA_PAGES` (`-DNINA_IVX_PAGES=...`, by default `unix:/run/nina/pages.sock`: her pages' door, for day and night alone); `NINA_TOKEN` comes from the System UI's own
 environment, never from the manifest. Her www (`share/nina/www`: personas/, nina-icons.js) and the module are found
 beside her binary, wherever the prefix is.
 
@@ -108,6 +108,18 @@ she ignores one she does not know: each side lands when it is ready):
 
 `ask home` and `ask settings` are no longer said: Home and Settings are the car's top bar's, not buttons on her picture
 (the owner, 24 December 2026; ivx-docs HMI 20.3). The System UI may go on taking them.
+
+Contract 4's lines (ivx-docs IVX-HMI-DAY v0.1 §2), after `speaks 4`: day and night as her core has them, for the
+System UI's Appearance:
+
+    System UI -> nina-car   speaks 4
+    nina-car -> System UI   look auto|light|dark                         the person's choice in her settings: at once, at each change
+                            daynight day|night                           the car's DayNightMode as her core heard it; none before
+
+She reads them at her pages' door (`--door unix:/path`, or `NINA_PAGES`; `doorlook.h`, PageHost's car mode), because
+her typed panel is fsttm-live's, pinned, and has no appearance. In a car the door carries her settings page alone
+(nina-car's `-pages-group`), and she asks it nothing but `/api/appearance {do: "state"}` and its `appearance` events.
+Without `--door` neither line is said, and the System UI keeps Auto dark. Its mutations: `NINA_QT_BUILD=... python3 mutate.py`.
 
 For her view: `Presenter.mood`, `Presenter.hostAsks` (show her make-small button only then) and `Presenter.askHost("small")`, `Presenter.askHost("hear")`.
 

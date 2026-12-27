@@ -24,6 +24,11 @@
 // Contract 3's line, after "speaks 3" (said beside "speaks 2"):
 //   her -> System UI:  step left | step right    two fingers went that way over her window, or Ctrl and a drag (gesture/Swipe.h).
 //                                   What comes of it is the System UI's: she neither hides nor sizes herself
+// Contract 4's lines, after "speaks 4" (ivx-docs IVX-HMI-DAY v0.1 §2, revisor's ruling, 27 December 2026): day and night
+// as her core has them (doorlook.h), for the System UI's Appearance (choose, sense):
+//   her -> System UI:  look auto|light|dark      the person's choice in her settings: at once, and at each change
+//   her -> System UI:  daynight day|night        the car's DayNightMode as her core heard it: at once once heard, and
+//                                                at each change. Not said before it is heard (Auto stays dark there)
 #pragma once
 #include <QByteArray>
 #include <QList>
@@ -58,6 +63,10 @@ public:
   void step(int way);
   // what stands for her shows: asleep, awake, hearing, speaking, away. Said when it changes; kept until it is taken
   void state(const QByteArray &s);
+  // contract 4: the person's choice (auto, light, dark) and the car's day or night (day, night), as her core tells
+  // them. Said when it changes and the System UI speaks 4; kept until then. Another word is not said and changes nothing
+  void look(const QByteArray &choice);
+  void daynight(const QByteArray &mode);
 
 signals:
   void asksChanged();
@@ -78,6 +87,8 @@ private:
   bool skipping_ = false; // the rest of a line too long
   bool two_ = false;    // the System UI said "speaks 2"
   bool three_ = false;  // and "speaks 3"
+  bool four_ = false;   // the System UI said "speaks 4"
+  QByteArray look_, daynight_; // contract 4's last words ("": none yet)
   QByteArray state_;    // the last state given ("": none yet)
   quint64 pending_ = 0; // the place waiting for a frame (0: none)
   QRect placed_;        // what the pending place asked for

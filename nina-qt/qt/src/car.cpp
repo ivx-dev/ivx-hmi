@@ -9,6 +9,8 @@
 //   --ivx-control [--app-id ivx-nina]: the IVX System UI's persona component (contract ivx.persona/1, ivxcontrol.h):
 //                                               her own frameless window, placed and shown by the System UI's lines
 //                                               on stdin, reported on stdout; stdin closed: she ends
+//   [--door unix:/path]: with --ivx-control, her pages' door (or NINA_PAGES), for day and night alone (doorlook.h):
+//                                               contract 4's look and daynight. Without it neither is said
 // Installed (the car build): her www and the module Nina are found beside her (../share/nina/www, the QML dir).
 // Offscreen: QT_QPA_PLATFORM=offscreen; her face's shader needs QT_QUICK_BACKEND=rhi there (the software renderer draws
 // her plain frames).
@@ -20,6 +22,7 @@
 #include "probe.h"
 #endif
 #ifdef NINA_QT_GRPC
+#include "doorlook.h"
 #include "grpcport.h"
 #endif
 #include <QCommandLineParser>
@@ -85,6 +88,7 @@ int main(int argc, char **argv) {
   cl.addOption({"after", "the shot after MS", "ms", "1500"});
   cl.addOption({"ivx-control", "the IVX System UI's persona component (ivx.persona/1 on stdin/stdout)"});
   cl.addOption({"app-id", "with --ivx-control: her window's app id (Wayland app_id)", "id", "ivx-nina"});
+  cl.addOption({"door", "with --ivx-control: her pages' door (unix:/path), for day and night alone", "addr", qEnvironmentVariable("NINA_PAGES")});
   cl.process(app);
   const bool ivx = cl.isSet("ivx-control");
   if (ivx) QGuiApplication::setDesktopFileName(cl.value("app-id")); // before her window: agl-shell places her by it
@@ -151,6 +155,15 @@ int main(int argc, char **argv) {
     QObject::connect(control, &IvxControl::asksChanged, p, [p, control] { p->setHostAsks(control->asks()); });
     QObject::connect(p, &Presenter::hostAsk, control, [control](const QString &what) { control->ask(what); });
     new Steps(&view, control);
+#ifdef NINA_QT_GRPC
+    // contract 4: day and night as her core has them, read at her pages' door, which in a car carries this alone
+    if (const QString door = cl.value("door"); !door.isEmpty()) {
+      auto *look = new DoorLook(DoorLook::grpc(door, &app), &app);
+      QObject::connect(look, &DoorLook::lookChanged, control, [look, control] { control->look(look->choice()); });
+      QObject::connect(look, &DoorLook::daynightChanged, control, [look, control] { control->daynight(look->daynight()); });
+      look->start();
+    }
+#endif
     control->ready(cl.value("app-id"));
     return app.exec();
   }

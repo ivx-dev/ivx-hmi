@@ -54,6 +54,19 @@ void IvxControl::state(const QByteArray &s) {
   if (two_) print("state " + s);
 }
 
+void IvxControl::look(const QByteArray &choice) {
+  static const QList<QByteArray> words{"auto", "light", "dark"};
+  if (!words.contains(choice) || choice == look_) return;
+  look_ = choice;
+  if (four_) print("look " + choice);
+}
+
+void IvxControl::daynight(const QByteArray &mode) {
+  if ((mode != "day" && mode != "night") || mode == daynight_) return;
+  daynight_ = mode;
+  if (four_) print("daynight " + mode);
+}
+
 void IvxControl::line(const QByteArray &l) {
   if (l == "speaks 2") { // from now on it takes her state and her asks
     if (two_) return;
@@ -64,6 +77,13 @@ void IvxControl::line(const QByteArray &l) {
   }
   if (l == "speaks 3") {
     three_ = true;
+    return;
+  }
+  if (l == "speaks 4") { // from now on it takes day and night: what she has is said at once
+    if (four_) return;
+    four_ = true;
+    if (!look_.isEmpty()) print("look " + look_);
+    if (!daynight_.isEmpty()) print("daynight " + daynight_);
     return;
   }
   const QList<QByteArray> p = l.split(' ');

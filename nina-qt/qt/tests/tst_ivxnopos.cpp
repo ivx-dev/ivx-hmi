@@ -79,6 +79,46 @@ private slots:
     QCOMPARE(told, 1);
   }
 
+  // Contract 4's lines are hers only after the System UI said "speaks 4": before, nothing of them is said; after,
+  // what she has is said at once (no daynight before one is heard), each change once, only the contract's words.
+  void contractFourOnlyWhenTheSystemUiSpeaksIt() {
+    QQuickWindow w;
+    IvxControl c(&w, pipe_[0], out_, [] {}, true);
+    c.ready("ivx-nina");
+    c.look("dark");
+    c.line("speaks 2");
+    c.line("speaks 3");
+    QCOMPARE(lines(), QList<QByteArray>{"ivx.persona/1 ready ivx-nina nopos"}); // CONTROL: 2 and 3 say no look
+    c.look("light");
+    c.line("speaks 4");
+    QCOMPARE(lines().mid(1), QList<QByteArray>{"look light"}); // the one kept; no daynight: none heard
+    c.line("speaks 4");
+    c.look("light");
+    QCOMPARE(lines().size(), 2); // said once
+    c.look("dim");
+    c.daynight("dusk");
+    c.daynight("NIGHT");
+    QCOMPARE(lines().size(), 2); // no words of the contract
+    c.daynight("night");
+    c.daynight("night");
+    c.look("auto");
+    c.daynight("day");
+    QCOMPARE(lines().mid(2), (QList<QByteArray>{"daynight night", "look auto", "daynight day"}));
+  }
+
+  // A System UI below 4 never hears them, and one that says 4 later hears both at once.
+  void contractFourSaysWhatSheHasAtOnce() {
+    QQuickWindow w;
+    IvxControl c(&w, pipe_[0], out_, [] {}, false);
+    c.ready("ivx-nina");
+    c.look("auto");
+    c.daynight("night");
+    c.daynight("day");
+    QCOMPARE(lines().size(), 1);
+    c.line("speaks 4");
+    QCOMPARE(lines().mid(1), (QList<QByteArray>{"look auto", "daynight day"}));
+  }
+
   void noposSaysNoPosition_data() {
     QTest::addColumn<bool>("nopos");
     QTest::newRow("nopos") << true;
