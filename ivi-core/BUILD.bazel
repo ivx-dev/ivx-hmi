@@ -11,7 +11,7 @@ cc_library(
     name = "car",
     hdrs = ["Car.h", "Dial.h"],
     includes = ["."],
-    visibility = ["//ivi-core/node:__pkg__"],
+    visibility = ["//visibility:public"],  # vehicle/state:car_watch, for plugins too
 )
 
 # What Core asks of its node (node/): no Theia in it.

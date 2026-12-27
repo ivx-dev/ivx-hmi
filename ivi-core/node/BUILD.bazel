@@ -10,22 +10,13 @@ cc_library(
     visibility = ["//plugins/common:__pkg__"],
 )
 
-cc_library(
-    name = "car_watch",
-    srcs = ["CarWatch.cc"],
-    hdrs = ["CarWatch.h"],
-    copts = ["-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter"],
-    includes = ["."],
-    visibility = ["//ivi-core:__pkg__", "//vehicle:__pkg__"],
-    deps = ["//ivi-core:car", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/runtime:node_library"],
-)
 
 cc_library(
     name = "node",
     srcs = ["CoreNode.cc", "Hearing.cc", "Hearing.h", "Marketplace.cc", "Marketplace.h", "SupervisorWatch.cc", "SupervisorWatch.h"],
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-DQT_NO_KEYWORDS"],
     deps = [
-        ":car_watch",
+        "//vehicle/state:car_watch",
         "//dials:node",
         "//ivi-core:nodes",
         "//keyboard:node",

@@ -1,0 +1,12 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# Whether the car stands, as Theia's State Management has it: IVI Core's question, and any plugin's that needs it.
+cc_library(
+    name = "car_watch",
+    srcs = ["CarWatch.cc"],
+    hdrs = ["CarWatch.h"],
+    copts = ["-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = ["//ivi-core:car", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/runtime:node_library"],
+)

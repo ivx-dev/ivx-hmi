@@ -88,6 +88,10 @@ int main(int, char** argv) {
     mux.start();
 
     ivx::CarWatch watch([](CarState now) { core = now; });  // before there is a State Management
+    std::atomic<int> toldHeard{0};  // a plugin's form: told when State Management starts answering, the car unknown still
+    ivx::CarWatch plugin([&](CarState now, bool heard) { if (heard && now == CarState::Unknown) ++toldHeard; });
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    CHECK(!watch.heard() && core == CarState::Unknown && toldHeard == 0);
     const int sm = start(argv[1]);
     CHECK(becomes(0, 10000));
     const rt::TipcAddr gate{0x8001001Du, 0u};
@@ -97,7 +101,10 @@ int main(int, char** argv) {
 
     const int car = start(argv[2]);
     std::this_thread::sleep_for(std::chrono::seconds(2));
-    CHECK(state() == Running && core == CarState::Unknown);
+    CHECK(state() == Running && core == CarState::Unknown && watch.heard());  // it answers, and says nothing of the car
+    CHECK(toldHeard == 1);
+    for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2); std::chrono::steady_clock::now() < end;)
+        CHECK(watch.heard());  // all along, also while a question is out (four of them in these two seconds)
     say("area none\ncar parked\n");
     CHECK(becomes(Parked, 2000));
     std::this_thread::sleep_for(std::chrono::seconds(4));  // longer than State Management waits
