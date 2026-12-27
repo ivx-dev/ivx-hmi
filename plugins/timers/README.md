@@ -1,8 +1,9 @@
 # Timers
 
 Nina's timers, id 12, as Nina Live's own list on a page (`ivi-core/README.md`, "Panels that are a page"): what each is for, and the
-time that is left, counted down; or how it comes back. On Home the next three. Nothing on it is pressed, as on Live's: a timer
-is set and cancelled by asking her.
+time that is left, counted down; or how it comes back. It has no launcher and no card on Home: its page is Agenda's fourth view
+in the top bar (`view_of` in `plugin.yaml`, ivx-docs IVX-HMI-BAR). Nothing on it is pressed, as on Live's: a timer is set and
+cancelled by asking her.
 
 **Nina serves it** (`served_by: nina` in `plugin.yaml`): the node is in her process, and the plugin has a view and no process.
 Its model is Nina's to change and has its home in ivx (`manifests/nina_timers.art`).

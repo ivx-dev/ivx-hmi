@@ -1,9 +1,10 @@
 // What is coming: Nina Live's own card (live/, NOTICE) in the native Frame. It reads one event of her panel's, `view`, and here
-// that is made of her node's state. Opened, it has Live's buttons too: her calendar, her tasks and her notes, Live's own panels,
-// over her node in the car (/-/nina.js).
+// that is made of her node's state. Opened, it has three views too: her calendar, her to-do list and her notes, Live's own panels,
+// over her node in the car (/-/nina.js). Which one is shown the top bar says, as ivx.view (IVX-HMI-BAR); the page has no buttons
+// for them, and none to close them.
 const full = ivx.kind === "full"
 const OnHome = 3    // so many on Home; the line in the Frame's head has how many there are
-const Buttons = [   // as Live's page has them (nina-pages.js)
+const Panels = [   // as Live's page has them (nina-pages.js)
     {name: "calendar", title: "Calendar: her calendar, a week", icon: "mdi:calendar-month", card: ["nina-calendar-card", {}]},
     {name: "tasks", title: "Tasks: add, tick", icon: "mdi:checkbox-marked-circle-outline", card: ["nina-tasks-card", {}]},
     {name: "keep", title: "Keep: her notes, what she recalls", icon: "mdi:lightbulb-outline", card: ["nina-keep-card", {}]},
@@ -68,17 +69,16 @@ const dress = (card, ours) => { card.shadowRoot.adoptedStyleSheets = [...card.sh
 if (full) {
     await import("./live/nina-icons.js")
     await import("./live/nina-panels.js")
-    // For a finger; no way out of the car; and what is typed into, only while it is parked.
-    const ours = sheet(`a.open { display: none !important } .head button.close { width: 44px; height: 44px }
+    // For a finger; no way out of the car, and none back to the list: that is the top bar's; and what is typed into, only while it is parked.
+    const ours = sheet(`a.open { display: none !important } .head button.close { display: none !important }
         .item .tick, .item .remove { width: 40px; height: 40px } .item { min-height: 48px }
         :host(:not([parked])) :is(.gc-foot, .gc-form, input) { display: none !important }
         ha-card { min-height: 100vh; box-sizing: border-box }
-        /* the calendar is wide and the screen low: of its head only the way back, in the corner of its own */
+        /* the calendar is wide and the screen low: no head of its own */
         :host(nina-calendar-card) ha-card { padding: 0 } :host(nina-calendar-card) .content { margin: 0 } .gc { height: 100vh } .gc * { text-shadow: none !important }
-        :host(nina-calendar-card) .head { position: absolute; right: 8px; top: 8px; z-index: 6; margin: 0; padding: 0 }
-        :host(nina-calendar-card) .head > :not(.close) { display: none !important } .gc-head { padding-right: 52px }
+        :host(nina-calendar-card) .head { display: none !important }
         .gc-box .gc-num { height: 18px } .gc-dd { width: 30px; height: 30px; font-size: 18px } .gc-dh { padding-top: 4px } .gc-nav { width: 44px; height: 44px } .gc-today, .gc-mode select { height: 44px }`)
-    for (const {card: [name]} of Buttons) {
+    for (const {card: [name]} of Panels) {
         const made = customElements.get(name).prototype, setConfig = made.setConfig
         made.setConfig = function (config) {
             setConfig.call(this, config)
@@ -97,10 +97,9 @@ if (full) {
 }
 await import("./live/nina-domain-card.js")
 const card = document.createElement("nina-domain-card")
-card.setConfig({bare: true, scene: "agenda", view: "^coming\\.nina$", empty: full ? "Nothing coming in the next two days." : "", buttons: full ? Buttons : []})
-// Its head is the Frame's, but for the buttons; and rows for a car's screen.
-dress(card, sheet(`.head${full ? " > :not(.hbs)" : ""} { display: none !important } .content { margin: 0 } .vl.coming { font-size: 1.15em } .vl.coming li { padding: 10px 14px }
-    .head .hbs { gap: 12px } .head .hb { width: 48px; height: 48px }`))
+card.setConfig({bare: true, scene: "agenda", view: "^coming\\.nina$", empty: full ? "Nothing coming in the next two days." : ""})
+// Its head is the Frame's; and rows for a car's screen.
+dress(card, sheet(`.head { display: none !important } .content { margin: 0 } .vl.coming { font-size: 1.15em } .vl.coming li { padding: 10px 14px }`))
 const account = document.createElement("p")    // whose calendar it is not
 document.querySelector("main").append(card, account)
 
@@ -117,3 +116,21 @@ function show() {
 }
 ivx.addEventListener("state", show)
 if (ivx.state.coming) show()    // it came while the card was loading
+
+// The view the top bar chose (ivx.view): Live's own panel for it over the whole page, as its button on Live's page opened it; none: the list.
+const Views = {calendar: "calendar", todo: "tasks", notes: "keep"}
+let open = "", closing = null
+async function toView() {
+    const want = full ? Views[ivx.view] ?? "" : ""
+    if (want === open) return
+    open = want
+    const close = closing
+    closing = null
+    if (close) (await close)()
+    const panel = Panels.find(p => p.name === want)
+    if (!panel) return
+    const {expand} = await import("./live/nina-ui.js")
+    if (open === want) closing = expand(panel.card[0], {...panel.card[1], expanded: true})     // not another meanwhile
+}
+ivx.addEventListener("state", toView)
+toView()        // it was told while the page was loading

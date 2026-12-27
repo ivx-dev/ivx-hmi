@@ -15,4 +15,6 @@ view:
   library: libTimersView.so
   web: true                # Nina Live's own list: web/
   order: 60
-  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}]
+  launcher: false          # its page is Agenda's fourth view (IVX-HMI-BAR), and it has no card on Home
+  view_of: {plugin: agenda, id: timers, name: Timers, icon: timer}
+  presentations: [{id: full, kind: full}]

@@ -55,24 +55,33 @@ int main(int argc, char** argv) {
     CHECK(write(file, many) && says(rows + "?.length", "12") && line("15 coming"));
     std::puts("PASS AG-04 the calendar's silence is said; more than the card holds: their number is still right");
 
-    // What the buttons open. The node knows none of it at first.
+    // What its views open (the top bar's buttons, IVX-HMI-BAR): the page has no buttons for them, nor any to close them. The node
+    // knows none of it at first.
     const auto press = [&](const QString& what) {
         const auto where = js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(" + what + ".getBoundingClientRect())");
         const bool ok = core.ask("touch agenda " + where) == "ok";
         QTest::qWait(500);
         return ok;
     };
-    const QString head = "document.querySelector('nina-domain-card').shadowRoot.querySelector('.hb.%1')", large = "document.querySelector('#nina-expand')";
+    const QString large = "document.querySelector('#nina-expand')";
+    const auto view = [&](const char* which) {  // and, as after a press, the panel has grown to its size (nina-expand.js)
+        const bool ok = core.ask(QString("view agenda ") + which) == "ok";
+        QTest::qWait(500);
+        return ok;
+    };
+    const auto list = [&] { return view("") && says(large + " === null", "true"); };  // its own page again
     const QString in = "document.querySelector('#nina-expand nina-%1-card')?.shadowRoot";
     const auto of = [&](const char* panel, const char* what) { return in.arg(panel) + QString("?.querySelector('%1')").arg(what); };
     const auto count = [&](const char* panel, const char* what) { return in.arg(panel) + QString("?.querySelectorAll('%1').length").arg(what); };
     const auto seen = [&](const char* panel, const char* what) { return "(" + of(panel, what) + "?.checkVisibility() ?? false)"; };
     CHECK(write(file, nobody) && says("ivx.state.account", "notSignedIn"));
-    CHECK(press(head.arg("calendar")) && says(of("calendar", ".gc-empty") + "?.textContent", "No calendar is signed in.") && core.ask("grab agenda agenda-calendar-none") == "ok");
-    CHECK(press(of("calendar", "button.close")) && says(large + " === null", "true"));
-    CHECK(press(head.arg("tasks")) && says(of("tasks", ".empty") + "?.textContent", "No task list is signed in.") && press(of("tasks", "button.close")) && says(large + " === null", "true"));
-    CHECK(press(head.arg("keep")) && says(of("keep", ".empty") + "?.textContent", "Her notes cannot be read in this car yet.") && press(of("keep", "button.close")) && says(large + " === null", "true"));
-    std::puts("PASS AG-06 her calendar, tasks and notes open and close by touch; with nothing behind them each says so");
+    CHECK(js("document.querySelector('nina-domain-card').shadowRoot.querySelectorAll('.hb, .hbs').length") == "0");
+    CHECK(view("calendar") && says(of("calendar", ".gc-empty") + "?.textContent", "No calendar is signed in.") && core.ask("grab agenda agenda-calendar-none") == "ok");
+    CHECK(js(seen("calendar", "button.close")) == "false" && js(seen("calendar", ".head")) == "false" && list());
+    CHECK(view("todo") && says(of("tasks", ".empty") + "?.textContent", "No task list is signed in.") && js(seen("tasks", "button.close")) == "false");
+    CHECK(view("notes") && says(of("keep", ".empty") + "?.textContent", "Her notes cannot be read in this car yet.") && says(count("tasks", ".empty"), "undefined"));
+    CHECK(view("other") && says(large + " === null", "true") && view("notes") && says(of("keep", ".empty") + "?.textContent", "Her notes cannot be read in this car yet.") && list());
+    std::puts("PASS AG-06 its views, her calendar, to-do list and notes, open as the top bar says, one at a time, and no button of the page's; with nothing behind them each says so");
 
     const auto date = today.toString("yyyy-MM-dd").toUtf8();
     CHECK(write(file, signedIn + "{\"for\":\"calendar_read\",\"ev\":\"calendar\",\"calendar\":\"Family\",\"events\":[{\"date\":\"" + date + "\",\"time\":\"09:00\",\"end\":\"10:30\",\"title\":\"Dentist <i>Dr</i>\"},{\"date\":\"" + date +
@@ -80,28 +89,28 @@ int main(int argc, char** argv) {
                           "{\"for\":\"tasks_read\",\"ev\":\"tasks\",\"list\":\"a\",\"lists\":[{\"id\":\"a\",\"title\":\"Home\"},{\"id\":\"b\",\"title\":\"Work\"}],\"items\":[{\"id\":\"1\",\"title\":\"Call the bank\",\"due\":\"" + date + "\"}]}\n"
                           "{\"for\":\"task_done\",\"ev\":\"tasks\",\"list\":\"a\",\"lists\":[],\"items\":[]}\n"
                           "{\"for\":\"notes_read\",\"ev\":\"notes\",\"words\":\"\",\"items\":[{\"id\":\"7\",\"text\":\"The spare key is with Ann\",\"at\":\"" + date + "\"}]}\n") && says("ivx.state.account", "signedIn"));
-    CHECK(press(head.arg("calendar")) && says(count("calendar", ".gc-ev"), "1") && js(of("calendar", ".gc-tt") + ".textContent") == "Dentist <i>Dr</i>" && js(of("calendar", ".gc-chip") + ".textContent") == "Holiday");
+    CHECK(view("calendar") && says(count("calendar", ".gc-ev"), "1") && js(of("calendar", ".gc-tt") + ".textContent") == "Dentist <i>Dr</i>" && js(of("calendar", ".gc-chip") + ".textContent") == "Holiday");
     CHECK(js(count("calendar", ".gc-dh")) == "7" && js(seen("calendar", "a.open")) == "false" && core.ask("grab agenda agenda-calendar") == "ok");
     CHECK(js(of("calendar", ".gc") + ".getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth") == "true");
     CHECK(press(of("calendar", ".gc-chip")) && says(of("calendar", ".gc-dtitle") + "?.textContent", "Holiday") && press(of("calendar", ".gc-x")) && says(count("calendar", ".gc-detail"), "0"));
     CHECK(press(of("calendar", "select")) && press("document.querySelector('ivx-choice').shadowRoot.querySelectorAll('button')[2]") && says(count("calendar", ".gc-month .gc-chip"), "1") && core.ask("grab agenda agenda-month") == "ok");
     CHECK(js(seen("calendar", ".gc-add")) == "false" && core.ask("parked yes") == "ok" && says(seen("calendar", ".gc-add"), "true") && press(of("calendar", ".gc-add")) && says(seen("calendar", ".gc-form"), "true"));
-    CHECK(core.ask("parked no") == "ok" && says(count("calendar", ".gc-form"), "0") && js(seen("calendar", ".gc-add")) == "false" && press(of("calendar", "button.close")) && says(large + " === null", "true"));
+    CHECK(core.ask("parked no") == "ok" && says(count("calendar", ".gc-form"), "0") && js(seen("calendar", ".gc-add")) == "false" && list());
     std::puts("PASS AG-07 her calendar: a week, a month chosen from the list, an event opened; + only while the car is parked");
 
-    CHECK(press(head.arg("tasks")) && says(of("tasks", ".what") + "?.textContent", "Call the bank") && js(of("tasks", ".title") + ".textContent") == "Home" && js(seen("tasks", "input")) == "false");
+    CHECK(view("todo") && says(of("tasks", ".what") + "?.textContent", "Call the bank") && js(of("tasks", ".title") + ".textContent") == "Home" && js(seen("tasks", "input")) == "false");
     CHECK(core.ask("grab agenda agenda-tasks") == "ok" && press(of("tasks", ".tick")) && says(of("tasks", ".empty") + "?.textContent", "Nothing to do."));
     QFile asked(file + ".asked");
-    CHECK(asked.open(QIODevice::ReadOnly) && asked.readAll().contains("task_done") && press(of("tasks", "button.close")) && says(large + " === null", "true"));
-    CHECK(press(head.arg("keep")) && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && core.ask("grab agenda agenda-notes") == "ok");
-    CHECK(rig.kill(mine) && says("ivx.available", "true") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && press(of("keep", "button.close")) && says(large + " === null", "true"));
+    CHECK(asked.open(QIODevice::ReadOnly) && asked.readAll().contains("task_done") && list());
+    CHECK(view("notes") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && core.ask("grab agenda agenda-notes") == "ok");
+    CHECK(rig.kill(mine) && says("ivx.available", "true") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && list());
     // Not ticked in this car: said, and the list is there again by itself; asked anew, not remembered.
     const auto no = [&](const QByteArray& tick) {
         return write(file, signedIn + "{\"for\":\"tasks_read\",\"ev\":\"tasks\",\"list\":\"a\",\"lists\":[{\"id\":\"a\",\"title\":\"Home\"}],\"items\":[{\"id\":\"1\",\"title\":\"Call the bank\"}]}\n" + tick) &&
-               says("ivx.state.account", "signedIn") && press(head.arg("tasks")) && says(of("tasks", ".what") + "?.textContent", "Call the bank") && press(of("tasks", ".tick"));
+               says("ivx.state.account", "signedIn") && view("todo") && says(of("tasks", ".what") + "?.textContent", "Call the bank") && press(of("tasks", ".tick"));
     };
     const auto back = [&] {
-        return says(of("tasks", ".what") + "?.textContent", "Call the bank") && says(count("tasks", ".item.done"), "0") && press(of("tasks", "button.close")) && says(large + " === null", "true");
+        return says(of("tasks", ".what") + "?.textContent", "Call the bank") && says(count("tasks", ".item.done"), "0") && list();
     };
     CHECK(no("{\"for\":\"task_done\",\"ev\":\"tasks\",\"error\":\"Tasks cannot be ticked in this car yet.\"}\n") &&
           says(of("tasks", ".empty") + "?.textContent", "Tasks cannot be ticked in this car yet.") && back());
