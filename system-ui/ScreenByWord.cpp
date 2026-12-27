@@ -59,7 +59,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         return look();
     }
     // As people say it: whatever its case, with an article ("the radio"), an id's hyphen as a space. The name as it stands comes first.
-    // A plugin's name opens it as its launcher does; a view's (IVX-HMI-BAR), "the calendar", "seats", opens that view as its button.
+    // A plugin's name opens it as its launcher does; a node's of its menu (IVX-HMI-VIEW), "the calendar", "the week", opens it as its button.
     struct Called {
         QString id, view;  // the plugin, and of its views the one named, else what a press on its launcher opens
     };
@@ -78,7 +78,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         for (const auto& app : features_.snapshot().applications)
             for (const auto& v : app.views)
                 if (said(word, v.id, v.name))
-                    if (const auto* owner = features_.snapshot().owner(v.presentation)) return {owner->id, v.view};
+                    if (const auto* owner = features_.snapshot().owner(v.presentation)) return {owner->id, v.view.isEmpty() ? QString() : owner->opening(v.view)};
         return {};
     };
     static const QRegularExpression article("\\A(the|a|an)\\s+", QRegularExpression::CaseInsensitiveOption);

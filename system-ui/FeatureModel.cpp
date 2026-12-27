@@ -2,6 +2,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <algorithm>
+#include <functional>
 
 namespace ivx::ui {
 
@@ -38,8 +39,7 @@ void FeatureModel::refresh() {
         app.number = registry_.manifest(id)["number"].toInt();
         app.launcher = ui["launcher"].toBool(true);
         app.mandatory = ui["mandatory"].toBool(false);
-        app.defaultView = ui["default_view"].toString();
-        app.viewOf = ui["view_of"].toObject()["plugin"].toString();
+        app.viewOf = ui["menu_of"].toObject()["plugin"].toString();
         app.state = stateName(registry_.state(id));
         app.available = registry_.available(id);
         app.error = registry_.error(id);
@@ -48,23 +48,45 @@ void FeatureModel::refresh() {
             const auto p = value.toObject();
             app.presentations.append({p["id"].toString(), p["kind"].toString(), p["on_full"] == "fold", p["folded"] == "returns", p["parked"].toBool(), p["priority"].toInt(), p["edge"].toBool()});
         }
-        if (const auto* full = app.first("full"))
-            for (const auto& value : ui["views"].toArray()) {
-                const auto v = value.toObject();
-                app.views.append({v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, v["id"].toString()});
+        // Its tree, depth first (IVX-HMI-VIEW §3); without a page of its own, a press opens its first node with one.
+        if (const auto* full = app.first("full"); full && ui.contains("menu")) {
+            const auto menu = ui["menu"].toObject();
+            const std::function<void(const QJsonArray&, const QString&)> walk = [&](const QJsonArray& items, const QString& parent) {
+                for (const auto& value : items) {
+                    const auto v = value.toObject();
+                    const auto path = parent.isEmpty() ? v["id"].toString() : parent + "/" + v["id"].toString();
+                    app.views.append({v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, path, parent,
+                                      v["card"].toBool(true), v.contains("items")});
+                    walk(v["items"].toArray(), path);
+                }
+            };
+            walk(menu["items"].toArray(), {});
+            if (!menu["card"].toBool(true)) {
+                for (const auto& v : app.views) if (v.card) { app.defaultView = v.view; break; }
             }
+        }
         next.applications.append(app);
     }
     std::stable_sort(next.applications.begin(), next.applications.end(),
                      [](const auto& a, const auto& b) { return a.order < b.order; });
-    // A plugin's full page that is a view of another's goes after that one's own views, by its order (Timers in Agenda's).
+    // A plugin's full page that is a node of another's tree goes after the nodes under the node named (Timers in Agenda's).
     for (const auto& app : next.applications) {
         const auto* full = app.first("full");
         if (app.viewOf.isEmpty() || !full) continue;
         const auto of = std::find_if(next.applications.begin(), next.applications.end(), [&](const auto& a) { return a.id == app.viewOf; });
         if (of == next.applications.end() || !of->viewOf.isEmpty()) continue;
-        const auto v = registry_.manifest(app.id)["ui"].toObject()["view_of"].toObject();
-        of->views.append({v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, {}});
+        const auto v = registry_.manifest(app.id)["ui"].toObject()["menu_of"].toObject();
+        const auto under = v["under"].toString();
+        if (!under.isEmpty() && !of->hasView(under)) continue;  // under a node it does not have: not in its tree
+        // after the last node that is under it, at any depth
+        qsizetype at = of->views.size();
+        if (!under.isEmpty()) {
+            at = 0;
+            for (qsizetype i = 0; i < of->views.size(); ++i)
+                if (of->views[i].view == under || of->views[i].view.startsWith(under + "/")) at = i + 1;
+        }
+        for (auto& n : of->views) if (n.view == under) n.items = true;
+        of->views.insert(at, {v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, {}, under, true, false});
     }
     // Same features in the same order: update in place, so delegates (launcher
     // buttons) persist. Membership or order changed: reset.
@@ -102,7 +124,8 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case Views: {
         QVariantList out;
         for (const auto& v : app.views)
-            out.append(QVariantMap{{"id", v.id}, {"name", v.name}, {"icon", v.icon}, {"presentation", v.presentation}, {"view", v.view}});
+            out.append(QVariantMap{{"id", v.id}, {"name", v.name}, {"icon", v.icon}, {"presentation", v.presentation}, {"view", v.view},
+                                   {"parent", v.parent}, {"card", v.card}, {"items", v.items}});
         return out;
     }
     case DefaultView: return app.defaultView;

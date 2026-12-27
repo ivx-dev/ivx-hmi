@@ -6,6 +6,7 @@ load("@rules_python//python:defs.bzl", "py_test")
 FILES = [
     "//system-ui:qml",
     "//ivi-core:interface",
+    "//ivi-core:Scheme.h",
     "//ivi-core/web:ivx.js",
     "//plugins:template-web/index.html",
     "//plugins:template-web/page.js",

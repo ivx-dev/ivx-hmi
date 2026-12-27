@@ -104,7 +104,7 @@ void PresentationHost::select(const QString& presentation, const QString& origin
     // Its page is told at once which view to show: what is up already is not selected again, and one that is not is told
     // again when it is shown.
     if (const auto* app = features_.snapshot().owner(presentation); app && app->first("full") && app->first("full")->id == presentation)
-        choose(app->id, app->hasView(view) ? view : app->defaultView);
+        choose(app->id, app->opening(view));
     if (ruled())
         for (const auto& app : features_.snapshot().applications) {
             const auto* full = app.first("full");

@@ -3,7 +3,8 @@ import QtQuick.Layouts
 
 // The tabs of Nina Live (side.html, nav): Home, which stays where it is, then one per plugin and Settings as the last, in a
 // row that scrolls sideways and fades at an edge where more are that way. At the right end the time and, while Nina is small, her orb.
-// A plugin with views opens in place into a long ellipse with a button for each (ivx-docs IVX-HMI-BAR), one at a time.
+// A plugin with a menu opens in place into a long ellipse, one level of its tree at a time with breadcrumbs (ivx-docs IVX-HMI-VIEW),
+// one at a time; while it is open the other launchers show their icons alone.
 Rectangle {
     id: bar
     required property QtObject host
@@ -14,6 +15,8 @@ Rectangle {
     property bool reducedMotion: false
     // What is shown, or about to be: an ellipse opens at the press, before L8 has applied it.
     readonly property string shown: host.pending !== "" ? host.pending : host.active
+    // Whose menu is open: the other launchers show their icons alone (IVX-HMI-VIEW §4).
+    property string menuOpen
 
     color: Theme.background
 
@@ -23,18 +26,47 @@ Rectangle {
         property string icon
         property bool current
         property bool open      // it has the left pane, seen or folded away
-        // Its views (IVX-HMI-BAR): pressed, it widens to the right into a long ellipse with a button for each, after its own
-        // icon and name. Without views it is a plain tab.
+        property bool compact   // another's menu is open: its icon alone (IVX-HMI-VIEW §4)
+        // Its menu, a tree (IVX-HMI-VIEW): pressed, it widens to the right into a long ellipse with the nodes of one level, the
+        // levels passed before them as breadcrumbs. Each node is {id, name, icon, presentation, view, parent, card, items}, depth
+        // first. Without nodes it is a plain tab.
         property var views: []
-        property string defaultView     // it has no page of its own: a press opens this view, and its name is the ellipse's title
+        property string defaultView     // it has no page of its own: what a press opens
         property string fullPresentation
         property string shown           // the presentation shown, or about to be
-        property string seen            // which of its views its page shows
+        property string seen            // the node its page shows, by its path
         property bool still             // no movement
-        readonly property bool expanded: views.length > 0 && (shown === fullPresentation || views.some(v => v.presentation === shown))
-        // Its own page is shown: its icon and name are lit as one of the buttons.
-        readonly property bool lit: expanded && defaultView === "" && shown === fullPresentation && seen === ""
+        // Where the person is in its tree, by a node's key (its path; another's page in it: the path under, and its id), and
+        // whether its menu is folded with its page still shown.
+        property string at
+        property bool folded
         readonly property bool plain: views.length === 0
+        function keyOf(v) { return v.view !== "" ? v.view : (v.parent !== "" ? v.parent + "/" : "") + v.id }
+        function node(key) { return views.find(v => keyOf(v) === key) }
+        // What going to a node shows: it, if it has a page, else the first node below it with one; the root, its own page or the default view.
+        function opening(key) {
+            if (key === "") return defaultView
+            const n = node(key)
+            if (!n || n.card) return key
+            const below = views.find(v => keyOf(v).startsWith(key + "/") && v.card)
+            return below ? keyOf(below) : defaultView
+        }
+        // The key of what is shown, if it is of this tree; else null.
+        readonly property var showing: shown === fullPresentation ? seen
+            : (views.find(v => v.view === "" && v.presentation === shown) ? keyOf(views.find(v => v.view === "" && v.presentation === shown)) : null)
+        // What is shown from elsewhere (Nina's word, a card) moves the place in the tree to it, and opens the menu.
+        onShowingChanged: {
+            if (showing === null) return
+            folded = false
+            if (opening(at) !== showing) at = showing
+        }
+        readonly property bool expanded: !plain && !folded && showing !== null
+        // The level whose nodes stand in the ellipse: the node it is at if nodes are under it, else the one it is under.
+        readonly property string level: { const n = node(at); return !n ? "" : n.items ? at : n.parent }
+        readonly property var items: views.filter(v => v.parent === level)
+        readonly property var crumbs: level === "" ? [] : level.split("/").map((_, i, all) => node(all.slice(0, i + 1).join("/"))).filter(n => n)
+        // Its own page is shown: its icon and name are lit as one of the buttons.
+        readonly property bool lit: expanded && defaultView === "" && showing === ""
         readonly property int inner: Theme.px(26.4)     // the buttons inside the ellipse, 33 in a pill of 42
         readonly property int inset: Math.floor((implicitHeight - inner) / 2)
         property real opened: expanded ? more.implicitWidth : 0
@@ -44,19 +76,31 @@ Rectangle {
         }
         signal clicked
         signal chosen(var view)
+        // Its own button: closed, it opens the menu at the root; at the root, open, it folds it; deeper, back to the root.
+        function press() {
+            if (plain) return clicked()
+            if (expanded && at === "") { folded = true; return }
+            folded = false
+            at = ""
+            clicked()
+        }
+        function go(v) {
+            at = keyOf(v)
+            chosen(v)
+        }
         implicitWidth: own.width + 2 * inset + opened
         implicitHeight: 2 * Math.round(Theme.px(17))    // whole pixels: Home and the row are placed by two layouts
         radius: height / 2
         clip: !plain
-        color: plain ? (current ? Theme.accent : Theme.surface) : expanded ? Theme.accentFaint : Theme.surface
+        color: plain ? (current ? Theme.accent : Theme.surface) : expanded ? Theme.accentFaint : (showing !== null ? Theme.accentFaint : Theme.surface)
         border { width: open || expanded ? Theme.px(1.5) : 0; color: Theme.accent }
-        MouseArea { anchors.fill: parent; onClicked: tab.clicked() }
+        MouseArea { anchors.fill: parent; onClicked: tab.press() }
         Rectangle {
             id: own
             objectName: tab.objectName + ".self"
             x: tab.inset
             anchors.verticalCenter: parent.verticalCenter
-            width: content.implicitWidth + 2 * (Theme.px(12) - tab.inset)
+            width: content.implicitWidth + 2 * ((tab.compact ? Theme.px(7) : Theme.px(12)) - tab.inset)
             height: tab.inner
             radius: height / 2
             color: tab.lit ? Theme.accent : Theme.clear
@@ -73,6 +117,8 @@ Rectangle {
                 }
                 Text {
                     id: label
+                    objectName: tab.objectName + ".name"
+                    visible: !tab.compact
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.text
                     textFormat: Text.PlainText
@@ -95,56 +141,92 @@ Rectangle {
             anchors.left: own.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.px(3)
-            Rectangle {     // a title, set off from its views by a thin line
-                visible: tab.defaultView !== ""
+            Repeater {      // the levels passed, each a way back to it
+                model: tab.crumbs
+                Row {
+                    id: crumb
+                    required property var modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.px(3)
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\u203A"
+                        color: Theme.muted
+                        font.pixelSize: Theme.px(14)
+                    }
+                    Node {
+                        owner: tab
+                        objectName: tab.objectName + ".crumb." + crumb.modelData.id
+                        modelData: crumb.modelData
+                        lit: tab.showing === tab.keyOf(crumb.modelData)
+                    }
+                }
+            }
+            Rectangle {     // the level's nodes set off by a thin line
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(1)
                 height: Theme.px(16)
                 color: Theme.accentLine
             }
             Repeater {
-                model: tab.views
-                Rectangle {
-                    id: button
-                    required property var modelData
-                    readonly property bool lit: modelData.presentation === tab.shown && (modelData.presentation !== tab.fullPresentation || modelData.view === tab.seen)
+                model: tab.items
+                Node {
+                    owner: tab
+                    readonly property string key: tab.keyOf(modelData)
                     objectName: tab.objectName + "." + modelData.id
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: inside.implicitWidth + 2 * Theme.px(9)
-                    height: tab.inner
-                    radius: height / 2
-                    color: lit ? Theme.accent : Theme.clear
-                    Row {
-                        id: inside
-                        anchors.centerIn: parent
-                        spacing: Theme.px(5)
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.px(15)
-                            height: Theme.px(15)
-                            name: button.modelData.icon
-                            color: called.color
-                        }
-                        Text {
-                            id: called
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: button.modelData.name
-                            textFormat: Text.PlainText
-                            color: button.lit ? Theme.accentText : Theme.text
-                            font.pixelSize: Theme.px(13)
-                            font.weight: button.lit ? Font.DemiBold : Font.Normal
-                            width: calledPlace.implicitWidth     // as the tab's label
-                            horizontalAlignment: Text.AlignHCenter
-                            Text { id: calledPlace; visible: false; text: called.text; textFormat: Text.PlainText; font.pixelSize: called.font.pixelSize }
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: tab.expanded
-                        onClicked: tab.chosen(button.modelData)
-                    }
+                    lit: tab.showing !== null && (tab.showing === key || tab.showing.startsWith(key + "/"))
+                    more: modelData.items
                 }
             }
+        }
+    }
+    component Node: Rectangle {
+        id: button
+        required property Item owner
+        required property var modelData
+        property bool lit
+        property bool more      // nodes are under it: a mark after its name
+        anchors.verticalCenter: parent?.verticalCenter
+        width: inside.implicitWidth + 2 * Theme.px(9)
+        height: button.owner.inner
+        radius: height / 2
+        color: lit ? Theme.accent : Theme.clear
+        Row {
+            id: inside
+            anchors.centerIn: parent
+            spacing: Theme.px(5)
+            Icon {
+                visible: (button.modelData.icon ?? "") !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.px(15)
+                height: Theme.px(15)
+                name: button.modelData.icon ?? ""
+                color: called.color
+            }
+            Text {
+                id: called
+                anchors.verticalCenter: parent.verticalCenter
+                text: button.modelData.name
+                textFormat: Text.PlainText
+                color: button.lit ? Theme.accentText : Theme.text
+                font.pixelSize: Theme.px(13)
+                font.weight: button.lit ? Font.DemiBold : Font.Normal
+                width: calledPlace.implicitWidth     // as the tab's label
+                horizontalAlignment: Text.AlignHCenter
+                Text { id: calledPlace; visible: false; text: called.text; textFormat: Text.PlainText; font.pixelSize: called.font.pixelSize }
+            }
+            Text {
+                visible: button.more
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u25BE"
+                color: button.lit ? Theme.accentText : Theme.muted
+                font.pixelSize: Theme.px(10)
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: button.owner.expanded
+            onClicked: button.owner.go(button.modelData)
         }
     }
     component Fade: Rectangle {
@@ -167,6 +249,7 @@ Rectangle {
         Tab {
             objectName: "launcher.home"
             Layout.rightMargin: Theme.px(4) - parent.spacing    // to the next as the others among themselves
+            compact: bar.menuOpen !== ""
             icon: "home"
             text: qsTr("Home")
             current: bar.host.mode === "home"
@@ -216,14 +299,17 @@ Rectangle {
                             shown: bar.shown
                             seen: bar.host.views[featureId] ?? ""
                             still: bar.reducedMotion
+                            compact: bar.menuOpen !== "" && bar.menuOpen !== featureId
+                            onExpandedChanged: if (expanded) bar.menuOpen = featureId; else if (bar.menuOpen === featureId) bar.menuOpen = ""
                             onWidthChanged: if (expanded) row.show(this)    // as it opens, all of it is brought into view
-                            onClicked: bar.host.select(fullPresentation, "launcher")
+                            onClicked: bar.host.select(fullPresentation, "launcher", "")
                             onChosen: view => bar.host.select(view.presentation, "launcher", view.view)
                         }
                     }
                     Tab {
                         objectName: "launcher.settings"
                         anchors.verticalCenter: parent.verticalCenter
+                        compact: bar.menuOpen !== ""
                         icon: "settings"
                         text: qsTr("Settings")
                         current: bar.host.mode === "settings"

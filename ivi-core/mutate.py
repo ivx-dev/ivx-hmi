@@ -15,6 +15,7 @@ import os, pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 Y, P, R = "ivi-core/Yaml.cpp", "ivi-core/Plugin.cpp", "ivi-core/Registry.cpp"
 # The top bar's menus (ivx-docs IVX-HMI-BAR): the view as IVI Core carries it, and the System UI's side, by //tests/plugin:menus_ui_test.
+C = "system-ui/Contracts.h"
 H, F, S, B, T = "ivi-core/HostModel.h", "system-ui/FeatureModel.cpp", "system-ui/PresentationHost.cpp", "system-ui/ScreenByWord.cpp", "system-ui/qml/TopBar.qml"
 M = [
  (Y, "duplicate keys accepted", 'if (map.contains(key)) return fail("duplicate key " + key);', ""),
@@ -36,23 +37,34 @@ M = [
  (P, "installed plugins read on every image", "return device.install ? ", "return true ? "),
  (P, "platform.yaml of another machine", "if (!ofAnyMachine && d.machine != Machine)", "if (false)"),
  (R, "one plugin's process for another's", "processes_.find(entry->plugin->id)", "std::prev(processes_.end())", "plugin_ui"),
- (P, "views: a view twice accepted", 'if (views.contains(id)) throw', "if (false) throw"),
+ (P, "menu: a node twice accepted", 'if (seen.contains(id)) throw', "if (false) throw"),
+ (P, "menu: an empty list accepted", 'if (items.isEmpty()) throw Refusal(where + ".items is empty");', ""),
+ (P, "menu: a fourth level accepted", 'if (depth >= 3) throw', "if (depth >= 4) throw"),
+ (P, "menu: nine items accepted", 'if (items.size() > 8) throw', "if (items.size() > 9) throw"),
+ (P, "menu: a node with no page and none below accepted", 'if (!opens(n)) throw', "if (false) throw"),
+ (P, "menu: without a launcher accepted", 'if (!launcher.toBool(true)) throw Refusal("view.menu is', 'if (false) throw Refusal("view.menu is'),
  (P, "views: an empty list accepted", 'if (views.isEmpty()) throw Refusal("view.views is empty");', ""),
- (P, "views: views without a launcher accepted", 'if (!launcher.toBool(true)) throw Refusal("view.views are', 'if (false) throw Refusal("view.views are'),
- (P, "views: a default_view that is none of them accepted", 'throw Refusal("view.default_view is not one of view.views");', ";"),
+ (P, "views: a default_view that is none of them accepted", 'throw Refusal("view.default_view is not one of view.views");\n        menu = node(', ";\n        menu = node("),
+ (P, "views: the default view not first", "if (item[\"id\"] == first) items.prepend(item); else items.append(item);", "items.append(item);"),
  (P, "views: view_of naming itself accepted", '["plugin"] == name) throw', '["plugin"] == name && false) throw'),
- (P, "views: view_of with a launcher accepted", 'if (launcher.toBool(true)) throw Refusal("view.view_of', 'if (false) throw Refusal("view.view_of'),
- (P, "views: view_of without a full page accepted", 'if (!kinds.contains("full")) throw Refusal("view.view_of', 'if (false) throw Refusal("view.view_of'),
- (P, "views: a key of a view not checked", 'string(v, key, where + ".",', 'if (false) string(v, key, where + ".",'),
+ (P, "menu_of: with a launcher accepted", 'if (launcher.toBool(true)) throw Refusal("view." + key', 'if (false) throw Refusal("view." + key'),
+ (P, "menu_of: without a full page accepted", 'if (!kinds.contains("full")) throw Refusal("view." + key', 'if (false) throw Refusal("view." + key'),
+ (P, "menu: a node's name not checked", 'o["name"] = string(n, "name", where + ".", Called);', 'o["name"] = n["name"];'),
+ (H, "scheme: not of the mode", "return ivx::scheme(mode_);", "return ivx::scheme(\"night\");", "menus_ui"),
  (H, "views: the view not carried to the page", "if (std::exchange(view_, view) != view) emit changed();", "", "menus_ui"),
- (F, "views: a view of another not among the host's views", "of->views.append(", "(void)of; QList<ViewDescriptor>().append(", "menus_ui"),
- (S, "views: default_view not opened", "app->hasView(view) ? view : app->defaultView", "app->hasView(view) ? view : QString()", "menus_ui"),
+ (F, "menu: a page of another not in the host's tree", "of->views.insert(at,", "(void)at; QList<ViewDescriptor>().append(", "menus_ui"),
+ (F, "menu: a plugin without a page opens no node", "for (const auto& v : app.views) if (v.card) { app.defaultView = v.view; break; }", "", "menus_ui"),
+ (C, "menu: a node without a page opens itself", "if (v.view == path) { if (v.card) return path;", "if (v.view == path) { return path;", "menus_ui"),
  (S, "views: a view not given to a page that is opened", "registry_.showView(feature, views_.value(feature));", "", "menus_ui"),
  (B, "views: a view's own name not found", "if (said(word, v.id, v.name))", "if (false)", "menus_ui"),
  (B, "views: Nina's view done when the plugin stands on another", "|| host_.view(id) == view);", "|| true);", "menus_ui"),
- (T, "views: the ellipse stays open for another launcher", "views.some(v => v.presentation === shown)", "true", "menus_ui"),
+ (T, "menu: the ellipse stays open for another launcher", "readonly property bool expanded: !plain && !folded && showing !== null", "readonly property bool expanded: !plain && !folded", "menus_ui"),
+ (T, "menu: the root at the root does not fold", "if (expanded && at === \"\") { folded = true; return }", "", "menus_ui"),
+ (T, "menu: no breadcrumbs", "readonly property var crumbs: level === \"\" ? []", "readonly property var crumbs: true ? []", "menus_ui"),
+ (T, "menu: the others keep their names", "compact: bar.menuOpen !== \"\" && bar.menuOpen !== featureId", "compact: false", "menus_ui"),
+ (T, "menu: Nina's node does not move the place in the tree", "if (opening(at) !== showing) at = showing", "", "menus_ui"),
  (T, "views: Agenda's own button not lit", 'readonly property bool lit: expanded && defaultView === ""', "readonly property bool lit: false", "menus_ui"),
- (T, "views: a view's button lit for any view of its plugin", "|| modelData.view === tab.seen)", "|| true)", "menus_ui"),
+ (T, "menu: a node lit for any node of its plugin", "lit: tab.showing !== null && (tab.showing === key || tab.showing.startsWith(key + \"/\"))", "lit: tab.showing !== null", "menus_ui"),
  (T, "views: reduced motion not heeded", "enabled: !tab.still", "enabled: true", "menus_ui"),
 ]
 # Day and night (ivx-docs IVX-HMI-DAY): the mode as IVI Core carries it, the System UI's Appearance and palettes, the pages' and Live's.

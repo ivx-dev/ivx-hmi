@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include "Scheme.h"
 #include <QScopeGuard>
 #include <functional>
 #include <utility>
@@ -21,6 +22,9 @@ class HostModel : public QObject {
     Q_PROPERTY(QString view READ view NOTIFY changed FINAL)
     // Day or night (ivx-docs IVX-HMI-DAY): the palette the System UI shows, "day" or "night". The shell's word, as the room.
     Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)
+    // The colour scheme of that mode (ivx-docs IVX-HMI-VIEW §5): the roles of ivx.js's CSS variables, `model.scheme.bg` and so on.
+    // A view with a look of its own draws with these and writes no colour of its own.
+    Q_PROPERTY(QVariantMap scheme READ scheme NOTIFY changed FINAL)
 
 public:
     virtual bool available() const = 0;
@@ -43,6 +47,7 @@ public:
         if (std::exchange(view_, view) != view) emit changed();
     }
     QString mode() const { return mode_; }
+    QVariantMap scheme() const { return ivx::scheme(mode_); }
     void setMode(const QString& mode) {
         if (std::exchange(mode_, mode) != mode) emit changed();
     }

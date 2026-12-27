@@ -3,7 +3,7 @@ load("//bazel:qt.bzl", "qt_build")
 
 filegroup(
     name = "headers",
-    srcs = ["Car.h", "Dial.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginNodes.h", "ProjectionSurface.h", "Registry.h", "Screen.h", "SnapshotModel.h", "WebPages.h", "Yaml.h", "//plugins/common:link"],
+    srcs = ["Car.h", "Dial.h", "HostModel.h", "NodeModel.h", "Plugin.h", "PluginNodes.h", "ProjectionSurface.h", "Registry.h", "Scheme.h", "Screen.h", "SnapshotModel.h", "WebPages.h", "Yaml.h", "//plugins/common:link"],
     visibility = ["//visibility:public"],
 )
 
@@ -49,3 +49,4 @@ filegroup(
     srcs = glob(["catalog/*.qml"]) + ["catalog/qmldir"],
     visibility = ["//visibility:public"],
 )
+exports_files(["Scheme.h"])

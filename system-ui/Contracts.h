@@ -22,12 +22,17 @@ struct PresentationDescriptor {
     bool edge = false;        // drawn from edge to edge
 };
 
-// One of a plugin's views (IVX-HMI-BAR): a button in its launcher's ellipse. It selects `presentation`, a full one, with
-// `view` for its page: its own view's id, or empty for another plugin's full page that is a view of this one (view_of).
+// A node of a plugin's menu tree (ivx-docs IVX-HMI-VIEW §3), below its root: a button in its launcher's ellipse. It selects
+// `presentation`, a full one, with `view` for its page: its own node's path ("calendar/day"), or empty for another plugin's full
+// page that is a node of this one (menu_of). `parent` is the path of the node it is under, empty under the root; `card` says it
+// has a page of its own, and `items` that nodes are under it.
 struct ViewDescriptor {
     QString id, name, icon;
     QString presentation;
     QString view;
+    QString parent;
+    bool card = true;
+    bool items = false;
 };
 
 // application descriptor: a registered feature as the System UI sees it.
@@ -40,9 +45,9 @@ struct ApplicationDescriptor {
     int number = 0;     // a plugin's id, by which those that Home does not name follow
     bool launcher = true;
     bool mandatory = false;
-    QList<ViewDescriptor> views;  // its own, then those of others that are view_of it
-    QString defaultView;          // what a press opens: empty, its own page
-    QString viewOf;               // whose views its full page is among
+    QList<ViewDescriptor> views;  // its tree's nodes, depth first, and under each the nodes of others that are menu_of it after its own
+    QString defaultView;          // what a press opens: empty, its own page; else the first node with a page
+    QString viewOf;               // in whose tree its full page is
     QString state;  // Core lifecycle state, by name
     QString error;  // Core's reason, when Failed
     quint64 generation = 0;
@@ -57,10 +62,23 @@ struct ApplicationDescriptor {
         for (const auto& p : presentations) if (p.kind == kind) return &p;
         return nullptr;
     }
-    bool hasView(const QString& id) const {
+    bool hasView(const QString& path) const {
         const auto* full = first("full");
-        for (const auto& v : views) if (full && v.presentation == full->id && v.view == id) return true;
+        for (const auto& v : views) if (full && v.presentation == full->id && v.view == path) return true;
         return false;
+    }
+    // What going to a node of its own shows: the node, if it has a page, else the first node below it with one, depth first; the
+    // root ("") is its own page or the default view. Not one of its nodes: what a press on its launcher opens.
+    QString opening(const QString& path) const {
+        if (path.isEmpty() || !hasView(path)) return defaultView;
+        const auto* full = first("full");
+        bool below = false;
+        for (const auto& v : views) {
+            if (v.presentation != full->id) continue;
+            if (v.view == path) { if (v.card) return path; below = true; continue; }
+            if (below && v.view.startsWith(path + "/") && v.card) return v.view;
+        }
+        return defaultView;
     }
 };
 

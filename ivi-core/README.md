@@ -59,10 +59,14 @@ view:
   icon: radio
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
-  views:                        # of its full page, in their order: a button each in its launcher's ellipse (system-ui/README.md)
-    - {id: seats, name: Seats, icon: seats}     # its page hears the id as ivx.view (web/ivx.js) or model.view
-  default_view: seats           # what a press opens when it has no page of its own; one of views
-  # view_of: {plugin: agenda, id: timers, name: Timers, icon: timer}   # with launcher: false: its full page is a view of another's
+  menu:                         # its menu, a tree (ivx-docs IVX-HMI-VIEW §3): the root is the plugin; a node a button in its launcher's ellipse
+    card: false                 # the root has no page of its own (default true): a press opens its first node with one
+    items:                      # in their order, to three levels below the root, at most 8 under one node, ids unique in the tree
+      - {id: seats, name: Seats, icon: seats, items: [{id: driver, name: Driver}]}   # its page hears the path as ivx.view or model.view: "seats/driver"
+      - {id: charging, name: Charging, card: false, items: [{id: limit, name: Limit}]}
+  # views: [{id, name, icon}] and default_view: of before, read as a menu of one level (the default view first, the root without a page)
+  # menu_of: {plugin: agenda, under: "", id: timers, name: Timers, icon: timer}   # with launcher: false: its full page is a node of another's
+                                # tree, under the node of that path (empty: the root); view_of of before is one under the root
   look: own                     # only of a look that was approved: below, the view's library
   one_face: "why"               # may say why nothing changes with the size: below, two faces
   presentations:                # at most one of each kind
@@ -154,7 +158,10 @@ three pictures.
 `model.mode` = `day` or `night` is carried the same way (ivx-docs IVX-HMI-DAY): the System UI's word (`Registry::setMode`), told to
 every plugin's model, to the catalog's `Look` in its engine, and to a page as `ivx.mode` with its "state" event; ivx.js puts it on the
 page's root as `data-mode`, with `color-scheme` and the car's variables (`--ivx-bg`, `--ivx-text`, … in `web/ivx.js`). IVI Core
-decides nothing of it. `mode day` in `core_host.cpp` shows it without a shell.
+decides nothing of it. `mode day` in `core_host.cpp` shows it without a shell. With it every model has `model.scheme`
+(ivx-docs IVX-HMI-VIEW §5, `Scheme.h`): the colours of that mode by ivx.js's roles (`bg`, `surface`, `line`, `text`, `muted`,
+`accent`, `accentText`, `link`, `warn`, `shadow`, `clear` and Solarized's eight accents). A view with a look of its own draws with
+them and writes no colour of its own, but in a picture; one that uses the catalog has them through `Look`.
 
 ## Panels that are a page
 

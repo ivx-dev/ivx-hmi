@@ -1,7 +1,9 @@
-// The top bar's menus that open in place (ivx-docs IVX-HMI-BAR): a launcher with views widens to the right into an ellipse with
-// a button for each, one ellipse at a time; a view's button, and Nina's word for it, open that view, and the page is told which.
-// Four plugins of the tests stand in: a plain one, one with its own page and three views (as Agenda), one with a default view
-// and no page of its own (as Cabin), and one whose page is a view of the second's, with no launcher and no card (as Timers).
+// The top bar's menus (ivx-docs IVX-HMI-BAR, IVX-HMI-VIEW §4): a plugin's menu is a tree; its launcher widens to the right into an
+// ellipse with one level's nodes, the levels passed before them as breadcrumbs; its own button goes back to the root, and at the
+// root folds the menu; while one is open the other launchers show their icons alone. A node's button, and Nina's word for it, open
+// it, and the page is told its path. Four plugins of the tests stand in: a plain one, one with its own page and a tree (as Agenda,
+// its calendar with a day, a week and a month), one without a page of its own whose charging has none either (as Cabin), and one
+// whose page is a node of the second's, with no launcher and no card (as Timers). And each view is given the colour scheme.
 #include "Shell.h"
 #include "Nodes.h"
 #include "Support.h"
@@ -35,12 +37,16 @@ int main(int argc, char** argv) {
     };
     CHECK(plugin("test-radio", "TestRadio.View", argv[1], "Radio", 20, "", true));
     CHECK(plugin("test-music", "TestMusic.View", argv[2], "Agenda", 30,
-                 "  views:\n    - {id: calendar, name: Calendar, icon: calendar}\n    - {id: todo, name: To-do, icon: todo}\n    - {id: notes, name: Notes, icon: notes}\n", true));
+                 "  menu:\n    items:\n"
+                 "      - {id: calendar, name: Calendar, icon: calendar, items: [{id: day, name: Day}, {id: week, name: Week}, {id: month, name: Month}]}\n"
+                 "      - {id: todo, name: To-do, icon: todo}\n      - {id: notes, name: Notes, icon: notes}\n", true));
     CHECK(plugin("test-navigation", "TestNavigation.View", argv[3], "Cabin", 40,
-                 "  views: [{id: seats, name: Seats, icon: seats}, {id: doors, name: Doors, icon: doors}, {id: charging, name: Charging, icon: charging}]\n"
-                 "  default_view: seats\n", false));
+                 "  menu:\n    card: false\n    items:\n"
+                 "      - {id: seats, name: Seats, icon: seats, items: [{id: driver, name: Driver}, {id: passenger, name: Passenger}]}\n"
+                 "      - {id: doors, name: Doors, icon: doors}\n"
+                 "      - {id: charging, name: Charging, icon: charging, card: false, items: [{id: limit, name: Limit}, {id: schedule, name: Schedule}]}\n", false));
     CHECK(plugin("test-plain", "TestPlain.View", argv[4], "Timers", 50,
-                 "  launcher: false\n  view_of: {plugin: test-music, id: timers, name: Timers, icon: timer}\n", false));
+                 "  launcher: false\n  menu_of: {plugin: test-music, id: timers, name: Timers, icon: timer}\n", false));
 
     ivx::ui::Shell shell;
     auto nodes = std::make_unique<Said>();
@@ -69,7 +75,7 @@ int main(int argc, char** argv) {
     };
     const auto tab = [&](const char* id) { return shell.item(QString("launcher.") + id); };
     const auto expanded = [&](const char* id) { return tab(id)->property("expanded").toBool(); };
-    // Its width has come to rest: as wide as its own button, and its views while it is open.
+    // Its width has come to rest: as wide as its own button, and its level while it is open.
     const auto settled = [&](const char* id) {
         return wait([&] {
             auto* t = tab(id);
@@ -80,10 +86,12 @@ int main(int argc, char** argv) {
     };
     const auto lit = [&](const QString& name) {
         auto* item = shell.item("launcher." + name);
-        return item && item->property("color").value<QColor>() == QColor("#cb4b16");
+        return item && item->isVisible() && item->property("color").value<QColor>() == QColor("#cb4b16");
     };
+    const auto seen = [&](const QString& name) { return !rect("launcher." + name).isEmpty(); };
+    const auto named = [&](const char* id) { auto* n = shell.item(QString("launcher.") + id + ".name"); return n && n->isVisible(); };
     const auto near = [](int a, int b) { return std::abs(a - b) <= 1; };  // of places rounded to whole pixels
-    const auto told = [&] {  // which view the page that is shown is told
+    const auto told = [&] {  // which node the page that is shown is told
         auto* full = host.full();
         auto* model = full ? full->property("model").value<QObject*>() : nullptr;
         return model ? model->property("view").toString() : QString("none");
@@ -94,106 +102,131 @@ int main(int argc, char** argv) {
         return ok;
     };
 
-    // What the System UI reads of the manifests.
+    // What the System UI reads of the manifests: the tree's nodes depth first, by their paths, the other's page last under the root.
     const auto& apps = shell.features.snapshot();
     const auto* agenda = apps.find("test-music");
     const auto* cabin = apps.find("test-navigation");
     CHECK(agenda && cabin && apps.find("test-plain") && apps.find("test-radio")->views.isEmpty());
     QStringList names;
-    for (const auto& v : agenda->views) names << v.id + ":" + v.presentation + ":" + v.view;
-    CHECK(names == QStringList({"calendar:test-music.full:calendar", "todo:test-music.full:todo", "notes:test-music.full:notes", "timers:test-plain.full:"}));
-    CHECK(agenda->defaultView.isEmpty() && cabin->defaultView == "seats" && cabin->views.size() == 3 && apps.find("test-plain")->viewOf == "test-music");
+    for (const auto& v : agenda->views) names << v.view + ":" + v.parent + ":" + v.presentation + (v.items ? ":items" : "");
+    CHECK(names == QStringList({"calendar::test-music.full:items", "calendar/day:calendar:test-music.full", "calendar/week:calendar:test-music.full",
+                                "calendar/month:calendar:test-music.full", "todo::test-music.full", "notes::test-music.full", "::test-plain.full"}));
+    CHECK(agenda->defaultView.isEmpty() && cabin->defaultView == "seats" && cabin->views.size() == 7 && apps.find("test-plain")->viewOf == "test-music");
+    CHECK(cabin->opening("charging") == "charging/limit" && cabin->opening("") == "seats" && cabin->opening("seats") == "seats" && cabin->opening("garage") == "seats");
     CHECK(wait([&] { return host.card("test-music") && host.card("test-radio"); }) && !host.card("test-plain") && !host.card("test-navigation"));
     CHECK(tab("test-plain") && !tab("test-plain")->isVisible() && tab("test-navigation")->isVisible());
-    {   // a view begun by day: its model and the catalog's Look in its engine say so, and follow
+    {   // a view begun by day: its model, its scheme and the catalog's Look in its engine say so, and follow
         auto* card = host.card("test-music");
         auto* model = card->property("model").value<QObject*>();
         auto* look = qmlEngine(card) ? qmlEngine(card)->singletonInstance<QObject*>("IVX.Catalog", "Look") : nullptr;
+        const auto scheme = [&](const char* role) { return model->property("scheme").toMap()[role].value<QColor>(); };
         CHECK(model && look && model->property("mode") == "day" && look->property("mode") == "day");
+        CHECK(scheme("bg") == QColor("#fdf6e3") && scheme("text") == QColor("#073642") && scheme("accent") == QColor("#cb4b16"));
+        CHECK(model->property("scheme").toMap().size() == 20);  // the roles of ivx.js and the mode
         CHECK(shell.appearance.choose("auto") && model->property("mode") == "night" && look->property("mode") == "night");
+        CHECK(scheme("bg") == QColor("#002b36") && scheme("text") == QColor("#93a1a1") && model->property("scheme").toMap()["mode"] == "night");
     }
-    std::puts("PASS MB-01 views in the order written, another plugin's page last; a view of another has no launcher and no card on Home");
+    std::puts("PASS MB-01 a tree's nodes depth first by their paths, another plugin's page last; each view is given the colour scheme, and a change of it");
 
     // Nina small, as the bar is drawn for (1280 wide, IVX-HMI-BAR §2): beside her panel the row scrolls to what is pressed.
     host.minimize();
     CHECK(wait([&] { return !host.projection().appliedPersona && rect("topBar").width() == 1280; }));
-    // Closed, every launcher is as before; the plain one stays so throughout.
-    for (const char* id : {"test-radio", "test-music", "test-navigation"}) CHECK(!expanded(id) && !shell.item(QString("launcher.") + id + ".views")->isVisible());
-    const auto radio = rect("launcher.test-radio"), music = rect("launcher.test-music"), navigation = rect("launcher.test-navigation"), settings = rect("launcher.settings");
+    for (const char* id : {"test-radio", "test-music", "test-navigation"}) CHECK(!expanded(id) && !shell.item(QString("launcher.") + id + ".views")->isVisible() && named(id));
+    const auto radio = rect("launcher.test-radio"), music = rect("launcher.test-music");
     CHECK(music.width() == rect("launcher.test-music.self").width() + 8 && music.height() == 42);
     shot("menus-closed");
 
-    // Agenda pressed: its own page, its icon and name lit as one of five buttons; it widens to the right, the others slide right.
+    // Agenda pressed: its own page, lit as one of the buttons, and its first level; the others show their icons alone.
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && expanded("test-music") && settled("test-music"));
-    const auto open = rect("launcher.test-music");
-    CHECK(open.x() == music.x() && open.width() > music.width() + 4 * 60 && rect("launcher.test-radio") == radio);
-    CHECK(near(rect("launcher.test-navigation").x() - navigation.x(), open.width() - music.width()));
-    CHECK(near(rect("launcher.settings").x() - settings.x(), open.width() - music.width()));
-    for (const char* view : {"calendar", "todo", "notes", "timers"}) CHECK(open.contains(rect(QString("launcher.test-music.") + view)) && !lit(QString("test-music.") + view));
-    CHECK(lit("test-music.self") && tab("test-music")->property("color").value<QColor>() == QColor("#24cb4b16"));  // a faint fill, not the accent
+    CHECK(rect("launcher.test-music").x() < music.x() || near(rect("launcher.test-music").x(), music.x()));
+    CHECK(!named("test-radio") && !named("home") && !named("settings") && !named("test-navigation") && named("test-music"));
+    CHECK(rect("launcher.test-radio").width() < radio.width() && rect("launcher.test-radio").height() == 42);
+    for (const char* node : {"calendar", "todo", "notes", "timers"}) CHECK(seen(QString("test-music.") + node) && !lit(QString("test-music.") + node));
+    CHECK(!seen("test-music.day") && !seen("test-music.crumb.calendar") && lit("test-music.self"));
+    CHECK(tab("test-music")->property("color").value<QColor>() == QColor("#24cb4b16"));  // a faint fill, not the accent
     shot("menus-agenda");
-    std::puts("PASS MB-02 a launcher with views widens into an ellipse with a button for each; Agenda opens its own page, lit as one of them");
+    std::puts("PASS MB-02 a launcher with a menu widens into its first level; Agenda opens its own page, lit; the others show their icons alone");
 
-    // A view's button opens that view; its page is told which; Agenda again comes back to its own page.
-    CHECK(click("launcher.test-music.calendar") && opens("test-music.full", "calendar") && lit("test-music.calendar") && !lit("test-music.self"));
-    CHECK(expanded("test-music") && host.mode() == "full");
+    // Down the tree: Calendar, a page with nodes under it: its page, its nodes after it as a breadcrumb; a node of it; the crumb
+    // back; the root back to the root; the root again folds the menu, the page staying; once more, the menu at the root.
+    CHECK(click("launcher.test-music.calendar") && opens("test-music.full", "calendar") && settled("test-music"));
+    CHECK(lit("test-music.crumb.calendar") && !lit("test-music.self") && seen("test-music.day") && seen("test-music.week") && !seen("test-music.todo"));
     shot("menus-agenda-calendar");
-    CHECK(click("launcher.test-music.notes") && opens("test-music.full", "notes") && lit("test-music.notes") && !lit("test-music.calendar"));
-    CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self") && !lit("test-music.notes"));
-    std::puts("PASS MB-03 a view's button opens its view and the page is told; Agenda pressed again, from any of its views, is its own page");
+    CHECK(click("launcher.test-music.week") && opens("test-music.full", "calendar/week") && lit("test-music.week") && !lit("test-music.crumb.calendar"));
+    CHECK(seen("test-music.crumb.calendar") && seen("test-music.day"));     // a node without nodes keeps its level
+    shot("menus-agenda-week");
+    CHECK(click("launcher.test-music.crumb.calendar") && opens("test-music.full", "calendar") && lit("test-music.crumb.calendar") && !lit("test-music.week"));
+    CHECK(click("launcher.test-music.week") && opens("test-music.full", "calendar/week"));
+    CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self") && seen("test-music.todo") && !seen("test-music.crumb.calendar"));
+    CHECK(click("launcher.test-music.self") && wait([&] { return !expanded("test-music"); }) && settled("test-music") && host.active() == "test-music.full");
+    CHECK(named("test-radio") && named("home") && rect("launcher.test-radio") == radio && !shell.item("launcher.test-music.views")->isVisible());
+    shot("menus-agenda-folded");
+    CHECK(click("launcher.test-music") && wait([&] { return expanded("test-music"); }) && opens("test-music.full", "") && lit("test-music.self") && settled("test-music"));
+    CHECK(click("launcher.test-music.notes") && opens("test-music.full", "notes") && lit("test-music.notes") && !lit("test-music.self"));
+    CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self"));
+    std::puts("PASS MB-03 down the tree with breadcrumbs and back by a crumb; the plugin's button goes back to the root, and at the root folds the menu");
 
-    // Another plugin's page as a view: Agenda's ellipse stays open with it lit.
+    // Another plugin's page as a node: Agenda's menu stays open with it lit.
     CHECK(click("launcher.test-music.timers") && opens("test-plain.full", "") && expanded("test-music") && lit("test-music.timers") && !lit("test-music.self"));
-    CHECK(host.full() && host.full()->property("model").value<QObject*>() && settled("test-music") && rect("launcher.test-music") == open);
+    CHECK(host.full() && host.full()->property("model").value<QObject*>() && settled("test-music"));
     shot("menus-agenda-timers");
     CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self") && !lit("test-music.timers"));
-    std::puts("PASS MB-04 a page that is another's view opens from its button, that ellipse open and it lit; Agenda's own again from it");
+    std::puts("PASS MB-04 a page that is a node of another's opens from its button, that menu open and it lit; Agenda's own again from it");
 
-    // Cabin: no page of its own; a press opens its default view, its name the ellipse's title before a thin line; Agenda's closes.
+    // Cabin: no page of its own; a press opens its first node with one; Charging, without one either, opens its first; Agenda's folds.
     CHECK(click("launcher.test-navigation") && opens("test-navigation.full", "seats") && expanded("test-navigation") && !expanded("test-music"));
-    CHECK(settled("test-music") && settled("test-navigation") && rect("launcher.test-music") == music);
-    CHECK(lit("test-navigation.seats") && !lit("test-navigation.self") && !lit("test-navigation.doors"));
-    const auto line = shell.item("launcher.test-navigation.views")->childItems().first();
-    CHECK(line->isVisible() && line->width() < 3 && !shell.item("launcher.test-music.views")->childItems().first()->isVisible());
+    CHECK(settled("test-music") && settled("test-navigation") && named("test-navigation") && !named("test-music"));
+    CHECK(lit("test-navigation.seats") && !lit("test-navigation.self") && !lit("test-navigation.doors") && seen("test-navigation.charging") && !seen("test-navigation.driver"));
     shot("menus-cabin");
-    CHECK(click("launcher.test-navigation.doors") && opens("test-navigation.full", "doors") && lit("test-navigation.doors") && !lit("test-navigation.seats"));
-    CHECK(click("launcher.test-navigation.self") && opens("test-navigation.full", "seats") && lit("test-navigation.seats"));
-    std::puts("PASS MB-05 a plugin with a default view opens on it, its name a title; pressed again, on it again; the other ellipse closes");
+    CHECK(click("launcher.test-navigation.charging") && opens("test-navigation.full", "charging/limit") && settled("test-navigation"));
+    CHECK(lit("test-navigation.limit") && seen("test-navigation.schedule") && seen("test-navigation.crumb.charging") && !lit("test-navigation.crumb.charging"));
+    shot("menus-cabin-charging");
+    CHECK(click("launcher.test-navigation.seats") == false);  // not on this level
+    CHECK(click("launcher.test-navigation.self") && opens("test-navigation.full", "seats") && lit("test-navigation.seats") && seen("test-navigation.doors"));
+    CHECK(click("launcher.test-navigation.self") && wait([&] { return !expanded("test-navigation"); }) && host.active() == "test-navigation.full");
+    std::puts("PASS MB-05 a plugin without a page opens its first node with one, and so does a node without one; the other menu folds");
 
-    // Another launcher, Home or Settings closes the ellipse; the plain launcher is as it was, its own way of being lit too.
+    // Another launcher, Home or Settings folds the menu; the plain launcher is as it was, its own way of being lit too.
+    CHECK(click("launcher.test-navigation") && opens("test-navigation.full", "seats") && expanded("test-navigation"));
     CHECK(click("launcher.test-radio") && wait([&] { return host.active() == "test-radio.full"; }) && !expanded("test-navigation") && settled("test-navigation"));
-    CHECK(rect("launcher.test-navigation") == navigation && rect("launcher.test-radio") == radio && lit("test-radio") && !lit("test-radio.self"));
+    CHECK(rect("launcher.test-radio") == radio && lit("test-radio") && !lit("test-radio.self") && named("test-navigation"));
     CHECK(tab("test-radio")->property("views").toList().isEmpty() && !shell.item("launcher.test-radio.views")->isVisible());
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && click("launcher.home") && wait([&] { return host.mode() == "home"; }) && !expanded("test-music"));
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && expanded("test-music") && click("launcher.settings") && wait([&] { return host.mode() == "settings"; }) && !expanded("test-music"));
     CHECK(settled("test-music") && rect("launcher.test-music") == music);
-    std::puts("PASS MB-06 another launcher, Home or Settings closes the ellipse; a launcher without views is unchanged");
+    std::puts("PASS MB-06 another launcher, Home or Settings folds the menu; a launcher without a menu is unchanged");
 
     // The widening moves, 0.28 s; with reduced motion asked for it is there at once.
     QList<int> widths;
     const auto noted = QObject::connect(tab("test-music"), &QQuickItem::widthChanged, [&] { widths << qRound(tab("test-music")->width()); });
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && settled("test-music"));
-    CHECK(widths.size() > 3 && near(widths.last(), open.width()));
+    const int open = qRound(tab("test-music")->width());
+    CHECK(widths.size() > 3 && near(widths.last(), open));
     CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }) && settled("test-music"));
     shell.item("topBar")->setProperty("reducedMotion", true);
     widths.clear();
     CHECK(click("launcher.test-music") && wait([&] { return expanded("test-music"); }));
-    CHECK(widths.size() == 1 && near(widths.first(), open.width()) && opens("test-music.full", ""));
+    CHECK(widths.size() == 1 && near(widths.first(), open) && opens("test-music.full", ""));
     QObject::disconnect(noted);
     shell.item("topBar")->setProperty("reducedMotion", false);
     std::puts("PASS MB-07 the ellipse widens in steps; with reduced motion asked for, at once");
 
-    // Nina's word for the screen: a view by its own name opens as its button would, the bar as for a press.
+    // Nina's word for the screen: a node by its own name opens as its button would, the bar along its path.
     const auto ask = [&](const char* word) {
         std::optional<Outcome> got;
         shell.core.screenAsked({ivx::Screen::Wish::Show, word}, [&](Outcome outcome, const ivx::Screen&) { got = outcome; });
         wait([&] { return got.has_value(); });
         return got.value_or(Outcome::NotSeen);
     };
-    CHECK(ask("the calendar") == Outcome::Done && opens("test-music.full", "calendar") && lit("test-music.calendar") && expanded("test-music"));
-    CHECK(ask("calendar") == Outcome::Done && ask("the To-do") == Outcome::Done && opens("test-music.full", "todo") && lit("test-music.todo"));
+    CHECK(ask("the calendar") == Outcome::Done && opens("test-music.full", "calendar") && lit("test-music.crumb.calendar") && expanded("test-music"));
+    CHECK(ask("the week") == Outcome::Done && opens("test-music.full", "calendar/week") && lit("test-music.week") && seen("test-music.crumb.calendar"));
+    CHECK(ask("the To-do") == Outcome::Done && opens("test-music.full", "todo") && lit("test-music.todo") && !seen("test-music.crumb.calendar"));
     CHECK(ask("seats") == Outcome::Done && opens("test-navigation.full", "seats") && expanded("test-navigation") && !expanded("test-music"));
-    CHECK(ask("Doors") == Outcome::Done && opens("test-navigation.full", "doors"));
+    CHECK(ask("the driver") == Outcome::Done);
+    CHECK(opens("test-navigation.full", "seats/driver"));
+    CHECK(wait([&] { return lit("test-navigation.driver"); }, 1000));  // its level is drawn anew as it opens
+    CHECK(seen("test-navigation.crumb.seats"));
+    CHECK(ask("charging") == Outcome::Done && opens("test-navigation.full", "charging/limit") && lit("test-navigation.limit"));
     CHECK(ask("cabin") == Outcome::Done && opens("test-navigation.full", "seats"));  // its name: as its launcher
     CHECK(ask("timers") == Outcome::Done && opens("test-plain.full", "") && expanded("test-music") && lit("test-music.timers") && !expanded("test-navigation"));
     CHECK(ask("agenda") == Outcome::Done && opens("test-music.full", "") && lit("test-music.self"));
@@ -201,17 +234,17 @@ int main(int argc, char** argv) {
     bool timers = false;
     for (const auto& one : said->stands.apps) timers |= one.id == "test-plain" && one.name == "Timers";
     CHECK(timers);  // she is told of it as before
-    std::puts("PASS MB-08 Nina names a view, \"the calendar\", \"seats\", \"timers\": it opens as by its button, the ellipse with it lit");
+    std::puts("PASS MB-08 Nina names a node, \"the week\", \"the driver\", \"timers\": it opens as by its buttons, the menu along its path");
 
-    // With Nina small the bar is 1280 wide: either ellipse fits there beside the clock and her orb.
+    // With Nina small the bar is 1280 wide: a menu open at its deepest fits beside the clock and her orb, the others icons alone.
     for (const char* id : {"test-music", "test-navigation"}) {
-        CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && !expanded("test-music"); }) && settled("test-music"));
-        if (!(click(QString("launcher.") + id) && wait([&] { return expanded(id); }) && settled(id))) qCritical() << host.mode() << host.active() << rect(QString("launcher.") + id);
-        CHECK(expanded(id) && settled(id));
+        CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && !expanded("test-music") && !expanded("test-navigation"); }));
+        CHECK(click(QString("launcher.") + id) && wait([&] { return expanded(id); }) && settled(id));
+        CHECK(click(QString("launcher.") + id + (QString(id) == "test-music" ? ".calendar" : ".seats")) && settled(id));
         CHECK(rect("launchers").contains(rect(QString("launcher.") + id)) && rect("launchers").contains(rect("launcher.settings")));
         CHECK(rect("orb").x() > rect("launchers").right() && rect("clock").x() > rect("orb").right() && rect("clock").right() <= 1280);
     }
     shot("menus-cabin-wide");
-    std::puts("PASS MB-09 the bar fits 1280 with either ellipse open, beside the clock and Nina's orb");
+    std::puts("PASS MB-09 the bar fits 1280 with a menu open a level down, beside the clock and Nina's orb");
     return 0;
 }

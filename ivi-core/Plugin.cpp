@@ -7,6 +7,8 @@
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QSet>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 
 namespace ivx {
@@ -161,36 +163,91 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     if (view.contains("scene"))
         out["scene"] = string(view, "scene", "view.", "agenda|air|asks|explain|fortune|glow|habits|music|news|routines|surprise|timers|weather");
     if (view.contains("focus")) out["focus"] = string(view, "focus", "view.", "(\\d{1,2}|100)% (\\d{1,2}|100)%");
-    // The views of its full page, each a button in its launcher's ellipse in the top bar (IVX-HMI-BAR), in their order. A press
-    // opens its own page, or with default_view the view named there. view_of puts its full page among another plugin's views.
-    // Checked here and given on as they are; what they mean is the System UI's.
-    const auto one = [](const QJsonValue& value, const QString& where, const QStringList& keys) {
-        const auto v = object(value, where, keys);
-        for (const auto& key : keys)
-            string(v, key, where + ".", key == "plugin" ? Name : key == "name" ? "[^\\x00-\\x1f]{1,12}" : "[a-z][a-z0-9_-]{0,31}");
-        return v;
+    // Its menu, a tree (ivx-docs IVX-HMI-VIEW §3): the root is the plugin, each node a page of its full presentation or not, to
+    // three levels below the root. `menu_of` puts its full page as a node of another's tree. The `views` and `default_view` of
+    // before are read as a tree of one level, `view_of` as a `menu_of` under the root. Checked here and given on as one tree;
+    // what it means is the System UI's.
+    static constexpr auto Id = "[a-z][a-z0-9_-]{0,31}", Called = "[^\\x00-\\x1f]{1,12}";
+    if (view.contains("menu") && (view.contains("views") || view.contains("default_view")))
+        throw Refusal("view.menu, or views and default_view of before, not both");
+    if (view.contains("menu_of") && view.contains("view_of")) throw Refusal("view.menu_of, or view_of of before, not both");
+    QSet<QString> seen;
+    const std::function<QJsonObject(const QJsonValue&, const QString&, int, bool)> node =
+        [&](const QJsonValue& value, const QString& where, int depth, bool root) {
+            const auto n = root ? object(value, where, {"card", "items"}) : object(value, where, {"id", "name", "icon", "card", "items"});
+            QJsonObject o;
+            if (!root) {
+                const auto id = string(n, "id", where + ".", Id);
+                if (seen.contains(id)) throw Refusal("view.menu: twice: " + id);
+                seen.insert(id);
+                o["id"] = id;
+                o["name"] = string(n, "name", where + ".", Called);
+                if (n.contains("icon")) o["icon"] = string(n, "icon", where + ".", Id);
+            }
+            if (n.contains("card") && !n["card"].isBool()) throw Refusal(where + ".card must be true or false");
+            o["card"] = n["card"].toBool(true);
+            if (n.contains("items")) {
+                if (depth >= 3) throw Refusal("view.menu: more than three levels below the plugin");
+                const auto items = array(n["items"], where + ".items");
+                if (items.isEmpty()) throw Refusal(where + ".items is empty");
+                if (items.size() > 8) throw Refusal(where + ".items: more than 8");
+                QJsonArray out;
+                for (const auto& item : items) out.append(node(item, root ? "view.menu.items[]" : where + ".items[]", depth + 1, false));
+                o["items"] = out;
+            }
+            return o;
+        };
+    // A node without a page opens the first below it that has one; one with neither is refused.
+    const std::function<bool(const QJsonObject&)> opens = [&](const QJsonObject& n) {
+        if (n["card"].toBool()) return true;
+        for (const auto& item : n["items"].toArray()) if (opens(item.toObject())) return true;
+        return false;
     };
-    QStringList views;
-    for (const auto& value : array(view["views"], "view.views")) {
-        const auto id = one(value, "view.views[]", {"id", "name", "icon"})["id"].toString();
-        if (views.contains(id)) throw Refusal("view.views: twice: " + id);
-        views.append(id);
-    }
-    if (view.contains("views")) {
+    const std::function<void(const QJsonObject&)> each = [&](const QJsonObject& n) {
+        if (!opens(n)) throw Refusal("view.menu: " + (n.contains("id") ? n["id"].toString() : QString("the plugin")) + " has no page and none below it");
+        for (const auto& item : n["items"].toArray()) each(item.toObject());
+    };
+    std::optional<QJsonObject> menu;
+    if (view.contains("menu")) {
+        menu = node(view["menu"], "view.menu", 0, true);
+        if (!menu->contains("items") && !(*menu)["card"].toBool()) throw Refusal("view.menu: the plugin has no page and none below it");
+    } else if (view.contains("views")) {
+        QJsonArray items;
+        QString first;
+        const auto views = array(view["views"], "view.views");
         if (views.isEmpty()) throw Refusal("view.views is empty");
-        if (!launcher.toBool(true)) throw Refusal("view.views are of a plugin with a launcher");
-        out["views"] = view["views"];
+        if (view.contains("default_view")) first = string(view, "default_view", "view.", Id);
+        for (const auto& value : views) {
+            const auto v = object(value, "view.views[]", {"id", "name", "icon"});
+            QJsonObject item{{"id", string(v, "id", "view.views[].", Id)}, {"name", string(v, "name", "view.views[].", Called)},
+                             {"icon", string(v, "icon", "view.views[].", Id)}};
+            if (item["id"] == first) items.prepend(item); else items.append(item);
+        }
+        if (!first.isEmpty() && items.first().toObject()["id"] != first) throw Refusal("view.default_view is not one of view.views");
+        menu = node(QJsonObject{{"card", first.isEmpty()}, {"items", items}}, "view.views", 0, true);
+    } else if (view.contains("default_view")) {
+        throw Refusal("view.default_view is not one of view.views");
     }
-    if (view.contains("default_view")) {
-        if (!views.contains(string(view, "default_view", "view.", "[a-z][a-z0-9_-]{0,31}")))
-            throw Refusal("view.default_view is not one of view.views");
-        out["default_view"] = view["default_view"];
+    if (menu) {
+        if (!launcher.toBool(true)) throw Refusal("view.menu is of a plugin with a launcher");
+        if (!kinds.contains("full")) throw Refusal("view.menu needs a full presentation");
+        each(*menu);
+        out["menu"] = *menu;
     }
-    if (view.contains("view_of")) {
-        if (one(view["view_of"], "view.view_of", {"plugin", "id", "name", "icon"})["plugin"] == name) throw Refusal("view.view_of names another plugin");
-        if (launcher.toBool(true)) throw Refusal("view.view_of is of a plugin with launcher: false: its place is in the other's");
-        if (!kinds.contains("full")) throw Refusal("view.view_of needs a full presentation");  // and, without a launcher, has no views
-        out["view_of"] = view["view_of"];
+    if (view.contains("menu_of") || view.contains("view_of")) {
+        const bool old = view.contains("view_of");
+        const QString key = old ? "view_of" : "menu_of";
+        const auto v = old ? object(view[key], "view." + key, {"plugin", "id", "name", "icon"})
+                           : object(view[key], "view." + key, {"plugin", "under", "id", "name", "icon"});
+        QJsonObject o{{"plugin", string(v, "plugin", "view." + key + ".", Name)}, {"under", QString()},
+                      {"id", string(v, "id", "view." + key + ".", Id)}, {"name", string(v, "name", "view." + key + ".", Called)}};
+        if (v.contains("icon")) o["icon"] = string(v, "icon", "view." + key + ".", Id);
+        if (v.contains("under") && !v["under"].toString().isEmpty())
+            o["under"] = string(v, "under", "view." + key + ".", "[a-z][a-z0-9_-]{0,31}(/[a-z][a-z0-9_-]{0,31}){0,2}");
+        if (o["plugin"] == name) throw Refusal("view." + key + " names another plugin");
+        if (launcher.toBool(true)) throw Refusal("view." + key + " is of a plugin with launcher: false: its place is in the other's");
+        if (!kinds.contains("full")) throw Refusal("view." + key + " needs a full presentation");  // and, without a launcher, has no menu
+        out["menu_of"] = o;
     }
     return out;
 }
@@ -280,7 +337,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face", "views", "default_view", "view_of"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face", "views", "default_view", "view_of", "menu", "menu_of"});
         m.ui = descriptor(m.name, view);
         if (view.contains("look") && view["look"] != "own") throw Refusal("view.look is own, or not there");
         if (view.contains("one_face") && view["one_face"].toString().trimmed().isEmpty()) throw Refusal("view.one_face says why one is right at every size");

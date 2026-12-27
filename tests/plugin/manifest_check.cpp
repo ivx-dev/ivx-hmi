@@ -167,18 +167,37 @@ int main() {
         {"  launcher: true", "  launcher: true\n  views: [{id: A, name: A, icon: a}]", "view.views[].id is not valid"},
         {"  launcher: true", "  launcher: true\n  views: [{id: a, name: Thirteen long, icon: a}]", "view.views[].name is not valid"},
         {"  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: ../a}]", "view.views[].icon is not valid"},
-        {"  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}, {id: a, name: B, icon: b}]", "view.views: twice: a"},
-        {"  launcher: true", "  launcher: false\n  views: [{id: a, name: A, icon: a}]", "view.views are of a plugin with a launcher"},
+        {"  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}, {id: a, name: B, icon: b}]", "view.menu: twice: a"},
+        {"  launcher: true", "  launcher: false\n  views: [{id: a, name: A, icon: a}]", "view.menu is of a plugin with a launcher"},
         {"  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}]\n  default_view: b", "view.default_view is not one of view.views"},
         {"  launcher: true", "  launcher: true\n  default_view: a", "view.default_view is not one of view.views"},
         {"  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}]\n  default_view: [a]", "view.default_view is not valid"},
         {"  launcher: true", "  launcher: true\n  view_of: {plugin: agenda, id: t, name: T, icon: timer}", "view.view_of is of a plugin with launcher: false"},
         {"  launcher: true", "  launcher: false\n  view_of: {plugin: test-radio, id: t, name: T, icon: timer}", "view.view_of names another plugin"},
-        {"  launcher: true", "  launcher: false\n  view_of: {plugin: agenda, id: t, name: T}", "view.view_of.icon is missing"},
         {"  launcher: true", "  launcher: false\n  view_of: {plugin: agenda, id: t, name: T, icon: timer, order: 2}", "unknown key view.view_of.order"},
         {"  launcher: true", "  launcher: false\n  view_of: agenda", "view.view_of must be a mapping"},
         {"  launcher: true", "  launcher: false\n  view_of: {plugin: Agenda, id: t, name: T, icon: timer}", "view.view_of.plugin is not valid"},
         {"  launcher: true", "  launcher: false\n  view_of: {plugin: agenda, id: t t, name: T, icon: timer}", "view.view_of.id is not valid"},
+        // Its menu as a tree (IVX-HMI-VIEW §3).
+        {"  launcher: true", "  launcher: true\n  menu: {card: false}", "view.menu: the plugin has no page and none below it"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: []}", "view.menu.items is empty"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: Thirteen long}]}", "view.menu.items[].name is not valid"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A, items: [{id: B, name: B}]}]}", "view.menu.items[].items[].id is not valid"},
+        {"  launcher: true", "  launcher: true\n  menu: {card: yes, items: [{id: a, name: A}]}", "view.menu.card must be true or false"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A, page: b}]}", "unknown key view.menu.items[].page"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A, items: [{id: a, name: B}]}]}", "view.menu: twice: a"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A, items: [{id: b, name: B, items: [{id: c, name: C, items: [{id: d, name: D}]}]}]}]}",
+         "view.menu: more than three levels below the plugin"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A}, {id: b, name: A}, {id: c, name: A}, {id: d, name: A}, {id: e, name: A}, "
+                             "{id: f, name: A}, {id: g, name: A}, {id: h, name: A}, {id: i, name: A}]}", "view.menu.items: more than 8"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A, card: false}]}", "view.menu: a has no page and none below it"},
+        {"  launcher: true", "  launcher: true\n  menu: {card: false, items: [{id: a, name: A, card: false, items: [{id: b, name: B, card: false}]}]}",
+         "view.menu: the plugin has no page and none below it"},
+        {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A}]}\n  views: [{id: b, name: B, icon: b}]", "view.menu, or views and default_view of before, not both"},
+        {"  launcher: true", "  launcher: false\n  menu: {items: [{id: a, name: A}]}", "view.menu is of a plugin with a launcher"},
+        {"  launcher: true", "  launcher: false\n  menu_of: {plugin: agenda, under: Calendar, id: t, name: T}", "view.menu_of.under is not valid"},
+        {"  launcher: true", "  launcher: false\n  menu_of: {plugin: agenda, id: t, name: T}\n  view_of: {plugin: agenda, id: t, name: T}", "view.menu_of, or view_of of before, not both"},
+        {"  launcher: true", "  launcher: true\n  menu_of: {plugin: agenda, id: t, name: T}", "view.menu_of is of a plugin with launcher: false"},
     };
     for (const auto& c : refused) {
         if (good.count(c.from) != 1) { qCritical() << "bad case" << c.from; return 1; }
@@ -195,20 +214,30 @@ int main() {
     CHECK(ivx::readPlugin(root + "/nothing").reason.contains("cannot read"));
     std::printf("PASS %zu broken manifests and 6 broken files, each refused for its own reason\n", std::size(refused));
 
-    // Views (IVX-HMI-BAR): given on to the System UI as they are written.
+    // The menu (IVX-HMI-VIEW §3): a tree given on as written, each node's card said; views and default_view of before read as a tree
+    // of one level, the default view first and the root without a page; view_of as a menu_of under the root.
+    const auto tree = read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  menu:\n    card: false\n    items:\n"
+                                                                        "      - {id: seats, name: Seats, items: [{id: driver, name: Driver}]}\n"
+                                                                        "      - {id: doors, name: Doors, icon: doors, card: false, items: [{id: front, name: Front}]}"));
+    CHECK(tree.outcome == PluginRead::Loaded && !m.ui.contains("menu"));
+    CHECK(tree.manifest.ui["menu"] == QJsonObject({{"card", false}, {"items", QJsonArray({
+        QJsonObject{{"id", "seats"}, {"name", "Seats"}, {"card", true}, {"items", QJsonArray({QJsonObject{{"id", "driver"}, {"name", "Driver"}, {"card", true}}})}},
+        QJsonObject{{"id", "doors"}, {"name", "Doors"}, {"icon", "doors"}, {"card", false}, {"items", QJsonArray({QJsonObject{{"id", "front"}, {"name", "Front"}, {"card", true}}})}}})}}));
     const auto views = read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  views:\n    - {id: seats, name: Seats, icon: seats}\n"
                                                                          "    - {id: doors, name: Doors, icon: doors}\n  default_view: doors"));
-    CHECK(views.outcome == PluginRead::Loaded && views.manifest.ui["default_view"] == "doors" && !m.ui.contains("views") && !m.ui.contains("default_view"));
-    CHECK(views.manifest.ui["views"].toArray() == QJsonArray({QJsonObject{{"id", "seats"}, {"name", "Seats"}, {"icon", "seats"}},
-                                                               QJsonObject{{"id", "doors"}, {"name", "Doors"}, {"icon", "doors"}}}));
-    CHECK(!read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}]")).manifest.ui.contains("default_view"));
+    CHECK(views.outcome == PluginRead::Loaded && !views.manifest.ui.contains("views") && !views.manifest.ui.contains("default_view"));
+    CHECK(views.manifest.ui["menu"] == QJsonObject({{"card", false}, {"items", QJsonArray({
+        QJsonObject{{"id", "doors"}, {"name", "Doors"}, {"icon", "doors"}, {"card", true}}, QJsonObject{{"id", "seats"}, {"name", "Seats"}, {"icon", "seats"}, {"card", true}}})}}));
+    CHECK(read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  views: [{id: a, name: A, icon: a}]")).manifest.ui["menu"].toObject()["card"] == true);
     const auto guest = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  view_of: {plugin: agenda, id: timers, name: Timers, icon: timer}"));
-    CHECK(guest.outcome == PluginRead::Loaded && guest.manifest.ui["launcher"] == false && !m.ui.contains("view_of"));
-    CHECK(guest.manifest.ui["view_of"] == QJsonObject({{"plugin", "agenda"}, {"id", "timers"}, {"name", "Timers"}, {"icon", "timer"}}));
+    CHECK(guest.outcome == PluginRead::Loaded && guest.manifest.ui["launcher"] == false && !m.ui.contains("menu_of") && !guest.manifest.ui.contains("view_of"));
+    CHECK(guest.manifest.ui["menu_of"] == QJsonObject({{"plugin", "agenda"}, {"under", ""}, {"id", "timers"}, {"name", "Timers"}, {"icon", "timer"}}));
+    const auto under = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  menu_of: {plugin: agenda, under: calendar/day, id: timers, name: Timers}"));
+    CHECK(under.outcome == PluginRead::Loaded && under.manifest.ui["menu_of"] == QJsonObject({{"plugin", "agenda"}, {"under", "calendar/day"}, {"id", "timers"}, {"name", "Timers"}}));
     const auto noFull = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  view_of: {plugin: agenda, id: timers, name: Timers, icon: timer}")
                                  .replace("    - {id: full, kind: full}\n", ""));
     CHECK(noFull.outcome == PluginRead::Refused && noFull.reason == "view.view_of needs a full presentation");
-    std::puts("PASS views, default_view and view_of: given on as they are written; each broken one refused for its own reason");
+    std::puts("PASS menu, menu_of, and views, default_view and view_of of before: given on as one tree; each broken one refused for its own reason");
 
     // A plugin with a view is a node, whose operations are typed messages.
     const QByteArray node = QByteArray(good).replace("[ivx-view/1]", "[ivx-view/2]");

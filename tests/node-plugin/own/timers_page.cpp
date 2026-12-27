@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
 
     // Its page is Agenda's fourth view in the top bar (IVX-HMI-BAR): it has no launcher and no card on Home.
     CHECK(core.ask("show timers card").startsWith("no view") && Rig::kinds(mine) == QStringList{"full"});
-    CHECK(mine.manifest.ui["launcher"] == false && mine.manifest.ui["view_of"].toObject()["plugin"] == "agenda");
+    CHECK(mine.manifest.ui["launcher"] == false && mine.manifest.ui["menu_of"].toObject()["plugin"] == "agenda");
     std::puts("PASS TI-05 no card on Home and no launcher: a view of Agenda's");
     CHECK(rig.supervisor->end());
     return 0;

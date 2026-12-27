@@ -102,7 +102,7 @@ class Theme(unittest.TestCase):
 
     def test_no_colour_outside(self):
         qml = [f for f in FILES if f.suffix == ".qml" and f.parent.name == "qml" and f.name != "Theme.qml"]
-        self.assertGreaterEqual(len(qml), 7)
+        self.assertGreaterEqual(len(qml), 6)    # Arrows.qml went with 3ac475f
         for f in qml:
             for n, line in enumerate(f.read_text().splitlines(), 1):
                 code = line.split("//")[0]
@@ -159,6 +159,23 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(accents), {"yellow", "orange", "red", "magenta", "violet", "blue", "cyan", "green"})
         self.assertIn("root.dataset.mode = this.mode", text)
         self.assertIn("color-scheme", text)
+
+    def test_scheme_h(self):
+        """model.scheme (ivi-core/Scheme.h, IVX-HMI-VIEW §5) is ivx.js's palettes by the same roles, accent-text as accentText."""
+        text, js = one("Scheme.h"), one("ivx.js")
+        accents = dict(re.findall(r"(\w+): \"(#[0-9a-f]{6})\"", re.search(r"const Accents = \{(.*?)\}", js, re.S)[1]))
+        for mode in ("night", "day"):
+            line = re.search(rf"^\s+{mode}: \{{(.*?)\}},?$", js, re.M | re.S)[1]
+            want = {k.replace("accent-text", "accentText"): v for k, v in re.findall(r"\"?([\w-]+)\"?: \"(#[0-9a-f]{6})\"", line)} | accents
+            given = {}
+            for role, both in re.findall(r'\{"(\w+)", QColor\(([^)]*)\)\}', text):
+                two = re.findall(r'"(#[0-9a-f]{6,8})"', both)
+                given[role] = two[0] if len(two) == 1 else two[0 if mode == "day" else 1]
+            for role, value in want.items():
+                self.assertEqual(given.get(role), value, f"Scheme.h {mode} {role}")
+            for role in ("shadow", "clear"):    # ivx.js's rgba(): the ground at .85 and at 0, as #aarrggbb
+                self.assertEqual(given[role][3:], given["bg"][1:], f"Scheme.h {mode} {role}")
+            self.assertEqual(set(given), set(want) | {"shadow", "clear"})
 
     def test_own_pages(self):
         own = [f for f in FILES if f.suffix in (".js", ".html") and f.parent.name in ("web", "template-web") and "live" not in f.parts and f.name != "ivx.js"]  # ivx.js: the palettes
