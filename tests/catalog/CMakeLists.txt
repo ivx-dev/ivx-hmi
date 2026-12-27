@@ -5,3 +5,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 qt_add_executable(catalog_check ui.cpp)
 target_include_directories(catalog_check PRIVATE ../../ivi-core)
 target_link_libraries(catalog_check PRIVATE Qt6::Quick Qt6::Network Qt6::Test "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a")
+# The catalog's Projection, with a stand-in frame source
+qt_add_executable(projection_check projection.cpp)
+target_include_directories(projection_check PRIVATE ../../ivi-core)
+target_link_libraries(projection_check PRIVATE Qt6::Quick Qt6::Network Qt6::Test "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a")

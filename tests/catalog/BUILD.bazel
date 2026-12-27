@@ -5,12 +5,14 @@ qt_build(
     name = "native",
     testonly = True,
     srcs = [
+        "FrameSource.h",
+        "projection.cpp",
         "ui.cpp",
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["catalog_check"],
+    outs = ["catalog_check", "projection_check"],
     args = " ".join([
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
@@ -24,4 +26,13 @@ sh_test(
     srcs = ["//tests/plugin:run.sh"],
     args = ["$(rootpath :catalog_check)", "$(rootpath Sheet.qml)"],
     data = ["Sheet.qml", ":catalog_check"],
+)
+
+# A phone's picture (catalog/Projection.qml): its pictures are in the test's outputs, projection-full.png and the rest.
+sh_test(
+    name = "projection_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :projection_check)"],
+    data = [":projection_check"],
 )

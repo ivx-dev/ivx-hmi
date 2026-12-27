@@ -20,6 +20,7 @@
     <file>Look.qml</file>
     <file>Note.qml</file>
     <file>Pill.qml</file>
+    <file>Projection.qml</file>
     <file>Row.qml</file>
     <file>Settings.qml</file>
     <file>Slider.qml</file>

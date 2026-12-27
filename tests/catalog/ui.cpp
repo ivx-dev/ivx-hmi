@@ -1,5 +1,7 @@
 // The catalog's elements and the frame: what each shows and says. SHEET.qml has every one.
+#include "FrameSource.h"
 #include "Registry.h"
+#include <QDir>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -72,7 +74,8 @@ int main(int argc, char** argv) {
     QQmlComponent sheet(&engine, QUrl::fromLocalFile(QFileInfo(argv[1]).absoluteFilePath())), around(&engine);
     around.loadFromModule("IVX.Catalog", "Frame");
     const auto given = QVariant::fromValue<QObject*>(&model);
-    std::unique_ptr<QObject> made(sheet.createWithInitialProperties({{"model", given}}));
+    Source frames(qEnvironmentVariable("RUN", QDir::tempPath()).toStdString() + "/sheet-frames.sock");
+    std::unique_ptr<QObject> made(sheet.createWithInitialProperties({{"model", given}, {"frames", QString::fromStdString(frames.path)}}));
     auto* content = qobject_cast<QQuickItem*>(made.get());
     if (!content) qCritical() << sheet.errorString();
     CHECK(content);
@@ -114,6 +117,15 @@ int main(int argc, char** argv) {
     };
     QTest::qWait(100);
     shot("sheet");
+    {   // A phone's picture, at the sheet's end
+        auto* projection = item("projection");
+        CHECK(QTest::qWaitFor([&] { return frames.view >= 0; }, 2000) && frames.picture(1));
+        CHECK(QTest::qWaitFor([&] { return projection->property("showing").toBool(); }, 2000));
+        content->setProperty("contentY", content->property("contentHeight").toReal() - content->height());
+        shot("sheet-end");
+        content->setProperty("contentY", 0);
+        std::puts("PASS CA-10 a phone's picture from its frame socket (tests/catalog:projection_test has its rules)");
+    }
     CHECK(click("button") == "button" && click("ghost") == "ghost" && click("icon") == "icon");
     CHECK(click("busy") == "" && click("off") == "");
     CHECK(click("switch") == "switch true" && click("toggle") == "toggle false");

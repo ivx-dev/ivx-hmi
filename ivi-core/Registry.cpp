@@ -10,6 +10,8 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include "ProjectionSurface.h"
+#include <QtQml/qqml.h>
 #include <QRegularExpression>
 #include <QTimer>
 #include <QScopedValueRollback>
@@ -20,6 +22,9 @@
 static void catalog() {
     Q_INIT_RESOURCE(catalog);
     Q_INIT_RESOURCE(scenes);
+    // The catalog's own native part, for catalog/Projection.qml; no plugin imports it (tests/catalog/lint.py)
+    static const int native = qmlRegisterType<ivx::ProjectionSurface>("IVX.Catalog.Native", 1, 0, "ProjectionSurface");
+    Q_UNUSED(native);
 }
 
 namespace ivx {

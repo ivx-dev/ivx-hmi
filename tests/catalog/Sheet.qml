@@ -5,6 +5,7 @@ import IVX.Catalog
 Content {
     id: sheet
     property string last
+    property string frames      // a stand-in bridge's frame socket (FrameSource.h)
     line: "Everything"
 
     Controls {
@@ -74,4 +75,5 @@ Content {
         Button { objectName: "besideButton"; text: "Open"; onPressed: sheet.last = "beside" }
     }
     Code { objectName: "code"; rows: ["1010", "0101", "1100", "0011"] }
+    Projection { objectName: "projection"; width: parent.width; socket: sheet.frames; generation: 1 }
 }
