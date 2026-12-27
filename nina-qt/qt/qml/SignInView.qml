@@ -27,7 +27,7 @@ Rectangle {
                 visible: GoogleSetup.browserKnown
                 text: "In the browser"
                 focusPolicy: Qt.StrongFocus
-                Keys.onReturnPressed: clicked()
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
                 onClicked: GoogleSetup.useBrowser()
                 implicitHeight: Theme.control
                 leftPadding: 16; rightPadding: 16
@@ -42,7 +42,7 @@ Rectangle {
                 // opened from, its Try again there (the owner, 2026-12-24)
                 text: GoogleSetup.step === "signin" && GoogleSetup.busy ? "Back" : "Back to setup"
                 focusPolicy: Qt.StrongFocus
-                Keys.onReturnPressed: clicked()
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
                 onClicked: v.back()
                 implicitHeight: Theme.control
                 leftPadding: 16; rightPadding: 16

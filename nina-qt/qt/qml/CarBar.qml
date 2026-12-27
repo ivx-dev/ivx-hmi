@@ -166,7 +166,7 @@ Item {
         implicitHeight: glyph ? 30 * s : t.implicitHeight + 16 * s // the round ones: padding 6 8 around 18; a pill: its line and 8 above and below
         implicitWidth: glyph ? 34 * s : t.implicitWidth + 28 * s
         focusPolicy: Qt.StrongFocus
-        Keys.onReturnPressed: clicked()
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
         background: Item {
             Rectangle { // box-shadow: 0 1px 3px rgba(0,0,0,.35)
                 x: -1; y: 0; width: parent.width + 2; height: parent.height + 2.5; radius: height / 2

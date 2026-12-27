@@ -11,8 +11,11 @@ Button {
     implicitWidth: label ? Math.max(34, t.implicitWidth + 22) : 34
     padding: 0
     focusPolicy: Qt.StrongFocus
-    Keys.onReturnPressed: clicked()
-    Keys.onEnterPressed: clicked()
+    // a key held is one press: its autorepeat (~30 a second) toggled her microphone on and off for as long as Return was
+    // held, and left it where it stopped (her log, 27 December 2026: 60 flips in 2 s, the microphone off)
+    function key(e) { if (!e.isAutoRepeat) clicked(); }
+    Keys.onReturnPressed: (e) => key(e)
+    Keys.onEnterPressed: (e) => key(e)
     background: Rectangle {
         radius: 17
         color: b.down ? Theme.press : b.on ? Theme.accent : Qt.rgba(0, 0, 0, 0.35)

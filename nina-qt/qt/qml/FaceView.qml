@@ -357,7 +357,7 @@ Item {
             text: "Set her up"
             Layout.alignment: Qt.AlignHCenter
             focusPolicy: Qt.StrongFocus
-            Keys.onReturnPressed: Presenter.askSetup()
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { Presenter.askSetup(); } } // a held key is one press
             onClicked: Presenter.askSetup()
             leftPadding: 18; rightPadding: 18; topPadding: 9; bottomPadding: 9
             contentItem: Label { text: setup.text; color: "white"; font.weight: Font.Medium }

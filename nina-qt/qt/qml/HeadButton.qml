@@ -10,7 +10,7 @@ Button {
     implicitHeight: 32
     padding: 0
     focusPolicy: Qt.StrongFocus
-    Keys.onReturnPressed: clicked()
+    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
     background: Rectangle {
         radius: 16
         color: b.down || b.hovered ? Theme.accent : Qt.rgba(0, 0, 0, 0.4)

@@ -61,7 +61,7 @@ Column {
             focusPolicy: Qt.StrongFocus
             Accessible.name: modelData.word
             onClicked: g.tap(modelData.key, cb.activeFocus)
-            Keys.onReturnPressed: g.tap(modelData.key, true)
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { g.tap(modelData.key, true); } } // a held key is one press
             Component.onCompleted: if (g.refocus === modelData.key) cb.forceActiveFocus()
             background: Rectangle {
                 color: cb.down ? Theme.press : Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.86)
@@ -101,7 +101,7 @@ Column {
                 padding: 0
                 focusPolicy: Qt.StrongFocus
                 onClicked: g.tap(modelData.key, b.activeFocus)
-                Keys.onReturnPressed: g.tap(modelData.key, true)
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { g.tap(modelData.key, true); } } // a held key is one press
                 Component.onCompleted: if (g.refocus === modelData.key) b.forceActiveFocus()
                 background: Rectangle { radius: 22; color: b.down || modelData.open ? Theme.accent : Qt.rgba(0, 0, 0, 0.55); border.color: Theme.fieldBorder; FocusRing { r: 22 } }
                 contentItem: Item { Image { anchors.centerIn: parent; source: "image://icon/" + modelData.icon; sourceSize: Qt.size(24, 24) } }

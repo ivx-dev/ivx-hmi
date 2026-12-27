@@ -30,7 +30,7 @@ ApplicationWindow {
                 implicitHeight: 52
                 focus: index === 0
                 focusPolicy: Qt.StrongFocus
-                Keys.onReturnPressed: Profiles.choose(modelData.id)
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { Profiles.choose(modelData.id); } } // a held key is one press
                 onClicked: Profiles.choose(modelData.id)
                 contentItem: Row {
                     spacing: 12
@@ -51,7 +51,7 @@ ApplicationWindow {
             implicitHeight: 52
             focus: Profiles.list.length === 0
             focusPolicy: Qt.StrongFocus
-            Keys.onReturnPressed: Profiles.add()
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { Profiles.add(); } } // a held key is one press
             onClicked: Profiles.add()
             contentItem: Label { text: "+  " + add.text; color: "white"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { radius: 14; color: add.down ? Theme.press : add.enabled ? Theme.accent : Theme.track; FocusRing { r: 14 } }

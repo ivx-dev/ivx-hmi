@@ -46,7 +46,7 @@ Rectangle {
         objectName: "page-nina"
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
         focusPolicy: Qt.StrongFocus
-        Keys.onReturnPressed: pv.go("")
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { pv.go(""); } } // a held key is one press
         onClicked: pv.go("")
         leftPadding: 12; rightPadding: 18; topPadding: 10; bottomPadding: 10
         contentItem: Row {

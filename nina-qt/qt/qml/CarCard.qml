@@ -33,7 +33,7 @@ Rectangle {
         focusPolicy: Qt.StrongFocus
         Accessible.name: cc.title
         onClicked: cc.open()
-        Keys.onReturnPressed: cc.open()
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { cc.open(); } } // a held key is one press
         background: Rectangle { color: head.down ? Qt.rgba(1, 1, 1, 0.06) : "transparent"; radius: Theme.cardRadius }
         contentItem: RowLayout {
             anchors { fill: parent; leftMargin: Theme.padX; rightMargin: Theme.padX }

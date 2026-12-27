@@ -31,7 +31,7 @@ Flickable {
         id: b
         property bool ghost: false
         focusPolicy: Qt.StrongFocus
-        Keys.onReturnPressed: clicked()
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
         implicitHeight: Theme.control
         leftPadding: 16; rightPadding: 16
         contentItem: Label { text: b.text; color: "white"; font.pixelSize: Theme.font; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }

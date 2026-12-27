@@ -14,6 +14,22 @@ TestCase {
 
     Component { id: barC; TopBar { width: 450 } }
 
+    // Her microphone's button: Return held is one press, its autorepeat is none (her log, 27 December 2026: Return held on
+    // it flipped her microphone 60 times in 2 s and left it off). CONTROL: a press is a click.
+    SignalSpy { id: clicks; signalName: "clicked" }
+    function test_0_aKeyHeldOnHerMicrophoneIsOnePress() {
+        const bar = createTemporaryObject(barC, tc), mic = findChild(bar, "face-mic");
+        clicks.target = mic; clicks.clear();
+        mic.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        compare(clicks.count, 1, "CONTROL: Return pressed is one click");
+        for (let i = 0; i < 20; i++) mic.key({ isAutoRepeat: true });
+        compare(clicks.count, 1, "its autorepeat: none");
+        mic.key({ isAutoRepeat: false });
+        compare(clicks.count, 2, "a second press: a second click");
+        clicks.target = null;
+    }
+
     function test_1_itPulsesWhileAHearingIsOpen() {
         fake.push({ status: { awake: true, hearing: true } });
         const bar = createTemporaryObject(barC, tc), orb = findChild(bar, "orb");

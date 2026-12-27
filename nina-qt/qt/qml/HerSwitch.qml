@@ -10,7 +10,7 @@ Switch {
     implicitWidth: 38 // its own size wherever it is (not stretched, not squeezed: nina-ui.js)
     implicitHeight: 22
     focusPolicy: Qt.StrongFocus
-    Keys.onReturnPressed: { toggle(); toggled(); }
+    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { toggle(); toggled(); } } // a held key is one press
     indicator: Rectangle {
         implicitWidth: 38
         implicitHeight: 22

@@ -34,7 +34,7 @@ Flow {
             checked: c.chosen.indexOf(modelData.value) >= 0
             focusPolicy: Qt.StrongFocus
             onToggled: { c.pick(modelData.value, c.d.multi ? checked : true); checked = Qt.binding(() => c.chosen.indexOf(modelData.value) >= 0); }
-            Keys.onReturnPressed: { toggle(); toggled(); }
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { toggle(); toggled(); } } // a held key is one press
             implicitWidth: row.implicitWidth
             implicitHeight: Math.max(22, row.implicitHeight)
             Row {

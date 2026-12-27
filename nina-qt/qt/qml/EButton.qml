@@ -16,7 +16,7 @@ Button {
     leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8
     function go() { if (ctx && d.act) ctx.act(d.act); }
     onClicked: go()
-    Keys.onReturnPressed: go()
+    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { go(); } } // a held key is one press
     contentItem: Label { text: b.text; color: Theme.text; font.pixelSize: Theme.font; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
     background: Rectangle {
         radius: height / 2
