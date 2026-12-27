@@ -21,6 +21,10 @@ M = [
  (P, "a closed socket is not tried again for a minute", "tick_.setInterval(250);", "tick_.setInterval(60000);"),
  (P, "a frame's descriptor is kept", "        if (fd >= 0) ::close(fd);\n        ok ?", "        ok ?"),
  (P, "a header that says more than the memory has is believed", "if (length < 0 || offset + size > length) return false;", "if (length < 0) return false;"),
+ (P, "the crop is not shown, the whole frame is", "next = QImage(shown, int(cw), int(ch), int(stride), as, unmap, m);",
+    "next = QImage(bytesAt, int(width), int(height), int(stride), as, unmap, m);"),
+ (P, "a crop beyond the picture is taken", "|| cx + cw > width || cy + ch > height) return false;", ") return false;"),
+ (P, "NV12's crop takes the colours of the margin", "bytesAt + stride * height + (cy / 2) * stride + cx,", "bytesAt + stride * height,"),
  (P, "NV12 is read as BGRx", 'const bool nv12 = format == "NV12";', "const bool nv12 = false;"),
 ]
 

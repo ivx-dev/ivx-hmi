@@ -5,6 +5,8 @@
 #include <QJsonObject>
 #include <QImage>
 #include <QPainter>
+#include <QRect>
+#include <algorithm>
 #include <QSocketNotifier>
 #include <cstring>
 #include <fcntl.h>
@@ -80,6 +82,28 @@ struct Source {
         p.end();
         return send(generation, drawn.constBits(), 1280, 400, 1280 * 4, "BGRx", "memfd", 0, size_t(drawn.sizeInBytes()));
     }
+    // 1280 by 720 with margins 0 by 320 declared: red in the margins, `colour` in the 1280 by 400 between, and the crop
+    bool banded(uint32_t generation, QRgb colour, QRect crop = {0, 160, 1280, 400}, bool nv12 = false) {
+        const int w = 1280, h = 720;
+        if (nv12) {
+            std::vector<uint8_t> m(size_t(w) * h * 3 / 2);
+            const auto yuv = [](QRgb c, int& y, int& u, int& v) {
+                const int r = qRed(c), g = qGreen(c), b = qBlue(c);
+                y = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16, u = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128, v = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
+            };
+            for (int row = 0; row < h; ++row) {
+                int y, u, v;
+                yuv(row < 160 || row >= 560 ? 0xff0000 : colour, y, u, v);
+                std::memset(&m[size_t(row) * w], y, size_t(w));
+                if (row % 2 == 0)
+                    for (int col = 0; col < w; col += 2) m[size_t(w) * h + size_t(row / 2) * w + col] = uint8_t(u), m[size_t(w) * h + size_t(row / 2) * w + col + 1] = uint8_t(v);
+            }
+            return send(generation, m.data(), w, h, w, "NV12", "memfd", 0, m.size(), crop);
+        }
+        std::vector<QRgb> m(size_t(w) * h);
+        for (int row = 0; row < h; ++row) std::fill_n(&m[size_t(row) * w], w, row < 160 || row >= 560 ? 0xffff0000u : colour);
+        return send(generation, m.data(), w, h, w * 4, "BGRx", "memfd", 0, m.size() * 4, crop);
+    }
     // One frame of one colour, as the bridge sends it; `lie` makes its header say more than its memory has
     bool frame(uint32_t generation, QRgb colour, int width = 1280, int height = 400, const char* format = "BGRx",
                const char* memory = "memfd", qint64 lie = 0) {
@@ -102,7 +126,7 @@ struct Source {
     }
     // The bytes given, in a sealed memfd of their own, with the bridge's header
     bool send(uint32_t generation, const void* bytes, int width, int height, int stride, const char* format, const char* memory,
-              qint64 lie, size_t size) {
+              qint64 lie, size_t size, QRect crop = {}) {
         if (view < 0) return false;
         const int fd = memfd_create("frame", MFD_CLOEXEC | MFD_ALLOW_SEALING);
         if (ftruncate(fd, off_t(size)) || ::write(fd, bytes, size) != ssize_t(size)) return ::close(fd), false;
@@ -110,7 +134,9 @@ struct Source {
         static int counted = 0;
         const QJsonObject header{{"frame", ++counted}, {"generation", qint64(generation)}, {"width", width}, {"height", height},
                                  {"stride", stride}, {"format", format}, {"memory", memory}, {"offset", 0}, {"size", qint64(size) + lie}};
-        const QByteArray text = QJsonDocument(header).toJson(QJsonDocument::Compact);
+        QJsonObject with = header;
+        if (!crop.isNull()) with["crop_x"] = crop.x(), with["crop_y"] = crop.y(), with["crop_width"] = crop.width(), with["crop_height"] = crop.height();
+        const QByteArray text = QJsonDocument(with).toJson(QJsonDocument::Compact);
         iovec iov{const_cast<char*>(text.constData()), size_t(text.size())};
         alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))] = {};
         msghdr msg{};

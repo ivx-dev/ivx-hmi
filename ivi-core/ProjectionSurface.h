@@ -11,7 +11,8 @@
 //   `generation` is 0 (CON-T08).
 // - A touch only on what it shows, and stamped with the generation of the frame it showed. Its place is in the item's
 //   own units across the picture: (0, 0) its top left, (width, height) its bottom right, whatever the scale.
-// - The picture is fitted into the item, never stretched or cut; the rest is left as it is.
+// - The picture is the frame's crop (crop_x, crop_y, crop_width, crop_height: the video less the margins declared to the
+//   phone), or all of it; fitted into the item, never stretched or cut further; the rest is left as it is.
 // - It never waits: a socket it cannot write a touch into at once loses the touch; a frame it cannot read is dropped.
 //   A socket that closes is tried again every 250 ms while it is wanted.
 // - Memory: a memfd is mapped read-only and kept until the next frame; a dmabuf is copied at once (DMA_BUF_IOCTL_SYNC

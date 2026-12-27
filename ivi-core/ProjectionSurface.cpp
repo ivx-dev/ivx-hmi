@@ -211,6 +211,12 @@ bool ProjectionSurface::take(const QByteArray& header, int fd) {
     const off_t length = ::lseek(fd, 0, SEEK_END);
     if (length < 0 || offset + size > length) return false;
     if (memory != "memfd" && memory != "dmabuf") return false;
+    // The part shown (FRAMES.md crop): the video less its margins; without it, all. It lies within the picture, and in
+    // NV12 on even rows and columns, or the frame is dropped
+    const qint64 cx = o.contains("crop_x") ? number("crop_x") : 0, cy = o.contains("crop_y") ? number("crop_y") : 0,
+                 cw = o.contains("crop_width") ? number("crop_width") : width, ch = o.contains("crop_height") ? number("crop_height") : height;
+    if (cx < 0 || cy < 0 || cw <= 0 || ch <= 0 || cx + cw > width || cy + ch > height) return false;
+    if (nv12 && (cx % 2 || cy % 2)) return false;
 
     // Mapped from the page its offset is in
     const long page = sysconf(_SC_PAGESIZE);
@@ -223,15 +229,16 @@ bool ProjectionSurface::take(const QByteArray& header, int fd) {
         return false;
     }
     const auto* bytesAt = static_cast<const uint8_t*>(m->at) + (offset - from);
+    const auto* shown = bytesAt + cy * stride + cx * bytes;   // the crop's first pixel; its rows keep the frame's stride
     QImage next;
     if (memory == "memfd" && !nv12) {   // the view's own and sealed: drawn where it is
-        next = QImage(bytesAt, int(width), int(height), int(stride), as, unmap, m);
+        next = QImage(shown, int(cw), int(ch), int(stride), as, unmap, m);
     } else {
         dma_buf_sync sync{DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ};
         const bool dmabuf = memory == "dmabuf";
         if (dmabuf) ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync);   // a memfd says ENOTTY, and needs none
-        next = nv12 ? fromNv12(bytesAt, bytesAt + stride * height, int(width), int(height), int(stride))
-                    : QImage(bytesAt, int(width), int(height), int(stride), as).copy();
+        next = nv12 ? fromNv12(shown, bytesAt + stride * height + (cy / 2) * stride + cx, int(cw), int(ch), int(stride))
+                    : QImage(shown, int(cw), int(ch), int(stride), as).copy();
         if (dmabuf) {
             sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
             ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync);

@@ -238,6 +238,20 @@ int main(int argc, char** argv) {
     std::puts("PASS PR-06 a frame it cannot take is dropped and the socket stays; NV12 and a lent buffer are shown; no descriptor is kept");
 
     CHECK(source.picture(2));
+    // The crop: only the video less its margins is shown, at its own size; in NV12 too; a crop beyond the picture is dropped
+    const auto onlyBlue = [&] {
+        return near(colourAt(surface, {640, 3}), 0x2050d0) && near(colourAt(surface, {640, surface->height() - 3}), 0x2050d0);
+    };
+    CHECK(source.banded(2, 0x2050d0) && QTest::qWaitFor([&] { return projection->property("picture").toSize() == QSize(1280, 400); }, 1000));
+    CHECK(QTest::qWaitFor(onlyBlue, 1000));
+    CHECK(source.frame(2, 0x30c0c0) && QTest::qWaitFor([&] { return projection->property("picture").toSize() == QSize(1280, 400) && colourAt(surface, middle(surface)) == 0x30c0c0; }, 1000));
+    CHECK(source.banded(2, 0x2050d0, {0, 160, 1280, 400}, true) && QTest::qWaitFor(onlyBlue, 1000));   // NV12
+    dropped = surface->property("dropped").toInt();
+    CHECK(source.banded(2, 0x2050d0, {0, 400, 1280, 400}));   // beyond the picture's 720 rows
+    CHECK(source.banded(2, 0x2050d0, {0, 161, 1280, 400}, true));   // NV12 on an odd row
+    CHECK(QTest::qWaitFor([&] { return surface->property("dropped").toInt() == dropped + 2; }, 1000));
+    std::puts("PASS PR-07 only the frame's crop is shown, at its own size, in BGRx and NV12; a crop beyond the picture is dropped");
+
     shot("full-and-card");
     return 0;
 }

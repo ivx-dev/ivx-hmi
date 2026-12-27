@@ -34,7 +34,7 @@ Content {
 | `List` | `items` of `{key, name, words, time, mark, on, warn}`, `tiles`, `choosable` | `chosen(key)` |
 | `Image` | `from`: the plugin's resources or `data:`, never the network | |
 | `Code` | `rows`: a code to scan, a text of 0 and 1 per row | |
-| `Projection` | a phone's own picture (Android Auto, later CarPlay): `socket`, its plugin's frame socket; `generation`, the session's (0: none). Only in a full face: in a card or a simple face it does not connect and shows nothing (AA-T01). Frames of another generation are not shown; a touch on the picture goes back stamped with the generation shown, in the item's units across the picture. Its rules: `ivi-core/ProjectionSurface.h`; its test: `tests/catalog:projection_test` | `showing`, `picture` |
+| `Projection` | a phone's own picture (Android Auto, later CarPlay): `socket`, its plugin's frame socket; `generation`, the session's (0: none). Only in a full face: in a card or a simple face it does not connect and shows nothing (AA-T01). It shows a frame's crop, the video less the margins declared to the phone, or all of it. Frames of another generation are not shown; a touch on the picture goes back stamped with the generation shown, in the item's units across the picture. Its rules: `ivi-core/ProjectionSurface.h`; its test: `tests/catalog:projection_test` | `showing`, `picture` |
 
 An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup. A `Text` shows six lines and no sign that there are more: a panel that shows whole passages sets `maximumLineCount`.
 The words for `icon` are in `Symbol.qml`; an unknown one gives the sign of any app.
