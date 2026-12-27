@@ -24,7 +24,8 @@
 //   card none|there|bare   no phone's Bluetooth card (at the start), one, one without the hands-free profile; a call's
 //                  route set on it prints "route car" or "route handset"
 //   callnodes none|some|unknown   whether the graph has a call's microphone (some, at the start)
-//   (a call's mute, as the service sets it, prints "callmute on" or "callmute off"; the first at the start)
+//   (a call's mute, as the service sets it, prints "callmute on" or "callmute off" when it changes: "on" at the start,
+//   as a call's microphone is born muted)
 //
 // --call-state DIR: where a call's mute outlives the process (the product's /run/ivx is refused).
 #ifdef IVX_AUDIO_NODE

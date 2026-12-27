@@ -33,6 +33,14 @@ struct Answer {
     bool muted = false;  // a focus answer's: this plugin's call is muted by the service
 };
 
+// The call's mute as the service last set it on the stand-in: "on", "off", or empty before any.
+QByteArray callMute(const Service& service) {
+    const auto at = service.seen.lastIndexOf("callmute ");
+    if (at < 0) return {};
+    const auto end = service.seen.indexOf('\n', at);
+    return end < 0 ? QByteArray() : service.seen.mid(at + 9, end - at - 9);
+}
+
 struct Plugin {
     QProcess process;
     QByteArrayList answers, told;
@@ -221,7 +229,7 @@ int main(int argc, char** argv) {
     Service service(argv[1], root, {"--node", "--heard-from-standin", said, "--call-state", root});
     const QString marker = root + "/call-muted";  // a call's mute over the service's restart
     CHECK(service.start());
-    CHECK(service.seen.contains("callmute off\n"));  // a call's mute: off from the start, so no call begins muted
+    CHECK(service.seen.contains("callmute on\n") && !service.seen.contains("callmute off"));  // born muted: no Call turn yet
 
     // ---- Which seat a turn was heard from, as the emulator's stand-in has it.
     {
@@ -521,24 +529,33 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS a call's route: only a Call part's process while its turn is granted sets the card; without one, no card");
 
-    // ---- A call's mute, the car's own side (oFono's hands-free driver has none): only a Call part's process while its
-    // turn is granted; every answer says it; it ends with the turn.
+    // ---- A call's mute, the car's own side (oFono's hands-free driver has none). A call's microphone is born muted and
+    // stays so while no Call turn is granted; with one it is heard unless the holder says Mute on. Only a Call part's
+    // process while its turn is granted may say it; every answer to it says it; it ends with the turn.
     {
         Plugin dialer(6, "m"), projector(5, "r");
         const auto mute = [](Plugin& p, const char* part, bool on, const char* role = "") {
             return p.ask(QString("mute %1 %2 %3").arg(part).arg(int(on)).arg(role).trimmed());
         };
-        const auto said = [&](const char* what, int ms = 3000) { return QTest::qWaitFor([&] { return service.seen.contains(what); }, ms); };
-        service.seen.clear();
+        const auto is = [&](const char* state, int ms = 3000) { return QTest::qWaitFor([&] { return callMute(service) == state; }, ms); };
+        const auto granted = [&](Plugin& p, Mode mode = Gain, int ms = 0) {
+            const auto t = p.request("phone", mode, ms);  // a transient one waits for the radio's pause (1 s)
+            return t.state == Pending && p.granted() && !t.muted ? t.lease : 0;
+        };
+        const auto release = [&](Plugin& p, quint64 lease) {
+            const auto a = p.ask("release " + QString::number(lease));
+            return a.reason == Ok && !a.muted && p.hears(Released, NoNotice, GivenBack);
+        };
+        CHECK(is("on"));  // no Call turn: muted, as born
         // It has not asked for its part yet (and the first word waits for the connection).
         CHECK(QTest::qWaitFor([&] { return mute(dialer, "phone", true).reason == UnknownService; }, 3000));
-        auto turn = dialer.request("phone", Gain);
-        CHECK(turn.state == Pending && dialer.granted() && !turn.muted);
+        auto lease = granted(dialer);
+        CHECK(lease && is("off"));  // its turn granted: heard
         auto a = mute(dialer, "phone", true);
-        CHECK(a.reason == Ok && a.muted && said("callmute on\n"));
+        CHECK(a.reason == Ok && a.muted && is("on"));
         a = mute(dialer, "phone", true);  // asked again in the state it is in: the same
         CHECK(a.reason == Ok && a.muted);
-        CHECK(dialer.ask("renew " + QString::number(turn.lease)).muted);  // every answer to it says so
+        CHECK(dialer.ask("renew " + QString::number(lease)).muted);  // every answer to it says so
         const auto music = projector.request("projection", Gain, 0, "Music");
         CHECK(music.reason == Ok && !projector.ask("renew 0").muted);  // not its call
         CHECK(mute(projector, "projection", true, "Music").reason == UnknownService);  // not of the Call role
@@ -546,30 +563,30 @@ int main(int argc, char** argv) {
         CHECK(radio->reason("mute mpd 1") == UnknownService);                         // another plugin's part
         CHECK(projector.reason("release " + QString::number(music.lease)) == Ok);
         a = mute(dialer, "phone", false);
-        CHECK(a.reason == Ok && !a.muted && said("callmute off\n"));
-        // Its turn given back: heard again, and no mute without a turn.
-        CHECK(mute(dialer, "phone", true).muted);
-        service.seen.clear();
-        const auto given = dialer.ask("release " + QString::number(turn.lease));
-        CHECK(given.reason == Ok && !given.muted && dialer.hears(Released, NoNotice, GivenBack) && said("callmute off\n"));  // its own answer says so
+        CHECK(a.reason == Ok && !a.muted && is("off"));
+        // Its turn given back: muted again, as born; no mute without a turn.
+        CHECK(release(dialer, lease) && is("on"));
         CHECK(mute(dialer, "phone", true).reason == NotCompatible);
-        QTest::qWait(200);
-        CHECK(!service.seen.contains("callmute on"));
+        // A mute ends with its turn: the next turn is heard.
+        CHECK((lease = granted(dialer)) && is("off") && mute(dialer, "phone", true).muted && is("on"));
+        CHECK(release(dialer, lease));
+        CHECK((lease = granted(dialer)) && is("off") && !dialer.ask("renew " + QString::number(lease)).muted);
+        CHECK(release(dialer, lease) && is("on"));
         // A turn that runs out.
-        turn = dialer.request("phone", GainTransient, 1000);
-        CHECK(turn.state == Pending && dialer.granted() && mute(dialer, "phone", true).muted);
-        service.seen.clear();
-        CHECK(said("callmute off\n", 5000) && !dialer.ask("renew " + QString::number(turn.lease)).muted);
-        CHECK(QTest::qWaitFor([&] { return !dialer.told.isEmpty(); }, 3000));  // what it was told of its turn's end
+        CHECK((lease = granted(dialer, GainTransient, 4000)) && is("off") && mute(dialer, "phone", true).muted && is("on"));
+        CHECK(QTest::qWaitFor([&] { return !dialer.told.isEmpty(); }, 8000));  // what it was told of its turn's end
         dialer.told.clear();
-        // Its process gone.
-        turn = dialer.request("phone", Gain);
-        CHECK(turn.state == Pending && dialer.granted() && mute(dialer, "phone", true).muted);
-        service.seen.clear();
+        CHECK(!dialer.ask("renew " + QString::number(lease)).muted && callMute(service) == "on");
+        CHECK((lease = granted(dialer)) && is("off"));
+        // Its process gone: the next one's turn is heard.
+        CHECK(mute(dialer, "phone", true).muted && is("on"));
+        CHECK(QFile::exists(marker));
         dialer.kill();
-        CHECK(said("callmute off\n", 8000));
+        CHECK(QTest::qWaitFor([&] { return !QFile::exists(marker); }, 8000));  // its mute ended as its address went
+        Plugin next(6, "m2");
+        CHECK(granted(next) && is("off"));
     }
-    std::puts("PASS a call's mute: only a Call part's process while its turn is granted; every answer says it; it ends with the turn");
+    std::puts("PASS a call's mute: born muted; heard with a Call turn unless its holder says on; only that holder while granted; every answer says it; it ends with the turn");
 
     // ---- The service itself: too busy, and restarted.
     {
@@ -596,7 +613,7 @@ int main(int argc, char** argv) {
         service.kill();
         CHECK(radio->reason("renew " + lease) == Silence);
         CHECK(service.start());
-        CHECK(service.seen.contains("callmute off\n"));  // a restarted service: no call muted
+        CHECK(service.seen.contains("callmute on\n") && !service.seen.contains("callmute off"));  // a restarted service: born muted, no turn
         service.tell("play mpd.service");
         CHECK(radio->reason("renew " + lease) == UnknownLease && service.heard("mpd.service", 0));
         radio->revision = 0;
@@ -606,80 +623,93 @@ int main(int argc, char** argv) {
     std::puts("PASS a busy service does nothing late; one policy for both ports; a new service knows no old lease");
 
     // ---- A call's mute over the service's restart: fail closed. A marker, on the disk before the answer says muted, keeps
-    // the call muted until the Call holder takes its turn again and says (or gives it back), no Call turn within 10 s,
-    // or no call's microphone left. Without the marker: unmuted at the start.
+    // the call muted, also with a Call turn, until the Call holder takes its turn again and says (or gives it back), no
+    // Call turn within 10 s, or no call's microphone left. Without the marker: muted as born, a turn heard at once.
     {
         Plugin dialer(6, "k");
         const auto mute = [&](bool on) { return dialer.ask(QString("mute phone %1").arg(int(on))); };
-        const auto said = [&](const char* what, int ms = 3000) { return QTest::qWaitFor([&] { return service.seen.contains(what); }, ms); };
-        const auto turn = [&] {  // a new service: a new turn
-            dialer.revision = 0;
-            dialer.told.clear();
-            const auto t = dialer.request("phone", Gain);
-            return t.state == Pending && dialer.granted() ? t.lease : 0;
+        const auto is = [&](const char* state, int ms = 3000) { return QTest::qWaitFor([&] { return callMute(service) == state; }, ms); };
+        const auto turn = [&](Plugin& p) {  // a new service: a new turn
+            p.revision = 0;
+            p.told.clear();
+            const auto t = p.request("phone", Gain);
+            return t.state == Pending && p.granted() ? t.lease : 0;
         };
-        const auto unmarked = [&] {  // the marker goes just after the unmute is set
-            return QTest::qWaitFor([&] { return !QFile::exists(marker); }, 1000);
+        const auto unmarked = [&](int ms = 1000) {  // the marker goes just after the state is set
+            return QTest::qWaitFor([&] { return !QFile::exists(marker); }, ms);
         };
         const auto restart = [&] {
             service.kill();
-            return service.start() && service.seen.contains("callmute on\n") && !service.seen.contains("callmute off");
+            return service.start() && callMute(service) == "on" && !service.seen.contains("callmute off");
         };
         CHECK(!QFile::exists(marker));
         quint64 lease = 0;
-        CHECK(QTest::qWaitFor([&] { return (lease = turn()) != 0; }, 5000));
+        CHECK(QTest::qWaitFor([&] { return (lease = turn(dialer)) != 0; }, 5000) && is("off"));
         auto a = mute(true);
         CHECK(a.reason == Ok && a.muted && QFile::exists(marker));  // there when the answer comes
         a = mute(false);
         CHECK(a.reason == Ok && !a.muted && !QFile::exists(marker));
-        CHECK(mute(true).muted && QFile::exists(marker));  // its turn given back: unmuted, and the marker goes
+        CHECK(mute(true).muted && QFile::exists(marker));  // its turn given back: the marker goes
         CHECK(dialer.reason("release " + QString::number(lease)) == Ok && dialer.hears(Released, NoNotice, GivenBack) && unmarked());
-        dialer.revision = 0;
-        CHECK((lease = turn()) != 0);
+        CHECK((lease = turn(dialer)) != 0 && is("off"));
         // (a) The holder takes its turn again and says off.
         CHECK(mute(true).muted && restart());
         QTest::qWait(500);
-        CHECK(!service.seen.contains("callmute off") && QFile::exists(marker));
-        lease = turn();
+        CHECK(QFile::exists(marker));
+        lease = turn(dialer);
         CHECK(lease && dialer.ask("renew " + QString::number(lease)).muted);  // it is told it is muted
         QTest::qWait(300);
-        CHECK(!service.seen.contains("callmute off"));                        // kept until it says
+        CHECK(callMute(service) == "on");                                     // kept with its turn, until it says
         a = mute(false);
-        CHECK(a.reason == Ok && !a.muted && said("callmute off\n") && unmarked());
+        CHECK(a.reason == Ok && !a.muted && is("off") && unmarked());
         // (a) It takes its turn again and says on: a mute as any; then off.
         CHECK(mute(true).muted && restart());
-        CHECK((lease = turn()) != 0);
+        CHECK((lease = turn(dialer)) != 0);
         a = mute(true);
         CHECK(a.reason == Ok && a.muted && QFile::exists(marker));
         QTest::qWait(300);
-        CHECK(!service.seen.contains("callmute off"));
-        service.seen.clear();
-        CHECK(!mute(false).muted && said("callmute off\n") && unmarked());
-        // (a) It takes its turn again and gives it back.
+        CHECK(callMute(service) == "on");
+        CHECK(!mute(false).muted && is("off") && unmarked());
+        // (a) It takes its turn again and gives it back: no turn, so muted still; the next turn is heard.
         CHECK(mute(true).muted && restart());
-        CHECK((lease = turn()) != 0);
-        CHECK(dialer.reason("release " + QString::number(lease)) == Ok && said("callmute off\n") && unmarked());
+        CHECK((lease = turn(dialer)) != 0);
+        QTest::qWait(300);
+        CHECK(callMute(service) == "on");
+        CHECK(dialer.reason("release " + QString::number(lease)) == Ok && unmarked() && callMute(service) == "on");
+        CHECK(turn(dialer) && is("off"));
         // (b) No Call turn within 10 s; a marker that is empty reads as muted, too.
         dialer.kill();
         service.kill();
         CHECK(write(marker, ""));
-        CHECK(service.start() && service.seen.contains("callmute on\n"));
+        CHECK(service.start() && callMute(service) == "on");
         QTest::qWait(8000);
-        CHECK(!service.seen.contains("callmute off") && QFile::exists(marker));
-        CHECK(said("callmute off\n", 4000) && unmarked());
+        CHECK(QFile::exists(marker));
+        CHECK(unmarked(4000) && callMute(service) == "on");  // ended; muted still, as no turn is granted
+        {
+            Plugin late(6, "k2");
+            CHECK(QTest::qWaitFor([&] { return turn(late) != 0; }, 5000) && is("off"));  // the kept mute is over
+        }
         // (c) No call's microphone left; a broken marker reads as muted.
         service.kill();
         CHECK(write(marker, "\x01\x02"));
-        CHECK(service.start() && service.seen.contains("callmute on\n"));
+        CHECK(service.start() && callMute(service) == "on");
         service.tell("callnodes unknown");  // the graph not known yet: kept
         QTest::qWait(500);
-        CHECK(!service.seen.contains("callmute off"));
-        service.tell("callnodes none");
-        CHECK(said("callmute off\n") && unmarked());
-        // Without the marker: unmuted at the start.
+        CHECK(QFile::exists(marker));
+        {
+            Plugin holder(6, "k4");
+            CHECK(QTest::qWaitFor([&] { return turn(holder) != 0; }, 5000));
+            QTest::qWait(300);
+            CHECK(callMute(service) == "on");  // kept for it
+            service.tell("callnodes none");
+            CHECK(unmarked() && is("off"));    // ended: its turn is heard
+        }
+        // Without the marker: muted as born, and a turn is heard at once.
         service.kill();
-        CHECK(service.start() && service.seen.contains("callmute off\n") && !service.seen.contains("callmute on"));
+        CHECK(service.start() && callMute(service) == "on" && !service.seen.contains("callmute off"));
+        Plugin last(6, "k3");
+        CHECK(QTest::qWaitFor([&] { return turn(last) != 0; }, 5000) && is("off"));
     }
-    std::puts("PASS a call's mute over the service's restart: kept by its marker until the holder says or gives its turn back, no turn in 10 s, or no call's microphone; none without");
+    std::puts("PASS a call's mute over the service's restart: kept by its marker, also with a turn, until the holder says or gives its turn back, no turn in 10 s, or no call's microphone; none without");
     return 0;
 }

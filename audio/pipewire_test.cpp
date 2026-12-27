@@ -254,6 +254,20 @@ struct Mic {
         pw_stream_connect(stream, mediaClass ? PW_DIRECTION_OUTPUT : PW_DIRECTION_INPUT, PW_ID_ANY, PW_STREAM_FLAG_MAP_BUFFERS, params, 1);
         pw_thread_loop_unlock(loop);
     }
+    uint32_t id() {
+        pw_thread_loop_lock(loop);
+        const uint32_t v = pw_stream_get_node_id(stream);
+        pw_thread_loop_unlock(loop);
+        return v;
+    }
+    uint64_t serial() {  // 0 until the daemon has said it
+        pw_thread_loop_lock(loop);
+        const pw_properties* p = pw_stream_get_properties(stream);
+        const char* v = p ? pw_properties_get(p, PW_KEY_OBJECT_SERIAL) : nullptr;
+        const uint64_t out = v ? std::strtoull(v, nullptr, 10) : 0;
+        pw_thread_loop_unlock(loop);
+        return out;
+    }
     ~Mic() {
         pw_thread_loop_lock(loop);
         pw_stream_destroy(stream);
@@ -290,8 +304,8 @@ struct Hook {
     }
     // The subject is the node's id: the daemon passes on only what is about an object the
     // reader may see. The value is its serial.
-    void mark(Client& client, uint64_t serial, const char* key = "muted") {
-        const uint32_t id = client.id();
+    void mark(Client& client, uint64_t serial, const char* key = "muted") { mark(client.id(), serial, key); }
+    void mark(uint32_t id, uint64_t serial, const char* key = "muted") {
         pw_thread_loop_lock(loop);
         pw_impl_metadata_set_property(marks, id, key, "Spa:String", std::to_string(serial).c_str());
         pw_thread_loop_unlock(loop);
@@ -341,33 +355,58 @@ int main() {
         std::printf("PASS PW-14 a call's route without a Bluetooth card: none\n");
     }
 
-    {   // A call's mute on the graph: Props mute on the canceller's source when it is there, else on the call's recording
-        // stream; kept, and set again on a canceller that comes back (WirePlumber restarted). Never on anything else.
+    {   // A call's microphone is born muted: the session manager's hook mutes it and marks it (ivx-aud, key muted, its
+        // serial). The backend touches only marked call nodes, each to the state wanted (muted until told otherwise), and
+        // sets it again on a new mark (WirePlumber restarted). An unmarked one is left alone and said once.
         const auto is = [](Mic& m, int v) {
             for (int i = 0; i < 100 && m.mute != v; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
             return m.mute == v;
         };
+        const auto serialOf = [](Mic& m) {
+            uint64_t s = 0;
+            for (int i = 0; i < 100 && !(s = m.serial()); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            return s;
+        };
+        std::vector<std::string> unmarkedCalls;
+        pw.onUnmarkedCall([&](const std::string& name) { unmarkedCalls.push_back(name); });
         CHECK(pw.present() == CallMute::Presence::None);
+        auto hook = std::make_unique<Hook>();
         auto phone = std::make_unique<Mic>("bluez_output.00_00_5E_00_53_01.1", "Communication");
+        auto stray = std::make_unique<Mic>("bluez_output.00_00_5E_00_53_02.1", "Communication");
+        auto aa = std::make_unique<Mic>("projection.mic", "Call");
         Mic nina("nina.recorder", "Communication");
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
-        CHECK(pw.mute(true) == CallMute::Outcome::Done && is(*phone, 1));  // no canceller: the phone's stream
-        CHECK(is(*phone, 1) && nina.mute != 1);                             // her microphone is no call
         CHECK(pw.present() == CallMute::Presence::Some);
+        for (auto* m : {phone.get(), stray.get(), aa.get(), &nina}) m->mute = -1;  // each stream's own first Props: not a write
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK(phone->mute == -1 && aa->mute == -1);                 // not marked yet: left alone
+        hook->mark(phone->id(), serialOf(*phone));
+        hook->mark(aa->id(), serialOf(*aa));
+        CHECK(is(*phone, 1) && is(*aa, 1));                         // marked: the state wanted, muted as born
+        CHECK(pw.mute(false) == CallMute::Outcome::Done && is(*phone, 0) && is(*aa, 0));  // a Call turn granted
+        CHECK(waitFor(pw, [&] { return !unmarkedCalls.empty(); }, 3000));
+        CHECK(unmarkedCalls == std::vector<std::string>{"bluez_output.00_00_5E_00_53_02.1"});  // said once, only it
+        CHECK(stray->mute == -1 && nina.mute == -1);                // never touched
+        CHECK(pw.mute(true) == CallMute::Outcome::Done && is(*phone, 1) && is(*aa, 1) && stray->mute == -1);
+        CHECK(pw.mute(false) == CallMute::Outcome::Done && is(*aa, 0));
+        // WirePlumber restarts: its metadata goes and comes back; the new hook mutes and marks again what is there.
+        hook.reset();
+        hook = std::make_unique<Hook>();
+        aa->mute = -1;
+        hook->mark(aa->id(), serialOf(*aa));
+        CHECK(is(*aa, 0));                                          // the state wanted, written again
         auto canceller = std::make_unique<Mic>("ivx.call.source", "", "Audio/Source/Internal");
-        CHECK(is(*canceller, 1) && is(*phone, 0));                          // it comes: it carries the mute
-        canceller.reset();                                                  // WirePlumber goes
-        CHECK(is(*phone, 1));
-        canceller = std::make_unique<Mic>("ivx.call.source", "", "Audio/Source/Internal");
-        CHECK(is(*canceller, 1) && is(*phone, 0));                          // and comes back: set again
-        CHECK(pw.mute(false) == CallMute::Outcome::Done && is(*canceller, 0) && is(*phone, 0));
-        CHECK(nina.mute != 1);
-        canceller.reset();
-        phone.reset();
+        hook->mark(canceller->id(), serialOf(*canceller));
+        CHECK(is(*canceller, 0));                                   // its new canceller, too
+        CHECK(!waitFor(pw, [&] { return unmarkedCalls.size() > 1; }, 1500));  // the stray one said only once
+        for (auto* m : {&canceller, &phone, &stray, &aa}) m->reset();
         bool none = false;
         for (int i = 0; i < 100 && !(none = pw.present() == CallMute::Presence::None); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         CHECK(none);  // her recorder is no call's microphone
-        std::printf("PASS PW-15 a call's mute: the canceller's source when there, the phone's stream without it; set again on a new canceller; whether one is left\n");
+        hook.reset();
+        pw.onUnmarkedCall({});
+        CHECK(pw.mute(true) == CallMute::Outcome::Done);  // as born, for what comes later
+        std::printf("PASS PW-15 a call's microphone born muted: only marked call nodes are set, to the state wanted, again on a new mark; an unmarked one is said once; whether one is left\n");
     }
 
     uint64_t radioNode = 0;
@@ -628,6 +667,13 @@ int main() {
         CHECK(waitFor(pw, [&] { return rec.stream("tok-nav"); }));
         stopDaemon();
         CHECK(waitFor(pw, [&] { return !pw.connected() && !pw.error().empty(); }));
+        {   // tried again soon, then backing off (Backoff.h): a call's microphone is set again the sooner
+            const auto tried = pw.attempts();
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+            CHECK(pw.attempts() - tried >= 2);   // at 50 and 150 ms (and 350); every 500 ms would be none or one
+            std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+            CHECK(pw.attempts() - tried <= 10);  // not every 50 ms
+        }
         const size_t stale = pw.stale();
         command(rec.stream("tok-nav")->node, Property::StreamGain, 0.5);
         CHECK(pw.stale() == stale + 1);

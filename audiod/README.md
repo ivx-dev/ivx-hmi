@@ -112,28 +112,40 @@ fixture).
 
 A call's mute is this service's too, on the car's side. oFono 2.19's hands-free driver has no mute
 (`drivers/hfpmodem/call-volume.c`: `.mute = NULL`), so `CallVolume.Muted` answers NotImplemented for every phone; the
-car mutes what goes to the phone instead. The node port's `Mute` (`CallMuteAsk`: the part, its role, `on`) is asked
-under the same rule as `Route`: only the process that holds a part of the `Call` role, while its turn is granted; asked
-again in the state it is in, it is done again. The service sets the node's own Props mute, never a link: the echo
-canceller's source `ivx.call.source` (found by its name; it lives in WirePlumber's process from the start) when it is
-there, else the call's own recording streams (a phone's `bluez_output.*`, a part's capture stream of media.role `Call`,
-as Android Auto's microphone). The mute is kept, and set again on such a node when it comes: WirePlumber restarted during
-a muted call gives a new canceller, and it is muted. The mute lasts while the part's turn stands (granted, or suspended
-for a while): given back, run out or its process gone, the call is heard again, so the next call never begins muted.
+car mutes what goes to the phone instead.
 
-A mute outlives the service's own restart (fail closed: if the service dies during a muted call, the driver is never
-heard who believes they are muted). While a call is muted, a marker `call-muted` is in the port's folder (`--call-state`,
-`/run/ivx` by default: the unit's RuntimeDirectory, which the image keeps over a restart with
+A call's microphone is born muted. The session manager's hook (ivx-image's WirePlumber) mutes the echo canceller's
+source `ivx.call.source`, a phone's `bluez_output.*` and any recording stream of media.role `Call` (as Android Auto's
+microphone) when they appear, and then marks each: metadata `ivx-aud`, subject the node's id, key `muted`, value its
+`object.serial`, as for playback streams. This service touches only marked call nodes, by their own Props mute, never a
+link; a call node that stays unmarked is left alone and said once. The mark may come before the registry shows the node
+or after; WirePlumber restarted, its new hook mutes and marks again what is there, and the state is written again.
+Every marked node gets the same state:
+
+- no `Call` turn granted: muted (the service never unmutes them then);
+- a `Call` turn granted: heard, unless its holder said `Mute` on, or a mute kept over a restart holds (below).
+
+The state is applied at once: at the start (muted), after reconnecting to PipeWire (tried again from 50 ms, doubling to
+500 ms), on every newly marked node, and on every change of the turns. The node port's `Mute` (`CallMuteAsk`: the part,
+its role, `on`) is asked under the same rule as `Route`: only the process that holds a part of the `Call` role, while its
+turn is granted; asked again in the state it is in, it is done again. The holder's mute lasts while its turn stands
+(granted, or suspended for a while): given back, run out or its process gone, it ends, so the next turn is heard. Every
+answer to that plugin says `muted` (the service's word, `FocusAnswer.muted`). No audio graph: `FOCUS_AUDIO_FAILED`.
+
+A holder's mute outlives the service's own restart (fail closed: if the service dies during a muted call, the driver is
+never heard who believes they are muted). While a holder's mute is on, a marker `call-muted` is in the port's folder
+(`--call-state`, `/run/ivx` by default: the unit's RuntimeDirectory, which the image keeps over a restart with
 RuntimeDirectoryPreserve=restart; the old `audio.sock` there stays too, and is replaced when the port listens). It is
-written and on the disk (fsync) before any answer says `muted`, and removed after the call is heard again. At the start,
-with a marker there (an empty or a broken one too, or one that cannot be looked at), the service does not unmute: it sets
-the mute again and keeps it until (a) the holder of a `Call` part takes its turn again and says its state (`Mute` on:
-a mute as any other; off: heard again) or gives that turn back, or (b) no `Call` turn is granted within 10 s of the start,
-or (c) the graph, once known, has no call's microphone left (neither the canceller's source nor a call's recording
-stream). Then it unmutes and removes the marker. While it waits, the answers to that holder say `muted`. Without a marker
-at the start, the service unmutes, as no call is muted. Every answer to that plugin says `muted` (the service's word, `FocusAnswer.muted`).
-No audio graph: `FOCUS_AUDIO_FAILED`. The bookkeeping is `audio/CallMute.h` (`call_mute_test`); the graph's side is
-PW-15 against a private daemon; the fixture prints `callmute on|off`.
+written and on the disk (fsync) before any answer says `muted`, and removed when the mute ends. At the start, a marker
+(an empty or a broken one too, or one that cannot be looked at) keeps the call muted, also once a `Call` turn is granted,
+until (a) the holder of a `Call` part takes its turn again and says its state (`Mute` on: a mute as any other; off:
+heard) or gives that turn back, or (b) no `Call` turn is granted within 10 s of the start, or (c) the graph, once known,
+has no call's microphone left. Then the marker goes and the state above applies. While it waits, the answers to that
+holder say `muted`.
+
+The bookkeeping is `audio/CallMute.h` and `audio/Backoff.h` (`call_mute_test`); the graph's side is PW-15 (a test hook
+marks the nodes) and PW-09 (the reconnects) against a private daemon; the fixture prints `callmute on|off` when the state
+changes.
 
 This service writes no links. The echo canceller's place is the image's WirePlumber configuration (meta-ivx, ivx-image):
 streams of the role `Call` and the hands-free nodes (by name) go through PipeWire's `webrtc-echo-cancel`. Not

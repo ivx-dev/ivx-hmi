@@ -15,6 +15,8 @@ source is restored afterwards. Exit 0 when every mutation is killed.
                                        # against //audio:graph_check_test
     python3 audio/mutate.py --mute     # which nodes carry a call's mute (audio/CallMute.h)
                                        # against //audio:call_mute_test
+    python3 audio/mutate.py --backoff  # how soon PipeWire is tried again (audio/Backoff.h)
+                                       # against //audio:call_mute_test
 """
 import pathlib, re, subprocess, sys
 
@@ -23,7 +25,11 @@ UI = "--ui" in sys.argv
 PW = "--pw" in sys.argv
 GC = "--check" in sys.argv
 MU = "--mute" in sys.argv
-if MU:
+BO = "--backoff" in sys.argv
+if BO:
+    src, target = root / "audio/Backoff.h", "//audio:call_mute_test"
+    log, test = root / "bazel-testlogs/audio/call_mute_test/test.log", root / "audio/call_mute_test.cpp"
+elif MU:
     src, target = root / "audio/CallMute.h", "//audio:call_mute_test"
     log, test = root / "bazel-testlogs/audio/call_mute_test/test.log", root / "audio/call_mute_test.cpp"
 elif GC:
@@ -142,10 +148,16 @@ M_PW = [
  ("the first marks reported as a return", "if (marks && marksLost)", "if (marks)"),
  ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
  ("a call's route said done with no card", "if (cards.empty()) return CallCard::Outcome::NoCard;", ""),
- ("a call's microphone not watched", "if (kind != CallMicrophones::Kind::None) return bindMic(id, kind);", ""),
+ ("a call's microphone not watched", "if (kind != CallMicrophones::Kind::None) return bindMic(id, props);", ""),
+ ("a mark not set on a call's node", "        setMutes(callMics.mark(serial));  // a call's microphone", "        callMics.mark(serial);  // a call's microphone"),
+ ("an unmarked call node not said", "if (self->unmarkedCall) self->post(", "if (false) self->post("),
+ ("a marked call node said as unmarked", "if (self->callMics.marked(id)) {\n                        m.unmarkedUntil = {};", "if (false) {\n                        m.unmarkedUntil = {};"),
+ ("an unmarked call node said again", "                        m.unmarkedUntil = {};\n                        if (self->unmarkedCall)", "                        m.unmarkedUntil = std::chrono::steady_clock::now();\n                        if (self->unmarkedCall)"),
+ ("a refused connection tried every 500 ms", "            scheduleRetry(backoff.next());\n            return;", "            scheduleRetry(500);\n            return;"),
+ ("a lost connection tried again after 500 ms", "self->scheduleRetry(self->backoff.next());", "self->scheduleRetry(500);"),
+ ("the back-off never from 50 ms again", "            backoff.reset();\n", ""),
  ("a graph not known taken as known", "!impl_->ready ? CallMute::Presence::Unknown", "false ? CallMute::Presence::Unknown"),
  ("call's microphones always there", "impl_->callMics.any() ? CallMute::Presence::Some", "true ? CallMute::Presence::Some"),
- ("a gone canceller's mute not moved to the stream", "            setMutes(callMics.gone(id));\n            return;", "            return;"),
 ]
 
 # Which nodes carry a call's mute (CallMute.h).
@@ -153,12 +165,22 @@ M_MUTE = [
  ("the canceller's source not known by name", "        if (name == CancellerSource) return Kind::Canceller;\n", ""),
  ("a playback taken for the call's microphone", "        if (mediaClass != CaptureClass) return Kind::None;\n", ""),
  ("any recording taken for the call's", "if (name.rfind(\"bluez_output.\", 0) == 0 || role == \"Call\") return Kind::Stream;\n        return Kind::None;", "return Kind::Stream;"),
- ("the streams muted beside the canceller", "muted_ && (kind == Kind::Canceller || !canceller())", "muted_"),
- ("a stream that comes during a mute not muted", "        return {{id, wanted(kind)}};", "        return {};"),
- ("the streams behind a new canceller left muted", "        if (kind == Kind::Canceller) return all();", "        if (false) return all();"),
- ("the streams not muted when the canceller goes", "return canceller ? all() : Sets{};", "return Sets{};"),
- ("the mute forgotten with the graph", "    void clear() { nodes_.clear(); }", "    void clear() { nodes_.clear(); muted_ = false; }"),
- ("a mute's end not sent", "        muted_ = on;\n        return all();", "        muted_ = on;\n        return on ? all() : Sets{};"),
+ ("born heard", "    bool muted_ = true;", "    bool muted_ = false;"),
+ ("an unmarked node set", "        if (!marked) return {};\n", ""),
+ ("a mark before its node forgotten", "const bool marked = marks_.count(serial) > 0;", "const bool marked = false;"),
+ ("a new mark for a known node not set again", "                n.marked = true;\n                out.emplace_back(id, muted_);", "                if (!n.marked) out.emplace_back(id, muted_);\n                n.marked = true;"),
+ ("unmarked nodes set with the rest", "            if (n.marked) out.emplace_back(id, muted_);", "            out.emplace_back(id, muted_);"),
+ ("the old daemon's marks kept", "        nodes_.clear();\n        marks_.clear();\n", "        nodes_.clear();\n"),
+ ("the state forgotten with the graph", "        marks_.clear();\n    }", "        marks_.clear();\n        muted_ = true;\n    }"),
+ ("the state's change not sent", "        muted_ = on;\n        return all();", "        muted_ = on;\n        return {};"),
+]
+
+# How soon PipeWire is tried again (Backoff.h).
+M_BACKOFF = [
+ ("the first try at 500 ms", "    long delay_ = First;", "    long delay_ = Most;"),
+ ("no doubling", "std::min(delay_ * 2, Most)", "std::min(delay_ + First, Most)"),
+ ("no bound", "std::min(delay_ * 2, Most)", "delay_ * 2"),
+ ("never from 50 ms again", "    void reset() { delay_ = First; }", "    void reset() {}"),
 ]
 
 # aud-graph-check's own judgement.
@@ -188,7 +210,7 @@ def groups(lines):
                     found.add(m.group(1))
                     break
         return sorted(found)
-    if MU:  # the functions of call_mute_test.cpp
+    if MU or BO:  # the functions of call_mute_test.cpp
         starts = [(i + 1, m.group(1)) for i, l in enumerate(test.read_text().split("\n")) if (m := re.match(r"^void (\w+)\(\) \{", l))]
         return sorted({max((s for s in starts if s[0] <= n), default=(0, "?"))[1] for n in lines})
     if UI:  # the scenario (AUD-EXP-Pnn) each failing line belongs to
@@ -215,12 +237,12 @@ def groups(lines):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw", "--check", "--mute")]
+    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw", "--check", "--mute", "--backoff")]
     only = args[0] if args else ""
     orig = src.read_text()
     survivors = run = 0
     try:
-        for name, old, new in (M_MUTE if MU else M_GC if GC else M_PW if PW else M_UI if UI else M):
+        for name, old, new in (M_BACKOFF if BO else M_MUTE if MU else M_GC if GC else M_PW if PW else M_UI if UI else M):
             if only and only not in name:
                 continue
             if orig.count(old) != 1:

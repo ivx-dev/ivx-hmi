@@ -79,6 +79,10 @@ public:
     void birthMute(int ms);
     // A stream announced without the mark. Called from pump(); set before start().
     void onUnmarked(std::function<void(const StreamInfo&)> unmarked);
+    // A call's node (CallMute.h) that the hook has not marked within 1 s: left alone; said once, by its node.name.
+    // Called from pump().
+    void onUnmarkedCall(std::function<void(const std::string& name)> report);
+    size_t attempts() const;  // connections tried so far
     // The hook's metadata object went away (false: the session manager stopped) or is
     // back after that (true). Not called for the first one. Called from pump(); set
     // before start().
@@ -94,8 +98,8 @@ public:
     // own EnumProfile names the profiles; the first card that has the one asked for is set. Not waited for: WirePlumber
     // then connects or drops the SCO link, and the phone's report says what came of it.
     CallCard::Outcome route(bool car) override;
-    // A call's mute (CallMute.h): Props mute on the canceller's source, or on the call's recording streams without it;
-    // kept, and set again on such a node when it comes (WirePlumber restarted). Failed only before start().
+    // A call's mute (CallMute.h): Props mute on every call's node the session manager's hook has marked (born muted);
+    // kept, and set on such a node when it is marked (again: WirePlumber restarted). Failed only before start().
     CallMute::Outcome mute(bool on) override;
     CallMute::Presence present() override;  // Unknown until the first look at the graph is done
     void carProfile(std::string name);  // set before start(); default "audio-gateway", PipeWire's for a phone as the gateway

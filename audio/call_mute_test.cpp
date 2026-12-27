@@ -1,4 +1,5 @@
 // A call's mute (CallMute.h): which nodes carry the call's microphone, and what each is set to. No PipeWire behind it.
+#include "Backoff.h"
 #include "CallMute.h"
 
 #include <cstdio>
@@ -29,72 +30,96 @@ void kinds() {
     std::puts("PASS the call's microphone: the canceller's source by name, a phone's recording stream, a part's Call capture; nothing else");
 }
 
-void cancellerFirst() {
+void bornMuted() {
     CallMicrophones m;
     Graph g;
-    g.apply(m.appeared(1, Kind::Canceller));
-    g.apply(m.appeared(2, Kind::Stream));
-    CHECK(!g.mute[1] && !g.mute[2]);  // at the start: heard
-    g.apply(m.want(true));
-    CHECK(g.mute[1] && !g.mute[2]);   // the canceller's source, and only it
-    CHECK(m.muted());
-    g.apply(m.want(true));            // asked again: the same
-    CHECK(g.mute[1] && !g.mute[2]);
-    g.apply(m.want(false));
+    CHECK(m.muted() && !m.any());               // born muted: until a Call turn is granted
+    g.apply(m.appeared(1, 101));                 // the canceller's source, not marked yet
+    g.apply(m.appeared(2, 102));                 // a phone's stream
+    CHECK(g.mute.empty() && m.any() && !m.marked(1));  // left alone until the hook has muted and marked it
+    g.apply(m.mark(101));
+    CHECK(g.mute.size() == 1 && g.mute[1] && m.marked(1));
+    g.apply(m.mark(102));
+    CHECK(g.mute[2]);
+    g.apply(m.want(false));                       // a Call turn granted: heard, every marked node
     CHECK(!g.mute[1] && !g.mute[2]);
-    CHECK(!m.muted());
-    std::puts("PASS with the canceller there, its source carries the mute; asked twice, the same; off, all heard");
+    g.apply(m.want(true));                        // its holder said on
+    CHECK(g.mute[1] && g.mute[2]);
+    g.apply(m.want(true));                        // asked again: the same
+    CHECK(g.mute[1] && g.mute[2]);
+    std::puts("PASS born muted: a call's node is touched once marked; every marked one to the state wanted");
 }
 
-void noCanceller() {
+void unmarked() {
     CallMicrophones m;
     Graph g;
-    g.apply(m.appeared(2, Kind::Stream));
-    g.apply(m.want(true));
-    CHECK(g.mute[2]);
-    g.apply(m.appeared(3, Kind::Stream));  // a stream that comes while muted
-    CHECK(g.mute[3]);
-    g.apply(m.appeared(4, Kind::None));
-    CHECK(!g.mute.count(4));
+    g.apply(m.appeared(3, 103));                 // never marked
     g.apply(m.want(false));
-    CHECK(!g.mute[2] && !g.mute[3]);
-    std::puts("PASS without the canceller, the call's recording streams carry the mute, also one that comes later");
+    g.apply(m.want(true));
+    CHECK(!g.mute.count(3) && !m.marked(3));      // never touched
+    g.apply(m.mark(999));                         // another node's mark
+    CHECK(!g.mute.count(3));
+    std::puts("PASS a call's node without the hook's mark is left alone");
+}
+
+void markFirst() {
+    CallMicrophones m;
+    Graph g;
+    g.apply(m.want(false));
+    CHECK(m.mark(104).empty());                   // the mark before the node is seen
+    g.apply(m.appeared(4, 104));
+    CHECK(g.mute.count(4) && !g.mute[4]);         // set at once when it is
+    std::puts("PASS the mark may come before the node: set when the node is seen");
 }
 
 void wireplumberRestarts() {
     CallMicrophones m;
     Graph g;
-    g.apply(m.appeared(1, Kind::Canceller));
-    g.apply(m.appeared(2, Kind::Stream));
-    g.apply(m.want(true));
-    g.apply(m.gone(1));                    // WirePlumber goes, and its canceller with it
-    CHECK(g.mute[2]);                      // the stream carries the mute meanwhile
-    g.apply(m.appeared(7, Kind::Canceller));  // a new node, a new id
-    CHECK(g.mute[7] && !g.mute[2]);        // set again on the new one; the stream is heard through it
-    g.apply(m.gone(2));
-    CHECK(g.mute[7]);
+    g.apply(m.appeared(5, 105));                 // a part's Call capture: it stays when WirePlumber goes
+    g.apply(m.mark(105));
     g.apply(m.want(false));
+    CHECK(!g.mute[5]);
+    g.mute[5] = true;                             // the new hook mutes it again
+    g.apply(m.mark(105));                         // and marks it again
+    CHECK(!g.mute[5]);                            // the state wanted, set again
+    m.gone(1);                                    // the canceller goes (unknown id: nothing)
+    g.apply(m.appeared(7, 107));                 // its new one, born muted
+    g.apply(m.mark(107));
     CHECK(!g.mute[7]);
-    std::puts("PASS WirePlumber restarted during a muted call: the mute is set again on its new canceller");
+    std::puts("PASS WirePlumber restarted: a new mark for a known node, and a new canceller, get the state wanted");
 }
 
 void graphGone() {
     CallMicrophones m;
     Graph g;
-    g.apply(m.appeared(1, Kind::Canceller));
-    g.apply(m.want(true));
-    m.clear();                              // the daemon is away
-    CHECK(m.muted());
-    g.apply(m.appeared(9, Kind::Canceller));
-    CHECK(g.mute[9]);
-    CHECK(m.gone(42).empty());
-    std::puts("PASS the graph gone and back: the mute wanted is kept and set on what comes");
+    g.apply(m.appeared(1, 101));
+    g.apply(m.mark(101));
+    g.apply(m.want(false));
+    m.clear();                                    // the daemon is away
+    CHECK(!m.muted() && !m.any());
+    g.apply(m.appeared(9, 101));                 // the next daemon's, which counts its serials again
+    CHECK(!g.mute.count(9));                      // not marked by its hook yet: the old daemon's marks are gone
+    g.apply(m.mark(101));
+    CHECK(!g.mute[9]);
+    m.gone(9);
+    CHECK(m.mark(101).empty() && !m.any());
+    std::puts("PASS the graph gone and back: the state wanted is kept and set on what is marked; a gone node is forgotten");
+}
+
+void reconnect() {
+    Backoff b;
+    CHECK(b.next() == 50 && b.next() == 100 && b.next() == 200 && b.next() == 400 && b.next() == 500 && b.next() == 500);
+    b.reset();
+    CHECK(b.next() == 50);
+    std::puts("PASS PipeWire tried again from 50 ms, doubling to 500 ms; from 50 ms again once connected");
 }
 
 int main() {
     kinds();
-    cancellerFirst();
-    noCanceller();
+    bornMuted();
+    unmarked();
+    markFirst();
     wireplumberRestarts();
     graphGone();
+    reconnect();
 }

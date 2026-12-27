@@ -20,6 +20,9 @@ AudioService::AudioService(const QString& backend, Config config, uint64_t epoch
             qWarning("ivx-audiod: stream %llu (%s) came without the session manager's mark (hook ivx/mute-new-streams)",
                      static_cast<unsigned long long>(s.node), s.app.c_str());
         });
+        pw_->onUnmarkedCall([](const std::string& name) {  // a fault of the image: this one is not the service's to set
+            qWarning("ivx-audiod: call node %s came without the session manager's mark: its mute is left alone", name.c_str());
+        });
         pw_->onMarks([](bool there) {
             if (there)
                 qWarning("ivx-audiod: the session manager's marks (ivx-aud) are back; streams from before have none");

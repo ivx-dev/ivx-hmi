@@ -1,4 +1,5 @@
 #include "PipeWire.h"
+#include "Backoff.h"
 #include "Unit.h"
 
 #include <algorithm>
@@ -32,6 +33,7 @@ std::string text(const char* s) { return s ? s : ""; }
 const char* const StreamClass = "Stream/Output/Audio";
 const char* const SinkClass = "Audio/Sink";
 const char* const TokenKey = "ivx.aud.stream";
+constexpr auto UnmarkedCallWait = std::chrono::seconds(1);  // a call's node without the hook's mark by then: said
 
 }  // namespace
 
@@ -53,6 +55,7 @@ struct PipeWireBackend::Impl {
     std::atomic<uint64_t> epoch{0};
     std::atomic<bool> ready{false};
     std::atomic<size_t> staleCount{0};
+    std::atomic<size_t> attempts{0};
     bool lost = false;      // connection gone; torn down from the retry timer, not its own callback
     std::string lastError;  // under the loop lock
 
@@ -99,7 +102,14 @@ struct PipeWireBackend::Impl {
     };
     std::map<uint32_t, std::unique_ptr<Card>> cards;  // by global id
     // The nodes that carry a call's microphone (CallMute.h), bound only to set their mute; and what each must be.
-    std::map<uint32_t, pw_proxy*> mics;  // by global id
+    struct Mic {
+        pw_proxy* proxy = nullptr;
+        std::string name;
+        std::chrono::steady_clock::time_point unmarkedUntil{};  // set: not marked yet; said once if it stays so
+    };
+    std::map<uint32_t, Mic> mics;  // by global id
+    std::function<void(const std::string&)> unmarkedCall;
+    Backoff backoff;
     CallMicrophones callMics;
     std::string carProfile = "audio-gateway";  // the card's hands-free profile when a phone is the gateway (PipeWire bluez5)
     std::set<uint64_t> marked;                  // serials (never used again) the hook has muted
@@ -139,10 +149,11 @@ struct PipeWireBackend::Impl {
 
     void connect() {
         pw_properties* props = remote.empty() ? nullptr : pw_properties_new(PW_KEY_REMOTE_NAME, remote.c_str(), nullptr);
+        ++attempts;
         core = pw_context_connect(context, props, 0);
         if (!core) {
             lastError = std::string("cannot connect to PipeWire: ") + std::strerror(errno);
-            scheduleRetry();
+            scheduleRetry(backoff.next());
             return;
         }
         ++epoch;
@@ -180,7 +191,7 @@ struct PipeWireBackend::Impl {
         for (auto* m : {&metadata, &marks}) drop(*m);
         for (auto& [id, c] : cards) drop(*c);
         cards.clear();
-        for (auto& [id, proxy] : mics) pw_proxy_destroy(proxy);
+        for (auto& [id, m] : mics) pw_proxy_destroy(m.proxy);
         mics.clear();
         callMics.clear();  // the mute wanted stays: set again on what the next graph has
         marked.clear();
@@ -200,7 +211,7 @@ struct PipeWireBackend::Impl {
         }
     }
 
-    void scheduleRetry(long ms = 500) {
+    void scheduleRetry(long ms) {
         pw_loop* l = pw_thread_loop_get_loop(loop);
         if (!retry)
             retry = pw_loop_add_timer(l, [](void* data, uint64_t) {
@@ -208,7 +219,7 @@ struct PipeWireBackend::Impl {
                 if (self->lost) {
                     self->lost = false;
                     self->disconnect();
-                    self->scheduleRetry();
+                    self->scheduleRetry(self->backoff.next());
                     return;
                 }
                 if (!self->core) self->connect();
@@ -223,7 +234,7 @@ struct PipeWireBackend::Impl {
             lastError = std::string("PipeWire connection lost: ") + text(message);
             ready = false;
             lost = true;
-            scheduleRetry(1);  // tear down at once, outside this callback; reconnect after 500 ms
+            scheduleRetry(1);  // tear down at once, outside this callback; then reconnect, from 50 ms on (Backoff.h)
         }
     }
 
@@ -251,6 +262,7 @@ struct PipeWireBackend::Impl {
             }
             const uint64_t e = epoch;
             ready = true;
+            backoff.reset();
             lastError.clear();
             post([e, snap](BackendEvents& ev) { ev.restarted(e, snap); });
         } else if (auto it = nodeSync.find(seq); it != nodeSync.end()) {
@@ -274,6 +286,7 @@ struct PipeWireBackend::Impl {
     // The hook has muted this one: from here on every write is AUD's.
     void mark(uint64_t serial) {
         marked.insert(serial);
+        setMutes(callMics.mark(serial));  // a call's microphone: the state wanted, again on a new mark
         Node* n = bySerial(serial);
         if (n && n->unmarkedUntil != std::chrono::steady_clock::time_point{}) announce(*n);
     }
@@ -304,6 +317,17 @@ struct PipeWireBackend::Impl {
                         self->post([report = self->unmarked, info = self->streamInfo(*n)](BackendEvents&) { report(info); });
                     self->announce(*n);
                 }
+                for (auto& [id, m] : self->mics) {  // a call's node that the hook has not marked: left alone, said once
+                    if (m.unmarkedUntil == std::chrono::steady_clock::time_point{}) continue;
+                    if (self->callMics.marked(id)) {
+                        m.unmarkedUntil = {};
+                    } else if (m.unmarkedUntil > std::chrono::steady_clock::now()) {
+                        more = true;
+                    } else {
+                        m.unmarkedUntil = {};
+                        if (self->unmarkedCall) self->post([report = self->unmarkedCall, name = m.name](BackendEvents&) { report(name); });
+                    }
+                }
                 if (more) self->watchBirths();
             }, this);
         timespec t{0, 20 * 1000 * 1000};
@@ -328,7 +352,7 @@ struct PipeWireBackend::Impl {
             const std::string cls = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
             const auto kind = CallMicrophones::kind(text(spa_dict_lookup(props, PW_KEY_NODE_NAME)), cls,
                                                     text(spa_dict_lookup(props, PW_KEY_MEDIA_ROLE)));
-            if (kind != CallMicrophones::Kind::None) return bindMic(id, kind);
+            if (kind != CallMicrophones::Kind::None) return bindMic(id, props);
             if (cls != StreamClass && cls != SinkClass) return;
             bindNode(id, props);
         }
@@ -346,9 +370,9 @@ struct PipeWireBackend::Impl {
             cards.erase(c);
         }
         if (auto m = mics.find(id); m != mics.end()) {
-            pw_proxy_destroy(m->second);
+            pw_proxy_destroy(m->second.proxy);
             mics.erase(m);
-            setMutes(callMics.gone(id));
+            callMics.gone(id);
             return;
         }
         if (metadata && metadata->id == id) {
@@ -465,11 +489,12 @@ struct PipeWireBackend::Impl {
         cards[id] = std::move(c);
     }
 
-    void bindMic(uint32_t id, CallMicrophones::Kind kind) {
+    void bindMic(uint32_t id, const spa_dict* props) {
         auto* proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
         if (!proxy) return;
-        mics[id] = proxy;
-        setMutes(callMics.appeared(id, kind));
+        mics[id] = {proxy, text(spa_dict_lookup(props, PW_KEY_NODE_NAME)), std::chrono::steady_clock::now() + UnmarkedCallWait};
+        setMutes(callMics.appeared(id, number(spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL))));
+        if (!callMics.marked(id)) watchBirths();
     }
 
     // Props mute on each node, as the sets say: never a link.
@@ -481,7 +506,7 @@ struct PipeWireBackend::Impl {
             spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
             const auto* pod = static_cast<const spa_pod*>(
                 spa_pod_builder_add_object(&b, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props, SPA_PROP_mute, SPA_POD_Bool(on)));
-            pw_node_set_param(reinterpret_cast<pw_node*>(m->second), SPA_PARAM_Props, 0, pod);
+            pw_node_set_param(reinterpret_cast<pw_node*>(m->second.proxy), SPA_PARAM_Props, 0, pod);
         }
     }
 
@@ -768,6 +793,10 @@ PipeWireBackend::~PipeWireBackend() {
 void PipeWireBackend::onWake(std::function<void()> wake) { impl_->wake = std::move(wake); }
 
 void PipeWireBackend::birthMute(int ms) { impl_->birthMs = ms; }
+
+size_t PipeWireBackend::attempts() const { return impl_->attempts; }
+
+void PipeWireBackend::onUnmarkedCall(std::function<void(const std::string&)> report) { impl_->unmarkedCall = std::move(report); }
 
 void PipeWireBackend::onUnmarked(std::function<void(const StreamInfo&)> unmarked) { impl_->unmarked = std::move(unmarked); }
 

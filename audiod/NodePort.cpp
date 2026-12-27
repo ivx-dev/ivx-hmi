@@ -109,12 +109,29 @@ void NodePort::callMute(CallMute* mute, std::string folder) {
     errno = 0;
     if (!marker_.empty() && (::access(marker_.c_str(), F_OK) == 0 || errno != ENOENT)) {
         kept_ = Kept{std::nullopt, std::chrono::steady_clock::now() + KeptWait};
-        if (mute_) mute_->mute(true);
         service_.note("node.mute kept: the service before this one ended during a muted call");
         keeping_.start(KeptLook);
-        return;
     }
-    if (mute_) mute_->mute(false);
+    applied_.reset();
+    apply();  // at once: no Call turn yet, so muted, as the call's microphone was born
+}
+
+// A Call part's turn is granted (to whichever plugin).
+bool NodePort::callGranted() const {
+    for (const auto& [plugin, c] : clients_)
+        for (const auto& [name, s] : c.streams)
+            if (s.role == "call" && service_.policy().granted(s.stream)) return true;
+    return false;
+}
+
+// Muted while no Call turn is granted, while its holder says so, and while a mute is kept over a restart; else heard.
+CallMute::Outcome NodePort::apply() {
+    if (!mute_) return CallMute::Outcome::Failed;
+    const bool on = !callGranted() || muting_ || kept_;
+    if (applied_ == on) return CallMute::Outcome::Done;
+    const auto outcome = mute_->mute(on);
+    if (outcome == CallMute::Outcome::Done) applied_ = on;
+    return outcome;
 }
 
 // Every answer says whether this plugin's call is muted. A turn that ended on the way was told already (focus()).
@@ -195,22 +212,23 @@ PluginAnswer NodePort::mute(Client& c, const PluginAsk& ask) {
     if (!service_.policy().granted(stream->second.stream)) return refused(Reason::Denied);
     if (!mute_) return refused(Reason::BackendFailed);
     if (ask.on) mark(true);  // before any answer says muted
-    if (mute_->mute(ask.on) != CallMute::Outcome::Done) {
-        if (!muting_ && !kept_) mark(false);
-        return refused(Reason::BackendFailed);
-    }
+    const auto before = muting_;
     kept_.reset();  // a mute kept over a restart: the Call holder has said
     keeping_.stop();
     if (ask.on) muting_ = Muting{c.plugin, stream->second.stream};
-    else {
-        muting_.reset();
-        mark(false);
+    else muting_.reset();
+    if (apply() != CallMute::Outcome::Done) {
+        muting_ = before;
+        if (!muting_) mark(false);
+        return refused(Reason::BackendFailed);
     }
+    if (!ask.on) mark(false);
     service_.note(QString("node.mute %1 %2").arg(plugins_.at(c.plugin), ask.on ? "on" : "off"));
     return refused(Reason::None);
 }
 
-// The mute lasts while the Call part's turn stands (granted, or suspended for a while); then the call is heard again.
+// The holder's mute lasts while its Call part's turn stands (granted, or suspended for a while). After every change of the
+// turns the state is applied: muted while no Call turn is granted.
 void NodePort::settle() {
     auto& policy = service_.policy();
     if (kept_ && kept_->holder && !policy.held(kept_->holder->stream)) unkeep("the Call part's turn is over");
@@ -221,12 +239,15 @@ void NodePort::settle() {
                     kept_->holder = Muting{plugin, s.stream};
                     service_.note(QString("node.mute kept for %1 until it says").arg(plugins_.at(plugin)));
                 }
-    if (!muting_ || policy.held(muting_->stream)) return;
-    const auto plugin = muting_->plugin;
-    muting_.reset();
-    if (mute_) mute_->mute(false);
+    std::optional<uint32_t> over;  // the plugin whose mute ended with its turn
+    if (muting_ && !policy.held(muting_->stream)) {
+        over = muting_->plugin;
+        muting_.reset();
+    }
+    apply();  // a Call turn granted, or none left
+    if (!over) return;
     mark(false);
-    service_.note(QString("node.mute %1 off: its turn is over").arg(plugins_.count(plugin) ? plugins_.at(plugin) : QString::number(plugin)));
+    service_.note(QString("node.mute %1 off: its turn is over").arg(plugins_.count(*over) ? plugins_.at(*over) : QString::number(*over)));
 }
 
 // A mute kept over a restart ends without a Call turn in its first 10 s, or when no call's microphone is left.
@@ -239,9 +260,9 @@ void NodePort::look() {
 void NodePort::unkeep(const QString& why) {
     kept_.reset();
     keeping_.stop();
-    if (mute_) mute_->mute(false);
+    apply();  // heard if a Call turn is granted; else muted still, as born
     mark(false);
-    service_.note("node.mute off: " + why);
+    service_.note("node.mute kept no more: " + why);
 }
 
 // The marker is written, and on the disk, before an answer says muted; it goes after the call is heard again.

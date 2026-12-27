@@ -4,13 +4,14 @@
 // driver has no mute (drivers/hfpmodem/call-volume.c: `.mute = NULL`), so CallVolume.Muted is NotImplemented on every
 // phone; the car mutes it instead. Behind the seam CallMute: PipeWire in the service, a stand-in in tests.
 //
-// What is muted: the echo canceller's source `ivx.call.source` (meta-ivx, 62-ivx-call.conf) when it is there; else the
-// call's own recording streams (a phone's `bluez_output.*`, a part's capture stream of the role Call). Always by the
-// node's own Props mute, never by unlinking. The canceller's source lives in WirePlumber's process from the start, and
-// goes and comes again when WirePlumber restarts: a mute asked during a call is set again on the new node.
+// What is muted: the echo canceller's source `ivx.call.source` (meta-ivx, 62-ivx-call.conf), a phone's `bluez_output.*`
+// and a part's capture stream of the role Call, each once the session manager's hook has muted and marked it; all of
+// them to the same state. Always by the node's own Props mute, never by unlinking. The canceller's source lives in
+// WirePlumber's process, and goes and comes again (born muted) when WirePlumber restarts.
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,7 +31,10 @@ public:
 };
 
 // Which nodes carry a call's microphone, and what each must be set to. Plain bookkeeping, no PipeWire: the backend
-// does what it returns.
+// does what it returns. A call's microphone is born muted: the session manager's hook (ivx-image) mutes it when it appears
+// and then marks it (metadata `ivx-aud`, key `muted`, the node's serial). Only a marked node is touched; every marked node
+// is set to the state wanted, which is muted until a Call turn is granted. The mark may come before the node is seen or
+// after; a new mark for a known node (WirePlumber restarted, its new hook muted it again) has the state set again.
 class CallMicrophones {
 public:
     enum class Kind { None, Canceller, Stream };
@@ -51,38 +55,56 @@ public:
         muted_ = on;
         return all();
     }
-    Sets appeared(uint32_t id, Kind kind) {
-        if (kind == Kind::None) return {};
-        nodes_[id] = kind;
-        if (kind == Kind::Canceller) return all();  // the streams behind it are heard again
-        return {{id, wanted(kind)}};
+    // A call's node, by its id and serial: set now if its mark came first, else left alone until it comes.
+    Sets appeared(uint32_t id, uint64_t serial) {
+        const bool marked = marks_.count(serial) > 0;
+        nodes_[id] = {serial, marked};
+        if (!marked) return {};
+        return {{id, muted_}};
     }
-    Sets gone(uint32_t id) {
+    // The hook's mark (a serial): the node set to the state wanted, again if it was marked before.
+    Sets mark(uint64_t serial) {
+        marks_.insert(serial);
+        Sets out;
+        for (auto& [id, n] : nodes_)
+            if (n.serial == serial) {
+                n.marked = true;
+                out.emplace_back(id, muted_);
+            }
+        return out;
+    }
+    void gone(uint32_t id) {
         const auto it = nodes_.find(id);
-        if (it == nodes_.end()) return {};
-        const bool canceller = it->second == Kind::Canceller;
+        if (it == nodes_.end()) return;
+        marks_.erase(it->second.serial);
         nodes_.erase(it);
-        return canceller ? all() : Sets{};  // without the canceller, the streams carry the mute
     }
-    void clear() { nodes_.clear(); }  // the graph is gone; the mute wanted stays
+    void clear() {  // the graph is gone; the state wanted stays
+        nodes_.clear();
+        marks_.clear();
+    }
     bool muted() const { return muted_; }
     bool any() const { return !nodes_.empty(); }
+    bool marked(uint32_t id) const {
+        const auto it = nodes_.find(id);
+        return it != nodes_.end() && it->second.marked;
+    }
 
 private:
-    bool canceller() const {
-        for (const auto& [id, kind] : nodes_)
-            if (kind == Kind::Canceller) return true;
-        return false;
-    }
-    bool wanted(Kind kind) const { return muted_ && (kind == Kind::Canceller || !canceller()); }
     Sets all() const {
         Sets out;
-        for (const auto& [id, kind] : nodes_) out.emplace_back(id, wanted(kind));
+        for (const auto& [id, n] : nodes_)
+            if (n.marked) out.emplace_back(id, muted_);
         return out;
     }
 
-    std::map<uint32_t, Kind> nodes_;
-    bool muted_ = false;
+    struct Node {
+        uint64_t serial = 0;
+        bool marked = false;
+    };
+    std::map<uint32_t, Node> nodes_;
+    std::set<uint64_t> marks_;
+    bool muted_ = true;  // born muted, and kept so until a Call turn is granted
 };
 
 }  // namespace ivx::audio

@@ -30,8 +30,9 @@ public:
     // Where a call is heard: the card this service sets (README.md). None: a call's route is answered NoDevice.
     void callCard(CallCard* card) { card_ = card; }
     // A call's mute, the car's own side (README.md). `folder`: where a marker says, over this service's restart, that a
-    // call is muted (the port's folder, which the unit keeps over a restart); empty: none is kept. At the start, without
-    // a marker: unmuted, so no call begins muted; with one: still muted until the Call holder says, or no turn, or no
+    // call is muted (the port's folder, which the unit keeps over a restart); empty: none is kept. A call's microphone is
+    // born muted, and stays so while no Call turn is granted; with a turn, the holder's state (unmuted unless it said on).
+    // A marker at the start keeps it muted, also with a turn, until the Call holder says, or no turn within 10 s, or no
     // call's microphone (fail closed: the driver is never heard who believes they are muted).
     void callMute(CallMute* mute, std::string folder = {});
 
@@ -57,6 +58,8 @@ private:
     PluginAnswer route(Client& client, const PluginAsk& ask);
     PluginAnswer mute(Client& client, const PluginAsk& ask);
     void settle();  // a mute ends with its turn
+    bool callGranted() const;
+    CallMute::Outcome apply();  // the state wanted, to the graph when it changes
     void look();    // a mute kept over a restart: its 10 s, and whether a call's microphone is left
     void unkeep(const QString& why);
     void mark(bool on);  // the marker that outlives this process
@@ -87,6 +90,7 @@ private:
         std::chrono::steady_clock::time_point until;  // without one by then: ended
     };
     std::optional<Kept> kept_;
+    std::optional<bool> applied_;  // what the graph was told last
     QTimer keeping_;
 };
 
