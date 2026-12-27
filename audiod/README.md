@@ -45,8 +45,12 @@ A part whose plugin is a node needs no `socket`: it asks by the node port, and t
 plugin that is a node (it has an `id`) may ask for a part without one. The phone's entry:
 
     name: phone
-    unit: ivx-phone.service
+    unit: wireplumber@bluetooth.service
     audio: {role: Call}
+
+Its unit is the one that MAKES the call's sound: PipeWire's Bluetooth nodes live in WirePlumber's Bluetooth process, not in
+the phone's plugin, and a part binds the streams of its unit alone (ivx-image's reading). The plugin still asks by its id.
+That process plays hands-free alone (`bluez5.roles = [ hfp_hf ]`): a phone's music by Bluetooth would count as the call.
 
 Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
 speak for it from the installed manifests. Both are read at start. An entry that
@@ -107,7 +111,8 @@ or `FOCUS_NOT_COMPATIBLE` (its turn is not granted). No phone's card: `FOCUS_NO_
 fixture).
 
 This service writes no links. The echo canceller's place is the image's WirePlumber configuration (meta-ivx, ivx-image):
-`Call` and `Communication` streams and the HFP nodes go through PipeWire's `webrtc-echo-cancel`. Here the call has its
+streams of the role `Call` and the hands-free nodes (by name) go through PipeWire's `webrtc-echo-cancel`. Not
+`Communication`: Nina's recorder is named so, and her microphone is no call. Here the call has its
 turn and its ducks.
 
 `System` is a source's short sounds, a phone's own tones: mixed in, it ducks nothing and nothing ducks it.

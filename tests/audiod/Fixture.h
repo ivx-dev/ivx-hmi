@@ -46,7 +46,7 @@ inline bool installAudio(const QString& root) {
            write(root + "/plugins/projector/plugin.yaml", "name: projector\ntargets: [ivx]\nid: 5\nneeds: [audio-focus/1]\n"
                  "system: {services: [{name: projection, provided_by: image, audio: {roles: [Call, Music]}}]}\n") &&
            // A phone's part: its plugin is a node and asks by the node port, so the part has no socket.
-           write(root + "/services/phone.yaml", "name: phone\nunit: ivx-phone.service\naudio: {role: Call}\n") &&
+           write(root + "/services/phone.yaml", "name: phone\nunit: wireplumber@bluetooth.service\naudio: {role: Call}\n") &&
            write(root + "/plugins/dialer/plugin.yaml", "name: dialer\ntargets: [ivx]\nid: 6\nneeds: [audio-focus/1]\n"
                  "system: {services: [{name: phone, provided_by: image, audio: {role: Call}}]}\n");
 }
