@@ -97,6 +97,7 @@ public:
     // A call's mute (CallMute.h): Props mute on the canceller's source, or on the call's recording streams without it;
     // kept, and set again on such a node when it comes (WirePlumber restarted). Failed only before start().
     CallMute::Outcome mute(bool on) override;
+    CallMute::Presence present() override;  // Unknown until the first look at the graph is done
     void carProfile(std::string name);  // set before start(); default "audio-gateway", PipeWire's for a phone as the gateway
     size_t pump();  // deliver queued events here; returns how many
 

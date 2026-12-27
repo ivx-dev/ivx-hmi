@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 #include <chrono>
 #include <ctime>
 #include <fstream>
@@ -17,6 +20,9 @@ constexpr uint64_t Ids = 1ull << 32;  // the socket's connections count from 1
 constexpr size_t LeasesKept = 32;     // more than a client can have live
 constexpr Millis LongestTransient = 15000;
 constexpr auto Patience = std::chrono::milliseconds(400);  // less than a plugin's own
+constexpr auto KeptWait = std::chrono::seconds(10);        // a mute kept over a restart, without a Call turn
+constexpr int KeptLook = 250;                               // ms: how often such a mute looks at the graph
+constexpr const char* Marker = "/call-muted";
 
 PluginAnswer refused(Reason reason) { return {reason}; }
 
@@ -25,6 +31,7 @@ PluginAnswer refused(Reason reason) { return {reason}; }
 NodePort::NodePort(AudioService& service, std::map<uint32_t, QString> plugins, std::string seatFile, QObject* parent)
     : QObject(parent), service_(service), plugins_(std::move(plugins)), seatFile_(std::move(seatFile)) {
     connect(&service_, &AudioService::delivered, this, [this](const FocusEvent& e) { focus(e); });
+    connect(&keeping_, &QTimer::timeout, this, [this] { look(); });
 }
 
 NodePort::~NodePort() {
@@ -91,16 +98,29 @@ void NodePort::gone(uint32_t plugin) {
     }, Qt::QueuedConnection);
 }
 
-void NodePort::callMute(CallMute* mute) {
+void NodePort::callMute(CallMute* mute, std::string folder) {
     mute_ = mute;
     muting_.reset();
+    kept_.reset();
+    folder_ = std::move(folder);
+    marker_ = folder_.empty() ? std::string() : folder_ + Marker;
+    // A marker of the service before: a call was muted when it ended. Any marker, an empty or a broken one too, and one
+    // that cannot be looked at: muted.
+    errno = 0;
+    if (!marker_.empty() && (::access(marker_.c_str(), F_OK) == 0 || errno != ENOENT)) {
+        kept_ = Kept{std::nullopt, std::chrono::steady_clock::now() + KeptWait};
+        if (mute_) mute_->mute(true);
+        service_.note("node.mute kept: the service before this one ended during a muted call");
+        keeping_.start(KeptLook);
+        return;
+    }
     if (mute_) mute_->mute(false);
 }
 
 // Every answer says whether this plugin's call is muted. A turn that ended on the way was told already (focus()).
 PluginAnswer NodePort::answer(const PluginAsk& ask) {
     auto a = reply(ask);
-    a.muted = muting_ && muting_->plugin == ask.plugin;
+    a.muted = (muting_ && muting_->plugin == ask.plugin) || (kept_ && kept_->holder && kept_->holder->plugin == ask.plugin);
     return a;
 }
 
@@ -173,20 +193,74 @@ PluginAnswer NodePort::mute(Client& c, const PluginAsk& ask) {
     const auto stream = c.streams.find(part(ask));
     if (stream == c.streams.end() || stream->second.role != "call") return refused(Reason::UnknownStream);
     if (!service_.policy().granted(stream->second.stream)) return refused(Reason::Denied);
-    if (!mute_ || mute_->mute(ask.on) != CallMute::Outcome::Done) return refused(Reason::BackendFailed);
+    if (!mute_) return refused(Reason::BackendFailed);
+    if (ask.on) mark(true);  // before any answer says muted
+    if (mute_->mute(ask.on) != CallMute::Outcome::Done) {
+        if (!muting_ && !kept_) mark(false);
+        return refused(Reason::BackendFailed);
+    }
+    kept_.reset();  // a mute kept over a restart: the Call holder has said
+    keeping_.stop();
     if (ask.on) muting_ = Muting{c.plugin, stream->second.stream};
-    else muting_.reset();
+    else {
+        muting_.reset();
+        mark(false);
+    }
     service_.note(QString("node.mute %1 %2").arg(plugins_.at(c.plugin), ask.on ? "on" : "off"));
     return refused(Reason::None);
 }
 
 // The mute lasts while the Call part's turn stands (granted, or suspended for a while); then the call is heard again.
 void NodePort::settle() {
-    if (!muting_ || service_.policy().held(muting_->stream)) return;
+    auto& policy = service_.policy();
+    if (kept_ && kept_->holder && !policy.held(kept_->holder->stream)) unkeep("the Call part's turn is over");
+    if (kept_ && !kept_->holder)  // the Call holder takes its turn again: the mute is kept until it says
+        for (const auto& [plugin, c] : clients_)
+            for (const auto& [name, s] : c.streams)
+                if (!kept_->holder && s.role == "call" && policy.granted(s.stream)) {
+                    kept_->holder = Muting{plugin, s.stream};
+                    service_.note(QString("node.mute kept for %1 until it says").arg(plugins_.at(plugin)));
+                }
+    if (!muting_ || policy.held(muting_->stream)) return;
     const auto plugin = muting_->plugin;
     muting_.reset();
     if (mute_) mute_->mute(false);
+    mark(false);
     service_.note(QString("node.mute %1 off: its turn is over").arg(plugins_.count(plugin) ? plugins_.at(plugin) : QString::number(plugin)));
+}
+
+// A mute kept over a restart ends without a Call turn in its first 10 s, or when no call's microphone is left.
+void NodePort::look() {
+    if (!kept_) return keeping_.stop();
+    if (!kept_->holder && std::chrono::steady_clock::now() >= kept_->until) return unkeep("no Call turn within 10 s of the start");
+    if (mute_ && mute_->present() == CallMute::Presence::None) unkeep("no call's microphone is left");
+}
+
+void NodePort::unkeep(const QString& why) {
+    kept_.reset();
+    keeping_.stop();
+    if (mute_) mute_->mute(false);
+    mark(false);
+    service_.note("node.mute off: " + why);
+}
+
+// The marker is written, and on the disk, before an answer says muted; it goes after the call is heard again.
+void NodePort::mark(bool on) {
+    if (marker_.empty()) return;
+    if (!on) {
+        if (::unlink(marker_.c_str()) != 0 && errno != ENOENT)
+            service_.note(QString("node.mute: the marker stays (%1): a restart keeps the call muted a while").arg(std::strerror(errno)));
+        return;
+    }
+    const int fd = ::open(marker_.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    bool kept = fd >= 0 && ::write(fd, "muted\n", 6) == 6 && ::fsync(fd) == 0;
+    const int why = errno;
+    if (fd >= 0) ::close(fd);
+    if (const int dir = ::open(folder_.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); dir >= 0) {
+        kept = ::fsync(dir) == 0 && kept;
+        ::close(dir);
+    }
+    if (!kept) service_.note(QString("node.mute: no marker (%1): a restart would unmute").arg(std::strerror(why)));
 }
 
 PluginAnswer NodePort::request(Client& c, const PluginAsk& ask) {

@@ -23,6 +23,10 @@ public:
     virtual ~CallMute() = default;
     // on: what goes to the phone is silent; off: heard again. Set now on what is there, and on what comes later.
     virtual Outcome mute(bool on) = 0;
+    // Whether the graph has a call's microphone (the canceller's source or a call's recording stream). Unknown: the
+    // graph is not known yet. A mute kept over the service's restart ends when there is none (audiod/README.md).
+    enum class Presence { Unknown, None, Some };
+    virtual Presence present() { return Presence::Unknown; }
 };
 
 // Which nodes carry a call's microphone, and what each must be set to. Plain bookkeeping, no PipeWire: the backend
@@ -62,6 +66,7 @@ public:
     }
     void clear() { nodes_.clear(); }  // the graph is gone; the mute wanted stays
     bool muted() const { return muted_; }
+    bool any() const { return !nodes_.empty(); }
 
 private:
     bool canceller() const {

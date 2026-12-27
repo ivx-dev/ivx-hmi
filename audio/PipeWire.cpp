@@ -815,6 +815,14 @@ CallMute::Outcome PipeWireBackend::mute(bool on) {
     return CallMute::Outcome::Done;
 }
 
+CallMute::Presence PipeWireBackend::present() {
+    if (!impl_->loop) return CallMute::Presence::Unknown;
+    pw_thread_loop_lock(impl_->loop);
+    const auto p = !impl_->ready ? CallMute::Presence::Unknown : impl_->callMics.any() ? CallMute::Presence::Some : CallMute::Presence::None;
+    pw_thread_loop_unlock(impl_->loop);
+    return p;
+}
+
 void PipeWireBackend::apply(const Command& command) {
     if (!impl_->loop) {
         ++impl_->staleCount;

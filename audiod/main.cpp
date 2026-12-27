@@ -2,7 +2,7 @@
 // port its clients speak (README.md).
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
-//              [--audio-capture [--capture-state FILE]]
+//              [--audio-capture [--capture-state FILE]] [--call-state DIR]
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -53,6 +53,7 @@ int main(int argc, char** argv) {
                         {"services", "The platform's table.", "dir", "/etc/ivx/services.d"},
                         {"audio-capture", "Decide who may hear the microphone. Off in every image."},
                         {"capture-state", "Where the microphone's mute outlives this process.", "file", "/var/lib/ivx/audio-capture.json"},
+                        {"call-state", "Where a call's mute outlives this process: the port's folder, kept over a restart.", "dir", "/run/ivx"},
                         {"heard-from-standin", "In the emulator: the file that says which seat a turn is heard from.", "file"}});
     options.process(app);
 
@@ -86,7 +87,7 @@ int main(int argc, char** argv) {
     // Beside the socket: without it the car still has its sound.
     ivx::audio::NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     node.callCard(service.pipewire());  // where a call is heard: the phone's Bluetooth card, on PipeWire
-    node.callMute(service.pipewire());  // a call's mute, on the car's side: unmuted from the start
+    node.callMute(service.pipewire(), options.value("call-state").toStdString());  // a call's mute, on the car's side
     if (!node.listen(&error)) std::fprintf(stderr, "no port for plugin nodes: %s\n", qPrintable(error));
 #endif
     return app.exec();

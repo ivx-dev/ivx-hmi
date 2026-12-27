@@ -326,6 +326,7 @@ int main() {
         CHECK(pw.start());
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         CHECK(pw.pump() == 0 && !pw.connected() && pw.epoch() == 0 && !pw.error().empty());
+        CHECK(pw.present() == CallMute::Presence::Unknown);  // no graph known: a kept mute is not ended for it
         startDaemon();
         CHECK(waitFor(pw, [&] { return rec.restarts.size() == 1; }));
         const auto& [epoch, snap] = rec.restarts[0];
@@ -346,11 +347,13 @@ int main() {
             for (int i = 0; i < 100 && m.mute != v; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
             return m.mute == v;
         };
+        CHECK(pw.present() == CallMute::Presence::None);
         auto phone = std::make_unique<Mic>("bluez_output.00_00_5E_00_53_01.1", "Communication");
         Mic nina("nina.recorder", "Communication");
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         CHECK(pw.mute(true) == CallMute::Outcome::Done && is(*phone, 1));  // no canceller: the phone's stream
         CHECK(is(*phone, 1) && nina.mute != 1);                             // her microphone is no call
+        CHECK(pw.present() == CallMute::Presence::Some);
         auto canceller = std::make_unique<Mic>("ivx.call.source", "", "Audio/Source/Internal");
         CHECK(is(*canceller, 1) && is(*phone, 0));                          // it comes: it carries the mute
         canceller.reset();                                                  // WirePlumber goes
@@ -359,7 +362,12 @@ int main() {
         CHECK(is(*canceller, 1) && is(*phone, 0));                          // and comes back: set again
         CHECK(pw.mute(false) == CallMute::Outcome::Done && is(*canceller, 0) && is(*phone, 0));
         CHECK(nina.mute != 1);
-        std::printf("PASS PW-15 a call's mute: the canceller's source when there, the phone's stream without it; set again on a new canceller\n");
+        canceller.reset();
+        phone.reset();
+        bool none = false;
+        for (int i = 0; i < 100 && !(none = pw.present() == CallMute::Presence::None); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        CHECK(none);  // her recorder is no call's microphone
+        std::printf("PASS PW-15 a call's mute: the canceller's source when there, the phone's stream without it; set again on a new canceller; whether one is left\n");
     }
 
     uint64_t radioNode = 0;

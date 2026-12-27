@@ -5,7 +5,7 @@
 // product's directory, and it is never packaged.
 //
 //   ivx-audiod-fixture --socket PATH --plugins DIR --services DIR [--node] [--heard-from-standin FILE]
-//                      [--audio-capture FILE]
+//                      [--audio-capture FILE] [--call-state DIR]
 //
 // --node: also the port for plugins that are Theia nodes, at the product's own
 // address. Only in a network namespace of the test's own.
@@ -23,7 +23,10 @@
 //   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
 //   card none|there|bare   no phone's Bluetooth card (at the start), one, one without the hands-free profile; a call's
 //                  route set on it prints "route car" or "route handset"
+//   callnodes none|some|unknown   whether the graph has a call's microphone (some, at the start)
 //   (a call's mute, as the service sets it, prints "callmute on" or "callmute off"; the first at the start)
+//
+// --call-state DIR: where a call's mute outlives the process (the product's /run/ivx is refused).
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -80,12 +83,17 @@ struct Inner {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
-    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}, {"audio-capture", "", "file"}, {"heard-from-standin", "", "file"}});
+    options.addOptions({{"socket", "", "path"}, {"plugins", "", "dir"}, {"services", "", "dir"}, {"node", ""}, {"audio-capture", "", "file"}, {"heard-from-standin", "", "file"}, {"call-state", "", "dir"}});
     options.process(app);
     const auto path = options.value("socket");
     const auto directory = QFileInfo(path).dir().canonicalPath();
     if (directory.isEmpty() || directory == "/run/ivx" || directory.startsWith("/run/ivx/")) {
         std::fprintf(stderr, "the fixture does not serve %s\n", qPrintable(path));
+        return 2;
+    }
+    const auto callState = options.value("call-state");
+    if (callState.startsWith("/run/ivx")) {
+        std::fprintf(stderr, "the fixture does not keep its state in %s\n", qPrintable(callState));
         return 2;
     }
     const auto installed = readInstalled({options.value("plugins")}, options.value("services"));
@@ -117,6 +125,8 @@ int main(int argc, char** argv) {
     } card;
     // A call's mute, as the service sets it (CallMute.h): printed, nothing else is done.
     struct StandInMute : CallMute {
+        Presence nodes = Presence::Some;  // the canceller's source is there from the start
+        Presence present() override { return nodes; }
         Outcome mute(bool on) override {
             std::printf("callmute %s\n", on ? "on" : "off");
             std::fflush(stdout);
@@ -125,7 +135,7 @@ int main(int argc, char** argv) {
     } mute;
     NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     node.callCard(&card);
-    node.callMute(&mute);
+    node.callMute(&mute, callState.toStdString());
     if (options.isSet("node") && !node.listen(&error)) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;
@@ -172,6 +182,8 @@ int main(int argc, char** argv) {
 #ifdef IVX_AUDIO_NODE
             } else if (what == "card") {
                 card.card = argument == "there" ? StandInCard::There : argument == "bare" ? StandInCard::Bare : StandInCard::None;
+            } else if (what == "callnodes") {
+                mute.nodes = argument == "none" ? CallMute::Presence::None : argument == "unknown" ? CallMute::Presence::Unknown : CallMute::Presence::Some;
 #endif
             } else if (what == "hold") {
                 QThread::msleep(ms);

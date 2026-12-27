@@ -119,8 +119,19 @@ canceller's source `ivx.call.source` (found by its name; it lives in WirePlumber
 there, else the call's own recording streams (a phone's `bluez_output.*`, a part's capture stream of media.role `Call`,
 as Android Auto's microphone). The mute is kept, and set again on such a node when it comes: WirePlumber restarted during
 a muted call gives a new canceller, and it is muted. The mute lasts while the part's turn stands (granted, or suspended
-for a while): given back, run out or its process gone, the call is heard again, so the next call never begins muted;
-and the service unmutes at its start. Every answer to that plugin says `muted` (the service's word, `FocusAnswer.muted`).
+for a while): given back, run out or its process gone, the call is heard again, so the next call never begins muted.
+
+A mute outlives the service's own restart (fail closed: if the service dies during a muted call, the driver is never
+heard who believes they are muted). While a call is muted, a marker `call-muted` is in the port's folder (`--call-state`,
+`/run/ivx` by default: the unit's RuntimeDirectory, which the image keeps over a restart with
+RuntimeDirectoryPreserve=restart; the old `audio.sock` there stays too, and is replaced when the port listens). It is
+written and on the disk (fsync) before any answer says `muted`, and removed after the call is heard again. At the start,
+with a marker there (an empty or a broken one too, or one that cannot be looked at), the service does not unmute: it sets
+the mute again and keeps it until (a) the holder of a `Call` part takes its turn again and says its state (`Mute` on:
+a mute as any other; off: heard again) or gives that turn back, or (b) no `Call` turn is granted within 10 s of the start,
+or (c) the graph, once known, has no call's microphone left (neither the canceller's source nor a call's recording
+stream). Then it unmutes and removes the marker. While it waits, the answers to that holder say `muted`. Without a marker
+at the start, the service unmutes, as no call is muted. Every answer to that plugin says `muted` (the service's word, `FocusAnswer.muted`).
 No audio graph: `FOCUS_AUDIO_FAILED`. The bookkeeping is `audio/CallMute.h` (`call_mute_test`); the graph's side is
 PW-15 against a private daemon; the fixture prints `callmute on|off`.
 

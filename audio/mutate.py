@@ -143,6 +143,8 @@ M_PW = [
  ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
  ("a call's route said done with no card", "if (cards.empty()) return CallCard::Outcome::NoCard;", ""),
  ("a call's microphone not watched", "if (kind != CallMicrophones::Kind::None) return bindMic(id, kind);", ""),
+ ("a graph not known taken as known", "!impl_->ready ? CallMute::Presence::Unknown", "false ? CallMute::Presence::Unknown"),
+ ("call's microphones always there", "impl_->callMics.any() ? CallMute::Presence::Some", "true ? CallMute::Presence::Some"),
  ("a gone canceller's mute not moved to the stream", "            setMutes(callMics.gone(id));\n            return;", "            return;"),
 ]
 
