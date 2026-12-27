@@ -23,7 +23,7 @@ Screen ScreenByWord::now() const {
     out.home = host_.mode() == "home" && !layout_.paneOver();
     for (const auto& app : features_.snapshot().applications) {
         const auto* full = app.first("full");
-        if (!full || !app.launcher || app.id == "settings") continue;
+        if (!full || (!app.launcher && app.viewOf.isEmpty()) || app.id == "settings") continue;  // one of another's views is reached by its button
         auto place = Place::Nowhere;
         if (host_.pane() == app.id)
             place = layout_.paneOver() ? Place::LeftLarge : layout_.paneShown() ? Place::Left : Place::LeftFolded;
@@ -59,23 +59,40 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         return look();
     }
     // As people say it: whatever its case, with an article ("the radio"), an id's hyphen as a space. The name as it stands comes first.
-    const auto called = [this](const QString& word) -> QString {
-        if (!word.compare("home", Qt::CaseInsensitive)) return "home";
+    // A plugin's name opens it as its launcher does; a view's (IVX-HMI-BAR), "the calendar", "seats", opens that view as its button.
+    struct Called {
+        QString id, view;  // the plugin, and of its views the one named, else what a press on its launcher opens
+    };
+    const auto said = [](const QString& word, const QString& id, const QString& name) {
+        for (const auto& one : {id, name, QString(id).replace('-', ' ')})
+            if (!one.compare(word, Qt::CaseInsensitive)) return true;
+        return false;
+    };
+    const auto called = [this, &said](const QString& word) -> Called {
+        if (!word.compare("home", Qt::CaseInsensitive)) return {"home"};
         for (const auto& app : now().apps)
-            for (const auto& name : {app.id, app.name, QString(app.id).replace('-', ' ')})
-                if (!name.compare(word, Qt::CaseInsensitive)) return app.id;
+            if (said(word, app.id, app.name)) {
+                const auto* own = features_.snapshot().find(app.id);
+                return {app.id, own ? own->defaultView : QString()};
+            }
+        for (const auto& app : features_.snapshot().applications)
+            for (const auto& v : app.views)
+                if (said(word, v.id, v.name))
+                    if (const auto* owner = features_.snapshot().owner(v.presentation)) return {owner->id, v.view};
         return {};
     };
     static const QRegularExpression article("\\A(the|a|an)\\s+", QRegularExpression::CaseInsensitiveOption);
     const auto word = wish.app.simplified();
-    auto id = called(word);
-    if (id.isEmpty()) id = called(QString(word).remove(article));
+    auto call = called(word);
+    if (call.id.isEmpty()) call = called(QString(word).remove(article));
+    const auto id = call.id, view = call.view;
     if (id.isEmpty()) return end(Screen::Outcome::NoSuchApp);
-    if (stands(id)) return end(Screen::Outcome::Done);
+    const auto there = [this, id, view] { return stands(id) && (id == "home" || id == "settings" || host_.view(id) == view); };
+    if (there()) return end(Screen::Outcome::Done);
     const auto* app = features_.snapshot().find(id);
     if (const auto* pane = app ? app->first("pane") : nullptr; pane && pane->parkedOnly && host_.projection().car != exp::Car::Parked)
         return end(Screen::Outcome::OnlyParked);
-    so_ = [this, id] { return stands(id); };
+    so_ = there;
     late_.start(Within);
     if (id == "home") {
         if (layout_.paneOver()) emit host_.paneStep(-1);
@@ -83,7 +100,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     } else if (id == "settings") {
         host_.settings();
     } else {
-        host_.select(app->first("full")->id);
+        host_.select(app->first("full")->id, "launcher", view);
     }
     look();
 }

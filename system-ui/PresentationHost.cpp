@@ -100,7 +100,11 @@ bool PresentationHost::ruled() const { return isSignalConnected(QMetaMethod::fro
 // Where a plugin would like to open (IVX-HMI 20.11c) is read here, once, from its manifest: with a presentation for the pane at the left,
 // else in the middle with all that is free there. One that is open in the middle comes up where it is, but for what returns to the
 // pane by itself.
-void PresentationHost::select(const QString& presentation, const QString& origin) {
+void PresentationHost::select(const QString& presentation, const QString& origin, const QString& view) {
+    // Its page is told at once which view to show: what is up already is not selected again, and one that is not is told
+    // again when it is shown.
+    if (const auto* app = features_.snapshot().owner(presentation); app && app->first("full") && app->first("full")->id == presentation)
+        choose(app->id, app->hasView(view) ? view : app->defaultView);
     if (ruled())
         for (const auto& app : features_.snapshot().applications) {
             const auto* full = app.first("full");
@@ -117,7 +121,21 @@ void PresentationHost::select(const QString& presentation, const QString& origin
 
 void PresentationHost::open(const QString& feature) {
     const auto* app = features_.snapshot().find(feature);
+    if (app) choose(feature, app->defaultView);
     if (const auto* full = app ? app->first("full") : nullptr) submit({0, "launcher", exp::IntentKind::Select, full->id.toStdString(), true, 0});
+}
+
+void PresentationHost::choose(const QString& feature, const QString& view) {
+    registry_.showView(feature, view);
+    if (views_.value(feature) == view) return;
+    views_[feature] = view;
+    emit changed();
+}
+
+QVariantMap PresentationHost::views() const {
+    QVariantMap out;
+    for (auto v = views_.cbegin(); v != views_.cend(); ++v) out.insert(v.key(), v.value());
+    return out;
 }
 
 void PresentationHost::home(const QString& origin) {
@@ -711,6 +729,7 @@ bool PresentationHost::present(const exp::Decision& d) {
     if (shownFeature_ == feature && fullItem_) item = fullItem_;
     else if (fullSlot_) {
         registry_.give(feature, layout_.middle());
+        registry_.showView(feature, views_.value(feature));
         item = registry_.present(feature, "full");
         if (item && item->metaObject()->indexOfProperty("closable") >= 0) {
             item->setProperty("closable", true);

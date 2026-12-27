@@ -22,6 +22,14 @@ struct PresentationDescriptor {
     bool edge = false;        // drawn from edge to edge
 };
 
+// One of a plugin's views (IVX-HMI-BAR): a button in its launcher's ellipse. It selects `presentation`, a full one, with
+// `view` for its page: its own view's id, or empty for another plugin's full page that is a view of this one (view_of).
+struct ViewDescriptor {
+    QString id, name, icon;
+    QString presentation;
+    QString view;
+};
+
 // application descriptor: a registered feature as the System UI sees it.
 struct ApplicationDescriptor {
     QString id;
@@ -32,6 +40,9 @@ struct ApplicationDescriptor {
     int number = 0;     // a plugin's id, by which those that Home does not name follow
     bool launcher = true;
     bool mandatory = false;
+    QList<ViewDescriptor> views;  // its own, then those of others that are view_of it
+    QString defaultView;          // what a press opens: empty, its own page
+    QString viewOf;               // whose views its full page is among
     QString state;  // Core lifecycle state, by name
     QString error;  // Core's reason, when Failed
     quint64 generation = 0;
@@ -45,6 +56,11 @@ struct ApplicationDescriptor {
     const PresentationDescriptor* first(const QString& kind) const {
         for (const auto& p : presentations) if (p.kind == kind) return &p;
         return nullptr;
+    }
+    bool hasView(const QString& id) const {
+        const auto* full = first("full");
+        for (const auto& v : views) if (full && v.presentation == full->id && v.view == id) return true;
+        return false;
     }
 };
 

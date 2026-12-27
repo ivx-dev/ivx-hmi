@@ -44,6 +44,8 @@ class PresentationHost : public QObject {
     // What the arrows of a window can do now: {pane, card, nina: {shown, smaller, larger}}. The card is the one that is open in the middle.
     Q_PROPERTY(QVariantMap sizes READ sizes NOTIFY sizesChanged FINAL)
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
+    // Which of its views (IVX-HMI-BAR) each plugin's full page is told to show, by plugin: a view's id, or empty for its own page.
+    Q_PROPERTY(QVariantMap views READ views NOTIFY changed FINAL)
 
 public:
     // Supplies the host-side binding (dependencies, projection) of a fixture feature.
@@ -77,12 +79,15 @@ public:
     bool pointer() const { return pointer_; }
     QVariantMap sizes() const;  // of each window: is it there for an arrow, and what would a step left or right do now
     bool textAllowed() const { return projection_.text; }
+    QVariantMap views() const;
+    QString view(const QString& feature) const { return views_.value(feature); }
     const exp::Projection& projection() const { return projection_; }
     QQuickItem* card(const QString& feature) const { return cards_.value(feature); }
     QQuickItem* full() const { return fullItem_; }
 
     // Intents. Asynchronous: the decision is executed from the event loop.
-    Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher");
+    // Of a full presentation with views, `view` is the one its page shows; empty: its default_view, or its own page.
+    Q_INVOKABLE void select(const QString& presentation, const QString& origin = "launcher", const QString& view = {});
     Q_INVOKABLE void home(const QString& origin = "launcher");
     // As a select, but `glyph` and `encoder` switch between open cards: whose card it is stays as it was.
     Q_INVOKABLE void next(const QString& origin = "encoder");
@@ -234,6 +239,8 @@ private:
     QPointer<QObject> window_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
     QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen
+    QHash<QString, QString> views_;  // plugin -> the view its full page is told to show
+    void choose(const QString& feature, const QString& view);
 };
 
 }  // namespace ivx::ui

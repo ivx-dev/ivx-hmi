@@ -18,7 +18,13 @@ A feature joins the System UI through the `ui` block of its manifest. See the
 - the name, icon and order;
 - whether the feature appears in the launcher;
 - its presentations, each with a kind: `full` (Panel.qml) or `card`
-  (Card.qml, on Home as high as its `implicitHeight`; the order and which share a row: `HomeColumn.h`).
+  (Card.qml, on Home as high as its `implicitHeight`; the order and which share a row: `HomeColumn.h`);
+- a plugin's views (`views`, `default_view`, `view_of`: ivx-docs IVX-HMI-BAR). Its launcher, pressed, widens to the right
+  into an ellipse with a button per view, the views of others that are `view_of` it after its own; one ellipse is open at
+  a time, and anything else shown closes it. A press opens its own page, lit as one of the buttons, or without one its
+  `default_view`, its name then the ellipse's title. A button selects the full presentation with the view's id, which
+  the page is told as `model.view` (`ivx.view`), as the room. Nina's word for the screen (`ScreenByWord`) finds a view
+  by its own name too ("the calendar", "seats") and opens it as a press would.
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.

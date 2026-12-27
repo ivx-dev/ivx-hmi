@@ -3,12 +3,17 @@ import QtQuick.Layouts
 
 // The tabs of Nina Live (side.html, nav): Home, which stays where it is, then one per plugin and Settings as the last, in a
 // row that scrolls sideways and fades at an edge where more are that way. At the right end the time and, while Nina is small, her orb.
+// A plugin with views opens in place into a long ellipse with a button for each (ivx-docs IVX-HMI-BAR), one at a time.
 Rectangle {
     id: bar
     required property QtObject host
     required property QtObject features
     required property QtObject layout
     required property QtObject persona  // PersonaComponent, or null without one
+    // The ellipse of a launcher with views opens at once, without movement (IVX-HMI-BAR §2). Nothing in the System UI asks for it yet.
+    property bool reducedMotion: false
+    // What is shown, or about to be: an ellipse opens at the press, before L8 has applied it.
+    readonly property string shown: host.pending !== "" ? host.pending : host.active
 
     color: Theme.background
 
@@ -18,33 +23,118 @@ Rectangle {
         property string icon
         property bool current
         property bool open      // it has the left pane, seen or folded away
+        // Its views (IVX-HMI-BAR): pressed, it widens to the right into a long ellipse with a button for each, after its own
+        // icon and name. Without views it is a plain tab.
+        property var views: []
+        property string defaultView     // it has no page of its own: a press opens this view, and its name is the ellipse's title
+        property string fullPresentation
+        property string shown           // the presentation shown, or about to be
+        property string seen            // which of its views its page shows
+        property bool still             // no movement
+        readonly property bool expanded: views.length > 0 && (shown === fullPresentation || views.some(v => v.presentation === shown))
+        // Its own page is shown: its icon and name are lit as one of the buttons.
+        readonly property bool lit: expanded && defaultView === "" && shown === fullPresentation && seen === ""
+        readonly property bool plain: views.length === 0
+        readonly property int inner: Theme.px(26.4)     // the buttons inside the ellipse, 33 in a pill of 42
+        readonly property int inset: Math.floor((implicitHeight - inner) / 2)
+        property real opened: expanded ? more.implicitWidth : 0
+        Behavior on opened {
+            enabled: !tab.still
+            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+        }
         signal clicked
-        implicitWidth: content.implicitWidth + 2 * Theme.px(12)
+        signal chosen(var view)
+        implicitWidth: own.width + 2 * inset + opened
         implicitHeight: 2 * Math.round(Theme.px(17))    // whole pixels: Home and the row are placed by two layouts
         radius: height / 2
-        color: current ? Theme.accent : Theme.pill
-        border { width: open ? Theme.px(1.5) : 0; color: Theme.accent }
-        Row {
-            id: content
-            anchors.centerIn: parent
-            spacing: Theme.px(6)
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.px(18)
-                height: Theme.px(18)
-                name: tab.icon
-                color: label.color
-            }
-            Text {
-                id: label
-                anchors.verticalCenter: parent.verticalCenter
-                text: tab.text
-                textFormat: Text.PlainText
-                color: tab.current ? "#ffffff" : Theme.muted
-                font.pixelSize: Theme.px(14)
+        clip: !plain
+        color: plain ? (current ? Theme.accent : Theme.pill) : expanded ? "#24d97757" : Theme.pill
+        border { width: open || expanded ? Theme.px(1.5) : 0; color: Theme.accent }
+        MouseArea { anchors.fill: parent; onClicked: tab.clicked() }
+        Rectangle {
+            id: own
+            objectName: tab.objectName + ".self"
+            x: tab.inset
+            anchors.verticalCenter: parent.verticalCenter
+            width: content.implicitWidth + 2 * (Theme.px(12) - tab.inset)
+            height: tab.inner
+            radius: height / 2
+            color: tab.lit ? Theme.accent : "transparent"
+            Row {
+                id: content
+                anchors.centerIn: parent
+                spacing: Theme.px(6)
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.px(18)
+                    height: Theme.px(18)
+                    name: tab.icon
+                    color: label.color
+                }
+                Text {
+                    id: label
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tab.text
+                    textFormat: Text.PlainText
+                    color: tab.plain ? (tab.current ? "#ffffff" : Theme.muted) : tab.lit ? Theme.background : tab.expanded ? Theme.text : Theme.muted
+                    font.pixelSize: Theme.px(14)
+                }
             }
         }
-        MouseArea { anchors.fill: parent; onClicked: tab.clicked() }
+        Row {
+            id: more
+            objectName: tab.objectName + ".views"
+            visible: tab.opened > 0
+            anchors.left: own.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.px(3)
+            Rectangle {     // a title, set off from its views by a thin line
+                visible: tab.defaultView !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.px(1)
+                height: Theme.px(16)
+                color: "#99d97757"
+            }
+            Repeater {
+                model: tab.views
+                Rectangle {
+                    id: button
+                    required property var modelData
+                    readonly property bool lit: modelData.presentation === tab.shown && (modelData.presentation !== tab.fullPresentation || modelData.view === tab.seen)
+                    objectName: tab.objectName + "." + modelData.id
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: inside.implicitWidth + 2 * Theme.px(9)
+                    height: tab.inner
+                    radius: height / 2
+                    color: lit ? Theme.accent : "transparent"
+                    Row {
+                        id: inside
+                        anchors.centerIn: parent
+                        spacing: Theme.px(5)
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.px(15)
+                            height: Theme.px(15)
+                            name: button.modelData.icon
+                            color: called.color
+                        }
+                        Text {
+                            id: called
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: button.modelData.name
+                            textFormat: Text.PlainText
+                            color: button.lit ? Theme.background : Theme.text
+                            font.pixelSize: Theme.px(13)
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: tab.expanded
+                        onClicked: tab.chosen(button.modelData)
+                    }
+                }
+            }
+        }
     }
     component Fade: Rectangle {
         property bool toLeft
@@ -97,7 +187,9 @@ Rectangle {
                             required property string featureId
                             required property string name
                             required property bool launcher
-                            required property string fullPresentation
+                            required fullPresentation
+                            required views
+                            required defaultView
                             required property var model  // its `state` and `icon` roles: an Item has a `state` of its own
                             objectName: "launcher." + featureId
                             anchors.verticalCenter: parent?.verticalCenter
@@ -110,7 +202,12 @@ Rectangle {
                             open: bar.host.pane === featureId
                             opacity: bar.host.pending === fullPresentation ? 0.5 : 1
                             onCurrentChanged: if (current) row.show(this)
+                            shown: bar.shown
+                            seen: bar.host.views[featureId] ?? ""
+                            still: bar.reducedMotion
+                            onWidthChanged: if (expanded) row.show(this)    // as it opens, all of it is brought into view
                             onClicked: bar.host.select(fullPresentation, "launcher")
+                            onChosen: view => bar.host.select(view.presentation, "launcher", view.view)
                         }
                     }
                     Tab {

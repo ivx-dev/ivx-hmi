@@ -1,7 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Nodes.h", "Support.h", "pane.cpp", "run.sh", "ui.cpp"])
+exports_files(["Nodes.h", "Support.h", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
@@ -18,7 +18,7 @@ UI = [
 qt_build(
     name = "native",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["pane.cpp", "ui.cpp"]) + [
+    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["menus.cpp", "pane.cpp", "ui.cpp"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
@@ -74,4 +74,22 @@ sh_test(
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in PANE],
     data = PANE,
+)
+
+# The top bar's menus that open in place (ivx-docs IVX-HMI-BAR): a plain plugin, one with views and its own page, one with a
+# default view, and one whose page is a view of another's.
+MENUS = [
+    "//system-ui:menus_ui_check",
+    ":libtest-view.so",
+    ":libmusic-view.so",
+    ":libnavigation-view.so",
+    ":libplain-view.so",
+]
+
+sh_test(
+    name = "menus_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in MENUS],
+    data = MENUS,
 )

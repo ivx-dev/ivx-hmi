@@ -38,6 +38,8 @@ void FeatureModel::refresh() {
         app.number = registry_.manifest(id)["number"].toInt();
         app.launcher = ui["launcher"].toBool(true);
         app.mandatory = ui["mandatory"].toBool(false);
+        app.defaultView = ui["default_view"].toString();
+        app.viewOf = ui["view_of"].toObject()["plugin"].toString();
         app.state = stateName(registry_.state(id));
         app.available = registry_.available(id);
         app.error = registry_.error(id);
@@ -46,10 +48,24 @@ void FeatureModel::refresh() {
             const auto p = value.toObject();
             app.presentations.append({p["id"].toString(), p["kind"].toString(), p["on_full"] == "fold", p["folded"] == "returns", p["parked"].toBool(), p["priority"].toInt(), p["edge"].toBool()});
         }
+        if (const auto* full = app.first("full"))
+            for (const auto& value : ui["views"].toArray()) {
+                const auto v = value.toObject();
+                app.views.append({v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, v["id"].toString()});
+            }
         next.applications.append(app);
     }
     std::stable_sort(next.applications.begin(), next.applications.end(),
                      [](const auto& a, const auto& b) { return a.order < b.order; });
+    // A plugin's full page that is a view of another's goes after that one's own views, by its order (Timers in Agenda's).
+    for (const auto& app : next.applications) {
+        const auto* full = app.first("full");
+        if (app.viewOf.isEmpty() || !full) continue;
+        const auto of = std::find_if(next.applications.begin(), next.applications.end(), [&](const auto& a) { return a.id == app.viewOf; });
+        if (of == next.applications.end() || !of->viewOf.isEmpty()) continue;
+        const auto v = registry_.manifest(app.id)["ui"].toObject()["view_of"].toObject();
+        of->views.append({v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, {}});
+    }
     // Same features in the same order: update in place, so delegates (launcher
     // buttons) persist. Membership or order changed: reset.
     bool same = next.applications.size() == snapshot_.applications.size();
@@ -83,6 +99,14 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case Error: return app.error;
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
+    case Views: {
+        QVariantList out;
+        for (const auto& v : app.views)
+            out.append(QVariantMap{{"id", v.id}, {"name", v.name}, {"icon", v.icon}, {"presentation", v.presentation}, {"view", v.view}});
+        return out;
+    }
+    case DefaultView: return app.defaultView;
+    case ViewOf: return app.viewOf;
     }
     return {};
 }
@@ -90,7 +114,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> FeatureModel::roleNames() const {
     return {{Id, "featureId"}, {Name, "name"}, {Icon, "icon"}, {Launcher, "launcher"},
             {State, "state"}, {Available, "available"}, {Full, "fullPresentation"},
-            {Card, "cardPresentation"}, {Error, "error"}};
+            {Card, "cardPresentation"}, {Error, "error"}, {Views, "views"}, {DefaultView, "defaultView"}, {ViewOf, "viewOf"}};
 }
 
 }  // namespace ivx::ui
