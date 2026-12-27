@@ -39,6 +39,9 @@ Canvas {
         case "wrench": line(9, 13, 3.5, 18.5); c.beginPath(); c.arc(14, 8, 5.5, -0.25 * Math.PI + 0.55, 1.75 * Math.PI - 0.55); c.stroke(); line(17.9, 7, 14, 8, 15, 4.1); break
         case "left": line(4, 4, 4, 18); line(18, 11, 9, 11); line(13, 6.5, 8.5, 11, 13, 15.5); break
         case "right": line(18, 4, 18, 18); line(4, 11, 13, 11); line(9, 6.5, 13.5, 11, 9, 15.5); break
+        case "phone":  // the handset of the catalog's Symbol, on its field of 24
+            c.scale(22 / 24, 22 / 24); c.lineWidth = 2 * 24 / 22
+            c.path = "M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"; c.stroke(); break
         default: for (const x of [6, 16]) for (const y of [6, 16]) dot(x, y, 3)
         }
     }

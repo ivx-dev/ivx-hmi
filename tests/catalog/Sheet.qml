@@ -12,6 +12,13 @@ Content {
         Button { icon: "pause" }
         Button { icon: "next"; ghost: true }
     }
+    Controls {  // the phone's signs
+        Button { icon: "handset" }
+        Button { icon: "hang_up" }
+        Button { icon: "microphone" }
+        Button { icon: "microphone_off"; ghost: true }
+        Button { icon: "keypad"; ghost: true }
+    }
     Trouble { objectName: "trouble"; text: "No sound from a station with a long name · choose another, and more than fits in the line" }
     Heading { objectName: "heading"; text: "A <b>heading</b>" }
     Row {

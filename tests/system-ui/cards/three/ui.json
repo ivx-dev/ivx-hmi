@@ -1,6 +1,6 @@
 {
   "name": "Three",
-  "icon": "radio",
+  "icon": "phone",
   "order": 40,
   "presentations": [{"id": "full", "kind": "full"}, {"id": "card", "kind": "card"}]
 }

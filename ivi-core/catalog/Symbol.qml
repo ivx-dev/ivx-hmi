@@ -15,6 +15,8 @@ Canvas {
         const c = `a${r} ${r} 0 0 1 `
         return `M${x + r} ${y}h${w - 2 * r}${c}${r} ${r}v${h - 2 * r}${c}${-r} ${r}h${2 * r - w}${c}${-r} ${-r}v${2 * r - h}${c}${r} ${-r}z`
     }
+    readonly property string handset: "M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"
+    readonly property string microphone: box(9, 3, 6, 11, 3) + "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"
     // [the lines, what is filled as well]
     readonly property var signs: ({
         play: ["", "M7 5l12 7-12 7z"],
@@ -37,6 +39,12 @@ Canvas {
         agenda: [box(3, 5, 18, 16, 2) + "M3 10h18M8 3v4M16 3v4M12 18.5l-2.6-2.5a1.6 1.6 0 0 1 2.6-1.9 1.6 1.6 0 0 1 2.6 1.9z", ""],
         book: ["M12 7v13M12 7C10 5 7 4.5 3 4.5V18c4 0 7 .5 9 2 2-1.5 5-2 9-2V4.5c-4 0-7 .5-9 2.5", ""],
         wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9L6.7 20.3a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z", ""],
+        handset: [handset, ""],
+        phone: [handset, ""],                   // the phone plugin's view.icon
+        hang_up: ["M2.5 15.5c0-2 .8-3.3 2.6-4.3 3.9-2.2 9.9-2.2 13.8 0 1.8 1 2.6 2.3 2.6 4.3v1a1 1 0 0 1-1 1h-3.3a1 1 0 0 1-1-.9l-.2-2.2c-2.5-.9-5.5-.9-8 0l-.2 2.2a1 1 0 0 1-1 .9H3.5a1 1 0 0 1-1-1z", ""],
+        microphone: [microphone, ""],
+        microphone_off: [microphone + "M4 4l16 16", ""],
+        keypad: ["", [4, 9, 14].map(y => [6.5, 12, 17.5].map(x => round(x, y, 0.6)).join("")).join("") + round(12, 19, 0.6)],
         app: [round(12, 12, 1.6), ""]
     })
     onPaint: {
