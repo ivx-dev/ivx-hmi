@@ -341,7 +341,8 @@ int main(int argc, char** argv) {
         CHECK(!look.choose("bright") && !look.sense("DUSK") && look.choice() == "auto" && look.daylight().isEmpty());
         CHECK(look.sense("DAY") && look.mode() == "day" && shows("day"));  // Auto follows it
         shot("day-home");
-        CHECK(look.choose("dark") && look.mode() == "night" && shows("night"));
+        CHECK(look.choose("dark") && look.mode() == "night" && shell.window->color() == QColor("#002b36"));  // at once: reduced motion
+        CHECK(shows("night"));
         CHECK(look.sense("NIGHT") && look.sense("DAY") && look.mode() == "night" && shows("night"));  // Dark holds against it
         CHECK(look.choose("light") && look.mode() == "day" && shows("day"));
         CHECK(look.sense("NIGHT") && look.mode() == "day" && shows("day"));  // so does Light

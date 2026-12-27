@@ -78,7 +78,7 @@ M += [
  (PG, "day: the mode not told to a page", "mode: model.mode", "mood: model.mode", PAGE),
  (IVX, "day: the page's root not given the mode", "root.dataset.mode = this.mode", "void root", PAGE),
  (IVX, "day: the variables of the day palette not given", ":root[data-mode=${mode}]", ":root[data-mode=${mode}-not]", PAGE),
- (CARJS, "day: Live's cards not dressed", "import(\"/live-look.js\").then(({dress}) => dress(sheet))", "void sheet", PAGE),
+ (CARJS, "day: Live's cards not dressed", "then(({dress}) => dress(sheet))", "then(() => sheet)", PAGE),
  (CARJS, "day: the appearance card lights what was pressed", "if (r?.done && Meant[r.choice]) this.show(r.choice)", "if (true) this.show(choice)", PAGE),
  (CARJS, "day: the appearance card does not read Nina's choice", "            this.showNow()\n            this.read()\n", "            this.showNow()\n", PAGE),
  (CARJS, "day: the appearance card's now not followed", 'ivx.addEventListener("state", this.now)', "void this.now", PAGE),
