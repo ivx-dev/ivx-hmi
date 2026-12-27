@@ -2,7 +2,7 @@
 // with the plugin's id, which asks and is told. For node.cpp, over stdin and stdout.
 //
 //   audio-plugin ID START [--no-address]
-//   request SERVICE MODE MS [ROLE] | renew LEASE | release LEASE | intent SERVICE INTENT
+//   request SERVICE MODE MS [ROLE] | renew LEASE | release LEASE | intent SERVICE INTENT | route SERVICE ROUTE [ROLE]
 //     -> "answer REASON LEASE STATE", or "none" when there was no answer
 //   heard BEGAN ENDED     Nina's question, of a turn that began and ended so many ms ago (0 0: no times at all)
 //     -> "answer SEAT STAND_IN MS", or "none" within 100 ms, connecting included, as she waits
@@ -126,6 +126,15 @@ int main(int argc, char** argv) {
             long long began = 0, ended = 0;
             in >> began >> ended;
             heard(began, ended);
+        } else if (what == "route") {
+            CallRouteAsk m{};
+            int route = 0;
+            std::string role;
+            in >> service >> route >> role;
+            put(m.service, service);
+            put(m.role, role);
+            m.route = decltype(m.route)(route);
+            ask(m);
         } else if (what == "intent") {
             FocusIntent m{};
             int intent = 0;

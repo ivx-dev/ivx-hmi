@@ -245,9 +245,18 @@ int main() {
     write(table + "nosocket.yaml", "name: nosocket\nunit: x.service\naudio: {role: Music}\n");
     write(table + "nounit.yaml", "name: nounit\nunit: /bin/sh\nsocket: unix:///x\n");
     auto platform = ivx::readPlatform(table, {"ivx-view/1"});
-    CHECK(platform.services.size() == 4 && platform.services["page"].roles == QStringList{"Music"} && platform.services["page"].socket.isEmpty() && platform.services["nina"].roles == QStringList{"Assistant"} && platform.services["mpd"].unit == "mpd.service" &&
+    CHECK(platform.services.size() == 5 && platform.services["page"].roles == QStringList{"Music"} && platform.services["page"].socket.isEmpty() && platform.services["nina"].roles == QStringList{"Assistant"} && platform.services["mpd"].unit == "mpd.service" &&
           platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].roles == QStringList{"Music"});
-    CHECK(platform.refused.size() == 4 && platform.refused.join(' ').contains("nosocket.yaml: socket is missing"));
+    CHECK(platform.refused.size() == 3 && !platform.refused.join(' ').contains("nosocket"));
+    // A part without a socket: a node plugin asks for it by the audio service's node port, known by its unit; no other may.
+    CHECK(platform.services["nosocket"].socket.isEmpty() && platform.services["nosocket"].unit == "x.service");
+    auto asker = m;  // test-radio is a node: it has an id
+    asker.services = {{"nosocket", {"Music"}}};
+    CHECK(asker.id && ivx::unmet(asker, platform).isEmpty());
+    asker.id = 0;
+    CHECK(ivx::unmet(asker, platform).contains("system part nosocket has no socket: only a plugin that is a node asks for it"));
+    asker.services = {{"page", {"Music"}}};  // what a plugin's page plays: our own process's, asked by any plugin
+    CHECK(ivx::unmet(asker, platform).isEmpty());
     CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&
           platform.refused.join(' ').contains("unit is not valid"));
     CHECK(ivx::unmet(m, platform).isEmpty());

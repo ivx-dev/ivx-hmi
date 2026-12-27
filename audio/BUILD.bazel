@@ -7,7 +7,7 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 cc_library(
     name = "audio",
     srcs = ["Policy.cpp"],
-    hdrs = ["Audio.h", "Backend.h", "Policy.h", "Random.h", "Unit.h"],
+    hdrs = ["Audio.h", "Backend.h", "CallCard.h", "Policy.h", "Random.h", "Unit.h"],
     includes = ["."],
     visibility = ["//visibility:public"],
 )
@@ -146,6 +146,6 @@ cc_static_library(
 
 filegroup(
     name = "headers",
-    srcs = ["Audio.h", "Backend.h", "Capture.h", "CaptureGraph.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
+    srcs = ["Audio.h", "Backend.h", "CallCard.h", "Capture.h", "CaptureGraph.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
     visibility = ["//visibility:public"],
 )

@@ -49,6 +49,13 @@ enum FocusReason {
     FOCUS_SUPERSEDED = 12           // the same service was asked for again
     FOCUS_AUDIO_FAILED = 13         // the audio graph did not do it
     FOCUS_NO_ANSWER = 14            // the service is too busy: nothing was done
+    FOCUS_NO_CARD = 15              // a call's route: no Bluetooth card of a phone is there
+}
+// Where a call is heard (IVX-IMP-003): in the car, by the phone's Bluetooth card, or in the phone itself.
+enum CallRoute {
+    ROUTE_UNKNOWN = 0
+    ROUTE_CAR = 1
+    ROUTE_HANDSET = 2
 }
 
 // `plugin` is the plugin's id and its node's instance; `start` names one process of it. Another start is a new
@@ -78,6 +85,15 @@ message FocusIntent {
     PlaybackIntent intent
     string role [max_size:16]       // as in FocusRequest
 }
+// Only of a part holding the Call role, while its turn is granted. The service sets the card's profile; WirePlumber, as
+// oFono's audio agent, then connects the SCO link or lets it go, and the phone's report says what came of it.
+message CallRouteAsk {
+    uint32 plugin
+    string start [max_size:16]
+    string service [max_size:32]
+    string role [max_size:16]       // as in FocusRequest
+    CallRoute route
+}
 message FocusAnswer {
     FocusReason reason
     uint64 lease
@@ -97,6 +113,7 @@ interface clientServer AudioFocus {
     operation Renew(in renew: FocusRenew) returns FocusAnswer
     operation Release(in release: FocusRelease) returns FocusAnswer
     operation Intent(in intent: FocusIntent) returns FocusAnswer
+    operation Route(in route: CallRouteAsk) returns FocusAnswer
 }
 interface senderReceiver AudioDecisions {
     data FocusDecision decision

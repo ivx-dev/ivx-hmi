@@ -41,6 +41,13 @@ and holds no connection. What the mode does not stop is a local process that kno
 without end and costs the service time; that is to be closed with the group, once
 the supervisor gives one.
 
+A part whose plugin is a node needs no `socket`: it asks by the node port, and the part is known by its unit. Only a
+plugin that is a node (it has an `id`) may ask for a part without one. The phone's entry:
+
+    name: phone
+    unit: ivx-phone.service
+    audio: {role: Call}
+
 Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
 speak for it from the installed manifests. Both are read at start. An entry that
 does not fit (an unknown role, a unit named twice, a role the platform does not
@@ -78,7 +85,7 @@ plugin. One client speaks for all the roles of a unit, each role once. `Assistan
 is a part of its own, and a plugin is refused it as before.
 
 A request names the role: `role` on the socket (`RegisterStream`, `RequestFocus`, `ReportPlaybackIntent`), the field
-`role` of `FocusRequest` and `FocusIntent` on the node port. Without one it means the part's only role, as every ask
+`role` of `FocusRequest`, `FocusIntent` and `CallRouteAsk` on the node port. Without one it means the part's only role, as every ask
 did before roles were named; of a part with several it is `UnknownStream`. A part's only role may be named too.
 
 ### The call and the system sounds
@@ -88,10 +95,20 @@ pauses Nina, and nothing ducks it: a prompt or a tone mixes in under it, Nina wa
 A call asks `GAIN`, renewed while it lasts: `GAIN_TRANSIENT` would turn its ducks into pauses, as for every role. No
 role here is a safety sound; when there is one, it is the only thing that may duck a call.
 
-Where a call is heard, the car or the handset, is not this service's: the phone's plugin asks for it, and WirePlumber
-carries it out on the Bluetooth card (IVX-IMP-003, the call's sound). This service grants the call's turn and its ducks.
-It sets no stream's target today, so the echo canceller (PipeWire's `webrtc-echo-cancelling`, meta-ivx) is not chosen
-here yet: IVX-IMP-003 gives its place in the microphone path to this service, and that is still to be built.
+Where a call is heard is this service's (IVX-IMP-003, the call's sound). Only oFono's audio agent may connect a phone's
+Bluetooth card, and in the image that agent is WirePlumber; the phone's plugin has no PipeWire of its own. So the plugin
+asks here, by the node port's `Route` (`CallRouteAsk`: the part, its role, `ROUTE_CAR` or `ROUTE_HANDSET`), and this
+service sets the card's profile through PipeWire: the hands-free profile (`audio-gateway`, PipeWire's name for it when
+the phone is the gateway) for the car, `off` for the handset. WirePlumber then connects the SCO link or lets it go, and
+the phone's own report says what came of it; the service does not wait for it. Only the process that holds a part of the
+`Call` role, while that part's turn is granted, may ask; else `FOCUS_UNKNOWN_SERVICE` (not its part, not of that role)
+or `FOCUS_NOT_COMPATIBLE` (its turn is not granted). No phone's card: `FOCUS_NO_CARD`; a card without that profile:
+`FOCUS_AUDIO_FAILED`. The switch on a real card is checked in M6; the tests here use a stand-in card (`card` in the
+fixture).
+
+This service writes no links. The echo canceller's place is the image's WirePlumber configuration (meta-ivx, ivx-image):
+`Call` and `Communication` streams and the HFP nodes go through PipeWire's `webrtc-echo-cancel`. Here the call has its
+turn and its ducks.
 
 `System` is a source's short sounds, a phone's own tones: mixed in, it ducks nothing and nothing ducks it.
 

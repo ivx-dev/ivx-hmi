@@ -12,7 +12,7 @@ constexpr const char* Notices[] = {"None", "Granted", "Restored", "Loss", "LossT
 constexpr const char* Reasons[] = {
     "None", "UnknownApp", "UnknownStream", "UnknownLease", "NotOwner", "StaleEpoch", "StaleToken", "QueueFull",
     "Denied", "Expired", "OwnerGone", "BackendFailed", "BackendTimeout", "BackendRestarted", "BackendDegraded",
-    "Preempted", "UserIntent", "Released", "Superseded", "StaleBinding", "InvalidValue", "InUse"};
+    "Preempted", "UserIntent", "Released", "Superseded", "StaleBinding", "InvalidValue", "InUse", "NoDevice"};
 constexpr const char* Refusals[] = {
     "None", "UnknownApp", "NotAllowed", "Muted", "NoDevice", "InCall", "NoCall", "InUse", "NotActivated", "NotReady",
     "TakenByCall", "TakenByMute", "DeviceGone", "OwnerGone", "Released", "Failed"};
@@ -21,7 +21,7 @@ constexpr const char* Modes[] = {"GAIN", "GAIN_TRANSIENT", "GAIN_TRANSIENT_MAY_D
 constexpr const char* Intents[] = {"Playing", "Paused", "Stopped", "SourceChanged"};
 static_assert(std::size(States) == size_t(LeaseState::Denied) + 1);
 static_assert(std::size(Notices) == size_t(Notice::LossTransientCanDuck) + 1);
-static_assert(std::size(Reasons) == size_t(Reason::InUse) + 1);
+static_assert(std::size(Reasons) == size_t(Reason::NoDevice) + 1);
 static_assert(std::size(Refusals) == size_t(Refusal::Failed) + 1);
 static_assert(std::size(Purposes) == size_t(Purpose::Recording) + 1);
 static_assert(std::size(Modes) == size_t(FocusMode::GainTransientMayDuck) + 1);

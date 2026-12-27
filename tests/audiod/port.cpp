@@ -31,8 +31,9 @@ int main(int argc, char** argv) {
         CHECK(write(root + "/installed/silent/plugin.yaml", "name: silent" + asks));
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
         CHECK(installed.config.validate().empty());
-        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "films", "headless", "added", "projector"}));
-        CHECK(installed.config.services.size() == 6);  // projection's two roles are a part each, told apart by media.role
+        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "films", "headless", "added", "projector", "dialer"}));
+        CHECK(installed.config.services.size() == 7);  // projection's two roles are a part each, told apart by media.role
+        CHECK(installed.config.services.at("phone").clients == std::set<std::string>({"dialer"}));  // a node's part, no socket
         for (const auto& [name, role, ours] : {std::tuple{"projection/Call", "Call", "call"}, {"projection/Music", "Music", "media"}}) {
             const auto& part = installed.config.services.at(name);
             CHECK(part.unit == "projection.service" && part.role == ours && part.mediaRole == role &&

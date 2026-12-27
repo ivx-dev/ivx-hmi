@@ -114,7 +114,7 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
         return request(it->second, ask);
     }
     if (it == clients_.end())
-        return refused(ask.what == PluginAsk::Report ? Reason::UnknownStream : Reason::UnknownLease);
+        return refused(ask.what == PluginAsk::Report || ask.what == PluginAsk::Route ? Reason::UnknownStream : Reason::UnknownLease);
     auto& c = it->second;
     auto& policy = service_.policy();
     const ClientId client{c.id, plugins_.at(c.plugin).toStdString()};
@@ -123,6 +123,7 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
         if (stream == c.streams.end()) return refused(Reason::UnknownStream);
         return refused(ask.intent ? policy.reportIntent(client, stream->second.stream, *ask.intent) : Reason::InvalidValue);
     }
+    if (ask.what == PluginAsk::Route) return route(c, ask);
     const auto lease = c.leases.find(ask.lease);
     if (lease == c.leases.end()) return refused(Reason::UnknownLease);
     return refused(ask.what == PluginAsk::Renew ? policy.renew(client, lease->first, lease->second, policy.epoch())
@@ -133,6 +134,23 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
 std::string NodePort::part(const PluginAsk& ask) const {
     if (ask.role.empty()) return ask.service;
     return partOf(service_.policy().config(), QString::fromStdString(ask.service), QString::fromStdString(ask.role)).toStdString();
+}
+
+// Where a call is heard: only a part of the Call role that this process asked for, while its turn is granted.
+PluginAnswer NodePort::route(Client& c, const PluginAsk& ask) {
+    if (!ask.car) return refused(Reason::InvalidValue);
+    const auto stream = c.streams.find(part(ask));
+    if (stream == c.streams.end() || stream->second.role != "call") return refused(Reason::UnknownStream);
+    if (!service_.policy().granted(stream->second.stream)) return refused(Reason::Denied);
+    if (!card_) return refused(Reason::NoDevice);
+    switch (card_->route(*ask.car)) {
+    case CallCard::Outcome::Done:
+        service_.note(QString("node.route %1 %2").arg(plugins_.at(c.plugin), *ask.car ? "car" : "handset"));
+        return refused(Reason::None);
+    case CallCard::Outcome::NoCard: return refused(Reason::NoDevice);
+    case CallCard::Outcome::Failed: break;
+    }
+    return refused(Reason::BackendFailed);
 }
 
 PluginAnswer NodePort::request(Client& c, const PluginAsk& ask) {

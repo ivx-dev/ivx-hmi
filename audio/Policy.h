@@ -86,6 +86,8 @@ public:
     void tick();
     Snapshot snapshot() const;
     LeaseState state(LeaseId lease) const;
+    // The stream has a lease that is granted now (Active): what a call's route asks of its part.
+    bool granted(StreamId stream) const;
 
     // ---- BackendEvents.
     void applied(uint64_t epoch, uint64_t request, double value) override;

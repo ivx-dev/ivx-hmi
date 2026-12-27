@@ -69,6 +69,7 @@ enum class Reason {
     StaleBinding,      // a control intent under a binding AUD did not install
     InvalidValue,
     InUse,             // another client speaks for this service
+    NoDevice,          // a call's route: no Bluetooth card of a phone is there
 };
 // User playback intent, reported by the functional service (§7: separate from
 // policy suspension; a lease release never undoes a manual pause or stop).

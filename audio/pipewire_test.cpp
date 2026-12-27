@@ -284,6 +284,11 @@ int main() {
         std::printf("PASS PW-01 connects when the daemon comes; restarted(epoch 1) with the graph: null sink as master, not the plumbing sink\n");
     }
 
+    {   // A call's route with no phone's Bluetooth card in the graph: none to set, nothing written (the switch itself: M6).
+        CHECK(pw.route(true) == CallCard::Outcome::NoCard && pw.route(false) == CallCard::Outcome::NoCard);
+        std::printf("PASS PW-14 a call's route without a Bluetooth card: none\n");
+    }
+
     uint64_t radioNode = 0;
     {   // A stream appears with its token and the pid PipeWire saw, not the one it claims.
         Client loopback("loopback-out", "Loopback", "tok-plumbing", nullptr, "test-loopback");

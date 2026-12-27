@@ -87,6 +87,7 @@ system_ivxaudio_FocusReason wire(Reason r) {
     case Reason::StaleBinding:
     case Reason::InvalidValue: return REASON(FOCUS_INVALID);
     case Reason::InUse: return REASON(FOCUS_IN_USE);
+    case Reason::NoDevice: return REASON(FOCUS_NO_CARD);
     }
     return REASON(FOCUS_INVALID);
 }
@@ -137,6 +138,15 @@ FocusAnswer AudioPort::handle_call(const FocusRenew& m, AudioPortState& s) {
 FocusAnswer AudioPort::handle_call(const FocusRelease& m, AudioPortState& s) {
     auto ask = from(PluginAsk::Release, m);
     ask.lease = m.lease;
+    return answer(s, ask);
+}
+
+FocusAnswer AudioPort::handle_call(const CallRouteAsk& m, AudioPortState& s) {
+    auto ask = from(PluginAsk::Route, m);
+    ask.service = m.service;
+    ask.role = m.role;
+    if (m.route == system_ivxaudio_CallRoute_CallRoute_ROUTE_CAR) ask.car = true;
+    if (m.route == system_ivxaudio_CallRoute_CallRoute_ROUTE_HANDSET) ask.car = false;
     return answer(s, ask);
 }
 
@@ -290,6 +300,7 @@ public:
         mux_.register_call<FocusRenew, FocusAnswer>(bound, node_);
         mux_.register_call<FocusRelease, FocusAnswer>(bound, node_);
         mux_.register_call<FocusIntent, FocusAnswer>(bound, node_);
+        mux_.register_call<CallRouteAsk, FocusAnswer>(bound, node_);
         mux_.register_call<HeardFrom, HeardAnswer>(heard, seat_);
         plugins_.subscribe(PluginType, 1, ~0u);
         // One that leaves, also while another process has the same address.

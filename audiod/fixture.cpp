@@ -21,6 +21,8 @@
 //   mic on|off     a microphone is there, or is unplugged (--audio-capture FILE)
 //   ring, hangup   a telephone rings; the call is over
 //   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
+//   card none|there|bare   no phone's Bluetooth card (at the start), one, one without the hands-free profile; a call's
+//                  route set on it prints "route car" or "route handset"
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -101,7 +103,19 @@ int main(int argc, char** argv) {
     }
 
 #ifdef IVX_AUDIO_NODE
+    // The phone's Bluetooth card, as the service sets it (CallCard.h): what is asked is printed, nothing else is done.
+    struct StandInCard : CallCard {
+        enum { None, There, Bare } card = None;
+        Outcome route(bool car) override {
+            if (card == None) return Outcome::NoCard;
+            if (card == Bare && car) return Outcome::Failed;
+            std::printf("route %s\n", car ? "car" : "handset");
+            std::fflush(stdout);
+            return Outcome::Done;
+        }
+    } card;
     NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
+    node.callCard(&card);
     if (options.isSet("node") && !node.listen(&error)) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;
@@ -145,6 +159,10 @@ int main(int argc, char** argv) {
                 if (what == "mic") capture->capture().device(argument == "on");
                 else capture->capture().call(what == "ring" ? CallPhase::Ringing : CallPhase::None, "a call");
                 capture->settle();
+#ifdef IVX_AUDIO_NODE
+            } else if (what == "card") {
+                card.card = argument == "there" ? StandInCard::There : argument == "bare" ? StandInCard::Bare : StandInCard::None;
+#endif
             } else if (what == "hold") {
                 QThread::msleep(ms);
                 std::puts("held");

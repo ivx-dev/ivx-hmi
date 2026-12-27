@@ -306,9 +306,10 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
             if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
             const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service");
             const auto plays = roles(s, "");
-            // A plugin reaches a system part by its socket. Nina's voice is no plugin's, and the pages run in our own process.
-            const bool none = (plays.contains(Assistant) || unit == Pages) && !s.contains("socket");
-            out.services[name] = {unit, none ? QString() : string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), plays};
+            // A plugin reaches a system part by its socket, or, a node, by the audio service's node port, where the part is
+            // known by its unit: then it has none (unmet() lets only a node ask for it). Nina's voice and our pages have none.
+            const auto socket = s.contains("socket") ? string(s, "socket", "", "(unix:///|tcp://)[^\\s]+") : QString();
+            out.services[name] = {unit, socket, plays};
         } catch (const Refusal& refusal) {
             out.refused.append(file.fileName() + ": " + refusal.what());
         }
@@ -378,6 +379,8 @@ QString unmet(const PluginManifest& plugin, const Platform& platform) {
         if (roles.contains(Assistant)) return "system part " + name + ": audio role Assistant is Nina's alone";
         const auto s = platform.services.find(name);
         if (s == platform.services.end()) return "system part " + name + " is not on this device";
+        if (s->second.socket.isEmpty() && s->second.unit != Pages && !plugin.id)
+            return "system part " + name + " has no socket: only a plugin that is a node asks for it, by the audio service's node port";
         auto asked = roles, has = s->second.roles;  // the same roles, in any order
         asked.sort();
         has.sort();

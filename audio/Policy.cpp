@@ -603,6 +603,12 @@ Registered Policy::registerService(const ClientId& client, const std::string& se
     return add(client, service, s->second.role, s->second.unit, s->second.mediaRole);
 }
 
+bool Policy::granted(StreamId stream) const {
+    for (const auto& [id, l] : leases_)
+        if (l.stream == stream && l.state == LeaseState::Active) return true;
+    return false;
+}
+
 std::optional<std::string> Policy::undeclared(const StreamInfo& stream) const {
     if (stream.unit.empty()) return std::nullopt;
     bool several = false;

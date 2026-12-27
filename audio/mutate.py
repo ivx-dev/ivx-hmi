@@ -135,6 +135,7 @@ M_PW = [
  ("the marks' return not reported", "if (marks && marksLost) reportMarks(true);", ""),
  ("the first marks reported as a return", "if (marks && marksLost)", "if (marks)"),
  ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
+ ("a call's route said done with no card", "if (cards.empty()) return CallCard::Outcome::NoCard;", ""),
 ]
 
 # aud-graph-check's own judgement.

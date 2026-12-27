@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioService.h"
+#include "CallCard.h"
 #include "node/AudioNode.h"
 #include <QObject>
 #include <atomic>
@@ -23,6 +24,8 @@ public:
     NodePort(AudioService& service, std::map<uint32_t, QString> plugins, std::string seatFile = {}, QObject* parent = nullptr);
     ~NodePort() override;
     bool listen(QString* error);
+    // Where a call is heard: the card this service sets (README.md). None: a call's route is answered NoDevice.
+    void callCard(CallCard* card) { card_ = card; }
 
 private:
     struct Client {
@@ -42,6 +45,7 @@ private:
     PluginAnswer answer(const PluginAsk& ask);
     PluginAnswer request(Client& client, const PluginAsk& ask);
     std::string part(const PluginAsk& ask) const;
+    PluginAnswer route(Client& client, const PluginAsk& ask);
     std::unique_ptr<Teller> teller(Client& client);
     void leave(std::unique_ptr<Teller> teller);
     void drop(uint32_t plugin, const QString& why);
@@ -56,6 +60,7 @@ private:
     uint64_t next_ = 0;
     std::atomic<bool> closing_ = false;
     std::unique_ptr<AudioNode> node_;
+    CallCard* card_ = nullptr;
 };
 
 }  // namespace ivx::audio

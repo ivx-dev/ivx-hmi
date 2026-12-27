@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <pipewire/extensions/metadata.h>
 #include <pipewire/pipewire.h>
+#include <spa/param/profile.h>
 #include <spa/param/props.h>
 #include <spa/pod/builder.h>
 #include <spa/pod/iter.h>
+#include <spa/pod/parser.h>
 #include <spa/utils/result.h>
 
 #include <cerrno>
@@ -87,6 +89,16 @@ struct PipeWireBackend::Impl {
         spa_hook listener{};
     };
     std::unique_ptr<Metadata> metadata, marks;  // "default", and the hook's "ivx-aud"
+
+    // The phones' Bluetooth cards, and the profiles each names (EnumProfile: name -> index).
+    struct Card {
+        Impl* impl = nullptr;
+        pw_proxy* proxy = nullptr;
+        spa_hook listener{};
+        std::map<std::string, int32_t> profiles;
+    };
+    std::map<uint32_t, std::unique_ptr<Card>> cards;  // by global id
+    std::string carProfile = "audio-gateway";  // the card's hands-free profile when a phone is the gateway (PipeWire bluez5)
     std::set<uint64_t> marked;                  // serials (never used again) the hook has muted
     std::string defaultSink;  // node.name from default.audio.sink
     uint64_t master = 0;      // serial of the default sink, 0 if none
@@ -163,6 +175,8 @@ struct PipeWireBackend::Impl {
         nodes.clear();
         clientPid.clear();
         for (auto* m : {&metadata, &marks}) drop(*m);
+        for (auto& [id, c] : cards) drop(*c);
+        cards.clear();
         marked.clear();
         defaultSink.clear();
         master = 0;
@@ -302,6 +316,8 @@ struct PipeWireBackend::Impl {
                 bindMetadata(id, marks);
                 if (marks && marksLost) reportMarks(true);
             }
+        } else if (std::strcmp(type, PW_TYPE_INTERFACE_Device) == 0) {
+            if (text(spa_dict_lookup(props, PW_KEY_DEVICE_API)) == "bluez5") bindCard(id);
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
             const std::string cls = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
             if (cls != StreamClass && cls != SinkClass) return;
@@ -316,6 +332,10 @@ struct PipeWireBackend::Impl {
 
     void globalRemove(uint32_t id) {
         clientPid.erase(id);
+        if (auto c = cards.find(id); c != cards.end()) {
+            drop(*c->second);
+            cards.erase(c);
+        }
         if (metadata && metadata->id == id) {
             drop(metadata);
             defaultSink.clear();
@@ -395,6 +415,56 @@ struct PipeWireBackend::Impl {
         spa_hook_remove(&m->listener);
         pw_proxy_destroy(m->proxy);
         m.reset();
+    }
+
+    static void drop(Card& c) {
+        if (!c.proxy) return;
+        spa_hook_remove(&c.listener);
+        pw_proxy_destroy(c.proxy);
+        c.proxy = nullptr;
+    }
+
+    void bindCard(uint32_t id) {
+        auto c = std::make_unique<Card>();
+        c->impl = this;
+        c->proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Device, PW_VERSION_DEVICE, 0));
+        if (!c->proxy) return;
+        static const pw_device_events events = [] {
+            pw_device_events e{};
+            e.version = PW_VERSION_DEVICE_EVENTS;
+            e.param = [](void* data, int, uint32_t id, uint32_t, uint32_t, const spa_pod* param) {
+                if (id != SPA_PARAM_EnumProfile || !param) return;
+                int32_t index = -1;
+                const char* name = nullptr;
+                if (spa_pod_parse_object(param, SPA_TYPE_OBJECT_ParamProfile, nullptr, SPA_PARAM_PROFILE_index, SPA_POD_Int(&index),
+                                         SPA_PARAM_PROFILE_name, SPA_POD_String(&name)) >= 0 && name)
+                    static_cast<Card*>(data)->profiles[name] = index;
+            };
+            return e;
+        }();
+        auto* device = reinterpret_cast<pw_device*>(c->proxy);
+        pw_device_add_listener(device, &c->listener, &events, c.get());
+        uint32_t ids[] = {SPA_PARAM_EnumProfile};
+        pw_device_subscribe_params(device, ids, 1);
+        pw_device_enum_params(device, 0, SPA_PARAM_EnumProfile, 0, UINT32_MAX, nullptr);
+        cards[id] = std::move(c);
+    }
+
+    CallCard::Outcome route(bool car) {
+        if (cards.empty()) return CallCard::Outcome::NoCard;
+        const std::string name = car ? carProfile : "off";
+        for (auto& [id, c] : cards) {
+            const auto p = c->profiles.find(name);
+            if (p == c->profiles.end()) continue;
+            uint8_t buffer[256];
+            spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+            const auto* pod = static_cast<const spa_pod*>(spa_pod_builder_add_object(
+                &b, SPA_TYPE_OBJECT_ParamProfile, SPA_PARAM_Profile, SPA_PARAM_PROFILE_index, SPA_POD_Int(p->second),
+                SPA_PARAM_PROFILE_save, SPA_POD_Bool(false)));
+            pw_device_set_param(reinterpret_cast<pw_device*>(c->proxy), SPA_PARAM_Profile, 0, pod);
+            return CallCard::Outcome::Done;
+        }
+        return CallCard::Outcome::Failed;
     }
 
     void bindMetadata(uint32_t id, std::unique_ptr<Metadata>& into) {
@@ -691,6 +761,16 @@ bool PipeWireBackend::start() {
     pw_thread_loop_unlock(impl_->loop);
     return true;
 }
+
+CallCard::Outcome PipeWireBackend::route(bool car) {
+    if (!impl_->loop) return Outcome::NoCard;
+    pw_thread_loop_lock(impl_->loop);
+    const auto outcome = impl_->route(car);  // no cards while the daemon is away: disconnect() forgets them
+    pw_thread_loop_unlock(impl_->loop);
+    return outcome;
+}
+
+void PipeWireBackend::carProfile(std::string name) { impl_->carProfile = std::move(name); }
 
 void PipeWireBackend::apply(const Command& command) {
     if (!impl_->loop) {

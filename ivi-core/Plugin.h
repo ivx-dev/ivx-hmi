@@ -17,7 +17,8 @@ namespace ivx {
 // Several roles: the part's streams are told apart by their media.role (audiod/README.md).
 struct Service {
     QString unit, socket;
-    QStringList roles;  // none: it makes no sound; no socket: Nina's voice, and what our pages play
+    QStringList roles;  // none: it makes no sound
+    // No socket: Nina's voice, what our pages play, or a part a node plugin asks for by the audio service's node port.
 };
 constexpr auto Assistant = "Assistant";  // the role of Nina's own voice: no plugin may ask for it
 constexpr auto Pages = "ivx-system-ui.service";  // whose processes play what a plugin's page plays (ivi-core/web)
