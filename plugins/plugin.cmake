@@ -73,6 +73,20 @@ function(ivx_plugin_version out manifest)
     set(${out} ${CMAKE_MATCH_1} PARENT_SCOPE)
 endfunction()
 
+set(IVX_LASTING_IN ${CMAKE_CURRENT_LIST_DIR}/lasting.cmake.in CACHE INTERNAL "")
+# A library in the view's folder that is linked never to be unloaded (-z nodelete) outlives its plugin's exchange: the plugin says so in its
+# plugin.yaml, `  restart: true` in `view:`, and gets a new start of the System UI. Looked at as it is installed, after all of the folder.
+function(ivx_plugin_lasting name manifest)
+    file(STRINGS ${manifest} said REGEX "^  restart: true *(#.*)?$")
+    if(said)
+        return()
+    endif()
+    set(IVX_LASTING_NAME ${name})
+    set(IVX_LASTING_FOLDER ${CMAKE_INSTALL_FULL_DATADIR}/ivx/plugins/${name}/view)
+    configure_file(${IVX_LASTING_IN} ${CMAKE_CURRENT_BINARY_DIR}/${name}-lasting.cmake @ONLY)
+    install(SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/${name}-lasting.cmake)
+endfunction()
+
 function(ivx_plugin name)
     cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES;ENV;UNITS" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
@@ -114,6 +128,8 @@ function(ivx_plugin name)
     add_custom_command(TARGET ${view} POST_BUILD VERBATIM COMMAND sh -euc
         "syms=$('${CMAKE_READELF}' -W --dyn-syms \"$1\"); bad=$(echo \"$syms\" | awk '($5 == \"GLOBAL\" && $7 != \"UND\" && $8 ~ /^_ZN5theia7runtime/) || $5 == \"UNIQUE\" {print $8}' | head -n 3); [ -z \"$bad\" ] || { echo \"$1 has a runtime of its own or could never be unloaded: $bad\" >&2; exit 1; }"
         sh $<TARGET_FILE:${view}>)
+
+    cmake_language(EVAL CODE "cmake_language(DEFER CALL ivx_plugin_lasting [[${name}]] [[${here}/plugin.yaml]])")
 
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})

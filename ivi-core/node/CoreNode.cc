@@ -152,11 +152,12 @@ public:
         node_.state().live = [this](const char* what, const char* name) {
             system_ivi_core_CarPluginAnswer out{};
             const auto from = std::chrono::steady_clock::now();
-            const auto told = std::make_shared<std::promise<QString>>();
+            const auto told = std::make_shared<std::promise<std::pair<QString, bool>>>();
             auto answer = told->get_future();
-            if (live) live(QString::fromUtf8(what), QString::fromUtf8(name), [told](const QString& why) { told->set_value(why); });
+            if (live) live(QString::fromUtf8(what), QString::fromUtf8(name), [told](const QString& why, bool anew) { told->set_value({why, anew}); });
             const bool came = live && answer.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
-            const auto why = came ? answer.get() : QStringLiteral("the System UI did not say in time that it is done");
+            const auto [why, anew] = came ? answer.get() : std::pair(QStringLiteral("the System UI did not say in time that it is done"), false);
+            out.anew = anew;
             out.reason = why.isEmpty() ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
             put(out.said, why);
             // How long this node's thread was held: no other question to it is answered meanwhile.

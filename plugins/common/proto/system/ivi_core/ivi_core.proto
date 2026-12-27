@@ -42,6 +42,7 @@ message CarPluginLive {
 message CarPluginAnswer {
     system_ivx_plugin.PluginReason reason = 1;
     string said = 2;
+    bool anew = 3;
 }
 
 message CarOffer {

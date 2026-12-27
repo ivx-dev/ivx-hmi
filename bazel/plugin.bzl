@@ -74,6 +74,6 @@ def plugin_folder(name, plugin, package, protos, view = None, nina = [], web = [
             {view}
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
             rm -r $$dir
-        """.format(keys = keys, plugin = plugin, view = "v=$$(sed -n 's/^version: *\"\\{0,1\\}\\([A-Za-z0-9.+_-]*\\).*/\\1/p' $(execpath plugin.yaml)); [ -n \"$$v\" ]; install -D -m 0644 $(execpath %s) $$to/view/$$(uname -m)/$$v/$$(basename $(execpath %s))" % (view, view) if view else "", settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina]), web = " ".join(["$(execpath %s)" % f for f in web])),
+        """.format(keys = keys, plugin = plugin, view = "if readelf -dW $(execpath %s) | grep -q NODELETE && ! grep -q '^  restart: true' $(execpath plugin.yaml); then echo '%s: its view stays in the System UI (nodelete), and plugin.yaml does not say restart: true' >&2; exit 1; fi; v=$$(sed -n 's/^version: *\"\\{0,1\\}\\([A-Za-z0-9.+_-]*\\).*/\\1/p' $(execpath plugin.yaml)); [ -n \"$$v\" ]; install -D -m 0644 $(execpath %s) $$to/view/$$(uname -m)/$$v/$$(basename $(execpath %s))" % (view, plugin, view, view) if view else "", settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina]), web = " ".join(["$(execpath %s)" % f for f in web])),
         visibility = ["//visibility:public"],
     )

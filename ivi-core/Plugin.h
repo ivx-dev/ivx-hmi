@@ -67,6 +67,7 @@ struct PluginManifest {
     QString persona;     // `kind: persona`: whom it lets stand in for Nina. Files only; Nina reads them, Core shows nothing
     bool rules = false;  // it brings rules for Nina (`skill`)
     QString library;  // absolute, inside the plugin's directory
+    bool restart = false;  // `view.restart`: a library of its view stays in the process, so another version waits for the System UI's next start
     QString qml;      // the module in the library's resources; empty: all of its panels are the page
     QStringList needs;
     std::map<QString, QStringList> services;  // name -> the roles asked for, or none

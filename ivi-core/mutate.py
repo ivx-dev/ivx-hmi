@@ -71,6 +71,8 @@ M = [
  (R, "live: exchanged without letting the former go", "emit leaving(name);\n", "", "live_ui"),
  (R, "live: taken out, it is still in the list", "entries_.erase(name);\n        reach();", "reach();", "live_ui"),
  (R, "live: a feature's library stays", "setLoadHints({})", "setLoadHints(QLibrary::PreventUnloadHint)", "live_ui"),
+ (R, "live: one that keeps a library is exchanged", "if (entry->plugin->restart) return stays(name, done);\n    emit leaving", "emit leaving", "live_ui"),
+ (R, "live: one that keeps a library is let go", "if (entry->plugin->restart) return stays(name, done);\n    whenReleased", "whenReleased", "live_ui"),
  (R, "live: what the process said is thrown away", "entries_.erase(name);\n        reach();", "starts_.erase(find(name)->plugin->id);\n        entries_.erase(name);\n        reach();", "//tests/node-plugin:live_test"),
  ("ivi-core/node/CoreNode.cc", "live: a refusal is told as done", "out.reason = why.isEmpty() ? ", "out.reason = true ? ", "//tests/node-plugin:live_test"),
 ]

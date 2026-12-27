@@ -140,6 +140,8 @@ private:
     Entry* find(const QString& id) const;
     Found admit(const QString& path, const QString& name, const Platform& offered);  // reads one plugin, and takes it
     void readAgain(const QString& name, Changed done);
+    bool lasting(const QString& name) const;                   // its view.restart: it is neither exchanged nor let go while this runs
+    void stays(const QString& name, const Changed& done);
     void whenReleased(Entry& entry, std::function<void()> then);
     void reach();
     QStringList roots_;

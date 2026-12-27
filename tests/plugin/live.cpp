@@ -160,5 +160,12 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.core.state("radio") == ivx::Registry::State::Active; }) && mapped("libradio-app.so"));
     CHECK(shell.core.setEnabled("radio", false) && wait([&] { return shell.core.state("radio") == ivx::Registry::State::Disabled; }) && !mapped("libradio-app.so"));
     std::puts("PASS LIVE-07 a feature's library is not mapped after its release");
+
+    // LIVE-08
+    if (!said->of("test-radio").name.isEmpty()) CHECK(change(Out, "test-radio") == "");
+    CHECK(lay("0.2.0", Tree + "  restart: true\n") && change(Add, "test-radio") == "" && open("far"));
+    for (const auto what : {Replace, Out}) CHECK(change(what, "test-radio").contains("view.restart"));
+    CHECK(host.active() == "test-radio.full" && host.view("test-radio") == "far" && shell.item("launcher.test-radio") && mapped("/test-radio/"));
+    std::puts("PASS LIVE-08 one that keeps a library is neither exchanged nor let go, and stands as it was");
     return 0;
 }

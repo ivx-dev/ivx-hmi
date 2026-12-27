@@ -1,0 +1,8 @@
+# Run by the plugin's `install` (plugin.cmake, ivx_plugin_lasting).
+file(GLOB_RECURSE libraries "$ENV{DESTDIR}@IVX_LASTING_FOLDER@/*.so*")
+foreach(library IN LISTS libraries)
+    execute_process(COMMAND "@CMAKE_READELF@" -dW "${library}" OUTPUT_VARIABLE dynamic COMMAND_ERROR_IS_FATAL ANY)
+    if(dynamic MATCHES "NODELETE")
+        message(FATAL_ERROR "@IVX_LASTING_NAME@: ${library} stays in the System UI (nodelete), and plugin.yaml does not say `  restart: true` in `view:`")
+    endif()
+endforeach()

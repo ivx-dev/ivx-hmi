@@ -59,6 +59,8 @@ view:
   icon: radio
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
+  restart: true                 # only with a library beside its view that is linked never to be unloaded (a type of Qt's, threads): another
+                                # version of it comes with a new start of the System UI, not in place. plugins/plugin.cmake refuses one that does not say it
   menu:                         # its menu, a tree (ivx-docs IVX-HMI-VIEW §3): the root is the plugin; a node a button in its launcher's ellipse
     card: false                 # the root has no page of its own (default true): a press opens its first node with one
     items:                      # in their order, to three levels below the root, at most 8 under one node, ids unique in the tree

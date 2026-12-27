@@ -426,11 +426,21 @@ void Registry::whenReleased(Entry& entry, std::function<void()> then) {
     entry.stop(State::Registered);
 }
 
+bool Registry::lasting(const QString& name) const {
+    const auto* entry = find(name);
+    return entry && entry->plugin && entry->plugin->restart;
+}
+
+void Registry::stays(const QString& name, const Changed& done) {
+    QTimer::singleShot(0, this, [done, why = name + " keeps a library in the System UI (view.restart): it changes when that starts again"] { done(why); });
+}
+
 void Registry::replace(const QString& name, Changed done) {
     auto* entry = find(name);
     if (!entry && turnedAway_.count(name)) return readAgain(name, std::move(done));  // the version before was refused
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
+    if (entry->plugin->restart) return stays(name, done);
     emit leaving(name);
     whenReleased(*entry, [this, name, done = std::move(done)] {
         // Within one turn of the event loop: who looks at the list sees the plugin in its place all the time.
@@ -448,6 +458,7 @@ void Registry::takeOut(const QString& name, Changed done) {
     if (!entry && turnedAway_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
+    if (entry->plugin->restart) return stays(name, done);
     whenReleased(*entry, [this, name, done = std::move(done)] {
         // What its process said of itself is kept: it says it once, and may run on until the plugin is put back. Another one says it anew.
         nodes_->forget(*find(name)->plugin);
@@ -512,8 +523,9 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     nodes_->pluginAsked = [this](const QString& id, bool configured) {
         QMetaObject::invokeMethod(this, [this, id, configured] { configured ? emit configure(id) : restart(id); }, Qt::QueuedConnection);
     };
-    nodes_->live = [this](const QString& what, const QString& name, Changed done) {
-        QMetaObject::invokeMethod(this, [this, what, name, done = std::move(done)]() mutable {
+    nodes_->live = [this](const QString& what, const QString& name, std::function<void(const QString&, bool)> told) {
+        QMetaObject::invokeMethod(this, [this, what, name, told = std::move(told)] {
+            Changed done = [this, what, name, told](const QString& why) { told(why, !why.isEmpty() && what != "add" && lasting(name)); };
             if (what == "add") add(name, std::move(done));
             else if (what == "replace") replace(name, std::move(done));
             else if (what == "remove") takeOut(name, std::move(done));

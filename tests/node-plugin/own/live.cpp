@@ -66,5 +66,10 @@ int main(int argc, char** argv) {
     std::printf("its node's thread was held for %d ms in the middle, %d ms at most\n", held[10], held[19]);
     CHECK(held[19] < 1000);
     std::puts("PASS LV-05 twenty in a row, and IVI Core is the same process");
+
+    // One whose view keeps a library in the process (view.restart): told apart from any other refusal, and as it was.
+    CHECK(write(yaml, QByteArray(good).replace("\nview:\n", "\nview:\n  restart: true\n")) && plugins("replace", "counter") == 0 && rig.show(counter, "full"));
+    CHECK(plugins("replace", "counter") == 3 && plugins("remove", "counter") == 3 && plugins("add", "counter") == 1 && rig.show(counter, "full"));
+    std::puts("PASS LV-07 one that changes only with a new start of the System UI is told by a number of its own");
     return 0;
 }

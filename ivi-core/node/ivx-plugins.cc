@@ -1,5 +1,6 @@
 // ivx-plugins add|replace|remove NAME: the installer (ivx-bundle) tells IVI Core that it has laid a plugin, laid another version of it, or
-// takes it away (ivx-docs, IVX-HMI-LIVE). 0: it can be shown now, or is gone; 1: not, and stderr says why; 2: that is no such command.
+// takes it away (ivx-docs, IVX-HMI-LIVE). 0: it can be shown now, or is gone; 1: not, and stderr says why; 2: that is no such command;
+// 3: nothing is changed, for this plugin changes only with a new start of the System UI (view.restart in its plugin.yaml).
 #include "NodeRef.hh"
 #include "TipcMux.hh"
 
@@ -26,7 +27,7 @@ int tell(const system_ivi_core_CarPluginLive& m) {
     const bool answered = r.tag == rt::CallTag::Reply;
     if (answered && r.reply.reason == system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK) return 0;
     std::fprintf(stderr, "ivx-plugins: %s %s: %s\n", m.what, m.name, answered ? r.reply.said : "the System UI does not answer");
-    return 1;
+    return answered && r.reply.anew ? 3 : 1;
 }
 
 int main(int argc, char** argv) {

@@ -79,7 +79,8 @@ public:
     std::function<void(const QString& plugin, bool configure)> pluginAsked;
     // The installer has laid a plugin ("add"), another version of it ("replace"), or takes it away ("remove"). `done` is called once, on
     // any thread, with the reason when it could not be; empty: it is done.
-    std::function<void(const QString& what, const QString& name, std::function<void(const QString& why)> done)> live;
+    // `anew`: it takes a new start of the System UI (view.restart).
+    std::function<void(const QString& what, const QString& name, std::function<void(const QString& why, bool anew)> done)> live;
 };
 
 // Null in a build without Theia.
