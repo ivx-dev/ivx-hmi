@@ -158,7 +158,7 @@ void WeatherPlugin::init(WeatherPluginState& s) {
     if (standIn) rt::process_logger().warn("STAND-IN: the forecast is an invented one, from " + s.from);
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.1.0", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.2.0", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     rt::post_info(*this, "tick");

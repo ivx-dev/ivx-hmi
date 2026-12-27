@@ -1,6 +1,6 @@
 name: videos
 id: 17                     # ivx manifests/addresses.yaml
-version: 0.1.0
+version: 0.2.0
 category: services
 description: films from YouTube, while the car is parked
 targets: [ivx]

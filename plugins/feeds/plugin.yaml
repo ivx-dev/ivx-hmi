@@ -1,6 +1,6 @@
 name: feeds
 id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.1
+version: 0.2.0
 category: services/information
 description: the news of four publishers, as they publish it
 targets: [ivx]

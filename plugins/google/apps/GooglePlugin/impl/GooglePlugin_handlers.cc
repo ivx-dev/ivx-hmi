@@ -120,7 +120,7 @@ void GooglePlugin::init(GooglePluginState& s) {
     look(s);
     s.told = words(whole(s));
     pg_watch<GoogleState>([this] { rt::post_info(*this, "listeners"); });
-    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "google", s.start, "0.1.0", ""});
+    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "google", s.start, "0.2.0", ""});
     rt::post_info(*this, "tick");
 }
 
