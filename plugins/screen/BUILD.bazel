@@ -2,6 +2,8 @@ load("@ivx_hmi//bazel:node.bzl", "node_messages")
 load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
+exports_files(["nina/prompt.md", "nina/tools.yaml"])  # for //plugins:screen_views_test
+
 # screen.tar: what is installed below /usr/share/ivx/plugins.
 plugin_folder(
     name = "screen",

@@ -37,5 +37,24 @@ py_test(
     ],
 )
 
+# Nina's screen tool and prompt name every view a manifest declares (IVX-HMI-BAR: she opens what she attends to).
+py_test(
+    name = "screen_views_test",
+    size = "small",
+    srcs = ["screen_views_test.py"],
+    args = [
+        "$(rootpath @screen//:nina/prompt.md)",
+        "$(rootpath @screen//:nina/tools.yaml)",
+        "$(rootpath @agenda//:plugin.yaml)",
+        "$(rootpath @timers//:plugin.yaml)",
+    ],
+    data = [
+        "@agenda//:plugin.yaml",
+        "@screen//:nina/prompt.md",
+        "@screen//:nina/tools.yaml",
+        "@timers//:plugin.yaml",
+    ],
+)
+
 exports_files(["INTERFACE"])
 exports_files(glob(["template-web/*"]))

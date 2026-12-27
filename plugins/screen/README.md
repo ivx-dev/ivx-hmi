@@ -15,6 +15,10 @@ She is answered when it is so on the screen, or after 1.2 s that it did not come
 while the car is not known to be parked (`SCREEN_ONLY_PARKED`), and it does not come up later by itself. Nothing is started: to
 play a film stays the button on it.
 
+She turns the screen to what she attends to (ivx-docs IVX-HMI-BAR §2): a view's word (calendar, todo, notes, timers,
+seats, doors, charging) opens that view directly, as its button does; her prompt says when. `//plugins:screen_views_test`
+checks that every view a manifest declares is a word her prompt and tool name.
+
 After a change of `nina/`: `plugins/build-rules screen`, `scripts/nina-check screen`, `scripts/with-nina screen` (her side, with
 the real Nina), and `//tests/plugin:pane_ui_test` (the shell's).
 
