@@ -112,9 +112,10 @@ Item {
     // wakes. After a reply she may smile. With her voice off, her face "speaks" her written reply as long as saying it
     // would take. No depth map, or no shader (Qt's software renderer): the frames crossfade and sway as the CSS face.
     readonly property var st: Presenter.status
-    // The car rests as Live's still screen does (nina-card.js, still): not awake is asleep, though her mind's link stays open to
-    // hear her name, unless she speaks or replies (a note told asleep).
-    readonly property bool asleep: !st.awake && (car ? !st.speaking && !st.replying : !st.mind)
+    // She rests as Live's still screen does (nina-card.js, still): not awake is asleep, though her mind's link stays open to
+    // hear her name, unless she speaks or replies (a note told asleep). On a desk as in the car: one code, the car's
+    // stillness in Nina Qt too (the user, 27 December 2026; before it a desk rested only with her mind away).
+    readonly property bool asleep: !st.awake && !st.speaking && !st.replying
     // Asleep and her eyes closed: a still picture. No timer runs and nothing is drawn until she wakes.
     property bool rests: false
     readonly property bool moves: motion.running || blinker.running || mouther.running || blinkOff.running || blinkAgain.running || smileOff.running
@@ -293,10 +294,10 @@ Item {
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("nina-qt: her face's shader:", log)
     }
-    Rectangle { // the car: she sleeps, and her picture is as dark as her orb
+    Rectangle { // she sleeps, and her picture is as dark as her orb (the car's, on a desk too)
         objectName: "asleep-veil"
         anchors.fill: parent
-        visible: face.car && face.asleep && base.there
+        visible: face.asleep && base.there
         color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.45)
     }
     Rectangle { // darker at the top (her bar) and at the bottom (nina-card.js .face::after)

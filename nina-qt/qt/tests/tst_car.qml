@@ -415,6 +415,22 @@ TestCase {
         tryVerify(() => !view.moves, 4000);
         swaps.target = null;
     }
+    // On a desk as in the car (the user, 27 December 2026): asleep with her mind's link open she rests, dimmed, and no
+    // frame is drawn. CONTROL: awake she moves.
+    function test_11c_onADeskAsleepNothingMovesEither() {
+        car = createTemporaryObject(carC, tc);
+        tryVerify(() => Presenter.up);
+        const here = asleepWith({ awake: true, mind: true });
+        liveStatus(here);
+        const view = createTemporaryObject(anyFaceC, tc, { car: false, firstMs: 100 });
+        const veil = findChild(view, "asleep-veil");
+        tryVerify(() => view.moves && !veil.visible, 5000, "CONTROL: awake on a desk, she moves");
+        liveStatus(asleepWith({ mind: true }));
+        tryVerify(() => view.rests && !view.moves, 4000, "on a desk asleep, her mind's link open: she rests");
+        verify(veil.visible, "dimmed as in the car");
+        liveStatus(here);
+        tryVerify(() => view.moves && !veil.visible, 1000, "awake within a moment");
+    }
     // "asleep through Google: one word and a cloud, on the phone's screen too" (the car's screen here)
     function test_12_live_asleepThroughGoogleOneWordAndACloud() {
         car = createTemporaryObject(carC, tc);
