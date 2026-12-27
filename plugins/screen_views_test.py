@@ -55,6 +55,11 @@ class ScreenViews(unittest.TestCase):
             tools = f.read()
         self.assertEqual(unnamed(declared | ELSEWHERE, prompt, tools), [])
 
+    def test_her_prompt_is_not_too_long(self):
+        # nina-car core/carcore/port/pack.go, maxPrompt: with one byte more she refuses the whole plugin, and has no
+        # screen at all. It had 2423 from 27 to 28 December 2026.
+        self.assertLessEqual(os.path.getsize(PROMPT), 2048)
+
     def test_control_a_view_she_does_not_name_is_found(self):
         manifest = "view:\n  views:\n    - {id: radar, name: Radar}\n    - {id: calendar, name: Calendar}\n  icon: x\n"
         self.assertEqual(views(manifest), {"radar", "calendar"})
