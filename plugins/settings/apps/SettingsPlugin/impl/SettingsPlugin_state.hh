@@ -15,6 +15,9 @@ struct SettingsPluginState {
     std::string start;
     uint64_t number = 0;
     bool quiet = false, greet = false;  // do not disturb, her greeting
+    // The car's software, as her answers from UCM would say it (/api/software); a test moves it (test_software).
+    std::string step = "up_to_date", runs = "ivx-1.4.0", offered, reason, parked = "true", refuse, valid = "true";
+    bool silent = false;  // UCM does not answer
     std::unique_ptr<ivx::plugin::Attach> core;
 };
 

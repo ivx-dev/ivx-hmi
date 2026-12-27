@@ -14,6 +14,10 @@ answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes
 the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`) without Her models: plugins, who is here, Nina, the
 sound bubble, and a plugin's own card of settings.
 
+One card is the car's own and not Live's: `ivx-software-card`, after Live's, the car's software and its update (IVX-PLT-UPD v0.1, §6).
+`car.js` puts it there; it asks Nina `/api/software` through her transport as Live's cards ask her, and she asks Theia's UCM. IVI Core
+is not on the path. The stand-in answers it as she does, and the test moves its steps.
+
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
 list. In a car without a marketplace they are `builtin`. With one (`market/README.md`) they have Live's own buttons: Install for what the signed listing offers,
 Upgrade, Uninstall, Restart; a plugin that belongs to the car (`removable: false`) is one that "ships with her", without Uninstall. The switch for on and off

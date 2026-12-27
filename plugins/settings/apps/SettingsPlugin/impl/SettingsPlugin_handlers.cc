@@ -1,5 +1,6 @@
 // The stand-in for Nina's node, for the tests: her panel's answers as far as her settings card asks them, for "do not
 // disturb" and her greeting, and her state for all five; and what a test wants to see arrive: `test_long`, `test_miss`.
+// The car's software (/api/software) as her answers from UCM would say it, moved by the test (`test_software`).
 #include "lib/SettingsPlugin.hh"
 
 #include "model.h"
@@ -13,6 +14,19 @@ using State = SettingsPluginState;
 
 template <size_t N> void put(char (&to)[N], std::string_view from) { to[from.copy(to, N - 1)] = '\0'; }
 template <class B> void fill(B& to, std::string_view from) { to.size = pb_size_t(from.copy(reinterpret_cast<char*>(to.bytes), sizeof to.bytes)); }
+
+// A string field of a flat JSON object, as a test writes it ("" none).
+std::string field(std::string_view body, const std::string& name) {
+    const auto key = "\"" + name + "\":\"";
+    const auto at = body.find(key);
+    if (at == body.npos) return {};
+    const auto from = at + key.size(), to = body.find('"', from);
+    return std::string(body.substr(from, to == body.npos ? 0 : to - from));
+}
+std::string software(const State& s) {
+    return "{\"valid\":" + s.valid + ",\"runs\":\"" + s.runs + "\",\"offered\":\"" + s.offered + "\",\"step\":\"" + s.step + "\",\"reason\":\"" + s.reason +
+           "\",\"checked_at\":1798360000,\"at\":1798360005" + (s.parked.empty() ? "" : ",\"parked\":" + s.parked) + "}";
+}
 
 std::string settings(const State& s) {
     return std::string("\"dnd\":{\"on\":") + (s.quiet ? "true" : "false") + ",\"spans\":[]},\"greet\":" + (s.greet ? "true" : "false");
@@ -63,6 +77,29 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
         fill(out.body, "{\"facts\":{\"personas\":{\"active\":\"nina\",\"voices\":[],\"list\":[{\"name\":\"nina\",\"said\":\"Nina\",\"voice\":\"Aoede\",\"moods\":[\"calm\"]}]},\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + ",\"task_models\":{\"all\":[\"google/one\",\"google/two\"],\"active\":[\"google/one\"],\"thinking\":\"low\"}"
             ",\"market\":{\"available\":[{\"name\":\"recipes\",\"description\":\"What to cook\",\"version\":\"1.0.0\",\"installed\":true}],\"installed\":[{\"name\":\"recipes\",\"marketplace\":\"nina\",\"version\":\"1.0.0\"}],\"marketplaces\":[]}"
             "}},\"prefs\":{\"bubble\":1.5,\"bubble_slope\":0},\"choices\":{},\"does\":[\"dnd\",\"dnd_spans\",\"look\",\"greet\",\"persona\",\"persona_voice\",\"bubble\",\"sample\",\"task_models\",\"plugin_enable\"]}");
+    } else if (path == "/api/software" && s.silent) {
+        out.status = 503;
+        fill(out.body, "{\"error\":\"the update service does not answer\"}");
+    } else if (path == "/api/software" && has("\"do\":\"state\"")) {
+        fill(out.body, software(s));
+    } else if (path == "/api/software" && has("\"do\":\"check\"")) {
+        s.step = "checking";
+        fill(out.body, "{\"accepted\":true,\"reason\":\"\"}");
+    } else if (path == "/api/software" && has("\"do\":\"install\"")) {
+        const bool refused = !s.refuse.empty() || field(body, "release") != s.offered;
+        if (!refused) s.step = "downloading";
+        fill(out.body, std::string("{\"accepted\":") + (refused ? "false" : "true") + ",\"reason\":\"" + (refused ? (s.refuse.empty() ? "not the release offered" : s.refuse) : "") + "\"}");
+    } else if (path == "/api/do" && has("\"test_software\"")) {
+        for (const char* name : {"step", "runs", "offered", "reason", "parked", "refuse", "valid"}) {
+            const auto key = std::string("\"") + name + "\":\"";
+            if (body.find(key) != body.npos) {
+                auto& to = std::string_view(name) == "step" ? s.step : std::string_view(name) == "runs" ? s.runs : std::string_view(name) == "offered" ? s.offered
+                         : std::string_view(name) == "reason" ? s.reason : std::string_view(name) == "parked" ? s.parked : std::string_view(name) == "valid" ? s.valid : s.refuse;
+                to = field(body, name);
+            }
+        }
+        s.silent = has("\"silent\":true");
+        fill(out.body, "{\"ok\":true}");
     } else if (path == "/api/do" && has("\"test_long\"")) {
         tell("{\"ev\":\"x\",\"long\":\"" + std::string(39970, 'x') + "\"}");
         fill(out.body, "{\"long\":\"" + std::string(39980, 'x') + "\"}");

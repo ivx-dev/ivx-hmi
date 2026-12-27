@@ -15,6 +15,7 @@ KEPT = "plugins/common/Kept.cc"
 FEEDS = "plugins/feeds/apps/FeedsPlugin/impl/FeedsPlugin_handlers.cc"
 WATCH = "ivi-core/node/SupervisorWatch.cc"
 SETTINGS, SETTINGS_VIEW = "plugins/common/Settings.h", "plugins/common/SettingsView.h"
+CARJS = "plugins/settings/web/car.js"
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
 M = [
  (COUNTER, "a plugin that never attaches", "    s.attach = ", "    if (false) s.attach = "),
@@ -29,6 +30,17 @@ M = [
  (SETTINGS, "a setting out of its limits is taken", "if (!wrong_.empty()) return Set::Wrong;", ""),
  (SETTINGS, "a setting is not kept", "if (!file_.write(lines)) return Set::NotKept;", ""),
  (SETTINGS, "one setting's bad value is not set back", "        settings::reset(value, kind);\n            if (was", "        if (was"),
+ (CARJS, "the software card: a step not known is said as up to date", "unknown: s => `Software ${s.runs || \"unknown\"}` + checked(s),", "unknown: s => `Software ${s.runs || \"unknown\"} · up to date` + checked(s),"),
+ (CARJS, "the software card: valid false is not heeded", "const shut = s?.valid === false ", "const shut = false "),
+ (CARJS, "the software card: not on the page", "    settings.append(card)\n", ""),
+ (CARJS, "the software card: hidden by the car's style", "[data-plugin], ivx-software-card)", "[data-plugin])"),
+ (CARJS, "the software card: the state is not read when it is made", "            this.read()\n        }\n        part(", "        }\n        part("),
+ (CARJS, "the software card: not asked again while a step is under way", "if (UnderWay.includes(this.step) && !document.hidden) this.next", "if (false) this.next"),
+ (CARJS, "the software card: the button stays on while a step is under way", "go.disabled = UnderWay.includes(this.step) || !park.hidden", "go.disabled = !park.hidden"),
+ (CARJS, "the software card: another release is asked for", "{do: \"install\", release: this.offered}", "{do: \"install\", release: \"\"}"),
+ (CARJS, "the software card: not parked is not heeded", "park.hidden = !(this.step === \"offered\" && s.parked === false)", "park.hidden = true"),
+ (CARJS, "the software card: UCM's reason is not shown", "r?.accepted ? \"\" : r?.reason || \"\"", "\"\""),
+ (CARJS, "the software card: UCM's silence is not said", "sentence(s?.error || \"the update service does not answer\")", "\"\""),
  (SETTINGS_VIEW, "what a panel does not name is set too", "    m.settings = now.reply.settings;\n", ""),
  (COUNTER, "a new setting is not told to the panels", "        ++s.revision;  // so", "        // so"),
  ("plugins/web_radio/plugin.yaml", "a folder is forgotten in plugin.yaml", "  folders: [run] ", "  folders: [] "),

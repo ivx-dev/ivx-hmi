@@ -89,15 +89,15 @@ int main(int argc, char** argv) {
     CHECK(core.ask("size settings 1280 340") == "ok");
     const QString card = "document.querySelector('nina-settings-card')?.shadowRoot?.querySelector('%1')";
     const auto part = [&](const char* name, const char* of) { return card.arg(name) + "?." + of; };
-    const QString shown = "[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5) + (c.dataset.plugin ? ':' + c.dataset.plugin : '')).join()";
+    const QString shown = "[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.replace(/^(nina|ivx)-|-card$/g, '') + (c.dataset.plugin ? ':' + c.dataset.plugin : '')).join()";
     CHECK(says(part(".persona", "options.length"), "2") && js(part(".dndw", "checked")) == "false");
-    CHECK(says(shown, "plugins,persona,settings,bubble"));
+    CHECK(says(shown, "plugins,persona,settings,bubble,software"));
     // One that comes later has its card then: Live makes it as the page begins, so the page begins again.
     CHECK(rig.show(rig.plugin("counter"), "full") && core.ask("hide counter") == "ok");
-    CHECK(says(shown, "plugins,persona,settings,bubble,plugin-settings:counter"));
+    CHECK(says(shown, "plugins,persona,settings,bubble,plugin-settings:counter,software"));
     CHECK(says(part(".persona", "options.length"), "2"));
     CHECK(js("location.pathname + location.search") == "/live/side.html?page=settings" && js("document.querySelector('nav').checkVisibility()") == "false");
-    CHECK(js("document.querySelector('section.page.on').children.length") == "9");  // Live has made its own too; they are not shown
+    CHECK(js("document.querySelector('section.page.on').children.length") == "10");  // Live has made its own too; they are not shown
     CHECK(js("innerWidth + ' ' + innerHeight") == "1280 340" && js("(p => p.scrollHeight > p.clientHeight && getComputedStyle(p).overflowY)(document.querySelector('section.page.on'))") == "auto");
     CHECK(js("Object.keys(__ninaStreams).length") == "1" && js("__ninaStreams[location.origin] === __ninaTransport.stream()") == "true");
     CHECK(says(card.arg(".bg img") + "?.naturalWidth > 0", "true") && js(card.arg(".icon ha-icon") + "?.querySelector('svg') !== null") == "true");
@@ -319,6 +319,90 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return js("(at => at && Math.max(...at.split(',')) / (" + plan + ".querySelector('canvas').width / 5) < .8)(" + out + ")") == "true"; }, 3000));
     CHECK(core.ask("grab settings nina-waves") == "ok");
     std::puts("PASS NS-13 the settings stand on the screen: the waves about her move, the memory stays, and a finger moves the bubble by its edge only");
+
+    // The car's own card, last after Live's: its software as UCM says it, asked of Nina (/api/software, IVX-PLT-UPD v0.1 §6).
+    // Her stand-in answers as she does from UCM, and the test moves UCM (test_software). What the card says: its line, its
+    // button (off: pressed in vain), the parked note, the answer to a press.
+    const QString soft = "(globalThis.sw = () => document.querySelector('ivx-software-card')?.shadowRoot,"
+        " globalThis.swsaid = () => (r => r && [r.querySelector('.line').textContent, r.querySelector('.go').hidden ? '-' : r.querySelector('.go').textContent + (r.querySelector('.go').disabled ? ' off' : ''),"
+        "   r.querySelector('.park').hidden ? '' : r.querySelector('.park').textContent, r.querySelector('.msg').textContent].join('|'))(sw()),"
+        " globalThis.ucm = more => __ninaTransport.call('', '/api/do', {action: 'test_software', ...more}), globalThis.reread = () => document.dispatchEvent(new Event('visibilitychange')),"
+        " globalThis.reads = 0, globalThis.swWas = __ninaTransport.call,"
+        " __ninaTransport.call = (at, path, body, ...more) => (path === '/api/software' && body?.do === 'state' && ++reads, swWas(at, path, body, ...more)), 1)";
+    const auto tap = [&] { js("(sw().querySelector('.go').click(), 1)"); };
+    const auto still = [&] {  // no more reads: none for three seconds
+        const auto n = js("reads");
+        rig.wait([] { return false; }, 3000);
+        return js("reads") == n;
+    };
+    const auto grab = [&](const char* name) {  // the card in sight, then its picture
+        js("(document.querySelector('ivx-software-card').scrollIntoView({block: 'start'}), 1)");
+        rig.wait([] { return false; }, 1000);
+        return core.ask(QString("grab settings ") + name) == "ok";
+    };
+    js(soft);
+    CHECK(says("[...document.querySelector('section.page[data-path=settings]').children].at(-1).localName", "ivx-software-card"));
+    CHECK(says("swsaid().startsWith('Software ivx-1.4.0 \u00b7 up to date, checked ') && swsaid().endsWith('|Check for update||')", "true"));
+    CHECK(says("document.querySelector('ivx-software-card').checkVisibility()", "true") && still() && grab("ivx-software"));
+    std::puts("PASS NS-17 the car's software card, after Live's: up to date, as UCM says it, with Check for update; nothing asked again");
+
+    tap();
+    CHECK(says("swsaid()", "Asking for an update\u2026|Check for update off||"));
+    const auto first = js("reads").toInt();
+    js("ucm({step: 'offered', offered: 'ivx-1.5.0'})");
+    CHECK(says("swsaid()", "ivx-1.5.0 is ready to install|Update||") && js("reads").toInt() > first);
+    tap();
+    CHECK(says("swsaid()", "Downloading ivx-1.5.0\u2026|Update off||"));
+    js("ucm({step: 'installing'})");
+    CHECK(says("swsaid()", "Installing ivx-1.5.0. Do not switch the car off.|Update off||"));
+    js("ucm({step: 'done', runs: 'ivx-1.5.0', offered: ''})");
+    CHECK(says("swsaid()", "Updated to ivx-1.5.0|Check for update||") && still());
+    std::puts("PASS NS-18 Check, then Update of what is offered: while a step is under way the button is off and the card asks every 2 s, then no more");
+
+    js("ucm({step: 'offered', offered: 'ivx-1.6.0', parked: 'false'})");
+    js("reread()");
+    CHECK(says("swsaid()", "ivx-1.6.0 is ready to install|Update off|Park the car to update|") && grab("ivx-software-park"));
+    tap();
+    rig.wait([] { return false; }, 1000);
+    js("(swWas('', '/api/software', {do: 'state'}).then(s => globalThis.now = s.step), 1)");
+    CHECK(says("now", "offered") && js("swsaid()") == "ivx-1.6.0 is ready to install|Update off|Park the car to update|");
+    js("ucm({parked: '', refuse: 'the car is not parked'})");
+    js("reread()");
+    CHECK(says("swsaid()", "ivx-1.6.0 is ready to install|Update||"));
+    tap();
+    CHECK(says("swsaid()", "ivx-1.6.0 is ready to install|Update||the car is not parked"));
+    std::puts("PASS NS-19 not parked by her word: Update is off and says why; no word: UCM refuses, and its reason is shown as it is");
+
+    js("ucm({refuse: '', parked: 'true', step: 'installing'})");
+    js("(location.reload(), 1)");
+    rig.wait([] { return false; }, 1500);
+    CHECK(says("document.querySelector('ivx-software-card')?.shadowRoot.querySelector('.line').textContent", "Installing ivx-1.6.0. Do not switch the car off."));
+    js(soft);
+    CHECK(says("swsaid()", "Installing ivx-1.6.0. Do not switch the car off.|Update off||"));
+    js("ucm({step: 'failed', runs: 'ivx-1.5.0', reason: 'the bundle did not verify'})");
+    CHECK(says("swsaid()", "The update did not go in: the bundle did not verify. The car runs ivx-1.5.0.|Check for update||") && still());
+    std::puts("PASS NS-20 the page is loaded again in the middle of an install: the card reads the state anew and follows it to its end");
+
+    js("ucm({silent: true})");
+    js("reread()");
+    CHECK(says("swsaid()", "The update service does not answer.|-||"));
+    js("ucm({step: 'no_server', reason: 'no route to the server'})");
+    js("reread()");
+    CHECK(says("swsaid()", "The update server cannot be reached: no route to the server|Check for update||"));
+    std::puts("PASS NS-21 UCM silent: the card says so; the server unreachable: UCM's words");
+
+    js("ucm({step: 'unknown', runs: 'ivx-1.5.0', reason: ''})");
+    js("reread()");
+    CHECK(says("swsaid().startsWith('Software ivx-1.5.0, checked ') && swsaid().endsWith('|Check for update||') && !swsaid().includes('up to date')", "true"));
+    std::puts("PASS NS-22 the step not known: the software that runs and when it was checked, and nothing said of being up to date");
+
+    js("ucm({valid: 'false', reason: 'this car is updated at its workshop'})");
+    js("reread()");
+    CHECK(says("swsaid()", "this car is updated at its workshop|-||"));
+    js("ucm({valid: 'true', step: 'up_to_date'})");
+    js("reread()");
+    CHECK(says("swsaid().startsWith('Software ivx-1.5.0 \u00b7 up to date, checked ') && swsaid().endsWith('|Check for update||')", "true"));
+    std::puts("PASS NS-23 a car with no update a person starts (valid false): UCM's reason and no button; valid again, the card as before");
     CHECK(rig.supervisor->end());
     return 0;
 }

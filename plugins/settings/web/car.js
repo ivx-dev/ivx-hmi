@@ -4,7 +4,8 @@
 //   - her transport (/-/nina.js, before this), with the plugins of this car as data in the fields that Live has for its own;
 //   - one style: Live's tabs and the cards that only a host has are not shown, and the Plugins card's list is not a box that
 //     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026);
-//   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does.
+//   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does;
+//   - one card of the car's own after Live's, ivx-software-card: the car's software and its update, asked of Nina.
 "use strict"
 ;(() => {
 const hers = globalThis.__ninaTransport, stream = new EventTarget()
@@ -26,7 +27,7 @@ const there = new Promise(yes => {
 const cards = ["nina-plugins-card", "nina-persona-card", "nina-settings-card", "nina-bubble-card"]
 const notHere = ["nina-android"]
 const style = new CSSStyleSheet()
-style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin]), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
+style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin], ivx-software-card), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
 { display: none !important; }
 html, body { font-family: "Roboto Flex", sans-serif; }
 nina-plugins-card { --list-height: none; }`)
@@ -275,6 +276,86 @@ ivx.addEventListener("point", ({detail: {name}}) => {
     }
     go()
 })
+
+// The car's own card, not Live's, last on the settings page: the car's software as Theia's UCM says it, asked of Nina
+// (/api/software, IVX-PLT-UPD v0.1 §6). She answers and acts, UCM judges; the card holds nothing but what is on its screen.
+// While a step is under way and the page is seen, it asks again every 2 s. An install may restart the page: the card then
+// reads anew. A Nina that does not answer for it (an older one: 404, "not in the car") has no card. It is Live's Base
+// (window.Nina, once Live has begun) and is put after Live's cards, which are not touched.
+const UnderWay = ["checking", "downloading", "installing"]
+const when = seconds => new Date(seconds * 1000).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})
+const checked = s => s.checked_at ? `, checked ${when(s.checked_at)}` : ""
+const Said = {
+    unknown: s => `Software ${s.runs || "unknown"}` + checked(s),
+    up_to_date: s => `Software ${s.runs || "unknown"} · up to date` + checked(s),
+    checking: () => "Asking for an update…",
+    offered: s => `${s.offered} is ready to install`,
+    downloading: s => `Downloading ${s.offered}…`,
+    installing: s => `Installing ${s.offered}. Do not switch the car off.`,
+    done: s => `Updated to ${s.runs}`,
+    failed: s => `The update did not go in: ${s.reason}. The car runs ${s.runs}.`,
+    no_server: s => `The update server cannot be reached: ${s.reason}`,
+}
+const sentence = why => why.charAt(0).toUpperCase() + why.slice(1) + "."
+const software = (...asked) => globalThis.__ninaTransport.call("", "/api/software", ...asked)
+let notHers = false     // she said that it is not hers: no card
+function softwareCard(Base) {
+    customElements.define("ivx-software-card", class extends Base {
+        get css() { return ".line { margin: 2px 0 8px; } button:disabled { opacity: .45; }" }
+        setConfig(c) {
+            this.c = c
+            const at = this.frame("explain", 2, "mdi:account-cog", "Software", "the car's own, and its updates")
+            at.innerHTML = '<div class="line"></div><button class="go" hidden></button><div class="note park" hidden>Park the car to update</div><div class="note err msg"></div>'
+            const icon = document.createElement("span")     // Live's drawings have none for it: one in their stroke
+            icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
+            this.root.querySelector(".icon ha-icon").replaceWith(icon)
+            this.root.querySelector(".icon").addEventListener("click", event => event.stopImmediatePropagation(), true)     // nothing larger
+            this.root.querySelector(".go").addEventListener("click", () => this.press())
+            this.read()
+        }
+        part(name) { return this.root.querySelector(name) }
+        async read() {
+            clearTimeout(this.next)
+            const s = await software({do: "state"}).catch(() => ({gone: true}))
+            if (!this.isConnected) return
+            if (s?.error === "not in the car" || s?.error === "not in a car") return void (notHers = true, this.remove())
+            if (!s?.gone) this.show(s)      // Nina away a moment (she or the page restarts): what is on screen stays
+            if (UnderWay.includes(this.step) && !document.hidden) this.next = setTimeout(() => this.read(), 2000)
+        }
+        show(s) {
+            const shut = s?.valid === false     // this car has no update a person starts: UCM's reason, and no button
+            const go = this.part(".go"), park = this.part(".park"), say = shut ? null : Said[s?.step]
+            this.step = say ? s.step : ""
+            this.offered = s?.offered
+            this.part(".line").textContent = shut ? s.reason || "" : say ? say(s) : sentence(s?.error || "the update service does not answer")
+            go.hidden = !say
+            go.textContent = ["offered", "downloading", "installing"].includes(this.step) ? "Update" : "Check for update"
+            park.hidden = !(this.step === "offered" && s.parked === false)
+            go.disabled = UnderWay.includes(this.step) || !park.hidden
+        }
+        async press() {
+            const go = this.part(".go"), msg = this.part(".msg")
+            go.disabled = true
+            msg.textContent = ""
+            const r = await software(this.step === "offered" ? {do: "install", release: this.offered} : {do: "check"})
+                .catch(() => ({error: "Nina does not answer"}))
+            if (!this.isConnected) return
+            msg.textContent = r?.error ? sentence(r.error) : r?.accepted ? "" : r?.reason || ""
+            await this.read()
+        }
+    })
+}
+const placing = setInterval(() => {
+    const settings = document.querySelector("section.page[data-path=settings]"), Base = window.Nina?.Base
+    if (!settings || !Base || !settings.children.length) return
+    clearInterval(placing)
+    if (notHers) return
+    if (!customElements.get("ivx-software-card")) softwareCard(Base)
+    const card = document.createElement("ivx-software-card")
+    card.setConfig({})
+    settings.append(card)
+}, 200)
+document.addEventListener("visibilitychange", () => document.hidden || document.querySelector("ivx-software-card")?.read())
 
 // The waves about her in the bubble's drawing. Live changes three circles' radius for every picture; each time the engine lays the
 // drawing out anew, and what that leaves it does not collect by itself, for the script's own memory is small: 65 MiB a minute at 60
