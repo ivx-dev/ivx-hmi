@@ -151,6 +151,7 @@ public:
         // On the node's thread, which waits for the Qt thread. That never waits for this one while it runs: only for a view's own.
         node_.state().live = [this](const char* what, const char* name) {
             system_ivi_core_CarPluginAnswer out{};
+            const auto from = std::chrono::steady_clock::now();
             const auto told = std::make_shared<std::promise<QString>>();
             auto answer = told->get_future();
             if (live) live(QString::fromUtf8(what), QString::fromUtf8(name), [told](const QString& why) { told->set_value(why); });
@@ -158,6 +159,10 @@ public:
             const auto why = came ? answer.get() : QStringLiteral("the System UI did not say in time that it is done");
             out.reason = why.isEmpty() ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
             put(out.said, why);
+            // How long this node's thread was held: no other question to it is answered meanwhile.
+            std::fprintf(stderr, "plugin %s: %s, %lld ms%s%s\n", name, what,
+                         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from).count()),
+                         why.isEmpty() ? "" : ": ", out.said);
             return out;
         };
         node_.state().market = [] {

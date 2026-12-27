@@ -1,6 +1,9 @@
 // A plugin exchanged while IVI Core runs, whole: its real view by Theia's loader, its process under the supervisor, and the installer's
 // own command, ivx-plugins (ivx-docs IVX-HMI-LIVE). The last argument is that command.
 #include "Rig.h"
+#include <QRegularExpression>
+#include <algorithm>
+#include <vector>
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
@@ -52,8 +55,16 @@ int main(int argc, char** argv) {
     CHECK(QDir().rename(QFileInfo(view).path() + "/9.9.9", view) && write(yaml, good) && plugins("replace", "counter") == 0 && rig.show(counter, "full"));
     std::puts("PASS LV-04 a version that does not come up fails the command, and the former one laid again is taken");
 
-    for (int n = 0; n < 20; ++n) CHECK(plugins("replace", "counter") == 0);
+    rig.core->logged.clear();
+    for (int n = 0; n < 20; ++n) CHECK(plugins("replace", "counter") == 0 && (n % 2 || rig.show(counter, "full")));  // shown, and not
     CHECK(rig.show(counter, "full") && rig.core->process.processId() == pid);
+    std::vector<int> held;      // IVI Core's node answers nobody else meanwhile
+    static const QRegularExpression line("plugin counter: replace, ([0-9]+) ms");
+    for (auto all = line.globalMatch(QString::fromUtf8(rig.core->logged)); all.hasNext();) held.push_back(all.next().captured(1).toInt());
+    CHECK(held.size() == 20);
+    std::sort(held.begin(), held.end());
+    std::printf("its node's thread was held for %d ms in the middle, %d ms at most\n", held[10], held[19]);
+    CHECK(held[19] < 1000);
     std::puts("PASS LV-05 twenty in a row, and IVI Core is the same process");
     return 0;
 }
