@@ -839,6 +839,41 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return healthy() && nina.shown(); }, 6000));
     std::puts("PASS NINA-P11 contract 2: her state in the top bar, home, small and a tap on her on her asking");
 
+    {   // Contract 4: after "speaks 3" the System UI says "speaks 4"; then her look (the person's choice) and the car's day or
+        // night move the Appearance, as its two slots do. A line of it before the ready line, another word, another case or
+        // more words is a protocol failure, and changes nothing.
+        auto& look = shell.appearance;
+        const auto heard = [&] {
+            QFile file(fixtureDir + "/heard");
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const int fourRestarts = nina.restarts();
+        CHECK(wait([&] { return heard() == "speaks 2\nspeaks 3\nspeaks 4\n"; }) && healthy());  // one of contract 3 ignores it
+        CHECK(look.choose("auto") && look.sense("NIGHT") && look.mode() == "night");
+        const auto told = [&](const QByteArray& m, auto so) { return mode(m) && (nudge(), wait([&] { return so() && healthy(); })); };
+        CHECK(told("daynight-day", [&] { return look.daylight() == "DAY" && look.mode() == "day" && shell.window->color() == QColor("#fdf6e3"); }));  // Auto follows it
+        CHECK(told("look-dark", [&] { return look.choice() == "dark" && look.mode() == "night"; }));
+        CHECK(told("daynight-night", [&] { return look.daylight() == "NIGHT"; }) && told("daynight-day", [&] { return look.daylight() == "DAY"; }));
+        CHECK(look.mode() == "night");  // Dark holds against it
+        CHECK(told("look-light", [&] { return look.choice() == "light" && look.mode() == "day"; }));
+        CHECK(told("daynight-night", [&] { return look.daylight() == "NIGHT"; }) && look.mode() == "day");  // so does Light
+        CHECK(told("look-auto", [&] { return look.choice() == "auto" && look.mode() == "night" && shell.window->color() == QColor("#002b36"); }));
+        CHECK(nina.restarts() == fourRestarts);
+        for (const QByteArray m : {"early-look-dark", "early-daynight-day", "look-Light", "look-light now", "daynight-DAY", "daynight-dusk"}) {
+            const int r = nina.restarts();
+            CHECK(mode(m));
+            if (!m.startsWith("early-")) nudge();
+            else CHECK(::kill(nina.pid(), SIGKILL) == 0 && wait([&] { return nina.restarts() > r; }));  // the next process says it before ready
+            const int failed = r + (m.startsWith("early-") ? 2 : 1);
+            CHECK(wait([&] { return nina.restarts() == failed; }) && nina.error().startsWith(QString::fromLatin1("unexpected line: " + m.mid(m.startsWith("early-") ? 6 : 0, 4))));
+            CHECK(look.choice() == "auto" && look.daylight() == "NIGHT");
+            CHECK(wait(healthy, 6000));
+            QTest::qWait(900);  // healthy longer than timing.healthy: the backoff starts again at 0.25 s
+        }
+        std::puts("PASS NINA-P12 contract 4: speaks 4 after 3; her look and the car's day or night move the Appearance, Auto follows, "
+                  "Light and Dark hold; early, unknown, wrong-case and longer lines are protocol failures");
+    }
+
     // An invalid manifest on the configured component: a state of its own, not
     // the shell-only mode; L8 still works on the layout alone.
     nina.stop();

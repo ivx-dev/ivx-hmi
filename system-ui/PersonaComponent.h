@@ -57,6 +57,11 @@ namespace ivx::ui {
 //   Contract 3, as 2 (after its line "speaks 2" the System UI says "speaks 3"):
 //   component -> System UI:  step left | step right    two fingers went that way over her window (gesture/Swipe.h). What comes of it is
 //              the System UI's to say, as of a swipe over its own
+//   Contract 4, as 3 (after its line "speaks 3" the System UI says "speaks 4"):
+//   component -> System UI:  look auto|light|dark    the person's appearance (Settings › Appearance, kept in her profile):
+//              Appearance::choose. Light and Dark hold against day and night; Auto follows it
+//   component -> System UI:  daynight day|night      the car's VSS Vehicle.Cabin.Infotainment.HMI.DayNightMode, as she hears
+//              it by her vehicle link: Appearance::sense(DAY|NIGHT). Another word, another case or more words is a protocol failure
 //   The System UI closes stdin to stop the component, and kills it after 1 s.
 //   Under AGL the compositor positions the window by appId (agl-shell); the
 //   component still applies size and visibility and reports them.
@@ -114,6 +119,8 @@ signals:
     void changed();
     void asked(const QString& what);  // home | small | settings | hear
     void stepped(const QString& way);  // left | right
+    void looked(const QString& choice);  // auto | light | dark
+    void daynight(const QString& daylight);  // DAY | NIGHT
     void applied(quint64 revision);  // the latest placement was answered (validly or not)
 
 private:

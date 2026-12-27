@@ -85,6 +85,9 @@ struct Shell {
     }
 #endif
     PersonaComponent persona;  // Nina: mandatory, started with L8, not discovered by Core
+    // Contract 4: she tells the person's look and the car's day or night.
+    QMetaObject::Connection looked = QObject::connect(&persona, &PersonaComponent::looked, &appearance, &Appearance::choose);
+    QMetaObject::Connection sensed = QObject::connect(&persona, &PersonaComponent::daynight, &appearance, &Appearance::sense);
     bool hasPersona = false;
     QQmlApplicationEngine engine;
     QQuickWindow* window = nullptr;

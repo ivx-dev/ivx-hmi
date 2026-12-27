@@ -5,11 +5,15 @@
 # only: the component gets a minimal environment.
 d=$NINA_FIXTURE_DIR
 echo start >> "$d/starts"
+: > "$d/heard"
 read mode < "$d/mode"
 if [ "$mode" = noready ]; then
     while read line; do :; done
     exit 0
 fi
+case $mode in  # early-look-dark: "look dark" before the ready line, once
+    early-*) l=${mode#early-}; echo ok > "$d/mode"; echo "${l%%-*} ${l#*-}" ;;
+esac
 case $mode in
     nopos*) echo "ivx.persona/1 ready ivx-nina nopos" ;;
     *) echo "ivx.persona/1 ready ivx-nina" ;;
@@ -17,6 +21,7 @@ esac
 while read cmd rev x y w h v; do
     read mode < "$d/mode"
     if [ "$cmd" = speaks ]; then
+        echo "speaks $rev" >> "$d/heard"
         case $mode in
             state-*) echo "state ${mode#state-}" ;;
         esac
@@ -35,6 +40,8 @@ while read cmd rev x y w h v; do
         silent) ;;
         state-*) echo "applied $rev $x $y $w $h $v"; echo "state ${mode#state-}" ;;
         ask-*) echo "applied $rev $x $y $w $h $v"; echo ok > "$d/mode"; echo "ask ${mode#ask-}" ;;
+        look-*) echo "applied $rev $x $y $w $h $v"; echo ok > "$d/mode"; echo "look ${mode#look-}" ;;
+        daynight-*) echo "applied $rev $x $y $w $h $v"; echo ok > "$d/mode"; echo "daynight ${mode#daynight-}" ;;
         crash) exit 3 ;;
         long) printf 'applied %s %0300d\n' "$rev" 0 ;;
         flood) while :; do printf 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; done ;;

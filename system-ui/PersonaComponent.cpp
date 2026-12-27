@@ -206,7 +206,7 @@ void PersonaComponent::readLines() {
             readyTimeout_.stop();
             healthy_.start(timing_.healthy);
             set("ready");
-            process_.write("speaks 2\nspeaks 3\n");  // one of contract 2 ignores the second
+            process_.write("speaks 2\nspeaks 3\nspeaks 4\n");  // one of a lower contract ignores the newer lines
             sync();
             continue;
         }
@@ -224,6 +224,15 @@ void PersonaComponent::readLines() {
         }
         if (parts.size() == 2 && parts[0] == "step" && ready() && (parts[1] == "left" || parts[1] == "right")) {
             emit stepped(parts[1]);
+            continue;
+        }
+        static const QStringList looks{"auto", "light", "dark"};
+        if (parts.size() == 2 && parts[0] == "look" && ready() && looks.contains(parts[1])) {
+            emit looked(parts[1]);
+            continue;
+        }
+        if (parts.size() == 2 && parts[0] == "daynight" && ready() && (parts[1] == "day" || parts[1] == "night")) {
+            emit daynight(parts[1] == "day" ? QStringLiteral("DAY") : QStringLiteral("NIGHT"));  // VSS DayNightMode's words
             continue;
         }
         if (parts.size() != 7 || parts[0] != "applied" || !ready())

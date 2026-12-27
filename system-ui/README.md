@@ -65,11 +65,11 @@ made of two words from outside, by two slots that are also the tests' hook:
 
 - `choose(auto|light|dark)`: the person's setting. The settings card (plugins/settings/web/car.js) asks Nina,
   `/api/appearance {do: "state"}` → `{choice}` and `{do: "set", choice}` → `{done: true, choice}` or `{done: false, reason}`; she keeps
-  it in the one profile. How she tells the System UI is not wired yet: IVI Core's screen node (ivi-core/node/CoreNode.cc) or the
-  persona contract (`PersonaComponent`) would carry a line such as `look auto|light|dark`; the owner rules which.
+  it in the one profile. She tells the System UI over her component's contract, version 4: `look auto|light|dark`.
 - `sense(DAY|NIGHT)`: VSS `Vehicle.Cabin.Infotainment.HMI.DayNightMode`, from a provider of the sun's position (not in this
-  repository), with its hysteresis about sunrise and sunset and no change in a tunnel. The System UI has no Databroker client: who
-  relays it (Nina by her vehicle link, or the provider by the same channel as the choice) is open.
+  repository), with its hysteresis about sunrise and sunset and no change in a tunnel. The System UI has no Databroker client: Nina
+  relays it, by her vehicle link, over the same contract: `daynight day|night`. Until her view says these lines, the System UI
+  stays on Auto, dark.
 
 Light and Dark hold against DayNightMode until Auto is chosen again; Auto follows it, and is dark until it is heard. Nothing is kept
 across a restart of the System UI: Nina tells it again.
@@ -92,6 +92,13 @@ is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Contract 2**, after our `speaks 2`: `state asleep|awake|hearing|speaking|away`, shown by her orb among the tabs while she is
   small (grey asleep or away, which it also says; a ring while she hears, breathing while she speaks), and `ask home`, `ask small`, `ask settings`, `ask hear` from the buttons on her picture and a tap on it: requests to L8
   with the origin `persona`. Until her view has those buttons nothing on the screen makes her small.
+- **Contract 3**, after our `speaks 3`: `step left`, `step right`, two fingers over her window (see the swipe below).
+- **Contract 4**, after our `speaks 4`: `look auto|light|dark`, the person's appearance, and `daynight day|night`, the car's
+  DayNightMode, given to `Appearance::choose` and `Appearance::sense(DAY|NIGHT)` (see "Day and night" above). Another word, another
+  case, more words or one of these lines before our `speaks 4` is a protocol failure, as any unexpected line is.
+
+We say `speaks 2`, `speaks 3` and `speaks 4` together, right after her ready line; a component of a lower contract ignores the newer
+lines and never says theirs.
 
 The manifest's `exec` is an absolute path, and the manifest may set `NINA_*`
 variables only. Her process does not inherit the System UI's environment, only
