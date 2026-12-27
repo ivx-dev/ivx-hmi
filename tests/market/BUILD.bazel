@@ -19,13 +19,14 @@ qt_build(
     ]),
 )
 
-# The marketplace's program: who may ask, the listing, every refusal, install, update, remove, and what vanishes.
+# The marketplace's program: who may ask, the listing, every refusal, install, update, remove, and what vanishes; schema 3 and the
+# one redirect; the development door, and the program built without it.
 sh_test(
     name = "market_test",
     size = "medium",
     srcs = ["//tests/plugin:run.sh"],
-    args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)"],
-    data = [":market_check", "//market:ivx-plugind"],
+    args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)", "$(rootpath //market:closed/ivx-plugind)"],
+    data = [":market_check", "//market:closed/ivx-plugind", "//market:ivx-plugind"],
 )
 
 # The reminder that the public listing ends.
@@ -34,4 +35,12 @@ py_test(
     size = "small",
     srcs = ["ends_test.py"],
     data = ["//market:ends.py"],
+)
+
+# The listing that release.py writes: schema 2 as it was, schema 3 with each package's address and the hosts.
+py_test(
+    name = "release_test",
+    size = "small",
+    srcs = ["release_test.py"],
+    data = ["//market:release.py"],
 )

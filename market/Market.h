@@ -24,19 +24,39 @@ public:
     QString refresh();
     QString install(const QString& name);
     QString remove(const QString& name);
+#ifdef IVX_MARKET_DEV_SOURCE
+    // The development door (README.md): a second marketplace's address, kept; empty: none any more.
+    QString source(const QString& server);
+#endif
 
 private:
     struct Offer {
         QVersionNumber version;
         QString file;
+        QUrl url;  // schema 3: where it is; empty: beside the listing, on its server
         qint64 size = 0;
         QByteArray sha256;
         QString why;  // no version fits: the reason for the newest
     };
+    struct Listed {  // a listing that the car has
+        QJsonObject listing;
+        QString server;       // where its packages lie, beside it
+        bool second = false;  // the development door's
+    };
+    struct Choice {  // of a plugin, the newest version that fits of all the listings
+        Offer offer;
+        QJsonObject entry;
+        Listed from;
+        bool listed = false, current = false;  // in a listing; in one that is valid
+    };
     class Work;  // one request: alone, and written down
 
-    QJsonObject listing() const;  // the one that the car has; empty: none
-    Offer offer(const QJsonObject& entry) const;
+    QJsonObject listing(const char* name = "listing.json") const;  // the one that the car has; empty: none
+    QList<Listed> listings() const;                                 // the car's own marketplace's first
+    QString door() const;                                           // the second marketplace's address; empty: none
+    QJsonObject take(const QString& server, const char* kept, const QString& whose, const QString& ca) const;
+    Offer offer(const QJsonObject& entry, bool urls) const;
+    Choice choose(const QString& name, bool current) const;
     PluginManifest installed(const QString& name) const;  // no name: it is not
     QString bundle(const QStringList& words, QByteArray* out = nullptr) const;  // why not; empty: done
     bool parked() const;

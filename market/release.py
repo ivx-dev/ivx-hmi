@@ -3,15 +3,21 @@
 
     market/release.py plugin --machine x86_64 --qt 6.12.0 -o OUT PACKAGE.rpm...
         one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
-    market/release.py listing --number N [--days N] [--had marketplace.json] [--drop NAME]... -o OUT [PLUGIN.mender...]
+    market/release.py listing --number N [--days N] [--had marketplace.json] [--drop NAME]... [--schema 2|3]
+                              [--url-base URL | --url FILE=URL...] [--host HOST]... -o OUT [PLUGIN.mender...]
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
         --days: when it ends, a year if not said. A new one is signed before that: market/ends.py says when.
         --drop: a plugin of that one which goes. Every car that has it takes it out without a word.
+        --url-base, --url: schema 3, where each package given is: BASE/FILE, or the URL named for that file (a GitHub release's
+        asset). --host: schema 3, a host that a package's address may send the car on to, once (GitHub's object host).
+        --schema: 3 when any of those is given, else 2, which every car reads; a schema 2 listing has no addresses.
 
-A listed version never changes: another file for one that --had has is refused. On the server the .mender files lie side by side.
+A listed version never changes: another file for one that --had has is refused. Without an address the .mender files lie on the
+server beside the listing.
 Needs rpm, rpm2cpio, cpio, PyYAML, and mender-artifact on PATH or in MENDER_ARTIFACT. README.md has the format.
 """
 import argparse
+import urllib.parse
 import datetime
 import gzip
 import hashlib
@@ -93,7 +99,36 @@ def plugin(a):
               {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
 
 
+HOST = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*")
+
+
+def addresses(a):
+    """file name -> its https:// address, of --url-base and --url; and the schema, hosts and all."""
+    named = {}
+    for one in a.url:
+        file, _, url = one.partition("=")
+        if not url:
+            sys.exit(f"--url {one}: FILE=URL")
+        named[file] = url
+    if a.url_base:
+        named |= {f.name: a.url_base.rstrip("/") + "/" + urllib.parse.quote(f.name) for f in a.files}
+    for file, url in named.items():
+        its = urllib.parse.urlsplit(url)
+        if its.scheme != "https" or not its.hostname or its.username or its.fragment:
+            sys.exit(f"{file}: {url} is no https:// address")
+        if file not in {f.name for f in a.files}:
+            sys.exit(f"--url {file}: no such file is given")
+    for host in a.host:
+        if not HOST.fullmatch(host):
+            sys.exit(f"--host {host}: not a host's name")
+    schema = a.schema or (3 if named or a.host else 2)
+    if schema == 2 and (named or a.host):
+        sys.exit("a schema 2 listing has no addresses and no hosts: --schema 3")
+    return named, schema
+
+
 def listing(a):
+    named, schema = addresses(a)
     had = json.loads(a.had.read_text()) if a.had else {"number": 0, "plugins": []}
     if a.number <= had["number"]:
         sys.exit(f"the number has to be above {had['number']}")
@@ -114,6 +149,8 @@ def listing(a):
         needs = {"interface": meta["interface"], "qt": meta["qt"], "needs": its.get("needs", []),
                  "services": [s["name"] for s in (its.get("system") or {}).get("services", [])]}
         package = {"machine": meta["machine"], "file": file.name, "size": file.stat().st_size, "sha256": sum_of(file)}
+        if file.name in named:
+            package["url"] = named[file.name]
         same = [v for v in entry["versions"] if v["version"] == str(its["version"])]
         if not same:
             entry["versions"].append({"version": str(its["version"]), **needs, "packages": [package]})
@@ -124,8 +161,15 @@ def listing(a):
         plugins[its["name"]] = entry
     today = datetime.datetime.now(datetime.timezone.utc).date()
     out = a.o / "marketplace.json"
-    out.write_text(json.dumps({"schema": 2, "number": a.number, "valid_until": str(today + datetime.timedelta(days=a.days)), "categories": CATEGORIES,
-                               "plugins": [plugins[n] for n in sorted(plugins)]}, indent=1) + "\n")
+    whole = {"schema": schema, "number": a.number, "valid_until": str(today + datetime.timedelta(days=a.days)), "categories": CATEGORIES}
+    if schema == 3:
+        whole["hosts"] = sorted(set(had.get("hosts", [])) | set(a.host))
+    else:  # every car reads it, and takes each package from beside it
+        for entry in plugins.values():
+            for version in entry["versions"]:
+                for package in version["packages"]:
+                    package.pop("url", None)
+    out.write_text(json.dumps(whole | {"plugins": [plugins[n] for n in sorted(plugins)]}, indent=1) + "\n")
     write(a.o / "marketplace.mender", f"marketplace-{today:%Y%m%d}", "ivx-marketplace", [out])
 
 
@@ -141,6 +185,11 @@ def main():
     all_.add_argument("--days", type=int, default=365)
     all_.add_argument("--had", type=pathlib.Path)
     all_.add_argument("--drop", action="append", default=[], metavar="NAME")
+    all_.add_argument("--schema", type=int, choices=[2, 3])
+    where = all_.add_mutually_exclusive_group()
+    where.add_argument("--url-base", metavar="URL")
+    where.add_argument("--url", action="append", default=[], metavar="FILE=URL")
+    all_.add_argument("--host", action="append", default=[], metavar="HOST")
     all_.set_defaults(do=listing)
     for s in (one, all_):
         s.add_argument("-o", required=True, type=pathlib.Path)

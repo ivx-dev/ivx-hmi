@@ -1,6 +1,7 @@
 #include "Market.h"
 #include <QDir>
 #include <QFile>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
@@ -8,6 +9,7 @@
 #include <QSet>
 #include <QStorageInfo>
 #include <QTimeZone>
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -22,6 +24,7 @@ constexpr qint64 MaxListing = 4 << 20;
 constexpr qint64 MaxPackage = 1ll << 30;
 constexpr auto Name = "\\A[a-z][a-z0-9-]{0,47}\\z";
 constexpr auto Number = "\\A[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}\\z";
+constexpr auto Host = "\\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\z";
 
 bool is(const QString& text, const char* pattern) { return QRegularExpression(pattern).match(text).hasMatch(); }
 
@@ -46,9 +49,19 @@ QStringList list(const QJsonValue& value) {
     return out;
 }
 
+// The hosts that a package may be sent on to, once (README.md); what is no host's name is not one.
+QStringList hosts(const QJsonValue& value) {
+    QStringList out;
+    for (const auto& one : list(value))
+        if (is(one, Host)) out.append(one);
+    return out;
+}
+
 // Why this is no listing; empty: it is one. Of an entry's versions each is looked at when it is offered.
 QString problem(const QJsonObject& listing) {
-    if (listing["schema"] != 2) return "it is not of schema 2";
+    if (listing["schema"] != 2 && listing["schema"] != 3) return "it is not of schema 2 or 3";
+    if (listing["schema"] == 3 && listing.contains("hosts") && (!listing["hosts"].isArray() || hosts(listing["hosts"]).size() != listing["hosts"].toArray().size()))
+        return "a host that it names is not a host's name";
     if (!listing["number"].isDouble() || listing["number"].toInteger() < 1) return "it has no number";
     if (!QDate::fromString(listing["valid_until"].toString(), Qt::ISODate).isValid()) return "it does not say how long it is valid";
     if (!listing["plugins"].isArray()) return "it has no plugins";
@@ -117,9 +130,34 @@ private:
     int lock_ = -1;
 };
 
-QJsonObject Market::listing() const {
-    const auto out = object(file("listing.json"));
+QJsonObject Market::listing(const char* name) const {
+    const auto out = object(file(name));
     return out.isEmpty() || !problem(out).isEmpty() ? QJsonObject() : out;
+}
+
+QList<Market::Listed> Market::listings() const {
+    QList<Listed> out;
+    if (const auto own = listing(); !own.isEmpty()) out.append({own, object(places_.config)["server"].toString(), false});
+    if (const auto server = door(); !server.isEmpty())
+        if (const auto its = listing("source-listing.json"); !its.isEmpty()) out.append({its, server, true});
+    return out;
+}
+
+#ifdef IVX_MARKET_DEV_SOURCE
+// The development door's address: https://, or http:// to an address of a private network, as a workstation in the lab has.
+static bool opens(const QString& address) {
+    const QUrl url(address, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment()) return false;
+    return url.scheme() == "https" || (url.scheme() == "http" && QHostAddress(url.host()).isPrivateUse());
+}
+#endif
+
+QString Market::door() const {
+#ifdef IVX_MARKET_DEV_SOURCE
+    const auto server = object(file("source.json"))["server"].toString();
+    if (opens(server)) return server;
+#endif
+    return {};
 }
 
 PluginManifest Market::installed(const QString& name) const {
@@ -131,7 +169,7 @@ PluginManifest Market::installed(const QString& name) const {
 }
 
 // The newest version that is for this car: its shell's interface, its Qt, its machine, and the parts that it has.
-Market::Offer Market::offer(const QJsonObject& of) const {
+Market::Offer Market::offer(const QJsonObject& of, bool urls) const {
     const auto device = readDevice(places_.platform);
     if (!device.problem.isEmpty()) return {.why = "this car does not say what it is: " + device.problem};
     const auto services = readPlatform(places_.services, device.facilities).services;
@@ -154,6 +192,12 @@ Market::Offer Market::offer(const QJsonObject& of) const {
             one.file = p["file"].toString();
             one.size = p["size"].toInteger();
             one.sha256 = p["sha256"].toString().toLatin1();
+            // Schema 3: its full address, a GitHub release's asset; by this car's scheme, to a host, and nothing else in it.
+            if (urls && p.contains("url")) {
+                one.url = QUrl(p["url"].toString(), QUrl::StrictMode);
+                if (!one.url.isValid() || one.url.scheme() != places_.scheme || one.url.host().isEmpty() || !one.url.userInfo().isEmpty() || one.url.hasFragment())
+                    one.file.clear();
+            }
         }
         if (one.why.isEmpty() && (!is(one.file, "\\A[A-Za-z0-9][A-Za-z0-9._+-]*\\.mender\\z") || one.size < 1 || one.size > MaxPackage || !is(one.sha256, "\\A[0-9a-f]{64}\\z")))
             one.why = "it has no package for this car";
@@ -166,26 +210,57 @@ Market::Offer Market::offer(const QJsonObject& of) const {
     return no;
 }
 
+// Of every listing that has it (`current`: and is valid), the newest version that fits; where none does, the first one's reason.
+Market::Choice Market::choose(const QString& name, bool current) const {
+    Choice out;
+    for (const auto& one : listings()) {
+        const auto of = entry(one.listing, name);
+        if (of.isEmpty()) continue;
+        out.listed = true;
+        if (current && !valid(one.listing)) continue;
+        out.current = true;
+        const auto best = offer(of, one.listing["schema"] == 3);
+        if (out.entry.isEmpty() || (!best.version.isNull() && (out.offer.version.isNull() || best.version > out.offer.version))) {
+            out.offer = best;
+            out.entry = of;
+            out.from = one;
+        }
+    }
+    return out;
+}
+
 QJsonObject Market::now() const {
     const auto config = object(places_.config);
     const auto has = listing();
+    const auto all = listings();
     const QFileInfo last(file("last.json"));
     const auto ago = last.lastModified().secsTo(QDateTime::currentDateTime());
-    QJsonObject out{{"there", !config["server"].toString().isEmpty()}, {"number", has["number"].toInteger()}, {"valid", !has.isEmpty() && valid(has)},
+    const auto server = door();
+    QJsonObject out{{"there", !config["server"].toString().isEmpty() || !server.isEmpty()}, {"number", has["number"].toInteger()},
+                    {"valid", std::any_of(all.begin(), all.end(), [](const Listed& one) { return valid(one.listing); })},
                     {"last", ago < 120 ? object(last.filePath()) : QJsonObject()}};
+    if (!server.isEmpty()) {
+        const auto its = listing("source-listing.json");
+        out["source"] = QJsonObject{{"server", server}, {"number", its["number"].toInteger()}, {"valid", !its.isEmpty() && valid(its)}};
+    }
     const int lock = ::open(QFile::encodeName(file(".lock")).constData(), O_RDONLY | O_CLOEXEC);
     if (lock >= 0) {
         if (::flock(lock, LOCK_SH | LOCK_NB) != 0) out["doing"] = object(file("doing.json"));
         ::close(lock);
     }
-    QJsonArray all;
-    for (const auto value : has["plugins"].toArray()) {
-        const auto one = value.toObject();
-        const auto best = offer(one);
-        all.append(QJsonObject{{"name", one["name"]}, {"category", one["category"].toString()}, {"about", one["description"].toString().simplified()},
-                               {"removable", one["removable"].toBool(true)}, {"version", best.version.toString()}, {"why", best.why}});
-    }
-    out["plugins"] = all;
+    QJsonArray plugins;
+    QSet<QString> told;
+    for (const auto& listed : all)
+        for (const auto value : listed.listing["plugins"].toArray()) {
+            const auto name = value.toObject()["name"].toString();
+            if (told.contains(name)) continue;
+            told.insert(name);
+            const auto pick = choose(name, false);
+            const auto& one = pick.entry;
+            plugins.append(QJsonObject{{"name", name}, {"category", one["category"].toString()}, {"about", one["description"].toString().simplified()},
+                                       {"removable", one["removable"].toBool(true)}, {"version", pick.offer.version.toString()}, {"why", pick.offer.why}});
+        }
+    out["plugins"] = plugins;
     return out;
 }
 
@@ -217,35 +292,63 @@ void Market::drop(const QString& name) const {
         std::fprintf(stderr, "ivx-plugind: %s cannot be removed\n", qPrintable(kept.filePath()));
 }
 
+// The listing at `server`, as the module takes it, beside the one in `kept`, which it never goes back from; written there.
+QJsonObject Market::take(const QString& server, const char* kept, const QString& whose, const QString& ca) const {
+    const auto path = file("get/marketplace.mender");
+    QFile artifact(path);
+    if (!artifact.open(QIODevice::WriteOnly)) throw Refused(path + " cannot be written: " + artifact.errorString());
+    fetch(QUrl(server + "/marketplace.mender"), MaxListing, artifact, ca);
+    artifact.close();
+    // Whose it is, says the module, with Mender's own tool and the keys of the car's security zone.
+    QByteArray bytes;
+    if (const auto why = bundle({"listing", path}, &bytes); !why.isEmpty()) throw Refused(whose + "'s listing is not taken: " + why);
+    const auto next = QJsonDocument::fromJson(bytes).object();
+    if (const auto why = problem(next); !why.isEmpty()) throw Refused(whose + "'s listing is not taken: " + why);
+    const auto had = listing(kept);
+    const auto number = next["number"].toInteger(), before = had["number"].toInteger();
+    if (number < before) throw Refused(whose + "'s listing is older than the one that this car has");
+    if (number == before && next != had) throw Refused(whose + " has two listings of one number");
+    write(file(kept), bytes);
+    return next;
+}
+
 QString Market::refresh() {
     Work work(*this, "refresh", {});
     return work.run([&]() -> QString {
         const auto config = object(places_.config);
-        const auto server = config["server"].toString();
-        if (server.isEmpty()) throw Refused("this car has no marketplace");
-        if (QUrl(server).scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
-        const auto path = file("get/marketplace.mender");
-        QFile artifact(path);
-        if (!artifact.open(QIODevice::WriteOnly)) throw Refused(path + " cannot be written: " + artifact.errorString());
-        fetch(QUrl(server + "/marketplace.mender"), MaxListing, artifact, config["ca"].toString());
-        artifact.close();
-        // Whose it is, says the module, with Mender's own tool and the keys of the car's security zone.
-        QByteArray bytes;
-        if (const auto why = bundle({"listing", path}, &bytes); !why.isEmpty()) throw Refused("the marketplace's listing is not taken: " + why);
-        const auto next = QJsonDocument::fromJson(bytes).object();
-        if (const auto why = problem(next); !why.isEmpty()) throw Refused("the marketplace's listing is not taken: " + why);
-        const auto had = listing();
-        const auto number = next["number"].toInteger(), before = had["number"].toInteger();
-        if (number < before) throw Refused("the marketplace's listing is older than the one that this car has");
-        if (number == before && next != had) throw Refused("the marketplace has two listings of one number");
-        write(file("listing.json"), bytes);
-        if (!valid(next)) return "the marketplace's listing is out of date: nothing can be installed from it";
-        // What it does not have any more goes, without a word: of what a person added, and only while the car stands.
+        const auto server = config["server"].toString(), second = door();
+        if (server.isEmpty() && second.isEmpty()) throw Refused("this car has no marketplace");
+        // Each is asked, though the other fails; what failed first is what the person reads.
+        QString failed;
+        QList<QJsonObject> taken;
+        const auto look = [&](auto&& act) {
+            try {
+                taken.append(act());
+            } catch (const Refused& refused) {
+                if (failed.isEmpty()) failed = refused.what();
+            }
+        };
+        if (!server.isEmpty()) look([&] {
+            if (QUrl(server).scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
+            return take(server, "listing.json", "the marketplace", config["ca"].toString());
+        });
+        if (!second.isEmpty()) look([&] {
+            try {
+                return take(second, "source-listing.json", "the second marketplace", config["ca"].toString());
+            } catch (const Refused& refused) {
+                const QString why = refused.what();
+                throw Refused(why.startsWith("the second marketplace") ? why : "the second marketplace: " + why);
+            }
+        });
+        if (!failed.isEmpty()) throw Refused(failed);
+        for (const auto& next : taken)
+            if (!valid(next)) return "the marketplace's listing is out of date: nothing can be installed from it";
+        // What none of them has any more goes, without a word: of what a person added, and only while the car stands.
         QByteArray mine;
         if (!parked() || !bundle({"mine"}, &mine).isEmpty()) return "the marketplace is up to date";
         for (const auto& line : QString::fromUtf8(mine).split('\n')) {
             const auto words = line.split(' ');
-            if (words[0] != "added" || !entry(next, words.value(1)).isEmpty()) continue;
+            if (words[0] != "added" || std::any_of(taken.begin(), taken.end(), [&](const QJsonObject& next) { return !entry(next, words.value(1)).isEmpty(); })) continue;
             const auto its = installed(words.value(1));
             if (its.name.isEmpty() || !its.removable) continue;
             try {
@@ -263,25 +366,27 @@ QString Market::install(const QString& name) {
     if (!is(name, Name)) throw Refused("that is no plugin's name");
     Work work(*this, "install", name);
     return work.run([&]() -> QString {
-        const auto has = listing();
-        const auto of = entry(has, name);
-        if (of.isEmpty()) throw Refused(name + " is not in the marketplace");
-        if (!valid(has)) throw Refused("the marketplace's listing is out of date: check again");
-        const auto best = offer(of);
+        const auto pick = choose(name, true);
+        if (!pick.listed) throw Refused(name + " is not in the marketplace");
+        if (!pick.current) throw Refused("the marketplace's listing is out of date: check again");
+        const auto& best = pick.offer;
         if (best.version.isNull()) throw Refused(name + " is not for this car: " + best.why);
         const auto version = best.version.toString();
         const auto had = installed(name);
         if (!had.name.isEmpty() && best.version <= QVersionNumber::fromString(had.version)) throw Refused(name + " " + had.version + " is the newest there is");
         const auto config = object(places_.config);
-        const QUrl from(config["server"].toString() + "/" + best.file);
-        if (from.scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
+        const QUrl from = best.url.isEmpty() ? QUrl(pick.from.server + "/" + best.file) : best.url;
+        if (!pick.from.second && from.scheme() != places_.scheme) throw Refused("the marketplace's address is not " + places_.scheme + "://");
         if (!parked()) throw Refused("only while the car is parked");
         if (const auto left = QStorageInfo(places_.state).bytesAvailable(); left < 4 * best.size)
             throw Refused(QString("there is not enough room: %1 MB are left").arg(left >> 20));
         const auto path = file("get/") + best.file;
         QFile package(path);
         if (!package.open(QIODevice::WriteOnly)) throw Refused(path + " cannot be written: " + package.errorString());
-        const auto hash = fetch(from, best.size, package, config["ca"].toString());
+        // Where it may be sent on to: the hosts of its own listing (schema 3) and of the car's file.
+        auto to = hosts(config["hosts"]);
+        if (pick.from.listing["schema"] == 3) to += hosts(pick.from.listing["hosts"]);
+        const auto hash = fetch(from, best.size, package, config["ca"].toString(), to);
         package.close();
         if (package.size() != best.size || hash != best.sha256) throw Refused(best.file + " is not the file of the listing");
         if (!parked()) throw Refused("only while the car is parked");
@@ -290,6 +395,28 @@ QString Market::install(const QString& name) {
         return name + " " + version + " installed";
     });
 }
+
+#ifdef IVX_MARKET_DEV_SOURCE
+// DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
+// points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
+// Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
+QString Market::source(const QString& address) {
+    Work work(*this, "source", {});
+    return work.run([&]() -> QString {
+        auto server = address;
+        while (server.endsWith('/')) server.chop(1);
+        if (server.isEmpty()) {
+            if (!QFile::remove(file("source.json")) && QFile::exists(file("source.json"))) throw Refused(file("source.json") + " cannot be removed");
+            QFile::remove(file("source-listing.json"));
+            return "the second marketplace is gone";
+        }
+        if (!opens(server)) throw Refused("a second marketplace's address is https://, or http:// to an address of a private network");
+        if (object(file("source.json"))["server"] != server) QFile::remove(file("source-listing.json"));  // another one counts anew
+        write(file("source.json"), QJsonDocument(QJsonObject{{"server", server}}).toJson(QJsonDocument::Compact));
+        return "the second marketplace is " + server + ": it is asked at the next refresh";
+    });
+}
+#endif
 
 QString Market::remove(const QString& name) {
     if (!is(name, Name)) throw Refused("that is no plugin's name");

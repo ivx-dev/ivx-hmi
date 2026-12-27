@@ -1,5 +1,6 @@
 // ivx-plugind (market/README.md), asked as the System UI asks it, over a socket. A shell script stands in for ivx-bundle: it takes for
-// signed what begins with the line SIGNED, and lays a plugin's folder.
+// signed what begins with the line SIGNED, and lays a plugin's folder. The server is a folder, and from MK-08 an https server of
+// this test's, which serves that folder and sends on what it is told to.
 #include "../plugin/Support.h"
 #include "Plugin.h"
 #include <QCoreApplication>
@@ -9,7 +10,16 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QSslCertificate>
+#include <QSslConfiguration>
+#include <QSslKey>
+#include <QSslServer>
+#include <QSslSocket>
+#include <QThread>
 #include <QTimeZone>
+#include <atomic>
+#include <map>
 #include <csignal>
 #include <cstdio>
 #include <pwd.h>
@@ -64,6 +74,7 @@ struct Asked {
         return all.count('\n') == 1 ? QJsonDocument::fromJson(all).object() : QJsonObject{{"broken", QString::fromUtf8(all)}};
     }
 };
+static QJsonObject source(const QByteArray& server) { return Asked("{\"do\": \"source\", \"server\": \"" + server + "\"}\n").answer(); }
 static QJsonObject ask(const QByteArray& what, const QByteArray& name = {}) {
     return Asked("{\"do\": \"" + what + "\"" + (name.isEmpty() ? "" : ", \"name\": \"" + name + "\"") + "}\n").answer();
 }
@@ -92,6 +103,55 @@ static bool refused(const QJsonObject& got, const QString& why, const QStringLis
 // The server is a folder: what a server answers wrong is tests/plugin-tool's, with the same Fetch.cpp.
 static bool serve(const QString& file, const QByteArray& bytes) { return write(root + "/server/" + file, bytes); }
 
+// The folder by https, in a thread of its own: the test waits for the program in a read. A path in `moves` is sent on to its address, with
+// a few bytes of its own that are no part of the file.
+struct Web : QThread {
+    QSslConfiguration tls;
+    QMutex mutex;
+    std::map<QByteArray, QByteArray> moves;
+    QByteArrayList asked;  // HOST PATH
+    std::atomic<int> port{0};
+    void move(const QByteArray& path, const QByteArray& to) {
+        const QMutexLocker lock(&mutex);
+        moves[path] = to;
+    }
+    int times(const QByteArray& line) {
+        const QMutexLocker lock(&mutex);
+        return int(asked.count(line));
+    }
+    bool was(const QByteArray& line) { return times(line) > 0; }
+    void run() override {
+        QSslServer server;
+        server.setSslConfiguration(tls);
+        QObject::connect(&server, &QTcpServer::pendingConnectionAvailable, &server, [&] {
+            while (auto* one = server.nextPendingConnection()) {
+                const auto answer = [this, one] {
+                    if (!one->peek(65536).contains("\r\n\r\n")) return;
+                    const auto in = one->readAll();
+                    const auto path = in.split(' ').value(1);
+                    const auto host = in.mid(in.indexOf("\r\nHost: ") + 8);
+                    const QMutexLocker lock(&mutex);
+                    asked << host.left(host.indexOf(':')) + " " + path;
+                    const auto to = moves.find(path);
+                    QFile file(root + "/server" + path.split('?')[0]);
+                    if (to != moves.end()) one->write("HTTP/1.1 302 Found\r\nLocation: " + to->second + "\r\nContent-Length: 5\r\nConnection: close\r\n\r\nmoved");
+                    else if (path.contains("..") || !file.open(QIODevice::ReadOnly)) one->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    else {
+                        const auto body = file.readAll();
+                        one->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    }
+                    one->disconnectFromHost();
+                };
+                QObject::connect(one, &QTcpSocket::readyRead, one, answer);
+                QObject::connect(one, &QTcpSocket::disconnected, one, &QObject::deleteLater);
+                answer();
+            }
+        });
+        port = server.listen(QHostAddress::LocalHost) ? server.serverPort() : -1;
+        if (port > 0) exec();
+    }
+};
+
 static const char* const Here =
 #if defined(__aarch64__)
     "aarch64";
@@ -100,14 +160,16 @@ static const char* const Here =
 #endif
 
 struct Shop {
+    QString at;  // its folder below the server's
     QJsonArray plugins;
-    int number = 0;
+    int number = 0, schema = 2;
+    QJsonValue hosts;  // schema 3: none, when it is not an array
     QString until = QDateTime::currentDateTimeUtc().date().addDays(365).toString(Qt::ISODate);
-    QByteArray mark = "SIGNED\n";
+    QByteArray mark = "SIGNED\n", packed = "SIGNED\n";  // of the listing; of a package
     QJsonObject version(const QByteArray& name, const QByteArray& v, const QByteArray& flags = {}, const QJsonObject& edit = {}) {
-        const QByteArray bytes = "SIGNED\n" + name + " " + v + "\nname: " + name + "\nversion: " + v + "\ntargets: [ivx]\n" + flags;
+        const QByteArray bytes = packed + name + " " + v + "\nname: " + name + "\nversion: " + v + "\ntargets: [ivx]\n" + flags;
         const auto file = QString::fromUtf8(name + "-" + v + ".mender");
-        if (!serve(file, bytes)) qFatal("no server");
+        if (!serve(at + file, bytes)) qFatal("no server");
         QJsonObject out{{"version", QString::fromUtf8(v)}, {"interface", "0123456789abcdef"}, {"qt", "6.12.0"},
                         {"packages", QJsonArray{QJsonObject{{"machine", Here}, {"file", file}, {"size", bytes.size()}, {"sha256", QString::fromLatin1(sum(bytes))}}}}};
         for (const auto& key : edit.keys()) out[key] = edit[key];
@@ -129,9 +191,21 @@ struct Shop {
     }
     bool publish(int to = 0) {
         number = to ? to : number + 1;
-        return serve("marketplace.mender", mark + QJsonDocument(QJsonObject{{"schema", 2}, {"number", number}, {"valid_until", until}, {"plugins", plugins}}).toJson(QJsonDocument::Compact));
+        QJsonObject listing{{"schema", schema}, {"number", number}, {"valid_until", until}, {"plugins", plugins}};
+        if (hosts.isArray()) listing["hosts"] = hosts;
+        return serve(at + "marketplace.mender", mark + QJsonDocument(listing).toJson(QJsonDocument::Compact));
     }
 };
+// One version whose package is at `url` (schema 3), with the bytes that were served beside the listing, and these nowhere else.
+static QJsonObject addressed(Shop& shop, const QByteArray& name, const QByteArray& url, const QJsonObject& edit = {}) {
+    auto v = shop.version(name, "1.0.0", {}, edit);
+    auto packages = v["packages"].toArray();
+    auto p = packages[0].toObject();
+    p["url"] = QString::fromUtf8(url);
+    packages[0] = p;
+    v["packages"] = packages;
+    return v;
+}
 static QJsonObject offered(const QString& name) {
     for (const auto& one : ask("now")["plugins"].toArray())
         if (one.toObject()["name"] == name) return one.toObject();
@@ -143,8 +217,9 @@ static bool script(const QString& name, const QByteArray& text) {
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    CHECK(argc == 2);
+    CHECK(argc == 3);  // ivx-plugind, and the same without the development door
     tool = argv[1];
+    const QString closed = argv[2];
     root = qEnvironmentVariable("TEST_TMPDIR") + "/market";
     const auto* me = ::getpwuid(::getuid());
     CHECK(me);
@@ -313,5 +388,120 @@ int main(int argc, char** argv) {
     CHECK(!QFile::exists(root + "/plugins/news") && QFile::exists(root + "/plugins/tide/plugin.yaml") && QFile::exists(root + "/plugins/climate/plugin.yaml"));
     CHECK(ask("now")["valid"] == true);
     std::puts("PASS MK-07 what vanished is removed silently; without a network, by a listing that does not count or while driving nothing is");
+
+    // MK-08: schema 3, a package by its full address; and the one redirect, to https://, to a host named, and no second. The server is
+    // localhost, GitHub's object store 127.0.0.1, both this test's.
+    const auto key = root + "/key.pem", cert = root + "/cert.pem";
+    QProcess openssl;
+    openssl.start("/usr/bin/openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext",
+                                       "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert});
+    CHECK(openssl.waitForFinished(30000) && openssl.exitStatus() == QProcess::NormalExit && openssl.exitCode() == 0);
+    Web web;
+    QFile keys(key);
+    CHECK(keys.open(QIODevice::ReadOnly));
+    web.tls = QSslConfiguration::defaultConfiguration();
+    web.tls.setPrivateKey(QSslKey(&keys, QSsl::Rsa));
+    web.tls.setLocalCertificateChain(QSslCertificate::fromPath(cert));
+    web.start();
+    CHECK(QTest::qWaitFor([&] { return web.port != 0; }, 10000) && web.port > 0);
+    const QByteArray port = QByteArray::number(web.port.load()), here = "https://localhost:" + port, store = "https://127.0.0.1:" + port;
+    const auto configure = [&](const QByteArray& more = {}) { return write(root + "/config", "{\"server\": \"" + here + "\", \"ca\": \"" + cert.toUtf8() + "\"" + more + "}"); };
+    const auto fresh = [&] { return shop.publish() && done(ask("refresh"), "up to date"); };
+    scheme = "https";
+    CHECK(configure() && fresh());
+    // Schema 2 as it was: a package beside the listing, whatever address it has besides.
+    shop.put("atlas", {addressed(shop, "atlas", store + "/elsewhere/atlas-1.0.0.mender")});
+    CHECK(fresh() && done(ask("install", "atlas"), "atlas 1.0.0 installed") && web.was("localhost /atlas-1.0.0.mender") && !web.was("127.0.0.1 /elsewhere/atlas-1.0.0.mender"));
+    // Schema 3: from its address, and not from beside the listing; and only by https://.
+    shop.schema = 3;
+    shop.put("comet", {addressed(shop, "comet", store + "/assets/comet-1.0.0.mender")});
+    CHECK(serve("assets/comet-1.0.0.mender", read(root + "/server/comet-1.0.0.mender")) && QFile::remove(root + "/server/comet-1.0.0.mender"));
+    CHECK(fresh() && done(ask("install", "comet"), "comet 1.0.0 installed") && web.was("127.0.0.1 /assets/comet-1.0.0.mender"));
+    shop.put("drift", {addressed(shop, "drift", "http://127.0.0.1:" + port + "/drift-1.0.0.mender")});
+    CHECK(fresh() && refused(ask("install", "drift"), "it has no package for this car", disk()) && offered("drift")["version"] == "");
+    // A release's address on localhost, which sends the car on to `to`; and the bytes in the store.
+    const auto moved = [&](const QByteArray& name, const QByteArray& to) {
+        shop.put(name, {addressed(shop, name, here + "/releases/" + name + "-1.0.0.mender")});
+        web.move("/releases/" + name + "-1.0.0.mender", to);
+        return fresh();
+    };
+    const auto stored = [&](const QByteArray& name, const QByteArray& bytes = {}) {
+        return serve("store/" + name, bytes.isEmpty() ? read(root + "/server/" + name + "-1.0.0.mender") : bytes);
+    };
+    shop.hosts = QJsonArray{"127.0.0.1"};
+    CHECK(moved("dune", store + "/store/dune?signature=x") && stored("dune") && done(ask("install", "dune"), "dune 1.0.0 installed"));
+    CHECK(web.was("localhost /releases/dune-1.0.0.mender") && web.was("127.0.0.1 /store/dune?signature=x"));
+    // The hosts of the car's own file count as the listing's; with none, no redirect is followed.
+    shop.hosts = QJsonValue();
+    CHECK(moved("ember", store + "/store/ember") && stored("ember") && refused(ask("install", "ember"), "ember-1.0.0.mender did not arrive: HTTP 302", disk()));
+    CHECK(configure(", \"hosts\": [\"127.0.0.1\"]") && done(ask("install", "ember"), "ember 1.0.0 installed") && configure());
+    shop.hosts = QJsonArray{"127.0.0.1"};
+    CHECK(moved("fjord", here + "/store/fjord") && stored("fjord") && refused(ask("install", "fjord"), "fjord-1.0.0.mender is sent to localhost, which the marketplace does not name", disk()));
+    web.move("/releases/fjord-1.0.0.mender", "https://unlisted.example/fjord");
+    CHECK(refused(ask("install", "fjord"), "is sent to unlisted.example, which the marketplace does not name", disk()));
+    web.move("/releases/fjord-1.0.0.mender", "http://127.0.0.1:" + port + "/store/fjord");
+    CHECK(refused(ask("install", "fjord"), "is sent elsewhere, and not by https://", disk()));
+    web.move("/releases/fjord-1.0.0.mender", store + "/hop/fjord");
+    web.move("/hop/fjord", store + "/store/fjord");
+    CHECK(refused(ask("install", "fjord"), "is sent on a second time", disk()));
+    web.move("/releases/fjord-1.0.0.mender", store + "/store/fjord");
+    const auto bytes = read(root + "/server/fjord-1.0.0.mender");
+    CHECK(stored("fjord", QByteArray(bytes).replace("fjord 1.0.0", "fjord 1.0.1")) && refused(ask("install", "fjord"), "is not the file of the listing", disk()));
+    CHECK(stored("fjord", bytes + "x") && refused(ask("install", "fjord"), "is larger than the listing says", disk()));
+    CHECK(stored("fjord") && done(ask("install", "fjord"), "fjord 1.0.0 installed"));
+    // What is no host's name is no listing.
+    const auto taken = read(root + "/state/listing.json");
+    shop.hosts = QJsonArray{"objects.githubusercontent.com/x"};
+    CHECK(shop.publish() && refused(ask("refresh"), "a host that it names is not a host's name", disk()) && read(root + "/state/listing.json") == taken);
+    shop.hosts = QJsonArray{"127.0.0.1"};
+    CHECK(fresh());
+    std::puts("PASS MK-08 schema 3 takes a package from its address; one redirect to https:// and a host named; another scheme, host, a second, more bytes or another file are refused");
+
+    // MK-09: the development door, a second marketplace: every check of the car's own, both asked, the higher version of the two.
+    Shop lab;
+    lab.at = "lab/";
+    lab.put("flare", {lab.version("flare", "1.0.0")});
+    lab.put("atlas", {lab.version("atlas", "2.0.0")});
+    lab.put("comet", {lab.version("comet", "0.9.0")});
+    CHECK(lab.publish());
+    const QByteArray door = store + "/lab";
+    CHECK(done(source(door + "/"), QString::fromUtf8("the second marketplace is " + door + ":")) && ask("now")["source"].toObject()["server"] == QString::fromUtf8(door));
+    CHECK(offered("flare").isEmpty() && fresh() && web.was("127.0.0.1 /lab/marketplace.mender"));
+    CHECK(offered("flare")["version"] == "1.0.0" && offered("atlas")["version"] == "2.0.0" && offered("comet")["version"] == "1.0.0");
+    now = ask("now");
+    CHECK(now["source"].toObject()["number"] == 1 && now["source"].toObject()["valid"] == true && now["number"] == shop.number);
+    CHECK(done(ask("install", "atlas"), "atlas 2.0.0 installed") && web.was("127.0.0.1 /lab/atlas-2.0.0.mender") && done(ask("install", "flare"), "flare 1.0.0 installed"));
+    CHECK(fresh() && QFile::exists(root + "/plugins/flare/plugin.yaml"));  // what the second has stays
+    lab.mark = "FORGED\n";
+    CHECK(lab.publish() && refused(ask("refresh"), "the second marketplace's listing is not taken: not signed by this fleet", disk()));
+    lab.mark = "SIGNED\n";
+    CHECK(lab.publish(3) && done(ask("refresh"), "up to date") && lab.publish(2) && refused(ask("refresh"), "the second marketplace's listing is older than the one", disk()));
+    lab.packed = "FORGED\n";
+    lab.put("gale", {lab.version("gale", "1.0.0")});
+    lab.packed = "SIGNED\n";
+    CHECK(lab.publish(4) && done(ask("refresh"), "up to date") && offered("gale")["version"] == "1.0.0" && refused(ask("install", "gale"), "not signed by this fleet", disk()));
+    const auto kept = read(root + "/state/source.json");
+    for (const char* no : {"http://203.0.113.7/lab", "http://lab.example/lab", "ftp://10.11.12.13/lab", "https://", "https://a@127.0.0.1/lab", "lab"})
+        CHECK(refused(source(no), "a second marketplace's address is https://, or http:// to an address of a private network", disk()) && read(root + "/state/source.json") == kept);
+    CHECK(done(source("http://10.11.12.13:8080/lab"), "the second marketplace is http://10.11.12.13:8080/lab:") && !QFile::exists(root + "/state/source-listing.json"));
+    CHECK(offered("gale").isEmpty() && done(source(door), "the second marketplace is") && fresh() && offered("gale")["version"] == "1.0.0");
+    CHECK(done(source(""), "the second marketplace is gone") && !ask("now").contains("source") && !QFile::exists(root + "/state/source.json") && !QFile::exists(root + "/state/source-listing.json"));
+    CHECK(offered("gale").isEmpty() && fresh() && !QFile::exists(root + "/plugins/flare") && QFile::exists(root + "/plugins/atlas/plugin.yaml"));
+    std::puts("PASS MK-09 a second marketplace: added and removed, https:// or http:// to a private network, checked as the car's own, merged by the higher version");
+
+    // MK-10: built without the door, as every car will be: no request, and what was kept is not read.
+    CHECK(write(root + "/state/source.json", "{\"server\": \"" + door + "\"}") && write(root + "/state/source-listing.json", read(root + "/server/lab/marketplace.mender").mid(7)));
+    CHECK(offered("gale")["version"] == "1.0.0");  // the open one reads it
+    const auto opened = tool;
+    tool = closed;
+    CHECK(refused(source(door), "that is no request", disk()) && refused(source(""), "that is no request", disk()));
+    now = ask("now");
+    const auto asked = web.times("127.0.0.1 /lab/marketplace.mender");
+    CHECK(now["there"] == true && !now.contains("source") && offered("gale").isEmpty() && offered("atlas")["version"] == "1.0.0");
+    CHECK(fresh() && web.times("127.0.0.1 /lab/marketplace.mender") == asked);
+    tool = opened;
+    std::puts("PASS MK-10 without the build switch a second marketplace is no request, and none is read");
+    web.quit();
+    web.wait();
     return 0;
 }

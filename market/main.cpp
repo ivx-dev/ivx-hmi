@@ -22,10 +22,20 @@ static void known(const QString& user) {
     if (peer.uid != 0 && (!one || peer.uid != one->pw_uid)) throw Refused("not for this user");
 }
 
-// {"do": "now" | "refresh"} or {"do": "install" | "remove", "name": NAME}, a line, and nothing else in it.
+// {"do": "now" | "refresh"} or {"do": "install" | "remove", "name": NAME}, a line, and nothing else in it; and, behind the switch,
+// {"do": "source", "server": URL}.
 static QJsonObject answer(const Market& asked, const QJsonObject& request) {
     auto market = asked;
     const auto what = request["do"].toString(), name = request["name"].toString();
+#ifdef IVX_MARKET_DEV_SOURCE
+    // DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
+    // points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
+    // Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
+    if (what == "source") {
+        if (request.size() != 2 || !request["server"].isString()) throw Refused("that is no request");
+        return {{"done", true}, {"said", market.source(request["server"].toString())}};
+    }
+#endif
     const bool named = what == "install" || what == "remove";
     if (request.size() != (named ? 2 : 1) || (named && name.isEmpty())) throw Refused("that is no request");
     if (what == "now") return market.now();
