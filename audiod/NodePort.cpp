@@ -1,4 +1,5 @@
 #include "NodePort.h"
+#include "Port.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -118,7 +119,7 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
     auto& policy = service_.policy();
     const ClientId client{c.id, plugins_.at(c.plugin).toStdString()};
     if (ask.what == PluginAsk::Report) {
-        const auto stream = c.streams.find(ask.service);
+        const auto stream = c.streams.find(part(ask));
         if (stream == c.streams.end()) return refused(Reason::UnknownStream);
         return refused(ask.intent ? policy.reportIntent(client, stream->second.stream, *ask.intent) : Reason::InvalidValue);
     }
@@ -128,14 +129,21 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
                                                 : policy.release(client, lease->first, lease->second, policy.epoch()));
 }
 
+// Which of the part's roles: without one, the part's only role (an ask of before roles were named).
+std::string NodePort::part(const PluginAsk& ask) const {
+    if (ask.role.empty()) return ask.service;
+    return partOf(service_.policy().config(), QString::fromStdString(ask.service), QString::fromStdString(ask.role)).toStdString();
+}
+
 PluginAnswer NodePort::request(Client& c, const PluginAsk& ask) {
     auto& policy = service_.policy();
     const ClientId client{c.id, plugins_.at(c.plugin).toStdString()};
-    auto stream = c.streams.find(ask.service);
+    const auto name = part(ask);
+    auto stream = c.streams.find(name);
     if (stream == c.streams.end()) {
-        const auto r = policy.registerService(client, ask.service);
+        const auto r = policy.registerService(client, name);
         if (r.reason != Reason::None) return refused(r.reason);
-        stream = c.streams.emplace(ask.service, r).first;
+        stream = c.streams.emplace(name, r).first;
     }
     const auto r = policy.request(client, stream->second.stream, stream->second.token, policy.epoch(), *ask.mode, ask.duration);
     if (r.lease) {

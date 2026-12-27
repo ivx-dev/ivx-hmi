@@ -66,8 +66,8 @@ struct Plugin {
         return answer();
     }
     int reason(const QString& command) { return ask(command).reason; }
-    Answer request(const char* service, Mode mode, int ms = 0) {
-        return ask(QString("request %1 %2 %3").arg(service).arg(int(mode)).arg(ms));
+    Answer request(const char* service, Mode mode, int ms = 0, const char* role = "") {
+        return ask(QString("request %1 %2 %3 %4").arg(service).arg(int(mode)).arg(ms).arg(role).trimmed());
     }
     // Nina's question; -1: no answer in her 100 ms. `ms`: how long it took, connecting included.
     int seat(const QString& turn = "3000 500", bool standIn = true, int* ms = nullptr) {
@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
         CHECK(write(root + "/installed/another/plugin.yaml", "name: another\nid: 1" + asks));
         CHECK(write(root + "/installed/wrong-id/plugin.yaml", "name: wrong-id\nid: 0" + asks));
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
-        CHECK(installed.ids == (std::map<uint32_t, QString>{{1, "web-radio"}, {2, "jukebox"}, {3, "talker"}, {4, "films"}}));
+        CHECK(installed.ids == (std::map<uint32_t, QString>{{1, "web-radio"}, {2, "jukebox"}, {3, "talker"}, {4, "films"}, {5, "projector"}}));
         CHECK(installed.problems.contains("plugin another: id 1 is already web-radio's"));
         CHECK(installed.problems.contains("plugin wrong-id: id must be a whole number, 1 to 65535"));
     }
@@ -453,6 +453,31 @@ int main(int argc, char** argv) {
         std::printf("     a frozen plugin: the service answered within %lld ms all the time\n", static_cast<long long>(worst));
     }
     std::puts("PASS a plugin without an address, and a frozen one, are let go; the others go on");
+
+    // ---- A part with several roles: the ask names the role; each binds the stream whose media.role names it.
+    {
+        Plugin projector(5, "p");
+        CHECK(projector.request("projection", Gain).reason == UnknownService);  // which of its roles: an old ask cannot say
+        CHECK(projector.request("projection", Gain, 0, "Alarm").reason == UnknownService);
+        service.errors.clear();
+        service.tell("play projection.service Call");
+        service.tell("play projection.service Music");
+        service.tell("play projection.service Alarm");
+        CHECK(QTest::qWaitFor([&] { return service.errors.contains("aud.undeclared unit=projection.service role=Alarm"); }, 3000));
+        CHECK(!service.errors.contains("role=Call") && !service.errors.contains("role=Music"));
+        CHECK(service.heard("projection.service/Call", 0) && service.heard("projection.service/Music", 0));
+        const auto call = projector.request("projection", Gain, 0, "Call");
+        CHECK(call.reason == Ok && call.state == Pending && projector.granted() && service.heard("projection.service/Call", 1));
+        CHECK(service.heard("projection.service/Music", 0) && service.heard("projection.service/Alarm", 0));  // asked by nobody; declared by none
+        const auto music = projector.request("projection", Gain, 0, "Music");
+        CHECK(music.reason == Ok && projector.granted() && service.heard("projection.service/Music", 0.15));  // under the call
+        CHECK(service.heard("projection.service/Call", 1));  // nothing ducks a call
+        // Its duck goes with it (a prompt of the case before may still duck music by its own).
+        CHECK(projector.reason("release " + QString::number(call.lease)) == Ok &&
+              (service.heard("projection.service/Music", 1) || service.heard("projection.service/Music", 0.25)));
+        for (const char* role : {"Call", "Music", "Alarm"}) service.tell(QByteArray("stop projection.service ") + role);
+    }
+    std::puts("PASS a part's several roles over the node port: the ask names one; a stream of an undeclared role stays muted and is said");
 
     // ---- The service itself: too busy, and restarted.
     {

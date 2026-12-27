@@ -117,6 +117,7 @@ void AudioPort::handle_info(const char*, AudioPortState&) {}
 FocusAnswer AudioPort::handle_call(const FocusRequest& m, AudioPortState& s) {
     auto ask = from(PluginAsk::Request, m);
     ask.service = m.service;
+    ask.role = m.role;
     ask.duration = m.duration_ms;
     switch (m.mode) {
     case system_ivxaudio_FocusMode_FocusMode_FOCUS_GAIN: ask.mode = Mode::Gain; break;
@@ -142,6 +143,7 @@ FocusAnswer AudioPort::handle_call(const FocusRelease& m, AudioPortState& s) {
 FocusAnswer AudioPort::handle_call(const FocusIntent& m, AudioPortState& s) {
     auto ask = from(PluginAsk::Report, m);
     ask.service = m.service;
+    ask.role = m.role;
     switch (m.intent) {
     case system_ivxaudio_PlaybackIntent_PlaybackIntent_INTENT_PLAYING: ask.intent = Intent::Playing; break;
     case system_ivxaudio_PlaybackIntent_PlaybackIntent_INTENT_PAUSED: ask.intent = Intent::Paused; break;

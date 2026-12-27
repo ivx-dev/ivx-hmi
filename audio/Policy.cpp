@@ -90,7 +90,7 @@ const char* name(Property p) {
 
 Config Config::reference() {
     Config c;
-    c.roles = {"media", "navigation", "nina_tts"};
+    c.roles = {"media", "navigation", "nina_tts", "call", "system"};
     c.registrations = {{"radio", "media"}, {"mediaplayer", "media"},
                        {"navigation", "navigation"}, {"nina", "nina_tts"}};
     c.rules = {
@@ -104,6 +104,25 @@ Config Config::reference() {
         {"nina_tts", "media", Action::Duck, 0.15},
         {"nina_tts", "navigation", Action::Delay, 1.0},    // delay boundedly
         {"nina_tts", "nina_tts", Action::Replace, 1.0},
+        // A call (IVX-IMP-003): two-way voice. It ducks music and the prompts, pauses Nina, and nobody ducks it:
+        // they mix in under its duck, Nina waits for it, a second call is refused. No role here is a safety sound.
+        {"call", "media", Action::Duck, 0.15},
+        {"call", "navigation", Action::Duck, 0.4},
+        {"call", "nina_tts", Action::Pause, 1.0},
+        {"call", "call", Action::Deny, 1.0},
+        {"call", "system", Action::Mix, 1.0},
+        {"media", "call", Action::Mix, 1.0},
+        {"navigation", "call", Action::Mix, 1.0},
+        {"nina_tts", "call", Action::Delay, 1.0},
+        // System: short sounds of a source (a phone's own tones). Mixed in; it ducks nothing and nothing ducks it.
+        {"system", "media", Action::Mix, 1.0},
+        {"system", "navigation", Action::Mix, 1.0},
+        {"system", "nina_tts", Action::Mix, 1.0},
+        {"system", "call", Action::Mix, 1.0},
+        {"system", "system", Action::Mix, 1.0},
+        {"media", "system", Action::Mix, 1.0},
+        {"navigation", "system", Action::Mix, 1.0},
+        {"nina_tts", "system", Action::Mix, 1.0},
     };
     return c;
 }
@@ -125,11 +144,14 @@ std::string Config::validate() const {
     if (known.size() != roles.size()) return "duplicate role";
     for (const auto& [app, role] : registrations)
         if (!known.count(role)) return "registration " + app + " names unknown role " + role;
-    std::set<std::string> units;
+    std::map<std::string, std::set<std::string>> units;  // unit -> the media.roles of its services
     for (const auto& [service, s] : services) {
         if (!known.count(s.role)) return "service " + service + " names unknown role " + s.role;
         if (s.unit.empty()) return "service " + service + " has no unit";
-        if (!units.insert(s.unit).second) return "two services of unit " + s.unit;
+        auto& of = units[s.unit];
+        // A unit has one service, or several told apart by media.role.
+        if ((!of.empty() && (of.count("") || s.mediaRole.empty())) || !of.insert(s.mediaRole).second)
+            return "two services of unit " + s.unit;
     }
     for (const auto& [role, t] : trims) {
         if (!known.count(role)) return "trim for unknown role " + role;
@@ -572,16 +594,29 @@ Registered Policy::registerService(const ClientId& client, const std::string& se
         r.reason = Reason::UnknownStream;  // the same for both: a caller learns nothing
         return r;
     }
+    // One client speaks for a unit, all its roles; each role once.
     for (const auto& [id, other] : streams_)
-        if (other.unit == s->second.unit) {
+        if (other.unit == s->second.unit && (other.name == service || other.owner.app != client.app)) {
             r.reason = Reason::InUse;
             return r;
         }
-    return add(client, service, s->second.role, s->second.unit);
+    return add(client, service, s->second.role, s->second.unit, s->second.mediaRole);
+}
+
+std::optional<std::string> Policy::undeclared(const StreamInfo& stream) const {
+    if (stream.unit.empty()) return std::nullopt;
+    bool several = false;
+    for (const auto& [name, s] : config_.services) {
+        if (s.unit != stream.unit) continue;
+        if (s.mediaRole.empty() || s.mediaRole == stream.mediaRole) return std::nullopt;
+        several = true;
+    }
+    if (!several) return std::nullopt;
+    return stream.mediaRole;
 }
 
 Registered Policy::add(const ClientId& client, const std::string& name, const std::string& role,
-                       const std::string& unit) {
+                       const std::string& unit, const std::string& mediaRole) {
     Registered r;
     r.epoch = epoch_;
     Stream s;
@@ -590,6 +625,7 @@ Registered Policy::add(const ClientId& client, const std::string& name, const st
     s.name = name;
     s.role = role;
     s.unit = unit;
+    s.mediaRole = mediaRole;
     s.token = hex(entropy_.next()) + hex(entropy_.next());
     streams_[s.id] = s;
     r.stream = s.id;
@@ -790,7 +826,10 @@ void Policy::bind(uint64_t node) {
         if (s.node) continue;
         if (!s.unit.empty()) {
             if (s.unit != n.info.unit) continue;
-            match = &s;  // one registration per unit
+            // A unit's only part takes its stream whatever it names; of several, each takes the media.role it declared.
+            // A stream naming none of them stays unbound: muted, as every stream nobody registered.
+            if (!s.mediaRole.empty() && s.mediaRole != n.info.mediaRole) continue;
+            match = &s;  // one registration per unit and role
             candidates = 1;
             break;
         }

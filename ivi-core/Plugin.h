@@ -13,9 +13,11 @@ namespace ivx {
 // <root>/<name>/view/<machine>/<library>.
 
 // What the platform says about a system part, one file per service:
-// <services.d>/<name>.yaml with name, unit, socket and audio: {role}.
+// <services.d>/<name>.yaml with name, unit, socket and audio: {role} or {roles: [..]}.
+// Several roles: the part's streams are told apart by their media.role (audiod/README.md).
 struct Service {
-    QString unit, socket, role;  // role empty: it makes no sound; no socket: Nina's voice, and what our pages play
+    QString unit, socket;
+    QStringList roles;  // none: it makes no sound; no socket: Nina's voice, and what our pages play
 };
 constexpr auto Assistant = "Assistant";  // the role of Nina's own voice: no plugin may ask for it
 constexpr auto Pages = "ivx-system-ui.service";  // whose processes play what a plugin's page plays (ivi-core/web)
@@ -66,7 +68,7 @@ struct PluginManifest {
     QString library;  // absolute, inside the plugin's directory
     QString qml;      // the module in the library's resources; empty: all of its panels are the page
     QStringList needs;
-    std::map<QString, QString> services;  // name -> the role asked for, or empty
+    std::map<QString, QStringList> services;  // name -> the roles asked for, or none
     QStringList folders;  // `run`, `state`: its own, made by the image (plugins/common/Kept.h)
     int memoryMb = 64;    // of real memory, for its process. Declared: the image sets the limit
     QStringList hosts;    // whom it calls in the network, "*.NAME": all under it. A page reaches these alone; of a process: not yet enforced

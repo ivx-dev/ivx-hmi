@@ -34,6 +34,10 @@ struct Installed {
 };
 Installed readInstalled(const QStringList& pluginRoots, const QString& servicesDir);
 
+// The name in Config of `role` of the system part `part`: the part itself when that is its only role, NAME/Role when it
+// has several. A role the part does not have gives a name Config does not know.
+QString partOf(const Config& config, const QString& part, const QString& role);
+
 // ivx-audiod's port (README.md): a SOCK_SEQPACKET socket, one JSON object per
 // packet. The connection is the client's identity; when it closes, its leases end.
 class Port : public QObject {

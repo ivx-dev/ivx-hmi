@@ -69,7 +69,7 @@ int main() {
     CHECK(m.name == "test-radio" && m.id == 7 && m.qml == "TestRadio.View");
     CHECK(m.library.startsWith(root) && m.library.endsWith("/libtest-view.so"));
     CHECK(m.needs == QStringList{"ivx-view/1"});
-    CHECK(m.services.size() == 1 && m.services.at("mpd") == "Music" && m.folders == QStringList({"run", "state"}));
+    CHECK(m.services.size() == 1 && m.services.at("mpd") == QStringList{"Music"} && m.folders == QStringList({"run", "state"}));
     CHECK(m.memoryMb == 48 && m.hosts.size() == 3 && m.settings.size() == 2 && m.settings[0].toObject()["unit"] == "km" && m.settings[0].toObject()["note"] == "At each press." && m.settings[1].toObject()["note"] == "" && m.settings[1].toObject()["label"] == "Loud");
     CHECK(m.ui["name"] == "Test radio" && m.ui["order"] == 31 && m.ui["launcher"] == true);
     const auto card = m.ui["presentations"].toArray()[1].toObject();
@@ -153,6 +153,10 @@ int main() {
         {"label: Loud", "label: Loud, default: true", "unknown key settings[].default"},
         {"{role: Music}", "{role: Music, volume: 1}", "unknown key system.services[].audio.volume"},
         {"{role: Music}", "{role: 7}", "role is not valid"},
+        {"{role: Music}", "{role: Music, roles: [Call]}", "role or roles, one of the two"},
+        {"{role: Music}", "{roles: []}", "audio.roles is empty"},
+        {"{role: Music}", "{roles: [Call, Call]}", "twice: Call"},
+        {"{role: Music}", "{roles: [Call, Assistant]}", "Assistant is a part of its own"},
         {"view:\n", "view: [\n", "line"},
     };
     for (const auto& c : refused) {
@@ -241,8 +245,8 @@ int main() {
     write(table + "nosocket.yaml", "name: nosocket\nunit: x.service\naudio: {role: Music}\n");
     write(table + "nounit.yaml", "name: nounit\nunit: /bin/sh\nsocket: unix:///x\n");
     auto platform = ivx::readPlatform(table, {"ivx-view/1"});
-    CHECK(platform.services.size() == 4 && platform.services["page"].role == "Music" && platform.services["page"].socket.isEmpty() && platform.services["nina"].role == "Assistant" && platform.services["mpd"].unit == "mpd.service" &&
-          platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].role == "Music");
+    CHECK(platform.services.size() == 4 && platform.services["page"].roles == QStringList{"Music"} && platform.services["page"].socket.isEmpty() && platform.services["nina"].roles == QStringList{"Assistant"} && platform.services["mpd"].unit == "mpd.service" &&
+          platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].roles == QStringList{"Music"});
     CHECK(platform.refused.size() == 4 && platform.refused.join(' ').contains("nosocket.yaml: socket is missing"));
     CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&
           platform.refused.join(' ').contains("unit is not valid"));
@@ -254,11 +258,24 @@ int main() {
     without.services.erase("mpd");
     CHECK(ivx::unmet(m, without).contains("mpd is not on this device"));
     without = platform;
-    without.services["mpd"].role = "Navigation";
+    without.services["mpd"].roles = {"Navigation"};
     CHECK(ivx::unmet(m, without).contains("Music asked, the platform has Navigation"));
     auto mimic = m;
-    mimic.services = {{"nina", "Assistant"}};
+    mimic.services = {{"nina", {"Assistant"}}};
     CHECK(ivx::unmet(mimic, platform).contains("Nina's alone"));
+    // Several roles: one part, its streams told apart by media.role; a plugin asks for the same roles, in any order.
+    write(table + "phone.yaml", "name: phone\nunit: ivx-phone.service\nsocket: unix:///run/phone\naudio: {roles: [Call, System]}\n");
+    write(table + "twice.yaml", "name: twice\nunit: x.service\nsocket: unix:///x\naudio: {roles: [Music, Assistant]}\n");
+    platform = ivx::readPlatform(table, {"ivx-view/1"});
+    CHECK(platform.services["phone"].roles == QStringList({"Call", "System"}) && !platform.services.count("twice") &&
+          platform.refused.join(' ').contains("twice.yaml: audio.roles: Assistant is a part of its own"));
+    auto caller = m;
+    caller.services = {{"phone", {"System", "Call"}}};
+    CHECK(ivx::unmet(caller, platform).isEmpty());
+    caller.services = {{"phone", {"Call"}}};
+    CHECK(ivx::unmet(caller, platform).contains("audio role Call asked, the platform has Call, System"));
+    caller.services = {{"phone", {"Call", "System", "Assistant"}}};
+    CHECK(ivx::unmet(caller, platform).contains("Nina's alone"));
     CHECK(ivx::readPlatform("/nonexistent", {}).services.empty());
     std::puts("PASS the platform's table, and a missing facility, system part or role named");
 

@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
     CHECK(install(root, "old", view, manifest("old", "Old.View") + "module: {routes: [/ui/state]}\n"));
     ivx::Platform platform;
     platform.facilities = {"ivx-view/1"};
-    platform.services["mpd"] = {"mpd.service", "unix:///run/mpd/socket", "Music"};
+    platform.services["mpd"] = {"mpd.service", "unix:///run/mpd/socket", {"Music"}};
     {   // Without IVI Core's node a plugin with a view has nothing to load it.
         ivx::Registry none;
         QMap<QString, QString> said;
@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     platform.services.clear();
     CHECK(!core.initialize("test-radio") && wait([&] { return core.state("test-radio") == State::Failed; }));
     CHECK(core.error("test-radio").contains("mpd is not on this device"));
-    platform.services["mpd"] = {"mpd.service", "unix:///run/mpd/socket", "Music"};
+    platform.services["mpd"] = {"mpd.service", "unix:///run/mpd/socket", {"Music"}};
     CHECK(core.initialize("broken") && wait([&] { return core.state("broken") == State::Failed; }));
     if (!core.error("broken").contains("IvxMissing")) qCritical() << core.error("broken");
     CHECK(core.error("broken").contains("IvxMissing"));

@@ -20,7 +20,7 @@ constexpr size_t LeasesKept = 32;  // more than a client can have live
 
 // The roles as plugins and the platform's table write them, and the policy's own names.
 constexpr std::pair<const char*, const char*> Roles[] = {
-    {"Music", "media"}, {"Navigation", "navigation"}, {"Assistant", "nina_tts"}};
+    {"Music", "media"}, {"Navigation", "navigation"}, {"Assistant", "nina_tts"}, {"Call", "call"}, {"System", "system"}};
 constexpr auto Nina = "Nina";            // no plugin's name: those have no capitals
 
 std::string policyRole(const QString& role) {
@@ -36,6 +36,9 @@ QString publicRole(const std::string& role) {
 }
 
 QJsonObject refused(Reason reason) { return {{"reason", wire::text(reason)}}; }
+
+// The policy's name of a part's role: the part's own name when it has one role, NAME/Role of several.
+std::string roleEntry(const QString& part, const QString& role) { return (part + "/" + role).toStdString(); }
 
 // A whole number in [0, most], or none.
 std::optional<uint64_t> number(const QJsonValue& v, double most) {
@@ -62,17 +65,23 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
     for (const auto& file : platform.refused) out.problems << "platform table: " + file;
     QSet<QString> units;
     for (const auto& [name, service] : platform.services) {
-        if (service.role.isEmpty()) continue;
-        const auto role = policyRole(service.role);
+        if (service.roles.isEmpty()) continue;
         // One bad entry must not take the car's sound away: it is left out, and said.
-        if (role.empty())
-            out.problems << QString("platform table: %1: no such audio role: %2").arg(name, service.role);
+        QString unknown;
+        for (const auto& role : service.roles)
+            if (policyRole(role).empty()) unknown = role;
+        if (!unknown.isEmpty())
+            out.problems << QString("platform table: %1: no such audio role: %2").arg(name, unknown);
         else if (units.contains(service.unit))
             out.problems << QString("platform table: %1: %2 is already another service's").arg(name, service.unit);
-        else {
+        else if (service.roles.size() == 1) {
             units.insert(service.unit);
-            auto& entry = out.config.services[name.toStdString()] = {service.unit.toStdString(), role, {}};
-            if (service.role == Assistant) entry.clients.insert(Nina);
+            auto& e = out.config.services[name.toStdString()] = {service.unit.toStdString(), policyRole(service.roles[0]), {}, {}};
+            if (service.roles[0] == Assistant) e.clients.insert(Nina);
+        } else {  // several: one part per role, its streams told apart by media.role (never Assistant: readPlatform refuses it)
+            units.insert(service.unit);
+            for (const auto& role : service.roles)
+                out.config.services[roleEntry(name, role)] = {service.unit.toStdString(), policyRole(role), {}, role.toStdString()};
         }
     }
     for (const auto& entry : pluginDirs(pluginRoots)) {
@@ -91,11 +100,21 @@ Installed readInstalled(const QStringList& pluginRoots, const QString& servicesD
         out.plugins.insert(plugin.manifest.name);
         if (const auto id = plugin.manifest.id; id && !out.ids.emplace(id, plugin.manifest.name).second)
             out.problems << QString("plugin %1: id %2 is already %3's").arg(plugin.manifest.name).arg(id).arg(out.ids.at(id));
-        for (const auto& [name, role] : plugin.manifest.services)
+        for (const auto& [name, roles] : plugin.manifest.services) {
             if (auto s = out.config.services.find(name.toStdString()); s != out.config.services.end())
                 s->second.clients.insert(plugin.manifest.name.toStdString());
+            for (const auto& role : roles)
+                if (auto s = out.config.services.find(roleEntry(name, role)); s != out.config.services.end())
+                    s->second.clients.insert(plugin.manifest.name.toStdString());
+        }
     }
     return out;
+}
+
+QString partOf(const Config& config, const QString& part, const QString& role) {
+    const auto only = config.services.find(part.toStdString());
+    if (only != config.services.end() && publicRole(only->second.role) == role) return part;
+    return QString::fromStdString(roleEntry(part, role));
 }
 
 Port::Port(AudioService& service, Identify identify, CaptureService* capture, QObject* parent)
@@ -221,7 +240,9 @@ QJsonObject Port::answer(Connection& c, const QJsonObject& request) {
                                           : policy.release(client, lease->first, lease->second, policy.epoch()));
     }
 
-    const auto name = request["stream"].toString();
+    // `role`: which of a part's several roles; without it, the part's only one.
+    const auto name = request["role"].isUndefined() ? request["stream"].toString()
+                                                     : partOf(policy.config(), request["stream"].toString(), request["role"].toString());
     auto stream = c.streams.find(name);
     if (op == "RegisterStream") {
         if (stream == c.streams.end()) {

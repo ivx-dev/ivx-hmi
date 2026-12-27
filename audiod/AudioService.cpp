@@ -95,6 +95,10 @@ void AudioService::Tracing::observed(uint64_t epoch, const PropertyValue& v) {
 void AudioService::Tracing::appeared(uint64_t epoch, const StreamInfo& s) {
     host.note(QString("backend.stream node=%1 pid=%2 app=%3").arg(s.node).arg(s.pid).arg(QString::fromStdString(s.app)));
     host.policy_.appeared(epoch, s);
+    // The unit and the role it named, nothing of the stream's own: a part told apart by media.role does not take it.
+    if (const auto role = host.policy_.undeclared(s))
+        host.note(QString("aud.undeclared unit=%1 role=%2: not a role of its part, it stays muted")
+                      .arg(QString::fromStdString(s.unit), role->empty() ? QString("none") : QString::fromStdString(*role)));
 }
 
 void AudioService::Tracing::gone(uint64_t epoch, uint64_t node) {

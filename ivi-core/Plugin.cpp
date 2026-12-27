@@ -73,11 +73,20 @@ QJsonObject mapping(const QString& path) {
     return root->toObject();
 }
 
-// The role of `audio: {role}`, or empty without one.
-QString role(const QJsonObject& service, const QString& where) {
+// The roles of `audio: {role}` or `audio: {roles: [..]}`, one of the two; none without `audio`.
+// Nina's voice is a part of its own: Assistant beside another role is refused.
+QStringList roles(const QJsonObject& service, const QString& where) {
     if (!service.contains("audio")) return {};
-    return string(object(service["audio"], where + "audio", {"role"}), "role", where + "audio.", "[A-Z][A-Za-z]*");
+    const auto audio = object(service["audio"], where + "audio", {"role", "roles"});
+    if (audio.contains("role") == audio.contains("roles")) throw Refusal(where + "audio: role or roles, one of the two");
+    if (audio.contains("role")) return {string(audio, "role", where + "audio.", "[A-Z][A-Za-z]*")};
+    const auto out = strings(audio["roles"], where + "audio.roles", "[A-Z][A-Za-z]*");
+    if (out.isEmpty()) throw Refusal(where + "audio.roles is empty");
+    if (out.size() > 1 && out.contains(Assistant)) throw Refusal(where + "audio.roles: Assistant is a part of its own");
+    return out;
 }
+
+QString named(const QStringList& roles) { return roles.isEmpty() ? QString("none") : roles.join(", "); }
 
 QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
@@ -218,7 +227,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
                 const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
                 const auto name = string(s, "name", "system.services[].", Name);
                 if (s["provided_by"] != "image") throw Refusal("system.services " + name + ": provided_by must be image");
-                if (!m.services.emplace(name, role(s, "system.services[].")).second)
+                if (!m.services.emplace(name, roles(s, "system.services[].")).second)
                     throw Refusal("system.services: twice: " + name);
             }
         }
@@ -295,9 +304,10 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
             const auto s = object(mapping(file.filePath()), "service", {"name", "unit", "socket", "audio"});
             const auto name = string(s, "name", "", Name);
             if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
-            const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service"), plays = role(s, "");
+            const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service");
+            const auto plays = roles(s, "");
             // A plugin reaches a system part by its socket. Nina's voice is no plugin's, and the pages run in our own process.
-            const bool none = (plays == Assistant || unit == Pages) && !s.contains("socket");
+            const bool none = (plays.contains(Assistant) || unit == Pages) && !s.contains("socket");
             out.services[name] = {unit, none ? QString() : string(s, "socket", "", "(unix:///|tcp://)[^\\s]+"), plays};
         } catch (const Refusal& refusal) {
             out.refused.append(file.fileName() + ": " + refusal.what());
@@ -364,13 +374,15 @@ ViewForm viewForm(const QString& folder) {
 QString unmet(const PluginManifest& plugin, const Platform& platform) {
     for (const auto& need : plugin.needs)
         if (!platform.facilities.contains(need)) return "needs " + need + ", which this device does not offer";
-    for (const auto& [name, role] : plugin.services) {
-        if (role == Assistant) return "system part " + name + ": audio role Assistant is Nina's alone";
+    for (const auto& [name, roles] : plugin.services) {
+        if (roles.contains(Assistant)) return "system part " + name + ": audio role Assistant is Nina's alone";
         const auto s = platform.services.find(name);
         if (s == platform.services.end()) return "system part " + name + " is not on this device";
-        if (s->second.role != role)
-            return QString("system part %1: audio role %2 asked, the platform has %3")
-                .arg(name, role.isEmpty() ? "none" : role, s->second.role.isEmpty() ? "none" : s->second.role);
+        auto asked = roles, has = s->second.roles;  // the same roles, in any order
+        asked.sort();
+        has.sort();
+        if (asked != has)
+            return QString("system part %1: audio role %2 asked, the platform has %3").arg(name, named(roles), named(s->second.roles));
     }
     return {};
 }

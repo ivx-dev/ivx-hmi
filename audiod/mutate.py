@@ -13,6 +13,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 S, P, H, L = "audiod/AudioService.cpp", "audiod/Port.cpp", "system-ui/AudioHost.cpp", "system-ui/AudioLink.cpp"
 N, A = "audiod/NodePort.cpp", "audiod/node/AudioNode.cc"
 NODE, PORT, UI, IN = "audiod:audio_node", "audiod:audio_port", "audiod:audio_service_ui", "system-ui:audio_ui"
+MAN = "plugin:manifest"
 M = [
  (S, IN, "the same service epoch every start", "epoch ? epoch : (entropy_.next() >> 12) | 1", "epoch ? epoch : 1"),
  (P, PORT, "an unknown caller served", "    if (!caller) {", "    if (false) {"),
@@ -29,12 +30,23 @@ M = [
  (P, PORT, "a packet too large read in part", 'if (size > qsizetype(sizeof buffer)) return drop(id, "a packet too large");', ""),
  (P, PORT, "any number taken for a duration", "if (!(d >= 0 && d <= most) || d != double(uint64_t(d))) return std::nullopt;", ""),
  (P, PORT, "a plugin whose role differs may ask", "plugin.reason : unmet(plugin.manifest, platform);", "plugin.reason : QString();"),
- ("ivi-core/Plugin.cpp", PORT, "a plugin with Nina's voice", "if (role == Assistant) return", "if (false) return"),
- ("ivi-core/Plugin.cpp", PORT, "Nina's entry needs a socket", '(plays == Assistant || unit == Pages) && !s.contains("socket")', "false"),
- ("ivi-core/Plugin.cpp", PORT, "the pages' sound needs a socket", "(plays == Assistant || unit == Pages)", "(plays == Assistant)"),
- (P, PORT, "Nina may not ask", "entry.clients.insert(Nina);", "(void)entry;"),
+ ("ivi-core/Plugin.cpp", PORT, "a plugin with Nina's voice", "if (roles.contains(Assistant)) return", "if (false) return"),
+ ("ivi-core/Plugin.cpp", PORT, "Nina's entry needs a socket", '(plays.contains(Assistant) || unit == Pages) && !s.contains("socket")', "false"),
+ ("ivi-core/Plugin.cpp", PORT, "the pages' sound needs a socket", "(plays.contains(Assistant) || unit == Pages)", "(plays.contains(Assistant))"),
+ (P, PORT, "Nina may not ask", "e.clients.insert(Nina);", "(void)e;"),
  (P, PORT, "one unit for two services", "else if (units.contains(service.unit))", "else if (false)"),
- (P, PORT, "an unknown role taken", "if (role.empty())", "if (false)"),
+ (P, PORT, "an unknown role taken", "if (policyRole(role).empty()) unknown = role;", "if (false) unknown = role;"),
+ # a part with several roles (IVX-IMP-003): one part a role, told apart by media.role
+ (P, PORT, "a part's roles not told apart", "policyRole(role), {}, role.toStdString()};", "policyRole(role), {}, {}};"),
+ (P, PORT, "a plugin not let speak for a role of its part", "                    s->second.clients.insert(plugin.manifest.name.toStdString());\n        }", "                    (void)s;\n        }"),
+ (P, PORT, "a socket request's role dropped", 'const auto name = request["role"].isUndefined() ?', 'const auto name = true ?'),
+ (P, PORT, "a part's only role, named, not known", "if (only != config.services.end() && publicRole(only->second.role) == role) return part;", "if (false) return part;"),
+ (N, NODE, "a node ask's role taken for the part's only one", "    if (ask.role.empty()) return ask.service;", "    return ask.service;"),
+ (A, NODE, "a node ask's role not read", "    ask.service = m.service;\n    ask.role = m.role;\n    ask.duration = m.duration_ms;", "    ask.service = m.service;\n    ask.duration = m.duration_ms;"),
+ (S, NODE, "an undeclared role not said", "if (const auto role = host.policy_.undeclared(s))", "if (const auto role = std::optional<std::string>())"),
+ ("ivi-core/Plugin.cpp", MAN, "role and roles both taken", 'if (audio.contains("role") == audio.contains("roles")) throw', "if (false) throw"),
+ ("ivi-core/Plugin.cpp", MAN, "Assistant beside another role", "if (out.size() > 1 && out.contains(Assistant)) throw", "if (false) throw"),
+ ("ivi-core/Plugin.cpp", MAN, "a part's roles compared in order", "        asked.sort();\n        has.sort();\n", ""),
  # the port for plugins that are nodes
  (P, NODE, "a taken id given twice", "id && !out.ids.emplace(id, plugin.manifest.name).second", "id && (out.ids[id] = plugin.manifest.name, false)"),
  (N, NODE, "an id nobody has served", "if (!plugins_.count(ask.plugin)) return refused(Reason::UnknownApp);", ""),

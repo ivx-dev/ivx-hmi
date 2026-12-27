@@ -31,8 +31,14 @@ int main(int argc, char** argv) {
         CHECK(write(root + "/installed/silent/plugin.yaml", "name: silent" + asks));
         const auto installed = ivx::audio::readInstalled({root + "/plugins", root + "/installed"}, root + "/services");
         CHECK(installed.config.validate().empty());
-        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "films", "headless", "added"}));
-        CHECK(installed.config.services.size() == 4);
+        CHECK(installed.plugins == QSet<QString>({"web-radio", "jukebox", "talker", "films", "headless", "added", "projector"}));
+        CHECK(installed.config.services.size() == 6);  // projection's two roles are a part each, told apart by media.role
+        for (const auto& [name, role, ours] : {std::tuple{"projection/Call", "Call", "call"}, {"projection/Music", "Music", "media"}}) {
+            const auto& part = installed.config.services.at(name);
+            CHECK(part.unit == "projection.service" && part.role == ours && part.mediaRole == role &&
+                  part.clients == std::set<std::string>({"projector"}));
+        }
+        CHECK(!installed.config.services.count("projection"));
         CHECK(installed.config.services.at("nina").clients == std::set<std::string>({"Nina"}));
         CHECK(installed.config.services.at("mpd").clients == std::set<std::string>({"web-radio", "jukebox", "added"}));
         CHECK(installed.problems.size() == 5);  // mimic, that would be Nina, odd's role, twin's unit, wrong's role, silent's name
@@ -80,6 +86,16 @@ int main(int argc, char** argv) {
     CHECK(radio->reason({{"op", "RegisterStream"}, {"stream", "nothing"}}) == "UnknownStream");
     CHECK(radio->ask({{"op", "RegisterStream"}, {"stream", "mpd"}})["role"] == "Music");
     CHECK(radio->ask({{"op", "RegisterStream"}, {"stream", "mpd"}})["role"] == "Music");  // said twice: the same
+    CHECK(radio->ask({{"op", "RegisterStream"}, {"stream", "mpd"}, {"role", "Music"}})["role"] == "Music");  // its only role, named
+    CHECK(radio->reason({{"op", "RegisterStream"}, {"stream", "mpd"}, {"role", "Call"}}) == "UnknownStream");
+    {   // A part with several roles: the role is named, or there is no telling which.
+        Client projector(service.socket, "projector");
+        CHECK(projector.next()["event"] == "Hello");
+        CHECK(projector.reason({{"op", "RegisterStream"}, {"stream", "projection"}}) == "UnknownStream");
+        CHECK(projector.ask({{"op", "RegisterStream"}, {"stream", "projection"}, {"role", "Call"}})["role"] == "Call");
+        CHECK(projector.reason({{"op", "RegisterStream"}, {"stream", "projection"}, {"role", "Alarm"}}) == "UnknownStream");
+        CHECK(projector.ask({{"op", "RequestFocus"}, {"stream", "projection"}, {"role", "Call"}, {"mode", "GAIN"}})["state"] == "Pending");
+    }
     const QJsonObject gain{{"op", "RequestFocus"}, {"stream", "mpd"}, {"mode", "GAIN"}};
     auto reply = radio->ask(gain);
     CHECK(radio->events.empty());  // the answer comes before what it causes

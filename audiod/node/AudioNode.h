@@ -15,6 +15,7 @@ struct PluginAsk {
     enum What { Request, Renew, Release, Report } what = Request;
     uint32_t plugin = 0;
     std::string start, service;
+    std::string role;                 // which of the part's roles (Call); empty: its only one
     std::optional<FocusMode> mode;    // none: no such mode
     std::optional<Intent> intent;     // none: no such intent
     Millis duration = 0;

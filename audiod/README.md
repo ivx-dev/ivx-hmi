@@ -45,7 +45,7 @@ Whose sound a system part makes comes from `/etc/ivx/services.d`, and who may
 speak for it from the installed manifests. Both are read at start. An entry that
 does not fit (an unknown role, a unit named twice, a role the platform does not
 give) is left out and named on stderr; the rest works. The roles there are `Music`
-(the policy's `media`), `Navigation` and `Assistant`: Nina's own voice, which only she
+(the policy's `media`), `Navigation`, `Call`, `System` and `Assistant`: Nina's own voice, which only she
 may ask for. A plugin that names a system part of that role is refused, here, by IVI Core
 and by the installer. Her entry, `services.d/nina.yaml`, which needs no `socket`:
 
@@ -59,6 +59,41 @@ entry, `services.d/page.yaml`, needs no `socket` either:
     name: page
     unit: ivx-system-ui.service
     audio: {role: Music}
+
+### A part with several roles
+
+One process may make the sound of several roles: a projected phone plays music, its guidance, a call and its own
+tones. Its entry names them all, `audio: {roles: [...]}`, and the plugin's `plugin.yaml` names the same ones:
+
+    name: android-auto
+    unit: ivx-android-auto-bridge.service
+    socket: unix:///run/ivx-plugins/android-auto/bridge.sock
+    audio: {roles: [Music, Navigation, Call, System]}
+
+Each role is then a part of its own in the policy, `android-auto/Call` and so on, all of that unit. A stream of the
+unit is that role's only if its `media.role` names it and the plugin has asked for that role; a stream that names
+another role, or none, stays muted, and the service says so on stderr with the unit and the role it named, nothing
+else of it (`aud.undeclared`). The binding stays by unit, which a plugin cannot forge; there is no token for a node
+plugin. One client speaks for all the roles of a unit, each role once. `Assistant` is never one of several: Nina's voice
+is a part of its own, and a plugin is refused it as before.
+
+A request names the role: `role` on the socket (`RegisterStream`, `RequestFocus`, `ReportPlaybackIntent`), the field
+`role` of `FocusRequest` and `FocusIntent` on the node port. Without one it means the part's only role, as every ask
+did before roles were named; of a part with several it is `UnknownStream`. A part's only role may be named too.
+
+### The call and the system sounds
+
+`Call` is two-way voice, a phone's call or its voice assistant. It ducks `Music` (to 0.15) and `Navigation` (to 0.4),
+pauses Nina, and nothing ducks it: a prompt or a tone mixes in under it, Nina waits for it, a second call is refused.
+A call asks `GAIN`, renewed while it lasts: `GAIN_TRANSIENT` would turn its ducks into pauses, as for every role. No
+role here is a safety sound; when there is one, it is the only thing that may duck a call.
+
+Where a call is heard, the car or the handset, is not this service's: the phone's plugin asks for it, and WirePlumber
+carries it out on the Bluetooth card (IVX-IMP-003, the call's sound). This service grants the call's turn and its ducks.
+It sets no stream's target today, so the echo canceller (PipeWire's `webrtc-echo-cancelling`, meta-ivx) is not chosen
+here yet: IVX-IMP-003 gives its place in the microphone path to this service, and that is still to be built.
+
+`System` is a source's short sounds, a phone's own tones: mixed in, it ducks nothing and nothing ducks it.
 
 A plugin that names `page` in its `plugin.yaml` asks for the turn like any other. All pages are this one part: two of
 them cannot be told apart, so the second plugin is told `InUse`. And one sound of it is let through at a time.

@@ -179,9 +179,13 @@ struct Rule {
 // A system part that plays for somebody else (mpd for the radio's plugin): the
 // client asks, the unit's process makes the sound. From the platform's table and
 // the installed manifests, never from a caller.
+// A platform entry with several roles is one Service per role, all of one unit: each
+// binds only the streams whose media.role names it (`mediaRole`, as plugins write the
+// role: "Call"). A unit's only Service has none, and binds its stream whatever it names.
 struct Service {
     std::string unit, role;
     std::set<std::string> clients;  // applications that may speak for it
+    std::string mediaRole;          // of a unit with several: the media.role its streams name
 };
 
 enum class UnboundPolicy { Mute, Allow };

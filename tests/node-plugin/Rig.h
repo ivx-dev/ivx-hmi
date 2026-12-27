@@ -53,9 +53,10 @@ struct Rig {
             if (read.outcome != ivx::PluginRead::Loaded) qFatal("%s: %s", qPrintable(p.name), qPrintable(read.reason));
             p.manifest = read.manifest;
             for (const auto& folder : p.manifest.folders) need(QDir().mkpath(root + "/" + folder + "/" + p.name));
-            for (const auto& [service, role] : p.manifest.services)
+            for (const auto& [service, roles] : p.manifest.services)
                 need(write(root + "/services/" + service + ".yaml", ("name: " + service + "\nunit: " + service + ".service\nsocket: unix:///run/" +
-                      service + "/socket\n" + (role.isEmpty() ? QString() : "audio: {role: " + role + "}\n")).toUtf8()));
+                      service + "/socket\n" + (roles.isEmpty() ? QString() : roles.size() == 1 ? "audio: {role: " + roles[0] + "}\n"
+                                                                                                : "audio: {roles: [" + roles.join(", ") + "]}\n")).toUtf8()));
             plugins.push_back(p);
         }
         for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);

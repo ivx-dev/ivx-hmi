@@ -39,7 +39,12 @@ inline bool installAudio(const QString& root) {
            // No view, and it may still make a sound; one without a system part has no business here.
            write(root + "/plugins/headless/plugin.yaml", "name: headless\ntargets: [ivx]\nneeds: [audio-focus/1]\n"
                  "system: {services: [{name: speech, provided_by: image, audio: {role: Navigation}}]}\n") &&
-           write(root + "/plugins/silent/plugin.yaml", "name: silent\ntargets: [ivx]\n");
+           write(root + "/plugins/silent/plugin.yaml", "name: silent\ntargets: [ivx]\n") &&
+           // A part with several roles, its streams told apart by media.role (a projected phone), and the node that asks for it.
+           write(root + "/services/projection.yaml", "name: projection\nunit: projection.service\nsocket: unix:///run/projection/socket\n"
+                 "audio: {roles: [Music, Call]}\n") &&
+           write(root + "/plugins/projector/plugin.yaml", "name: projector\ntargets: [ivx]\nid: 5\nneeds: [audio-focus/1]\n"
+                 "system: {services: [{name: projection, provided_by: image, audio: {roles: [Call, Music]}}]}\n");
 }
 
 struct Service {

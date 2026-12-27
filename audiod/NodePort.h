@@ -41,6 +41,7 @@ private:
     void gone(uint32_t plugin) override;                               // another one
     PluginAnswer answer(const PluginAsk& ask);
     PluginAnswer request(Client& client, const PluginAsk& ask);
+    std::string part(const PluginAsk& ask) const;
     std::unique_ptr<Teller> teller(Client& client);
     void leave(std::unique_ptr<Teller> teller);
     void drop(uint32_t plugin, const QString& why);

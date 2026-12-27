@@ -122,14 +122,17 @@ int main(int argc, char** argv) {
             const auto words = QString::fromStdString(buffered.substr(0, end)).split(' ');
             const auto what = words.first(), argument = words.value(1);
             const auto ms = argument.isEmpty() ? Millis(4000) : Millis(argument.toUInt());
-            if (what == "play" && !sounds.count(argument)) {
-                StreamInfo sound;
-                sound.running = true;
-                sound.unit = argument.toStdString();
-                sounds[argument] = service.simulated()->addStream(sound);
-            } else if (what == "stop" && sounds.count(argument)) {
-                service.simulated()->removeStream(sounds[argument]);
-                sounds.erase(argument);
+            // A sound is its unit, or UNIT ROLE with the media.role it names: then it is UNIT/ROLE in `volume`.
+            const auto sound = words.size() > 2 ? argument + "/" + words[2] : argument;
+            if (what == "play" && !sounds.count(sound)) {
+                StreamInfo info;
+                info.running = true;
+                info.unit = argument.toStdString();
+                if (words.size() > 2) info.mediaRole = words[2].toStdString();
+                sounds[sound] = service.simulated()->addStream(info);
+            } else if (what == "stop" && sounds.count(sound)) {
+                service.simulated()->removeStream(sounds[sound]);
+                sounds.erase(sound);
             } else if (what == "prompt") {
                 prompt.ask(FocusMode::GainTransientMayDuck, ms);
             } else if (what == "call") {

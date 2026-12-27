@@ -59,6 +59,7 @@ message FocusRequest {
     string service [max_size:32]    // the system part that makes the sound: mpd
     FocusMode mode
     uint32 duration_ms              // for the transient modes, at most 15000
+    string role [max_size:16]       // which of the part's roles (Call); empty: its only one. Last, so an older ask still reads
 }
 message FocusRenew {
     uint32 plugin
@@ -75,6 +76,7 @@ message FocusIntent {
     string start [max_size:16]
     string service [max_size:32]
     PlaybackIntent intent
+    string role [max_size:16]       // as in FocusRequest
 }
 message FocusAnswer {
     FocusReason reason

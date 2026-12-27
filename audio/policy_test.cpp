@@ -355,14 +355,15 @@ int t07SourceChange() {
 }
 
 // A call is no role of the car's yet (IVX-AUD §6): the test gives it one, that pauses all else.
+// §19's example of a call that pauses every other source and delays whoever comes during it (AUD-T06); the
+// reference's own call ducks instead (callRole below).
 Config withCall() {
     Config c = Config::reference();
-    for (const auto& role : c.roles) {
-        c.rules.push_back({"call", role, Action::Pause, 1.0});
-        c.rules.push_back({role, "call", Action::Delay, 1.0});
+    for (auto& r : c.rules) {
+        if (r.incoming == "call") r.action = r.existing == "call" ? Action::Delay : Action::Pause;
+        else if (r.existing == "call") r.action = Action::Delay;
+        if (r.incoming == "call" || r.existing == "call") r.gain = 1.0;
     }
-    c.roles.push_back("call");
-    c.rules.push_back({"call", "call", Action::Delay, 1.0});
     c.registrations["phone"] = "call";
     return c;
 }
@@ -1017,6 +1018,136 @@ int systemPart() {
     return 0;
 }
 
+// A part with several roles (IVX-IMP-003, a projected phone): one unit, its streams told apart by media.role. Each binds
+// only the role it names, and only if the part declared it and its client registered it.
+int severalRoles() {
+    Config c = Config::reference();
+    for (const auto& [role, ours] : {std::pair{"Music", "media"}, {"Navigation", "navigation"}, {"Call", "call"}, {"System", "system"}})
+        c.services[std::string("aa/") + role] = {"aa.service", ours, {"android-auto"}, role};
+    c.services["mpd"] = {"mpd.service", "media", {"web-radio"}, ""};
+    CHECK(c.validate().empty());
+    auto wrong = c;
+    wrong.services["aa"] = {"aa.service", "media", {}, ""};  // a unit's only part beside parts told apart
+    CHECK(wrong.validate().find("two services") == 0);
+    wrong = c;
+    wrong.services["aa/Again"] = {"aa.service", "call", {}, "Call"};  // one media.role, two parts
+    CHECK(wrong.validate().find("two services") == 0);
+
+    Rig r(c);
+    const ClientId host{100, "android-auto"}, other{200, "web-radio"};
+    App music, call;
+    music.id = call.id = host;
+    music.reg = r.aud.registerService(host, "aa/Music");
+    call.reg = r.aud.registerService(host, "aa/Call");
+    CHECK(music.reg.reason == Reason::None && music.reg.role == "media" && call.reg.reason == Reason::None && call.reg.role == "call");
+    CHECK(r.aud.registerService(host, "aa/Music").reason == Reason::InUse);   // each role once
+    CHECK(r.aud.registerService(other, "aa/System").reason == Reason::UnknownStream);  // not its part
+    auto both = c;
+    both.services["aa/System"].clients.insert("web-radio");
+    {   // one client speaks for a unit: another may not take a role of it while the first holds one
+        Rig s(both);
+        CHECK(s.aud.registerService(host, "aa/Music").reason == Reason::None);
+        CHECK(s.aud.registerService(other, "aa/System").reason == Reason::InUse);
+    }
+
+    const auto named = [&](const std::string& role) {
+        return r.sim.addStream({0, 900, "projection", role, "", true, 1.0, false, "aa.service"});
+    };
+    // Not in the order they were registered, and the waiting ones before the declared one: no binding by order passes.
+    const auto k = named("Call"), m = named("Music"), alarm = named("Alarm"), none = named(""), n = named("Navigation");
+    r.settle();
+    CHECK(r.view(music)->node == m && r.view(call)->node == k);
+    CHECK(r.snap.unbound.size() == 3);  // Navigation: declared, not registered; Alarm: not declared; none named
+    for (const auto& u : r.snap.unbound) CHECK(u.muted && (u.node == n || u.node == alarm || u.node == none));
+    const auto info = [&](const std::string& unit, const std::string& role) {
+        StreamInfo i;
+        i.unit = unit;
+        i.mediaRole = role;
+        return i;
+    };
+    CHECK(r.aud.undeclared(info("aa.service", "Alarm")) == std::optional<std::string>("Alarm"));
+    CHECK(r.aud.undeclared(info("aa.service", "")) == std::optional<std::string>(""));
+    CHECK(!r.aud.undeclared(info("aa.service", "Navigation")) && !r.aud.undeclared(info("mpd.service", "Alarm")) &&
+          !r.aud.undeclared(info("", "Alarm")));
+
+    // Registered late, the declared role takes its waiting stream.
+    App nav;
+    nav.id = host;
+    nav.reg = r.aud.registerService(host, "aa/Navigation");
+    r.settle();
+    CHECK(nav.reg.reason == Reason::None && r.view(nav)->node == n && r.snap.unbound.size() == 2);
+
+    // A unit's only part is as before: its stream binds whatever media.role it names.
+    App radio;
+    radio.id = other;
+    radio.reg = r.aud.registerService(other, "mpd");
+    const auto mpd = r.sim.addStream({0, 929, "Music Player Daemon", "Alarm", "", true, 1.0, false, "mpd.service"});
+    r.settle();
+    CHECK(r.view(radio)->node == mpd);
+    std::puts("PASS a part's several roles: each binds the stream naming it; an undeclared role or none stays muted");
+    return 0;
+}
+
+// The reference's call (IVX-IMP-003): it ducks music and the prompts, pauses Nina, and nothing ducks it; Nina waits,
+// a second call is refused. System sounds duck nothing and are ducked by nothing.
+int callRole() {
+    Config c = Config::reference();
+    c.registrations["dialer"] = "call";
+    c.registrations["other-dialer"] = "call";
+    c.registrations["tones"] = "system";
+    CHECK(c.validate().empty());
+    Rig r(c);
+    App radio = r.app(100, "radio"), nav = r.app(200, "navigation"), phone = r.app(300, "dialer"),
+        second = r.app(301, "other-dialer"), tones = r.app(400, "tones"), nina = r.app(500, "nina");
+    const double full = 0.65;
+    const Response m = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    CHECK(near(r.eff(radio), full));
+    const Response t = r.ask(tones, FocusMode::GainTransient, 2000);
+    r.settle();
+    CHECK(r.state(t.lease) == LeaseState::Active && near(r.eff(radio), full));  // a tone ducks nothing
+    r.drop(tones, t);
+    r.settle();
+
+    // A call asks GAIN (renewed while it lasts): GAIN_TRANSIENT would turn its ducks into pauses, as for every role.
+    const Response k = r.ask(phone, FocusMode::Gain);
+    r.settle();
+    CHECK(r.state(k.lease) == LeaseState::Active && r.state(m.lease) == LeaseState::Active);
+    CHECK(near(r.eff(radio), full * 0.15) && near(r.eff(phone), full));
+    const Response p = r.ask(nav, FocusMode::GainTransientMayDuck, 3000);
+    r.settle();
+    CHECK(r.state(p.lease) == LeaseState::Active && near(r.eff(nav), full * 0.4) && near(r.eff(phone), full));
+    const Response t2 = r.ask(tones, FocusMode::GainTransient, 2000);
+    r.settle();
+    CHECK(r.state(t2.lease) == LeaseState::Active && near(r.eff(phone), full) && near(r.eff(tones), full));
+    r.drop(nav, p);
+    r.drop(tones, t2);
+    r.settle();
+    const Response s = r.ask(nina, FocusMode::GainTransientMayDuck, 3000);
+    r.settle();
+    CHECK(s.state == LeaseState::Delayed && near(r.eff(phone), full));  // Nina waits for the call
+    const Response k2 = r.ask(second, FocusMode::Gain);
+    r.settle();
+    CHECK(k2.state == LeaseState::Denied && r.state(k.lease) == LeaseState::Active);  // one call at a time
+
+    r.drop(phone, k);
+    r.settle();
+    r.settle();  // the waiting one is admitted, then its duck confirmed
+    CHECK(r.state(s.lease) == LeaseState::Active && near(r.eff(radio), full * 0.15));  // then Nina, with her own duck
+    {   // Nina speaking when a call comes: she is paused, not talked over.
+        Rig q(c);
+        App her = q.app(500, "nina"), dial = q.app(300, "dialer");
+        const Response v = q.ask(her, FocusMode::GainTransientMayDuck, 3000);
+        q.settle();
+        CHECK(q.state(v.lease) == LeaseState::Active);
+        q.ask(dial, FocusMode::Gain);
+        q.settle();
+        CHECK(q.state(v.lease) == LeaseState::Suspended);
+    }
+    std::puts("PASS the call: it ducks music and prompts and is ducked by none; Nina waits; one call; tones duck nothing");
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -1025,7 +1156,7 @@ int main() {
                       t04TwoDucks, t05VolumeWhileDucked, t03NavigationOverHerVoice, t06PauseDuringCall, t14ClaimedRole, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
                       backendRestart, bindingAndUnbound, controlAndContext, tokens,
-                      units, systemPart})
+                      units, systemPart, severalRoles, callRole})
         failed += test();
     if (failed) {
         std::fprintf(stderr, "%d test group(s) failed\n", failed);
