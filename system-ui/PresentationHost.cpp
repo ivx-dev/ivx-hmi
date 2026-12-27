@@ -341,9 +341,9 @@ int PresentationHost::windowAt(QPointF point) const {
     return int(point.x() < space.left.width ? exp::Window::Left : point.x() < space.nina.x ? exp::Window::Middle : exp::Window::Nina);
 }
 
-// Whether a point is in a slot of the middle. The strip under it, with a bench's arrows, is the slot's too.
+// Whether a point is in a slot of the middle.
 bool PresentationHost::within(const QQuickItem* slot, QPointF point) const {
-    return slot->boundingRect().adjusted(0, 0, 0, window_->property("arrowRoom").toReal()).contains(slot->mapFromScene(point));
+    return slot->boundingRect().contains(slot->mapFromScene(point));
 }
 
 // Whether a finger is down, and where it came down.
@@ -1069,7 +1069,7 @@ void PresentationHost::closeCard() { close({}, "card"); }
 
 void PresentationHost::place(QQuickItem* panel, QQuickItem* slot) {
     QPointer<QQuickItem> item = panel;
-    const auto high = [slot] { return slot->height() - slot->property("arrowRoom").toReal(); };  // the pane's arrows are under it, never over it
+    const auto high = [slot] { return slot->height(); };
     item->setParentItem(slot);
     if (item) item->setPosition({0, 0});
     if (item) item->setSize({slot->width(), high()});

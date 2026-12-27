@@ -56,7 +56,7 @@ QtObject {
         readonly property color accentFaint: "#24cb4b16"   // a launcher open into its views
         readonly property color accentLine: "#99cb4b16"    // the line after the title of those views
         readonly property color mark: "#f2cb4b16"          // the outline where the dial stands
-        readonly property color scrim: "#d9073642"         // under the arrows, over whatever is there
+        readonly property color scrim: "#d9073642"         // over whatever is there
         readonly property color bar: "#80586e75"           // a scrollbar (base01)
         readonly property color orbGlow: "#ffd9a8"         // Nina's orb, hers in both
         readonly property color orbDeep: "#c96f2e"

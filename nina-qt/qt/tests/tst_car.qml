@@ -75,7 +75,6 @@ TestCase {
         asked.clear();
         mouseClick(findChild(car, "car-voice"));
         tryCompare(Presenter.prefs, "voice", !voice);
-        verify(!findChild(car, "car-arrows").visible, "a car has no mouse: no arrows");
         mouseClick(findChild(car, "car-small"));
         compare(asked.count, 1);
         compare(asked.signalArguments[0][0], "small");

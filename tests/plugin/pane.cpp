@@ -25,7 +25,7 @@ struct Said : Nodes {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     CHECK(argc == 9);
-    qputenv("IVX_POINTER", "1");  // a bench: the windows have arrows
+    qputenv("IVX_POINTER", "1");  // a bench with a mouse: Ctrl and a drag are its swipe
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
@@ -149,55 +149,6 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.host.card("test-radio") != nullptr; }) && tap("launcher.test-radio") && is(Size::Container));
     std::puts("PASS UI-PR-05 the cross ends it, and so does its plugin turned off; its tab opens it anew");
 
-    // The arrows of a bench with a mouse. They are where they were at every size, and lead back from each.
-    {
-        const auto press = [&](const char* name) {
-            const auto p = at(name);
-            if (p.x() < 0 || !QRect(0, 0, 1280, 400).contains(p)) return false;
-            QTest::mouseClick(shell.window, Qt::LeftButton, {}, p);
-            return true;
-        };
-        const auto able = [&](const char* name) { return shell.item(name)->property("able").toBool(); };
-        const auto wide = [&](int width) { return wait([&] { return shell.item("pane")->isVisible() && shell.item("pane")->width() == width; }, 1500); };
-        const auto nina = [&](bool there) { return wait([&] { return shell.host.projection().appliedPersona == there; }, 1500); };
-        CHECK(is(Size::Container) && nina(true) && wide(455) && able("pane.smaller") && able("pane.larger"));
-        const auto place = at("pane.smaller");
-        CHECK(shell.item("pane.smaller")->width() >= 44 && QRect(0, 340, 60, 60).contains(place) && at("card.smaller").x() < 0);
-        const auto clear = [&] {  // nothing of the occupant is under them
-            const auto* of = shell.item("pane")->childItems().last();
-            return of->mapToScene(QPointF(0, of->height())).y() <= shell.item("pane.arrows")->mapToScene(QPointF()).y();
-        };
-        CHECK(clear());
-        shot("arrows-455");
-        CHECK(press("pane.larger") && wide(910) && at("pane.smaller") == place && able("pane.larger"));
-        CHECK(clear() && shell.item("pane.home")->isVisible());
-        shot("arrows-910");
-        CHECK(press("pane.larger") && nina(false) && wide(1280) && at("pane.smaller") == place && !able("pane.larger") && clear());
-        shot("arrows-1280");
-        CHECK(press("pane.larger") && stays(Size::Over, 200) && shell.item("pane")->width() == 1280);  // it is dim
-        CHECK(press("pane.smaller") && nina(true) && wide(910));
-        CHECK(press("pane.smaller") && wide(455));
-        shell.host.minimize();  // small by her own button: no arrow brings her back
-        CHECK(nina(false) && wide(640) && press("pane.larger") && wide(1280) && press("pane.smaller") && wide(640) && nina(false));
-        CHECK(able("nina.larger") && !able("nina.smaller") && press("nina.larger") && nina(true) && wide(455));  // her own does
-        CHECK(wait([&] { return at("nina.larger").x() < 0; }));  // and is gone: her window has its own
-        shell.experience->call(true);
-        CHECK(wait([&] { return !able("pane.larger"); }));
-        shell.experience->call(false);
-        CHECK(wait([&] { return able("pane.larger"); }));
-        CHECK(press("pane.smaller") && is(Size::Folded) && wait([&] { return at("pane.smaller").x() < 0; }));
-        // A card in the middle has Nina's room to take.
-        shell.host.select("radio.full", "launcher");
-        CHECK(wait([&] { return shell.host.active() == "radio.full" && at("card.larger").x() > 0; }));
-        CHECK(!able("card.smaller") && able("card.larger") && press("card.larger") && nina(false));
-        CHECK(shell.host.full()->mapToScene(QPointF(0, shell.host.full()->height())).y() <= shell.item("card.arrows")->mapToScene(QPointF()).y());
-        shot("arrows-card-1280");
-        CHECK(!able("card.larger") && press("card.smaller") && nina(true) && !able("card.smaller"));
-        shell.host.home();
-        CHECK(wait([&] { return shell.host.mode() == "home" && at("card.larger").x() < 0; }));
-        CHECK(tap("launcher.test-radio") && is(Size::Container));
-        std::puts("PASS UI-PR-08 the arrows: every size and back, dim where nothing is to be done, Nina back only if an arrow made her small");
-    }
 
     // Two fingers move a border the way they go, on every window alike, and the opposite leads back (IVX-HMI 20.11b).
     {
@@ -272,9 +223,8 @@ int main(int argc, char** argv) {
         QTest::mouseRelease(shell.window, Qt::LeftButton, Qt::ControlModifier, from);
         CHECK(stands(455, 455, true));
         // Every source, the same result for the same step.
-        const auto arrow = [&](const char* name) { QTest::mouseClick(shell.window, Qt::LeftButton, {}, at(name)); };
         const std::vector<std::pair<const char*, std::function<void(int)>>> sources{
-            {"fingers", [&](int by) { swipe(by); }}, {"arrows", [&](int by) { arrow(by > 0 ? "pane.larger" : "pane.smaller"); }},
+            {"fingers", [&](int by) { swipe(by); }},
             {"a message", [&](int by) { shell.host.step("left", by > 0 ? "right" : "left"); }}};
         for (const auto& [name, step] : sources) {
             step(1);
@@ -289,7 +239,7 @@ int main(int argc, char** argv) {
             CHECK(stands(0, 910, true) && tap("launcher.test-radio") && stands(455, 455, true));
         }
         CHECK(!shell.host.step("left", "up") && !shell.host.step("home", "left"));
-        std::puts("PASS UI-PR-09 a swipe moves its border on every window and its opposite leads back; pushed small she comes back, small by the person not; fingers, mouse, arrows and a message alike");
+        std::puts("PASS UI-PR-09 a swipe moves its border on every window and its opposite leads back; pushed small she comes back, small by the person not; fingers, mouse and a message alike");
     }
 
     // The tips (IVX-HMI 20.11c): where a view opens, by what stands on the screen, with Nina open and small.
@@ -356,7 +306,7 @@ int main(int argc, char** argv) {
                 if (left() != who) open(who);
                 open("test-navigation");
                 CHECK(stands("test-navigation", who, nina) && shell.host.stack().size() == 2);
-                CHECK(shell.item("pane.larger")->property("able").toBool() && !shell.item("pane.smaller")->property("able").toBool() && clear());
+                CHECK(shell.host.sizes()["left"].toMap()["right"].toBool() && !shell.host.sizes()["left"].toMap()["left"].toBool() && clear());  // a step larger can be made, smaller not
             }
             open("test-music");
             CHECK(stands("test-music", "home", nina));

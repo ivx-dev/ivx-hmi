@@ -233,9 +233,7 @@ than its own turn turns on for nothing until the dials have rested that many ms 
 A car has no mouse: neither the System UI nor Nina's window shows an arrow. `IVX_POINTER=1` leaves it, for a bench with a
 mouse; Nina's component is given the same variable.
 
-There each window has two arrows in its lower left corner ([`Arrows.qml`](qml/Arrows.qml)), for who has no two fingers: a step to the left and
-one to the right, the same as the swipe's, dim where nothing is to be done. Nina's window draws its own; while she is small the shell draws them
-where she was, and the left one brings her back, as her orb does.
+There Ctrl and a drag with the left button are the two fingers' swipe (below); no window draws arrows for it (the owner, 27 December 2026: "we don't need those crutches anymore").
 
 ## Audio
 

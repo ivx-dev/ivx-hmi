@@ -40,8 +40,8 @@ class PresentationHost : public QObject {
     Q_PROPERTY(QRectF markedAt READ markedAt NOTIFY markedChanged FINAL)  // where the right dial stands on the page that is seen; empty: nowhere
     Q_PROPERTY(QStringList configurable READ configurable NOTIFY changed FINAL)  // whose settings are on the settings page
     Q_PROPERTY(QString pane READ pane NOTIFY changed FINAL)  // who has the left pane, seen or folded away
-    Q_PROPERTY(bool pointer READ pointer CONSTANT FINAL)  // a bench with a mouse (IVX_POINTER=1): the windows have arrows
-    // What the arrows of a window can do now: {pane, card, nina: {shown, smaller, larger}}. The card is the one that is open in the middle.
+    Q_PROPERTY(bool pointer READ pointer CONSTANT FINAL)  // a bench with a mouse (IVX_POINTER=1): its pointer is seen
+    // What a step of each window can do now: {left, middle, nina: {shown, left, right}}. The middle is the card that is open there.
     Q_PROPERTY(QVariantMap sizes READ sizes NOTIFY sizesChanged FINAL)
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
     // Which of its views (IVX-HMI-BAR) each plugin's full page is told to show, by plugin: a view's id, or empty for its own page.
@@ -77,7 +77,7 @@ public:
     void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false, const QString& middle = {}, const QString& away = {});
     void open(const QString& feature);  // in the middle, whatever its manifest would like
     bool pointer() const { return pointer_; }
-    QVariantMap sizes() const;  // of each window: is it there for an arrow, and what would a step left or right do now
+    QVariantMap sizes() const;  // of each window: is it there, and what would a step left or right do now
     bool textAllowed() const { return projection_.text; }
     QVariantMap views() const;
     QString view(const QString& feature) const { return views_.value(feature); }
