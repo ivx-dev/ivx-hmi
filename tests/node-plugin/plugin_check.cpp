@@ -72,6 +72,11 @@ int main(int argc, char** argv) {
     CHECK(limits.open(QIODevice::ReadOnly) && limits.readAll().simplified().contains("Max address space " + QByteArray::number(Rig::MemoryLimit)));
     std::printf("PASS PL-01 %s: the supervisor starts it, within the memory it may have\n", qPrintable(p.name));
 
+    // No plugin under test reaches the machine's own system bus: its process has the test's own, with nothing on it
+    QFile environ(QString("/proc/%1/environ").arg(Rig::pid(p)));
+    CHECK(environ.open(QIODevice::ReadOnly) && environ.readAll().split('\0').contains(("DBUS_SYSTEM_BUS_ADDRESS=" + rig.systemBus).toUtf8()));
+    std::puts("PASS PL-10 its system bus is the test's own, with nothing on it: never the machine's");
+
     for (const auto& kind : kinds) CHECK(rig.show(p, kind));
     std::printf("PASS PL-02 it attaches to IVI Core, and its state is in each view: %s\n", qPrintable(kinds.join(", ")));
 

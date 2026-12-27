@@ -17,6 +17,7 @@ It needs in the plugin's module: `//:NAME.tar` (`plugin_folder`), `//apps/<Node>
 | | `plugin_check.cpp`: what holds for every plugin |
 |---|---|
 | PL-01 | the supervisor starts it, within 1 GiB of address space |
+| PL-10 | its process has a system bus of the test's own, with nothing on it (`DBUS_SYSTEM_BUS_ADDRESS`): no plugin under test reaches the machine's bus |
 | PL-02 | it attaches to IVI Core, and each of its presentations shows its state |
 | PL-03 | killed: another process comes, attaches, and the view shows the new one's state |
 | PL-04 | it hangs: the supervisor sets another in its place |

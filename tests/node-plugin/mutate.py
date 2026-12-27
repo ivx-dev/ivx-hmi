@@ -45,6 +45,7 @@ M = [
  (FEEDS, "the news' stamp: none reachable is well", "return PLUGIN_LINK_UNREACHABLE;", "return PLUGIN_LINK_WELL;"),
  (FEEDS, "the news' stamp: still reading is a fault", "case Phase::Loading: return PLUGIN_LINK_UNKNOWN;", "case Phase::Loading: return PLUGIN_LINK_UNREACHABLE;"),
  (CHECK, "every plugin's entry starts the first one's process", "{p.program}, env", "{plugins[0].program}, env"),
+ (CHECK, "a plugin's process is left the machine's system bus", ',\n                            {"DBUS_SYSTEM_BUS_ADDRESS", systemBus}}', '}'),
  (PROCESSES, "the supervisor does not start it again", '{"restart", "permanent"}', '{"restart", "temporary"}'),
 ]
 ATTACH = "plugins/common/Attach.cc"

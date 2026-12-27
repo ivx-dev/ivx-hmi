@@ -24,6 +24,9 @@ struct Rig {
         if (!good) qFatal("%s", what);
     }
     const QString root = qEnvironmentVariable("RUN"), home = root + "/nina", sock = root + "/nina.sock";
+    // Every plugin's process gets a system bus of the test's own, with nothing on it: no plugin under test reaches the
+    // machine's own bus (BlueZ, NetworkManager, logind), whatever it asks for there. A plugin's own test may give it another.
+    const QString systemBus = "unix:path=" + root + "/system_bus";
     std::vector<Plugin> plugins;
     std::unique_ptr<Service> audio;
     std::unique_ptr<Supervisor> supervisor;
@@ -74,6 +77,10 @@ struct Rig {
     }
 
     ~Rig() {
+        if (bus_.state() != QProcess::NotRunning) {
+            bus_.kill();
+            bus_.waitForFinished();
+        }
         simulated_.reset();
         if (!car_.isEmpty()) QDir(car_).removeRecursively();
     }
@@ -89,9 +96,25 @@ struct Rig {
         audio = std::make_unique<Service>(args_[1], root, QStringList{"--node"});
         return audio->start();
     }
+    bool startSystemBus() {
+        if (bus_.state() != QProcess::NotRunning) return true;
+        const QString conf = root + "/system_bus.conf";
+        if (!write(conf, ("<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\" "
+                          "\"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\">\n<busconfig><type>system</type><listen>" + systemBus +
+                          "</listen><auth>EXTERNAL</auth><policy context=\"default\"><allow send_destination=\"*\"/><allow receive_sender=\"*\"/><allow own=\"*\"/>"
+                          "</policy></busconfig>\n").toUtf8()))
+            return false;
+        QProcessEnvironment plain;  // the machine's program, without the test's libraries
+        plain.insert("PATH", "/usr/bin:/bin");
+        bus_.setProcessEnvironment(plain);
+        bus_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        bus_.start("/usr/bin/dbus-daemon", {"--nofork", "--nopidfile", "--config-file=" + conf});
+        return wait([&] { return QFileInfo::exists(root + "/system_bus"); });
+    }
     // The supervisor with every process, as the image's manifest has them; then IVI Core.
     bool start() {
         if (!audio && !startAudio()) return false;
+        if (!startSystemBus()) return false;
         if (!simulator_.isEmpty() && !simulated_)
             simulated_ = std::make_unique<Child>(simulator_[0], QStringList{simulator_[1], simulator_[2], car_ + "/s", root + "/vehicle", car_ + "/actuate"});
         QJsonArray children;
@@ -100,7 +123,8 @@ struct Rig {
         };
         for (const auto& p : plugins) {
             if (hers(p)) continue;
-            QJsonObject env{{"THEIA_CONFIG", p.config}, {"IVX_PLUGIN_RUN", root + "/run"}, {"IVX_PLUGIN_STATE", root + "/state"}};
+            QJsonObject env{{"THEIA_CONFIG", p.config}, {"IVX_PLUGIN_RUN", root + "/run"}, {"IVX_PLUGIN_STATE", root + "/state"},
+                            {"DBUS_SYSTEM_BUS_ADDRESS", systemBus}};
             for (const auto& key : p.env.keys()) env[key] = p.env[key];
             // As in the image: a group of its own, which gives up alone.
             auto group = tree((p.package + "_group").toUtf8().constData(),
@@ -272,6 +296,7 @@ private:
     QStringList args_, her_, judge_, simulator_;
     QString car_;  // the simulated vehicle's folder
     std::unique_ptr<Child> simulated_;
+    QProcess bus_;  // the system bus of the test's own
     QString nina_, vehicle_;
     bool setUp_ = false;  // her home, once
 };
