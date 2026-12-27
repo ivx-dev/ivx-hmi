@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 # IVI Core's own node and the loader of view nodes, with Theia's whole runtime: the
 # views use the one of this process. A program that links this exports it (-rdynamic).
@@ -28,6 +28,16 @@ cc_library(
         "@pero_theia//platform/runtime:node_library",
         "@screen//:node",
     ],
+)
+
+# The installer's word to IVI Core about one plugin (ivx-docs, IVX-HMI-LIVE).
+cc_binary(
+    name = "ivx-plugins",
+    srcs = ["ivx-plugins.cc"],
+    copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    linkopts = ["-lpthread"],
+    visibility = ["//visibility:public"],
+    deps = ["//plugins/common:core_messages", "@pero_theia//platform/runtime"],
 )
 
 cc_static_library(

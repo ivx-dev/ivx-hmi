@@ -13,6 +13,8 @@ struct CorePortState {
     // For the Plugins card of the settings page.
     std::function<system_ivi_core_CarPlugins()> plugins;
     std::function<bool(const char* name, bool configure)> plugin;  // else: restart. False: there is none of that name
+    // The installer's, for one plugin while all runs on (IVX-HMI-LIVE). It comes back when that is done, or refused.
+    std::function<system_ivi_core_CarPluginAnswer(const char* what, const char* name)> live;
     std::function<system_ivi_core_CarMarket()> market;
     std::function<system_ivi_core_CarPluginAnswer(const char* what, const char* name)> change;
     // The development door's (market/README.md): a second marketplace's address; empty: none. Set only with IVX_MARKET_DEV_SOURCE.

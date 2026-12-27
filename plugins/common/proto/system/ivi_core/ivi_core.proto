@@ -34,6 +34,11 @@ message CarPluginConfigure {
     string name = 1;
 }
 
+message CarPluginLive {
+    string what = 1;
+    string name = 2;
+}
+
 message CarPluginAnswer {
     system_ivx_plugin.PluginReason reason = 1;
     string said = 2;

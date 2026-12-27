@@ -117,3 +117,27 @@ home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_
 })
 
 node_plugin("google", "Google")
+
+# A plugin exchanged while IVI Core runs, by the installer's command, with Theia's own loader (ivx-docs IVX-HMI-LIVE).
+LIVE = [
+    ":live_check",
+    "@pero_theia//platform/supervisor/main:supervisor",
+    "//audiod:ivx-audiod-fixture",
+    ":core_host",
+    "@counter//:counter.tar",
+    "@counter//apps/CounterPlugin/main:counter",
+    "@counter//:config/counter.json",
+    "@test_air//:test-air.tar",
+    "@test_air//apps/TestAirPlugin/main:test_air",
+    "@test_air//:config/test_air.json",
+    "//ivi-core/node:ivx-plugins",
+]
+
+sh_test(
+    name = "live_test",
+    size = "medium",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath %s)" % p for p in LIVE],
+    data = LIVE + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime", "@roboto_flex//file"],
+    tags = ["block-network", "resources:tipc:1"],
+)

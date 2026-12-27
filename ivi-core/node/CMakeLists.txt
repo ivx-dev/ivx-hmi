@@ -13,3 +13,8 @@ if(IVX_MARKET_DEV_SOURCE)
 endif()
 target_include_directories(core_node PRIVATE . .. ${PROJECT_SOURCE_DIR}/vehicle/state ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb dials_pb keyboard_pb screen_pb plugin_process theia::node_library Qt6::Core)
+
+# The installer's word to IVI Core about one plugin (ivx-docs, IVX-HMI-LIVE).
+add_executable(ivx-plugins ivx-plugins.cc)
+target_link_libraries(ivx-plugins PRIVATE ivi_core_pb ivx_plugin_pb theia::runtime)
+install(TARGETS ivx-plugins RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx)

@@ -16,6 +16,8 @@ system_ivi_core.CarPlugin.why   max_size:200
 system_ivi_core.CarPlugins.plugins   max_count:32
 system_ivi_core.CarPluginRestart.name   max_size:48
 system_ivi_core.CarPluginConfigure.name   max_size:48
+system_ivi_core.CarPluginLive.what   max_size:12
+system_ivi_core.CarPluginLive.name   max_size:48
 system_ivi_core.CarPluginAnswer.said   max_size:200
 system_ivi_core.CarOffer.name   max_size:48
 system_ivi_core.CarOffer.category   max_size:48

@@ -449,11 +449,9 @@ void Registry::takeOut(const QString& name, Changed done) {
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
     whenReleased(*entry, [this, name, done = std::move(done)] {
-        const auto id = find(name)->plugin->id;
+        // What its process said of itself is kept: it says it once, and may run on until the plugin is put back. Another one says it anew.
         nodes_->forget(*find(name)->plugin);
         entries_.erase(name);
-        starts_.erase(id);
-        refused_.erase(id);
         reach();
         notify();
         QTimer::singleShot(0, this, [done] { done({}); });
@@ -513,6 +511,14 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
     };
     nodes_->pluginAsked = [this](const QString& id, bool configured) {
         QMetaObject::invokeMethod(this, [this, id, configured] { configured ? emit configure(id) : restart(id); }, Qt::QueuedConnection);
+    };
+    nodes_->live = [this](const QString& what, const QString& name, Changed done) {
+        QMetaObject::invokeMethod(this, [this, what, name, done = std::move(done)]() mutable {
+            if (what == "add") add(name, std::move(done));
+            else if (what == "replace") replace(name, std::move(done));
+            else if (what == "remove") takeOut(name, std::move(done));
+            else done("no such change: " + what);
+        }, Qt::QueuedConnection);
     };
     nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
     nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {

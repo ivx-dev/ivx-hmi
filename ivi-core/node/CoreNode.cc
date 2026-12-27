@@ -47,6 +47,7 @@ static CarPluginAnswer asked(bool known) {
 CarPlugins CorePort::handle_call(const CarPluginsNow&, CorePortState& s) { return s.plugins(); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRestart& m, CorePortState& s) { return asked(s.plugin(m.name, false)); }
 CarPluginAnswer CorePort::handle_call(const CarPluginConfigure& m, CorePortState& s) { return asked(s.plugin(m.name, true)); }
+CarPluginAnswer CorePort::handle_call(const CarPluginLive& m, CorePortState& s) { return s.live(m.what, m.name); }
 CarMarket CorePort::handle_call(const CarMarketNow&, CorePortState& s) { return s.market(); }
 CarPluginAnswer CorePort::handle_call(const CarPluginInstall& m, CorePortState& s) { return s.change("install", m.name); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRemove& m, CorePortState& s) { return s.change("remove", m.name); }
@@ -146,6 +147,18 @@ public:
             }
             if (pluginAsked) pluginAsked(id, configure);
             return true;
+        };
+        // On the node's thread, which waits for the Qt thread. That never waits for this one while it runs: only for a view's own.
+        node_.state().live = [this](const char* what, const char* name) {
+            system_ivi_core_CarPluginAnswer out{};
+            const auto told = std::make_shared<std::promise<QString>>();
+            auto answer = told->get_future();
+            if (live) live(QString::fromUtf8(what), QString::fromUtf8(name), [told](const QString& why) { told->set_value(why); });
+            const bool came = live && answer.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+            const auto why = came ? answer.get() : QStringLiteral("the System UI did not say in time that it is done");
+            out.reason = why.isEmpty() ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
+            put(out.said, why);
+            return out;
         };
         node_.state().market = [] {
             system_ivi_core_CarMarket m{};
@@ -265,6 +278,7 @@ public:
         mux_.register_call<system_ivi_core_CarPluginsNow, system_ivi_core_CarPlugins>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginRestart, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginConfigure, system_ivi_core_CarPluginAnswer>(bound, node_);
+        mux_.register_call<system_ivi_core_CarPluginLive, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarMarketNow, system_ivi_core_CarMarket>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginInstall, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginRemove, system_ivi_core_CarPluginAnswer>(bound, node_);

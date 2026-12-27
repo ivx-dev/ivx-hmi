@@ -66,6 +66,13 @@ M = [
  (T, "views: Agenda's own button not lit", 'readonly property bool lit: expanded && defaultView === ""', "readonly property bool lit: false", "menus_ui"),
  (T, "menu: a node lit for any node of its plugin", "lit: tab.showing !== null && (tab.showing === key || tab.showing.startsWith(key + \"/\"))", "lit: tab.showing !== null", "menus_ui"),
  (T, "views: reduced motion not heeded", "enabled: !tab.still", "enabled: true", "menus_ui"),
+ (R, "live: what is here is added again", 'if (find(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });', "", "live_ui"),
+ (R, "live: the exchanged one does not come back where it was", "if (why.isEmpty()) emit back(name);", "", "live_ui"),
+ (R, "live: exchanged without letting the former go", "emit leaving(name);\n", "", "live_ui"),
+ (R, "live: taken out, it is still in the list", "entries_.erase(name);\n        reach();", "reach();", "live_ui"),
+ (R, "live: a feature's library stays", "setLoadHints({})", "setLoadHints(QLibrary::PreventUnloadHint)", "live_ui"),
+ (R, "live: what the process said is thrown away", "entries_.erase(name);\n        reach();", "starts_.erase(find(name)->plugin->id);\n        entries_.erase(name);\n        reach();", "//tests/node-plugin:live_test"),
+ ("ivi-core/node/CoreNode.cc", "live: a refusal is told as done", "out.reason = why.isEmpty() ? ", "out.reason = true ? ", "//tests/node-plugin:live_test"),
 ]
 # Day and night (ivx-docs IVX-HMI-DAY): the mode as IVI Core carries it, the System UI's Appearance and palettes, the pages' and Live's.
 A, SH, TH, LK, PG, IVX = "system-ui/Appearance.h", "system-ui/Shell.h", "system-ui/qml/Theme.qml", "ivi-core/catalog/Look.qml", "ivi-core/web/Page.qml", "ivi-core/web/ivx.js"
