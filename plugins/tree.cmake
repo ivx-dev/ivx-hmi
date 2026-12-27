@@ -5,7 +5,8 @@
 #                   ENV IVX_MPD_SOCKET=/run/mpd/socket)
 #
 # Its id, version and memory are plugin.yaml's, each on a line of its own, so that no reader of YAML is needed.
-# The group is ivx-NAME, never the child's name: Theia refuses a file with both. A plugin that ends again and
+# The group is ivx-NAME, never the child's name: Theia refuses a file with both. The process runs as the user ivx-NAME, whom the car's
+# installer makes (ivx-docs, IVX-PLT-SUP §5b). A plugin that ends again and
 # again gives up alone. ENV: what this image says to it, NAME=VALUE; one without a value is left out.
 function(ivx_plugin_tree name)
     cmake_parse_arguments(P "" "PACKAGE;MANIFEST;LIBEXECDIR;OUT" "ENV" ${ARGN})
@@ -41,6 +42,7 @@ function(ivx_plugin_tree name)
     {
       \"name\": \"${P_PACKAGE}\",
       \"type\": \"worker\",
+      \"user\": \"ivx-${name}\",
       \"restart\": \"permanent\",
       \"shutdown\": 1000,
       \"mem_limit_bytes\": 1073741824,

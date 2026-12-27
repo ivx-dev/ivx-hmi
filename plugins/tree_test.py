@@ -38,7 +38,7 @@ class Tree(unittest.TestCase):
             "name": "ivx-my-radio", "version": "1.2.0", "strategy": "one_for_one", "max_restarts": 3, "max_seconds": 5,
             "on_limit": "stop_group",
             "children": [{
-                "name": "my_radio", "type": "worker", "restart": "permanent", "shutdown": 1000,
+                "name": "my_radio", "type": "worker", "user": "ivx-my-radio", "restart": "permanent", "shutdown": 1000,
                 "mem_limit_bytes": 1 << 30, "memory_max_bytes": 96 << 20,
                 "start_cmd": ["/usr/libexec/ivx/my-radio/my_radio"],
                 "nodes": [{"name": "my_radio_plugin", "reporting": True, "tipc_type": "0xD0495301", "tipc_instance": "7"}],

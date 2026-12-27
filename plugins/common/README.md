@@ -51,11 +51,11 @@ system:
 | `run` | `/run/ivx-plugins/NAME` | empty after the car's start |
 | `state` | `/var/lib/ivx-plugin-state/NAME` | stays over restarts and updates; goes with the plugin when it is removed |
 
-`plugin.cmake` installs the line for `systemd-tmpfiles` that makes them for the supervisor's user. In the tests only
+`plugin.cmake` installs the line for `systemd-tmpfiles` that makes them for the plugin's own user, `ivx-NAME`, as which Theia's
+supervisor runs it. In the tests only
 these exist, so one that is forgotten fails there and not in the car.
 
-All plugins run as one user today. So this guards against mistakes and not against a bad plugin, which could write into
-another's folder: nothing secret goes there until each plugin has a user of its own.
+The car's installer makes that user (ivx-docs, IVX-PLT-SUP §5b): no other plugin reads or writes these folders.
 
 A crash of a plugin is nothing that a person should notice, and after the car's start nothing begins by itself:
 

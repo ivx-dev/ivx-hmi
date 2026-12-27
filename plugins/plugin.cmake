@@ -12,17 +12,15 @@
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
 #   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
 #                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
-#                                        for IVX_PLUGIN_USER, whom the supervisor runs as
+#                                        for the user ivx-web-radio, whom the supervisor runs it as
 #   <prefix>/lib/theia/tree.d/ivx-web-radio.json
 #                                        what the supervisor starts of it (tree.cmake); ENV: what the image says to it
 #
-# UNITS: a systemd unit of the plugin's own starts its process in place of the supervisor, which runs all of its children as one user.
-# Only for a process that has to be somebody else.
+# UNITS: a systemd unit of the plugin's own starts its process in place of the supervisor.
 #
 # The process, nina/messages.binpb and nina/bounds.options are of one build: the process says the
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
 include(${CMAKE_CURRENT_LIST_DIR}/tree.cmake)
-set(IVX_PLUGIN_USER theia CACHE STRING "The user of the plugins' processes")
 
 # <package>_pb, the plugin's messages; and what Nina makes her calls from, with the word of it (model/model.h) for its node.
 function(ivx_plugin_messages P_PACKAGE)
@@ -155,7 +153,7 @@ function(ivx_plugin name)
         set(state /var/lib/ivx-plugin-state)
         foreach(folder IN LISTS folders)
             string(APPEND lines "d ${${folder}} 0755 root root -\n")
-            string(APPEND lines "d ${${folder}}/${name} 0750 ${IVX_PLUGIN_USER} ${IVX_PLUGIN_USER} -\n")
+            string(APPEND lines "d ${${folder}}/${name} 0750 ivx-${name} ivx-${name} -\n")
         endforeach()
         file(WRITE ${out}/tmpfiles.conf "${lines}")
         install(FILES ${out}/tmpfiles.conf DESTINATION lib/tmpfiles.d RENAME ivx-plugin-${name}.conf)
