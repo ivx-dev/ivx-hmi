@@ -21,7 +21,7 @@
 // event (or at once, if it already holds it); a node that answers with an error
 // fails it. A changed value with nothing pending is another writer: observed().
 //
-// Trust: StreamInfo.pid is pipewire.sec.pid, which the daemon takes from the
+// Trust: StreamInfo.pid and .uid are pipewire.sec.pid and .uid, which the daemon takes from the
 // socket's peer credentials, not the application.process.id the client claims.
 // A client whose pid PipeWire does not know gets pid 0, so it never binds.
 //

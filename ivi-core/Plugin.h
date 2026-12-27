@@ -13,10 +13,10 @@ namespace ivx {
 // <root>/<name>/view/<machine>/<version>/<library>.
 
 // What the platform says about a system part, one file per service:
-// <services.d>/<name>.yaml with name, unit, socket and audio: {role} or {roles: [..]}.
+// <services.d>/<name>.yaml with name, unit or user, socket and audio: {role} or {roles: [..]}.
 // Several roles: the part's streams are told apart by their media.role (audiod/README.md).
 struct Service {
-    QString unit, socket;
+    QString unit, socket;  // unit: of systemd; or "user:NAME", a child of Theia's supervisor with that user (GROUP or GROUP.PART)
     QStringList roles;  // none: it makes no sound
     // No socket: Nina's voice, what our pages play, or a part a node plugin asks for by the audio service's node port.
 };

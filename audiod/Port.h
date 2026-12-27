@@ -21,7 +21,7 @@ struct Caller {
     bool operator==(const Caller& o) const { return name == o.name && control == o.control; }
 };
 
-// The caller of a systemd unit, or none. `plugins`: the installed ones.
+// The caller of a systemd unit, or of a user under Theia's supervisor ("user:NAME", audio/Unit.h), or none. `plugins`: the installed ones.
 std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins);
 
 // What the installed plugins and the platform's table say about sound: the

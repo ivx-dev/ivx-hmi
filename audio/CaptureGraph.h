@@ -8,7 +8,7 @@
 // client's id, a number that grows, and the streams that may hear; key "holds", the hook's: the same words, once it is so.
 // We are gone, and the hook holds every stream back. The hook is not there, and nothing is granted.
 //
-// A stream is its owner's by the unit of its process (Unit.h), never by its name. A recording of what the car plays (a
+// A stream is its owner's by the unit or the user of its process (Unit.h), never by its name. A recording of what the car plays (a
 // sink's monitor) is no microphone and is left alone.
 //
 // One thread: the loop's descriptor is for the owner's event loop, `dispatch()` when it is readable, `tick()` now and then.
@@ -22,7 +22,7 @@ class CaptureGraph final : public Microphone {
 public:
     // units: by app. note: a line for the log.
     CaptureGraph(std::map<std::string, std::string> units, const Clock& clock, std::function<void(const std::string&)> note = {},
-                 std::function<std::string(uint64_t pid)> unitOf = {});  // the last: for tests
+                 std::function<std::string(uint64_t pid, uint32_t uid)> unitOf = {});  // the last: for tests
     ~CaptureGraph() override;
 
     void attach(Capture& capture);  // once, before anything else

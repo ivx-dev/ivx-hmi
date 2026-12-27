@@ -305,7 +305,7 @@ int main() {
     write(table + "mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\naudio: {role: Music}\n");
     write(table + "quiet.yaml", "name: quiet\nunit: quiet.service\nsocket: unix:///run/quiet\n");
     write(table + "wrong.yaml", "name: mpd\nunit: x.service\nsocket: unix:///x\n");
-    write(table + "extra.yaml", "name: extra\nunit: x.service\nsocket: unix:///x\nuser: root\n");
+    write(table + "extra.yaml", "name: extra\nunit: x.service\nsocket: unix:///x\ngroup: root\n");
     write(table + "nina.yaml", "name: nina\nunit: nina-car-core.service\naudio: {role: Assistant}\n");
     write(table + "page.yaml", "name: page\nunit: ivx-system-ui.service\naudio: {role: Music}\n");
     write(table + "nosocket.yaml", "name: nosocket\nunit: x.service\naudio: {role: Music}\n");
@@ -314,6 +314,19 @@ int main() {
     CHECK(platform.services.size() == 5 && platform.services["page"].roles == QStringList{"Music"} && platform.services["page"].socket.isEmpty() && platform.services["nina"].roles == QStringList{"Assistant"} && platform.services["mpd"].unit == "mpd.service" &&
           platform.services["mpd"].socket == "unix:///run/mpd/socket" && platform.services["mpd"].roles == QStringList{"Music"});
     CHECK(platform.refused.size() == 3 && !platform.refused.join(' ').contains("nosocket"));
+    // A child of Theia's supervisor is known by its user: one of its own, in place of a unit.
+    const auto users = root + "/../users.d/";
+    write(users + "nina.yaml", "name: nina\nuser: nina\naudio: {role: Assistant}\n");
+    write(users + "bridge.yaml", "name: bridge\nuser: ivx-bridge.sound\nsocket: unix:///x\n");
+    write(users + "both.yaml", "name: both\nuser: both\nunit: both.service\nsocket: unix:///x\n");
+    write(users + "none.yaml", "name: none\nsocket: unix:///x\n");
+    write(users + "root.yaml", "name: root\nuser: root\nsocket: unix:///x\n");
+    write(users + "theia.yaml", "name: theia\nuser: theia\nsocket: unix:///x\n");
+    write(users + "tree.yaml", "name: tree\nunit: theia-supervisor.service\nsocket: unix:///x\n");
+    auto byUser = ivx::readPlatform(users, {});
+    CHECK(byUser.services.size() == 2 && byUser.services["bridge"].unit == "user:ivx-bridge.sound" && byUser.services["nina"].unit == "user:nina" && byUser.refused.size() == 5);
+    CHECK(byUser.refused.join(' ').count("one of them") == 2 && byUser.refused.join(' ').count("not one service's own") == 3);
+
     // A part without a socket: a node plugin asks for it by the audio service's node port, known by its unit; no other may.
     CHECK(platform.services["nosocket"].socket.isEmpty() && platform.services["nosocket"].unit == "x.service");
     auto asker = m;  // test-radio is a node: it has an id
@@ -323,7 +336,7 @@ int main() {
     CHECK(ivx::unmet(asker, platform).contains("system part nosocket has no socket: only a plugin that is a node asks for it"));
     asker.services = {{"page", {"Music"}}};  // what a plugin's page plays: our own process's, asked by any plugin
     CHECK(ivx::unmet(asker, platform).isEmpty());
-    CHECK(platform.refused.join(' ').contains("service.user") && platform.refused.join(' ').contains("not the file's") &&
+    CHECK(platform.refused.join(' ').contains("service.group") && platform.refused.join(' ').contains("not the file's") &&
           platform.refused.join(' ').contains("unit is not valid"));
     CHECK(ivx::unmet(m, platform).isEmpty());
     auto without = platform;

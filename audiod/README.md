@@ -21,16 +21,19 @@ stays muted until its client has registered and asked again.
 
 A caller is known by its process's name with its supervisor, which the service
 looks up from the kernel's word on who connected. Nothing a client says counts.
-The lookup is `unitOfProcess` in `audio/Unit.h`, for callers and for the streams of
-system parts alike; `callerOf` in `Port.cpp` reads the name. Today that is the
-systemd unit; under Theia's supervisor (IVX-PLT-002 §4) these two change and
-nothing else does.
+The lookup is `ownerOfProcess` in `audio/Unit.h`, for callers and for the streams of
+system parts alike; `callerOf` in `Port.cpp` reads the name. It is the systemd unit;
+of a child of Theia's supervisor it is the user it runs as, `user:NAME` (IVX-PLT-SUP
+§5b): the groups below the supervisor are its own user's and prove nothing. The user
+is the kernel's word too: SO_PEERCRED of a caller, `pipewire.sec.uid` of a stream.
+`root` and `theia` are nobody. In the platform's table such a part has `user: NAME`
+in place of `unit:`.
 
 | The process | is | may |
 |---|---|---|
 | `ivx-system-ui.service` | the System UI | read the whole state, move the master volume and mute, report the activity |
-| `nina-car-core.service` | Nina herself, `"client": "Nina"` | ask for the system part whose role is `Assistant` |
-| `nina-plugin@NAME.service` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
+| `nina-car-core.service`, or the user `nina` | Nina herself, `"client": "Nina"` | ask for the system part whose role is `Assistant` |
+| `nina-plugin@NAME.service`, or the user `ivx-NAME` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
 | anything else | nobody | nothing: `Refused`, and the connection is closed |
 
 The socket's file is open to everyone (mode 0666), on purpose. The clients run as

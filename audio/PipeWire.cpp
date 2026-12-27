@@ -82,7 +82,8 @@ struct PipeWireBackend::Impl {
         bool sink() const { return mediaClass == SinkClass; }
     };
     std::map<uint32_t, std::unique_ptr<Node>> nodes;  // by global id (ids are reused: never exposed)
-    std::map<uint32_t, uint64_t> clientPid;           // client global id -> pipewire.sec.pid
+    struct Peer { uint64_t pid = 0; uint32_t uid = Nobody; };
+    std::map<uint32_t, Peer> clientPeer;              // client global id -> pipewire.sec.pid and .uid
 
     struct Metadata {
         Impl* impl = nullptr;
@@ -187,7 +188,7 @@ struct PipeWireBackend::Impl {
         ready = false;
         for (auto& [id, n] : nodes) destroy(*n);
         nodes.clear();
-        clientPid.clear();
+        clientPeer.clear();
         for (auto* m : {&metadata, &marks}) drop(*m);
         for (auto& [id, c] : cards) drop(*c);
         cards.clear();
@@ -338,7 +339,8 @@ struct PipeWireBackend::Impl {
 
     void global(uint32_t id, const char* type, const spa_dict* props) {
         if (std::strcmp(type, PW_TYPE_INTERFACE_Client) == 0) {
-            clientPid[id] = number(spa_dict_lookup(props, PW_KEY_SEC_PID));
+            const char* uid = spa_dict_lookup(props, PW_KEY_SEC_UID);
+            clientPeer[id] = {number(spa_dict_lookup(props, PW_KEY_SEC_PID)), uid && *uid ? uint32_t(number(uid)) : Nobody};
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0) {
             const std::string called = text(spa_dict_lookup(props, PW_KEY_METADATA_NAME));
             if (called == "default" && !metadata) bindMetadata(id, metadata);
@@ -364,7 +366,7 @@ struct PipeWireBackend::Impl {
     }
 
     void globalRemove(uint32_t id) {
-        clientPid.erase(id);
+        clientPeer.erase(id);
         if (auto c = cards.find(id); c != cards.end()) {
             drop(*c->second);
             cards.erase(c);
@@ -598,9 +600,9 @@ struct PipeWireBackend::Impl {
     StreamInfo streamInfo(const Node& n) const {
         StreamInfo s = n.info;
         s.node = n.serial;
-        auto pid = clientPid.find(n.client);
-        s.pid = pid == clientPid.end() ? 0 : pid->second;
-        s.unit = unitOfProcess(s.pid);
+        const auto peer = clientPeer.find(n.client);
+        if (peer != clientPeer.end()) s.pid = peer->second.pid, s.uid = peer->second.uid;
+        s.unit = ownerOfProcess(s.pid, s.uid);
         s.gain = n.volume;
         s.muted = n.mute;
         return s;

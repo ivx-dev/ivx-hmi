@@ -152,7 +152,11 @@ struct Client {
         pw_properties* props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Playback",
                                                  PW_KEY_MEDIA_ROLE, role, PW_KEY_APP_NAME, app, nullptr);
         if (token) pw_properties_set(props, "ivx.aud.stream", token);
-        if (claimedPid) pw_properties_set(props, PW_KEY_APP_PROCESS_ID, claimedPid);
+        if (claimedPid) {  // it says it is another process, of root
+            pw_properties_set(props, PW_KEY_APP_PROCESS_ID, claimedPid);
+            pw_properties_set(props, PW_KEY_SEC_PID, claimedPid);
+            pw_properties_set(props, PW_KEY_SEC_UID, "0");
+        }
         if (linkGroup) pw_properties_set(props, PW_KEY_NODE_LINK_GROUP, linkGroup);
         if (runs) {  // what a session manager would do: ports, and a reason to run
             pw_properties_set(props, "adapter.auto-port-config", "{ mode = dsp }");
@@ -417,6 +421,7 @@ int main() {
         const StreamInfo s = *rec.stream("tok-radio");
         radioNode = s.node;
         CHECK(s.node > 0 && s.app == "radio" && s.mediaRole == "Music" && s.pid == uint64_t(getpid()));
+        CHECK(getuid() != 0 && s.uid == getuid());  // whose it is, by the socket
         CHECK(s.gain == 1.0 && !s.muted);
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         pw.pump();

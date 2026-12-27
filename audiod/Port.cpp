@@ -51,9 +51,10 @@ std::optional<uint64_t> number(const QJsonValue& v, double most) {
 
 std::optional<Caller> callerOf(const QString& unit, const QSet<QString>& plugins) {
     if (unit == "ivx-system-ui.service") return Caller{"system-ui", true};
-    if (unit == "nina-car-core.service") return Caller{Nina, false};
-    static const QRegularExpression host("\\Anina-plugin@(.+)\\.service\\z");
-    const auto name = host.match(unit).captured(1);
+    if (unit == "nina-car-core.service" || unit == "user:nina") return Caller{Nina, false};  // a unit, or a child of Theia's supervisor
+    static const QRegularExpression host("\\A(?:nina-plugin@(.+)\\.service|user:ivx-(.+))\\z");
+    const auto found = host.match(unit);
+    const auto name = found.captured(1) + found.captured(2);
     if (name.isEmpty() || !plugins.contains(name)) return std::nullopt;
     return Caller{name, false};
 }

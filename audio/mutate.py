@@ -120,6 +120,7 @@ M_UI = [
 
 # The PipeWire backend (PW-01..PW-12).
 M_PW = [
+    ("whose user a stream is, forgotten", "s.uid = peer->second.uid;", "s.uid = 0;"),
  ("the client's own volume not reported", "post([e, serial, own](BackendEvents& ev) { ev.ownVolume(e, serial, own); });", ""),
  ("a device's sink muted without softMute", "if (n->sink() && n->device) {", "if (false) {"),
  ("softMute on a sink that is no device's", "if (n->sink() && n->device) {", "if (n->sink()) {"),

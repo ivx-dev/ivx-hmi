@@ -42,15 +42,16 @@ struct Command {
 // What the graph knows about a playback stream. AUD decides the binding.
 struct StreamInfo {
     uint64_t node = 0;       // object serial
-    uint64_t pid = 0;        // application.process.id
+    uint64_t pid = 0;        // pipewire.sec.pid
     std::string app;         // application.name
     std::string mediaRole;   // media.role, as the client set it (not trusted)
     std::string token;       // ivx.aud.stream, if the client set it (not authentication)
     bool running = false;    // the node is processing (not idle, paused or suspended)
     double gain = 1.0;       // current StreamGain (Props.volume)
     bool muted = false;      // current StreamMute
-    std::string unit;        // the service the process belongs to (Unit.h), or empty
+    std::string unit;        // the service the process belongs to, a unit or "user:NAME" (Unit.h, ownerOf), or empty
     double own = 1.0;        // the client's own volume, its loudest channel; never written by AUD
+    uint32_t uid = UINT32_MAX;  // pipewire.sec.uid
 };
 
 struct PropertyValue {

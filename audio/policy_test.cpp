@@ -954,7 +954,13 @@ int units() {
     CHECK(unitOf("0::/system.slice/evil.scope/mpd.service\n").empty());
     CHECK(unitOf("0::/user.slice/user-1001.slice/user@1001.service/app.slice/mpd.service\n").empty());
     CHECK(unitOf("1:name=x:/system.slice/mpd.service\n").empty() && unitOf("0::/\n").empty() && unitOf("").empty());
-    CHECK(unitOfProcess(0).empty());
+    // Below Theia's supervisor the user says it, and never the group: they are all the supervisor's own user's (IVX-PLT-SUP §5b).
+    const std::string child = "0::/system.slice/theia-supervisor.service/nina/nina-core\n";
+    CHECK(ownerOf(child, "nina") == "user:nina" && ownerOf(child, "ivx-other") == "user:ivx-other");
+    CHECK(ownerOf(child, "").empty() && ownerOf(child, "root").empty() && ownerOf(child, "theia").empty());
+    CHECK(ownerOf("0::/system.slice/mpd.service\n", "nina") == "mpd.service");  // a unit's process is its unit's, whoever runs it
+    CHECK(ownerOf("0::/user.slice/user-1001.slice/session-3.scope\n", "nina").empty() && ownerOf("", "nina").empty());
+    CHECK(userName(0) == "root" && userName(Nobody).empty() && ownerOfProcess(0, 0).empty());
     std::puts("PASS a process's unit is the outermost system service of its control group");
     return 0;
 }

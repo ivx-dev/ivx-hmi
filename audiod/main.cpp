@@ -24,13 +24,13 @@
 
 namespace {
 
-// The unit of the process that connected, from the kernel. A pid can be given to
+// Whose the process is that connected (Unit.h), from the kernel. A pid can be given to
 // another process once its own has ended; the pidfd says that it had not.
 QString peerUnit(int fd) {
     ucred peer{};
     socklen_t size = sizeof peer;
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0 || peer.pid <= 0) return {};
-    const auto unit = QString::fromStdString(ivx::audio::unitOfProcess(uint64_t(peer.pid)));
+    const auto unit = QString::fromStdString(ivx::audio::ownerOfProcess(uint64_t(peer.pid), uint32_t(peer.uid)));
     int process = -1;
     size = sizeof process;
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERPIDFD, &process, &size) != 0)

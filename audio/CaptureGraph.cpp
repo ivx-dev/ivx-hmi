@@ -29,7 +29,7 @@ struct CaptureGraph::Impl {
     std::map<std::string, std::string> units;
     const Clock& clock;
     std::function<void(const std::string&)> note;
-    std::function<std::string(uint64_t)> unitOf;
+    std::function<std::string(uint64_t, uint32_t)> unitOf;
     Capture* capture = nullptr;
 
     pw_loop* loop = nullptr;
@@ -42,7 +42,7 @@ struct CaptureGraph::Impl {
     bool down = false;  // the connection has failed; put away outside its own callback
     Millis tried = 0;
 
-    struct Client { uint64_t pid = 0; std::string socket; };
+    struct Client { uint64_t pid = 0; std::string socket; uint32_t uid = Nobody; };
     struct Node { uint64_t serial = 0; std::string mediaClass, name; uint32_t client = SPA_ID_INVALID; };
     struct Link { uint32_t from = 0, to = 0; bool cut = false; };
     std::map<uint32_t, Client> clients;
@@ -66,7 +66,7 @@ struct CaptureGraph::Impl {
 
     std::string appOf(const Node& n) const {
         const auto c = clients.find(n.client);
-        const auto unit = c == clients.end() ? std::string() : unitOf(c->second.pid);
+        const auto unit = c == clients.end() ? std::string() : unitOf(c->second.pid, c->second.uid);
         if (!unit.empty()) for (const auto& [app, its] : units) if (its == unit) return app;
         return {};
     }
@@ -261,7 +261,8 @@ struct CaptureGraph::Impl {
 
     void global(uint32_t id, const char* type, const spa_dict* props) {
         if (std::strcmp(type, PW_TYPE_INTERFACE_Client) == 0) {
-            clients[id] = {number(text(props, PW_KEY_SEC_PID)), text(props, PW_KEY_SEC_SOCKET)};
+            const auto uid = text(props, PW_KEY_SEC_UID);
+            clients[id] = {number(text(props, PW_KEY_SEC_PID)), text(props, PW_KEY_SEC_SOCKET), uid.empty() ? Nobody : uint32_t(number(uid))};
             bind();
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
             const auto client = text(props, PW_KEY_CLIENT_ID);
@@ -306,11 +307,11 @@ struct CaptureGraph::Impl {
 };
 
 CaptureGraph::CaptureGraph(std::map<std::string, std::string> units, const Clock& clock, std::function<void(const std::string&)> note,
-                           std::function<std::string(uint64_t)> unitOf)
+                           std::function<std::string(uint64_t, uint32_t)> unitOf)
     : impl_(std::make_unique<Impl>(clock)) {
     impl_->units = std::move(units);
     impl_->note = std::move(note);
-    impl_->unitOf = unitOf ? std::move(unitOf) : unitOfProcess;
+    impl_->unitOf = unitOf ? std::move(unitOf) : ownerOfProcess;
     pw_init(nullptr, nullptr);
     impl_->loop = pw_loop_new(nullptr);
     if (!impl_->loop) return;

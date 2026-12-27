@@ -394,10 +394,13 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
     out.facilities = facilities;
     for (const auto& file : QDir(servicesDir).entryInfoList({"*.yaml"}, QDir::Files, QDir::Name)) {
         try {
-            const auto s = object(mapping(file.filePath()), "service", {"name", "unit", "socket", "audio"});
+            const auto s = object(mapping(file.filePath()), "service", {"name", "unit", "user", "socket", "audio"});
             const auto name = string(s, "name", "", Name);
             if (name != file.completeBaseName()) throw Refusal("name " + name + " is not the file's");
-            const auto unit = string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service");
+            if (s.contains("unit") == s.contains("user")) throw Refusal("service: unit or user, one of them");
+            const auto unit = s.contains("user") ? "user:" + string(s, "user", "", "[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?") : string(s, "unit", "", "[A-Za-z0-9@._-]+\\.service");
+            // These say nothing of who it is: all that Theia itself runs is theirs.
+            if (unit == "user:root" || unit == "user:theia" || unit == "theia-supervisor.service") throw Refusal("service: " + unit + " is not one service's own");
             const auto plays = roles(s, "");
             // A plugin reaches a system part by its socket, or, a node, by the audio service's node port, where the part is
             // known by its unit: then it has none (unmet() lets only a node ask for it). Nina's voice and our pages have none.

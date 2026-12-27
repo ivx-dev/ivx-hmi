@@ -20,6 +20,11 @@ int main(int argc, char** argv) {
         CHECK(who("nina-plugin@web-radio.service") == (Caller{"web-radio", false}));
         CHECK(who("nina-plugin@system-ui.service") == (Caller{"system-ui", false}));  // a name gives no rights
         CHECK(who("nina-car-core.service") == (Caller{"Nina", false}));
+        // The same as children of Theia's supervisor, by the user each runs as.
+        CHECK(who("user:nina") == (Caller{"Nina", false}) && who("user:ivx-web-radio") == (Caller{"web-radio", false}));
+        CHECK(who("user:ivx-system-ui") == (Caller{"system-ui", false}));
+        for (const char* user : {"user:", "user:ivx-", "user:web-radio", "user:ivx-other", "user:ivx-web-radio.engine", "user:nina2", "user:root", "user:theia", "user:ivx-web-radio\n", "xuser:nina"})
+            CHECK(!who(user));
         for (const char* unit : {"nina-car-core@1.service", "nina-plugin@Nina.service", "", "mpd.service", "nina-plugin@other.service", "nina-plugin@.service",
                                  "nina-plugin@web-radio.service.d", "xnina-plugin@web-radio.service",
                                  "ivx-system-ui.service\n", "ivx-system-ui@1.service"})

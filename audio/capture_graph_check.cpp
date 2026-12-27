@@ -25,7 +25,7 @@ int main() {
     Steady clock;
     const auto at = [&] { return (unsigned long long)clock.now(); };
     CaptureGraph graph({{"nina", "nina.service"}}, clock, [&](const std::string& line) { std::printf("%llu note %s\n", at(), line.c_str()); },
-                       [](uint64_t pid) {
+                       [](uint64_t pid, uint32_t) {
                            std::ifstream file("/proc/" + std::to_string(pid) + "/cmdline");
                            const std::string all{std::istreambuf_iterator<char>(file), {}};
                            return all.find("nina-ear") == std::string::npos ? std::string() : std::string("nina.service");
