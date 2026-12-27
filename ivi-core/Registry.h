@@ -72,6 +72,7 @@ public:
     // How much of the screen its expanded view has (HostModel::room). A plugin with two faces (Simple.qml, Full.qml) is shown
     // by the one for it: in a third the simple one. Its frame stays.
     void give(const QString& id, const QString& room);
+    void showView(const QString& id, const QString& view);  // which of its views its full page shows (HostModel::view)
     QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
     // Feature generation: new at discovery and at each failure. A change
     // invalidates sessions and decisions made against the old generation.

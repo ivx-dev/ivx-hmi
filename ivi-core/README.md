@@ -59,6 +59,10 @@ view:
   icon: radio
   order: 40                     # default 100
   launcher: true                # default; needs a full presentation
+  views:                        # of its full page, in their order: a button each in its launcher's ellipse (system-ui/README.md)
+    - {id: seats, name: Seats, icon: seats}     # its page hears the id as ivx.view (web/ivx.js) or model.view
+  default_view: seats           # what a press opens when it has no page of its own; one of views
+  # view_of: {plugin: agenda, id: timers, name: Timers, icon: timer}   # with launcher: false: its full page is a view of another's
   look: own                     # only of a look that was approved: below, the view's library
   one_face: "why"               # may say why nothing changes with the size: below, two faces
   presentations:                # at most one of each kind

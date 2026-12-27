@@ -733,6 +733,13 @@ void Registry::give(const QString& id, const QString& room) {
     if (was) was->setVisible(false), was->deleteLater();
 }
 
+void Registry::showView(const QString& id, const QString& view) {
+    auto* entry = find(id);
+    if (!entry || !entry->model) return;
+    const auto guard = entry->model->dispatch();
+    entry->model->showView(view);
+}
+
 bool Registry::deactivate(const QString& id) {
     auto* entry = find(id);
     if (!entry || (entry->state != State::Active && entry->state != State::Ready &&

@@ -161,6 +161,37 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     if (view.contains("scene"))
         out["scene"] = string(view, "scene", "view.", "agenda|air|asks|explain|fortune|glow|habits|music|news|routines|surprise|timers|weather");
     if (view.contains("focus")) out["focus"] = string(view, "focus", "view.", "(\\d{1,2}|100)% (\\d{1,2}|100)%");
+    // The views of its full page, each a button in its launcher's ellipse in the top bar (IVX-HMI-BAR), in their order. A press
+    // opens its own page, or with default_view the view named there. view_of puts its full page among another plugin's views.
+    // Checked here and given on as they are; what they mean is the System UI's.
+    const auto one = [](const QJsonValue& value, const QString& where, const QStringList& keys) {
+        const auto v = object(value, where, keys);
+        for (const auto& key : keys)
+            string(v, key, where + ".", key == "plugin" ? Name : key == "name" ? "[^\\x00-\\x1f]{1,12}" : "[a-z][a-z0-9_-]{0,31}");
+        return v;
+    };
+    QStringList views;
+    for (const auto& value : array(view["views"], "view.views")) {
+        const auto id = one(value, "view.views[]", {"id", "name", "icon"})["id"].toString();
+        if (views.contains(id)) throw Refusal("view.views: twice: " + id);
+        views.append(id);
+    }
+    if (view.contains("views")) {
+        if (views.isEmpty()) throw Refusal("view.views is empty");
+        if (!launcher.toBool(true)) throw Refusal("view.views are of a plugin with a launcher");
+        out["views"] = view["views"];
+    }
+    if (view.contains("default_view")) {
+        if (!views.contains(string(view, "default_view", "view.", "[a-z][a-z0-9_-]{0,31}")))
+            throw Refusal("view.default_view is not one of view.views");
+        out["default_view"] = view["default_view"];
+    }
+    if (view.contains("view_of")) {
+        if (one(view["view_of"], "view.view_of", {"plugin", "id", "name", "icon"})["plugin"] == name) throw Refusal("view.view_of names another plugin");
+        if (launcher.toBool(true)) throw Refusal("view.view_of is of a plugin with launcher: false: its place is in the other's");
+        if (!kinds.contains("full")) throw Refusal("view.view_of needs a full presentation");  // and, without a launcher, has no views
+        out["view_of"] = view["view_of"];
+    }
     return out;
 }
 
@@ -249,7 +280,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face", "views", "default_view", "view_of"});
         m.ui = descriptor(m.name, view);
         if (view.contains("look") && view["look"] != "own") throw Refusal("view.look is own, or not there");
         if (view.contains("one_face") && view["one_face"].toString().trimmed().isEmpty()) throw Refusal("view.one_face says why one is right at every size");
