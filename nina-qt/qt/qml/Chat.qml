@@ -36,13 +36,37 @@ ListView {
         const it = itemAtIndex(asked);
         return !it || originY + contentHeight - it.y > height ? asked : -1; // not drawn: far above, lines after it
     }
+    // glide: the view moves to the newest line in a short slide, not a jump (the user, 27 December: on the Pi the
+    // chat "just jumping" while her words came; the PC drew each word apart, the Pi a few at once). Her conversation
+    // comes as a new list each time, so the view's own places are not kept across it (its lines are made again, and
+    // where the lines above lie is estimated again): what is kept is what the eye saw, the newest line and where it
+    // sat in her chat's part (seenIdx, seenTop), and the slide goes from there. The person's finger stops it, and
+    // what they scroll to is not slid from; a far place (more than three of her chat's parts) is jumped to.
+    NumberAnimation { id: glide; target: chat; property: "contentY"; duration: 220; easing.type: Easing.OutQuad }
+    readonly property bool gliding: glide.running
+    property int seenIdx: -1
+    property real seenTop: 0
     function newest() {
         if (!follow) return; // the person scrolled meanwhile: a call queued before it does not take them back
+        glide.stop();
         const k = pinned();
         if (k >= 0) positionViewAtIndex(k, ListView.Beginning);
         else positionViewAtEnd();
+        const to = contentY;
+        const b = seenIdx >= 0 && seenIdx < count ? itemAtIndex(seenIdx) : null;
+        const d = b ? seenTop - (b.y - to) : 0; // how far that line moved up, as the eye sees it
+        const it = itemAtIndex(count - 1);
+        seenIdx = it ? count - 1 : -1;
+        seenTop = it ? it.y - to : 0;
+        if (!visible || Math.abs(d) < 1 || Math.abs(d) > 3 * height) return;
+        glide.from = to - d;
+        glide.to = to;
+        contentY = to - d;
+        glide.start();
     }
+    onMovementStarted: { glide.stop(); seenIdx = -1; }
     onMovementEnded: {
+        seenIdx = -1;
         const k = pinned(), it = k >= 0 ? itemAtIndex(k) : null;
         follow = it ? Math.abs(contentY - it.y) < 1 : atYEnd;
     }

@@ -874,6 +874,7 @@ TestCase {
         fake.push({ card: several });
         tryVerify(() => drawn("ways-4"));
         w = drawn("ways-4");
+        tryVerify(() => !chat.gliding, 1000, "her chat settled at the new card"); // a tap lands then
         verify(findChild(w, "opt:done").enabled, "something ticked: its Go");
         compare(findChild(findChild(w, "opt:done"), "label").text, "Go");
         mouseClick(findChild(w, "opt:a"));
@@ -975,6 +976,39 @@ TestCase {
         verify(chat.atYEnd, "the newest at the bottom");
         verify(it.opacity > 0.9, "the newest line seen: " + it.opacity);
     }
+    // her chat slides to the newest line, it does not jump (the user, 27 December: on the Pi "just jumping"): the
+    // view passes through the places between, and ends at the newest; a person's finger stops the slide; a place
+    // far away is jumped to (there the line seen before is no longer drawn: nothing to slide from; Chat's bound of
+    // three parts is not reached by it). CONTROLS: no slide (the old jump), a slide a finger does not stop.
+    function test_34_herChatSlidesToTheNewestLine() {
+        fresh();
+        const chat = findChild(car, "chat");
+        for (let k = 0; k < 6; k++) fake.push({ replyDone: { said: "Line " + k + " of hers, long enough to take a line or two of her chat." } });
+        tryVerify(() => chat.count >= 6 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
+        fake.push({ replyDone: { said: "One more of hers, a line or two." } });
+        const top = () => { const it = chat.itemAtIndex(chat.count - 1); return it ? it.y - chat.contentY : NaN; }; // as seen
+        tryVerify(() => chat.gliding && !isNaN(top()), 1000, "it slides, the newest line made");
+        const mid = top();
+        tryVerify(() => !chat.gliding, 1000, "the slide ends");
+        verify(chat.atYEnd, "at the newest");
+        const end = top();
+        verify(mid > end + 1 && mid < chat.height + 20, "mid-slide the newest line on its way up: " + end + " < " + mid + " < " + chat.height);
+        // the person's finger: the slide stops there and nothing takes the view back
+        fake.push({ replyDone: { said: "And another, while the person reaches for it." } });
+        tryVerify(() => chat.gliding, 1000, "it slides again");
+        chat.movementStarted();
+        verify(!chat.gliding, "a finger stops it");
+        chat.movementEnded();
+        // far away: a jump. A long answer at once (the news), more than three of her chat's parts: its end shown at once
+        verify(!chat.follow, "left where the finger stopped it");
+        let said = "Here are the headlines.";
+        for (let k = 0; k < 14; k++) said += " From The Guardian, a long headline about the day's events, number " + k + ", read out.";
+        fake.push({ replyDone: { said: said } });
+        tryVerify(() => chat.count > 0 && chat.model[chat.count - 1].text === said);
+        wait(60);
+        verify(chat.itemAtIndex(chat.count - 1).height > 3 * chat.height, "longer than three of her chat's parts");
+        verify(!chat.gliding && chat.atYEnd, "far: jumped to the newest");
+    }
     // her real core's recording of a confirm's events (nina-controller, s-6cc9d47a steps/question-card-events.jsonl):
     // each line as her panel tells it, the view after it
     function test_31_herRealCoresRecordingOfACard() {
@@ -998,6 +1032,7 @@ TestCase {
         fake.push({ card: ev[4] }); // the second back again: in its place, before the third
         tryVerify(() => JSON.stringify(ids()) === JSON.stringify(["confirm-q-1:answered", "confirm-q-2:open", "confirm-q-3:open"]), 3000, JSON.stringify(ids()));
         tryVerify(() => drawn("confirm-q-3"));
+        tryVerify(() => !findChild(car, "chat").gliding, 1000, "her chat settled at the new card"); // a tap lands then
         fake.clearCalls();
         mouseClick(findChild(drawn("confirm-q-3"), "opt:no"));
         tryVerify(() => fake.calls().some(x => x.action === "choice_answer"));
