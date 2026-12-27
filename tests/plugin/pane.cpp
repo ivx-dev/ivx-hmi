@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
     swipe(-1);
     CHECK(is(Size::Container) && sign("close") && is(Size::Folded) && shell.host.pane().isEmpty());
     CHECK(tap("launcher.test-radio") && is(Size::Container) && shell.core.setEnabled("test-radio", false) && wait([&] { return shell.host.pane().isEmpty(); }));
-    CHECK(wait([&] { return shell.core.setEnabled("test-radio", true); }));  // once it is released
+    CHECK(shell.core.setEnabled("test-radio", true));
     CHECK(wait([&] { return shell.host.card("test-radio") != nullptr; }) && tap("launcher.test-radio") && is(Size::Container));
     std::puts("PASS UI-PR-05 the cross ends it, and so does its plugin turned off; its tab opens it anew");
 

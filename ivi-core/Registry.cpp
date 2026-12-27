@@ -125,8 +125,8 @@ struct Registry::Entry : QObject {
             QTimer::singleShot(0, &owner, [tell = std::exchange(ready, {}), why = next == State::Failed ? error : QString()] { tell(why); });
     }
 
-    // First what is seen of it. What its QML deletes later is deleted when the event loop has run, so the engine, and the library that
-    // has their code, go after that (drain).
+    // First what is seen of it. What its QML deletes later is deleted when the event loop has run, so for a plugin that goes, the
+    // engine and the library that has their code go after that (stop, drain).
     void clear() {
         aside.reset();
         panel.reset();
@@ -167,6 +167,7 @@ struct Registry::Entry : QObject {
         releasePending = true;
         model->retire([this] {
             QTimer::singleShot(0, this, [this] {
+                if (!goes) return drain();
                 clear();
                 QTimer::singleShot(0, this, &Entry::drain);
             });
