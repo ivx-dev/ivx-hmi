@@ -1,7 +1,9 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Nodes.h", "Support.h", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
+exports_files(["Nodes.h", "Support.h", "live.cpp", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
+
+LIVE = ["libtest2-view.so"]  # the next version of the first
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
@@ -18,12 +20,12 @@ UI = [
 qt_build(
     name = "native",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["menus.cpp", "pane.cpp", "ui.cpp"]) + [
+    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["live.cpp", "menus.cpp", "pane.cpp", "ui.cpp"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["manifest_check", "plugin_check"] + VIEWS + BESIDE,
+    outs = ["manifest_check", "plugin_check"] + VIEWS + LIVE + BESIDE,
     args = " ".join([
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
@@ -92,4 +94,24 @@ sh_test(
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in MENUS],
     data = MENUS,
+)
+
+# One plugin installed, exchanged and taken out while the System UI runs (ivx-docs IVX-HMI-LIVE §7).
+LIVE_UI = [
+    "//system-ui:live_ui_check",
+    ":libtest-view.so",
+    ":libtest2-view.so",
+    ":libmusic-view.so",
+    ":libplain-view.so",
+    "//features/radio:libradio-app.so",
+    "//features/radio:radio-backend",
+    "//features/radio:scaffold",
+]
+
+sh_test(
+    name = "live_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in LIVE_UI],
+    data = LIVE_UI,
 )

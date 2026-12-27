@@ -8,7 +8,7 @@
 # IMPORTS: the packages that its .proto imports. USES: those of others whom its process calls;
 # Nina does not have them, and refuses a bounds.options that names their fields.
 #
-#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/lib<Node>View.so, nina/
+#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/<version>/lib<Node>View.so, nina/
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
 #   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
 #                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
@@ -64,6 +64,15 @@ function(ivx_plugin_messages P_PACKAGE)
         DEPENDS ${protos} ${options} ${here}/config/operations.proto ${libraries} VERBATIM)
 endfunction()
 
+# Its version, which its library's and its QML's places have in them (ivx-docs, IVX-HMI-LIVE).
+function(ivx_plugin_version out manifest)
+    file(STRINGS ${manifest} line REGEX "^version:" LIMIT_COUNT 1)
+    if(NOT line MATCHES "^version: *\"?([A-Za-z0-9][A-Za-z0-9.+_-]*)\"? *(#.*)?$")
+        message(FATAL_ERROR "${manifest}: a plugin with a view says its version, in one line: version: 0.1.0")
+    endif()
+    set(${out} ${CMAKE_MATCH_1} PARENT_SCOPE)
+endfunction()
+
 function(ivx_plugin name)
     cmake_parse_arguments(P "SERVED" "PACKAGE;NODE;QML" "SOURCES;INCLUDES;IMPORTS;USES;ENV;UNITS" ${ARGN})
     set(here ${CMAKE_CURRENT_SOURCE_DIR})
@@ -90,6 +99,7 @@ function(ivx_plugin name)
 
     # The view: it brings no runtime of its own, and nothing that keeps it in the process
     # after an unload. The same two checks as Theia's node_library.bzl.
+    ivx_plugin_version(version ${here}/plugin.yaml)
     set(app ${here}/apps/${P_NODE}View)
     file(GLOB handlers ${app}/impl/*.cc)
     set(view ${P_NODE}View)
@@ -99,7 +109,7 @@ function(ivx_plugin name)
     if(P_QML)  # else its panels are a page
         string(REPLACE . / prefix ${P_QML})
         file(GLOB qml ${here}/qml/*.qml ${here}/qml/qmldir)
-        qt_add_resources(${view} ${P_PACKAGE}_qml PREFIX /qt/qml/${prefix} BASE ${here}/qml FILES ${qml})
+        qt_add_resources(${view} ${P_PACKAGE}_qml PREFIX /qt/qml/${prefix}/${version} BASE ${here}/qml FILES ${qml})
     endif()
     add_custom_command(TARGET ${view} POST_BUILD VERBATIM COMMAND sh -euc
         "syms=$('${CMAKE_READELF}' -W --dyn-syms \"$1\"); bad=$(echo \"$syms\" | awk '($5 == \"GLOBAL\" && $7 != \"UND\" && $8 ~ /^_ZN5theia7runtime/) || $5 == \"UNIQUE\" {print $8}' | head -n 3); [ -z \"$bad\" ] || { echo \"$1 has a runtime of its own or could never be unloaded: $bad\" >&2; exit 1; }"
@@ -107,7 +117,7 @@ function(ivx_plugin name)
 
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})
-    install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR})
+    install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR}/${version})
     if(EXISTS ${here}/web)  # its panels are a page
         install(DIRECTORY ${here}/web/ DESTINATION ${folder}/web)
     endif()

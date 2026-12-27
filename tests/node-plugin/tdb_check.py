@@ -53,7 +53,8 @@ try:
         dict(name="app", strategy="one_for_one", max_restarts=5, max_seconds=5, children=tree)])))
     start([supervisor], "supervisor", env=dict(env, THEIA_SUPERVISOR_MANIFEST=str(tmp / "executor.json"), THEIA_INSTALL_DIR=str(tmp), THEIA_ROOT_DIR=str(tmp)))
     wait(lambda: "[#web_radio_plugin] up" in text("supervisor"), 10, "no radio")
-    place = tmp / "plugins/web-radio/view/x86_64"
+    version = next(line.split()[1] for line in (here / "plugins/web_radio/plugin.yaml").read_text().splitlines() if line.startswith("version:"))
+    place = tmp / "plugins/web-radio/view/x86_64" / version
     place.mkdir(parents=True)
     (tmp / "services").mkdir()
     shutil.copy(view, place / "libWebRadioView.so")  # a link out of the plugin is refused

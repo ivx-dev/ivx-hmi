@@ -44,6 +44,13 @@ public:
         QString reason;
     };
     QList<Found> discoverPlugins(const QStringList& roots, PlatformSource platform);
+    // One plugin while the car runs (ivx-docs, IVX-HMI-LIVE): it is installed (add), another version of it lies there now (replace),
+    // or it goes (takeOut), and nothing else is made anew. `done` is called once, later, on this thread: with nothing when the plugin
+    // can be shown, or is gone; else with the reason. One that is refused is as discoverPlugins would have left it.
+    using Changed = std::function<void(const QString& why)>;
+    void add(const QString& name, Changed done);
+    void replace(const QString& name, Changed done);
+    void takeOut(const QString& name, Changed done);
     bool isPlugin(const QString& id) const;
     QStringList ids() const;
     State state(const QString& id) const;
@@ -112,6 +119,9 @@ signals:
     // Queued, coalesced invalidation for membership, lifecycle and model
     // changes. Re-read ids(), state() and available() on delivery.
     void changed();
+    // Of replace: before the plugin goes, and when its new version can be shown and changed() has said so.
+    void leaving(const QString& id);
+    void back(const QString& id);
     void carChanged();
     void dialed(ivx::Dial move);
     void dictated(const QString& text, bool final);
@@ -128,6 +138,13 @@ private:
     std::map<uint32_t, QString> refused_;  // those that Nina does not take, with her words
     struct Entry;
     Entry* find(const QString& id) const;
+    Found admit(const QString& path, const QString& name, const Platform& offered);  // reads one plugin, and takes it
+    void readAgain(const QString& name, Changed done);
+    void whenReleased(Entry& entry, std::function<void()> then);
+    void reach();
+    QStringList roots_;
+    struct Refused { CarPlugin plugin; };
+    std::map<QString, Refused> turnedAway_;  // read and refused, by the folder's name
     std::map<QString, std::unique_ptr<Entry>> entries_;
     quint64 generations_ = 0;
     QStringList withheld_;

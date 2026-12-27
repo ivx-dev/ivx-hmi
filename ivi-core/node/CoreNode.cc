@@ -244,6 +244,11 @@ public:
         names_[plugin.id] = plugin.name.toStdString();
     }
 
+    void forget(const PluginManifest& plugin) override {
+        const std::lock_guard lock(mutex_);
+        names_.erase(plugin.id);
+    }
+
     bool serve(QString* error) override {
         if (serving_) return true;
         // TIPC would share the calls out between two of us: so ask who is there first.

@@ -28,6 +28,12 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
     // After the model (connected to Core first), so the snapshot is current here.
     connect(&features_, &FeatureModel::revisionChanged, this, &PresentationHost::sync);
     connect(&registry_, &Registry::carChanged, this, &PresentationHost::sync);
+    connect(&registry_, &Registry::leaving, this, [this](const QString& id) { if (id == shownFeature_ && mode() == "full") replaced_ = id; });
+    connect(&registry_, &Registry::back, this, [this](const QString& id) {
+        if (std::exchange(replaced_, id == replaced_ ? QString() : replaced_) != id || mode() != "home") return;  // the person went elsewhere meanwhile
+        if (const auto* app = features_.snapshot().find(id))
+            if (const auto* full = app->first("full")) select(full->id, "system", app->hasView(views_.value(id)) ? views_.value(id) : QString());
+    });
     connect(&clock_, &QTimer::timeout, this, [this] { experience_->tick(); });
     clock_.start(1000);
     sync();

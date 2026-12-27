@@ -205,6 +205,7 @@ private:
     QQuickItem* dialled() const;  // the page that has the dials
     QString shownFeature_;  // feature whose full item is attached
     QPointer<QQuickItem> fullItem_, fullSlot_, homeSlot_, homeCards_, settingsSlot_, settingsCards_;
+    QString replaced_;  // it was up when its next version came: that one is opened where it was
     QString paneFeature_;
     PaneSize paneSize_ = PaneSize::Folded;
     struct Held {

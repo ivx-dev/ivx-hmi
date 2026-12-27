@@ -10,6 +10,7 @@ set(app "${SCAFFOLD}/${target}")
 add_library(${target} MODULE "${app}/Plugin.cpp")
 target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(${target} PRIVATE Qt6::Core)
+target_compile_options(${target} PRIVATE -fno-gnu-unique)  # with a unique symbol it could never be unloaded
 if(NOT PANEL)
     set(PANEL "${app}/Panel.qml")
 endif()

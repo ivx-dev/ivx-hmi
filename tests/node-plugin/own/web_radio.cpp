@@ -13,10 +13,10 @@ int main(int argc, char** argv) {
     // Two that Core must not take: the radio's id once more, and the radio's library under another name.
     for (const char* name : {"z-twin", "thief"}) {
         const QString dir = root + "/plugins/" + name, view = radio.manifest.library;
-        const auto to = dir + "/view/" + QFileInfo(view).dir().dirName();
+        const auto to = dir + "/view/" + QFileInfo(QFileInfo(view).path()).dir().dirName() + "/1.0.0";
         CHECK(QDir().mkpath(to) && QFile::copy(view, to + "/" + QFileInfo(view).fileName()));
         CHECK(write(dir + "/plugin.yaml", QByteArray("name: ") + name + "\nid: " + (*name == 'z' ? "1" : "9") +
-                    "\ntargets: [ivx]\nneeds: [ivx-view/2]\nview:\n  title: Other\n  library: libWebRadioView.so\n"
+                    "\nversion: 1.0.0\ntargets: [ivx]\nneeds: [ivx-view/2]\nview:\n  title: Other\n  library: libWebRadioView.so\n"
                     "  qml: Other.View\n  presentations: [{id: full, kind: full}]\n"));
     }
 

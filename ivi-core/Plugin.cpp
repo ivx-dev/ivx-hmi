@@ -373,8 +373,11 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
 
         const auto library = string(view, "library", "view.", "[A-Za-z0-9_-][A-Za-z0-9._-]*");
         const QString built = machine.isEmpty() ? QString(Machine) : machine;
-        const QFileInfo file(dir.filePath() + "/view/" + built + "/" + library);
-        if (!file.isFile()) throw Refusal(QString("view.library: no view/%1/%2").arg(built, library));
+        // Each version's at a place of its own (ivx-docs, IVX-HMI-LIVE §4): a library that stays in the process never stands for the next.
+        static const QRegularExpression aVersion("\\A[A-Za-z0-9][A-Za-z0-9.+_-]*\\z");
+        if (!aVersion.match(m.version).hasMatch()) throw Refusal("version: a plugin with a view has one, of letters, digits and . + _ -");
+        const QFileInfo file(dir.filePath() + "/view/" + built + "/" + m.version + "/" + library);
+        if (!file.isFile()) throw Refusal(QString("view.library: no view/%1/%2/%3").arg(built, m.version, library));
         m.library = file.canonicalFilePath();
         if (!m.library.startsWith(dir.canonicalFilePath() + "/")) throw Refusal("view.library is outside the plugin");
         out.outcome = PluginRead::Loaded;
@@ -450,7 +453,17 @@ QList<PluginDir> pluginDirs(const QStringList& roots) {
     return out;
 }
 
-ViewForm viewForm(const QString& folder) {
+QString viewFolder(const PluginManifest& plugin) {
+    return "/qt/qml/" + QString(plugin.qml).replace('.', '/') + "/" + plugin.version;
+}
+
+ViewForm viewForm(const QString& folder, const QString& module) {
+    // Its pages are loaded by their address, which has the version: Qt finds none of them by the module's name.
+    const QRegularExpression itself("^\\s*import\\s+" + QRegularExpression::escape(module) + "(\\s|;|$)", QRegularExpression::MultilineOption);
+    if (!module.isEmpty())
+        for (const auto& name : QDir(folder).entryList({"*.qml"}, QDir::Files))
+            if (QFile file(folder + "/" + name); file.open(QIODevice::ReadOnly) && itself.match(QString::fromUtf8(file.readAll())).hasMatch())
+                return {false, name + " imports its own module " + module + ": what lies beside it is there without an import"};
     const auto has = [&](const char* name) { return QFile::exists(folder + "/" + name); };
     const bool faces = has("Simple.qml"), one = has("Panel.qml") || has("Pane.qml");
     if (faces && one)

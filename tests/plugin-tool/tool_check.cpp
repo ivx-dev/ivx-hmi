@@ -230,7 +230,7 @@ int main(int argc, char** argv) {
         {radio("2.0.0", "needs: [audio-focus/1]\n"), {}, "needs audio-focus/1"},
         {radio("2.0.0", "system: {services: [{name: tunerd, provided_by: image}]}\n"), {}, "system part tunerd"},
         {radio("2.0.0", "nonsense: [\n"), {}, "plugin.yaml"},
-        {{{"plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 2.0.0\n")}, {"view/" + here + "/view.so", view}}, {},
+        {{{"plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 2.0.0\n")}, {"view/" + here + "/2.0.0/view.so", view}}, {},
          "it has a view, and so a node of its own: that comes with its package, not from this tool"},
         {{{"plugin.yaml", "name: test-radio\nversion: 2.0.0\ntargets: [ivx]\nmodule: {wasm: radio.wasm}\n"}}, {}, "module: that form is gone"},
         {{{"plugin.yaml", "name: test-radio\nversion: 2.0.0\ntargets: [host]\n"}}, {}, "not for ivx"},
@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
         CHECK(looked(1, "has no plugin"));
         CHECK(write(tree + "/etc/ivx/services.d/mpd.yaml", "name: mpd\nunit: mpd.service\nsocket: unix:///run/mpd/socket\n"));
         CHECK(put("test-radio/plugin.yaml", manifest("test-radio", "TestRadio.View", "version: 1.0.0\n")));
-        CHECK(put("test-radio/view/" + machine + "/view.so", view));
+        CHECK(put("test-radio/view/" + machine + "/1.0.0/view.so", view));
         CHECK(put("nina/plugin.yaml", "name: nina\nid: 12\ntargets: [ivx]\n"));
         CHECK(put("asks/plugin.yaml", "name: asks\nid: 13\ntargets: [ivx]\nneeds: [web-view/1]\n"));
         CHECK(looked(0, "not here   asks needs web-view/1"));  // no fault: an image without the web engine
@@ -324,8 +324,8 @@ int main(int argc, char** argv) {
         CHECK(looked(1, "second: nina/prompt.md has 2049 bytes"));
         CHECK(put("second/nina/prompt.md", "x"));
         CHECK(put("twin/plugin.yaml", manifest("twin", "TestRadio.View", "version: 1.0.0\n")));
-        CHECK(looked(1, "twin: view.library: no view/" + machine + "/view.so"));
-        CHECK(put("twin/view/" + machine + "/view.so", view));
+        CHECK(looked(1, "twin: view.library: no view/" + machine + "/1.0.0/view.so"));
+        CHECK(put("twin/view/" + machine + "/1.0.0/view.so", view));
         CHECK(looked(1, "twin: its view.qml TestRadio.View is test-radio's"));
         CHECK(put("twin/plugin.yaml", manifest("twin", "Twin.View", "version: 1.0.0\n")));
         CHECK(put("persona-elio/plugin.yaml", "name: persona-elio\nid: 7\nkind: persona\nversion: 1.0.0\ntargets: [ivx]\nprovides: {persona: elio}\n"));

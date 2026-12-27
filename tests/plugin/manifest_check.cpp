@@ -60,7 +60,7 @@ static PluginRead read(const QByteArray& manifest) {
 int main() {
     root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
     for (const auto* machine : {"x86_64", "aarch64"})
-        write(root + "/test-radio/view/" + machine + "/libtest-view.so", "");
+        write(root + "/test-radio/view/" + machine + "/0.1.0/libtest-view.so", "");
 
     const auto ok = read(good);
     if (!ok.reason.isEmpty()) qCritical() << ok.reason;
@@ -288,7 +288,7 @@ int main() {
     // A library reached through a link out of the plugin's directory.
     for (const auto* machine : {"x86_64", "aarch64"}) {
         write(root + "/../outside.so", "");
-        QFile::link(root + "/../outside.so", root + "/test-radio/view/" + machine + "/liblink.so");
+        QFile::link(root + "/../outside.so", root + "/test-radio/view/" + machine + "/0.1.0/liblink.so");
     }
     CHECK(read(QByteArray(good).replace("libtest-view.so", "liblink.so")).reason.contains("outside the plugin"));
     std::puts("PASS other targets and view-less plugins skipped, a library outside refused");

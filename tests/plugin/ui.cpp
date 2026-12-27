@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     CHECK(QDir(root + "/web-radio").removeRecursively());
     auto text = manifest("test-radio", "TestRadio.View", "id: 77\n").replace("order: 20", "order: 40");
     text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");
-    text += "version: 0.1.0\ndescription: a radio for the tests\nhosts: [radio.example]\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
+    text += "description: a radio for the tests\nhosts: [radio.example]\nsettings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n";
     CHECK(install(root, "test-radio", argv[1], text));
     found = shell.core.discoverPlugins({root}, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; });
     CHECK(found.size() == 1 && found[0].outcome == ivx::PluginRead::Loaded);

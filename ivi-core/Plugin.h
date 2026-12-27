@@ -10,7 +10,7 @@ namespace ivx {
 
 // An installed plugin with a view (IVX-HMI §19): Nina's plugin.yaml, read by
 // Core. One directory per plugin: <root>/<name>/plugin.yaml and
-// <root>/<name>/view/<machine>/<library>.
+// <root>/<name>/view/<machine>/<version>/<library>.
 
 // What the platform says about a system part, one file per service:
 // <services.d>/<name>.yaml with name, unit, socket and audio: {role} or {roles: [..]}.
@@ -90,7 +90,9 @@ struct ViewForm {
     bool faces = false;  // Simple.qml and Full.qml, exchanged by the pane's step; else Panel.qml and Pane.qml, and the plugin decides
     QString problem;     // both forms: nobody can say which is meant
 };
-ViewForm viewForm(const QString& folder);
+ViewForm viewForm(const QString& folder, const QString& module = {});
+// Where a version's QML is among the process's resources, without the colon or qrc: before it.
+QString viewFolder(const PluginManifest& plugin);
 
 // Why this device cannot run the plugin, naming the missing part; empty: it can.
 QString unmet(const PluginManifest& plugin, const Platform& platform);

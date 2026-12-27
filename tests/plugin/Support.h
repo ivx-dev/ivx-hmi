@@ -22,7 +22,8 @@ inline QByteArray manifest(const QByteArray& name, const QByteArray& qml, const 
     unsigned id = 0;
     for (const char c : name) id = id * 31 + uchar(c);
     const QByteArray own = more.startsWith("id: ") || more.contains("\nid: ") ? QByteArray() : "id: " + QByteArray::number(100 + id % 900) + "\n";
-    return "name: " + name + "\ntargets: [ivx]\n" + own + more +
+    const QByteArray version = more.startsWith("version: ") || more.contains("\nversion: ") ? QByteArray() : "version: 0.1.0\n";
+    return "name: " + name + "\ntargets: [ivx]\n" + own + version + more +
            "view:\n  title: Test radio\n  library: view.so\n  qml: " + qml + "\n  icon: radio\n  order: 20\n"
            "  presentations: [{id: full, kind: full}, {id: card, kind: card}]\n";
 }
@@ -33,6 +34,8 @@ inline bool install(const QString& root, const QString& name, const QString& lib
 #else
     const QString machine = "x86_64";
 #endif
-    return write(root + "/" + name + "/plugin.yaml", text) && QDir().mkpath(root + "/" + name + "/view/" + machine) &&
-           QFile::copy(library, root + "/" + name + "/view/" + machine + "/view.so");
+    QString version;  // its library is in its version's folder
+    for (const auto& line : text.split('\n')) if (line.startsWith("version: ")) version = line.mid(9).trimmed();
+    const auto place = root + "/" + name + "/view/" + machine + "/" + version;
+    return write(root + "/" + name + "/plugin.yaml", text) && QDir().mkpath(place) && QFile::copy(library, place + "/view.so");
 }

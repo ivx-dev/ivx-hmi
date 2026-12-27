@@ -15,9 +15,9 @@
 // web-radio and jukebox may use mpd, talker its own speech service.
 inline bool installAudio(const QString& root) {
 #if defined(__aarch64__)
-    const QString library = "/view/aarch64/view.so";
+    const QString library = "/view/aarch64/0.1.0/view.so";
 #else
-    const QString library = "/view/x86_64/view.so";
+    const QString library = "/view/x86_64/0.1.0/view.so";
 #endif
     const auto plugin = [&](const QByteArray& name, const QByteArray& service, const QByteArray& role, const QByteArray& id = {}) {
         return write(root + "/plugins/" + name + library, "x") &&

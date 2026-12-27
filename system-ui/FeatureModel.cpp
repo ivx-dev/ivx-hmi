@@ -88,18 +88,32 @@ void FeatureModel::refresh() {
         for (auto& n : of->views) if (n.view == under) n.items = true;
         of->views.insert(at, {v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, {}, under, true, false});
     }
-    // Same features in the same order: update in place, so delegates (launcher
-    // buttons) persist. Membership or order changed: reset.
-    bool same = next.applications.size() == snapshot_.applications.size();
-    for (qsizetype i = 0; same && i < next.applications.size(); ++i)
-        same = next.applications[i].id == snapshot_.applications[i].id;
-    if (same) {
-        snapshot_ = std::move(next);
-        if (count()) emit dataChanged(index(0), index(count() - 1));
-    } else {
+    // A plugin that came or went is a row; the others' delegates stay. Only a new order of those that stay is a reset.
+    auto& now = snapshot_.applications;
+    const auto& then = next.applications;
+    const auto in = [](const auto& all, const QString& id) { return std::any_of(all.begin(), all.end(), [&](const auto& a) { return a.id == id; }); };
+    for (qsizetype i = now.size(); i-- > 0;)
+        if (!in(then, now[i].id)) {
+            beginRemoveRows({}, int(i), int(i));
+            now.removeAt(i);
+            endRemoveRows();
+        }
+    bool same = true;
+    for (qsizetype i = 0, at = 0; same && i < then.size(); ++i)
+        if (in(now, then[i].id)) same = now[at++].id == then[i].id;
+    if (!same) {
         beginResetModel();
         snapshot_ = std::move(next);
         endResetModel();
+    } else {
+        for (qsizetype i = 0; i < then.size(); ++i)
+            if (i >= now.size() || now[i].id != then[i].id) {
+                beginInsertRows({}, int(i), int(i));
+                now.insert(i, then[i]);
+                endInsertRows();
+            }
+        snapshot_ = std::move(next);
+        if (count()) emit dataChanged(index(0), index(count() - 1));
     }
     emit revisionChanged();
 }

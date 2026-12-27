@@ -44,10 +44,14 @@ struct Nodes : ivx::PluginNodes {
         ivx::ViewLink* link;
         QPluginLoader library;
         Loaded(Nodes* nodes, const ivx::PluginManifest& plugin, ivx::ViewLink* link)
-            : nodes(nodes), name(plugin.name), link(link), library(plugin.library) {}
+            : nodes(nodes), name(plugin.name), link(link) {
+            library.setLoadHints({});  // before the file is named, or Qt keeps the library for good
+            library.setFileName(plugin.library);
+        }
         ~Loaded() override {
             link->wake = nullptr;
             if (auto& p = nodes->plugins_[name]; p.link == link) p.link = nullptr;
+            library.unload();  // as Theia's NodeLibrary
         }
     };
     std::unique_ptr<View> load(const ivx::PluginManifest& plugin, ivx::ViewLink* link, QString* error) override {

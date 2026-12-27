@@ -47,6 +47,9 @@ struct Registry::Entry : QObject {
     quint64 generation = ++owner.generations_;
     State afterStop = State::Registered;
     bool releasePending = false;
+    bool goes = false;             // it is being taken out, for good or for its next version: nobody starts it again
+    std::function<void()> released;  // then
+    Registry::Changed ready;       // who waits for it to be shown, or to fail
     bool creatingPanel = false;
     QString error;
     std::unique_ptr<HostModel> model;
@@ -66,7 +69,9 @@ struct Registry::Entry : QObject {
     }
 
     Entry(Registry& owner, const QString& app, const QString& executable, const QJsonObject& meta)
-        : owner(owner), id(meta["id"].toString()), meta(meta), required(meta["requires"].toArray()), loader(app) {
+        : owner(owner), id(meta["id"].toString()), meta(meta), required(meta["requires"].toArray()) {
+        loader.setLoadHints({});  // Qt's default keeps a library for good, and is not taken back once the file is named
+        loader.setFileName(app);
         backend.setProgram(executable);
         backend.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         timeout.setSingleShot(true);
@@ -116,12 +121,21 @@ struct Registry::Entry : QObject {
     void transition(State next) {
         state = next;
         owner.notify();
+        if (ready && (next == State::Ready || next == State::Active || next == State::Failed))
+            QTimer::singleShot(0, &owner, [tell = std::exchange(ready, {}), why = next == State::Failed ? error : QString()] { tell(why); });
     }
 
-    void release() {
+    // First what is seen of it. What its QML deletes later is deleted when the event loop has run, so the engine, and the library that
+    // has their code, go after that (drain).
+    void clear() {
         aside.reset();
         panel.reset();
         moving.reset();
+        if (engine) engine->collectGarbage();
+    }
+
+    void release() {
+        clear();
         pane.reset();
         card.reset();
         component.reset();
@@ -140,7 +154,8 @@ struct Registry::Entry : QObject {
         if (releasePending) return;
         timeout.stop();
         if (backend.isOpen()) backend.readAllStandardOutput();
-        transition(afterStop);
+        if (!goes) return transition(afterStop);
+        if (released) QTimer::singleShot(0, &owner, std::exchange(released, {}));  // it stays Stopping: the bar has it dimmed until then
     }
 
     void stop(State next) {
@@ -150,7 +165,12 @@ struct Registry::Entry : QObject {
         transition(State::Stopping);
         if (!model) return stopped();  // Preflight failed before acquiring resources.
         releasePending = true;
-        model->retire([this] { QTimer::singleShot(0, this, &Entry::drain); });
+        model->retire([this] {
+            QTimer::singleShot(0, this, [this] {
+                clear();
+                QTimer::singleShot(0, this, &Entry::drain);
+            });
+        });
     }
 
     void drain() {
@@ -255,10 +275,10 @@ struct Registry::Entry : QObject {
         if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
         const auto load = [&](std::unique_ptr<QQmlComponent>& made, const char* name) {
             made = std::make_unique<QQmlComponent>(engine.get());
-            made->loadFromModule(plugin->qml, name);
+            made->loadUrl(QUrl("qrc:" + viewFolder(*plugin) + "/" + name + ".qml"));
             return made->isReady() || fail(made->errorString());
         };
-        const auto form = plugin->qml.isEmpty() ? ViewForm() : viewForm(":/qt/qml/" + QString(plugin->qml).replace('.', '/'));
+        const auto form = plugin->qml.isEmpty() ? ViewForm() : viewForm(":" + viewFolder(*plugin), plugin->qml);
         if (!form.problem.isEmpty()) return fail(form.problem);
         const bool faces = form.faces;
         if (faces && !(load(simple, "Simple") && load(component, "Full"))) return false;
@@ -335,16 +355,8 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
     return true;
 }
 
-QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, PlatformSource platform) {
-    platform_ = std::move(platform);
-    const auto offered = platform_();
-    QList<Found> found;
-    for (const auto& dir : pluginDirs(roots)) {
-        if (dir.shadowed) {
-            found.append({dir.name, PluginRead::Refused, Shadowed});
-            continue;
-        }
-        auto read = readPlugin(dir.path);
+Registry::Found Registry::admit(const QString& path, const QString& name, const Platform& offered) {
+        auto read = readPlugin(path);
         const auto& plugin = read.manifest;
         const auto refuse = [&](const QString& reason) {
             read.outcome = PluginRead::Refused;
@@ -357,7 +369,7 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, Platf
             if (const auto missing = unmet(plugin, offered); !missing.isEmpty()) refuse(missing);
             else if (find(plugin.name)) refuse("another feature has this name");
             else if (!plugin.qml.isEmpty() && (std::any_of(entries_.begin(), entries_.end(), taken) ||
-                     QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/'))))
+                     QFileInfo::exists(":/qt/qml/" + QString(plugin.qml).replace('.', '/') + "/qmldir")))
                 refuse("view.qml " + plugin.qml + " is taken");
             else if (const auto other = std::find_if(entries_.begin(), entries_.end(), same); other != entries_.end())
                 refuse(QString("id %1 is already %2's").arg(plugin.id).arg(other->first));
@@ -371,15 +383,91 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, Platf
             nodes_->know(plugin);
             own_.push_back(plugin);
         }
-        found.append({dir.name, read.outcome, read.reason});
-    }
-    if (web_) {
-        QStringList hosts;
-        for (const auto& entry : entries_)
-            if (const auto& plugin = entry.second->plugin; plugin && !plugin->web.isEmpty()) hosts << plugin->hosts;
-        hosts.removeDuplicates();
-        web_->reach(hosts);
-    }
+        turnedAway_.erase(name);
+        if (read.outcome == PluginRead::Refused)
+            turnedAway_[name] = {{name, plugin.version, plugin.category.isEmpty() ? QStringLiteral("skills") : plugin.category, plugin.about, "refused", read.reason, false, false, plugin.removable}};
+        return {name, read.outcome, read.reason};
+}
+
+// The hosts that the plugins' pages may reach: all of them together, for there is one engine.
+void Registry::reach() {
+    if (!web_) return;
+    QStringList hosts;
+    for (const auto& entry : entries_)
+        if (const auto& plugin = entry.second->plugin; plugin && !plugin->web.isEmpty()) hosts << plugin->hosts;
+    hosts.removeDuplicates();
+    web_->reach(hosts);
+}
+
+void Registry::add(const QString& name, Changed done) {
+    if (find(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });
+    readAgain(name, std::move(done));
+}
+
+void Registry::readAgain(const QString& name, Changed done) {
+    const auto say = [&](const QString& why) { QTimer::singleShot(0, this, [done, why] { done(why); }); };
+    const auto dirs = pluginDirs(roots_);
+    const auto dir = std::find_if(dirs.begin(), dirs.end(), [&](const auto& d) { return d.name == name && !d.shadowed; });
+    if (dir == dirs.end()) return notify(), say("there is no plugin of this name");
+    if (std::any_of(own_.begin(), own_.end(), [&](const auto& m) { return m.name == name; })) return say("it is a part of IVI Core");
+    const auto found = admit(dir->path, name, platform_());
+    reach();
+    notify();
+    if (found.outcome != PluginRead::Loaded) return say(found.reason);
+    find(name)->ready = std::move(done);
+    initialize(name);
+}
+
+void Registry::whenReleased(Entry& entry, std::function<void()> then) {
+    entry.goes = true;
+    entry.released = std::move(then);
+    if (entry.state == State::Stopping) return;  // it fails just now: `stopped` comes
+    entry.stop(State::Registered);
+}
+
+void Registry::replace(const QString& name, Changed done) {
+    auto* entry = find(name);
+    if (!entry && turnedAway_.count(name)) return readAgain(name, std::move(done));  // the version before was refused
+    if (!entry || !entry->plugin || entry->goes)
+        return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
+    emit leaving(name);
+    whenReleased(*entry, [this, name, done = std::move(done)] {
+        // Within one turn of the event loop: who looks at the list sees the plugin in its place all the time.
+        nodes_->forget(*find(name)->plugin);
+        entries_.erase(name);
+        readAgain(name, [this, name, done](const QString& why) {
+            if (why.isEmpty()) emit back(name);
+            done(why);
+        });
+    });
+}
+
+void Registry::takeOut(const QString& name, Changed done) {
+    auto* entry = find(name);
+    if (!entry && turnedAway_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
+    if (!entry || !entry->plugin || entry->goes)
+        return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
+    whenReleased(*entry, [this, name, done = std::move(done)] {
+        const auto id = find(name)->plugin->id;
+        nodes_->forget(*find(name)->plugin);
+        entries_.erase(name);
+        starts_.erase(id);
+        refused_.erase(id);
+        reach();
+        notify();
+        QTimer::singleShot(0, this, [done] { done({}); });
+    });
+}
+
+QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, PlatformSource platform) {
+    platform_ = std::move(platform);
+    roots_ = roots;
+    turnedAway_.clear();
+    const auto offered = platform_();
+    QList<Found> found;
+    for (const auto& dir : pluginDirs(roots))
+        found.append(dir.shadowed ? Found{dir.name, PluginRead::Refused, Shadowed} : admit(dir.path, dir.name, offered));
+    reach();
     // All of them are known when the first can attach.
     if (QString why; nodes_ && !nodes_->serve(&why)) qCritical("plugins' nodes: %s", qPrintable(why));
     notify();
@@ -471,6 +559,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
         return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable});
     };
     for (const auto& m : own_) add(m);
+    for (const auto& [name, refused] : turnedAway_) all.push_back(refused.plugin);
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin) continue;
         auto& p = add(*entry->plugin);
@@ -560,7 +649,7 @@ bool Registry::initialize(const QString& id, const QStringList& dependencies,
 
 bool Registry::initialize(const QString& id) {
     auto* entry = find(id);
-    if (!entry || !entry->plugin || (entry->state != State::Registered && entry->state != State::Failed))
+    if (!entry || !entry->plugin || entry->goes || (entry->state != State::Registered && entry->state != State::Failed))
         return false;
     if (const auto missing = unmet(*entry->plugin, platform_()); !missing.isEmpty()) return entry->fail(missing);
     entry->startNode();
@@ -766,7 +855,7 @@ bool Registry::deactivate(const QString& id) {
 
 bool Registry::setEnabled(const QString& id, bool enabled) {
     auto* entry = find(id);
-    if (!entry || entry->state == State::Stopping) return false;
+    if (!entry || entry->goes || entry->state == State::Stopping) return false;
     if (enabled == (entry->state != State::Disabled)) return true;
     entry->error.clear();
     if (enabled) entry->transition(State::Registered);

@@ -45,6 +45,8 @@ public:
     virtual QString problem(const PluginManifest& plugin) const = 0;
     // Who may attach.
     virtual void know(const PluginManifest& plugin) = 0;
+    // It may not any more: the plugin was taken out, or another version of it comes.
+    virtual void forget(const PluginManifest&) {}
     // From here on plugins find Core. Once; false with the reason: there is no such transport.
     virtual bool serve(QString* error) = 0;
     // Null with the reason.
