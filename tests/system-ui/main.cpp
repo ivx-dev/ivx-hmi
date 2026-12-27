@@ -305,6 +305,65 @@ int main(int argc, char** argv) {
     CHECK(item("orb")->isVisible() && rect("orb").right() < rect("clock").x() && rect("clock").right() < 1280);
     CHECK(wait([&] { return host.card("radio") && host.card("radio")->width() == 1260; }));
     shot("p04-home-minimized");  // mockup B
+    {   // Day and night (ivx-docs IVX-HMI-DAY v0.1 §2, §6): one mode, made of the person's setting and the car's DayNightMode, for the
+        // Theme's palettes, the catalog's Look in each plugin's engine and its model (a page's ivx.mode).
+        auto& look = shell.appearance;
+        auto* theme = shell.engine.singletonInstance<QObject*>("IVX.SystemUI", "Theme");
+        CHECK(theme);
+        theme->setProperty("reducedMotion", true);  // at once; the fade is looked at last
+        const auto* night = theme->property("night").value<QObject*>();
+        const auto* day = theme->property("day").value<QObject*>();
+        CHECK(night && day);
+        QList<QByteArray> roles;  // every role is in both palettes, and is the Theme's
+        for (int i = night->metaObject()->propertyOffset(); i < night->metaObject()->propertyCount(); ++i) roles << night->metaObject()->property(i).name();
+        CHECK(roles.size() >= 16 && roles.contains("background") && roles.contains("accentText") && roles.contains("green"));
+        const auto all = [&](const QObject* palette) {
+            for (const auto& role : roles) {
+                const auto want = palette->property(role).value<QColor>();
+                if (!want.isValid() || theme->property(role).value<QColor>() != want) return qCritical() << "role" << role, false;
+            }
+            return true;
+        };
+        for (const auto& role : roles) CHECK(day->property(role).value<QColor>().isValid() && night->property(role).value<QColor>().isValid());
+        CHECK(host.card("radio") && host.card("radio")->property("model").value<QObject*>());
+        const auto told = [&] {  // what IVI Core carries: the radio's model, and the catalog's Look in its engine
+            auto* shown = host.mode() == "full" ? host.full() : host.card("radio");
+            auto* model = shown ? shown->property("model").value<QObject*>() : nullptr;
+            auto* catalog = shown && qmlEngine(shown) ? qmlEngine(shown)->singletonInstance<QObject*>("IVX.Catalog", "Look") : nullptr;
+            return model && catalog ? model->property("mode").toString() + " " + catalog->property("mode").toString() : QString("none");
+        };
+        const auto shows = [&](const char* mode) {
+            const bool so = wait([&] { return shell.window->color() == QColor(mode == QByteArray("day") ? "#fdf6e3" : "#002b36") && told() == QString("%1 %1").arg(mode); });
+            if (!so) qCritical() << shell.window->color() << told();
+            return so && all(mode == QByteArray("day") ? day : night);
+        };
+        CHECK(look.choice() == "auto" && look.daylight().isEmpty() && look.mode() == "night" && shows("night"));  // before DayNightMode is heard
+        CHECK(!look.choose("bright") && !look.sense("DUSK") && look.choice() == "auto" && look.daylight().isEmpty());
+        CHECK(look.sense("DAY") && look.mode() == "day" && shows("day"));  // Auto follows it
+        shot("day-home");
+        CHECK(look.choose("dark") && look.mode() == "night" && shows("night"));
+        CHECK(look.sense("NIGHT") && look.sense("DAY") && look.mode() == "night" && shows("night"));  // Dark holds against it
+        CHECK(look.choose("light") && look.mode() == "day" && shows("day"));
+        CHECK(look.sense("NIGHT") && look.mode() == "day" && shows("day"));  // so does Light
+        shot("day-home-light-at-night");
+        CHECK(look.choose("auto") && look.mode() == "night" && shows("night"));  // Auto again: it is night
+        shot("night-home");
+        CHECK(click("launcher.radio") && wait([&] { return host.active() == "radio.full"; }));
+        CHECK(look.sense("DAY") && shows("day"));
+        shot("day-full-radio");
+        CHECK(look.sense("NIGHT") && shows("night"));
+        shot("night-full-radio");
+        CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && host.card("radio"); }));
+        // The change fades in 0.6 s, at once with reduced motion.
+        theme->setProperty("reducedMotion", false);
+        CHECK(look.sense("DAY"));
+        QTest::qWait(250);
+        const auto between = shell.window->color();
+        CHECK(between != QColor("#002b36") && between != QColor("#fdf6e3"));
+        CHECK(shows("day"));
+        CHECK(look.sense("NIGHT") && shows("night"));
+        std::puts("PASS UI-DAY the System UI follows DayNightMode under Auto, Light and Dark hold against it; every role in both palettes; IVI Core carries the mode to the catalog and the model; a change fades");
+    }
     CHECK(click("launcher.radio"));  // independent of the presentation
     CHECK(wait([&] { return host.active() == "radio.full"; }) && !projection().appliedPersona);
     CHECK(wait([&] { return rect("fullSlot") == QRect(10, 62, 1260, 323); }));
@@ -343,6 +402,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NINA-P02 crash: truthful fallback, restart, placed again; minimize while down");
 
     // UI-P05 / L8-P03: delayed readiness and stale selections.
+    CHECK(shell.appearance.choose("light"));  // the receiver begins by day: its model and its Look are so from the first (L8-P04)
     CHECK(click("launcher.receiver"));
     CHECK(host.pending() == "receiver.full" && host.active() == "radio.full");  // decided, not applied
     CHECK(core.state("receiver") == State::Starting);
@@ -362,6 +422,13 @@ int main(int argc, char** argv) {
     // L8-P04: backend failure while shown: L8 selects Home; the other feature is unharmed.
     CHECK(click("launcher.receiver"));
     CHECK(wait([&] { return host.active() == "receiver.full"; }));
+    {   // begun by day (UI-P05)
+        auto* full = host.full();
+        auto* model = full ? full->property("model").value<QObject*>() : nullptr;
+        auto* look = full && qmlEngine(full) ? qmlEngine(full)->singletonInstance<QObject*>("IVX.Catalog", "Look") : nullptr;
+        CHECK(model && look && model->property("mode") == "day" && look->property("mode") == "day");
+        CHECK(shell.appearance.choose("auto") && model->property("mode") == "night" && look->property("mode") == "night");
+    }
     CHECK(wait([&] { return host.card("radio"); }));  // radio left full: its card returns
     bool invalidatedBeforeHome = false;
     const auto invalidation = QObject::connect(&host, &ivx::ui::PresentationHost::changed, &app, [&] {

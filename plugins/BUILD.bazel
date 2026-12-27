@@ -38,3 +38,4 @@ py_test(
 )
 
 exports_files(["INTERFACE"])
+exports_files(glob(["template-web/*"]))

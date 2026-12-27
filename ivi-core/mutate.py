@@ -2,7 +2,7 @@
 """Mutation check for plugins in Core (run by hand, not by CI).
 
 Each entry reverts one rule by a single textual change and expects its test in
-//tests/plugin to fail. The source is restored afterwards. Never two at once in
+//tests/plugin to fail, or the test whose whole label it names. The source is restored afterwards. Never two at once in
 one checkout (use a worktree). Exit 0 when every mutation is killed.
 
     python3 ivi-core/mutate.py [NAME-PART]
@@ -54,6 +54,41 @@ M = [
  (T, "views: a view's button lit for any view of its plugin", "|| modelData.view === tab.seen)", "|| true)", "menus_ui"),
  (T, "views: reduced motion not heeded", "enabled: !tab.still", "enabled: true", "menus_ui"),
 ]
+# Day and night (ivx-docs IVX-HMI-DAY): the mode as IVI Core carries it, the System UI's Appearance and palettes, the pages' and Live's.
+A, SH, TH, LK, PG, IVX = "system-ui/Appearance.h", "system-ui/Shell.h", "system-ui/qml/Theme.qml", "ivi-core/catalog/Look.qml", "ivi-core/web/Page.qml", "ivi-core/web/ivx.js"
+UI, CAT, PAGE, THEME = "//tests/system-ui:system_ui_test", "//tests/catalog:catalog_test", "//tests/node-plugin:settings_page_test", "//tests/theme:theme_test"
+CARJS, LIVE = "plugins/settings/web/car.js", "plugins/settings/web/live-look.js"
+M += [
+ (H, "day: the mode not carried to the model", "if (std::exchange(mode_, mode) != mode) emit changed();", "", UI),
+ (R, "day: the catalog's Look not told the mode", "        if (entry->engine) paint(*entry->engine, mode);\n", "", UI),
+ (R, "day: the models not told a new mode", "        if (entry->model) entry->model->setMode(mode);\n", "", UI),
+ (R, "day: Look not set when a plugin's engine is made", "QQmlEngine>();\n        paint(*engine, owner.mode_);\n        if (!plugin->web", "QQmlEngine>();\n        if (!plugin->web", "menus_ui"),
+ (R, "day: Look not set when a library plugin's engine is made", "QQmlEngine>();\n        paint(*engine, owner.mode_);\n        component", "QQmlEngine>();\n        component", UI),
+ (R, "day: a plugin begun not given the mode", "        model->setMode(owner.mode_);\n", "", UI),
+ (A, "day: Light does not hold against DayNightMode", 'if (choice_ == "light") return QStringLiteral("day");', "", UI),
+ (A, "day: Dark does not hold against DayNightMode", 'if (choice_ == "dark") return QStringLiteral("night");', "", UI),
+ (A, "day: Auto does not follow DayNightMode", 'return daylight_ == "DAY" ? QStringLiteral("day")', 'return false ? QStringLiteral("day")', UI),
+ (A, "day: an unknown word taken", 'if (daylight != "DAY" && daylight != "NIGHT") return false;', "", UI),
+ (SH, "day: IVI Core not told a change", "[this] { core.setMode(appearance.mode()); }", "[] {}", UI),
+ (TH, "day: the Theme's mode not followed", "readonly property color background: pick(day.background, night.background)",
+  "readonly property color background: night.background", UI),
+ (TH, "day: reduced motion not heeded", "if (reducedMotion)", "if (false)", UI),
+ (T, "day: a colour written outside the Theme", "color: onAccent ? Theme.accentText : Theme.text", 'color: onAccent ? Theme.accentText : "#93a1a1"', THEME),
+ (LK, "day: the catalog's palette never day", 'palette: mode === "day" ? day : night', "palette: night", CAT),
+ (PG, "day: the mode not told to a page", "mode: model.mode", "mood: model.mode", PAGE),
+ (IVX, "day: the page's root not given the mode", "root.dataset.mode = this.mode", "void root", PAGE),
+ (IVX, "day: the variables of the day palette not given", ":root[data-mode=${mode}]", ":root[data-mode=${mode}-not]", PAGE),
+ (CARJS, "day: Live's cards not dressed", "import(\"/live-look.js\").then(({dress}) => dress(sheet))", "void sheet", PAGE),
+ (CARJS, "day: the appearance card lights what was pressed", "if (r?.done && Meant[r.choice]) this.show(r.choice)", "if (true) this.show(choice)", PAGE),
+ (CARJS, "day: the appearance card does not read Nina's choice", "            this.showNow()\n            this.read()\n", "            this.showNow()\n", PAGE),
+ (CARJS, "day: the appearance card's now not followed", 'ivx.addEventListener("state", this.now)', "void this.now", PAGE),
+ (LIVE, "day: Live's veil over her picture too light", "${veil(92)} 0, ${veil(82)} 45%", "${veil(40)} 0, ${veil(30)} 45%", PAGE),
+]
+
+
+def label(test):
+    """A test's whole label: one of //tests/plugin by its first name, or one named in full."""
+    return test if test.startswith("//") else f"//tests/plugin:{test}_test"
 
 
 def main():
@@ -72,7 +107,7 @@ def main():
         try:
             source.write_text(text.replace(old, new))
             p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=" + os.environ.get("MUTATE_JOBS", "8"),
-                                f"//tests/plugin:{test}_test"], cwd=root, capture_output=True, text=True)
+                                label(test)], cwd=root, capture_output=True, text=True)
         finally:
             source.write_text(text)
         said = p.stdout + p.stderr
@@ -80,7 +115,7 @@ def main():
             print(f"{'SURVIVED' if p.returncode == 0 else 'NOBUILD '}  {name}", flush=True)
             bad += 1
             continue
-        log = (root / f"bazel-testlogs/tests/plugin/{test}_test/test.log").read_text(errors="replace")
+        log = (root / f"bazel-testlogs/{label(test)[2:].replace(':', '/')}/test.log").read_text(errors="replace")
         print(f"killed    {name}: line {', '.join(re.findall(r'Failed at (?:line )?([0-9]+)', log)) or 'none, crashed or timed out'}", flush=True)
     print(f"{run} mutations run, {bad} not killed")
     return 1 if bad else 0

@@ -91,19 +91,54 @@ int main(int argc, char** argv) {
     const auto part = [&](const char* name, const char* of) { return card.arg(name) + "?." + of; };
     const QString shown = "[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.replace(/^(nina|ivx)-|-card$/g, '') + (c.dataset.plugin ? ':' + c.dataset.plugin : '')).join()";
     CHECK(says(part(".persona", "options.length"), "2") && js(part(".dndw", "checked")) == "false");
-    CHECK(says(shown, "plugins,persona,settings,bubble,software"));
+    CHECK(says(shown, "plugins,persona,settings,bubble,appearance,software"));
     // One that comes later has its card then: Live makes it as the page begins, so the page begins again.
     CHECK(rig.show(rig.plugin("counter"), "full") && core.ask("hide counter") == "ok");
-    CHECK(says(shown, "plugins,persona,settings,bubble,plugin-settings:counter,software"));
+    CHECK(says(shown, "plugins,persona,settings,bubble,plugin-settings:counter,appearance,software"));
     CHECK(says(part(".persona", "options.length"), "2"));
     CHECK(js("location.pathname + location.search") == "/live/side.html?page=settings" && js("document.querySelector('nav').checkVisibility()") == "false");
-    CHECK(js("document.querySelector('section.page.on').children.length") == "10");  // Live has made its own too; they are not shown
+    CHECK(js("document.querySelector('section.page.on').children.length") == "11");  // Live has made its own too; they are not shown
     CHECK(js("innerWidth + ' ' + innerHeight") == "1280 340" && js("(p => p.scrollHeight > p.clientHeight && getComputedStyle(p).overflowY)(document.querySelector('section.page.on'))") == "auto");
     CHECK(js("Object.keys(__ninaStreams).length") == "1" && js("__ninaStreams[location.origin] === __ninaTransport.stream()") == "true");
     CHECK(says(card.arg(".bg img") + "?.naturalWidth > 0", "true") && js(card.arg(".icon ha-icon") + "?.querySelector('svg') !== null") == "true");
     rig.wait([] { return false; }, 2500);  // its picture comes up
     CHECK(core.ask("grab settings nina-settings") == "ok");
     std::puts("PASS NS-01 Live's own page, its cards in Live's order; its tabs and a host's cards are not shown");
+
+    // Day and night (ivx-docs IVX-HMI-DAY v0.1 §4, §6): the page is told the mode as the room; ivx.js puts it on the root with its
+    // color-scheme and the car's variables, and Live's cards follow them (live-look.js). Measured: the main text of her settings
+    // card against its ground (§3's ratios), and against her picture under its veil, the picture's own mean colour.
+    js("(globalThis.contrast = (a, b) => { const lum = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)"
+       ".reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }, 1)");
+    js("(globalThis.colour = s => { const n = s.match(/[\\d.]+/g).map(Number); return s.startsWith('color(') ? [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1] : [n[0], n[1], n[2], n[3] ?? 1] }, 1)");
+    js("(globalThis.over = (top, under) => top.slice(0, 3).map((v, i) => top[3] * v + (1 - top[3]) * under[i]), 1)");
+    js("(globalThis.mean = img => { const c = document.createElement('canvas'); c.width = c.height = 64; const p = c.getContext('2d'); p.drawImage(img, 0, 0, 64, 64);"
+       " const d = p.getImageData(0, 0, 64, 64).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map(v => v / (64 * 64)) }, 1)");
+    // on the ground: title, sub; over her picture: the title under the veil at the top, a row's words under the one in the middle; the two veils
+    js("(globalThis.measure = tag => { const r = document.querySelector(tag).shadowRoot, card = r.querySelector('ha-card'), css = e => getComputedStyle(e);"
+       " const ground = colour(css(card).backgroundColor), title = colour(css(r.querySelector('.title')).color), sub = colour(css(r.querySelector('.sub')).color),"
+       " text = colour(css(r.querySelector('.content')).color), drawn = getComputedStyle(r.querySelector('.bg'), '::after').backgroundImage,"
+       " veils = (drawn.match(/(rgba?|color)\\([^)]*\\)/g) || []).map(colour), picture = r.querySelector('.bg img.nina-shown') || r.querySelector('.bg img');"
+       " if (veils.length < 2 || !picture) return 'not measured: ' + drawn + ' ' + !!picture; const scene = mean(picture);"
+       " return [contrast(title, ground), contrast(sub, ground), contrast(title, over(veils[0], scene)), contrast(text, over(veils[1], scene)), veils[0][3], veils[1][3]].map(v => v.toFixed(2)).join(' ') }, 1)");
+    const QString root = "[ivx.mode, document.documentElement.dataset.mode, getComputedStyle(document.documentElement).colorScheme, getComputedStyle(document.documentElement).getPropertyValue('--ivx-bg').trim()].join(' ')";
+    const auto measured = [&](double primary) {
+        const auto m = js("measure('nina-settings-card')").split(' ');
+        qInfo() << "contrast (title, sub on the ground; title, words over her picture):" << m;
+        const auto seen = [](const QString& alpha) { return alpha.toDouble() > 0.5 && alpha.toDouble() < 1; };     // her picture shows through its veil
+        return m.size() == 6 && m[0].toDouble() >= primary && m[1].toDouble() >= 4.5 && m[2].toDouble() >= 4.5 && m[3].toDouble() >= 4.5 && seen(m[4]) && seen(m[5]);
+    };
+    CHECK(says(root, "night night dark #002b36") && says(card.arg("ha-card") + " && getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(147, 161, 161)"));
+    CHECK(measured(5.6));
+    js("(page = document.querySelector('section.page.on'), page.scrollTop = 0, 1)");
+    rig.wait([] { return false; }, 300);
+    CHECK(core.ask("grab settings nina-settings-night") == "ok");
+    CHECK(core.ask("mode day") == "ok" && says(root, "day day light #fdf6e3") && says("getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(7, 54, 66)"));
+    CHECK(measured(12));
+    rig.wait([] { return false; }, 300);
+    CHECK(core.ask("grab settings nina-settings-day") == "ok");
+    CHECK(core.ask("mode night") == "ok" && says(root, "night night dark #002b36"));
+    std::puts("PASS NS-24 the page follows day and night: ivx.mode, its root's data-mode, color-scheme and variables; Live's main text reads in both, on its ground and over her picture");
 
     // A finger scrolls the page itself, and presses nothing.
     js("(globalThis.page = document.querySelector('section.page.on'), globalThis.clicked = 0, addEventListener('click', () => ++clicked, true), 1)");
@@ -403,6 +438,38 @@ int main(int argc, char** argv) {
     js("reread()");
     CHECK(says("swsaid().startsWith('Software ivx-1.5.0 \u00b7 up to date, checked ') && swsaid().endsWith('|Check for update||')", "true"));
     std::puts("PASS NS-23 a car with no update a person starts (valid false): UCM's reason and no button; valid again, the card as before");
+
+    // Settings › Appearance, the car's own card (car.js): Auto, Light or Dark. It sends, Nina keeps it (her stand-in here) and tells the
+    // System UI; the card lights her word, and what the screen shows now is the page's ivx.mode.
+    const QString look = "(globalThis.lk = () => (r => r && [[...r.querySelectorAll('.modes button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(','),"
+                         " ...['.line', '.now', '.msg'].map(p => r.querySelector(p).textContent)].join('|'))(document.querySelector('ivx-appearance-card')?.shadowRoot),"
+                         " globalThis.choose = key => document.querySelector('ivx-appearance-card').shadowRoot.querySelector('.modes .' + key).click(), 1)";
+    const auto choose = [&](const char* key) { js(QString("(choose('%1'), 1)").arg(key)); };
+    js(look);
+    CHECK(says("lk()", "Auto*,Light,Dark|Auto follows the sun where the car is: light from sunrise to sunset, dark at night.|Now: dark|"));
+    choose("light");
+    CHECK(says("lk()", "Auto,Light*,Dark|Fixed: stays light until you choose Auto again.|Now: dark|"));     // what is shown is the System UI's to say
+    js("(globalThis.kept = '', __ninaTransport.call('', '/api/appearance', {do: 'state'}).then(s => kept = s.choice), 1)");
+    CHECK(says("kept", "light") && core.ask("mode day") == "ok" && says("lk()", "Auto,Light*,Dark|Fixed: stays light until you choose Auto again.|Now: light|"));
+    js("(document.querySelector('ivx-appearance-card').scrollIntoView({block: 'start'}), 1)");
+    rig.wait([] { return false; }, 1000);
+    CHECK(core.ask("grab settings ivx-appearance-day") == "ok");
+    js("(location.reload(), 1)");
+    rig.wait([] { return false; }, 1500);
+    CHECK(rig.wait([&] { return js(look) == "1" && js("lk()") == "Auto,Light*,Dark|Fixed: stays light until you choose Auto again.|Now: light|"; }, 15000));
+    choose("dark");
+    CHECK(says("lk()", "Auto,Light,Dark*|Fixed: stays dark until you choose Auto again.|Now: light|") && core.ask("mode night") == "ok" && says("lk()", "Auto,Light,Dark*|Fixed: stays dark until you choose Auto again.|Now: dark|"));
+    js("(document.querySelector('ivx-appearance-card').scrollIntoView({block: 'start'}), 1)");
+    rig.wait([] { return false; }, 1000);
+    CHECK(core.ask("grab settings ivx-appearance-night") == "ok");
+    choose("auto");
+    CHECK(says("lk()", "Auto*,Light,Dark|Auto follows the sun where the car is: light from sunrise to sunset, dark at night.|Now: dark|"));
+    std::puts("PASS NS-25 Settings › Appearance: Auto, Light and Dark are sent to Nina and her word is lit; it is hers after the page begins again; the screen's mode is the page's");
+    js("(__ninaTransport.call('', '/api/do', {action: 'test_appearance', missing: true}), 1)");
+    rig.wait([] { return false; }, 500);
+    choose("light");
+    CHECK(says("lk()", "Auto*,Light,Dark|Auto follows the sun where the car is: light from sunrise to sunset, dark at night.|Now: dark|Not in a car."));
+    std::puts("PASS NS-26 a Nina that has no Appearance: the card says what she answers, and lights nothing that she did not keep");
     CHECK(rig.supervisor->end());
     return 0;
 }

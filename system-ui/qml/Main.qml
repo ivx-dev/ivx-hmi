@@ -10,6 +10,10 @@ Window {
     required property QtObject features
     required property QtObject layout
     required property QtObject persona
+    property QtObject appearance: null  // Appearance.h: day or night; none (a test of the System UI alone): night
+
+    // Every colour of the System UI is a role of the Theme's, in the palette of the mode.
+    Binding { target: Theme; property: "mode"; value: window.appearance?.mode ?? "night" }
 
     width: 1280
     height: 400

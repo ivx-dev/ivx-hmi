@@ -39,7 +39,13 @@ Content {
 An element shows what is, not what was asked: a `Switch` moves when the state says so. Text is never markup. A `Text` shows six lines and no sign that there are more: a panel that shows whole passages sets `maximumLineCount`.
 The words for `icon` are in `Symbol.qml`; an unknown one gives the sign of any app.
 
-`Look`, `Symbol`, `Line`, `Words` and `Frame` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
+**Day and night** (ivx-docs IVX-HMI-DAY): `Look.qml` has two palettes, Solarized dark (`night`) and light (`day`), behind the same
+roles; its `mode` chooses, and IVI Core sets it in each plugin's engine as the System UI says (`Registry::setMode`). An element names
+roles only, never a colour; `tests/theme` checks both palettes, their contrast, and that no element writes a colour. `Fade.qml` takes
+a picture into the ground at its bottom (clear to the ground at 62%), as the prototype does under Nina's scenes; the Frame puts it
+under its pictures.
+
+`Look`, `Symbol`, `Line`, `Words`, `Frame` and `Fade` are not for plugins. `tests/catalog/lint.py`, in the gate, refuses them there, and every
 import but `IVX.Catalog` and `QtQml`, and a colour, font or radius of a plugin's own. Its `NOT_YET` names the panels
 from before the catalog; it only gets shorter.
 

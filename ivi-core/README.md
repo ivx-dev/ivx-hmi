@@ -151,6 +151,11 @@ with the size; nobody asks for it. `tests/catalog/lint.py [--plugin FOLDER]` ref
 beside them. `show NAME full third` and `room NAME whole` in `tests/node-plugin/core_host.cpp` show each size without a shell, for its
 three pictures.
 
+`model.mode` = `day` or `night` is carried the same way (ivx-docs IVX-HMI-DAY): the System UI's word (`Registry::setMode`), told to
+every plugin's model, to the catalog's `Look` in its engine, and to a page as `ivx.mode` with its "state" event; ivx.js puts it on the
+page's root as `data-mode`, with `color-scheme` and the car's variables (`--ivx-bg`, `--ivx-text`, … in `web/ivx.js`). IVI Core
+decides nothing of it. `mode day` in `core_host.cpp` shows it without a shell.
+
 ## Panels that are a page
 
 `view: {web: true}` in place of `qml`, `web-view/1` in `needs`, and a folder `web/` with `index.html` beside `plugin.yaml`: only for a

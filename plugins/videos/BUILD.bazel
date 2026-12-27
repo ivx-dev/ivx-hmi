@@ -14,3 +14,10 @@ plugin_folder(
     view = "//apps/VideosView/library:VideosView",
     web = glob(["web/**"]),
 )
+
+# Its own page's files, not Live's: tests/theme reads them (no colour of their own; live-look.js the same in each).
+filegroup(
+    name = "own_web",
+    srcs = glob(["web/*.js", "web/*.html"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

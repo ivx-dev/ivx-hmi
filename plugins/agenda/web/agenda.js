@@ -66,6 +66,8 @@ Object.defineProperty(globalThis, "localStorage", {value: {getItem: name => kept
 const sheet = text => { const s = new CSSStyleSheet(); s.replaceSync(text); return s }
 const dress = (card, ours) => { card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, ours] }
 
+const {dress: inPalette} = await import("./live-look.js"), {sheet: herSheet} = await import("./live/nina-ui.js")
+inPalette(herSheet)     // Live's cards in the car's palettes, day and night
 if (full) {
     await import("./live/nina-icons.js")
     await import("./live/nina-panels.js")

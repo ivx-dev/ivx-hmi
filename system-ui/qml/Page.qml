@@ -40,9 +40,9 @@ Item {
             y: at.y
             width: at.width
             height: at.height
-            color: "transparent"
+            color: Theme.clear
             radius: Theme.px(14)
-            border { color: "#f2e87a54"; width: Theme.px(2) }
+            border { color: Theme.mark; width: Theme.px(2) }
             onAtChanged: show()
             function show() {
                 if (at.width > 0) scroll.contentY = Math.min(Math.max(scroll.contentY, at.y + at.height - scroll.height), Math.max(at.y, 0))
@@ -57,7 +57,7 @@ Item {
         anchors.leftMargin: 1
         width: Theme.px(6)
         radius: Theme.px(3)
-        color: "#2effffff"
+        color: Theme.bar
         y: scroll.height * scroll.visibleArea.yPosition
         height: scroll.height * scroll.visibleArea.heightRatio
     }

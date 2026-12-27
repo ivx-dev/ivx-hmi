@@ -1,6 +1,7 @@
 // The stand-in for Nina's node, for the tests: her panel's answers as far as her settings card asks them, for "do not
 // disturb" and her greeting, and her state for all five; and what a test wants to see arrive: `test_long`, `test_miss`.
-// The car's software (/api/software) as her answers from UCM would say it, moved by the test (`test_software`).
+// The car's software (/api/software) as her answers from UCM would say it, moved by the test (`test_software`). Day and night
+// (/api/appearance) as she keeps it, Auto, Light or Dark: what the settings card asks of her (car.js); `test_appearance` takes it away.
 #include "lib/SettingsPlugin.hh"
 
 #include "model.h"
@@ -89,6 +90,16 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
         const bool refused = !s.refuse.empty() || field(body, "release") != s.offered;
         if (!refused) s.step = "downloading";
         fill(out.body, std::string("{\"accepted\":") + (refused ? "false" : "true") + ",\"reason\":\"" + (refused ? (s.refuse.empty() ? "not the release offered" : s.refuse) : "") + "\"}");
+    } else if (path == "/api/appearance" && !s.appearanceMissing && has("\"do\":\"state\"")) {
+        fill(out.body, "{\"choice\":\"" + s.choice + "\"}");
+    } else if (path == "/api/appearance" && !s.appearanceMissing && has("\"do\":\"set\"")) {
+        const auto choice = field(body, "choice");
+        const bool known = choice == "auto" || choice == "light" || choice == "dark";
+        if (known) s.choice = choice;
+        fill(out.body, known ? "{\"done\":true,\"choice\":\"" + s.choice + "\"}" : std::string("{\"done\":false,\"reason\":\"not one of auto, light and dark\"}"));
+    } else if (path == "/api/do" && has("\"test_appearance\"")) {
+        s.appearanceMissing = has("\"missing\":true");
+        fill(out.body, "{\"ok\":true}");
     } else if (path == "/api/do" && has("\"test_software\"")) {
         for (const char* name : {"step", "runs", "offered", "reason", "parked", "refuse", "valid"}) {
             const auto key = std::string("\"") + name + "\":\"";

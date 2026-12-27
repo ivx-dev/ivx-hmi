@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Reference.h"
+#include "Appearance.h"
 #include "AudioHost.h"
 #include "Dials.h"
 #include "FeatureModel.h"
@@ -72,6 +73,10 @@ struct Shell {
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
     bool dialsRest = (qEnvironmentVariableIntValue("IVX_DIALS_REST") > 0 ? dials.restBetween(qEnvironmentVariableIntValue("IVX_DIALS_REST")) : void(), true);
     ScreenByWord screen{core, host, features, layout};
+    // Day or night: the Theme follows it in QML (Main.qml), IVI Core carries it to the catalog and to every page.
+    Appearance appearance;
+    QMetaObject::Connection painted = QObject::connect(&appearance, &Appearance::changed, &core, [this] { core.setMode(appearance.mode()); });
+    bool paintedFirst = (core.setMode(appearance.mode()), true);
 #ifdef IVX_PANE_RULES
     std::unique_ptr<PaneKeeper> pane;  // the left pane's rules; none: its plugins open in the middle
     bool usePane(const QString& rules, double seconds = 10) {  // before load()
@@ -110,6 +115,7 @@ struct Shell {
         engine.setInitialProperties({{"host", QVariant::fromValue<QObject*>(&host)},
                                      {"features", QVariant::fromValue<QObject*>(&features)},
                                      {"layout", QVariant::fromValue<QObject*>(&layout)},
+                                     {"appearance", QVariant::fromValue<QObject*>(&appearance)},
                                      {"persona", QVariant::fromValue<QObject*>(hasPersona ? &persona : nullptr)}});
         engine.loadFromModule("IVX.SystemUI", "Main");
         if (engine.rootObjects().isEmpty()) return false;

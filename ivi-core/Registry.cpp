@@ -29,6 +29,11 @@ static void catalog() {
 
 namespace ivx {
 
+// The catalog's palette in a plugin's engine (catalog/Look.qml, its `mode`): each plugin has an engine and a Look of its own.
+static void paint(QQmlEngine& engine, const QString& mode) {
+    if (auto* look = engine.singletonInstance<QObject*>("IVX.Catalog", "Look")) look->setProperty("mode", mode);
+}
+
 struct Registry::Entry : QObject {
     Registry& owner;
     const QString id;
@@ -180,6 +185,7 @@ struct Registry::Entry : QObject {
     void begin(std::unique_ptr<HostModel> next) {
         model = std::move(next);
         model->allowTyping(owner.typing_);
+        model->setMode(owner.mode_);
         connect(model.get(), &HostModel::changed, &owner, &Registry::notify);
         error.clear();
         transition(State::Starting);
@@ -245,6 +251,7 @@ struct Registry::Entry : QObject {
     bool loadView() {
         const auto guard = model->dispatch();
         engine = std::make_unique<QQmlEngine>();
+        paint(*engine, owner.mode_);
         if (!plugin->web.isEmpty() && !owner.web_) return fail("no web view here");
         const auto load = [&](std::unique_ptr<QQmlComponent>& made, const char* name) {
             made = std::make_unique<QQmlComponent>(engine.get());
@@ -274,6 +281,7 @@ struct Registry::Entry : QObject {
         const QUrl url("qrc:/ivx/" + id + "/Panel.qml");
         if (plugin->panel() != url) return fail("Unexpected panel URL");
         engine = std::make_unique<QQmlEngine>();
+        paint(*engine, owner.mode_);
         component = std::make_unique<QQmlComponent>(engine.get(), url);
         if (!component->isReady()) return fail(component->errorString());
         if (hasCard()) {
@@ -376,6 +384,14 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, Platf
     if (QString why; nodes_ && !nodes_->serve(&why)) qCritical("plugins' nodes: %s", qPrintable(why));
     notify();
     return found;
+}
+
+void Registry::setMode(const QString& mode) {
+    if (std::exchange(mode_, mode) == mode) return;
+    for (const auto& [name, entry] : entries_) {
+        if (entry->engine) paint(*entry->engine, mode);
+        if (entry->model) entry->model->setMode(mode);
+    }
 }
 
 void Registry::allowTyping(bool yes) {

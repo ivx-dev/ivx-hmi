@@ -19,7 +19,7 @@ Row {
         width: Theme.px(38)             // a finger's
         height: width
         radius: width / 2
-        color: touch.pressed && able ? Theme.accent : "#b3000000"
+        color: touch.pressed && able ? Theme.accent : Theme.scrim
         opacity: able ? 1 : 0.35
         readonly property bool able: arrows.can[way] === true
         Icon {

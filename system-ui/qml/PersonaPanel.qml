@@ -18,7 +18,7 @@ Rectangle {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 72; height: 72; radius: 36
-                color: "transparent"
+                color: Theme.clear
                 border.color: Theme.accent
                 border.width: 2
                 opacity: panel.persona && panel.persona.state === "ready" ? 1 : 0.4

@@ -55,7 +55,7 @@ Q.Rectangle {
     readonly property real row: Math.max(words.height, acts ? content.act.height : 0)   // the line and its button
     readonly property real above: upper ? ends : bare ? 0 : inLine || noHead ? ends : ends + (compact ? words.height : head.height) + (compact && !needed ? 0 : Look.px(compact ? 4 : 8))
     implicitHeight: Math.max(Look.px(compact ? 44 : 64), inLine ? Math.max(needed, wordless ? 0 : words.height) + 2 * ends : upper || acts && !needed ? (needed ? needed + Look.px(4) : 0) + row + 2 * ends : above + needed + ends)
-    color: bare ? "transparent" : Look.ground
+    color: bare ? Look.clear : Look.ground
     radius: framed ? Look.cardRadius : 0
     clip: true
     Q.Rectangle {   // over the content: a page or a film in the card does not cover it
@@ -63,7 +63,7 @@ Q.Rectangle {
         anchors.fill: parent
         z: 4
         visible: frame.framed
-        color: "transparent"
+        color: Look.clear
         radius: frame.radius
         border.color: Look.cardLine
     }
@@ -97,23 +97,31 @@ Q.Rectangle {
         repeat: true
         onTriggered: ++pictures.shown
     }
-    Q.Rectangle {   // only the edges are darkened, the picture stays whole in the middle; a form is read all over
+    // Over it the ground of the theme: only the upper edge is veiled, the picture stays whole in the middle, and its lower part
+    // goes into the ground (Fade.qml); a form is read all over. The veils are the ground, seen through (Look's veil and form roles).
+    Q.Rectangle {
         anchors.fill: parent
         visible: frame.drawn.length > 0 && !frame.bare
         gradient: frame.kind === "settings" ? form : edges
         Q.Gradient {
             id: edges
-            Q.GradientStop { position: 0; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.72) }
-            Q.GradientStop { position: 0.28; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.18) }
-            Q.GradientStop { position: 0.6; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.12) }
-            Q.GradientStop { position: 1; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.7) }
+            Q.GradientStop { position: 0; color: Look.veilTop }
+            Q.GradientStop { position: 0.28; color: Look.veilUpper }
+            Q.GradientStop { position: 0.6; color: Look.veilMiddle }
+            Q.GradientStop { position: 1; color: Look.veilMiddle }
         }
         Q.Gradient {
             id: form
-            Q.GradientStop { position: 0; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.86) }
-            Q.GradientStop { position: 0.45; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.55) }
-            Q.GradientStop { position: 1; color: Qt.rgba(10 / 255, 8 / 255, 7 / 255, 0.35) }
+            Q.GradientStop { position: 0; color: Look.formTop }
+            Q.GradientStop { position: 0.45; color: Look.formMiddle }
+            Q.GradientStop { position: 1; color: Look.formBottom }
         }
+    }
+    Fade {
+        objectName: frame.plugin + ".fade"
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: parent.height * 0.4
+        visible: frame.drawn.length > 0 && !frame.bare
     }
 
     Q.Item {

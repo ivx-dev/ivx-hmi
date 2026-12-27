@@ -73,6 +73,10 @@ public:
     // by the one for it: in a third the simple one. Its frame stays.
     void give(const QString& id, const QString& room);
     void showView(const QString& id, const QString& view);  // which of its views its full page shows (HostModel::view)
+    // Day or night, "day" or "night", for every plugin: its model (HostModel::mode, a page's ivx.mode) and the catalog's Look in
+    // its engine. The shell's word; IVI Core decides nothing of it.
+    void setMode(const QString& mode);
+    QString mode() const { return mode_; }
     QJsonObject manifest(const QString& id) const;  // Checked metadata, including optional UI.
     // Feature generation: new at discovery and at each failure. A change
     // invalidates sessions and decisions made against the old generation.
@@ -130,6 +134,7 @@ private:
     PlatformSource platform_;
     CarState car_ = CarState::Unknown;
     bool typing_ = false;
+    QString mode_ = "night";
     Screen screen_;
     std::vector<PluginManifest> own_;  // those whose node is in this process, without a view
     std::map<uint32_t, PluginProcess> processes_;

@@ -8,6 +8,8 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 }
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
+const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
+dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
 const films = await (await fetch("films.json")).json()
@@ -33,7 +35,7 @@ const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "
 // right. Nothing lies on it; the Frame's cross is in the corner of the row, or beside the film.
 const Row = 40, Aside = 64
 const ours = new CSSStyleSheet()
-ours.replaceSync(`ha-card { background: #0d0a09 !important; border: 0 !important; border-radius: 0 !important }
+ours.replaceSync(`ha-card { background: var(--ivx-bg) !important; border: 0 !important; border-radius: 0 !important }
     iframe { inset: auto !important; left: var(--x) !important; top: var(--y) !important; width: var(--w) !important; height: var(--t) !important }
     .ctl { top: auto; height: ${Row}px !important; background: none !important } .ctl button { height: ${Row - 4}px !important; line-height: ${Row - 4}px !important }
     :host([small]) .ctl { display: none }

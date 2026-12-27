@@ -1,0 +1,27 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+# Day and night (ivx-docs IVX-HMI-DAY v0.1 §6): the roles of both palettes, the contrast of each text role (§3), no colour in the
+# System UI's QML but Theme.qml's and none in our own pages, the same values in Theme.qml, the catalog's Look.qml and ivx.js, and
+# live-look.js the same in every plugin that has it.
+FILES = [
+    "//system-ui:qml",
+    "//ivi-core:interface",
+    "//ivi-core/web:ivx.js",
+    "//plugins:template-web/index.html",
+    "//plugins:template-web/page.js",
+    "@agenda//:own_web",
+    "@google//:own_web",
+    "@settings//:own_web",
+    "@timers//:own_web",
+    "@videos//:own_web",
+    "@weather//:own_web",
+    "@web_radio//:own_web",
+]
+
+py_test(
+    name = "theme_test",
+    size = "small",
+    srcs = ["theme_test.py"],
+    args = ["$(rootpaths %s)" % f for f in FILES],
+    data = FILES,
+)

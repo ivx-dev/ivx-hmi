@@ -19,6 +19,8 @@ class HostModel : public QObject {
     Q_PROPERTY(QString room READ room NOTIFY changed FINAL)
     // Which of its views (view.views) its full page shows: one's id, or empty for its own page. The shell's word, as the room.
     Q_PROPERTY(QString view READ view NOTIFY changed FINAL)
+    // Day or night (ivx-docs IVX-HMI-DAY): the palette the System UI shows, "day" or "night". The shell's word, as the room.
+    Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)
 
 public:
     virtual bool available() const = 0;
@@ -40,6 +42,10 @@ public:
     void showView(const QString& view) {
         if (std::exchange(view_, view) != view) emit changed();
     }
+    QString mode() const { return mode_; }
+    void setMode(const QString& mode) {
+        if (std::exchange(mode_, mode) != mode) emit changed();
+    }
 
 signals:
     void changed();
@@ -60,6 +66,7 @@ protected:
     bool typing_ = false, folded_ = false;
     QString room_ = "two_thirds";
     QString view_;
+    QString mode_ = "night";
 
 private:
     void retire(std::function<void()> schedule) {

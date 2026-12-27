@@ -13,7 +13,7 @@ Q.Rectangle {
         id: word
         anchors.centerIn: parent
         text: pill.text
-        color: pill.tone === "warn" ? Look.warn : Look.text
+        color: pill.tone === "warn" ? Look.warn : pill.tone === "good" ? Look.goodText : Look.text
         font.pixelSize: Look.px(11.5)
     }
 }

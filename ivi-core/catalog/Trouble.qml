@@ -12,7 +12,9 @@ Q.Rectangle {
         id: words
         anchors { left: parent.left; right: parent.right; margins: Look.px(10); verticalCenter: parent.verticalCenter }
         text: trouble.text
+        color: Look.accentText
         font.pixelSize: Look.px(14.4)
+        font.weight: Q.Font.DemiBold     // on red, 4.29:1
         elide: Q.Text.ElideRight
     }
 }

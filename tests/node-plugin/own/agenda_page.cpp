@@ -48,6 +48,18 @@ int main(int argc, char** argv) {
     CHECK(js("document.documentElement.scrollWidth <= innerWidth") == "true" && core.ask("grab agenda agenda") == "ok");
     std::puts("PASS AG-03 signed in: events, tasks and routines, each with its sign and when; an unknown kind too");
 
+    // Day and night (ivx-docs IVX-HMI-DAY v0.1 §6): Live's list in the car's palettes (live-look.js), its rows' words those of the mode
+    // and read on its ground, measured; a picture of each.
+    const QString hue = "(e => e && [getComputedStyle(e).color, getComputedStyle(document.documentElement).getPropertyValue('--ivx-text').trim()].join(' '))(" + rows + "?.[0]?.querySelector('.what'))";
+    js("(globalThis.ratio = (a, b) => { const lum = s => s.match(/[\\d.]+/g).slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)"
+       ".reduce((t, v, i) => t + v * [.2126, .7152, .0722][i], 0); const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return ((x + .05) / (y + .05)).toFixed(2) }, 1)");
+    js("(globalThis.ground = () => { const d = globalThis.probe ??= document.body.appendChild(document.createElement('i')); d.style.background = 'var(--ivx-bg)'; return getComputedStyle(d).backgroundColor }, 1)");
+    const QString read = "ratio(getComputedStyle(" + rows + "[0].querySelector('.what')).color, ground())";
+    CHECK(says(hue, "rgb(147, 161, 161) #93a1a1") && js(read).toDouble() >= 5.6 && core.ask("grab agenda agenda-night") == "ok");
+    CHECK(core.ask("mode day") == "ok" && says(hue, "rgb(7, 54, 66) #073642") && js(read).toDouble() >= 12 && core.ask("grab agenda agenda-day") == "ok");
+    CHECK(core.ask("mode night") == "ok" && says(hue, "rgb(147, 161, 161) #93a1a1"));
+    std::puts("PASS AG-09 day and night: Live's list in the car's palettes, its words read on the ground of each");
+
     CHECK(write(file, silent + one(Event, at(tomorrow, 10), "Dentist")) && says(account, "The calendar does not answer. Its events may be old."));
     CHECK(line("1 coming · the calendar does not answer"));
     QByteArray many = signedIn;

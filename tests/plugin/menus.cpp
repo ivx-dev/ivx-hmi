@@ -50,6 +50,7 @@ int main(int argc, char** argv) {
         if (read.outcome != ivx::PluginRead::Loaded) qCritical() << read.reason;
         CHECK(read.outcome == ivx::PluginRead::Loaded);
     }
+    CHECK(shell.appearance.choose("light"));  // the plugins begin by day (IVX-HMI-DAY): MB-01 looks at what their views are given
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     auto& host = shell.host;
     const auto rect = [&](const QString& name) {
@@ -79,7 +80,7 @@ int main(int argc, char** argv) {
     };
     const auto lit = [&](const QString& name) {
         auto* item = shell.item("launcher." + name);
-        return item && item->property("color").value<QColor>() == QColor("#d97757");
+        return item && item->property("color").value<QColor>() == QColor("#cb4b16");
     };
     const auto near = [](int a, int b) { return std::abs(a - b) <= 1; };  // of places rounded to whole pixels
     const auto told = [&] {  // which view the page that is shown is told
@@ -104,6 +105,13 @@ int main(int argc, char** argv) {
     CHECK(agenda->defaultView.isEmpty() && cabin->defaultView == "seats" && cabin->views.size() == 3 && apps.find("test-plain")->viewOf == "test-music");
     CHECK(wait([&] { return host.card("test-music") && host.card("test-radio"); }) && !host.card("test-plain") && !host.card("test-navigation"));
     CHECK(tab("test-plain") && !tab("test-plain")->isVisible() && tab("test-navigation")->isVisible());
+    {   // a view begun by day: its model and the catalog's Look in its engine say so, and follow
+        auto* card = host.card("test-music");
+        auto* model = card->property("model").value<QObject*>();
+        auto* look = qmlEngine(card) ? qmlEngine(card)->singletonInstance<QObject*>("IVX.Catalog", "Look") : nullptr;
+        CHECK(model && look && model->property("mode") == "day" && look->property("mode") == "day");
+        CHECK(shell.appearance.choose("auto") && model->property("mode") == "night" && look->property("mode") == "night");
+    }
     std::puts("PASS MB-01 views in the order written, another plugin's page last; a view of another has no launcher and no card on Home");
 
     // Nina small, as the bar is drawn for (1280 wide, IVX-HMI-BAR §2): beside her panel the row scrolls to what is pressed.
@@ -122,7 +130,7 @@ int main(int argc, char** argv) {
     CHECK(near(rect("launcher.test-navigation").x() - navigation.x(), open.width() - music.width()));
     CHECK(near(rect("launcher.settings").x() - settings.x(), open.width() - music.width()));
     for (const char* view : {"calendar", "todo", "notes", "timers"}) CHECK(open.contains(rect(QString("launcher.test-music.") + view)) && !lit(QString("test-music.") + view));
-    CHECK(lit("test-music.self") && tab("test-music")->property("color").value<QColor>() == QColor("#24d97757"));  // a faint fill, not the accent
+    CHECK(lit("test-music.self") && tab("test-music")->property("color").value<QColor>() == QColor("#24cb4b16"));  // a faint fill, not the accent
     shot("menus-agenda");
     std::puts("PASS MB-02 a launcher with views widens into an ellipse with a button for each; Agenda opens its own page, lit as one of them");
 

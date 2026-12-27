@@ -56,6 +56,24 @@ scene after layout, assigning a revision to the observed geometry. These
 measurements provide host evidence only. AGL surface and focus confirmation
 remain open.
 
+## Day and night
+
+The colours are `qml/Theme.qml`'s, two Solarized palettes behind named roles (ivx-docs IVX-HMI-DAY v0.1); no other QML file of the
+System UI writes a colour (`//tests/theme:theme_test`). One property, `Appearance::mode` (`Appearance.h`), chooses: the Theme follows it
+(a fade of 0.6 s, none with reduced motion), and IVI Core carries it to every plugin's catalog and page (`Registry::setMode`). It is
+made of two words from outside, by two slots that are also the tests' hook:
+
+- `choose(auto|light|dark)`: the person's setting. The settings card (plugins/settings/web/car.js) asks Nina,
+  `/api/appearance {do: "state"}` → `{choice}` and `{do: "set", choice}` → `{done: true, choice}` or `{done: false, reason}`; she keeps
+  it in the one profile. How she tells the System UI is not wired yet: IVI Core's screen node (ivi-core/node/CoreNode.cc) or the
+  persona contract (`PersonaComponent`) would carry a line such as `look auto|light|dark`; the owner rules which.
+- `sense(DAY|NIGHT)`: VSS `Vehicle.Cabin.Infotainment.HMI.DayNightMode`, from a provider of the sun's position (not in this
+  repository), with its hysteresis about sunrise and sunset and no change in a tunnel. The System UI has no Databroker client: who
+  relays it (Nina by her vehicle link, or the provider by the same channel as the choice) is open.
+
+Light and Dark hold against DayNightMode until Auto is chosen again; Auto follows it, and is dark until it is heard. Nothing is kept
+across a restart of the System UI: Nina tells it again.
+
 ## Nina: the persona component
 
 Nina is mandatory and is started with L8 when the System UI starts. Core does

@@ -26,11 +26,13 @@ Q.Rectangle {
             visible: button.icon !== "" || button.busy
             anchors.verticalCenter: parent.verticalCenter
             kind: button.busy ? "waiting" : button.icon
+            color: !button.ghost || touch.pressed ? Look.accentText : Look.text    // on the accent its own colour
         }
         Words {
             visible: button.text !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
+            color: !button.ghost || touch.pressed ? Look.accentText : Look.text    // on the accent its own colour
             font.pixelSize: Look.px(16)
         }
     }

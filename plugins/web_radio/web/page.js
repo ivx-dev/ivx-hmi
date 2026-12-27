@@ -139,6 +139,8 @@ async function list() {
 
 await import("./live/nina-icons.js")
 await import("./live/nina-domain-card.js")
+const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
+dress(hers)     // Live's cards in the car's palettes, day and night
 const card = document.createElement("nina-domain-card")
 card.setConfig({scene: "music", title: "Radio", subtitle: "a station, or one found by its name", icon: "mdi:radio",
                 view: "^music\\.", empty: "The radio's stations come when it is there."})

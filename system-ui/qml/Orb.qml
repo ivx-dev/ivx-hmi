@@ -17,7 +17,7 @@ Item {
         width: parent.width + 2 * out
         height: width
         radius: width / 2
-        color: orb.mood === "speaking" ? "#40c96f2e" : "#59c96f2e"
+        color: orb.mood === "speaking" ? Theme.orbSpeaking : Theme.orbRing
         SequentialAnimation on out {
             running: orb.mood === "speaking"
             loops: Animation.Infinite
@@ -35,8 +35,8 @@ Item {
             c.reset()
             // circle at 35% 35%, to the farthest corner; asleep: grayscale(.8) brightness(.55) of the two colours
             const g = c.createRadialGradient(0.7 * r, 0.7 * r, 0, 0.7 * r, 0.7 * r, 1.3 * r * Math.SQRT2)
-            g.addColorStop(0, dark ? "#7d7974" : "#ffd9a8")
-            g.addColorStop(1, dark ? "#4d433c" : "#c96f2e")
+            g.addColorStop(0, String(dark ? Theme.orbAsleepGlow : Theme.orbGlow))
+            g.addColorStop(1, String(dark ? Theme.orbAsleepDeep : Theme.orbDeep))
             c.fillStyle = g
             c.beginPath()
             c.arc(r, r, r, 0, 2 * Math.PI)

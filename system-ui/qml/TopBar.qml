@@ -48,7 +48,7 @@ Rectangle {
         implicitHeight: 2 * Math.round(Theme.px(17))    // whole pixels: Home and the row are placed by two layouts
         radius: height / 2
         clip: !plain
-        color: plain ? (current ? Theme.accent : Theme.pill) : expanded ? "#24d97757" : Theme.pill
+        color: plain ? (current ? Theme.accent : Theme.surface) : expanded ? Theme.accentFaint : Theme.surface
         border { width: open || expanded ? Theme.px(1.5) : 0; color: Theme.accent }
         MouseArea { anchors.fill: parent; onClicked: tab.clicked() }
         Rectangle {
@@ -59,7 +59,7 @@ Rectangle {
             width: content.implicitWidth + 2 * (Theme.px(12) - tab.inset)
             height: tab.inner
             radius: height / 2
-            color: tab.lit ? Theme.accent : "transparent"
+            color: tab.lit ? Theme.accent : Theme.clear
             Row {
                 id: content
                 anchors.centerIn: parent
@@ -76,8 +76,15 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.text
                     textFormat: Text.PlainText
-                    color: tab.plain ? (tab.current ? "#ffffff" : Theme.muted) : tab.lit ? Theme.background : tab.expanded ? Theme.text : Theme.muted
+                    // on the accent: its own colour, semibold (4.27:1); else the text, on a tab's fill (muted would be 4.1:1 there)
+                    readonly property bool onAccent: tab.plain ? tab.current : tab.lit
+                    color: onAccent ? Theme.accentText : Theme.text
                     font.pixelSize: Theme.px(14)
+                    font.weight: onAccent ? Font.DemiBold : Font.Normal
+                    // as wide as its words in their normal weight, whichever it is drawn in: semibold moves nothing in the bar
+                    width: labelPlace.implicitWidth
+                    horizontalAlignment: Text.AlignHCenter
+                    Text { id: labelPlace; visible: false; text: label.text; textFormat: Text.PlainText; font.pixelSize: label.font.pixelSize }
                 }
             }
         }
@@ -93,7 +100,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(1)
                 height: Theme.px(16)
-                color: "#99d97757"
+                color: Theme.accentLine
             }
             Repeater {
                 model: tab.views
@@ -106,7 +113,7 @@ Rectangle {
                     width: inside.implicitWidth + 2 * Theme.px(9)
                     height: tab.inner
                     radius: height / 2
-                    color: lit ? Theme.accent : "transparent"
+                    color: lit ? Theme.accent : Theme.clear
                     Row {
                         id: inside
                         anchors.centerIn: parent
@@ -123,8 +130,12 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             text: button.modelData.name
                             textFormat: Text.PlainText
-                            color: button.lit ? Theme.background : Theme.text
+                            color: button.lit ? Theme.accentText : Theme.text
                             font.pixelSize: Theme.px(13)
+                            font.weight: button.lit ? Font.DemiBold : Font.Normal
+                            width: calledPlace.implicitWidth     // as the tab's label
+                            horizontalAlignment: Text.AlignHCenter
+                            Text { id: calledPlace; visible: false; text: called.text; textFormat: Text.PlainText; font.pixelSize: called.font.pixelSize }
                         }
                     }
                     MouseArea {
@@ -143,7 +154,7 @@ Rectangle {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: toLeft ? 0 : 1; color: Theme.background }
-            GradientStop { position: toLeft ? 1 : 0; color: "#0014100e" }
+            GradientStop { position: toLeft ? 1 : 0; color: Theme.clear }
         }
     }
 

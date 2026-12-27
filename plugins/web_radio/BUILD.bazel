@@ -16,3 +16,10 @@ plugin_folder(
     view = "//apps/WebRadioView/library:WebRadioView",
     web = glob(["web/**"]),  # the open card: Nina Live's Radio card as a page (web/page.js)
 )
+
+# Its own page's files, not Live's: tests/theme reads them (no colour of their own; live-look.js the same in each).
+filegroup(
+    name = "own_web",
+    srcs = glob(["web/*.js", "web/*.html"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

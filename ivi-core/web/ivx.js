@@ -8,6 +8,14 @@
 //                                     its simple view, else its full one; the event "state" when it changes
 //   ivx.view                          which of its views (view.views in plugin.yaml) its full page shows: one's id, or "" for its own
 //                                     page; the top bar's buttons and Nina choose it. The event "state" when it changes
+//   ivx.mode                          day or night (ivx-docs IVX-HMI-DAY): the palette the System UI shows, "day" (Solarized light) or
+//                                     "night" (Solarized dark); the event "state" when it changes. It is on the page's root as
+//                                     data-mode, with its color-scheme and the colours as CSS variables: --ivx-bg, --ivx-surface,
+//                                     --ivx-line, --ivx-text, --ivx-muted (only on --ivx-bg), --ivx-accent, --ivx-accent-text (what is
+//                                     written on the accent), --ivx-link, --ivx-warn (a caution's words), --ivx-shadow (behind words on a picture), --ivx-clear (the
+//                                     ground, not seen), and Solarized's eight accents --ivx-yellow, -orange, -red, -magenta, -violet,
+//                                     -blue, -cyan, -green, as the colours of things and never the only sign of anything. A page
+//                                     writes no colour of its own
 //   ivx.look({act: "play"})           a compact card: one button of IVI Core's at the end of its line, with this sign, and the page
 //                                     stands over the line and not under it. The event "act" when it is pressed. As the page
 //                                     grows, the card is brought into view. "": no button; off: true: it cannot be pressed now;
@@ -38,6 +46,20 @@ for (const name of ["Roboto Flex", "Roboto"]) {
     document.fonts.add(face)
     face.load().catch(() => document.fonts.delete(face))      // not installed: the next of the page's list
 }
+// The palettes, Solarized's values (https://ethanschoonover.com/solarized; Copyright (c) 2011 Ethan Schoonover, MIT License: NOTICE),
+// the same as the System UI's Theme.qml and the catalog's Look.qml (tests/theme/theme_test.py compares them).
+const Palettes = {
+    night: {"color-scheme": "dark", bg: "#002b36", surface: "#073642", line: "#073642", text: "#93a1a1", muted: "#839496", "accent-text": "#fdf6e3", warn: "#b58900",
+            shadow: "rgba(0, 43, 54, .85)", clear: "rgba(0, 43, 54, 0)"},
+    day: {"color-scheme": "light", bg: "#fdf6e3", surface: "#eee8d5", line: "#eee8d5", text: "#073642", muted: "#586e75", "accent-text": "#fdf6e3", warn: "#cb4b16",
+          shadow: "rgba(253, 246, 227, .85)", clear: "rgba(253, 246, 227, 0)"},
+}
+const Accents = {accent: "#cb4b16", link: "#268bd2", yellow: "#b58900", orange: "#cb4b16", red: "#dc322f", magenta: "#d33682", violet: "#6c71c4",
+                 blue: "#268bd2", cyan: "#2aa198", green: "#859900"}
+const palettes = new CSSStyleSheet()
+palettes.replaceSync(Object.entries(Palettes).map(([mode, {"color-scheme": scheme, ...colours}]) =>
+    `:root[data-mode=${mode}] { color-scheme: ${scheme}; ${Object.entries({...colours, ...Accents}).map(([name, value]) => `--ivx-${name}: ${value};`).join(" ")} }`).join("\n"))
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, palettes]
 globalThis.ivx = new class extends EventTarget {
     state = {}
     available = false
@@ -46,6 +68,7 @@ globalThis.ivx = new class extends EventTarget {
     folded = false
     room = "two_thirds"
     view = ""
+    mode = "night"      // as the System UI begins, before it is told
     seen = true
     kind = new URLSearchParams(location.search).get("kind")
     named = new URLSearchParams(location.search).has("named")
@@ -69,6 +92,7 @@ globalThis.ivx = new class extends EventTarget {
     }
     told(what) {   // IVI Core's
         Object.assign(this, what)
+        this.#paint()
         if (!this.typing) this.#leave()
         this.dispatchEvent(new Event("state"))
     }
@@ -87,6 +111,10 @@ globalThis.ivx = new class extends EventTarget {
     turned(what) {   // the System UI's
         this.dispatchEvent(new CustomEvent("dial", {detail: what}))
     }
+    #paint() {
+        const root = document.documentElement
+        if (root && root.dataset.mode !== this.mode) root.dataset.mode = this.mode
+    }
     #leave() {
         const field = this.#field
         this.#field = null
@@ -102,9 +130,9 @@ globalThis.ivx = new class extends EventTarget {
         const over = document.createElement("ivx-choice"), at = over.attachShadow({mode: "open"}), box = select.getBoundingClientRect()
         at.innerHTML = `<style>
             :host { position: fixed; inset: 0; z-index: 2147483647; }
-            div { position: absolute; box-sizing: border-box; overflow-y: auto; border: 1px solid #6b625b; border-radius: 12px; background: #211c19; }
-            button { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: #f3eee8; font: inherit; text-align: left; }
-            button[aria-selected=true] { background: #d9775755; } button:disabled { opacity: .5; }</style><div role="listbox"></div>`
+            div { position: absolute; box-sizing: border-box; overflow-y: auto; border: 1px solid var(--ivx-muted); border-radius: 12px; background: var(--ivx-surface); }
+            button { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--ivx-text); font: inherit; text-align: left; }
+            button[aria-selected=true] { background: var(--ivx-accent); color: var(--ivx-accent-text); font-weight: 600; } button:disabled { opacity: .5; }</style><div role="listbox"></div>`
         const rows = at.querySelector("div")
         Object.assign(rows.style, {left: box.left + "px", width: box.width + "px", maxHeight: Math.min(bottom - top - 8, 400) + "px"})
         for (const option of select.options) {
@@ -129,6 +157,8 @@ globalThis.ivx = new class extends EventTarget {
     }
     constructor() {
         super()
+        this.#paint()       // a page's own script has its root; one put in before the page begins has it at the latest here:
+        addEventListener("readystatechange", () => this.#paint())
         const others = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]
         addEventListener("focusin", event => {
             const at = event.composedPath()[0]      // also in a component's own tree

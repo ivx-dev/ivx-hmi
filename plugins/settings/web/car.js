@@ -5,7 +5,9 @@
 //   - one style: Live's tabs and the cards that only a host has are not shown, and the Plugins card's list is not a box that
 //     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026);
 //   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does;
-//   - one card of the car's own after Live's, ivx-software-card: the car's software and its update, asked of Nina.
+//   - Live's cards in the car's two palettes, day and night: live-look.js, rules added to Live's own sheet in the car's variables;
+//   - two cards of the car's own after Live's: ivx-appearance-card, Auto, Light or Dark, kept by Nina; and ivx-software-card, the
+//     car's software and its update, asked of Nina.
 "use strict"
 ;(() => {
 const hers = globalThis.__ninaTransport, stream = new EventTarget()
@@ -27,9 +29,10 @@ const there = new Promise(yes => {
 const cards = ["nina-plugins-card", "nina-persona-card", "nina-settings-card", "nina-bubble-card"]
 const notHere = ["nina-android"]
 const style = new CSSStyleSheet()
-style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin], ivx-software-card), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
+style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join()}, [data-plugin], ivx-appearance-card, ivx-software-card), ${notHere.map(name => `[data-plugin="${name}"]`).join()})
 { display: none !important; }
 html, body { font-family: "Roboto Flex", sans-serif; }
+html, body { background: var(--ivx-bg) !important; color: var(--ivx-text) !important; }   /* her page's ground is the car's, day and night */
 nina-plugins-card { --list-height: none; }`)
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
 
@@ -345,10 +348,77 @@ function softwareCard(Base) {
         }
     })
 }
+// The car's own card for day and night (ivx-docs IVX-HMI-DAY v0.1 §2, Settings › Appearance): Auto, Light or Dark. It draws and
+// sends; Nina keeps the choice in the one profile and tells the System UI, which shows it (system-ui/Appearance.h). Asked of her as
+// the software is, /api/appearance: {do: "state"} → {choice}; {do: "set", choice: "auto"|"light"|"dark"} → {done: true, choice}, or
+// {done: false, reason}, or {error}. What it shows lit is her word, not the press; what she answers otherwise is its last line. What
+// the screen shows now is the page's own (ivx.mode).
+const Choices = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]
+const Meant = {
+    auto: "Auto follows the sun where the car is: light from sunrise to sunset, dark at night.",
+    light: "Fixed: stays light until you choose Auto again.",
+    dark: "Fixed: stays dark until you choose Auto again.",
+}
+const appearance = (...asked) => globalThis.__ninaTransport.call("", "/api/appearance", ...asked)
+function appearanceCard(Base) {
+    customElements.define("ivx-appearance-card", class extends Base {
+        get css() {
+            return `.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 2px 0 10px;
+                        border-radius: 26px; background: var(--ivx-surface); }
+                .modes button { height: 44px; padding: 0; border-radius: 22px; background: transparent; color: var(--ivx-text); font-size: 17px; font-weight: 600; }
+                .modes button[aria-pressed=true] { background: var(--ivx-accent); color: var(--ivx-accent-text); text-shadow: none; }
+                .modes button:disabled { opacity: .45; } .line { margin: 0 0 4px; } .now b { color: var(--ivx-text); font-weight: 600; }`
+        }
+        setConfig(c) {
+            this.c = c
+            const at = this.frame("explain", 2, "mdi:theme-light-dark", "Appearance", "day and night")
+            at.innerHTML = '<div class="modes" role="group" aria-label="Colour scheme">' +
+                Choices.map(([key, word]) => `<button class="${key}" aria-pressed="false">${word}</button>`).join("") +
+                '</div><div class="note line"></div><div class="note now"></div><div class="note err msg"></div>'
+            const icon = document.createElement("span")     // Live's drawings have none for it: a sun and a moon in their stroke
+            icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/><path d="M12 7.5a4.5 4.5 0 0 1 0 9z" fill="currentColor"/></svg>'
+            this.root.querySelector(".icon ha-icon").replaceWith(icon)
+            this.root.querySelector(".icon").addEventListener("click", event => event.stopImmediatePropagation(), true)     // nothing larger
+            for (const [key] of Choices) this.part(`.modes .${key}`).addEventListener("click", () => this.press(key))
+            this.now = () => this.isConnected ? this.showNow() : ivx.removeEventListener("state", this.now)
+            ivx.addEventListener("state", this.now)
+            this.showNow()
+            this.read()
+        }
+        part(name) { return this.root.querySelector(name) }
+        showNow() { this.part(".now").innerHTML = `Now: <b>${ivx.mode === "day" ? "light" : "dark"}</b>` }
+        show(choice) {
+            if (!Meant[choice]) return
+            this.choice = choice
+            for (const [key] of Choices) this.part(`.modes .${key}`).setAttribute("aria-pressed", String(key === choice))
+            this.part(".line").textContent = Meant[choice]
+        }
+        async read() {
+            const s = await appearance({do: "state"}).catch(() => ({gone: true}))
+            if (!this.isConnected || s?.gone) return     // Nina away a moment: what is on screen stays
+            if (Meant[s?.choice]) this.show(s.choice)
+            else this.part(".msg").textContent = sentence(s?.error || "Nina does not say which it is")
+        }
+        async press(choice) {
+            const buttons = [...this.root.querySelectorAll(".modes button")], msg = this.part(".msg")
+            buttons.forEach(b => b.disabled = true)
+            msg.textContent = ""
+            const r = await appearance({do: "set", choice}).catch(() => ({error: "Nina does not answer"}))
+            if (!this.isConnected) return
+            buttons.forEach(b => b.disabled = false)
+            if (r?.done && Meant[r.choice]) this.show(r.choice)
+            else msg.textContent = sentence(r?.error || r?.reason || "it was not kept")
+        }
+    })
+}
 const placing = setInterval(() => {
     const settings = document.querySelector("section.page[data-path=settings]"), Base = window.Nina?.Base
     if (!settings || !Base || !settings.children.length) return
     clearInterval(placing)
+    if (!customElements.get("ivx-appearance-card")) appearanceCard(Base)
+    const look = document.createElement("ivx-appearance-card")
+    look.setConfig({})
+    settings.append(look)
     if (notHers) return
     if (!customElements.get("ivx-software-card")) softwareCard(Base)
     const card = document.createElement("ivx-software-card")
@@ -356,6 +426,13 @@ const placing = setInterval(() => {
     settings.append(card)
 }, 200)
 document.addEventListener("visibilitychange", () => document.hidden || document.querySelector("ivx-software-card")?.read())
+// Live's cards in the car's palettes (live-look.js): her sheet, once her page has made it.
+const dressing = setInterval(() => {
+    const sheet = window.Nina?.ui?.sheet
+    if (!sheet) return
+    clearInterval(dressing)
+    import(new URL("/live-look.js", location.href).href).then(({dress}) => dress(sheet))     // from here, a script put in: by its whole name
+}, 50)
 
 // The waves about her in the bubble's drawing. Live changes three circles' radius for every picture; each time the engine lays the
 // drawing out anew, and what that leaves it does not collect by itself, for the script's own memory is small: 65 MiB a minute at 60

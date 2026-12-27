@@ -18,6 +18,8 @@ globalThis.__ninaTransport = {
 }
 
 await import("./live/nina-domain-card.js")
+const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
+dress(hers)     // Live's cards in the car's palettes, day and night
 const card = document.createElement("nina-domain-card")
 card.setConfig({bare: true, scene: "timers", view: "^timer", empty: full ? "Ask {who} for one: “a timer for ten minutes”." : ""})
 const ours = new CSSStyleSheet()    // its count is in the Frame's line; and rows for a car's screen

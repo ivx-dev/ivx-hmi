@@ -9,9 +9,9 @@ Q.Canvas {
     onRowsChanged: requestPaint()
     onPaint: {
         const c = getContext("2d"), n = rows.length + 8, d = Math.floor(width / n), at = Math.floor((width - d * n) / 2) + 4 * d
-        c.fillStyle = "white"
+        c.fillStyle = String(Look.codeLight)
         c.fillRect(0, 0, width, height)
-        c.fillStyle = "black"
+        c.fillStyle = String(Look.codeDark)
         rows.forEach((row, y) => [...row].forEach((bit, x) => { if (bit === "1") c.fillRect(at + x * d, at + y * d, d, d) }))
     }
 }

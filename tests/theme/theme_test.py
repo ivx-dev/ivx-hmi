@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Day and night (ivx-docs IVX-HMI-DAY v0.1 §3, §6), what can be read in the files: //tests/theme:theme_test.
+
+    python3 tests/theme/theme_test.py FILE...       the System UI's QML, the catalog's, ivx.js, our own pages' files
+
+- Every role is in both of the System UI's palettes (Theme.qml `night` and `day`) and is the Theme's; so in the catalog's Look.qml.
+- No colour is written in the System UI's QML but in Theme.qml: no "#…", no named colour, no Qt.rgba/hsla/hsva/tint/darker/lighter.
+  Nor in our own pages (plugins/*/web, the template's), which have the variables of ivx.js; Live's files (web/live/) are hers.
+- The contrast of each text role on its ground, by WCAG 2's formula, meets §3: primary 5.6:1 at night and 12:1 by day, secondary
+  4.5:1, words on the accent (and on the catalog's red and green) 4.27:1, a caution's words 4.27:1, a link 3:1 (it is underlined
+  or otherwise marked: never colour alone).
+- Theme.qml, Look.qml and ivx.js have Solarized's values, the same for the same role.
+- live-look.js, Live's cards in the car's palettes, is the same in every plugin that has it.
+"""
+import pathlib
+import re
+import sys
+import unittest
+
+SOLARIZED = {"base03": "#002b36", "base02": "#073642", "base01": "#586e75", "base00": "#657b83", "base0": "#839496", "base1": "#93a1a1",
+             "base2": "#eee8d5", "base3": "#fdf6e3", "yellow": "#b58900", "orange": "#cb4b16", "red": "#dc322f", "magenta": "#d33682",
+             "violet": "#6c71c4", "blue": "#268bd2", "cyan": "#2aa198", "green": "#859900"}
+S = SOLARIZED
+FILES = [pathlib.Path(a) for a in sys.argv[1:]] or [*pathlib.Path(__file__).resolve().parents[2].glob("system-ui/qml/*.qml")]
+NAMED = r"white|black|transparent|red|green|blue|gray|grey|yellow|orange|purple|pink|cyan|magenta|brown|silver|gold|navy|teal|lime|maroon"
+# A colour written out: a string, or Qt's functions of numbers or of a string. Qt.rgba of a role's own parts (an alpha of it) is a role.
+QML_COLOUR = re.compile(rf"[\"'](#[0-9a-fA-F]{{3,8}}|{NAMED})[\"']|\bQt\.(rgba|hsla|hsva)\s*\(\s*[\d.]|\bQt\.(tint|darker|lighter)\s*\(\s*[\"']")
+WEB_NAMED = NAMED.replace("transparent|", "")   # nothing is not a colour
+WEB_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b(?![\w-])|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|"
+                        rf":\s*({WEB_NAMED})\b(?!-)", re.I)
+
+
+def one(name):
+    found = [f for f in FILES if f.name == name]
+    assert len(found) == 1, f"{name}: given {len(found)} times"
+    return found[0].read_text()
+
+
+def palette(text, name):
+    """The colours of a palette, `readonly property QtObject NAME: QtObject { … }`, by role."""
+    block = re.search(rf"property QtObject {name}: QtObject \{{(.*?)\n    \}}", text, re.S)
+    assert block, f"no palette {name}"
+    return {role: value.lower() for role, value in re.findall(r"property color (\w+): \"(#[0-9a-fA-F]{6,8})\"", block[1])}
+
+
+def rgba(value):
+    """#rrggbb or #aarrggbb (Qt's order) as r, g, b in 0..1 and alpha."""
+    h = value.lstrip("#")
+    a = int(h[:2], 16) / 255 if len(h) == 8 else 1
+    h = h[2:] if len(h) == 8 else h
+    return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], a
+
+
+def over(top, under):
+    (c, a), (u, _) = rgba(top), rgba(under)
+    return "#" + "".join(f"{round((a * x + (1 - a) * y) * 255):02x}" for x, y in zip(c, u))
+
+
+def luminance(value):
+    c, _ = rgba(value)
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    x, y = sorted((luminance(a), luminance(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+class Theme(unittest.TestCase):
+    def setUp(self):
+        self.text = one("Theme.qml")
+        self.night, self.day = palette(self.text, "night"), palette(self.text, "day")
+
+    def test_roles_in_both(self):
+        self.assertEqual(set(self.night), set(self.day))
+        for role in ["background", "surface", "line", "text", "muted", "accent", "accentText", "link",
+                     "yellow", "orange", "red", "magenta", "violet", "blue", "cyan", "green"]:
+            self.assertIn(role, self.night)
+        for role in self.night:  # each is the Theme's, of the palette of the mode
+            self.assertRegex(self.text, rf"readonly property color {role}: pick\(day\.{role}, night\.{role}\)")
+
+    def test_solarized(self):
+        n, d = self.night, self.day
+        self.assertEqual([n["background"], n["surface"], n["text"], n["muted"]], [S["base03"], S["base02"], S["base1"], S["base0"]])
+        self.assertEqual([d["background"], d["surface"], d["text"], d["muted"]], [S["base3"], S["base2"], S["base02"], S["base01"]])
+        for p in (n, d):
+            self.assertEqual([p["accent"], p["accentText"], p["link"]], [S["orange"], S["base3"], S["blue"]])
+            for accent in ["yellow", "orange", "red", "magenta", "violet", "blue", "cyan", "green"]:
+                self.assertEqual(p[accent], S[accent])
+        self.assertIn("Copyright (c) 2011 Ethan Schoonover", self.text)
+        self.assertIn("Permission is hereby granted, free of charge", self.text)
+
+    def test_contrast(self):
+        for p, primary in ((self.night, 5.6), (self.day, 12.0)):
+            self.assertGreaterEqual(round(contrast(p["text"], p["background"]), 2), primary)
+            self.assertGreaterEqual(contrast(p["muted"], p["background"]), 4.5)
+            self.assertGreaterEqual(contrast(p["text"], p["surface"]), 4.5)       # a tab's words on its fill
+            self.assertGreaterEqual(round(contrast(p["accentText"], p["accent"]), 2), 4.27)
+            self.assertGreaterEqual(contrast(p["text"], over(p["scrim"], p["background"])), 4.5)
+            self.assertGreaterEqual(contrast(p["link"], p["background"]), 3)
+
+    def test_no_colour_outside(self):
+        qml = [f for f in FILES if f.suffix == ".qml" and f.parent.name == "qml" and f.name != "Theme.qml"]
+        self.assertGreaterEqual(len(qml), 7)
+        for f in qml:
+            for n, line in enumerate(f.read_text().splitlines(), 1):
+                code = line.split("//")[0]
+                self.assertIsNone(QML_COLOUR.search(code), f"{f.name}:{n}: a colour outside Theme.qml: {line.strip()}")
+
+
+class Catalog(unittest.TestCase):
+    def setUp(self):
+        self.text = one("Look.qml")
+        self.night, self.day = palette(self.text, "night"), palette(self.text, "day")
+
+    def test_roles(self):
+        self.assertEqual(set(self.night), set(self.day))
+        for role in self.night:
+            self.assertRegex(self.text, rf"readonly property color {role}: palette\.{role}\n")
+
+    def test_same_as_theme(self):
+        theme = one("Theme.qml")
+        for name, look in (("night", self.night), ("day", self.day)):
+            t = palette(theme, name)
+            self.assertEqual([look["ground"], look["text"], look["second"], look["accent"], look["accentText"], look["cardLine"]],
+                             [t["background"], t["text"], t["muted"], t["accent"], t["accentText"], t["line"]])
+
+    def test_contrast(self):
+        for p, primary in ((self.night, 5.6), (self.day, 12.0)):
+            self.assertGreaterEqual(round(contrast(p["text"], p["ground"]), 2), primary)
+            for second in ("second", "note"):
+                self.assertGreaterEqual(contrast(p[second], p["ground"]), 4.5)
+            for words, ground in (("accentText", "accent"), ("accentText", "play"), ("accentText", "trouble"), ("goodText", "good"),
+                                  ("warn", "ground"), ("text", "quiet"), ("text", "field")):
+                self.assertGreaterEqual(round(contrast(p[words], over(p[ground], p["ground"])), 2), 4.27, f"{words} on {ground}")
+        for veil in ("veilTop", "veilUpper", "veilMiddle", "formTop", "formMiddle", "formBottom"):   # by day, dark words over the darkest picture
+            self.assertGreaterEqual(contrast(self.day["text"], over(self.day[veil], "#000000")), 4.5, veil)
+
+    def test_no_colour_in_elements(self):
+        for f in (f for f in FILES if f.suffix == ".qml" and f.parent.name == "catalog" and f.name != "Look.qml"):
+            for n, line in enumerate(f.read_text().splitlines(), 1):
+                self.assertIsNone(QML_COLOUR.search(line.split("//")[0]), f"{f.name}:{n}: a colour outside Look.qml: {line.strip()}")
+
+
+class Pages(unittest.TestCase):
+    def test_ivx_js(self):
+        text, theme = one("ivx.js"), one("Theme.qml")
+        for mode in ("night", "day"):
+            t = palette(theme, mode)
+            line = re.search(rf"^\s+{mode}: \{{(.*?)\}},?$", text, re.M | re.S)[1]
+            given = dict(re.findall(r"\"?([\w-]+)\"?: \"(#[0-9a-f]{6})\"", line))
+            self.assertEqual([given["bg"], given["surface"], given["line"], given["text"], given["muted"], given["accent-text"]],
+                             [t["background"], t["surface"], t["line"], t["text"], t["muted"], t["accentText"]])
+        accents = dict(re.findall(r"(\w+): \"(#[0-9a-f]{6})\"", re.search(r"const Accents = \{(.*?)\}", text, re.S)[1]))
+        self.assertEqual(accents.pop("accent"), S["orange"])
+        self.assertEqual(accents.pop("link"), S["blue"])
+        self.assertEqual(accents, {k: S[k] for k in accents} | {})
+        self.assertEqual(set(accents), {"yellow", "orange", "red", "magenta", "violet", "blue", "cyan", "green"})
+        self.assertIn("root.dataset.mode = this.mode", text)
+        self.assertIn("color-scheme", text)
+
+    def test_own_pages(self):
+        own = [f for f in FILES if f.suffix in (".js", ".html") and f.parent.name in ("web", "template-web") and "live" not in f.parts and f.name != "ivx.js"]  # ivx.js: the palettes
+        self.assertGreaterEqual(len(own), 14)
+        for f in own:
+            for n, line in enumerate(f.read_text().splitlines(), 1):
+                code = re.sub(r"//.*|/\*.*?\*/", "", line) if f.suffix == ".js" else line
+                self.assertIsNone(WEB_COLOUR.search(code), f"{f.parent.parent.name}/{f.name}:{n}: a colour of its own: {line.strip()}")
+
+    def test_live_look_the_same(self):
+        copies = [f for f in FILES if f.name == "live-look.js"]
+        self.assertEqual(len(copies), 6)    # settings, agenda, timers, web_radio, weather, videos
+        self.assertEqual(len({f.read_text() for f in copies}), 1, "live-look.js differs between plugins: copy settings' to the others")
+        self.assertNotIn("#", re.sub(r"//.*", "", copies[0].read_text()))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=sys.argv[:1])

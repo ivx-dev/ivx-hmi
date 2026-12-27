@@ -117,6 +117,19 @@ int main(int argc, char** argv) {
     };
     QTest::qWait(100);
     shot("sheet");
+    {   // Day and night (ivx-docs IVX-HMI-DAY): the catalog's palette is its Look's `mode`, which IVI Core sets as the shell says it.
+        auto* look = engine.singletonInstance<QObject*>("IVX.Catalog", "Look");
+        CHECK(look && look->property("mode") == "night" && frame->property("color").value<QColor>() == QColor("#002b36"));
+        look->setProperty("mode", "day");
+        CHECK(frame->property("color").value<QColor>() == QColor("#fdf6e3") && look->property("text").value<QColor>() == QColor("#073642"));
+        CHECK(visual("x.fade") && visual("x.fade")->isVisible());     // her picture goes into the ground at its bottom
+        window.setColor(look->property("ground").value<QColor>());
+        shot("sheet-day");
+        look->setProperty("mode", "night");
+        window.setColor("#0b0d10");
+        CHECK(frame->property("color").value<QColor>() == QColor("#002b36"));
+        std::puts("PASS CA-11 the catalog in both palettes: its Look's mode, day or night, and the fade under the picture");
+    }
     {   // A phone's picture, at the sheet's end
         auto* projection = item("projection");
         CHECK(QTest::qWaitFor([&] { return frames.view >= 0; }, 2000) && frames.picture(1));

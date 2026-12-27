@@ -63,13 +63,15 @@ function heights() {
 }
 
 let card = null    // Live's, while there is a forecast
+// Live's card in the car's palettes, day and night (live-look.js), once it is there
+const dressed = () => Promise.all([import("./live-look.js"), import("./live/nina-ui.js")]).then(([{dress}, {sheet}]) => dress(sheet))
 addEventListener("resize", () => {
     if (!card?.data) return
     card.c.heights = heights()
     card.draw()
 })
 async function graph() {
-    if (ready()) await import("./live/nina-weather.js")
+    if (ready()) await import("./live/nina-weather.js").then(dressed)
     if (!ready()) {
         card = null
         get("live").replaceChildren()

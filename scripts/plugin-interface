@@ -17,7 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = "ivi-core/catalog"
 PAGE = "ivi-core/web/ivx.js"
-OWN = {"Frame.qml", "Look.qml"}       # the catalog's own: tests/catalog/lint.py lets no view use them
+OWN = {"Frame.qml", "Look.qml", "Fade.qml"}       # the catalog's own: tests/catalog/lint.py lets no view use them
 WHOLE = ["plugins/common/ViewLink.h", *(f"plugins/common/proto/system/{p}/{p}.{end}"
          for p in ("ivx_plugin", "ivi_core", "nina_page", "profile") for end in ("proto", "options"))]
 GIVEN = re.compile(r"(default |required |readonly )*property\b|signal\b|function\b|enum\b")

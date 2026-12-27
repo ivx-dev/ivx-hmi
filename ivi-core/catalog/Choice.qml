@@ -27,7 +27,7 @@ Q.Flow {
                 width: Look.px(16)
                 height: width
                 radius: width / 2
-                color: "transparent"
+                color: Look.clear
                 border { width: Look.px(1.6); color: one.on ? Look.accent : Look.note }
                 Q.Rectangle {
                     visible: one.on

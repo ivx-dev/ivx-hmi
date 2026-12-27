@@ -2,6 +2,13 @@ load("//bazel:qt.bzl", "qt_build")
 
 exports_files(["CMakeLists.txt", "Fonts.h", "HomeColumn.h"])
 
+# What tests/theme reads: no colour outside Theme.qml.
+filegroup(
+    name = "qml",
+    srcs = glob(["qml/*.qml"]),
+    visibility = ["//tests/theme:__pkg__"],
+)
+
 # The System UI and its scenario test host (the test's features are runtime data).
 qt_build(
     name = "system-ui",

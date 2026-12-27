@@ -4,6 +4,7 @@
 //   show NAME KIND [ROOM] ok, or why not. ROOM is third, two_thirds or whole: told to it, and its size in the car
 //   room NAME ROOM       the same of what is shown
 //   view NAME [VIEW]     which of its views its full page shows (the top bar's buttons), none: its own page
+//   mode day|night       the palette of every plugin (its model's mode, the catalog's Look, a page's ivx.mode), as the shell says it
 //   move NAME KIND [MS]  ok: shown before, it is shown so now, and was hidden on the way for a moment, or for MS
 //   move NAME KIND covered   ok: it stands there now, and another page is over all of that
 //   leave NAME           ok: its pane is taken from it, and it is shown nowhere
@@ -133,6 +134,10 @@ int main(int argc, char** argv) {
             if (!views[name]) return "not shown";
             core.give(name, part);
             fit(part);
+            return "ok";
+        }
+        if (w[0] == "mode") {  // day or night, for every plugin: as the System UI's Appearance says it
+            core.setMode(name);
             return "ok";
         }
         if (w[0] == "view") {

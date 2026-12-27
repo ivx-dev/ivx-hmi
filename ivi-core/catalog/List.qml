@@ -25,7 +25,7 @@ Q.Flow {
             width: Math.floor((list.width - (list.columns - 1) * list.spacing) / list.columns)
             height: what.height + Look.px(14)
             radius: list.tiles ? Look.px(10) : 0
-            color: on ? Look.tileOn : touch.pressed ? Look.pill : list.tiles ? Look.tile : "transparent"
+            color: on ? Look.tileOn : touch.pressed ? Look.pill : list.tiles ? Look.tile : Look.clear
             border { width: list.tiles && !on ? 1 : 0; color: Look.tileLine }
 
             Q.Rectangle {
@@ -52,12 +52,13 @@ Q.Flow {
                     width: parent.width
                     visible: list.tiles && text !== ""
                     text: thing.modelData.time ?? ""
-                    color: Look.second
+                    color: thing.on ? Look.accentText : Look.second
                     font.pixelSize: Look.px(11.3)
                 }
                 Words {
                     width: parent.width
                     text: thing.modelData.name
+                    color: thing.on ? Look.accentText : Look.text
                     font.pixelSize: Look.px(list.tiles ? 13.8 : 16)
                     font.weight: Q.Font.DemiBold
                     wrapMode: list.tiles ? Q.Text.Wrap : Q.Text.NoWrap
@@ -68,7 +69,7 @@ Q.Flow {
                     width: parent.width
                     visible: text !== ""
                     text: thing.modelData.words ?? ""
-                    color: thing.on ? Look.text : thing.modelData.warn ? Look.warn : Look.second
+                    color: thing.on ? Look.accentText : thing.modelData.warn ? Look.warn : Look.second
                     font.pixelSize: Look.px(list.tiles ? 11.3 : 14.1)
                     elide: Q.Text.ElideRight
                 }
