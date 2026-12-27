@@ -465,6 +465,7 @@ int main(int argc, char** argv) {
     lab.put("comet", {lab.version("comet", "0.9.0")});
     CHECK(lab.publish());
     const QByteArray door = store + "/lab";
+    CHECK(ask("now")["source"].toObject() == QJsonObject({{"server", ""}, {"number", 0}, {"valid", false}}));  // the door, and nobody in it
     CHECK(done(source(door + "/"), QString::fromUtf8("the second marketplace is " + door + ":")) && ask("now")["source"].toObject()["server"] == QString::fromUtf8(door));
     CHECK(offered("flare").isEmpty() && fresh() && web.was("127.0.0.1 /lab/marketplace.mender"));
     CHECK(offered("flare")["version"] == "1.0.0" && offered("atlas")["version"] == "2.0.0" && offered("comet")["version"] == "1.0.0");
@@ -485,7 +486,7 @@ int main(int argc, char** argv) {
         CHECK(refused(source(no), "a second marketplace's address is https://, or http:// to an address of a private network", disk()) && read(root + "/state/source.json") == kept);
     CHECK(done(source("http://10.11.12.13:8080/lab"), "the second marketplace is http://10.11.12.13:8080/lab:") && !QFile::exists(root + "/state/source-listing.json"));
     CHECK(offered("gale").isEmpty() && done(source(door), "the second marketplace is") && fresh() && offered("gale")["version"] == "1.0.0");
-    CHECK(done(source(""), "the second marketplace is gone") && !ask("now").contains("source") && !QFile::exists(root + "/state/source.json") && !QFile::exists(root + "/state/source-listing.json"));
+    CHECK(done(source(""), "the second marketplace is gone") && ask("now")["source"].toObject()["server"] == "" && !QFile::exists(root + "/state/source.json") && !QFile::exists(root + "/state/source-listing.json"));
     CHECK(offered("gale").isEmpty() && fresh() && !QFile::exists(root + "/plugins/flare") && QFile::exists(root + "/plugins/atlas/plugin.yaml"));
     std::puts("PASS MK-09 a second marketplace: added and removed, https:// or http:// to a private network, checked as the car's own, merged by the higher version");
 

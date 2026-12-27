@@ -54,6 +54,7 @@ using CarMarket = system_ivi_core_CarMarket;
 using CarPluginInstall = system_ivi_core_CarPluginInstall;
 using CarPluginRemove = system_ivi_core_CarPluginRemove;
 using CarMarketRefresh = system_ivi_core_CarMarketRefresh;
+using CarMarketSource = system_ivi_core_CarMarketSource;
 
 
 
@@ -205,6 +206,9 @@ public:
                                             CorePortState& s);
 
     CarPluginAnswer handle_call(const CarMarketRefresh& req,
+                                            CorePortState& s);
+
+    CarPluginAnswer handle_call(const CarMarketSource& req,
                                             CorePortState& s);
 
 

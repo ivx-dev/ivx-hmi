@@ -9,9 +9,9 @@ endif()
 qt_add_executable(ivx-plugind main.cpp Market.cpp Market.h Fetch.cpp Fetch.h)
 target_include_directories(ivx-plugind PRIVATE ../ivi-core)
 set_target_properties(ivx-plugind PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-# DEVELOPMENT DOOR (README.md): a second marketplace, typed in Settings. ON for the lab's fast test releases; OFF, and the code under it
-# removed, before any car goes to a person (owner, 27 Dec 2026).
-option(IVX_MARKET_DEV_SOURCE "ivx-plugind takes a second marketplace's address (a development door)" ON)
+# DEVELOPMENT DOOR (README.md): a second marketplace, typed in Settings. OFF unless asked for: the lab turns it on (Yocto's
+# PACKAGECONFIG[market-dev]); the code under it is removed before any car goes to a person (owner, 27 Dec 2026).
+option(IVX_MARKET_DEV_SOURCE "ivx-plugind takes a second marketplace's address (a development door)" OFF)
 if(IVX_MARKET_DEV_SOURCE)
     target_compile_definitions(ivx-plugind PRIVATE IVX_MARKET_DEV_SOURCE)
 endif()

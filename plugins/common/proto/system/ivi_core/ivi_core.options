@@ -24,6 +24,8 @@ system_ivi_core.CarOffer.version   max_size:24
 system_ivi_core.CarMarketDid.what   max_size:12
 system_ivi_core.CarMarketDid.name   max_size:48
 system_ivi_core.CarMarketDid.said   max_size:200
+system_ivi_core.CarMarketSecond.server   max_size:200
 system_ivi_core.CarMarket.offers   max_count:32
 system_ivi_core.CarPluginInstall.name   max_size:48
 system_ivi_core.CarPluginRemove.name   max_size:48
+system_ivi_core.CarMarketSource.server   max_size:200

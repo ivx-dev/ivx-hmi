@@ -17,14 +17,15 @@ ARGS = [
     "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
 ]
 
+# With the development door (README.md), which CMake leaves out unless asked: the tests' and the lab's.
 qt_build(
     name = "market",
     srcs = SRCS,
     outs = ["ivx-plugind"],
-    args = " ".join(ARGS),
+    args = " ".join(ARGS + ["-DIVX_MARKET_DEV_SOURCE=ON"]),
 )
 
-# The same without the development door (README.md), as every car will be: //tests/market sees that it refuses a second marketplace.
+# Without it, as every car will be: //tests/market sees that it refuses a second marketplace.
 qt_build(
     name = "closed",
     testonly = True,

@@ -37,7 +37,12 @@ struct Market {
                 const auto what = QJsonDocument::fromJson(QByteArray(line, std::max<ssize_t>(n, 0))).object();
                 const std::lock_guard lock(mutex);
                 const bool reads = what["do"] == "now";
-                if (!reads) asked << what["do"].toString() + " " + what["name"].toString();
+                if (!reads) asked << what["do"].toString() + " " + what[what.contains("server") ? "server" : "name"].toString();
+                // The development door, as ivx-plugind keeps it: where it has the door, what it took is told from now on.
+                if (what["do"] == "source" && now.contains("source") && refuse["done"] == true) {
+                    now["source"] = QJsonObject{{"server", what["server"]}, {"number", 0}, {"valid", false}};
+                    now["last"] = QJsonObject{{"what", "source"}, {"name", ""}, {"done", true}, {"said", refuse["said"]}};
+                }
                 if (!reads && refuse.isEmpty()) {
                     open.push_back(one);  // it is at it
                     now["doing"] = QJsonObject{{"what", what["do"]}, {"name", what["name"]}};
@@ -258,6 +263,34 @@ int main(int argc, char** argv) {
     js("(plugs.querySelector('.from').value = 'someone/else', plugs.querySelector('.addmk').click(), 1)");
     CHECK(says(msg, "not in the car: it has its own") && shop.all().endsWith("|refresh |refresh "));
     std::puts("PASS NS-16 the switch goes back and says that it is not in the car; Test and Restart are the car's; no other marketplace is added");
+
+    // The development door (market/README.md): a second marketplace by Live's own Add, where the car's marketplace has the door.
+    const auto add = [&](const QString& from) { js(QString("(plugs.querySelector('.from').value = '%1', plugs.querySelector('.addmk').click(), 1)").arg(from)); };
+    const QString marketplaces = "[...plugs.querySelectorAll('.mks .mk')].map(r => r.querySelector('b').textContent + (r.querySelector('button') ? '+Remove' : '')).join('|')";
+    const auto had = shop.all();
+    add("https://lab.example/market");  // without the door: as before, and nothing is asked
+    rig.wait([] { return false; }, 1500);
+    CHECK(js(msg) == "not in the car: it has its own" && shop.all() == had && js(marketplaces) == "ivx");
+    shop.tell({{"source", QJsonObject{{"server", ""}, {"number", 0}, {"valid", false}}}});
+    js("(location.reload(), 1)");
+    CHECK(rig.wait([&] { return js(again) == "true" && js("told('counter')") != "undefined"; }, 15000));
+    CHECK(js(marketplaces) == "ivx");
+    add("someone/else");  // what is no http(s) address stays Live's
+    CHECK(says(msg, "not in the car: it has its own") && shop.all() == had);
+    shop.refuse = {{"done", false}, {"said", "a second marketplace's address is https://, or http:// to an address of a private network"}};
+    add("http://203.0.113.7/market");
+    CHECK(says(msg, "a second marketplace's address is https://, or http:// to an address of a private network") && shop.all() == had + "|source http://203.0.113.7/market");
+    CHECK(js(marketplaces) == "ivx");
+    shop.refuse = {{"done", true}, {"said", "the second marketplace is https://lab.example/market: it is asked at the next refresh"}};
+    add(" https://lab.example/market ");
+    CHECK(rig.wait([&] { return shop.all().endsWith("|source https://lab.example/market"); }) && says(marketplaces, "ivx|https://lab.example/market+Remove"));
+    CHECK(says(msg, "the second marketplace is https://lab.example/market: it is asked at the next refresh"));
+    CHECK(js("[...plugs.querySelectorAll('.mks .mk')][1].textContent.includes('a second marketplace, for testing')") == "true");
+    shop.refuse = {{"done", true}, {"said", "the second marketplace is gone"}};
+    js("([...plugs.querySelectorAll('.mks .mk')][1].querySelector('button').click(), 1)");
+    CHECK(rig.wait([&] { return shop.all().endsWith("|source https://lab.example/market|source "); }) && says(marketplaces, "ivx"));
+    std::puts("PASS NS-27 the development door: an http(s) address in Live's Add sets a second marketplace, which stands beside ivx with Remove; refused, it says why; "
+              "without the door, or what is no address, as before");
     js("(globalThis.page = document.querySelector('section.page.on'), 1)");
 
     // So does the right dial.

@@ -44,6 +44,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginRemove)
 #define THEIA_CODEC_system_ivi_core_CarMarketRefresh
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketRefresh)
 #endif
+#if defined(IVX_MARKET_DEV_SOURCE) && !defined(THEIA_CODEC_system_ivi_core_CarMarketSource)
+#define THEIA_CODEC_system_ivi_core_CarMarketSource
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketSource)
+#endif
 
 namespace ivx {
 
@@ -54,6 +58,8 @@ struct CorePortNode {
 // A PageCard whose page also asks IVI Core for the plugins of this car (ivx manifests/ivi_core.art): `plugins` {}: {plugins},
 // `plugin_restart` {name}, `plugin_configure` {name}. And for the marketplace: `market` {}: {there, valid, doing, last, offers};
 // `plugin_install` {name}, `plugin_remove` {name}, `market_refresh` {}: {done, said}, done: it was asked, and is in `doing` or `last`.
+// With IVX_MARKET_DEV_SOURCE, the development door (market/README.md): `market` has `source` {server, number, valid} where the car's
+// marketplace has the door, and `market_source` {server} sets it, "" takes it away: {done, said}.
 template <class R> struct CarPluginsCard : PageCard<R> {
     using Page = PageCard<R>;
 
@@ -76,6 +82,18 @@ template <class R> struct CarPluginsCard : PageCard<R> {
         if (call.operation == QLatin1String("plugin_install")) return ask(system_ivi_core_CarPluginInstall{});
         if (call.operation == QLatin1String("plugin_remove")) return ask(system_ivi_core_CarPluginRemove{});
         if (call.operation == QLatin1String("market_refresh")) return send(system_ivi_core_CarMarketRefresh{});
+#ifdef IVX_MARKET_DEV_SOURCE
+        // DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket:
+        // it points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release
+        // key. Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
+        if (call.operation == QLatin1String("market_source")) {
+            system_ivi_core_CarMarketSource m{};
+            const auto server = call.arguments["server"].toString().toUtf8();
+            if (server.size() >= qsizetype(sizeof m.server)) return QVariantMap{{"done", false}, {"said", "that address is too long"}};
+            std::copy(server.begin(), server.end(), m.server);
+            return send(m);
+        }
+#endif
         if (call.operation == QLatin1String("market")) return market(core);
         if (call.operation != QLatin1String("plugins")) return Page::act(nina, call, tell);
         if (!core.connect(500)) return std::nullopt;
@@ -104,7 +122,12 @@ private:
             const auto& o = r.reply.offers[i];
             offers.append(QVariantMap{{"name", QString::fromUtf8(o.name)}, {"category", QString::fromUtf8(o.category)}, {"about", QString::fromUtf8(o.about)}, {"version", QString::fromUtf8(o.version)}});
         }
-        return QVariantMap{{"there", r.reply.there}, {"valid", r.reply.valid}, {"doing", did(r.reply.doing)}, {"last", did(r.reply.last)}, {"offers", offers}};
+        QVariantMap out{{"there", r.reply.there}, {"valid", r.reply.valid}, {"doing", did(r.reply.doing)}, {"last", did(r.reply.last)}, {"offers", offers}};
+#ifdef IVX_MARKET_DEV_SOURCE
+        if (r.reply.has_source)
+            out["source"] = QVariantMap{{"server", QString::fromUtf8(r.reply.source.server)}, {"number", qulonglong(r.reply.source.number)}, {"valid", r.reply.source.valid}};
+#endif
+        return out;
     }
 };
 

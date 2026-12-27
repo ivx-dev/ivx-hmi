@@ -19,6 +19,7 @@ nina_NAME, its nodes are NAMEPlugin, in her process, and NAMEView.
 
 THEIA_ROOT is a checkout of Theia at the commit that MODULE.bazel pins, and `artheia`
 on PATH is the one that belongs to it. The files are committed: a build needs neither.
+IVX_MANIFESTS=<ivx checkout>/manifests takes ivx's models from there and not from its main on GitHub.
 """
 import os
 import pathlib
@@ -46,7 +47,9 @@ have = subprocess.run(["git", "-C", theia, "rev-parse", "HEAD"], check=True, cap
 if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
 
-def fetched(file):  # from ivx's main; GitHub is sometimes busy for a moment (503)
+def fetched(file):  # from ivx's main; GitHub is sometimes busy for a moment (503). IVX_MANIFESTS: a checkout's manifests/ instead, for a change not landed yet
+    if os.environ.get("IVX_MANIFESTS"):
+        return (pathlib.Path(os.environ["IVX_MANIFESTS"]) / file).read_bytes()
     for wait in (2, 5, 15, None):
         try:
             with urllib.request.urlopen(f"https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/{file}", timeout=30) as r:

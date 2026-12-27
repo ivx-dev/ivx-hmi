@@ -57,12 +57,19 @@ message CarMarketDid {
     string said = 4;
 }
 
+message CarMarketSecond {
+    string server = 1;
+    uint64 number = 2;
+    bool valid = 3;
+}
+
 message CarMarket {
     bool there = 1;
     bool valid = 2;
     CarMarketDid doing = 3;
     CarMarketDid last = 4;
     repeated CarOffer offers = 5;
+    CarMarketSecond source = 6;
 }
 
 message CarPluginInstall {
@@ -75,5 +82,9 @@ message CarPluginRemove {
 
 message CarMarketRefresh {
     // empty body
+}
+
+message CarMarketSource {
+    string server = 1;
 }
 

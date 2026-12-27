@@ -64,8 +64,11 @@ Remove the request, the stored file and the Settings path before any car goes to
 It is there for fast test releases in the lab: a workstation serves a marketplace, and the car takes it beside its own. The
 owner's words: "workaround for fast test release … this is like giving the hackers new tools, and in the final version we should remove this."
 
-- One build switch: CMake `-DIVX_MARKET_DEV_SOURCE=ON`, ON for now. OFF, `source` is no request, and no second marketplace is read.
-  Removing it is that switch and the code under it: in `main.cpp`, `Market.cpp` and `Market.h`, and the Settings path when it is built.
+- One build switch: CMake `-DIVX_MARKET_DEV_SOURCE`, OFF unless asked for; the lab turns it on with Yocto's `PACKAGECONFIG[market-dev]`,
+  and Bazel's builds have it ON for the tests (`//market:closed` is the OFF one). OFF, `source` is no request, no second marketplace is
+  read, and `now` has no `source`. The same switch is in IVI Core's node (`ivi-core/node`, the forward of `Source`) and in the Settings
+  plugin (`plugins/common/CarPluginsCard.h`). Removing it is that switch and the code under it: `main.cpp`, `Market.cpp`, `Market.h`,
+  `ivi-core/node/CoreNode.cc`, `CarPluginsCard.h`, the door in `plugins/settings/web/car.js`, and `Source` in ivx's `manifests/ivi_core.art`.
 - `{"do": "source", "server": URL}`: `https://`, or `http://` only to an address of a private network (10/8, 172.16/12, 192.168/16, fc00::/7) as a
   workstation in the lab has; `""` removes it. It is kept in `/var/lib/ivx/market/source.json`, which root alone writes, never in
   `/etc/ivx/marketplace.json`, which stays the car's own. Another address starts its listings' numbers anew.
@@ -75,7 +78,9 @@ owner's words: "workaround for fast test release … this is like giving the hac
   `valid_until`, though never an older version of a plugin than the car has.
 - A refresh asks both, each though the other fails; the offers are merged, and of one plugin the higher version wins. What a person added
   goes at a refresh only when no listing has it, and only when every listing was taken.
-- `now` tells it as `source: {server, number, valid}`; `valid` is that some listing the car has is valid.
+- `now` tells it as `source: {server, number, valid}`, with `server` empty while there is none (so Settings knows the door is there);
+  `valid` is that some listing the car has is valid. Settings: Live's Add with an `http(s)://` address sets it, and it stands in the
+  card's list of marketplaces beside `ivx`, with Remove (`plugins/settings/web/car.js`).
 
 ## What is laid
 

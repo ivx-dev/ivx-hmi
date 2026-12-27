@@ -239,10 +239,10 @@ QJsonObject Market::now() const {
     QJsonObject out{{"there", !config["server"].toString().isEmpty() || !server.isEmpty()}, {"number", has["number"].toInteger()},
                     {"valid", std::any_of(all.begin(), all.end(), [](const Listed& one) { return valid(one.listing); })},
                     {"last", ago < 120 ? object(last.filePath()) : QJsonObject()}};
-    if (!server.isEmpty()) {
-        const auto its = listing("source-listing.json");
-        out["source"] = QJsonObject{{"server", server}, {"number", its["number"].toInteger()}, {"valid", !its.isEmpty() && valid(its)}};
-    }
+#ifdef IVX_MARKET_DEV_SOURCE  // told though there is none: the door is there, and Settings offers it
+    const auto its = server.isEmpty() ? QJsonObject() : listing("source-listing.json");
+    out["source"] = QJsonObject{{"server", server}, {"number", its["number"].toInteger()}, {"valid", !its.isEmpty() && valid(its)}};
+#endif
     const int lock = ::open(QFile::encodeName(file(".lock")).constData(), O_RDONLY | O_CLOEXEC);
     if (lock >= 0) {
         if (::flock(lock, LOCK_SH | LOCK_NB) != 0) out["doing"] = object(file("doing.json"));

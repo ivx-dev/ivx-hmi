@@ -25,6 +25,13 @@ says "not in the car yet". What is pressed goes to IVI Core with the plugin's na
 Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are her
 switch for on and off, else text: a number, one of the names it lists, typed when the car is parked.
 
+DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
+points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
+Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026). Where the car's
+marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Live's Add with an `http(s)://` address sets it,
+through IVI Core's `Source` (`market_source`), and it stands in the card's list of marketplaces beside `ivx`, with Remove. Anything else
+that is added is refused as before.
+
 To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE.
 
 The rest is generated: `plugins/generate plugins/settings`.

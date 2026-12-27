@@ -7,7 +7,8 @@ one checkout (use a worktree). Exit 0 when every mutation is killed.
 
     python3 ivi-core/mutate.py [NAME-PART]
 
-MUTATE_JOBS sets Bazel's --jobs (default 8): a shared machine may ask for fewer.
+MUTATE_JOBS sets Bazel's --jobs (default 8): a shared machine may ask for fewer. IVX_BAZEL_STARTUP: Bazel's startup options, for a
+machine whose output root is elsewhere (`--output_user_root=...`).
 """
 import os, pathlib, re, subprocess, sys
 
@@ -84,6 +85,23 @@ M += [
  (CARJS, "day: the appearance card's now not followed", 'ivx.addEventListener("state", this.now)', "void this.now", PAGE),
  (LIVE, "day: Live's veil over her picture too light", "${veil(92)} 0, ${veil(82)} 45%", "${veil(40)} 0, ${veil(30)} 45%", PAGE),
 ]
+# The marketplace's development door (market/README.md): IVI Core's forward, the Settings plugin's, and car.js's, by the settings page's test.
+CORE, CARD = "ivi-core/node/CoreNode.cc", "plugins/common/CarPluginsCard.h"
+M += [
+ (CORE, "door: Source not forwarded", "return s.source(m.server); }", "return {}; }", PAGE),
+ (CORE, "door: Source not registered", "        mux_.register_call<system_ivi_core_CarMarketSource, system_ivi_core_CarPluginAnswer>(bound, node_);\n", "", PAGE),
+ (CORE, "door: the second marketplace not told", "m.has_source = true;", "m.has_source = false;", PAGE),
+ (CORE, "door: its address not told", 'put(m.source.server, second["server"].toString());', "", PAGE),
+ (CORE, "door: the address not sent", '{"server", QString::fromUtf8(server)}', '{"server", QString()}', PAGE),
+ (CARD, "door: market_source not asked", 'if (call.operation == QLatin1String("market_source")) {', "if (false) {", PAGE),
+ (CARD, "door: source not given to the page", "if (r.reply.has_source)", "if (false)", PAGE),
+ (CARJS, "door: opened without the door", "!!shop.source && (", "(", PAGE),
+ (CARJS, "door: any text is an address", r"/^https?:\/\/\S+$/i.test(arg)", "true", PAGE),
+ (CARJS, "door: the second not in the list", "...(shop.source?.server ? [{name: shop.source.server, from: Second}] : [])", "...[]", PAGE),
+ (CARJS, "door: Remove does not take it away", 'action === "plugin_market_remove" && !!shop.source.server && arg === shop.source.server', "false", PAGE),
+ (CARJS, "door: a refusal not told", 'if (!answer.done) return {error: answer.said || "it was not taken"}', "", PAGE),
+ (CARJS, "door: the list not drawn anew", "    await visit()       // what it said is the marketplace's `last`\n    tell(true)\n", "", PAGE),
+]
 
 
 def label(test):
@@ -106,7 +124,7 @@ def main():
         run += 1
         try:
             source.write_text(text.replace(old, new))
-            p = subprocess.run(["nice", "scripts/bazel", "test", "--lockfile_mode=error", "--jobs=" + os.environ.get("MUTATE_JOBS", "8"),
+            p = subprocess.run(["nice", "scripts/bazel", *os.environ.get("IVX_BAZEL_STARTUP", "").split(), "test", "--lockfile_mode=error", "--jobs=" + os.environ.get("MUTATE_JOBS", "8"),
                                 label(test)], cwd=root, capture_output=True, text=True)
         finally:
             source.write_text(text)

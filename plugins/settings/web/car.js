@@ -107,7 +107,8 @@ function market(of) {
     const doing = shop.there && Doing[shop.doing.what]?.(shop.doing.name)
     return {...of, categories: of?.categories?.length ? of.categories : Branches,
         available: [...others(of?.available, available), ...available], installed: [...others(of?.installed, available), ...installed],
-        ...(shop.there ? {last: doing || shop.last.said !== wrong && shop.last.said || of?.last, marketplaces: [{name: Shop, from: "for this car", official: true}, ...(of?.marketplaces || [])]} : {}),
+        ...(shop.there ? {last: doing || shop.last.said !== wrong && shop.last.said || of?.last,
+            marketplaces: [{name: Shop, from: "for this car", official: true}, ...(shop.source?.server ? [{name: shop.source.server, from: Second}] : []), ...(of?.marketplaces || [])]} : {}),
         settings: [...others(of?.settings, car), ...settable.map(([name, {declared, settings}]) =>
             ({name, fields: declared.filter(one => settings[one.key]).map(one => field(one, settings[one.key]))}))]}
 }
@@ -199,6 +200,22 @@ async function change(action, name) {
     tell(await look() || true)
     return wrong ? {error: wrong} : {ok: true}
 }
+// DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
+// points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
+// Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
+// Only where the car's marketplace has the door (`source` in what it tells, market/README.md): Live's Add with an http(s) address sets
+// it, and it stands in the card's list beside the car's own, with Remove. Anything else that is added stays as before.
+const Second = "a second marketplace, for testing"
+const opens = (action, arg) => !!shop.source && (action === "plugin_market_add" && /^https?:\/\/\S+$/i.test(arg) ||
+    action === "plugin_market_remove" && !!shop.source.server && arg === shop.source.server)
+async function door(server) {
+    const answer = await ivx.call("market_source", {server}).catch(() => null)
+    if (!answer) return {error: "no answer: nobody knows whether it is done"}
+    if (!answer.done) return {error: answer.said || "it was not taken"}
+    await visit()       // what it said is the marketplace's `last`
+    tell(true)
+    return {ok: true}
+}
 // One of the car's own rows; undefined: Nina's.
 async function row(action, arg) {
     const name = arg.split("@")[0], own = car.find(one => one.name === name)
@@ -211,6 +228,7 @@ async function row(action, arg) {
 }
 globalThis.__ninaTransport = {...hers, stream: () => stream, async call(at, path, body, ...more) {
     if (path === "/api/state") return state(at, path, body, ...more)
+    if (path === "/api/do" && opens(body?.action, (body?.arg ?? "").trim())) return door(body.action === "plugin_market_add" ? body.arg.trim() : "")
     if (path === "/api/do" && body?.action === "plugin_config") {
         const {plugin, values} = JSON.parse(body.arg)
         if (sets[plugin]) return set(plugin, values)

@@ -77,3 +77,7 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginRemove)
 #define THEIA_CODEC_system_ivi_core_CarMarketRefresh
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketRefresh)
 #endif
+#ifndef THEIA_CODEC_system_ivi_core_CarMarketSource
+#define THEIA_CODEC_system_ivi_core_CarMarketSource
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketSource)
+#endif

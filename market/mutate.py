@@ -75,6 +75,7 @@ ALL = [
     (M, "what only the second has vanishes", "std::any_of(taken.begin(), taken.end(), [&](const QJsonObject& next) { return !entry(next, words.value(1)).isEmpty(); })",
      "!entry(taken.value(0), words.value(1)).isEmpty()"),
     (M, "a second marketplace stays when it is removed", 'if (!QFile::remove(file("source.json"))', "if (!true"),
+    (M, "the door is not told while nobody is in it", 'out["source"] = QJsonObject{{"server", server},', 'if (!server.isEmpty()) out["source"] = QJsonObject{{"server", server},'),
     (M, "another address keeps the listing's number", 'if (object(file("source.json"))["server"] != server) QFile::remove(file("source-listing.json"));', ""),
 ]
 
