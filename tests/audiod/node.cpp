@@ -30,6 +30,7 @@ struct Answer {
     int reason = Silence;
     quint64 lease = 0;
     int state = 0;
+    bool muted = false;  // a focus answer's: this plugin's call is muted by the service
 };
 
 struct Plugin {
@@ -59,7 +60,8 @@ struct Plugin {
     Answer answer() {
         if (!QTest::qWaitFor([this] { return !answers.isEmpty(); }, 5000)) return {};
         const auto w = answers.takeFirst().split(' ');
-        return w.size() == 4 ? Answer{w[1].toInt(), w[2].toULongLong(), w[3].toInt()} : Answer{};
+        if (w.size() != 4 && w.size() != 5) return {};  // the seat's answer has three numbers, a focus answer four
+        return Answer{w[1].toInt(), w[2].toULongLong(), w[3].toInt(), w.size() == 5 && w[4] == "1"};
     }
     Answer ask(const QString& command) {
         write(command);
@@ -218,6 +220,7 @@ int main(int argc, char** argv) {
     const QString said = root + "/heard-from";
     Service service(argv[1], root, {"--node", "--heard-from-standin", said});
     CHECK(service.start());
+    CHECK(service.seen.contains("callmute off\n"));  // a call's mute: off from the start, so no call begins muted
 
     // ---- Which seat a turn was heard from, as the emulator's stand-in has it.
     {
@@ -517,6 +520,56 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS a call's route: only a Call part's process while its turn is granted sets the card; without one, no card");
 
+    // ---- A call's mute, the car's own side (oFono's hands-free driver has none): only a Call part's process while its
+    // turn is granted; every answer says it; it ends with the turn.
+    {
+        Plugin dialer(6, "m"), projector(5, "r");
+        const auto mute = [](Plugin& p, const char* part, bool on, const char* role = "") {
+            return p.ask(QString("mute %1 %2 %3").arg(part).arg(int(on)).arg(role).trimmed());
+        };
+        const auto said = [&](const char* what, int ms = 3000) { return QTest::qWaitFor([&] { return service.seen.contains(what); }, ms); };
+        service.seen.clear();
+        // It has not asked for its part yet (and the first word waits for the connection).
+        CHECK(QTest::qWaitFor([&] { return mute(dialer, "phone", true).reason == UnknownService; }, 3000));
+        auto turn = dialer.request("phone", Gain);
+        CHECK(turn.state == Pending && dialer.granted() && !turn.muted);
+        auto a = mute(dialer, "phone", true);
+        CHECK(a.reason == Ok && a.muted && said("callmute on\n"));
+        a = mute(dialer, "phone", true);  // asked again in the state it is in: the same
+        CHECK(a.reason == Ok && a.muted);
+        CHECK(dialer.ask("renew " + QString::number(turn.lease)).muted);  // every answer to it says so
+        const auto music = projector.request("projection", Gain, 0, "Music");
+        CHECK(music.reason == Ok && !projector.ask("renew 0").muted);  // not its call
+        CHECK(mute(projector, "projection", true, "Music").reason == UnknownService);  // not of the Call role
+        CHECK(mute(projector, "projection", true, "Call").reason == UnknownService);   // the Call part, not asked for
+        CHECK(radio->reason("mute mpd 1") == UnknownService);                         // another plugin's part
+        CHECK(projector.reason("release " + QString::number(music.lease)) == Ok);
+        a = mute(dialer, "phone", false);
+        CHECK(a.reason == Ok && !a.muted && said("callmute off\n"));
+        // Its turn given back: heard again, and no mute without a turn.
+        CHECK(mute(dialer, "phone", true).muted);
+        service.seen.clear();
+        const auto given = dialer.ask("release " + QString::number(turn.lease));
+        CHECK(given.reason == Ok && !given.muted && dialer.hears(Released, NoNotice, GivenBack) && said("callmute off\n"));  // its own answer says so
+        CHECK(mute(dialer, "phone", true).reason == NotCompatible);
+        QTest::qWait(200);
+        CHECK(!service.seen.contains("callmute on"));
+        // A turn that runs out.
+        turn = dialer.request("phone", GainTransient, 1000);
+        CHECK(turn.state == Pending && dialer.granted() && mute(dialer, "phone", true).muted);
+        service.seen.clear();
+        CHECK(said("callmute off\n", 5000) && !dialer.ask("renew " + QString::number(turn.lease)).muted);
+        CHECK(QTest::qWaitFor([&] { return !dialer.told.isEmpty(); }, 3000));  // what it was told of its turn's end
+        dialer.told.clear();
+        // Its process gone.
+        turn = dialer.request("phone", Gain);
+        CHECK(turn.state == Pending && dialer.granted() && mute(dialer, "phone", true).muted);
+        service.seen.clear();
+        dialer.kill();
+        CHECK(said("callmute off\n", 8000));
+    }
+    std::puts("PASS a call's mute: only a Call part's process while its turn is granted; every answer says it; it ends with the turn");
+
     // ---- The service itself: too busy, and restarted.
     {
         radio = std::make_unique<Plugin>(1, "b");
@@ -542,6 +595,7 @@ int main(int argc, char** argv) {
         service.kill();
         CHECK(radio->reason("renew " + lease) == Silence);
         CHECK(service.start());
+        CHECK(service.seen.contains("callmute off\n"));  // a restarted service: no call muted
         service.tell("play mpd.service");
         CHECK(radio->reason("renew " + lease) == UnknownLease && service.heard("mpd.service", 0));
         radio->revision = 0;

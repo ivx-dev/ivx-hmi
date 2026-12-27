@@ -98,6 +98,9 @@ struct PipeWireBackend::Impl {
         std::map<std::string, int32_t> profiles;
     };
     std::map<uint32_t, std::unique_ptr<Card>> cards;  // by global id
+    // The nodes that carry a call's microphone (CallMute.h), bound only to set their mute; and what each must be.
+    std::map<uint32_t, pw_proxy*> mics;  // by global id
+    CallMicrophones callMics;
     std::string carProfile = "audio-gateway";  // the card's hands-free profile when a phone is the gateway (PipeWire bluez5)
     std::set<uint64_t> marked;                  // serials (never used again) the hook has muted
     std::string defaultSink;  // node.name from default.audio.sink
@@ -177,6 +180,9 @@ struct PipeWireBackend::Impl {
         for (auto* m : {&metadata, &marks}) drop(*m);
         for (auto& [id, c] : cards) drop(*c);
         cards.clear();
+        for (auto& [id, proxy] : mics) pw_proxy_destroy(proxy);
+        mics.clear();
+        callMics.clear();  // the mute wanted stays: set again on what the next graph has
         marked.clear();
         defaultSink.clear();
         master = 0;
@@ -320,6 +326,9 @@ struct PipeWireBackend::Impl {
             if (text(spa_dict_lookup(props, PW_KEY_DEVICE_API)) == "bluez5") bindCard(id);
         } else if (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
             const std::string cls = text(spa_dict_lookup(props, PW_KEY_MEDIA_CLASS));
+            const auto kind = CallMicrophones::kind(text(spa_dict_lookup(props, PW_KEY_NODE_NAME)), cls,
+                                                    text(spa_dict_lookup(props, PW_KEY_MEDIA_ROLE)));
+            if (kind != CallMicrophones::Kind::None) return bindMic(id, kind);
             if (cls != StreamClass && cls != SinkClass) return;
             bindNode(id, props);
         }
@@ -335,6 +344,12 @@ struct PipeWireBackend::Impl {
         if (auto c = cards.find(id); c != cards.end()) {
             drop(*c->second);
             cards.erase(c);
+        }
+        if (auto m = mics.find(id); m != mics.end()) {
+            pw_proxy_destroy(m->second);
+            mics.erase(m);
+            setMutes(callMics.gone(id));
+            return;
         }
         if (metadata && metadata->id == id) {
             drop(metadata);
@@ -448,6 +463,26 @@ struct PipeWireBackend::Impl {
         pw_device_subscribe_params(device, ids, 1);
         pw_device_enum_params(device, 0, SPA_PARAM_EnumProfile, 0, UINT32_MAX, nullptr);
         cards[id] = std::move(c);
+    }
+
+    void bindMic(uint32_t id, CallMicrophones::Kind kind) {
+        auto* proxy = static_cast<pw_proxy*>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
+        if (!proxy) return;
+        mics[id] = proxy;
+        setMutes(callMics.appeared(id, kind));
+    }
+
+    // Props mute on each node, as the sets say: never a link.
+    void setMutes(const CallMicrophones::Sets& sets) {
+        for (const auto& [id, on] : sets) {
+            const auto m = mics.find(id);
+            if (m == mics.end()) continue;
+            uint8_t buffer[128];
+            spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+            const auto* pod = static_cast<const spa_pod*>(
+                spa_pod_builder_add_object(&b, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props, SPA_PROP_mute, SPA_POD_Bool(on)));
+            pw_node_set_param(reinterpret_cast<pw_node*>(m->second), SPA_PARAM_Props, 0, pod);
+        }
     }
 
     CallCard::Outcome route(bool car) {
@@ -763,7 +798,7 @@ bool PipeWireBackend::start() {
 }
 
 CallCard::Outcome PipeWireBackend::route(bool car) {
-    if (!impl_->loop) return Outcome::NoCard;
+    if (!impl_->loop) return CallCard::Outcome::NoCard;
     pw_thread_loop_lock(impl_->loop);
     const auto outcome = impl_->route(car);  // no cards while the daemon is away: disconnect() forgets them
     pw_thread_loop_unlock(impl_->loop);
@@ -771,6 +806,14 @@ CallCard::Outcome PipeWireBackend::route(bool car) {
 }
 
 void PipeWireBackend::carProfile(std::string name) { impl_->carProfile = std::move(name); }
+
+CallMute::Outcome PipeWireBackend::mute(bool on) {
+    if (!impl_->loop) return CallMute::Outcome::Failed;
+    pw_thread_loop_lock(impl_->loop);
+    impl_->setMutes(impl_->callMics.want(on));  // none there yet: set when one comes
+    pw_thread_loop_unlock(impl_->loop);
+    return CallMute::Outcome::Done;
+}
 
 void PipeWireBackend::apply(const Command& command) {
     if (!impl_->loop) {

@@ -12,13 +12,14 @@
 namespace ivx::audio {
 
 struct PluginAsk {
-    enum What { Request, Renew, Release, Report, Route } what = Request;
+    enum What { Request, Renew, Release, Report, Route, Mute } what = Request;
     uint32_t plugin = 0;
     std::string start, service;
     std::string role;                 // which of the part's roles (Call); empty: its only one
     std::optional<FocusMode> mode;    // none: no such mode
     std::optional<Intent> intent;     // none: no such intent
     std::optional<bool> car;          // a call's route: the car, or the handset; none: no such route
+    bool on = false;                  // a call's mute: on or off
     Millis duration = 0;
     LeaseId lease = 0;
 };
@@ -26,6 +27,7 @@ struct PluginAnswer {
     Reason reason = Reason::None;
     LeaseId lease = 0;
     LeaseState state = LeaseState::Requested;
+    bool muted = false;  // the asking plugin's call is muted by the service now
 };
 
 // Which seat a turn was heard from.

@@ -609,6 +609,12 @@ bool Policy::granted(StreamId stream) const {
     return false;
 }
 
+bool Policy::held(StreamId stream) const {
+    for (const auto& [id, l] : leases_)
+        if (l.stream == stream && (l.state == LeaseState::Active || l.state == LeaseState::Suspended)) return true;
+    return false;
+}
+
 std::optional<std::string> Policy::undeclared(const StreamInfo& stream) const {
     if (stream.unit.empty()) return std::nullopt;
     bool several = false;

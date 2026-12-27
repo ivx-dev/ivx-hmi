@@ -13,6 +13,8 @@ source is restored afterwards. Exit 0 when every mutation is killed.
                                        # against //audio:pipewire_test
     python3 audio/mutate.py --check    # aud-graph-check's meter and verdict (audio/GraphCheck.h)
                                        # against //audio:graph_check_test
+    python3 audio/mutate.py --mute     # which nodes carry a call's mute (audio/CallMute.h)
+                                       # against //audio:call_mute_test
 """
 import pathlib, re, subprocess, sys
 
@@ -20,7 +22,11 @@ root = pathlib.Path(__file__).resolve().parent.parent
 UI = "--ui" in sys.argv
 PW = "--pw" in sys.argv
 GC = "--check" in sys.argv
-if GC:
+MU = "--mute" in sys.argv
+if MU:
+    src, target = root / "audio/CallMute.h", "//audio:call_mute_test"
+    log, test = root / "bazel-testlogs/audio/call_mute_test/test.log", root / "audio/call_mute_test.cpp"
+elif GC:
     src, target = root / "audio/GraphCheck.h", "//audio:graph_check_test"
     log, test = root / "bazel-testlogs/audio/graph_check_test/test.log", root / "audio/graph_check_test.cpp"
 elif PW:
@@ -136,6 +142,21 @@ M_PW = [
  ("the first marks reported as a return", "if (marks && marksLost)", "if (marks)"),
  ("every node reported as plumbing", "        if (n.internal && plumbing) {", "        if (plumbing) {"),
  ("a call's route said done with no card", "if (cards.empty()) return CallCard::Outcome::NoCard;", ""),
+ ("a call's microphone not watched", "if (kind != CallMicrophones::Kind::None) return bindMic(id, kind);", ""),
+ ("a gone canceller's mute not moved to the stream", "            setMutes(callMics.gone(id));\n            return;", "            return;"),
+]
+
+# Which nodes carry a call's mute (CallMute.h).
+M_MUTE = [
+ ("the canceller's source not known by name", "        if (name == CancellerSource) return Kind::Canceller;\n", ""),
+ ("a playback taken for the call's microphone", "        if (mediaClass != CaptureClass) return Kind::None;\n", ""),
+ ("any recording taken for the call's", "if (name.rfind(\"bluez_output.\", 0) == 0 || role == \"Call\") return Kind::Stream;\n        return Kind::None;", "return Kind::Stream;"),
+ ("the streams muted beside the canceller", "muted_ && (kind == Kind::Canceller || !canceller())", "muted_"),
+ ("a stream that comes during a mute not muted", "        return {{id, wanted(kind)}};", "        return {};"),
+ ("the streams behind a new canceller left muted", "        if (kind == Kind::Canceller) return all();", "        if (false) return all();"),
+ ("the streams not muted when the canceller goes", "return canceller ? all() : Sets{};", "return Sets{};"),
+ ("the mute forgotten with the graph", "    void clear() { nodes_.clear(); }", "    void clear() { nodes_.clear(); muted_ = false; }"),
+ ("a mute's end not sent", "        muted_ = on;\n        return all();", "        muted_ = on;\n        return on ? all() : Sets{};"),
 ]
 
 # aud-graph-check's own judgement.
@@ -165,6 +186,9 @@ def groups(lines):
                     found.add(m.group(1))
                     break
         return sorted(found)
+    if MU:  # the functions of call_mute_test.cpp
+        starts = [(i + 1, m.group(1)) for i, l in enumerate(test.read_text().split("\n")) if (m := re.match(r"^void (\w+)\(\) \{", l))]
+        return sorted({max((s for s in starts if s[0] <= n), default=(0, "?"))[1] for n in lines})
     if UI:  # the scenario (AUD-EXP-Pnn) each failing line belongs to
         text = test.read_text().split("\n")
         found = set()
@@ -189,12 +213,12 @@ def groups(lines):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw", "--check")]
+    args = [a for a in sys.argv[1:] if a not in ("--ui", "--pw", "--check", "--mute")]
     only = args[0] if args else ""
     orig = src.read_text()
     survivors = run = 0
     try:
-        for name, old, new in (M_GC if GC else M_PW if PW else M_UI if UI else M):
+        for name, old, new in (M_MUTE if MU else M_GC if GC else M_PW if PW else M_UI if UI else M):
             if only and only not in name:
                 continue
             if orig.count(old) != 1:

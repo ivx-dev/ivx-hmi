@@ -23,6 +23,7 @@
 //   volume         prints "volume UNIT GAIN" for each sound, 0 while muted
 //   card none|there|bare   no phone's Bluetooth card (at the start), one, one without the hands-free profile; a call's
 //                  route set on it prints "route car" or "route handset"
+//   (a call's mute, as the service sets it, prints "callmute on" or "callmute off"; the first at the start)
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
@@ -114,8 +115,17 @@ int main(int argc, char** argv) {
             return Outcome::Done;
         }
     } card;
+    // A call's mute, as the service sets it (CallMute.h): printed, nothing else is done.
+    struct StandInMute : CallMute {
+        Outcome mute(bool on) override {
+            std::printf("callmute %s\n", on ? "on" : "off");
+            std::fflush(stdout);
+            return Outcome::Done;
+        }
+    } mute;
     NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     node.callCard(&card);
+    node.callMute(&mute);
     if (options.isSet("node") && !node.listen(&error)) {
         std::fprintf(stderr, "%s\n", qPrintable(error));
         return 1;

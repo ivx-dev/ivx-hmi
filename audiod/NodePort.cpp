@@ -91,7 +91,20 @@ void NodePort::gone(uint32_t plugin) {
     }, Qt::QueuedConnection);
 }
 
+void NodePort::callMute(CallMute* mute) {
+    mute_ = mute;
+    muting_.reset();
+    if (mute_) mute_->mute(false);
+}
+
+// Every answer says whether this plugin's call is muted. A turn that ended on the way was told already (focus()).
 PluginAnswer NodePort::answer(const PluginAsk& ask) {
+    auto a = reply(ask);
+    a.muted = muting_ && muting_->plugin == ask.plugin;
+    return a;
+}
+
+PluginAnswer NodePort::reply(const PluginAsk& ask) {
     if (!plugins_.count(ask.plugin)) return refused(Reason::UnknownApp);
     if (ask.start.empty()) return refused(Reason::InvalidValue);
     auto it = clients_.find(ask.plugin);
@@ -114,7 +127,7 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
         return request(it->second, ask);
     }
     if (it == clients_.end())
-        return refused(ask.what == PluginAsk::Report || ask.what == PluginAsk::Route ? Reason::UnknownStream : Reason::UnknownLease);
+        return refused(ask.what == PluginAsk::Report || ask.what == PluginAsk::Route || ask.what == PluginAsk::Mute ? Reason::UnknownStream : Reason::UnknownLease);
     auto& c = it->second;
     auto& policy = service_.policy();
     const ClientId client{c.id, plugins_.at(c.plugin).toStdString()};
@@ -124,6 +137,7 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
         return refused(ask.intent ? policy.reportIntent(client, stream->second.stream, *ask.intent) : Reason::InvalidValue);
     }
     if (ask.what == PluginAsk::Route) return route(c, ask);
+    if (ask.what == PluginAsk::Mute) return mute(c, ask);
     const auto lease = c.leases.find(ask.lease);
     if (lease == c.leases.end()) return refused(Reason::UnknownLease);
     return refused(ask.what == PluginAsk::Renew ? policy.renew(client, lease->first, lease->second, policy.epoch())
@@ -151,6 +165,28 @@ PluginAnswer NodePort::route(Client& c, const PluginAsk& ask) {
     case CallCard::Outcome::Failed: break;
     }
     return refused(Reason::BackendFailed);
+}
+
+// A call's mute: only a part of the Call role that this process asked for, while its turn is granted. Asked again in the
+// state it is in: done, the same.
+PluginAnswer NodePort::mute(Client& c, const PluginAsk& ask) {
+    const auto stream = c.streams.find(part(ask));
+    if (stream == c.streams.end() || stream->second.role != "call") return refused(Reason::UnknownStream);
+    if (!service_.policy().granted(stream->second.stream)) return refused(Reason::Denied);
+    if (!mute_ || mute_->mute(ask.on) != CallMute::Outcome::Done) return refused(Reason::BackendFailed);
+    if (ask.on) muting_ = Muting{c.plugin, stream->second.stream};
+    else muting_.reset();
+    service_.note(QString("node.mute %1 %2").arg(plugins_.at(c.plugin), ask.on ? "on" : "off"));
+    return refused(Reason::None);
+}
+
+// The mute lasts while the Call part's turn stands (granted, or suspended for a while); then the call is heard again.
+void NodePort::settle() {
+    if (!muting_ || service_.policy().held(muting_->stream)) return;
+    const auto plugin = muting_->plugin;
+    muting_.reset();
+    if (mute_) mute_->mute(false);
+    service_.note(QString("node.mute %1 off: its turn is over").arg(plugins_.count(plugin) ? plugins_.at(plugin) : QString::number(plugin)));
 }
 
 PluginAnswer NodePort::request(Client& c, const PluginAsk& ask) {
@@ -192,7 +228,7 @@ void NodePort::drop(uint32_t plugin, const QString& why) {
     auto& c = left.mapped();
     service_.note(QString("node.gone %1 id=%2 %3").arg(plugins_.at(plugin)).arg(plugin).arg(why));
     leave(std::move(c.teller));
-    service_.policy().clientGone(c.id);
+    service_.policy().clientGone(c.id);  // its turns end, and focus() then ends a mute of theirs
 }
 
 void NodePort::focus(const FocusEvent& e) {
@@ -201,6 +237,7 @@ void NodePort::focus(const FocusEvent& e) {
             c.last = e;
             c.teller->tell(e);
         }
+    settle();
 }
 
 }  // namespace ivx::audio

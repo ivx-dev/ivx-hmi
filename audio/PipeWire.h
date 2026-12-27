@@ -42,6 +42,7 @@
 
 #include "Backend.h"
 #include "CallCard.h"
+#include "CallMute.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -58,7 +59,7 @@ struct PlumbingNode {
     bool muted = false;
 };
 
-class PipeWireBackend : public Backend, public CallCard {
+class PipeWireBackend : public Backend, public CallCard, public CallMute {
 public:
     // remote: the daemon's socket name (empty: PIPEWIRE_REMOTE or "pipewire-0").
     explicit PipeWireBackend(std::string remote = {});
@@ -92,7 +93,10 @@ public:
     // The phone's Bluetooth card (device.api bluez5): its Profile param set to `carProfile` or to "off". The device's
     // own EnumProfile names the profiles; the first card that has the one asked for is set. Not waited for: WirePlumber
     // then connects or drops the SCO link, and the phone's report says what came of it.
-    Outcome route(bool car) override;
+    CallCard::Outcome route(bool car) override;
+    // A call's mute (CallMute.h): Props mute on the canceller's source, or on the call's recording streams without it;
+    // kept, and set again on such a node when it comes (WirePlumber restarted). Failed only before start().
+    CallMute::Outcome mute(bool on) override;
     void carProfile(std::string name);  // set before start(); default "audio-gateway", PipeWire's for a phone as the gateway
     size_t pump();  // deliver queued events here; returns how many
 

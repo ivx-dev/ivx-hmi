@@ -3,7 +3,8 @@
 //
 //   audio-plugin ID START [--no-address]
 //   request SERVICE MODE MS [ROLE] | renew LEASE | release LEASE | intent SERVICE INTENT | route SERVICE ROUTE [ROLE]
-//     -> "answer REASON LEASE STATE", or "none" when there was no answer
+//   | mute SERVICE 0|1 [ROLE]
+//     -> "answer REASON LEASE STATE MUTED", or "none" when there was no answer
 //   heard BEGAN ENDED     Nina's question, of a turn that began and ended so many ms ago (0 0: no times at all)
 //     -> "answer SEAT STAND_IN MS", or "none" within 100 ms, connecting included, as she waits
 //   told REVISION LEASE STATE NOTICE REASON RESUME      as decisions come
@@ -70,7 +71,8 @@ int main(int argc, char** argv) {
             }
             const auto r = rt::call<FocusAnswer>(*audio, m, 0, 1000);
             if (r.tag == rt::CallTag::Reply) {
-                std::printf("answer %d %llu %d\n", int(r.reply.reason), (unsigned long long)r.reply.lease, int(r.reply.state));
+                std::printf("answer %d %llu %d %d\n", int(r.reply.reason), (unsigned long long)r.reply.lease, int(r.reply.state),
+                            int(r.reply.muted));
                 std::fflush(stdout);
                 return;
             }
@@ -134,6 +136,15 @@ int main(int argc, char** argv) {
             put(m.service, service);
             put(m.role, role);
             m.route = decltype(m.route)(route);
+            ask(m);
+        } else if (what == "mute") {
+            CallMuteAsk m{};
+            int on = 0;
+            std::string role;
+            in >> service >> on >> role;
+            put(m.service, service);
+            put(m.role, role);
+            m.on = on != 0;
             ask(m);
         } else if (what == "intent") {
             FocusIntent m{};

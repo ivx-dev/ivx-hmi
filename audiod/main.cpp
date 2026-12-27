@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
     // Beside the socket: without it the car still has its sound.
     ivx::audio::NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     node.callCard(service.pipewire());  // where a call is heard: the phone's Bluetooth card, on PipeWire
+    node.callMute(service.pipewire());  // a call's mute, on the car's side: unmuted from the start
     if (!node.listen(&error)) std::fprintf(stderr, "no port for plugin nodes: %s\n", qPrintable(error));
 #endif
     return app.exec();

@@ -88,6 +88,8 @@ public:
     LeaseState state(LeaseId lease) const;
     // The stream has a lease that is granted now (Active): what a call's route asks of its part.
     bool granted(StreamId stream) const;
+    // The stream's turn still stands: granted, or suspended for a while (a transient loss). A call's mute lasts so long.
+    bool held(StreamId stream) const;
 
     // ---- BackendEvents.
     void applied(uint64_t epoch, uint64_t request, double value) override;

@@ -94,10 +94,20 @@ message CallRouteAsk {
     string role [max_size:16]       // as in FocusRequest
     CallRoute route
 }
+// A call's mute, the car's own side (oFono's hands-free driver has none): only of a part holding the Call role, while
+// its turn is granted. It ends with the turn; the answer's `muted` is the service's word.
+message CallMuteAsk {
+    uint32 plugin
+    string start [max_size:16]
+    string service [max_size:32]
+    string role [max_size:16]       // as in FocusRequest
+    bool on
+}
 message FocusAnswer {
     FocusReason reason
     uint64 lease
     FocusState state                // of a request: pending, delayed or denied. Active is always a decision
+    bool muted                      // this plugin's call is muted by the service now (CallMuteAsk)
 }
 // To the one plugin it concerns, by its address. A lower revision than the last one is old.
 message FocusDecision {
@@ -114,6 +124,7 @@ interface clientServer AudioFocus {
     operation Release(in release: FocusRelease) returns FocusAnswer
     operation Intent(in intent: FocusIntent) returns FocusAnswer
     operation Route(in route: CallRouteAsk) returns FocusAnswer
+    operation Mute(in mute: CallMuteAsk) returns FocusAnswer
 }
 interface senderReceiver AudioDecisions {
     data FocusDecision decision

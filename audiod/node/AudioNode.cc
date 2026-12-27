@@ -99,6 +99,7 @@ FocusAnswer answer(AudioPortState& s, const PluginAsk& ask) {
     if (!a) return out;
     out.lease = a->lease;
     out.state = wire(a->state);
+    out.muted = a->muted;
     return out;
 }
 
@@ -147,6 +148,14 @@ FocusAnswer AudioPort::handle_call(const CallRouteAsk& m, AudioPortState& s) {
     ask.role = m.role;
     if (m.route == system_ivxaudio_CallRoute_CallRoute_ROUTE_CAR) ask.car = true;
     if (m.route == system_ivxaudio_CallRoute_CallRoute_ROUTE_HANDSET) ask.car = false;
+    return answer(s, ask);
+}
+
+FocusAnswer AudioPort::handle_call(const CallMuteAsk& m, AudioPortState& s) {
+    auto ask = from(PluginAsk::Mute, m);
+    ask.service = m.service;
+    ask.role = m.role;
+    ask.on = m.on;
     return answer(s, ask);
 }
 
@@ -301,6 +310,7 @@ public:
         mux_.register_call<FocusRelease, FocusAnswer>(bound, node_);
         mux_.register_call<FocusIntent, FocusAnswer>(bound, node_);
         mux_.register_call<CallRouteAsk, FocusAnswer>(bound, node_);
+        mux_.register_call<CallMuteAsk, FocusAnswer>(bound, node_);
         mux_.register_call<HeardFrom, HeardAnswer>(heard, seat_);
         plugins_.subscribe(PluginType, 1, ~0u);
         // One that leaves, also while another process has the same address.

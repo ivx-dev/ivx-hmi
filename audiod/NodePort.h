@@ -2,6 +2,7 @@
 
 #include "AudioService.h"
 #include "CallCard.h"
+#include "CallMute.h"
 #include "node/AudioNode.h"
 #include <QObject>
 #include <atomic>
@@ -26,6 +27,8 @@ public:
     bool listen(QString* error);
     // Where a call is heard: the card this service sets (README.md). None: a call's route is answered NoDevice.
     void callCard(CallCard* card) { card_ = card; }
+    // A call's mute, the car's own side (README.md). Set at the start: unmuted, so no call begins muted.
+    void callMute(CallMute* mute);
 
 private:
     struct Client {
@@ -43,9 +46,12 @@ private:
     Heard heard(uint64_t begins, uint64_t ends) override;              // a second node's
     void gone(uint32_t plugin) override;                               // another one
     PluginAnswer answer(const PluginAsk& ask);
+    PluginAnswer reply(const PluginAsk& ask);
     PluginAnswer request(Client& client, const PluginAsk& ask);
     std::string part(const PluginAsk& ask) const;
     PluginAnswer route(Client& client, const PluginAsk& ask);
+    PluginAnswer mute(Client& client, const PluginAsk& ask);
+    void settle();  // a mute ends with its turn
     std::unique_ptr<Teller> teller(Client& client);
     void leave(std::unique_ptr<Teller> teller);
     void drop(uint32_t plugin, const QString& why);
@@ -61,6 +67,12 @@ private:
     std::atomic<bool> closing_ = false;
     std::unique_ptr<AudioNode> node_;
     CallCard* card_ = nullptr;
+    CallMute* mute_ = nullptr;
+    struct Muting {
+        uint32_t plugin = 0;
+        StreamId stream = 0;  // the Call part whose turn the mute lasts for
+    };
+    std::optional<Muting> muting_;
 };
 
 }  // namespace ivx::audio

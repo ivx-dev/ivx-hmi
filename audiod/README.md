@@ -110,6 +110,20 @@ or `FOCUS_NOT_COMPATIBLE` (its turn is not granted). No phone's card: `FOCUS_NO_
 `FOCUS_AUDIO_FAILED`. The switch on a real card is checked in M6; the tests here use a stand-in card (`card` in the
 fixture).
 
+A call's mute is this service's too, on the car's side. oFono 2.19's hands-free driver has no mute
+(`drivers/hfpmodem/call-volume.c`: `.mute = NULL`), so `CallVolume.Muted` answers NotImplemented for every phone; the
+car mutes what goes to the phone instead. The node port's `Mute` (`CallMuteAsk`: the part, its role, `on`) is asked
+under the same rule as `Route`: only the process that holds a part of the `Call` role, while its turn is granted; asked
+again in the state it is in, it is done again. The service sets the node's own Props mute, never a link: the echo
+canceller's source `ivx.call.source` (found by its name; it lives in WirePlumber's process from the start) when it is
+there, else the call's own recording streams (a phone's `bluez_output.*`, a part's capture stream of media.role `Call`,
+as Android Auto's microphone). The mute is kept, and set again on such a node when it comes: WirePlumber restarted during
+a muted call gives a new canceller, and it is muted. The mute lasts while the part's turn stands (granted, or suspended
+for a while): given back, run out or its process gone, the call is heard again, so the next call never begins muted;
+and the service unmutes at its start. Every answer to that plugin says `muted` (the service's word, `FocusAnswer.muted`).
+No audio graph: `FOCUS_AUDIO_FAILED`. The bookkeeping is `audio/CallMute.h` (`call_mute_test`); the graph's side is
+PW-15 against a private daemon; the fixture prints `callmute on|off`.
+
 This service writes no links. The echo canceller's place is the image's WirePlumber configuration (meta-ivx, ivx-image):
 streams of the role `Call` and the hands-free nodes (by name) go through PipeWire's `webrtc-echo-cancel`. Not
 `Communication`: Nina's recorder is named so, and her microphone is no call. Here the call has its

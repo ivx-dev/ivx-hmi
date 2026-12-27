@@ -30,6 +30,7 @@
 #include <sstream>
 #include <string>
 #include <sys/wait.h>
+#include <atomic>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -212,6 +213,56 @@ struct Client {
     }
 };
 
+// --- a call's microphone: a capture stream, or the canceller's source, whose Props mute is watched --------------
+
+struct Mic {
+    pw_thread_loop* loop = nullptr;
+    pw_stream* stream = nullptr;
+    std::atomic<int> mute{-1};  // -1: never told
+
+    // name: node.name; role: media.role; mediaClass: none, a capture stream; else e.g. Audio/Source/Internal (as a source).
+    Mic(const char* name, const char* role, const char* mediaClass = nullptr) {
+        loop = pw_thread_loop_new("test-mic", nullptr);
+        pw_thread_loop_start(loop);
+        pw_thread_loop_lock(loop);
+        pw_properties* props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, mediaClass ? "Playback" : "Capture",
+                                                 PW_KEY_MEDIA_ROLE, role, PW_KEY_NODE_NAME, name, nullptr);
+        if (mediaClass) pw_properties_set(props, PW_KEY_MEDIA_CLASS, mediaClass);
+        static const pw_stream_events events = [] {
+            pw_stream_events e{};
+            e.version = PW_VERSION_STREAM_EVENTS;
+            e.param_changed = [](void* data, uint32_t id, const spa_pod* param) {
+                if (id != SPA_PARAM_Props || !param || !spa_pod_is_object(param)) return;
+                const auto* obj = reinterpret_cast<const spa_pod_object*>(param);
+                const spa_pod_prop* prop;
+                SPA_POD_OBJECT_FOREACH(obj, prop) {
+                    bool b;
+                    if (prop->key == SPA_PROP_mute && spa_pod_get_bool(&prop->value, &b) == 0) static_cast<Mic*>(data)->mute = b;
+                }
+            };
+            return e;
+        }();
+        stream = pw_stream_new_simple(pw_thread_loop_get_loop(loop), name, props, &events, this);
+        uint8_t buffer[1024];
+        spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
+        spa_audio_info_raw info{};
+        info.format = SPA_AUDIO_FORMAT_F32;
+        info.channels = 1;
+        info.rate = 48000;
+        info.position[0] = SPA_AUDIO_CHANNEL_MONO;
+        const spa_pod* params[1] = {spa_format_audio_raw_build(&b, SPA_PARAM_EnumFormat, &info)};
+        pw_stream_connect(stream, mediaClass ? PW_DIRECTION_OUTPUT : PW_DIRECTION_INPUT, PW_ID_ANY, PW_STREAM_FLAG_MAP_BUFFERS, params, 1);
+        pw_thread_loop_unlock(loop);
+    }
+    ~Mic() {
+        pw_thread_loop_lock(loop);
+        pw_stream_destroy(stream);
+        pw_thread_loop_unlock(loop);
+        pw_thread_loop_stop(loop);
+        pw_thread_loop_destroy(loop);
+    }
+};
+
 // The session manager's hook as meta-ivx has it: a mute, then the mark, in a metadata
 // object this side implements and exports, as WirePlumber's ImplMetadata does.
 struct Hook {
@@ -287,6 +338,28 @@ int main() {
     {   // A call's route with no phone's Bluetooth card in the graph: none to set, nothing written (the switch itself: M6).
         CHECK(pw.route(true) == CallCard::Outcome::NoCard && pw.route(false) == CallCard::Outcome::NoCard);
         std::printf("PASS PW-14 a call's route without a Bluetooth card: none\n");
+    }
+
+    {   // A call's mute on the graph: Props mute on the canceller's source when it is there, else on the call's recording
+        // stream; kept, and set again on a canceller that comes back (WirePlumber restarted). Never on anything else.
+        const auto is = [](Mic& m, int v) {
+            for (int i = 0; i < 100 && m.mute != v; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            return m.mute == v;
+        };
+        auto phone = std::make_unique<Mic>("bluez_output.00_00_5E_00_53_01.1", "Communication");
+        Mic nina("nina.recorder", "Communication");
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        CHECK(pw.mute(true) == CallMute::Outcome::Done && is(*phone, 1));  // no canceller: the phone's stream
+        CHECK(is(*phone, 1) && nina.mute != 1);                             // her microphone is no call
+        auto canceller = std::make_unique<Mic>("ivx.call.source", "", "Audio/Source/Internal");
+        CHECK(is(*canceller, 1) && is(*phone, 0));                          // it comes: it carries the mute
+        canceller.reset();                                                  // WirePlumber goes
+        CHECK(is(*phone, 1));
+        canceller = std::make_unique<Mic>("ivx.call.source", "", "Audio/Source/Internal");
+        CHECK(is(*canceller, 1) && is(*phone, 0));                          // and comes back: set again
+        CHECK(pw.mute(false) == CallMute::Outcome::Done && is(*canceller, 0) && is(*phone, 0));
+        CHECK(nina.mute != 1);
+        std::printf("PASS PW-15 a call's mute: the canceller's source when there, the phone's stream without it; set again on a new canceller\n");
     }
 
     uint64_t radioNode = 0;
