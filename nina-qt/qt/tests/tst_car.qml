@@ -649,12 +649,12 @@ TestCase {
     function test_23_thePersonsWordsAsTheyAreHeard() {
         fresh();
         fake.push({ status: { awake: true, mind: true, hearing: true } });
-        const dots = findChild(car, "listening");
         fake.push({ vadStart: { seq: 41 } });
-        tryVerify(() => Presenter.listeningTo === 41 && dots && dots.visible, 3000, "the dots before any word: " + Presenter.listeningTo + " " + (dots ? dots.visible + " " + dots.parent.on + " " + Presenter.status.awake : "no item"));
+        tryVerify(() => Presenter.listeningTo === 41, 3000, "a hearing open: " + Presenter.listeningTo);
+        verify(!findChild(car, "listening"), "no dots before any word (the user, 2026-12-27): her orb says it");
         fake.push({ interim: { seq: 41, text: "play some" } });
         tryVerify(() => lastYours().text === "play some", 3000, "the words forming: " + JSON.stringify(lastYours()));
-        verify(lastYours().live && !lastYours().parts[0].final && Presenter.listeningTo === -1 && !dots.visible);
+        verify(lastYours().live && !lastYours().parts[0].final && Presenter.listeningTo === -1);
         tryVerify(() => lastLabel() && lastLabel().text.indexOf("<i>") >= 0, 3000, "still forming: slanted and fainter");
         fake.push({ heard: { seq: 41, text: "play some jazz" } });
         tryVerify(() => lastYours().parts[0].final && lastYours().text === "play some jazz");
@@ -672,18 +672,17 @@ TestCase {
         tryVerify(() => lastYours().text === "It's nine");
         fake.push({ echo: { seq: 43, text: "It's nine" } });
         tryVerify(() => lastYours().text === "play some jazz please", 3000, "the echo's bubble gone: " + JSON.stringify(lastYours()));
-        // the dots stay 2.5 s after the voice ends, for the words to come
+        // the hearing stays open 2.5 s after the voice ends, for the words to come (her orb pulses meanwhile)
         fake.push({ vadStart: { seq: 44 } });
         tryVerify(() => Presenter.listeningTo === 44);
         fake.push({ vadEnd: { seq: 44 } });
         wait(1000);
         compare(Presenter.listeningTo, 44, "still listening a second after its end");
         tryVerify(() => Presenter.listeningTo === -1, 4000);
-        // asleep: a voice is only a voice, no dots
+        // asleep: a voice is only a voice (her orb does not pulse: tst_orb)
         fake.push({ status: { awake: false, mind: true } });
         fake.push({ vadStart: { seq: 45 } });
         tryVerify(() => Presenter.listeningTo === 45);
-        verify(!dots.visible, "CONTROL: asleep, no dots");
         fake.push({ phantomName: { seq: 45 } });
         tryVerify(() => Presenter.listeningTo === -1);
     }

@@ -29,11 +29,31 @@ FocusScope { // her focus starts on ⌂ (a rotary binding moves as Tab does)
         anchors.leftMargin: 12; anchors.rightMargin: 10
         spacing: 8
         Rectangle { // her orb: her state's colour
+            id: orb
             objectName: "orb"
             implicitWidth: 26; implicitHeight: 26; radius: 13
             color: !Presenter.up ? "#555" : Presenter.status.speaking ? Theme.accent : Presenter.status.hearing ? Theme.focus
                  : Presenter.status.awake ? "#c96f2e" : "#4a3a30"
             border.color: Qt.rgba(1, 1, 1, 0.3)
+            // it pulses while her hearing is open and no word of it has come yet (the user, 2026-12-27: Live pulses its
+            // microphone then; the dots alone were confusing): the same moment as the chat's dots (Chat.qml), its colour
+            // and a lighter one in turn. Only this circle is animated, and only then.
+            readonly property bool asr: Presenter.listeningTo >= 0 && Presenter.status.awake !== false
+            readonly property bool pulsing: pulse.running
+            onAsrChanged: if (!asr) lit.opacity = 0
+            Rectangle {
+                id: lit
+                objectName: "orb-pulse"
+                anchors.fill: parent; radius: parent.radius
+                color: Qt.lighter(Theme.focus, 1.3)
+                opacity: 0
+                SequentialAnimation on opacity {
+                    id: pulse
+                    running: orb.asr; loops: Animation.Infinite
+                    NumberAnimation { to: 1; duration: 450; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 0; duration: 450; easing.type: Easing.InOutSine }
+                }
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true

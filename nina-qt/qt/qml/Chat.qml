@@ -57,37 +57,8 @@ ListView {
         return parts.map(p => p.final ? esc(p.text) : "<i><font color=\"#9e" + String(Theme.text).slice(1) + "\">" + esc(p.text) + "</font></i>")
                     .join("&nbsp;<font color=\"#73" + String(Theme.text).slice(1) + "\">\u2502</font>&nbsp;");
     }
-    // the dots: a hearing open and no word of it yet, while she is not asleep (Live: hub.listening, status.awake !== false)
-    footer: Item {
-        width: chat.width
-        readonly property bool on: Presenter.listeningTo >= 0 && Presenter.status.awake !== false
-        height: on ? dots.height + chat.spacing : 0
-        visible: on
-        Rectangle {
-            id: dots
-            objectName: "listening"
-            anchors.right: parent.right
-            y: chat.spacing
-            width: dotsText.implicitWidth + 24 * chat.s
-            height: dotsText.implicitHeight + 12 * chat.s
-            radius: chat.live ? 20 * chat.s : 16
-            color: Qt.rgba(59 / 255, 110 / 255, 165 / 255, 0.45)
-            Label {
-                id: dotsText
-                anchors.centerIn: parent
-                text: "\u2022\u2022\u2022"
-                font.pixelSize: chat.live ? 16 * chat.s : Theme.font
-                font.letterSpacing: 3
-                color: "white"
-                // Live's ninadots: the dots come one by one, 1.2 s, in four steps
-                property int step: 3
-                width: implicitWidth
-                clip: true
-                Timer { interval: 300; repeat: true; running: dots.visible; onTriggered: dotsText.step = (dotsText.step + 1) % 4 }
-                Rectangle { anchors.right: parent.right; width: parent.implicitWidth * (3 - parent.step) / 3; height: parent.height; color: dots.color }
-            }
-        }
-    }
+    // no dots while a hearing is open and no word of it has come (the user, 2026-12-27: "remove 3 dots"; Live's app shows
+    // none either): her orb pulses then (TopBar.qml)
 
     delegate: Item {
         id: line

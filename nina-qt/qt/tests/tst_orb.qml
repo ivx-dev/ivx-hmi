@@ -1,0 +1,50 @@
+// Her orb in her top bar (TopBar, the desktop's): it pulses while her hearing is open and none of its words has come
+// (the user, 2026-12-27: as Live's microphone does), at the same moment as the chat's dots, and stops when her words
+// come or the hearing ends. CONTROLS: asleep, a hearing does not make it pulse; a tentative one (not yet a voice) neither.
+import QtQuick
+import QtTest
+import Nina
+
+TestCase {
+    id: tc
+    name: "Orb"
+    when: windowShown
+    visible: true
+    width: 450; height: 60
+
+    Component { id: barC; TopBar { width: 450 } }
+
+    function test_1_itPulsesWhileAHearingIsOpen() {
+        fake.push({ status: { awake: true, hearing: true } });
+        const bar = createTemporaryObject(barC, tc), orb = findChild(bar, "orb");
+        verify(!orb.pulsing, "nothing heard yet: still");
+        fake.push({ vadStart: { seq: 41 } });
+        tryVerify(() => orb.pulsing, 1000, "a hearing open: it pulses");
+        tryVerify(() => findChild(bar, "orb-pulse").opacity > 0.3, 1000, "and its colour changes");
+        fake.push({ heard: { seq: 41, heard: "what time is it" } });
+        tryVerify(() => !orb.pulsing, 1000, "her words came: still");
+        compare(findChild(bar, "orb-pulse").opacity, 0);
+    }
+
+    function test_2_itStopsWhenTheHearingEnds() {
+        fake.push({ status: { awake: true, hearing: true } });
+        const bar = createTemporaryObject(barC, tc), orb = findChild(bar, "orb");
+        fake.push({ vadStart: { seq: 42 } });
+        tryVerify(() => orb.pulsing, 1000);
+        fake.push({ vadEnd: { seq: 42 } });
+        tryVerify(() => !orb.pulsing, 4000, "a hearing that ended with no words: still after Live's 2.5 s");
+    }
+
+    function test_3_controlsAsleepOrTentative() {
+        fake.push({ status: { awake: false } });
+        const bar = createTemporaryObject(barC, tc), orb = findChild(bar, "orb");
+        fake.push({ vadStart: { seq: 43 } });
+        wait(300);
+        verify(!orb.pulsing, "asleep: a voice is only a voice");
+        fake.push({ heard: { seq: 43, heard: "x" } });
+        fake.push({ status: { awake: true, hearing: true } });
+        fake.push({ vadStart: { seq: 44, tentative: true } });
+        wait(300);
+        verify(!orb.pulsing, "tentative: not yet a voice");
+    }
+}
