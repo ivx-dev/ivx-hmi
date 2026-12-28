@@ -116,6 +116,22 @@ std::string word(std::string_view s) {
     return out;
 }
 
+std::string code(std::string_view s) {
+    static const char* const known[] = {
+        // OAuth 2.0 (RFC 6749, 6750) and Google's own sign-in errors
+        "invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope",
+        "access_denied", "unsupported_response_type", "server_error", "temporarily_unavailable", "invalid_token",
+        "insufficient_scope", "org_internal", "admin_policy_enforced", "deleted_client", "disabled_client",
+        // google.rpc.Code, as Google's APIs name them in error.status
+        "CANCELLED", "UNKNOWN", "INVALID_ARGUMENT", "DEADLINE_EXCEEDED", "NOT_FOUND", "ALREADY_EXISTS", "PERMISSION_DENIED",
+        "UNAUTHENTICATED", "RESOURCE_EXHAUSTED", "FAILED_PRECONDITION", "ABORTED", "OUT_OF_RANGE", "UNIMPLEMENTED", "INTERNAL",
+        "UNAVAILABLE", "DATA_LOSS"};
+    if (s.empty()) return {};
+    for (const char* k : known)
+        if (s == k) return k;
+    return "unlisted";
+}
+
 std::optional<std::vector<Event>> events(const std::string& body) {
     const auto all = items(body);
     if (!all) return {};

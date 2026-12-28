@@ -178,9 +178,32 @@ void anotherList() {
 }
 }  // namespace
 
+// Google's log line (why) never holds a token, a code or the account's address, wherever Google's answer puts them
+// (revisor, bugs.md #14): only its documented error words, an HTTP status, our own words.
+void itsLogHoldsNoTokenCodeOrAddress() {
+    const char* const secrets[] = {"ya29", "AbC", "4/0AQ", "Ed8x", "example", "person"};
+    const auto clean = [&](const std::string& why) {
+        for (const char* s : secrets)
+            if (why.find(s) != why.npos) return std::printf("in the log: %s\n", why.c_str()), false;
+        return !why.empty();
+    };
+    Rig r;
+    CHECK(r.step("/token", {400, R"({"error":"ya29.a0AbC-123 person@example.org","error_description":"4/0AQlEd8x"})"}));
+    const auto w = r.a.why();  // the log's line, once
+    CHECK(clean(w) && w == "google's token end: 400 unlisted");
+    Rig s;
+    CHECK(s.whole());
+    s.now += 3600;
+    CHECK(s.step("/token", Access));
+    const Answer odd{403, R"({"error":{"code":403,"status":"person@example.org 4/0AQlEd8x","message":"ya29.a0AbC"}})"};
+    CHECK(s.step("/events", odd) && s.step("/events", odd));  // asked again without the project, as Google's refusals are
+    const auto v = s.a.why();
+    CHECK(clean(v) && v == "google's calendar: 403 unlisted");
+}
+
 int main() {
     ivx::net::retryJitter = [] { return 1.0; };
-    itReads(), noNetwork(), aChangeOfTheNetwork(), theSignInEnds(), refusals(), whatThePersonUses(), anotherList();
+    itReads(), noNetwork(), aChangeOfTheNetwork(), theSignInEnds(), refusals(), whatThePersonUses(), anotherList(), itsLogHoldsNoTokenCodeOrAddress();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

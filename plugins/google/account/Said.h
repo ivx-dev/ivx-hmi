@@ -30,5 +30,8 @@ std::string utc(int64_t at);                 // 2026-12-26T08:00:00Z
 std::string encode(std::string_view text);   // for a query or a form
 std::string cut(std::string text, size_t most);  // to so many bytes, never inside a letter, without the spaces around it
 std::string word(std::string_view text);     // one word of Google's as it may be said: letters, digits and _, 40 at most
+// Google's error word as its log may hold it: one of the codes Google documents (OAuth's errors, google.rpc's status
+// names), else "unlisted". So whatever stands in that field (a token, an address, a code) is never written (bugs.md #14).
+std::string code(std::string_view text);
 
 }  // namespace ivx::google

@@ -120,7 +120,7 @@ void GooglePlugin::init(GooglePluginState& s) {
     look(s);
     s.told = words(whole(s));
     pg_watch<GoogleState>([this] { rt::post_info(*this, "listeners"); });
-    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "google", s.start, "0.2.1", ""});
+    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "google", s.start, "0.2.2", ""});
     if (!s.net.watching()) rt::process_logger().warn(s.net.why());  // once a start: it asks again by time only
     rt::post_info(*this, "tick");
 }

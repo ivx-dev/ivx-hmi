@@ -62,6 +62,9 @@ void words() {
     CHECK(encode("a b&c=d/é") == "a%20b%26c%3Dd%2F%C3%A9");
     CHECK(cut("  aé  ", 9) == "aé" && cut("aé", 2) == "a" && cut("ab cd", 3) == "ab" && cut(" \n", 5).empty());
     CHECK(word("PERMISSION_DENIED <b>\n") == "PERMISSION_DENIEDb" && word(std::string(99, 'x')).size() == 40);
+    // what Google's log may hold of its error word: a code it documents, nothing else (bugs.md #14)
+    CHECK(code("invalid_grant") == "invalid_grant" && code("PERMISSION_DENIED") == "PERMISSION_DENIED" && code("") == "");
+    CHECK(code("ya29.a0AbC-123") == "unlisted" && code("a@example.org") == "unlisted" && code("4/0AQlEd8x") == "unlisted");
     const int64_t before = 1774735200;  // 2026-03-28 23:00 in Berlin: the night after it is an hour short
     CHECK(midnight(before, 2) - midnight(before, 1) == 23 * 3600);
 }

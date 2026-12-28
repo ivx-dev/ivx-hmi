@@ -146,7 +146,7 @@ void Account::take(uint64_t number, const Answer& a, int64_t now) {
         return at != from.end() && at->is_string() ? at->get<std::string>() : std::string();
     };
     if (what == What::Token) {
-        const auto error = word(of(j, "error"));
+        const auto error = code(of(j, "error"));
         access_ = a.status == 200 ? of(j, "access_token") : "";
         if (std::any_of(access_.begin(), access_.end(), [](char c) { return c <= ' ' || c > '~'; })) access_.clear();  // it becomes a header
         if (error == "invalid_grant") {
@@ -170,7 +170,7 @@ void Account::take(uint64_t number, const Answer& a, int64_t now) {
             asking_ = What::None;
             return;
         }
-        return failed(end, a, word(of(j.is_object() ? j.value("error", nlohmann::json()) : j, "status")), now);
+        return failed(end, a, code(of(j.is_object() ? j.value("error", nlohmann::json()) : j, "status")), now);
     }
     if (what == What::Events) {
         auto came = google::events(a.body);
