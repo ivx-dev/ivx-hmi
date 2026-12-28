@@ -107,6 +107,32 @@ class Tree(unittest.TestCase):
         self.assertEqual(folder(None), [])
         self.assertEqual(folder("/var/log/ivx"), ["d /var/log/ivx/ivx-my-radio 2750 ivx-my-radio theia -"])
 
+    def test_its_own_units_log(self):
+        """A plugin's own unit that starts its program gets the generator's drop-in, those three lines alone (revisor's
+        ruling): systemd's folder for the unit's user, Theia's logger in it. None for a unit that only runs systemctl, for
+        a .path, without IVX_PLUGIN_LOG; and a plugin's own drop-in is refused as before."""
+        def dropin(unit_text, log="/var/log/ivx", limit="", file="ivx-my-radio.service"):
+            unit, script, out = TMP / file, TMP / "unitlog.cmake", TMP / "unitlog.txt"
+            unit.write_text(unit_text)
+            given = f'set(IVX_PLUGIN_LOG "{log}")\nset(IVX_PLUGIN_LOG_LIMIT "{limit}")\n' if log is not None else ""
+            script.write_text(given + f'include("{FUNCTION}")\nivx_plugin_unit_log(log my-radio "{unit}")\nfile(WRITE "{out}" "${{log}}")\n')
+            r = subprocess.run([CMAKE, "-P", script], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return out.read_text()
+        got = dropin(PROGRAM + "DynamicUser=yes\n", limit=";max=1M;keep=4")
+        self.assertEqual(got.splitlines(), ["[Service]", "LogsDirectory=ivx-my-radio", "LogsDirectoryMode=0750",
+                                            'Environment="THEIA_LOGGER=file:/var/log/ivx-my-radio/ivx-my-radio.log;max=1M;keep=4"'])
+        keys = [l.split("=", 1)[0] for l in got.splitlines() if "=" in l]
+        self.assertEqual(keys, ["LogsDirectory", "LogsDirectoryMode", "Environment"], "those three alone")
+        self.assertEqual(dropin(PROGRAM, log=None), "", "off by default (the Pi until it has log files)")
+        self.assertEqual(dropin("[Service]\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n"), "", "only systemctl")
+        self.assertEqual(dropin("[Path]\nPathChanged=/run/x\n", file="ivx-my-radio.path"), "", "not a service")
+        dropins = TMP / "ivx-my-radio.service.d"
+        dropins.mkdir(exist_ok=True)
+        (dropins / "ivx-log.conf").write_text("[Service]\nRestrictAddressFamilies=\n")
+        (TMP / "plugin.yaml").write_text(GOOD)
+        self.assertIn("a drop-in", checked(TMP / "plugin.yaml", [dropins / "ivx-log.conf"]), "a plugin's own still refused")
+
     def test_memory_is_64_when_not_said(self):
         tree, _ = of(GOOD.replace("  memory_mb: 96\n", ""))
         self.assertEqual(tree["children"][0]["memory_max_bytes"], 64 << 20)

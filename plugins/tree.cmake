@@ -156,6 +156,28 @@ function(ivx_plugin_log_folder out name)
     set(${out} "${text}" PARENT_SCOPE)
 endfunction()
 
+# The drop-in that gives a plugin's own unit its log (IVX_PLUGIN_LOG; revisor's ruling, 28 December 2026): systemd makes
+# the folder the unit's user's, root's to read alone (a DynamicUser's in /var/log/private), no group of Theia's, and Theia's
+# logger writes there. These three lines alone, for a .service that starts the plugin's program (not one that only runs
+# systemctl); "" otherwise. A plugin brings no drop-in of its own (ivx_plugin_units refuses one): this is the generator's.
+function(ivx_plugin_unit_log out name unit)
+    set(text "")
+    get_filename_component(file ${unit} NAME)
+    if(IVX_PLUGIN_LOG AND file MATCHES "[.]service$")
+        file(STRINGS ${unit} runs REGEX "^ *ExecStart=")
+        set(starts "")
+        foreach(run ${runs})
+            if(NOT run MATCHES "^ *ExecStart=[-@:+!|]*(/usr/bin/|/bin/)?systemctl( |$)")
+                set(starts yes)
+            endif()
+        endforeach()
+        if(starts)
+            set(text "[Service]\nLogsDirectory=ivx-${name}\nLogsDirectoryMode=0750\nEnvironment=\"THEIA_LOGGER=file:/var/log/ivx-${name}/ivx-${name}.log${IVX_PLUGIN_LOG_LIMIT}\"\n")
+        endif()
+    endif()
+    set(${out} "${text}" PARENT_SCOPE)
+endfunction()
+
 function(ivx_plugin_logger out name)
     set(text "")
     if(IVX_PLUGIN_LOG)
