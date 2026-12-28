@@ -1099,4 +1099,55 @@ TestCase {
         verify(d && !d.visible, "a desk's face has no such edge");
         Presenter.screenMode = was;
     }
+
+    // A tap on her orb, the bubble that pulses beside her name, wakes her (the owner, 28 December 2026, on the car: "clicking
+    // on ... the pulsing bubble, doesn't wake her up. It should. It's like it was on the Nina live"): pressed where it is
+    // drawn, at the car's scale, her host is told once that a hand turned to her, her microphone is switched on when it is
+    // off, and she is woken; on, it stays on, asleep or awake (Live's orb only wakes). CONTROL: a tap on her face below it
+    // only turns to her, as before.
+    function test_41_aTapOnHerOrbWakesHer() {
+        car = createTemporaryObject(carC, tc);
+        tryVerify(() => Presenter.up);
+        Presenter.hostAsks = true;
+        waitForRendering(car);
+        const orb = findChild(car, "car-orb");
+        verify(orb.visible && orb.width >= 40 && orb.height >= 40, "her orb drawn: " + orb.width + "x" + orb.height);
+        verify(inside(orb), "inside the panel");
+        const c = orb.mapToItem(car, orb.width / 2, orb.height / 2);
+        const tap = () => mouseClick(car, c.x, c.y);              // the screen at her orb's middle, whatever is on top there
+        const was = !!Presenter.prefs.mic;
+        const woke = () => fake.calls().filter(x => x.call === "Do" && x.action === "wake").length;
+        const switched = on => fake.calls().filter(x => x.call === "SetPrefs" && x.mic === on).length;
+        const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
+        fake.push({ status: { awake: false } });
+        tryCompare(Presenter.status, "awake", false);
+        if (was) { Presenter.setPrefs({ mic: false }); tryCompare(Presenter.prefs, "mic", false); }
+        fake.clearCalls(); asked.clear();
+        tap();                                                    // off, asleep
+        tryVerify(() => woke() === 1, 3000, "off and asleep: she is woken: " + JSON.stringify(fake.calls()));
+        tryCompare(Presenter.prefs, "mic", true, 3000, "and her microphone switched on");
+        compare(heard(), 1, "her host told once that a hand turned to her");
+        fake.clearCalls(); asked.clear();
+        tap();                                                    // on, asleep
+        tryVerify(() => woke() === 1, 3000, "on and asleep: she is woken");
+        compare(switched(false), 0, "and her microphone stays on");
+        compare(heard(), 1);
+        fake.push({ status: { awake: true } });
+        tryCompare(Presenter.status, "awake", true);
+        fake.clearCalls(); asked.clear();
+        tap();                                                    // on, awake
+        tryVerify(() => woke() === 1, 3000, "on and awake: woken again, as Live's orb");
+        compare(switched(false), 0, "her orb never switches her microphone off");
+        compare(!!Presenter.prefs.mic, true);
+        fake.push({ status: { awake: false } });
+        tryCompare(Presenter.status, "awake", false);
+        fake.clearCalls(); asked.clear();
+        const face = findChild(car, "view-nina");
+        mouseClick(face, face.width / 2, face.height * 0.4);
+        compare(heard(), 1, "CONTROL: her face tapped turns to her");
+        wait(200);
+        compare(woke(), 0, "CONTROL: and does not wake her");
+        if (!was) { Presenter.setPrefs({ mic: false }); tryCompare(Presenter.prefs, "mic", false); }   // as it was
+        Presenter.hostAsks = false;
+    }
 }

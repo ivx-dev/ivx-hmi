@@ -54,6 +54,15 @@ FocusScope { // her focus starts on ⌂ (a rotary binding moves as Tab does)
                     NumberAnimation { to: 0; duration: 450; easing.type: Easing.InOutSine }
                 }
             }
+            MouseArea { // Live's orb is a button: a tap wakes her (Presenter.tapOrb, the car's too)
+                objectName: "orb-tap"
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: "Wake " + (Presenter.standIn.said || "Nina")
+                Accessible.onPressAction: Presenter.tapOrb()
+                onClicked: Presenter.tapOrb()
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true

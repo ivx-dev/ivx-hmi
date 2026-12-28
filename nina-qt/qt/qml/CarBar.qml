@@ -85,6 +85,15 @@ Item {
                     c.beginPath(); c.arc(r, r, r, 0, 2 * Math.PI); c.fill();
                 }
             }
+            MouseArea { // Live's orb is a button: a tap wakes her (Presenter.tapOrb); taken here, not by her face under it
+                objectName: "car-orb-tap"
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: "Wake " + nameLine.text
+                Accessible.onPressAction: Presenter.tapOrb()
+                onClicked: Presenter.tapOrb()
+            }
         }
         Column { // .who
             id: who

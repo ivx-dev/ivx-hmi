@@ -93,4 +93,33 @@ TestCase {
         fake.push({ status: { awake: false } });
         if (was) { Presenter.setPrefs({ mic: true }); tryCompare(Presenter.prefs, "mic", true); }   // as it was, for the next tests
     }
+
+    // A tap on her orb wakes her, as Live's does (the owner, 28 December 2026: "the pulsing bubble ... It should"): pressed
+    // where it is drawn, her microphone is switched on when it is off and she is woken; on, it stays on, asleep or awake.
+    // The car's orb is the same Presenter.tapOrb (tst_car test_41). CONTROL: before it, a tap on the orb did nothing.
+    function test_5_aTapOnHerOrbWakesHer() {
+        const bar = createTemporaryObject(barC, tc), orb = findChild(bar, "orb");
+        const c = orb.mapToItem(tc, orb.width / 2, orb.height / 2);
+        const tap = () => mouseClick(tc, c.x, c.y);
+        const was = !!Presenter.prefs.mic;
+        const woke = () => fake.calls().filter(x => x.call === "Do" && x.action === "wake").length;
+        const switched = on => fake.calls().filter(x => x.call === "SetPrefs" && x.mic === on).length;
+        fake.push({ status: { awake: false } });
+        tryCompare(Presenter.status, "awake", false);
+        if (was) { Presenter.setPrefs({ mic: false }); tryCompare(Presenter.prefs, "mic", false); }
+        fake.clearCalls();
+        tap();                                                      // off, asleep
+        tryVerify(() => woke() === 1, 3000, "off and asleep: she is woken: " + JSON.stringify(fake.calls()));
+        tryCompare(Presenter.prefs, "mic", true, 3000, "and her microphone switched on");
+        fake.clearCalls();
+        tap();                                                      // on, asleep
+        tryVerify(() => woke() === 1, 3000, "on and asleep: she is woken");
+        fake.push({ status: { awake: true } });
+        tryCompare(Presenter.status, "awake", true);
+        tap();                                                      // on, awake
+        tryVerify(() => woke() === 2, 3000, "on and awake: woken again");
+        compare(switched(false), 0, "her orb never switches her microphone off");
+        fake.push({ status: { awake: false } });
+        if (!was) { Presenter.setPrefs({ mic: false }); tryCompare(Presenter.prefs, "mic", false); }   // as it was
+    }
 }

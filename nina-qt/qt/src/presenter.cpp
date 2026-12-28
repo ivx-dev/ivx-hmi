@@ -160,6 +160,12 @@ void Presenter::tapMic() {
   act(QStringLiteral("wake"), QString());
 }
 
+void Presenter::tapOrb() {
+  askHost(QStringLiteral("hear")); // first: in the car she may have to ask for the microphone (as a tap on her face)
+  if (!prefs_.value(QStringLiteral("mic")).toBool()) setPrefs({{QStringLiteral("mic"), true}});
+  act(QStringLiteral("wake"), QString());
+}
+
 // takePersonas: who can be here (Facts.personas, the event personas): the one here now, when it stands in for her. None
 // here, or she herself: {} (her view's own faces and her own name).
 void Presenter::takePersonas(const QJsonArray &ps) {

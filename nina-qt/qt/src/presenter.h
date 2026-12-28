@@ -109,6 +109,11 @@ public:
   // I click on the mic, Nina is supposed to wake up"; her hint says "Say Nina, or tap the mic"): off, it is switched on and
   // she wakes; on while she is asleep, she wakes; on while she is awake (here, speaking or thinking), it is switched off.
   Q_INVOKABLE void tapMic();
+  // A tap on her orb, from her bar on the desktop and in the car alike, wakes her as Live's does (nina-card.js: "a click or
+  // a tap wakes her, as someone stepping up does"; the owner, 28 December 2026, on the car: "the pulsing bubble, doesn't
+  // wake her up. It should"): a hand turned to her (her host told: hear), her microphone switched on when it is off, and
+  // she is woken. It never switches her microphone off: that is her microphone's button (tapMic).
+  Q_INVOKABLE void tapOrb();
   QString mood() const;
   QString look() const { return look_; }
   bool told() const { return told_; }
