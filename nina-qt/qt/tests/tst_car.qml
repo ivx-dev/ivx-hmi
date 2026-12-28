@@ -1098,6 +1098,16 @@ TestCase {
             mouseClick(chat, chat.width / 2, 10);
             const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
             compare(heard(), 2, "two taps, each told once");
+            // a press on a card's option in her chat is the card's: no turning to her
+            fake.push({ card: q("open") });
+            tryVerify(() => drawn("confirm-r-7"));
+            settle();
+            asked.clear();
+            fake.clearCalls();
+            const no = findChild(drawn("confirm-r-7"), "opt:no");
+            mouseClick(no);
+            tryVerify(() => fake.calls().length === 1, 3000, "the option pressed");
+            compare(heard(), 0, "a card's option is the card's");
         } finally { Presenter.hostAsks = false; }
     }
 
