@@ -13,7 +13,9 @@ ListView {
     // live: her face card's bubbles as Live has them (nina-card.js .chat, .b, .user, .nina), at Live's own sizes:
     // 16 px, padding 8 12, corners 20, at most 82% wide, gap 8; hers rgba(60,60,60,.66); faded out over the top 35%
     property bool live: false
-    readonly property real s: 1
+    // its sizes' scale: 1, Live's own sizes, in the car too (ivx-controller, 24 December), while her face's other parts
+    // are Live's times Theme.carScale. Its slide goes by what it measures, not by s (tst_car test_35, at both scales)
+    property real s: 1
     spacing: live ? 8 * s : 6
     boundsBehavior: Flickable.StopAtBounds
     // short: its lines at the bottom of its part (set a moment after, not bound: placing the view at an open card
