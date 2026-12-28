@@ -246,5 +246,25 @@ int main(int argc, char** argv) {
     }
     shot("menus-cabin-wide");
     std::puts("PASS MB-09 the bar fits 1280 with a menu open a level down, beside the clock and Nina's orb");
+
+    // A page asks for a node of its own menu (model.askView), as Cabin does when its doors open by Nina's word: the page and the
+    // menu move together. Not a node of its tree, nor while it is not up: nothing changes.
+    const auto askView = [&](const char* view) {
+        auto* full = host.full();
+        auto* model = full ? full->property("model").value<QObject*>() : nullptr;
+        return model && QMetaObject::invokeMethod(model, "askView", Q_ARG(QString, QString(view)));
+    };
+    CHECK(ask("seats") == Outcome::Done && opens("test-navigation.full", "seats"));
+    CHECK(askView("doors") && opens("test-navigation.full", "doors") && wait([&] { return lit("test-navigation.doors"); }, 1000));
+    CHECK(askView("charging") && opens("test-navigation.full", "charging/limit") && wait([&] { return lit("test-navigation.limit"); }, 1000));
+    CHECK(askView("seats/passenger") && opens("test-navigation.full", "seats/passenger"));
+    CHECK(askView("garage")); QTest::qWait(200);
+    CHECK(opens("test-navigation.full", "seats/passenger"));  // not a node of its: as it was
+    auto* left = host.full() ? host.full()->property("model").value<QObject*>() : nullptr;
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }));
+    CHECK(left && QMetaObject::invokeMethod(left, "askView", Q_ARG(QString, QString("doors"))));
+    QTest::qWait(200);
+    CHECK(host.mode() == "home");  // a page that is not up opens nothing by itself
+    std::puts("PASS MB-10 a page asks for a node of its own menu: page and menu move together; not another's, not while it is not up");
     return 0;
 }

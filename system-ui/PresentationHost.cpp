@@ -34,6 +34,14 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
         if (const auto* app = features_.snapshot().find(id))
             if (const auto* full = app->first("full")) select(full->id, "system", app->hasView(views_.value(id)) ? views_.value(id) : QString());
     });
+    // A page asks for a node of its own menu (HostModel::askView): only the one whose full page is up, only a node of its tree;
+    // the menu and the page's `view` then move together, as by the node's button.
+    connect(&registry_, &Registry::viewAsked, this, [this](const QString& id, const QString& view) {
+        if (id != shownFeature_ || !fullItem_ || mode() != "full") return;
+        const auto* app = features_.snapshot().find(id);
+        if (!app || view.isEmpty() || !app->hasView(view)) return;
+        choose(id, app->opening(view));
+    });
     connect(&clock_, &QTimer::timeout, this, [this] { experience_->tick(); });
     clock_.start(1000);
     sync();

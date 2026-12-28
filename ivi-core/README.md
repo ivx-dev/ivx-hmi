@@ -66,6 +66,8 @@ view:
     items:                      # in their order, to three levels below the root, at most 8 under one node, ids unique in the tree
       - {id: seats, name: Seats, icon: seats, items: [{id: driver, name: Driver}]}   # its page hears the path as ivx.view or model.view: "seats/driver"
       - {id: charging, name: Charging, card: false, items: [{id: limit, name: Limit}]}
+                                # a page that comes to show another node by itself (its doors opened by Nina's word) asks for it,
+                                # model.askView("doors"): the shell moves page and menu together, only while its full page is up
   # views: [{id, name, icon}] and default_view: of before, read as a menu of one level (the default view first, the root without a page)
   # menu_of: {plugin: agenda, under: "", id: timers, name: Timers, icon: timer}   # with launcher: false: its full page is a node of another's
                                 # tree, under the node of that path (empty: the root); view_of of before is one under the root

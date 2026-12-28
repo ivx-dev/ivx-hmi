@@ -46,6 +46,10 @@ public:
     void showView(const QString& view) {
         if (std::exchange(view_, view) != view) emit changed();
     }
+    // A page asks for one of its own menu's nodes (view.menu) to be shown, as when what it shows moves to another of them (its
+    // doors open by Nina's word while it shows the seats). The shell decides, only while its full page is up and only for a node
+    // of its own tree; then `view` and the top bar's menu say it together (IVX-HMI-BAR). A page never switches its nodes alone.
+    Q_INVOKABLE void askView(const QString& view) { emit viewAsked(view); }
     QString mode() const { return mode_; }
     QVariantMap scheme() const { return ivx::scheme(mode_); }
     void setMode(const QString& mode) {
@@ -54,6 +58,7 @@ public:
 
 signals:
     void changed();
+    void viewAsked(const QString& view);
 
 protected:
     // A queued callback alone can run inside a nested Qt event loop. Post

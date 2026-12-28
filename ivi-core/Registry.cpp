@@ -208,6 +208,7 @@ struct Registry::Entry : QObject {
         model->allowTyping(owner.typing_);
         model->setMode(owner.mode_);
         connect(model.get(), &HostModel::changed, &owner, &Registry::notify);
+        connect(model.get(), &HostModel::viewAsked, &owner, [this](const QString& view) { emit owner.viewAsked(id, view); });
         error.clear();
         transition(State::Starting);
     }
