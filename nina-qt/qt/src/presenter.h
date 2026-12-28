@@ -105,6 +105,10 @@ public:
   void setScreenMode(const QString &m) { if (m != screenMode_) { screenMode_ = m; emit screenModeChanged(); } }
 
   Q_INVOKABLE bool askHost(const QString &what);
+  // A tap on her microphone, from her bar on the desktop and in the car alike (one path: the owner, 28 December 2026, "when
+  // I click on the mic, Nina is supposed to wake up"; her hint says "Say Nina, or tap the mic"): off, it is switched on and
+  // she wakes; on while she is asleep, she wakes; on while she is awake (here, speaking or thinking), it is switched off.
+  Q_INVOKABLE void tapMic();
   QString mood() const;
   QString look() const { return look_; }
   bool told() const { return told_; }

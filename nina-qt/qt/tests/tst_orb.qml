@@ -63,4 +63,34 @@ TestCase {
         wait(300);
         verify(!orb.pulsing, "tentative: not yet a voice");
     }
+
+    // A tap on her microphone wakes her (the owner, 28 December 2026): off, it is switched on and she wakes; on while she is
+    // asleep, she wakes and it stays on; on while she is awake, it is switched off and nothing wakes. The car's bar calls the
+    // same Presenter.tapMic. CONTROL: the old button, which only switched the setting, fails the first two.
+    function test_4_aTapOnHerMicrophoneWakesHer() {
+        const bar = createTemporaryObject(barC, tc), mic = findChild(bar, "face-mic");
+        const was = !!Presenter.prefs.mic;
+        const woke = () => fake.calls().filter(c => c.call === "Do" && c.action === "wake").length;
+        const asked = on => fake.calls().filter(c => c.call === "SetPrefs" && c.mic === on).length;
+        fake.push({ status: { awake: false } });
+        tryCompare(Presenter.status, "awake", false);
+        if (was) { Presenter.setPrefs({ mic: false }); tryCompare(Presenter.prefs, "mic", false); }
+        fake.clearCalls();
+        mouseClick(mic);                                            // off, asleep
+        tryCompare(Presenter.prefs, "mic", true, 5000, "off: switched on");
+        tryVerify(() => woke() === 1, 5000, "and she is woken: " + JSON.stringify(fake.calls()));
+        fake.clearCalls();
+        mouseClick(mic);                                            // on, asleep
+        tryVerify(() => woke() === 1, 5000, "on and asleep: she is woken");
+        compare(asked(false), 0, "and her microphone stays on");
+        compare(!!Presenter.prefs.mic, true);
+        fake.clearCalls();
+        fake.push({ status: { awake: true } });
+        tryCompare(Presenter.status, "awake", true);
+        mouseClick(mic);                                            // on, awake
+        tryCompare(Presenter.prefs, "mic", false, 5000, "on and awake: switched off");
+        compare(woke(), 0, "and nothing wakes");
+        fake.push({ status: { awake: false } });
+        if (was) { Presenter.setPrefs({ mic: true }); tryCompare(Presenter.prefs, "mic", true); }   // as it was, for the next tests
+    }
 }

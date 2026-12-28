@@ -66,7 +66,7 @@ FocusScope { // her focus starts on ⌂ (a rotary binding moves as Tab does)
         BarButton { objectName: "page-settings"; glyph: "mdi:account-cog"; on: bar.page === "settings"; Accessible.name: "Her settings"
                     onClicked: bar.go(bar.page === "settings" ? "" : "settings") }
         BarButton { objectName: "face-mic"; label: "mic"; on: !!Presenter.prefs.mic; checkable: true; checked: on
-                    Accessible.name: "her microphone"; onClicked: Presenter.setPrefs({ mic: !Presenter.prefs.mic }) }
+                    Accessible.name: "her microphone"; onClicked: Presenter.tapMic() }
         BarButton { objectName: "face-voice"; label: "voice"; on: !!Presenter.prefs.voice; checkable: true; checked: on
                     Accessible.name: "her voice"; onClicked: Presenter.setPrefs({ voice: !Presenter.prefs.voice }) }
     }

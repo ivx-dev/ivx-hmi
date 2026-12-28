@@ -148,6 +148,18 @@ bool Presenter::askHost(const QString &what) {
   return true;
 }
 
+void Presenter::tapMic() {
+  const bool on = prefs_.value(QStringLiteral("mic")).toBool();
+  const bool awake = status_.value(QStringLiteral("awake")).toBool() || status_.value(QStringLiteral("speaking")).toBool()
+                     || status_.value(QStringLiteral("replying")).toBool();
+  if (on && awake) { setPrefs({{QStringLiteral("mic"), false}}); return; }
+  if (!on) {
+    askHost(QStringLiteral("hear")); // first: in the car she may have to ask for the microphone
+    setPrefs({{QStringLiteral("mic"), true}});
+  }
+  act(QStringLiteral("wake"), QString());
+}
+
 // takePersonas: who can be here (Facts.personas, the event personas): the one here now, when it stands in for her. None
 // here, or she herself: {} (her view's own faces and her own name).
 void Presenter::takePersonas(const QJsonArray &ps) {
