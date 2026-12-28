@@ -109,6 +109,10 @@ def plain(files, there):
 def plugin(a):
     its = manifest(a.files)
     name, version = its["name"], str(its["version"])
+    for f in a.files:  # rpm on the car orders two builds by this version alone, so it is the plugin's own
+        package, its_version = run("rpm", "-qp", "--qf", "%{NAME} %{VERSION}", f, text=True).split()
+        if package.startswith("ivx-plugin-") and its_version != version:
+            sys.exit(f"{f.name}: its package's version is {its_version}, and the plugin's is {version}: an update could be the older one to rpm")
     asked = {n for f in a.files for n in re.findall(r"^ivx-plugin-interface = ([0-9a-f]{16})$", run("rpm", "-qp", "--requires", f, text=True), re.M)}
     if len(asked) != 1:  # what it was built with, by its own word: never what this checkout has
         sys.exit(f"{name} {version}: its packages ask for {len(asked)} plugin interfaces, and need one")

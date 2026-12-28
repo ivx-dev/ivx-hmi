@@ -161,6 +161,20 @@ class Artifact(unittest.TestCase):
         self.assertEqual(outer["header.tar.gz"][2], b"header of the same bytes at any hour")
         self.assertEqual(outer["manifest"][2], b"sums of version, header.tar.gz, bundle, rpm")
 
+    def test_a_package_of_another_version_than_its_plugin_is_not_packed(self):
+        args = types.SimpleNamespace(files=[pathlib.Path("a.rpm")], o=TMP, machine="x86_64", qt="6.12.0")
+        had = release.run, release.manifest, release.plain
+        release.manifest = lambda rpms: {"name": "chess", "version": "1.2.0"}
+        release.plain = lambda files, there: sys.exit("packed")
+        try:
+            for version, says in (("0.1+git0+d43a1e016d", "an update could be the older one"), ("1.2.0", "packed")):
+                release.run = lambda *what, **more: f"ivx-plugin-chess {version}" if "--qf" in what else "ivx-plugin-interface = 0123456789abcdef\n"
+                with self.assertRaises(SystemExit) as stop:
+                    release.plugin(args)
+                self.assertIn(says, str(stop.exception.code))
+        finally:
+            release.run, release.manifest, release.plain = had
+
     def test_names_that_mender_artifact_takes(self):
         here = TMP / "plain"
         shutil.rmtree(here, ignore_errors=True)
