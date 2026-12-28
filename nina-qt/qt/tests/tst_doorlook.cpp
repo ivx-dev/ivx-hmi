@@ -32,6 +32,18 @@ class TstDoorLook : public QObject {
 private slots:
   // At its start: the stream, then the state; the state's words taken. It asks nothing else of the door, ever: one
   // path, one body (the car's door carries her settings page for this alone).
+  // the car's screen by the System UI's rule (Appearance.h), for her picture's edge: light and dark hold; auto, or not
+  // yet told, follows day or night; dark until that is heard
+  void theScreenIsTheSystemUisDayOrNight() {
+    QCOMPARE(DoorLook::screenMode("light", "night"), QString("day"));
+    QCOMPARE(DoorLook::screenMode("light", ""), QString("day"));
+    QCOMPARE(DoorLook::screenMode("dark", "day"), QString("night"));
+    QCOMPARE(DoorLook::screenMode("auto", "day"), QString("day"));
+    QCOMPARE(DoorLook::screenMode("auto", "night"), QString("night"));
+    QCOMPARE(DoorLook::screenMode("auto", ""), QString("night"));
+    QCOMPARE(DoorLook::screenMode("", "day"), QString("day"));
+    QCOMPARE(DoorLook::screenMode("", ""), QString("night"));
+  }
   void itAsksTheStateAndNothingElse() {
     FakeDoor door;
     DoorLook look(door.link());

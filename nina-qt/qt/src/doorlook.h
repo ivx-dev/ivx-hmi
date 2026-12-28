@@ -36,6 +36,14 @@ public:
   void start();
   QByteArray choice() const { return choice_; }     // auto | light | dark, or "": not yet told
   QByteArray daynight() const { return daynight_; } // day | night, or "": not yet heard
+  // the car's screen, day or night, by the System UI's rule (system-ui/Appearance.h) on these two: light and dark hold,
+  // auto (or not yet told) follows day or night, dark until that is heard
+  static QString screenMode(const QByteArray &choice, const QByteArray &daynight) {
+    if (choice == "light") return QStringLiteral("day");
+    if (choice == "dark") return QStringLiteral("night");
+    return daynight == "day" ? QStringLiteral("day") : QStringLiteral("night");
+  }
+  QString screenMode() const { return screenMode(choice_, daynight_); }
   int waitMs() const { return wait_; }              // the wait before it connects again
 
 signals:

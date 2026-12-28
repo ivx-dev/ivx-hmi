@@ -955,7 +955,7 @@ int main(int argc, char** argv) {
         CHECK(wait([&] { return nina.pid() == ::getpid(); }));  // SO_PEERCRED: who connected
         ready(*view);
         CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }));
-        CHECK(floatable && view->heard("speaks 4") && view->heard("place "));
+        CHECK(floatable && view->heard("speaks 4") && view->heard("pointer") && view->heard("place "));  // IVX_POINTER=1 here
         QObject::disconnect(watching);
         {   // a second one of hers while the first is open (she came again before her former end was seen): the newer
             // wins, from nothing; the older is closed without a bye, which would end her
@@ -963,12 +963,15 @@ int main(int argc, char** argv) {
             const int r = nina.restarts();
             CHECK(connectView(*second));
             CHECK(wait([&] { return view->closed; }) && !view->heard("bye") && nina.restarts() == r + 1 && !nina.ready());
+            qunsetenv("IVX_POINTER");  // a car without a mouse: no arrow over her either
             ready(*second);
             CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }) && !second->closed);
+            CHECK(second->heard("speaks 4") && !second->heard("pointer"));
+            qputenv("IVX_POINTER", "1");
             view = std::move(second);
         }
         std::puts("PASS NINA-P13 attached: her user alone is taken (SO_PEERCRED), floated before her first place; a newer "
-                  "connection of hers replaces the older without a bye");
+                  "connection of hers replaces the older without a bye; told of the arrow as IVX_POINTER says");
 
         // B: a protocol failure is bye and a close, never a kill; the next connection starts from nothing.
         const int before = nina.restarts();

@@ -137,6 +137,10 @@ void IvxControl::line(const QByteArray &l) {
     emit asksChanged();
     return;
   }
+  if (l == "pointer") {
+    emit pointer();
+    return;
+  }
   if (l == "speaks 3") {
     three_ = true;
     return;

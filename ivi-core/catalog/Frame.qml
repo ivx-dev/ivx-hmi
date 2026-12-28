@@ -97,8 +97,9 @@ Q.Rectangle {
         repeat: true
         onTriggered: ++pictures.shown
     }
-    // Over it the ground of the theme: only the upper edge is veiled, the picture stays whole in the middle, and its lower part
-    // goes into the ground (Fade.qml); a form is read all over. The veils are the ground, seen through (Look's veil and form roles).
+    // Over it the ground of the theme: only the upper edge is veiled and the picture stays whole below it, its lower part
+    // too (no fade into the ground: that is her own picture's, the owner, 28 December 2026); a form is read all over. The
+    // veils are the ground, seen through (Look's veil and form roles).
     Q.Rectangle {
         anchors.fill: parent
         visible: frame.drawn.length > 0 && !frame.bare
@@ -116,12 +117,6 @@ Q.Rectangle {
             Q.GradientStop { position: 0.45; color: Look.formMiddle }
             Q.GradientStop { position: 1; color: Look.formBottom }
         }
-    }
-    Fade {
-        objectName: frame.plugin + ".fade"
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * 0.4
-        visible: frame.drawn.length > 0 && !frame.bare
     }
 
     Q.Item {

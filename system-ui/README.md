@@ -142,7 +142,10 @@ user (`nina.view`), and connects to the System UI. The manifest names `"attach"`
 `"user"` in place of `exec` and `env`; the System UI listens there (0660) and takes connections from that user alone
 (SO_PEERCRED, never by group); a newer one of hers replaces the older, which is closed without a word (a bye would end
 her, and repeated restarts would stop her whole group). The socket's folder is the image's: `/run/ivx-ui`, 2750
-agl-driver:nina (setgid: the socket takes group nina, so `nina.view` may connect). The lines are the same. Each connection starts from nothing, as a new process
+agl-driver:nina (setgid: the socket takes group nina, so `nina.view` may connect); Qt makes it 0770, and the x is nothing on a
+socket (revisor, 28 December 2026). The lines are the same, and one more: the supervisor does not give her `IVX_POINTER`, so
+after its `speaks` lines the System UI says `pointer` when it has `IVX_POINTER=1`, and she shows her arrow (an older view
+ignores it). Each connection starts from nothing, as a new process
 does. A protocol failure is no kill: the System UI says `bye <why>` and closes, she ends with exit 1, and her supervisor
 starts her again. A connection lost without a word is her restarting; the System UI stopping closes hers without a word,
 and she connects to the next one by herself (`nina-car --ivx-attach PATH`). The System UI neither starts nor watches her
@@ -246,7 +249,7 @@ than its own turn turns on for nothing until the dials have rested that many ms 
 ## The arrow
 
 A car has no mouse: neither the System UI nor Nina's window shows an arrow. `IVX_POINTER=1` leaves it, for a bench with a
-mouse; Nina's component is given the same variable.
+mouse; Nina's component is given the same variable, or, attached, told it by the line `pointer` (above).
 
 There Ctrl and a drag with the left button are the two fingers' swipe (below); no window draws arrows for it (the owner, 27 December 2026: "we don't need those crutches anymore").
 

@@ -344,6 +344,9 @@ void PersonaComponent::readLines() {
             healthy_.start(timing_.healthy);
             set("ready");
             in->write("speaks 2\nspeaks 3\nspeaks 4\n");  // one of a lower contract ignores the newer lines
+            // attached, her supervisor starts her, not we: she has not our IVX_POINTER, so we say it. The arrow is over
+            // both windows or over neither (a bench with a mouse; the owner, 28 December 2026: on the Pi it vanished over her)
+            if (attached() && qEnvironmentVariable("IVX_POINTER") == "1") in->write("pointer\n");
             sync();
             continue;
         }

@@ -36,6 +36,8 @@
 // connects again, 0.25 s doubling to 4 s; on the new connection she says ready again and, after its "speaks", her state,
 // look and day or night again. "bye <why>" (a protocol failure, the System UI's verdict): she ends, exit 1, and the
 // supervisor starts her again. Nothing else ends her: a lost System UI is no fault of hers.
+//   System UI -> her:  pointer      (attached only, after its "speaks") the screen has a mouse (its IVX_POINTER=1, which
+//                                   her supervisor does not give her): her arrow is shown over her window as over its own
 #pragma once
 #include <QByteArray>
 #include <QTimer>
@@ -84,6 +86,7 @@ public:
 
 signals:
   void asksChanged();
+  void pointer(); // the System UI said its screen has a mouse
 
 private:
   void readable();

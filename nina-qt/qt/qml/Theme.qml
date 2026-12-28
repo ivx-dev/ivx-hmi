@@ -41,6 +41,10 @@ QtObject {
     // her top row in the car at Live's own sizes: at 370 it wraps (Live's narrow rule, nina-card.js .top), and at 1.25 its
     // second line lay across her eyes (ivx-image's picture from the guest, 24 December)
     readonly property real carTopScale: 1.0
+    // the car's System UI's ground beside her (ivx-docs IVX-HMI-DAY: Solarized base03 by night, base3 by day), which her
+    // picture's edge goes into (FaceView, the owner, 28 December 2026)
+    readonly property color carNight: "#002b36"
+    readonly property color carDay: "#fdf6e3"
     readonly property color liveText: "#e9ddd3"           // shell.html's text
     readonly property color liveText2: "#c9b8aa"          // its second text
 }

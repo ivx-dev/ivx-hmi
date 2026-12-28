@@ -87,6 +87,31 @@ private slots:
     QCOMPARE(stopped, -1);
   }
 
+  // G: the System UI's "pointer" (a bench with a mouse; her supervisor gives her not its IVX_POINTER) is told once per
+  // line, and nothing else is taken for it; she says nothing back and stays placed (the owner, 28 December 2026: on the
+  // Pi the arrow vanished over her window)
+  void pointerIsTheSystemUisWord() {
+    QVERIFY(listen());
+    QQuickWindow w;
+    int stopped = -1, told = 0;
+    IvxControl c(&w, path_, [&stopped](int code) { stopped = code; }, false);
+    connect(&c, &IvxControl::pointer, this, [&told] { ++told; });
+    c.ready("ivx-nina");
+    QVERIFY(accept());
+    QVERIFY(heard("ivx.persona/1 ready ivx-nina"));
+    say("speaks 2");
+    say("pointers");
+    say("pointer 1");
+    say("place 1 910 64 370 336 1");
+    QVERIFY(heard("applied 1 910 64 370 336 1"));
+    QCOMPARE(told, 0); // not its word
+    say("pointer");
+    say("place 2 910 64 370 336 1");
+    QVERIFY(heard("applied 2 910 64 370 336 1") && w.isVisible());
+    QCOMPARE(told, 1);
+    QCOMPARE(stopped, -1);
+  }
+
   // E: the System UI's bye ends her, exit 1 (her supervisor starts her again), and she does not connect again.
   void byeEndsHer() {
     QVERIFY(listen());

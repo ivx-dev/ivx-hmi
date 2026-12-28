@@ -318,6 +318,23 @@ Item {
         }
     }
 
+    Rectangle { // the car: her picture flows from the System UI's ground beside her (Solarized dark or light) at its left
+        // edge, where her window meets the System UI's screen (the owner, 28 December 2026: "a bit fading"), not a hard line
+        id: edge
+        objectName: "edge-fade"
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 32
+        visible: face.car && base.there
+        property color ground: Presenter.screenMode === "day" ? Theme.carDay : Theme.carNight
+        Behavior on ground { ColorAnimation { duration: 600 } } // as the System UI's own change (Theme.qml's fade)
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: edge.ground }
+            GradientStop { position: 0.45; color: Qt.rgba(edge.ground.r, edge.ground.g, edge.ground.b, 0.45) }
+            GradientStop { position: 1; color: Qt.rgba(edge.ground.r, edge.ground.g, edge.ground.b, 0) }
+        }
+    }
+
     ColumnLayout { // the car: Live's ha-card padding 14 16, the hint 18 above the bottom
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: face.car ? 16 * face.s : 12
                   bottomMargin: face.car ? Math.max(14 * face.s, face.bottomInset) : 12 }

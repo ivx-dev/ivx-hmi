@@ -38,7 +38,7 @@ QtObject {
         readonly property color tileLine: "#586e75"
         readonly property color tileOn: "#d9cb4b16"
         readonly property color cardLine: "#073642"         // a card's line: base02
-        readonly property color clear: "#00002b36"          // the ground, not seen: where a fade begins (Fade.qml), or nothing is drawn
+        readonly property color clear: "#00002b36"          // the ground, not seen: where nothing is drawn
         readonly property color codeLight: "#ffffff"        // a code to scan: dark on light in either, for any camera
         readonly property color codeDark: "#000000"
         // The veils over a picture (Frame.qml): the ground at .72 at the top, .18 below it, .12 in the middle, as Live's; a form .86, .55, .35

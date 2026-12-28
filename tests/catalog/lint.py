@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 NOT_YET = set()
 RULES = (
     (re.compile(r"^\s*import\s+(?!(?:QtQml|IVX\.Catalog)\s*$)(\S+)", re.M), "import {}: only IVX.Catalog and QtQml"),
-    (re.compile(r"\b(Look|Symbol|Frame|Fade)\b"), "{} is the catalog's own"),
+    (re.compile(r"\b(Look|Symbol|Frame)\b"), "{} is the catalog's own"),
     (re.compile(r"^\s*(color|font(?:\.\w+)?|radius|opacity|border(?:\.\w+)?|scale|rotation)\s*:", re.M), "{}: the look is the catalog's"),
     (re.compile(r"[\"'](#[0-9a-fA-F]{3,8})[\"']"), "{}: a colour"),
     (re.compile(r"\b(createQmlObject|createComponent|XMLHttpRequest)\b"), "{}: a panel shows its state and calls its plugin, nothing else"),

@@ -96,8 +96,10 @@ int main(int argc, char **argv) {
   cl.process(app);
   const bool ivx = cl.isSet("ivx-control") || cl.isSet("ivx-attach");
   if (ivx) QGuiApplication::setDesktopFileName(cl.value("app-id")); // before her window: agl-shell places her by it
-  // a car has no mouse: no arrow over her, as over IVX's own screen (IVX_POINTER=1: a bench that has one)
-  if (ivx && qEnvironmentVariable("IVX_POINTER") != "1") QGuiApplication::setOverrideCursor(Qt::BlankCursor);
+  // a car has no mouse: no arrow over her, as over IVX's own screen (IVX_POINTER=1: a bench that has one; attached, the
+  // System UI's "pointer" says it, since her supervisor gives her not its variable)
+  bool blank = ivx && qEnvironmentVariable("IVX_POINTER") != "1";
+  if (blank) QGuiApplication::setOverrideCursor(Qt::BlankCursor);
 
   Port *port = nullptr;
   FakePort *fake = nullptr;
@@ -162,12 +164,20 @@ int main(int argc, char **argv) {
     QObject::connect(control, &IvxControl::asksChanged, p, [p, control] { p->setHostAsks(control->asks()); });
     QObject::connect(p, &Presenter::hostAsk, control, [control](const QString &what) { control->ask(what); });
     new Steps(&view, control);
+    p->setScreenMode(DoorLook::screenMode("", "")); // the System UI's Auto: dark until day or night is heard
+    QObject::connect(control, &IvxControl::pointer, &app, [&blank] {
+      if (blank) QGuiApplication::restoreOverrideCursor();
+      blank = false;
+    });
 #ifdef NINA_QT_GRPC
     // contract 4: day and night as her core has them, read at her pages' door, which in a car carries this alone
     if (const QString door = cl.value("door"); !door.isEmpty()) {
       auto *look = new DoorLook(DoorLook::grpc(door, &app), &app);
       QObject::connect(look, &DoorLook::lookChanged, control, [look, control] { control->look(look->choice()); });
       QObject::connect(look, &DoorLook::daynightChanged, control, [look, control] { control->daynight(look->daynight()); });
+      const auto mode = [look, p] { p->setScreenMode(look->screenMode()); };
+      QObject::connect(look, &DoorLook::lookChanged, p, mode);
+      QObject::connect(look, &DoorLook::daynightChanged, p, mode);
       look->start();
     }
 #endif

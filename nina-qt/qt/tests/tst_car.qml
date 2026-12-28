@@ -15,6 +15,7 @@ TestCase {
     width: 370; height: 400
 
     Component { id: carC; CarPanel { width: 370; height: 400 } }
+    Component { id: deskFaceC; FaceView { width: 370; height: 400 } }
     property var car: null
 
     function shown(name) { const x = findChild(car, name); return !!x && x.visible; }
@@ -1037,5 +1038,26 @@ TestCase {
         mouseClick(findChild(drawn("confirm-q-3"), "opt:no"));
         tryVerify(() => fake.calls().some(x => x.action === "choice_answer"));
         compare(JSON.parse(fake.calls().find(x => x.action === "choice_answer").arg), { card: "confirm-q-3", generation: "q-3", option: "no" });
+    }
+
+    // her picture's left edge, where her window meets the System UI's screen, flows from its ground (Solarized dark by
+    // night, light by day: Presenter.screenMode, as the System UI shows it) into her picture; a desk's face has none
+    function test_40_herPictureFlowsFromTheSystemUisGround() {
+        const was = Presenter.screenMode;
+        Presenter.screenMode = "night";
+        car = createTemporaryObject(carC, tc);
+        const e = findChild(car, "edge-fade");
+        verify(e, "her picture's edge");
+        tryVerify(() => e.visible, 3000, "over her picture in the car");
+        compare(e.mapToItem(car, 0, 0).x, 0); compare(e.height, car.height);
+        verify(e.width > 0 && e.width <= 40, "a bit: " + e.width);
+        verify(Qt.colorEqual(e.ground, "#002b36"), "night: Solarized dark, " + e.ground);
+        Presenter.screenMode = "day";
+        tryVerify(() => Qt.colorEqual(e.ground, "#fdf6e3"), 2000, "day: Solarized light, " + e.ground);
+        const desk = createTemporaryObject(deskFaceC, tc);
+        wait(300);
+        const d = findChild(desk, "edge-fade");
+        verify(d && !d.visible, "a desk's face has no such edge");
+        Presenter.screenMode = was;
     }
 }
