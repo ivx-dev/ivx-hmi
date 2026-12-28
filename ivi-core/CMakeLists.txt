@@ -3,7 +3,7 @@
 # must know: without it such a feature is refused, and plugins are not concerned.
 cmake_minimum_required(VERSION 3.25)
 project(ivx_ivi_core LANGUAGES CXX)
-find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
 if(CONTRACT)
@@ -25,4 +25,4 @@ else()
     pkg_check_modules(YAML REQUIRED IMPORTED_TARGET GLOBAL yaml-0.1)
     target_link_libraries(ivi-core PUBLIC PkgConfig::YAML)
 endif()
-target_link_libraries(ivi-core PUBLIC Qt6::Quick Qt6::Network)
+target_link_libraries(ivi-core PUBLIC Qt6::Quick)

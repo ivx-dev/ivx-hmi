@@ -8,3 +8,10 @@ qt_build(
 )
 
 exports_files(["ivx.js"])
+
+# Its sources and build files: //tests/invariants:ivi_core_layout_test reads that it is layout only (INV-2).
+filegroup(
+    name = "inv_files",
+    srcs = glob(["**/*.cpp", "**/*.h", "**/*.cc", "**/*.hh", "CMakeLists.txt"], allow_empty = True) + ["BUILD.bazel"],
+    visibility = ["//tests/invariants:__pkg__"],
+)

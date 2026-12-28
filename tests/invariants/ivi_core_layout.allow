@@ -1,0 +1,92 @@
+# IVI Core is layout only (tests/invariants/ivi_core_layout_test.py, ivx-docs IVX_Invariants INV-2).
+#   ok   KIND NAME WHY            layout's own: the layout model, the plugin registry, CorePort, the catalog, the views' surfaces
+#   out  KIND NAME COUNT WHY      an exception, listed until what removes it is done; COUNT exact, lowered as it goes
+# Rulings: revisor, 28 Dec 2026 (a-e out; f, g layout; h fixed: the unused Qt6::Network link is gone).
+
+# ---- its own, and Theia's runtime that every process has ----
+ok   dep      //ivi-core*                                   its own packages
+ok   dep      //framework:headers                           the System UI framework's (Feature.h: the registry's features)
+ok   dep      @pero_theia//platform/runtime                 its node, its mux, its timers
+ok   dep      @pero_theia//platform/runtime:node_library    the loader of the plugins' view nodes
+ok   dep      @ivx//sitl:ivxapi_contract                    the contract's hash, which a backend must say
+ok   dep      @noble_yaml//:ROOT                            libyaml, for each plugin.yaml of the registry
+ok   link     theia::runtime                                the same, in CMake
+ok   link     theia::node_library                           the same, in CMake
+ok   link     PkgConfig::YAML                               libyaml, for plugin.yaml
+ok   link     pkg:yaml-0.1                                  libyaml, for plugin.yaml
+ok   link     Qt6::Core                                     Qt's own headers
+ok   link     Qt6::Quick                                    Qt: the layout is QML
+ok   link     Qt6::WebEngineQuick                           the plugins' pages (web/): views it shows
+ok   include  <Q*                                           Qt's own headers
+ok   include  <yaml.h>                                      libyaml, for plugin.yaml
+ok   include  <unistd.h>                                    POSIX: read, close
+ok   include  <fcntl.h>                                     POSIX: the projection's buffers
+ok   include  <poll.h>                                      POSIX: the projection's socket
+ok   include  <sys/ioctl.h>                                 the projection's dma-buf
+ok   include  <sys/mman.h>                                  the projection's dma-buf
+ok   include  <linux/dma-buf.h>                             the projection's dma-buf
+ok   include  <sys/socket.h>                                sockets: which ones is read as call below
+ok   include  <sys/un.h>                                    sockets: which ones is read as call below
+ok   include  <signal.h>                                    web/: SIGKILL of its own page processes (call WebPages.cpp:kill)
+ok   include  Feature.h                                     the registry's features
+ok   include  TipcMux.hh                                    Theia: the process's mux
+ok   include  TimerService.hh                               Theia: timers
+ok   include  NodeRef.hh                                    Theia: a node's address (CorePort's answer; ivx-plugins, the installer's word)
+ok   include  NodeLibrary.hh                                Theia: the plugins' view nodes, loaded
+ok   include  HeartbeatPublisher.hh                         Theia: its own heartbeat to its supervisor
+
+# ---- CorePort: the plugins attach, and the registry's state ----
+ok   dep      //plugins/common:core_port                    CorePort, generated from ivx manifests/ivi_core.art
+ok   dep      //plugins/common:core_messages                its messages
+ok   dep      //plugins/common:link                         the view link's header
+ok   dep      //plugins/common:view_link                    a plugin's view node and IVI Core
+ok   dep      //plugins/common:plugin                       Attach.h: the screen plugin, in this process, says to Nina it is there
+ok   link     plugin_process                                the same, in CMake
+ok   link     ivi_core_pb                                   CorePort's messages
+ok   link     ivx_plugin_pb                                 the attach's messages
+ok   include  lib/CorePort.hh                               CorePort, its node
+ok   include  system/ivi_core/ivi_core.pb.h                 its messages
+ok   include  system/ivx_plugin/ivx_plugin.pb.h             the attach's messages
+ok   include  ../plugins/common/ViewLink.h                  a plugin's view node and IVI Core
+ok   include  Attach.h                                      the screen plugin says to Nina it is there
+ok   op       PluginAttach                                  a plugin says it is there (PluginCore)
+ok   op       CarPluginLive                                 the installer says a plugin was laid, exchanged or goes (IVX-HMI-LIVE)
+ok   op       CarPluginsNow                                 the registry's plugins and their states, read
+
+# ---- the screen plugin (show, fold, larger, smaller) and the dials: layout and input (ruling: g) ----
+ok   dep      @screen//:node                                the screen plugin's node: layout
+ok   link     screen_pb                                     its messages
+ok   include  lib/ScreenPlugin.hh                           its node
+ok   include  model.h                                       its model's word (bazel/plugin.bzl)
+ok   dep      //dials:node                                  the dials: input to the plugin in focus
+ok   link     dials_pb                                      their messages
+ok   include  lib/DialPort.hh                               their node
+
+# ---- the views' surfaces (ruling: f) ----
+ok   call     ProjectionSurface.cpp:socket(AF_UNIX)         the projection's frames: it composes a surface
+ok   call     WebPages.cpp:kill                             the plugins' pages: a page process of its own over its memory is ended
+
+# ---- EXCEPTIONS: each goes, with what removes it ----
+# a. the voice key's road to Nina's hearing. Removed by: the voice key going through Nina's own view or panel (view -> Nina).
+out  dep      //keyboard:node                               1  a. the voice key: to go view -> Nina
+out  link     keyboard_pb                                   1  a. the voice key: to go view -> Nina
+out  include  lib/KeyboardEar.hh                            1  a. the voice key: to go view -> Nina
+out  include  TipcTopology.hh                               1  a. the voice key's watch of Theia's groups: goes with it
+# b. CarWatch, "parked" polled of State Management. Removed by: parked coming to IVI Core as a pushed input (design follows).
+out  dep      //vehicle/state:car_watch                     1  b. parked: to come as a pushed input, not a poll
+out  include  CarWatch.h                                    1  b. parked: to come as a pushed input, not a poll
+# c. SupervisorWatch, the plugins' processes polled once a second. Removed by: the supervisor's push (a group watch), or ivx-bundle.
+out  dep      @pero_theia//platform/proto:platform_protos   1  c. the supervisor's messages: to come by its push, not a poll
+out  include  system/supervisor/supervisor.pb.h             1  c. the supervisor's messages: to come by its push, not a poll
+# d. the marketplace. Removed by: moving behind Nina's settings presenter and the service. The biggest; listed whole.
+out  call     Marketplace.cc:socket(AF_UNIX)                1  d. ivx-plugind: to move behind Nina's settings presenter
+out  op       CarMarketNow                                  1  d. the marketplace: to move behind Nina's settings presenter
+out  op       CarPluginInstall                              1  d. the marketplace: to move behind Nina's settings presenter
+out  op       CarPluginRemove                               1  d. the marketplace: to move behind Nina's settings presenter
+out  op       CarMarketRefresh                              1  d. the marketplace: to move behind Nina's settings presenter
+out  op       CarMarketSource                               1  d. the development door: goes with it, before any car goes to a person
+out  op       CarPluginRestart                              1  d. a plugin restarted: to move behind Nina's settings presenter
+out  op       CarPluginConfigure                            1  d. a plugin's settings card: to move behind Nina's settings presenter
+# e. Registry starts a feature's backend (features/radio's radio-backend). Removed by: the plugin's process in the supervision
+#    tree as its own group (INV-1, PLT-SUP). The first to go.
+out  call     Registry.cpp:QProcess                         12 e. a feature's backend: to be the plugin's own group under the supervisor

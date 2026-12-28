@@ -1,0 +1,16 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+# IVI Core is layout only (ivx-docs IVX_Invariants INV-2): its deps, links, includes, the processes and sockets it starts or
+# opens, and CorePort's operations, against ivi_core_layout.allow (exact counts; each exception with what removes it).
+IVI_CORE = ["//ivi-core:inv_files", "//ivi-core/node:inv_files", "//ivi-core/web:inv_files"]
+
+py_test(
+    name = "ivi_core_layout_test",
+    size = "small",
+    srcs = ["ivi_core_layout_test.py"],
+    args = [
+        "--allow=$(rootpath ivi_core_layout.allow)",
+        "--header=$(rootpath //plugins/common:lib/CorePort.hh)",
+    ] + ["$(rootpaths %s)" % f for f in IVI_CORE],
+    data = ["ivi_core_layout.allow", "//plugins/common:lib/CorePort.hh"] + IVI_CORE,
+)
