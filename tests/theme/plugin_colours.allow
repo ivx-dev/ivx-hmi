@@ -36,3 +36,12 @@ plugins/weather/web/live/nina-weather.js 31 Live's card as Live has it; live-loo
 plugins/web_radio/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/web_radio/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/web_radio/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+
+# live-look.js: the dark halo behind words on a picture (the owner, 28 December 2026), as Live's own cards have it; ivx.js has no
+# variable for it, and a variable there would move the plugin INTERFACE. The same file in each plugin that shows Live's cards.
+plugins/agenda/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
+plugins/settings/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
+plugins/timers/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
+plugins/videos/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
+plugins/weather/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
+plugins/web_radio/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards

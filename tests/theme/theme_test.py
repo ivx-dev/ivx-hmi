@@ -134,8 +134,9 @@ class Catalog(unittest.TestCase):
             for words, ground in (("accentText", "accent"), ("accentText", "play"), ("accentText", "trouble"), ("goodText", "good"),
                                   ("warn", "ground"), ("text", "quiet"), ("text", "field")):
                 self.assertGreaterEqual(round(contrast(p[words], over(p[ground], p["ground"])), 2), 4.27, f"{words} on {ground}")
-        for veil in ("veilTop", "veilUpper", "veilMiddle", "formTop", "formMiddle", "formBottom"):   # by day, dark words over the darkest picture
-            self.assertGreaterEqual(contrast(self.day["text"], over(self.day[veil], "#000000")), 4.5, veil)
+        # No veil over a picture (the owner, 28 December 2026): Look has none to give, and Frame.qml draws none.
+        self.assertNotRegex(one("Look.qml"), r"veil|form(Top|Middle|Bottom)")
+        self.assertNotRegex(one("Frame.qml"), r"Look\.(veil|form)|Q\.Gradient")
 
     def test_no_colour_in_elements(self):
         for f in (f for f in FILES if f.suffix == ".qml" and f.parent.name == "catalog" and f.name != "Look.qml"):
@@ -183,6 +184,8 @@ class Pages(unittest.TestCase):
         for f in own:
             for n, line in enumerate(f.read_text().splitlines(), 1):
                 code = re.sub(r"//.*|/\*.*?\*/", "", line) if f.suffix == ".js" else line
+                if f.name == "live-look.js":    # its one colour, the halo behind words on a picture (plugin_colours.allow)
+                    code = code.replace("--ivx-shadow: rgba(0, 0, 0, .65);", "")
                 self.assertIsNone(WEB_COLOUR.search(code), f"{f.parent.parent.name}/{f.name}:{n}: a colour of its own: {line.strip()}")
 
     def test_live_look_the_same(self):
@@ -190,6 +193,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(len(copies), 6)    # settings, agenda, timers, web_radio, weather, videos
         self.assertEqual(len({f.read_text() for f in copies}), 1, "live-look.js differs between plugins: copy settings' to the others")
         self.assertNotIn("#", re.sub(r"//.*", "", copies[0].read_text()))
+
+    def test_words_on_a_picture(self):
+        """Words on a picture: accent-text with a dark halo, by day and night alike, and nothing of ours over the picture."""
+        text = next(f for f in FILES if f.name == "live-look.js").read_text()
+        self.assertIn(".bg::after { background: none !important; }", text)
+        self.assertRegex(text, r"ha-card:has\(> \.bg > img\) \{ --ivx-text: var\(--ivx-accent-text\);")
+        self.assertRegex(text, r"--ivx-shadow: rgba\(0, 0, 0, \.65\); \}")
+        self.assertNotRegex(text, r"\.bg::after \{[^}]*(gradient|veil)")
 
 
 if __name__ == "__main__":

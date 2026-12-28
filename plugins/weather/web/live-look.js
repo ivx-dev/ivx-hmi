@@ -18,7 +18,16 @@ export const Rules = `
             --divider-color: var(--ivx-line); scrollbar-color: var(--ivx-muted) transparent !important; }
   ha-card * { text-shadow: 0 1px 3px var(--ivx-shadow) !important; }
   button, button *, .rwarn { text-shadow: none !important; }   /* words on a fill of their own: a halo of the ground only blurs them */
-  .bg::after { background: linear-gradient(to bottom, ${veil(92)} 0, ${veil(82)} 45%, ${veil(82)} 62%, var(--ivx-bg) 100%) !important; }
+  /* A picture is shown whole: nothing of ours, and none of Live's darkening, over it (the owner, 28 December 2026: "defacing, just
+     hiding stuff, it doesn't help"). Words on it are light with a dark halo, by day and night alike, as Live's own cards have them:
+     in a card whose picture is shown the mode's words become those, and what has a fill of its own (a row, a field, a button) keeps
+     the mode's, copied on the card before they change. */
+  .bg::after { background: none !important; }
+  :host { --live-text: var(--ivx-text); --live-muted: var(--ivx-muted); --live-shadow: var(--ivx-shadow); }
+  ha-card:has(> .bg > img) { --ivx-text: var(--ivx-accent-text); --ivx-muted: color-mix(in srgb, var(--ivx-accent-text) 82%, transparent);
+    --ivx-shadow: rgba(0, 0, 0, .65); }
+  ha-card:has(> .bg > img) :is(input, select, button, .icon, .head .hb, .head a.open, .vl.stations .st, .vl.routines li, .vl.coming li,
+    .vl.timers li, .item.over, .rwarn, .wx, ivx-choice) { --ivx-text: var(--live-text); --ivx-muted: var(--live-muted); --ivx-shadow: var(--live-shadow); }
   .icon, .head .hb, .head a.open, .head button.close, button.ghost, .dndspan button.day, .mbtns button, .rfind button, .rhead .rclear
     { background: var(--ivx-surface) !important; color: var(--ivx-text) !important; }
   .icon.mark, ha-card.expandable .icon:hover, .head .hb:hover { background: var(--ivx-accent) !important; color: var(--ivx-accent-text) !important; }

@@ -41,13 +41,6 @@ QtObject {
         readonly property color clear: "#00002b36"          // the ground, not seen: where nothing is drawn
         readonly property color codeLight: "#ffffff"        // a code to scan: dark on light in either, for any camera
         readonly property color codeDark: "#000000"
-        // The veils over a picture (Frame.qml): the ground at .72 at the top, .18 below it, .12 in the middle, as Live's; a form .86, .55, .35
-        readonly property color veilTop: "#b8002b36"
-        readonly property color veilUpper: "#2e002b36"
-        readonly property color veilMiddle: "#1f002b36"
-        readonly property color formTop: "#db002b36"
-        readonly property color formMiddle: "#8c002b36"
-        readonly property color formBottom: "#59002b36"
     }
     readonly property QtObject day: QtObject {
         readonly property color ground: "#fdf6e3"           // base3
@@ -76,13 +69,6 @@ QtObject {
         readonly property color clear: "#00fdf6e3"
         readonly property color codeLight: "#ffffff"
         readonly property color codeDark: "#000000"
-        // dark words on a light veil: the picture is seen less, so that they read on its dark parts too (4.5:1 over black)
-        readonly property color veilTop: "#e0fdf6e3"
-        readonly property color veilUpper: "#b3fdf6e3"
-        readonly property color veilMiddle: "#a3fdf6e3"
-        readonly property color formTop: "#ebfdf6e3"
-        readonly property color formMiddle: "#ccfdf6e3"
-        readonly property color formBottom: "#b8fdf6e3"
     }
 
     readonly property color ground: palette.ground
@@ -111,12 +97,6 @@ QtObject {
     readonly property color clear: palette.clear
     readonly property color codeLight: palette.codeLight
     readonly property color codeDark: palette.codeDark
-    readonly property color veilTop: palette.veilTop
-    readonly property color veilUpper: palette.veilUpper
-    readonly property color veilMiddle: palette.veilMiddle
-    readonly property color formTop: palette.formTop
-    readonly property color formMiddle: palette.formMiddle
-    readonly property color formBottom: palette.formBottom
     // The frame of a small card on Home, as Climate's own has it: not through px(), so that all of them are the same.
     readonly property real cardRadius: 14
     readonly property real off: 0.5         // what cannot be pressed

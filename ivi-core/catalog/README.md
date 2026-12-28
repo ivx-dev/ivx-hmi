@@ -71,7 +71,7 @@ pane the cross is then at the bottom right, and a page keeps that corner free (4
 Where a card stands on Home, and that all but the weather's share a row, is Home's to say (`system-ui/HomeColumn.h`).
 
 A small card on Home has a thin frame in place of its scene; `drawn` in Frame.qml holds the one line that gives the scene back.
-The scenes are Nina's (NOTICE). Only their edges are darkened: put no ground of your own over them.
+The scenes are Nina's (NOTICE). Nothing is put over them, and they do not fade into the ground: a head's words have their own backing (Ground.qml); put no ground of your own over them.
 
 ## What IVI Core adds
 

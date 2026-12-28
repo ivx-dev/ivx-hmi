@@ -111,39 +111,41 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-01 Live's own page, its cards in Live's order; its tabs and a host's cards are not shown");
 
     // Day and night (ivx-docs IVX-HMI-DAY v0.1 §4, §6): the page is told the mode as the room; ivx.js puts it on the root with its
-    // color-scheme and the car's variables, and Live's cards follow them (live-look.js). Measured: the main text of her settings
-    // card against its ground (§3's ratios), and against her picture under its veil, the picture's own mean colour.
+    // color-scheme and the car's variables, and Live's cards follow them (live-look.js). Her settings card shows her picture whole,
+    // nothing over it (the owner, 28 December 2026): its words are light with a dark halo in both modes, measured against the
+    // picture's own mean colour; a field in it keeps the mode's words, on its own fill.
     js("(globalThis.contrast = (a, b) => { const lum = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)"
        ".reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }, 1)");
     js("(globalThis.colour = s => { const n = s.match(/[\\d.]+/g).map(Number); return s.startsWith('color(') ? [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1] : [n[0], n[1], n[2], n[3] ?? 1] }, 1)");
     js("(globalThis.over = (top, under) => top.slice(0, 3).map((v, i) => top[3] * v + (1 - top[3]) * under[i]), 1)");
     js("(globalThis.mean = img => { const c = document.createElement('canvas'); c.width = c.height = 64; const p = c.getContext('2d'); p.drawImage(img, 0, 0, 64, 64);"
        " const d = p.getImageData(0, 0, 64, 64).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map(v => v / (64 * 64)) }, 1)");
-    // on the ground: title, sub; over her picture: the title under the veil at the top, a row's words under the one in the middle; the two veils
-    js("(globalThis.measure = tag => { const r = document.querySelector(tag).shadowRoot, card = r.querySelector('ha-card'), css = e => getComputedStyle(e);"
-       " const ground = colour(css(card).backgroundColor), title = colour(css(r.querySelector('.title')).color), sub = colour(css(r.querySelector('.sub')).color),"
-       " text = colour(css(r.querySelector('.content')).color), drawn = getComputedStyle(r.querySelector('.bg'), '::after').backgroundImage,"
-       " veils = (drawn.match(/(rgba?|color)\\([^)]*\\)/g) || []).map(colour), picture = r.querySelector('.bg img.nina-shown') || r.querySelector('.bg img');"
-       " if (veils.length < 2 || !picture) return 'not measured: ' + drawn + ' ' + !!picture; const scene = mean(picture);"
-       " return [contrast(title, ground), contrast(sub, ground), contrast(title, over(veils[0], scene)), contrast(text, over(veils[1], scene)), veils[0][3], veils[1][3]].map(v => v.toFixed(2)).join(' ') }, 1)");
+    // over her picture: the title, the sub, the words; what is drawn over the picture; the halo; a field's words
+    js("(globalThis.measure = tag => { const r = document.querySelector(tag).shadowRoot, css = e => getComputedStyle(e);"
+       " const picture = r.querySelector('.bg img.nina-shown'); if (!picture) return 'not measured: no picture shown';"
+       " const scene = mean(picture), title = colour(css(r.querySelector('.title')).color), sub = colour(css(r.querySelector('.sub')).color),"
+       " text = colour(css(r.querySelector('.content')).color), field = r.querySelector('input, select');"
+       " return [contrast(title, scene), contrast(sub, scene), contrast(text, scene)].map(v => v.toFixed(2)).join(' ') + ' | ' + css(r.querySelector('.bg'), '::after').backgroundImage"
+       " + ' | ' + css(r.querySelector('.title')).textShadow + ' | ' + css(r.querySelector('.title')).color + ' | ' + (field ? css(field).color : 'no field') }, 1)");
     const QString root = "[ivx.mode, document.documentElement.dataset.mode, getComputedStyle(document.documentElement).colorScheme, getComputedStyle(document.documentElement).getPropertyValue('--ivx-bg').trim()].join(' ')";
-    const auto measured = [&](double primary) {
-        const auto m = js("measure('nina-settings-card')").split(' ');
-        qInfo() << "contrast (title, sub on the ground; title, words over her picture):" << m;
-        const auto seen = [](const QString& alpha) { return alpha.toDouble() > 0.5 && alpha.toDouble() < 1; };     // her picture shows through its veil
-        return m.size() == 6 && m[0].toDouble() >= primary && m[1].toDouble() >= 4.5 && m[2].toDouble() >= 4.5 && m[3].toDouble() >= 4.5 && seen(m[4]) && seen(m[5]);
+    const auto measured = [&](const QString& fieldWords) {
+        const auto m = js("measure('nina-settings-card')").split(" | ");
+        qInfo() << "over her picture (title, sub, words contrast | over it | halo | words | a field's words):" << m;
+        const auto ratios = m.value(0).split(' ');
+        return m.size() == 5 && ratios.size() == 3 && ratios[0].toDouble() >= 4.5 && ratios[1].toDouble() >= 4.5 && ratios[2].toDouble() >= 4.5
+            && m[1] == "none" && m[2].startsWith("rgba(0, 0, 0, 0.65)") && m[3] == "rgb(253, 246, 227)" && (m[4] == fieldWords || m[4] == "no field");
     };
-    CHECK(says(root, "night night dark #002b36") && says(card.arg("ha-card") + " && getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(147, 161, 161)"));
-    CHECK(measured(5.6));
+    CHECK(says(root, "night night dark #002b36") && says(card.arg("ha-card") + " && getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(253, 246, 227)"));   // on her picture
+    CHECK(measured("rgb(147, 161, 161)"));
     js("(page = document.querySelector('section.page.on'), page.scrollTop = 0, 1)");
     rig.wait([] { return false; }, 300);
     CHECK(core.ask("grab settings nina-settings-night") == "ok");
-    CHECK(core.ask("mode day") == "ok" && says(root, "day day light #fdf6e3") && says("getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(7, 54, 66)"));
-    CHECK(measured(12));
+    CHECK(core.ask("mode day") == "ok" && says(root, "day day light #fdf6e3") && says("getComputedStyle(" + card.arg("ha-card") + ").color", "rgb(253, 246, 227)"));
+    CHECK(measured("rgb(7, 54, 66)"));
     rig.wait([] { return false; }, 300);
     CHECK(core.ask("grab settings nina-settings-day") == "ok");
     CHECK(core.ask("mode night") == "ok" && says(root, "night night dark #002b36"));
-    std::puts("PASS NS-24 the page follows day and night: ivx.mode, its root's data-mode, color-scheme and variables; Live's main text reads in both, on its ground and over her picture");
+    std::puts("PASS NS-24 the page follows day and night: ivx.mode, its root's data-mode, color-scheme and variables; her picture whole, its words light with a dark halo in both");
 
     // A finger scrolls the page itself, and presses nothing.
     js("(globalThis.page = document.querySelector('section.page.on'), globalThis.clicked = 0, addEventListener('click', () => ++clicked, true), 1)");
@@ -357,7 +359,9 @@ int main(int argc, char** argv) {
     js("(document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan').scrollIntoView({block: 'center'}), 1)");
     const QString plan = "document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan')";
     // On the screen and touched by nobody it needs no more memory, and asks for the plugins only when one of them changed.
-    const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt() / 1024; };
+    // in kB: whole MiB on each side made a growth of 2 to 2.3 MiB fail or pass by where the MiB fell (main 0 of 9, its veil's
+    // change 3 of 10); the bound is the same 3 MiB
+    const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt(); };
     // How far out the waves are, along the axis to the right of her, in pixels of the canvas: the places where something is drawn.
     const QString out = "((c, e) => { const s = c.width / 5, y = Math.round(e.getAttribute('cy') * s), row = c.getContext('2d').getImageData(0, y, c.width, 1).data, at = [];"
                         " for (let x = Math.ceil(e.getAttribute('cx') * s); x < c.width; x++) if (row[4 * x + 3] && !row[4 * x - 1]) at.push(x); return at.join() })(" + plan + ".querySelector('canvas'), " + plan + ".querySelector('.edge'))";
@@ -366,8 +370,8 @@ int main(int argc, char** argv) {
     const auto then = js(out);
     rig.wait([] { return false; }, 10000);
     const auto now = js(out);
-    qInfo() << "MiB in ten seconds:" << before << "->" << uses() << "waves at:" << then << now << "asked:" << js("asked");
-    CHECK(uses() < before + 3 && rig.wait([&] { return js(out) != now; }, 1000) && now.split(',').size() >= 2 && js("asked").toInt() <= 1);
+    qInfo() << "kB in ten seconds:" << before << "->" << uses() << "waves at:" << then << now << "asked:" << js("asked");
+    CHECK(uses() < before + 3 * 1024 && rig.wait([&] { return js(out) != now; }, 1000) && now.split(',').size() >= 2 && js("asked").toInt() <= 1);
     CHECK(js(plan + ".querySelectorAll('animate').length") == "0");
     // The canvas lies on the drawing, and the waves end at the bubble's edge.
     CHECK(js("((a, b) => Math.abs(a.left - b.left) < 6 && Math.abs(a.top - b.top) < 6 && Math.abs(a.right - b.right) < 6 && Math.abs(a.bottom - b.bottom) < 6)(" + plan + ".querySelector('canvas').getBoundingClientRect(), " + plan + ".querySelector('.wall').getBoundingClientRect())") == "true");

@@ -97,27 +97,8 @@ Q.Rectangle {
         repeat: true
         onTriggered: ++pictures.shown
     }
-    // Over it the ground of the theme: only the upper edge is veiled and the picture stays whole below it, its lower part
-    // too (no fade into the ground: that is her own picture's, the owner, 28 December 2026); a form is read all over. The
-    // veils are the ground, seen through (Look's veil and form roles).
-    Q.Rectangle {
-        anchors.fill: parent
-        visible: frame.drawn.length > 0 && !frame.bare
-        gradient: frame.kind === "settings" ? form : edges
-        Q.Gradient {
-            id: edges
-            Q.GradientStop { position: 0; color: Look.veilTop }
-            Q.GradientStop { position: 0.28; color: Look.veilUpper }
-            Q.GradientStop { position: 0.6; color: Look.veilMiddle }
-            Q.GradientStop { position: 1; color: Look.veilMiddle }
-        }
-        Q.Gradient {
-            id: form
-            Q.GradientStop { position: 0; color: Look.formTop }
-            Q.GradientStop { position: 0.45; color: Look.formMiddle }
-            Q.GradientStop { position: 1; color: Look.formBottom }
-        }
-    }
+    // Nothing of ours is put over it, and it does not fade into the ground (the owner, 28 December 2026: "defacing, just hiding
+    // stuff, it doesn't help"): a head's words have their own backing (Ground.qml), and what is read all over brings its own.
 
     Q.Item {
         id: head
