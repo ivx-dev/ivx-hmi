@@ -1,7 +1,8 @@
 # IVI Core is layout only (tests/invariants/ivi_core_layout_test.py, ivx-docs IVX_Invariants INV-2).
 #   ok   KIND NAME WHY            layout's own: the layout model, the plugin registry, CorePort, the catalog, the views' surfaces
 #   out  KIND NAME COUNT WHY      an exception, listed until what removes it is done; COUNT exact, lowered as it goes
-# Rulings: revisor, 28 Dec 2026 (a-e out; f, g layout; h fixed: the unused Qt6::Network link is gone).
+# Rulings: revisor, 28 Dec 2026 (a-e out; f, g, i, j layout; h fixed: the unused Qt6::Network link is gone). A layout preferences
+# operation of CorePort, when one comes, is ok by the rule.
 
 # ---- its own, and Theia's runtime that every process has ----
 ok   dep      //ivi-core*                                   its own packages
@@ -64,7 +65,7 @@ ok   include  lib/DialPort.hh                               their node
 
 # ---- the views' surfaces (ruling: f) ----
 ok   call     ProjectionSurface.cpp:socket(AF_UNIX)         the projection's frames: it composes a surface
-ok   call     WebPages.cpp:kill                             the plugins' pages: a page process of its own over its memory is ended
+ok   call     WebPages.cpp:kill                             the plugins' pages: a page process of its own over its memory is ended; the supervisor can only limit the whole System UI group, not one page
 
 # ---- EXCEPTIONS: each goes, with what removes it ----
 # a. the voice key's road to Nina's hearing. Removed by: the voice key going through Nina's own view or panel (view -> Nina).
@@ -89,4 +90,4 @@ out  op       CarPluginRestart                              1  d. a plugin resta
 out  op       CarPluginConfigure                            1  d. a plugin's settings card: to move behind Nina's settings presenter
 # e. Registry starts a feature's backend (features/radio's radio-backend). Removed by: the plugin's process in the supervision
 #    tree as its own group (INV-1, PLT-SUP). The first to go.
-out  call     Registry.cpp:QProcess                         12 e. a feature's backend: to be the plugin's own group under the supervisor
+out  call     Registry.cpp:QProcess                         12 e. SITL/tests only; a product's feature backend goes to the tree
