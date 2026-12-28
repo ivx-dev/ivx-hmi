@@ -1,18 +1,69 @@
 #include "ivxcontrol.h"
 #include <QGuiApplication>
+#include <algorithm>
+#include <QLocalSocket>
 #include <QQuickWindow>
 #include <QSocketNotifier>
 #include <unistd.h>
 
 IvxControl::IvxControl(QQuickWindow *window, int in, FILE *out, std::function<void()> stop, bool nopos, QObject *parent)
-    : QObject(parent), window_(window), in_(in), out_(out), stop_(std::move(stop)), nopos_(nopos) {
+    : QObject(parent), window_(window), in_(in), out_(out), stop_([stop = std::move(stop)](int) { stop(); }), nopos_(nopos) {
   connect(window_, &QQuickWindow::frameSwapped, this, &IvxControl::report);
   notifier_ = new QSocketNotifier(in_, QSocketNotifier::Read, this);
   connect(notifier_, &QSocketNotifier::activated, this, &IvxControl::readable);
 }
 
+IvxControl::IvxControl(QQuickWindow *window, const QString &path, std::function<void(int)> stop, bool nopos, QObject *parent)
+    : QObject(parent), window_(window), in_(-1), out_(nullptr), stop_(std::move(stop)), nopos_(nopos), path_(path) {
+  connect(window_, &QQuickWindow::frameSwapped, this, &IvxControl::report);
+  socket_ = new QLocalSocket(this);
+  retry_.setSingleShot(true);
+  connect(&retry_, &QTimer::timeout, this, &IvxControl::dial);
+  connect(socket_, &QLocalSocket::connected, this, &IvxControl::connected);
+  connect(socket_, &QLocalSocket::disconnected, this, &IvxControl::lost);
+  connect(socket_, &QLocalSocket::errorOccurred, this, [this] {
+    if (socket_->state() != QLocalSocket::ConnectedState) lost(); // not there yet, or refused
+  });
+  connect(socket_, &QLocalSocket::readyRead, this, [this] {
+    const QByteArray chunk = socket_->readAll();
+    feed(chunk.constData(), chunk.size());
+  });
+  dial();
+}
+
+bool IvxControl::linked() const { return socket_ && socket_->state() == QLocalSocket::ConnectedState; }
+
+void IvxControl::dial() {
+  if (bye_) return;
+  socket_->abort();
+  socket_->connectToServer(path_);
+}
+
+void IvxControl::connected() {
+  wait_ = FirstRetry;
+  // A new connection starts from nothing: it says what it takes after her ready line again.
+  two_ = three_ = four_ = false;
+  pending_ = 0;
+  buffer_.clear();
+  skipping_ = false;
+  emit asksChanged();
+  if (!appId_.isEmpty()) print(QByteArray(Contract) + " ready " + appId_ + (nopos_ ? " nopos" : ""));
+}
+
+void IvxControl::lost() {
+  if (bye_ || retry_.isActive()) return;
+  window_->hide(); // gone for the compositor: the next System UI floats her before it shows her
+  const bool asked = two_;
+  two_ = three_ = four_ = false;
+  pending_ = 0;
+  if (asked) emit asksChanged();
+  retry_.start(wait_);
+  wait_ = std::min(wait_ * 2, int(LastRetry));
+}
+
 void IvxControl::ready(const QString &appId) {
-  print(QByteArray(Contract) + " ready " + appId.toUtf8() + (nopos_ ? " nopos" : ""));
+  appId_ = appId.toUtf8();
+  print(QByteArray(Contract) + " ready " + appId_ + (nopos_ ? " nopos" : ""));
 }
 
 void IvxControl::readable() {
@@ -20,9 +71,13 @@ void IvxControl::readable() {
   const auto n = ::read(in_, chunk, sizeof chunk);
   if (n <= 0) { // the System UI closed her stdin: she ends
     notifier_->setEnabled(false);
-    stop_();
+    stop_(0);
     return;
   }
+  feed(chunk, n);
+}
+
+void IvxControl::feed(const char *chunk, qsizetype n) {
   buffer_.append(chunk, n);
   for (qsizetype nl; (nl = buffer_.indexOf('\n')) >= 0;) {
     const QByteArray l = buffer_.left(nl);
@@ -68,6 +123,13 @@ void IvxControl::daynight(const QByteArray &mode) {
 }
 
 void IvxControl::line(const QByteArray &l) {
+  if (l == "bye" || l.startsWith("bye ")) { // the System UI's verdict: she ends, and her supervisor starts her again
+    if (bye_) return;
+    bye_ = true;
+    qWarning("nina-car: the System UI said %s", l.constData());
+    stop_(1);
+    return;
+  }
   if (l == "speaks 2") { // from now on it takes her state and her asks
     if (two_) return;
     two_ = true;
@@ -120,6 +182,13 @@ void IvxControl::applied(quint64 rev, QPoint at, int w, int h, bool visible) {
 }
 
 void IvxControl::print(const QByteArray &l) {
+  if (socket_) { // attached: said on the connection, or not at all (what she keeps is said again on the next)
+    if (linked()) {
+      socket_->write(l + '\n');
+      socket_->flush();
+    }
+    return;
+  }
   std::fputs(l.constData(), out_);
   std::fputc('\n', out_);
   std::fflush(out_);

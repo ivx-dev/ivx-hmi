@@ -9,6 +9,9 @@
 //   --ivx-control [--app-id ivx-nina]: the IVX System UI's persona component (contract ivx.persona/1, ivxcontrol.h):
 //                                               her own frameless window, placed and shown by the System UI's lines
 //                                               on stdin, reported on stdout; stdin closed: she ends
+//   --ivx-attach PATH [--app-id ivx-nina]: the same, started by Theia's supervisor in her group (PLT-SUP step 2): she
+//                                               connects to the System UI at PATH, again by herself when it ends;
+//                                               its bye ends her (exit 1, the supervisor starts her again)
 //   [--door unix:/path]: with --ivx-control, her pages' door (or NINA_PAGES), for day and night alone (doorlook.h):
 //                                               contract 4's look and daynight. Without it neither is said
 // Installed (the car build): her www and the module Nina are found beside her (../share/nina/www, the QML dir).
@@ -87,10 +90,11 @@ int main(int argc, char **argv) {
   cl.addOption({"shot", "draw the view into FILE.png and end", "file"});
   cl.addOption({"after", "the shot after MS", "ms", "1500"});
   cl.addOption({"ivx-control", "the IVX System UI's persona component (ivx.persona/1 on stdin/stdout)"});
+  cl.addOption({"ivx-attach", "the same, connected to the System UI at PATH (her supervisor starts her)", "path"});
   cl.addOption({"app-id", "with --ivx-control: her window's app id (Wayland app_id)", "id", "ivx-nina"});
   cl.addOption({"door", "with --ivx-control: her pages' door (unix:/path), for day and night alone", "addr", qEnvironmentVariable("NINA_PAGES")});
   cl.process(app);
-  const bool ivx = cl.isSet("ivx-control");
+  const bool ivx = cl.isSet("ivx-control") || cl.isSet("ivx-attach");
   if (ivx) QGuiApplication::setDesktopFileName(cl.value("app-id")); // before her window: agl-shell places her by it
   // a car has no mouse: no arrow over her, as over IVX's own screen (IVX_POINTER=1: a bench that has one)
   if (ivx && qEnvironmentVariable("IVX_POINTER") != "1") QGuiApplication::setOverrideCursor(Qt::BlankCursor);
@@ -141,13 +145,16 @@ int main(int argc, char **argv) {
     view.setFlags(Qt::Window | Qt::FramelessWindowHint);
     view.setTitle(cl.value("app-id"));
     view.create();
-    auto *control = new IvxControl(&view, STDIN_FILENO, stdout, [&app] {
-      std::thread([] { // ended within 1 s, whatever her shutdown does
+    const auto stop = [&app](int code) {
+      std::thread([code] { // ended within 1 s, whatever her shutdown does
         std::this_thread::sleep_for(std::chrono::milliseconds(900));
-        ::_exit(0);
+        ::_exit(code);
       }).detach();
-      app.quit();
-    }, IvxControl::nopos(QGuiApplication::platformName()), &app);
+      app.exit(code);
+    };
+    const bool nopos = IvxControl::nopos(QGuiApplication::platformName());
+    auto *control = cl.isSet("ivx-attach") ? new IvxControl(&view, cl.value("ivx-attach"), stop, nopos, &app)
+                                           : new IvxControl(&view, STDIN_FILENO, stdout, [stop] { stop(0); }, nopos, &app);
     // contract 2: what stands for her in the System UI's bar shows her mood, and her picture's home and "small"
     // buttons are its doing (shown by the view only while it takes them)
     control->state(p->mood().toLatin1());

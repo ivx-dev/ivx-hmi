@@ -251,7 +251,7 @@ foreach(t IN LISTS _nina_unit_tests)
 endforeach()
 # nina-car --ivx-control as the IVX System UI drives it: the real binary, her panel faked
 qt_add_executable(tst_ivx tests/tst_ivx.cpp)
-target_link_libraries(tst_ivx PRIVATE Qt6::Test)
+target_link_libraries(tst_ivx PRIVATE Qt6::Network Qt6::Test)
 target_compile_definitions(tst_ivx PRIVATE NINA_CAR="$<TARGET_FILE:nina-car>"
   FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_dependencies(tst_ivx nina-car)
@@ -260,8 +260,14 @@ set_tests_properties(ivx PROPERTIES ENVIRONMENT "${TEST_ENV}")
 # IvxControl's nopos (under Wayland: "-" for x and y), in process
 qt_add_executable(tst_ivxnopos tests/tst_ivxnopos.cpp src/ivxcontrol.h src/ivxcontrol.cpp)
 target_include_directories(tst_ivxnopos PRIVATE src)
-target_link_libraries(tst_ivxnopos PRIVATE Qt6::Quick Qt6::Test)
+target_link_libraries(tst_ivxnopos PRIVATE Qt6::Quick Qt6::Network Qt6::Test)
 add_test(NAME ivxnopos COMMAND tst_ivxnopos)
+# IvxControl attached (--ivx-attach: her supervisor starts her, she connects to the System UI), in process
+qt_add_executable(tst_ivxattach tests/tst_ivxattach.cpp src/ivxcontrol.h src/ivxcontrol.cpp)
+target_include_directories(tst_ivxattach PRIVATE src)
+target_link_libraries(tst_ivxattach PRIVATE Qt6::Quick Qt6::Network Qt6::Test)
+add_test(NAME ivxattach COMMAND tst_ivxattach)
+set_tests_properties(ivxattach PROPERTIES ENVIRONMENT "${TEST_ENV}")
 # PageHost's car mode (doorlook.h): day and night at her pages' door alone, its reconnects, in process
 qt_add_executable(tst_doorlook tests/tst_doorlook.cpp src/doorlook.h src/doorlook.cpp)
 target_include_directories(tst_doorlook PRIVATE src)

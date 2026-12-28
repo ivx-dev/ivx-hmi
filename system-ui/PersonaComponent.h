@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QObject>
 #include <QPointer>
 #include <QProcess>
@@ -63,6 +65,14 @@ namespace ivx::ui {
 //   component -> System UI:  daynight day|night      the car's VSS Vehicle.Cabin.Infotainment.HMI.DayNightMode, as she hears
 //              it by her vehicle link: Appearance::sense(DAY|NIGHT). Another word, another case or more words is a protocol failure
 //   The System UI closes stdin to stop the component, and kills it after 1 s.
+//   Attached (Theia's supervisor starts her, PLT-SUP step 2; revisor's yes, 28 December 2026): the manifest names
+//              "attach": an absolute path, and "user": hers, in place of "exec" and "env". The System UI listens there
+//              (0660) and takes one connection at a time, from that user alone (SO_PEERCRED; never by group). The lines
+//              are the same, on the connection. Each connection starts from nothing, as a new process does. A
+//              protocol failure is no kill (her process is the supervisor's, of another user): the System UI says
+//              "bye <why>" and closes; she ends on it and the supervisor starts her again. A closed connection
+//              without bye is the System UI gone: she hides her window and connects again by herself. Her region
+//              says she is restarting until she does. The System UI neither starts nor watches her process.
 //   Under AGL the compositor positions the window by appId (agl-shell); the
 //   component still applies size and visibility and reports them.
 class PersonaComponent : public QObject {
@@ -101,7 +111,8 @@ public:
     QString mood() const { return mood_; }
     int restarts() const { return restarts_; }
     int backoff() const { return backoffDelay_; }  // the last restart delay, ms
-    qint64 pid() const { return process_.processId(); }
+    qint64 pid() const { return attached() ? peerPid_ : process_.processId(); }
+    bool attached() const { return !attach_.isEmpty(); }  // her process is not ours: she connects (the manifest's "attach")
     QRect appliedRect() const { return appliedRect_; }  // with nopos: the requested position, the reported size
     bool positionObserved() const { return positionObserved_; }
     quint64 revision() const { return revision_; }            // the latest place sent
@@ -126,7 +137,10 @@ signals:
 private:
     void readLines();
     void exited();
-    void violation(const QString& why);  // protocol failure: kill, exited() restarts
+    void accepted();     // attached: a connection came
+    void disconnected(); // attached: hers went (bye said, or she ended)
+    QIODevice* io();     // where her lines come and go: her process's stdin and stdout, or her connection
+    void violation(const QString& why);  // protocol failure: kill, exited() restarts; attached: bye and close
     void set(const QString& state);
     bool launching() const { return state_ == "starting" || state_ == "restarting"; }
 
@@ -135,6 +149,11 @@ private:
     QStringList arguments_;
     QProcessEnvironment environment_;
     QProcess process_;
+    QString attach_, user_;          // attached: her socket's path, her user
+    uint userId_ = 0;                // her user's uid
+    QLocalServer server_;
+    QPointer<QLocalSocket> socket_;  // her connection, while she has one
+    qint64 peerPid_ = 0;
     QTimer backoff_, readyTimeout_, placeTimeout_, healthy_;
     Timing timing_;
     QPointer<QQuickWindow> window_;

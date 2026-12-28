@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QLocalSocket>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
@@ -19,6 +20,9 @@
 #include <csignal>
 #include <cerrno>
 #include <cstdio>
+#include <memory>
+#include <pwd.h>
+#include <unistd.h>
 
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
@@ -872,6 +876,133 @@ int main(int argc, char** argv) {
         }
         std::puts("PASS NINA-P12 contract 4: speaks 4 after 3; her look and the car's day or night move the Appearance, Auto follows, "
                   "Light and Dark hold; early, unknown, wrong-case and longer lines are protocol failures");
+    }
+
+    {   // Attached (PLT-SUP step 2): her process is Theia's supervisor's, of her own user; she connects to the System UI,
+        // which places her and speaks with her, and neither starts nor kills her. Her view stands in here, in this
+        // process: a kill of her would end the test.
+        const QString at = QString("/tmp/ivx-persona-%1.sock").arg(::getpid());  // a socket's path is short
+        const passwd* me = ::getpwuid(::getuid());
+        CHECK(me && ::getuid() != 0 && ::getpwnam("nobody"));
+        const QString mine = QString::fromLocal8Bit(me->pw_name);
+        QJsonObject attached{{"id", "nina"}, {"kind", "persona"}, {"contract", "ivx.persona/1"}, {"mandatory", true},
+                             {"version", "0-attached"}, {"appId", "ivx-nina"}, {"attach", at}, {"user", mine}};
+        auto refusedAs = [&](const QString& file, auto edit, const QString& expect) {
+            auto m = attached;
+            edit(m);
+            ivx::ui::PersonaComponent other;
+            const bool ok = writeManifest(file, m) && !other.load(fixtureDir + "/" + file, &personaError) && personaError.contains(expect);
+            if (!ok) qCritical() << file << "->" << personaError;
+            return ok;
+        };
+        CHECK(refusedAs("a-relative.json", [](QJsonObject& m) { m["attach"] = "persona.sock"; }, "absolute"));
+        CHECK(refusedAs("a-exec.json", [&](QJsonObject& m) { m["exec"] = QJsonArray{argv[10]}; }, "in place of exec"));
+        CHECK(refusedAs("a-root.json", [](QJsonObject& m) { m["user"] = "root"; }, "root's"));
+        CHECK(refusedAs("a-nobody.json", [](QJsonObject& m) { m["user"] = "no-such-user-here"; }, "there is no user"));
+        CHECK(refusedAs("a-nouser.json", [](QJsonObject& m) { m.remove("user"); }, "user must be"));
+
+        // Her view, as a connection: what it heard, whether it was closed, how it answers a place.
+        struct View {
+            std::unique_ptr<QLocalSocket> s = std::make_unique<QLocalSocket>();
+            QList<QByteArray> got;
+            bool closed = false;
+            QByteArray answer = "ok";  // ok: as asked; silent: no answer
+            bool heard(const QByteArray& prefix) const {
+                return std::any_of(got.begin(), got.end(), [&](const QByteArray& l) { return l.startsWith(prefix); });
+            }
+        };
+        auto connectView = [&](View& v) {
+            QObject::connect(v.s.get(), &QLocalSocket::readyRead, [&v] {
+                while (v.s->canReadLine()) {
+                    const auto l = v.s->readLine().trimmed();
+                    v.got << l;
+                    if (l.startsWith("place ") && v.answer == "ok") v.s->write("applied " + l.mid(6) + "\n");
+                }
+            });
+            QObject::connect(v.s.get(), &QLocalSocket::disconnected, [&v] { v.closed = true; });
+            v.s->connectToServer(at);
+            return v.s->waitForConnected(1000);
+        };
+        auto ready = [](View& v) { v.s->write("ivx.persona/1 ready ivx-nina\n"); };
+        const auto fallback = [&] { return item("persona.fallback")->property("text").toString(); };
+
+        // A: only her user is taken; any other is told bye and closed, and the System UI goes on waiting for her.
+        nina.stop();
+        attached["user"] = "nobody";
+        CHECK(writeManifest("a-other.json", attached) && nina.load(fixtureDir + "/a-other.json", &personaError));
+        nina.setTiming({2000, 600, 800});
+        nina.start();
+        CHECK(QFileInfo(at).exists() && (QFileInfo(at).permissions() & (QFile::ReadOther | QFile::WriteOther)) == 0);
+        {
+            View stranger;
+            CHECK(connectView(stranger));
+            ready(stranger);
+            CHECK(wait([&] { return stranger.closed; }) && stranger.heard("bye not nobody"));
+            CHECK(!stranger.heard("speaks") && !nina.ready() && nina.state() == "starting" && nina.pid() == 0);
+        }
+        nina.stop();
+        attached["user"] = mine;
+        CHECK(writeManifest("a-mine.json", attached) && nina.load(fixtureDir + "/a-mine.json", &personaError));
+        nina.start();
+        // C (first half): she is floated before her first place: the System UI floats her on a change it shows ready
+        // and not yet placed (main.cpp, AglShell::floating), and that comes before the place line.
+        bool floatable = false;
+        const auto watching = QObject::connect(&nina, &ivx::ui::PersonaComponent::changed, &app, [&] {
+            if (nina.ready() && nina.placement() == Placement::Down) floatable = true;
+        });
+        auto view = std::make_unique<View>();
+        CHECK(connectView(*view));
+        CHECK(wait([&] { return nina.pid() == ::getpid(); }));  // SO_PEERCRED: who connected
+        ready(*view);
+        CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }));
+        CHECK(floatable && view->heard("speaks 4") && view->heard("place "));
+        QObject::disconnect(watching);
+        {   // a second one while she is connected: bye, and she stays as she is
+            View second;
+            CHECK(connectView(second));
+            CHECK(wait([&] { return second.closed; }) && second.heard("bye she is connected already") && healthy());
+        }
+        std::puts("PASS NINA-P13 attached: her user alone is taken (SO_PEERCRED), floated before her first place, one at a time");
+
+        // B: a protocol failure is bye and a close, never a kill; the next connection starts from nothing.
+        const int before = nina.restarts();
+        view->s->write("hello\n");
+        CHECK(wait([&] { return view->closed; }) && view->heard("bye unexpected line: hello"));
+        CHECK(wait([&] { return nina.restarts() == before + 1 && nina.state() == "restarting"; }));
+        CHECK(nina.error().startsWith("unexpected line: hello") && nina.pid() == 0);
+        CHECK(wait([&] { return fallback() == "Nina is restarting…"; }));
+        const auto oldRevision = nina.revision();
+        view = std::make_unique<View>();
+        view->answer = "silent";
+        CHECK(connectView(*view));
+        ready(*view);
+        CHECK(wait([&] { return nina.ready() && nina.revision() > oldRevision; }));
+        view->s->write(QString("applied %1 0 0 1 1 1\n").arg(oldRevision).toUtf8());  // the former connection's
+        QTest::qWait(300);
+        CHECK(!view->closed && nina.placement() == Placement::Pending && nina.appliedRevision() == 0 && !nina.shown());
+        CHECK(wait([&] { return view->closed; }) && view->heard("bye placement") && nina.error().contains("not answered"));  // the watchdog: bye too
+        CHECK(wait([&] { return nina.state() == "restarting"; }));
+        std::puts("PASS NINA-P14 attached: a protocol failure is bye and a close, not a kill; nothing of a former connection counts");
+
+        // C: her connection lost without a word (she ended): her region says she is restarting; when she is back she
+        // is placed by the layout of now.
+        view = std::make_unique<View>();
+        CHECK(connectView(*view));
+        ready(*view);
+        CHECK(wait([&] { return healthy() && nina.shown(); }));
+        const int lost = nina.restarts();
+        view->s->abort();
+        CHECK(wait([&] { return nina.restarts() == lost + 1 && fallback() == "Nina is restarting…"; }));
+        view = std::make_unique<View>();
+        CHECK(connectView(*view));
+        ready(*view);
+        CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region() && fallback().isEmpty(); }));
+        // The System UI stops: her connection closes without bye (she connects again to the next one).
+        nina.stop();
+        CHECK(wait([&] { return view->closed; }) && !view->heard("bye") && nina.state() == "none");
+        std::puts("PASS NINA-P15 attached: a lost connection is her restarting; back, she is placed by the layout of now; "
+                  "the System UI's stop closes without bye");
+        QFile::remove(at);
     }
 
     // An invalid manifest on the configured component: a state of its own, not

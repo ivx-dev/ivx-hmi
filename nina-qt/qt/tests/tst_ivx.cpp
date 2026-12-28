@@ -3,6 +3,8 @@
 // applied after a frame, at the region's place and size; minimized, applied at once; lines not the contract's
 // ignored; stdin closed, she ends within 1 s.
 #include <QElapsedTimer>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QTest>
 
@@ -73,6 +75,41 @@ private slots:
     send("speaks 3");
     send("place 1 910 0 370 400 1");
     QCOMPARE(next(), QByteArray("applied 1 910 0 370 400 1"));
+  }
+
+  // --ivx-attach (her supervisor starts her): the real binary connects to the System UI, says her ready line there and
+  // follows its place; its bye ends her with exit 1, within 1 s, for her supervisor to start her again.
+  void attachedAndEndedByBye() {
+    her.kill();
+    her.waitForFinished();
+    const QString at = QString("/tmp/nina-car-attach-%1.sock").arg(QCoreApplication::applicationPid());
+    QLocalServer::removeServer(at);
+    QLocalServer ui;
+    QVERIFY(ui.listen(at));
+    her.setArguments({"--ivx-attach", at, "--fake", FIXTURES});
+    her.start();
+    QVERIFY(her.waitForStarted());
+    QVERIFY(QTest::qWaitFor([&] { return ui.hasPendingConnections(); }, 5000));
+    QLocalSocket *c = ui.nextPendingConnection();
+    auto line = [c] {
+      QElapsedTimer t;
+      t.start();
+      while (!c->canReadLine() && t.elapsed() < 5000) c->waitForReadyRead(50);
+      return c->readLine().trimmed();
+    };
+    QCOMPARE(line(), QByteArray("ivx.persona/1 ready ivx-nina"));
+    c->write("place 1 910 64 370 336 1\n");
+    QCOMPARE(line(), QByteArray("applied 1 910 64 370 336 1"));
+    QCOMPARE(next(300), QByteArray()); // nothing of the contract on stdout
+    QElapsedTimer t;
+    t.start();
+    c->write("bye unexpected line: x\n");
+    c->flush();
+    QVERIFY(her.waitForFinished(1500));
+    QVERIFY2(t.elapsed() < 1000, qPrintable(QString::number(t.elapsed())));
+    QCOMPARE(her.exitStatus(), QProcess::NormalExit);
+    QCOMPARE(her.exitCode(), 1);
+    ui.close();
   }
 
   void herAppId() {

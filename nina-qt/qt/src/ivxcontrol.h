@@ -29,8 +29,16 @@
 //   her -> System UI:  look auto|light|dark      the person's choice in her settings: at once, and at each change
 //   her -> System UI:  daynight day|night        the car's DayNightMode as her core heard it: at once once heard, and
 //                                                at each change. Not said before it is heard (Auto stays dark there)
+// Attached (--ivx-attach PATH; PLT-SUP step 2, revisor's yes, 28 December 2026): Theia's supervisor starts her, in her
+// group beside her core, as her view's own user; she connects to the System UI at PATH and the lines are the same, on
+// the connection. She is never shown before a place of this connection. The connection closed without a word (the
+// System UI ended): she hides her window (gone for the compositor, so the next System UI floats her anew), runs on, and
+// connects again, 0.25 s doubling to 4 s; on the new connection she says ready again and, after its "speaks", her state,
+// look and day or night again. "bye <why>" (a protocol failure, the System UI's verdict): she ends, exit 1, and the
+// supervisor starts her again. Nothing else ends her: a lost System UI is no fault of hers.
 #pragma once
 #include <QByteArray>
+#include <QTimer>
 #include <QList>
 #include <QObject>
 #include <QRect>
@@ -38,6 +46,7 @@
 #include <cstdio>
 #include <functional>
 
+class QLocalSocket;
 class QQuickWindow;
 class QSocketNotifier;
 
@@ -49,6 +58,11 @@ public:
   // out: where her lines go (stdout: nothing else may print there); stop: what ends her (stdin closed)
   // nopos: her position is not hers to know (the wayland platform: nopos(platformName))
   IvxControl(QQuickWindow *window, int in, FILE *out, std::function<void()> stop, bool nopos, QObject *parent = nullptr);
+  // attached: she connects to the System UI at path; stop(1) on its bye
+  IvxControl(QQuickWindow *window, const QString &path, std::function<void(int)> stop, bool nopos, QObject *parent = nullptr);
+  static constexpr int FirstRetry = 250, LastRetry = 4000; // ms: a lost System UI, tried again
+  bool attached() const { return socket_ != nullptr; }
+  bool linked() const; // attached: connected now
   static bool nopos(const QString &platformName) { return platformName.startsWith(QLatin1String("wayland")); }
   void ready(const QString &appId); // her window exists: tell the System UI
 
@@ -73,6 +87,10 @@ signals:
 
 private:
   void readable();
+  void feed(const char *chunk, qsizetype n); // lines as they come, either way
+  void dial();      // attached: connect (again)
+  void connected(); // attached: a new connection, from nothing
+  void lost();      // attached: the connection gone without bye
   void report(); // the pending place, as the window now shows it
   void print(const QByteArray &line);
   void applied(quint64 rev, QPoint at, int w, int h, bool visible);
@@ -80,7 +98,13 @@ private:
   QQuickWindow *window_;
   int in_;
   FILE *out_;
-  std::function<void()> stop_;
+  std::function<void(int)> stop_;
+  QLocalSocket *socket_ = nullptr; // attached
+  QString path_;
+  QTimer retry_;
+  int wait_ = FirstRetry;
+  bool bye_ = false;
+  QByteArray appId_; // her ready line's, said again on each connection
   bool nopos_;
   QSocketNotifier *notifier_ = nullptr;
   QByteArray buffer_;

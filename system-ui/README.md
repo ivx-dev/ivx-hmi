@@ -137,6 +137,16 @@ Her process is supervised:
 - Nothing a previous process answered counts for the next one.
 - Minimizing her only hides her window.
 
+Attached (PLT-SUP step 2): in the car her view is a child of her group in Theia's supervision tree, as her view's own
+user (`nina.view`), and connects to the System UI. The manifest names `"attach"` (the socket's absolute path) and
+`"user"` in place of `exec` and `env`; the System UI listens there (0660) and takes one connection at a time, from that
+user alone (SO_PEERCRED, never by group). The lines are the same. Each connection starts from nothing, as a new process
+does. A protocol failure is no kill: the System UI says `bye <why>` and closes, she ends with exit 1, and her supervisor
+starts her again. A connection lost without a word is her restarting; the System UI stopping closes hers without a word,
+and she connects to the next one by herself (`nina-car --ivx-attach PATH`). The System UI neither starts nor watches her
+process: a frozen view is a known gap until the supervisor watches a child that is not a node (PLT-SUP open items).
+NINA-P13..P15 test it with her view in the test's own process, so that a kill would end the test.
+
 [`persona/main.cpp`](persona/main.cpp) (`ivx-persona`) is the reference
 window host, used by the tests with a fixture item;
 [`tests/system-ui/scripted-persona.sh`](../tests/system-ui/scripted-persona.sh)

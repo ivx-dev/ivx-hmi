@@ -7,6 +7,8 @@
 #include <QRegularExpression>
 #include <QtGlobal>
 #include <algorithm>
+#include <pwd.h>
+#include <sys/socket.h>
 
 namespace ivx::ui {
 
@@ -49,6 +51,7 @@ PersonaComponent::PersonaComponent(QObject* parent) : QObject(parent) {
             violation(QString("placement %1 not answered in %2 ms").arg(revision_).arg(placeTimeout_.interval()));
     });
     connect(&healthy_, &QTimer::timeout, this, [this] { failures_ = 0; });  // stayed up: backoff resets
+    connect(&server_, &QLocalServer::newConnection, this, &PersonaComponent::accepted);
     connect(&process_, &QProcess::readyReadStandardOutput, this, &PersonaComponent::readLines);
     connect(&process_, &QProcess::finished, this, &PersonaComponent::exited);
     connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
@@ -70,14 +73,14 @@ bool PersonaComponent::load(const QString& path, QString* error) {
         emit changed();
         return false;
     };
-    if (process_.state() != QProcess::NotRunning) return fail("load while running");
+    if (process_.state() != QProcess::NotRunning || server_.isListening()) return fail("load while running");
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return fail("cannot read " + path);
     QJsonParseError parse;
     const auto doc = QJsonDocument::fromJson(file.readAll(), &parse);
     if (parse.error != QJsonParseError::NoError || !doc.isObject()) return fail("not a JSON object: " + path);
     const auto m = doc.object();
-    static const QStringList keys{"id", "kind", "contract", "mandatory", "version", "appId", "exec", "env"};
+    static const QStringList keys{"id", "kind", "contract", "mandatory", "version", "appId", "exec", "env", "attach", "user"};
     for (auto it = m.begin(); it != m.end(); ++it)
         if (!keys.contains(it.key())) return fail("unknown manifest key " + it.key());
     static const QRegularExpression id("\\A[a-z][a-z0-9_-]*\\z");
@@ -86,6 +89,30 @@ bool PersonaComponent::load(const QString& path, QString* error) {
     if (!id.match(m["appId"].toString()).hasMatch()) return fail("appId must match [a-z][a-z0-9_-]*");
     if (m["mandatory"] != QJsonValue(true)) return fail("a persona component is mandatory: \"mandatory\": true");
     if (!m["version"].isString() || m["version"].toString().trimmed().isEmpty()) return fail("version must be a non-empty string");
+    attach_.clear();
+    user_.clear();
+    if (m.contains("attach") || m.contains("user")) {  // attached: her process is the supervisor's, she connects
+        if (m.contains("exec") || m.contains("env")) return fail("attach and user stand in place of exec and env, not beside them");
+        const auto at = m["attach"].toString();
+        if (!m["attach"].isString() || QFileInfo(at).isRelative()) return fail("attach must be an absolute path");
+        static const QRegularExpression who("\\A[a-z_][a-z0-9_.-]*\\z");
+        const auto user = m["user"].toString();
+        if (!m["user"].isString() || !who.match(user).hasMatch()) return fail("user must be her user's name");
+        const passwd* pw = ::getpwnam(user.toLocal8Bit().constData());
+        if (!pw) return fail("there is no user " + user);
+        if (pw->pw_uid == 0) return fail("user " + user + " is root's");
+        manifest_ = m;
+        program_.clear();
+        arguments_.clear();
+        error_.clear();
+        attach_ = at;
+        user_ = user;
+        userId_ = pw->pw_uid;
+        restarts_ = failures_ = backoffDelay_ = 0;
+        set("none");
+        emit changed();
+        return true;
+    }
     if (!m["exec"].isArray() || m["exec"].toArray().isEmpty()) return fail("exec must be a non-empty array");
     const auto exec = m["exec"].toArray();
     for (const auto& part : exec)
@@ -138,6 +165,17 @@ void PersonaComponent::set(const QString& state) {
 }
 
 void PersonaComponent::start() {
+    if (attached()) {  // she comes by herself: listen for her
+        if (server_.isListening()) return;
+        stopping_ = false;
+        QLocalServer::removeServer(attach_);  // a former System UI's
+        server_.setSocketOptions(QLocalServer::UserAccessOption | QLocalServer::GroupAccessOption);
+        if (!server_.listen(attach_)) {
+            error_ = "cannot listen at " + attach_ + ": " + server_.errorString();
+            qWarning("persona %s: %s", qPrintable(name()), qPrintable(error_));
+        }
+        return set(restarts_ ? "restarting" : "starting");
+    }
     if (program_.isEmpty() || process_.state() != QProcess::NotRunning) return;
     stopping_ = false;
     // Nothing a previous process answered counts for this one.
@@ -154,6 +192,19 @@ void PersonaComponent::start() {
 void PersonaComponent::stop() {
     stopping_ = true;
     for (auto* timer : {&backoff_, &readyTimeout_, &placeTimeout_, &healthy_}) timer->stop();
+    if (attached()) {  // closed without bye: the System UI is gone, she waits for the next one
+        if (socket_) {
+            auto* s = socket_.data();
+            socket_ = nullptr;
+            s->disconnect(this);
+            s->abort();
+            s->deleteLater();
+        }
+        peerPid_ = 0;
+        appliedVisible_ = false;
+        server_.close();
+        return set("none");
+    }
     if (process_.state() == QProcess::NotRunning) return set(program_.isEmpty() ? state_ : "none");
     process_.closeWriteChannel();
     if (!process_.waitForFinished(1000)) {
@@ -163,6 +214,17 @@ void PersonaComponent::stop() {
 }
 
 void PersonaComponent::violation(const QString& why) {
+    if (attached()) {  // not ours to kill: bye, and she ends; the supervisor starts her again
+        if (!socket_ || killing_) return;
+        killing_ = true;
+        error_ = why;
+        qWarning("persona %s: %s; bye", qPrintable(name()), qPrintable(why));
+        auto bye = ("bye " + QString(why).simplified()).toUtf8().left(int(MaxLine)) + "\n";
+        socket_->write(bye);
+        QTimer::singleShot(1000, socket_, &QLocalSocket::abort);  // one that does not read: closed all the same
+        socket_->disconnectFromServer();
+        return;
+    }
     if (process_.state() == QProcess::NotRunning || killing_) return;
     killing_ = true;
     error_ = why;
@@ -186,6 +248,65 @@ void PersonaComponent::exited() {
     backoff_.start(backoffDelay_);
 }
 
+QIODevice* PersonaComponent::io() {
+    if (attached()) return socket_.data();
+    return &process_;
+}
+
+void PersonaComponent::accepted() {
+    while (auto* c = server_.nextPendingConnection()) {
+        ucred cred{};
+        socklen_t size = sizeof cred;
+        const bool known = ::getsockopt(int(c->socketDescriptor()), SOL_SOCKET, SO_PEERCRED, &cred, &size) == 0;
+        QByteArray refused;
+        if (!known) refused = "bye who you are is not known\n";
+        else if (cred.uid != userId_) refused = "bye not " + user_.toUtf8() + "\n";
+        else if (socket_ || stopping_) refused = "bye she is connected already\n";
+        if (!refused.isEmpty()) {
+            qWarning("persona %s: a connection refused (uid %u): %s", qPrintable(name()), known ? cred.uid : 0u,
+                     refused.trimmed().constData());
+            c->write(refused);
+            connect(c, &QLocalSocket::disconnected, c, &QObject::deleteLater);
+            QTimer::singleShot(1000, c, &QLocalSocket::abort);
+            c->disconnectFromServer();
+            continue;
+        }
+        // Nothing a previous connection answered counts for this one.
+        socket_ = c;
+        peerPid_ = cred.pid;
+        sent_ = killing_ = false;
+        positionObserved_ = true;
+        confirmed_ = failed_ = 0;
+        appliedVisible_ = false;
+        appliedRect_ = {};
+        mood_.clear();
+        error_.clear();
+        connect(c, &QLocalSocket::readyRead, this, &PersonaComponent::readLines);
+        connect(c, &QLocalSocket::disconnected, this, &PersonaComponent::disconnected);
+        set(restarts_ ? "restarting" : "starting");
+        readyTimeout_.start(timing_.ready);
+        emit changed();
+        readLines();  // what came with it
+    }
+}
+
+void PersonaComponent::disconnected() {
+    auto* c = qobject_cast<QLocalSocket*>(sender());
+    if (!c || c != socket_) return;
+    socket_ = nullptr;
+    c->deleteLater();
+    for (auto* timer : {&readyTimeout_, &placeTimeout_, &healthy_}) timer->stop();
+    peerPid_ = 0;
+    confirmed_ = failed_ = 0;
+    appliedVisible_ = false;
+    appliedRect_ = {};
+    mood_.clear();
+    if (stopping_) return set("none");
+    ++restarts_;  // her region says she is restarting: she comes again by herself
+    set("restarting");
+    emit changed();
+}
+
 PersonaComponent::Placement PersonaComponent::placement() const {
     if (!ready() || !revision_ || !sent_) return Placement::Down;
     if (failed_ == revision_) return Placement::Failed;
@@ -194,8 +315,10 @@ PersonaComponent::Placement PersonaComponent::placement() const {
 }
 
 void PersonaComponent::readLines() {
-    while (process_.canReadLine()) {
-        const auto raw = process_.readLine();
+    auto* in = io();
+    if (!in || (attached() && killing_)) return;  // attached: after bye nothing she says counts
+    while (in->canReadLine()) {
+        const auto raw = in->readLine();
         if (raw.size() > MaxLine + 1) return violation(QString("line of %1 bytes").arg(raw.size()));
         const auto parts = QString::fromUtf8(raw).trimmed().split(' ', Qt::SkipEmptyParts);
         if ((parts.size() == 3 || parts.size() == 4) && parts[0] == Contract && parts[1] == "ready") {
@@ -206,7 +329,7 @@ void PersonaComponent::readLines() {
             readyTimeout_.stop();
             healthy_.start(timing_.healthy);
             set("ready");
-            process_.write("speaks 2\nspeaks 3\nspeaks 4\n");  // one of a lower contract ignores the newer lines
+            in->write("speaks 2\nspeaks 3\nspeaks 4\n");  // one of a lower contract ignores the newer lines
             sync();
             continue;
         }
@@ -271,7 +394,7 @@ void PersonaComponent::readLines() {
         emit changed();
         emit applied(revision);
     }
-    if (process_.bytesAvailable() > MaxLine) violation("unterminated line over 256 bytes");
+    if (in->bytesAvailable() > MaxLine) violation("unterminated line over 256 bytes");
 }
 
 QRect PersonaComponent::region() const {
@@ -292,8 +415,9 @@ quint64 PersonaComponent::sync() {
     ++revision_;
     const auto line = QString("place %1 %2 %3 %4 %5 %6\n").arg(revision_).arg(rect.x()).arg(rect.y())
                           .arg(rect.width()).arg(rect.height()).arg(visible ? 1 : 0);
-    if (process_.write(line.toUtf8()) < 0) violation("cannot write place: " + process_.errorString());
-    else if (process_.bytesToWrite() > MaxBacklog) violation("not reading its input");
+    auto* out = io();
+    if (!out || out->write(line.toUtf8()) < 0) violation("cannot write place: " + (out ? out->errorString() : QString("no connection")));
+    else if (out->bytesToWrite() > MaxBacklog) violation("not reading its input");
     else if (!placeTimeout_.isActive()) placeTimeout_.start(confirmed_ || failed_ ? timing_.place : timing_.ready);  // the first: her window is still being made
     emit changed();
     return revision_;
