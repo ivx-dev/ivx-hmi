@@ -1,12 +1,17 @@
 """market/release.py listing: schema 2 as it was; schema 3 with each package's address and the hosts it may be sent on to.
+And a plugin's artifact: the same bytes from two runs, and packages whose file names mender-artifact would refuse.
 
 mender-artifact, rpm and PyYAML stand aside: what an artifact says of itself is this test's, and only the listing is looked at.
 """
+import gzip
 import importlib.util
+import io
 import json
 import os
 import pathlib
+import shutil
 import sys
+import tarfile
 import types
 import unittest
 
@@ -104,6 +109,62 @@ class Listing(unittest.TestCase):
         self.assertIn("FILE=URL", self.refused("--number", 1, "--url", one.name, one))
         self.assertIn("not a host's name", self.refused("--number", 1, "--host", "objects.githubusercontent.com/x", one))
         self.assertIn("--schema 3", self.refused("--number", 1, "--schema", "2", "--host", "objects.githubusercontent.com", one))
+
+
+def tar(members, gz=False):
+    """A tar of (name, bytes, mtime), as mender-artifact writes its parts: each member with the hour it ran, and an owner."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w", format=tarfile.GNU_FORMAT) as t:
+        for name, data, mtime in members:
+            m = tarfile.TarInfo(name)
+            m.size, m.mtime, m.uid, m.uname = len(data), mtime, 1000, "builder"
+            t.addfile(m, io.BytesIO(data))
+    return gzip.compress(out.getvalue(), mtime=members[0][2]) if gz else out.getvalue()
+
+
+def made_at(hour):
+    """An artifact of one plugin as mender-artifact writes it at that hour: the manifest sums the files, not the archives."""
+    header = b"header of the same bytes at any hour"
+    data = tar([("bundle", b"plugin chess 1.2.0\n", hour), ("ivx-plugin-chess-1.2.0-r0.corei7_64.rpm", b"rpm", hour - 5)], gz=True)
+    return tar([("version", b'{"format": "mender", "version": 3}', hour), ("manifest", b"sums of version, header.tar.gz, bundle, rpm", hour),
+                ("header.tar.gz", header, hour), ("data/0000.tar.gz", data, hour)])
+
+
+def members(archive):
+    with tarfile.open(fileobj=io.BytesIO(archive)) as t:
+        return {m.name: (m.mtime, m.uname, t.extractfile(m).read()) for m in t}
+
+
+class Artifact(unittest.TestCase):
+    def test_two_runs_one_artifact(self):
+        early, late = release.nobodys(made_at(1798000000)), release.nobodys(made_at(1798003600))
+        self.assertEqual(early, late)
+        outer = members(early)
+        self.assertEqual({m[:2] for m in outer.values()}, {(release.STEADY, "root")})
+        inner = members(gzip.decompress(outer["data/0000.tar.gz"][2]))
+        self.assertEqual({m[:2] for m in inner.values()}, {(release.STEADY, "root")})
+        # what the manifest sums stays as it was
+        self.assertEqual(inner["bundle"][2], b"plugin chess 1.2.0\n")
+        self.assertEqual(outer["header.tar.gz"][2], b"header of the same bytes at any hour")
+        self.assertEqual(outer["manifest"][2], b"sums of version, header.tar.gz, bundle, rpm")
+
+    def test_names_that_mender_artifact_takes(self):
+        here = TMP / "plain"
+        shutil.rmtree(here, ignore_errors=True)
+        (here / "lay").mkdir(parents=True)
+        yocto = here / "ivx-plugin-chess-0.1+git0+d7752cde0d-r5.0.corei7_64.rpm"
+        yocto.write_bytes(b"its rpm")
+        laid = release.plain([yocto], here / "lay")
+        self.assertEqual([f.name for f in laid], ["ivx-plugin-chess-0.1_git0_d7752cde0d-r5.0.corei7_64.rpm"])
+        self.assertEqual(laid[0].read_bytes(), b"its rpm")
+        good = here / "ivx-plugin-chess-1.2.0-r0.corei7_64.rpm"
+        good.write_bytes(b"x")
+        self.assertEqual(release.plain([good], here / "lay"), [good])        # nothing copied
+        twin = here / "ivx-plugin-chess-0.1_git0_d7752cde0d-r5.0.corei7_64.rpm"
+        twin.write_bytes(b"other")
+        with self.assertRaises(SystemExit) as no:
+            release.plain([yocto, twin], here / "lay")
+        self.assertIn("would have one name", str(no.exception.code))
 
 
 if __name__ == "__main__":

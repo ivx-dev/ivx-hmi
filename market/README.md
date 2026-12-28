@@ -95,6 +95,7 @@ What is kept, in `/var/lib/ivx/market`, which root alone writes: `listing.json`,
 is at work `doing.json` and `get/`.
 
 `market/release.py` makes the artifacts and the listing, unsigned, out of a plugin's packages, which say themselves what interface they were built with; the release key signs each after it.
+Two runs make the same bytes: every member of what it writes has one time, `SOURCE_DATE_EPOCH` (a release's CI gives the tagged commit's) or 0, and root as its owner. A package whose file name mender-artifact would refuse (Yocto's `0.1+git0+…`) goes in under a name with `_` for each other character, and the list names it so.
 `release.py listing --url-base URL` (or `--url FILE=URL`) and `--host HOST` write schema 3; without them it writes schema 2.
 `python3 market/whole.py META_IVX_EMU`, by hand, runs all of it together: that tool, this program, the real `ivx-bundle`, rpm and mender-artifact, in a played car.
 
