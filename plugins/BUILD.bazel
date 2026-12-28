@@ -37,8 +37,13 @@ py_test(
         "@google//:plugin.yaml",
         "@google//:ivx-google.service",
         "@google//:ivx-google-again@.service",
+        "@google//:ivx-google.path",
+        "unit_cases.json",
     ],
-    env = {"GOOGLE": "$(rootpath @google//:plugin.yaml) $(rootpath @google//:ivx-google.service) $(rootpath @google//:ivx-google-again@.service)"},
+    env = {
+        "GOOGLE": "$(rootpath @google//:plugin.yaml) $(rootpath @google//:ivx-google.service) $(rootpath @google//:ivx-google-again@.service) $(rootpath @google//:ivx-google.path)",
+        "UNIT_CASES": "$(rootpath unit_cases.json)",
+    },
 )
 
 # Nina's screen tool and prompt name every view a manifest declares (IVX-HMI-BAR: she opens what she attends to).
@@ -60,7 +65,7 @@ py_test(
     ],
 )
 
-exports_files(["INTERFACE"])
+exports_files(["INTERFACE", "unit_cases.json"])
 exports_files(glob(["template-web/*"]))
 
 # The templates' views: //tests/theme:plugin_colours_test (INV-3).

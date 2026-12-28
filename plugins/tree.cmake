@@ -24,10 +24,12 @@ function(ivx_plugin_families out name manifest)
     set(${out} ${families} PARENT_SCOPE)
 endfunction()
 
-# A plugin that starts its process by systemd units of its own (ivx_plugin's UNITS) and not by the supervisor: each unit
-# whose ExecStart is the plugin's program (/usr/libexec/ivx/NAME/) has RestrictAddressFamilies= with the families
-# above, no more and no fewer, on one line; a unit that starts something else (systemctl try-restart) is not one of them.
-# Without the line a unit may open any family, so a missing one is refused as well.
+# A plugin that starts its process by systemd units of its own (ivx_plugin's UNITS) and not by the supervisor: every unit
+# that starts a process has RestrictAddressFamilies= with the families above, no more and no fewer, on one line; it holds
+# for each Exec*= line of the unit (ExecStartPre and the rest too). Without the line a unit may open any family, so a
+# missing one is refused as well. Not checked: a unit with no Exec*= line (a .path, a .timer: systemd starts nothing of
+# it), and one whose every Exec*= line is systemctl's (`systemctl try-restart ivx-google.service`). A drop-in
+# (NAME.service.d/*.conf) could set the line again: UNITS takes none.
 #
 #   ivx_plugin_units(google MANIFEST plugin.yaml UNITS ivx-google.service ivx-google-again@.service)
 function(ivx_plugin_units name)
@@ -41,17 +43,26 @@ function(ivx_plugin_units name)
     list(SORT wanted)
     list(JOIN wanted " " w)
     foreach(unit ${P_UNITS})
-        file(STRINGS ${unit} starts REGEX "^ExecStart=[-@:+!]*/usr/libexec/ivx/${name}/")
-        if(NOT starts)
-            continue()
-        endif()
         get_filename_component(file ${unit} NAME)
-        file(STRINGS ${unit} lines REGEX "^RestrictAddressFamilies=")
+        if(file MATCHES "[.]conf$" OR unit MATCHES "[.]d/[^/]*$")
+            message(FATAL_ERROR "${name}: ${unit}: a drop-in could set what the unit says again; a plugin's UNITS has none")
+        endif()
+        file(STRINGS ${unit} runs REGEX "^ *Exec[A-Za-z]*=")
+        set(others "")
+        foreach(run ${runs})
+            if(NOT run MATCHES "^ *Exec[A-Za-z]*=[-@:+!|]*(/usr/bin/|/bin/)?systemctl( |$)")
+                list(APPEND others "${run}")
+            endif()
+        endforeach()
+        if(NOT others)
+            continue()  # it starts nothing, or only systemctl
+        endif()
+        file(STRINGS ${unit} lines REGEX "^ *RestrictAddressFamilies=")
         list(LENGTH lines n)
         if(NOT n EQUAL 1)
-            message(FATAL_ERROR "${name}: ${file} starts the plugin's program and needs one line `RestrictAddressFamilies=${w}` (plugin.yaml's system.address_families), it has ${n}")
+            message(FATAL_ERROR "${name}: ${file} starts a process and needs one line `RestrictAddressFamilies=${w}` (plugin.yaml's system.address_families), it has ${n}")
         endif()
-        string(REGEX REPLACE "^RestrictAddressFamilies= *" "" said "${lines}")
+        string(REGEX REPLACE "^ *RestrictAddressFamilies= *" "" said "${lines}")
         string(REGEX REPLACE " +" ";" said "${said}")
         list(SORT said)
         if(NOT said STREQUAL wanted)

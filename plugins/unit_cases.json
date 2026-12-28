@@ -1,0 +1,23 @@
+{
+  "about": "A plugin's own systemd unit against its plugin.yaml's system.address_families (tree.cmake's ivx_plugin_units; ivx's scripts/check_bundle_units reads the same table). netlink: plugin.yaml declares it. unit: the unit's text, of the plugin my-radio. refused: a part of what is said when it is refused; empty, it is taken.",
+  "cases": [
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": ""},
+    {"netlink": true, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_UNIX AF_TIPC AF_NETLINK AF_INET6 AF_INET\n", "refused": ""},
+    {"netlink": false, "unit": "[Service]\nType=oneshot\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n", "refused": ""},
+    {"netlink": false, "unit": "[Path]\nPathChanged=/var/lib/ivx-plugin-state/my-radio/stations.json\nUnit=ivx-my-radio-again@now.service\n", "refused": ""},
+    {"netlink": false, "unit": "[Service]\nExecStart=-/usr/libexec/ivx/my-radio/my_radio --once\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": ""},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n", "refused": "starts a process and needs one line"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/bin/sh -c 'exec /usr/libexec/ivx/my-radio/my_radio'\n", "refused": "starts a process and needs one line"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/opt/elsewhere/my_radio\n", "refused": "starts a process and needs one line"},
+    {"netlink": false, "unit": "[Service]\nExecStartPre=/usr/bin/systemctl is-active network-online.target\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n", "refused": "starts a process and needs one line"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/bin/systemctl start x.service\nExecStartPost=/usr/libexec/ivx/my-radio/after\n", "refused": "starts a process and needs one line"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK\n", "refused": "is not what plugin.yaml"},
+    {"netlink": true, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": "is not what plugin.yaml"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n", "refused": "is not what plugin.yaml"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_PACKET\n", "refused": "is not what plugin.yaml"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=~AF_PACKET\n", "refused": "is not what plugin.yaml"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_PACKET\n", "refused": "is not what plugin.yaml"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": "it has 2"},
+    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=\n", "refused": "is not what plugin.yaml"}
+  ]
+}

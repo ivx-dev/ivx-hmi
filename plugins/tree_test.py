@@ -116,30 +116,32 @@ class Tree(unittest.TestCase):
 
 
     def test_its_units(self):
-        """A unit of the plugin's own that starts its program says the same families as plugin.yaml: no more, no fewer."""
-        netlink = GOOD + "  address_families: [netlink]\n"
+        """A unit of the plugin's own that starts a process says the same families as plugin.yaml: no more, no fewer
+        (unit_cases.json, which ivx's scripts/check_bundle_units reads too)."""
+        cases = json.loads(pathlib.Path(os.environ["UNIT_CASES"]).read_text())["cases"]
+        self.assertGreaterEqual(len(cases), 18)
+        for case in cases:
+            with self.subTest(unit=case["unit"], netlink=case["netlink"]):
+                said = units(GOOD + ("  address_families: [netlink]\n" if case["netlink"] else ""), case["unit"])
+                if case["refused"]:
+                    self.assertIn(case["refused"], said)
+                else:
+                    self.assertEqual(said, "")
         base = "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n"
-        self.assertEqual(units(GOOD, PROGRAM + base), "")
-        self.assertEqual(units(netlink, PROGRAM + "RestrictAddressFamilies=AF_UNIX AF_TIPC AF_NETLINK AF_INET6 AF_INET\n"), "")
-        self.assertEqual(units(GOOD, "[Service]\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n"), "")  # not its program
-        self.assertEqual(units(GOOD, "[Service]\nExecStart=-/usr/libexec/ivx/my-radio/my_radio --once\n" + base), "")
-        for manifest, body, said in (
-                (GOOD, PROGRAM, "needs one line `RestrictAddressFamilies=AF_INET AF_INET6 AF_TIPC AF_UNIX`"),  # any family at all
-                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK\n", "is not what plugin.yaml"),
-                (netlink, PROGRAM + base, "is not what plugin.yaml"),
-                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n", "is not what plugin.yaml"),
-                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_PACKET\n", "is not what plugin.yaml"),
-                (GOOD, PROGRAM + base + base, "it has 2"),
-                (GOOD + "  address_families: [packet]\n", PROGRAM + base, "the one address family a plugin may add is netlink")):
-            with self.subTest(body=body):
-                self.assertIn(said, units(manifest, body))
+        self.assertIn("the one address family a plugin may add is netlink", units(GOOD + "  address_families: [packet]\n", PROGRAM + base))
         # One unit of several is wrong: refused, by its name.
         self.assertIn("ivx-my-radio-1.service", units(GOOD, PROGRAM + base, PROGRAM))
+        # A drop-in could set the line again.
+        dropin = TMP / "ivx-my-radio.service.d"
+        dropin.mkdir(exist_ok=True)
+        (dropin / "more.conf").write_text("[Service]\nRestrictAddressFamilies=\n")
+        (TMP / "plugin.yaml").write_text(GOOD)
+        self.assertIn("a drop-in", checked(TMP / "plugin.yaml", [dropin / "more.conf"]))
 
     def test_googles_units(self):
         """The Google plugin's units (it starts by systemd, not by the supervisor) and its plugin.yaml agree."""
         manifest, *its = (os.path.abspath(f) for f in os.environ["GOOGLE"].split())
-        self.assertEqual(len(its), 2)
+        self.assertEqual(len(its), 3)
         self.assertEqual(checked(manifest, its, name="google"), "")
         self.assertIn("netlink", pathlib.Path(manifest).read_text())
 

@@ -1,6 +1,6 @@
 load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
-exports_files(["config/google.json", "ivx-google-again@.service", "ivx-google.service", "plugin.yaml"])
+exports_files(["config/google.json", "ivx-google-again@.service", "ivx-google.path", "ivx-google.service", "plugin.yaml"])
 
 # google.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
 plugin_folder(
