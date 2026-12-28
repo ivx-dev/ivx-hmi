@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     js("(globalThis.plugs = document.querySelector('nina-plugins-card').shadowRoot, globalThis.row = name => [...plugs.querySelectorAll('.pl')].find(r => r.querySelector('b').textContent === name),"
        " globalThis.told = name => (r => r && [...r.querySelectorAll('.pill, .what > div, button, .plugsw')].map(e => e.textContent || 'switch').join('|'))(row(name)), 1)");
     CHECK(says("told('counter')", "built in| \u00b7 0.1.0|Configure"));
-    CHECK(js("told('settings')") == "built in|Nina's own settings \u00b7 0.1.0" && js("told('recipes').startsWith('installed|')") == "true");
+    CHECK(js("told('settings')") == "built in|Nina's own settings \u00b7 0.1.1" && js("told('recipes').startsWith('installed|')") == "true");
     CHECK(js("[...plugs.querySelectorAll('.br > summary b')].map(b => b.textContent)[0]") == "Skills");
     js("(plugs.querySelectorAll('.br > summary').forEach(s => s.click()), 1)");
     CHECK(says("[...plugs.querySelectorAll('.pl')].every(r => r.checkVisibility())", "true"));
@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return js(again) == "true" && js("told('tides')") != "undefined"; }, 15000));
     CHECK(js("told('tides')") == "plugin|What it is \u00b7 1.2.0 \u00b7 from ivx|Install" && js("told('elsewhere')") == "undefined");
     CHECK(js("told('counter')").contains("|counter@ivx \u00b7 0.1.0|") && js("told('counter')").endsWith("Configure|Upgrade to 0.10.0|Test|Uninstall"));  // it runs well: no Restart
-    CHECK(js("told('settings')").endsWith("ships with her (0.1.0)|Upgrade to 0.2.0") && !js("told('settings')").contains("Uninstall") && js("told('recipes').startsWith('installed|')") == "true");
+    CHECK(js("told('settings')").endsWith("ships with her (0.1.1)|Upgrade to 0.2.0") && !js("told('settings')").contains("Uninstall") && js("told('recipes').startsWith('installed|')") == "true");
     CHECK(js("plugs.querySelector('.mks .mk b').textContent") == "ivx");
     // A closed branch counts what the car has, its own among them, and not what is only offered.
     CHECK(js("[...plugs.querySelectorAll('.br')].every(b => { const has = [...b.querySelectorAll('.pl')], offered = has.filter(r => [...r.querySelectorAll('button')].some(x => x.textContent === 'Install'));"
