@@ -150,8 +150,18 @@ is not started, and `own/NAME_nina.cpp` runs against her own. `SERVED` in its `C
 
 `served_by: ivi-core` is the third way: a plugin of files for Nina alone, whose node is IVI Core's. There is one, `plugins/screen`.
 
-After a change of a model: `THEIA_ROOT=<checkout> plugins/generate plugins/NAME`. The files it makes are committed;
-the workflow `Generated files` makes them again and compares.
+## Made again
+
+`THEIA_ROOT=<checkout> plugins/generate plugins/NAME`, after a change of a model or of the generator, and as often as one likes: a second run
+changes nothing. So a fault in what is made is mended in the generator, and every plugin is made again; never by hand, for the next run
+takes that back. The files are committed, and the workflow `Generated files` (`scripts/generated`) makes them again, twice, and compares.
+
+| | |
+|---|---|
+| made each time | `lib/`, `main/` and `library/` of `apps/*/`; `proto/system/*/*.proto` and `*.options`; `config/`; `.bazelversion`. `lib/` and `proto/` of `plugins/common` and `plugins/screen` |
+| written once, then yours, and yours to delete | all else: `impl/`, the model (ivx's, and fetched each time, for a card that Nina serves and for `plugins/profile`), `plugin.yaml`, `qml/`, `web/`, `nina/`, `test/`, `README.md`, `MODULE.bazel` and the `BUILD.bazel` beside them |
+
+The two `BUILD.bazel` of `proto/` are yours too: a package that the model imports anew is written there by hand (`imports`, `deps`).
 
 ## One plugin asks another
 
@@ -175,6 +185,8 @@ package, `ivx-NAME-system`, that a bundle brings and the marketplace never does.
 refuses the plugin.
 
 ## The interface, as one number
+
+What it is, for a plugin in a repository of its own: [`protocol/`](../../protocol/README.md).
 
 `plugins/INTERFACE` is a number of all that crosses between a plugin and the shell when they run: `ViewLink.h`, the messages here, what the
 catalog's elements let a view set and call, what a page has as `ivx`. A plugin that is released alone asks for this number and not for the

@@ -11,6 +11,12 @@ qml/; ivi-core/README.md), id 12 (ivx's manifests/addresses.yaml), and enters it
 repository's MODULE.bazel, .bazelignore and tests/node-plugin/BUILD.bazel, where it is not there yet. The folder
 may have files already: they stay as they are.
 
+Run it as often as you like: what it makes is made anew each time, and what a person writes is written once, when the plugin is new, and
+never put back when it was deleted. So a second run changes nothing, and a fault in what is made is mended here and not there
+(plugins/common/README.md, "Made again"; scripts/generated tries it).
+
+A plugin with a `generate` of its own (plugins/screen) is made by that.
+
 A plugin whose model has no composition of a view (plugins/notices) has its process made anew, and nothing else.
 plugins/profile has its model from ivx's main too: every plugin that follows the active profile shares it.
 
@@ -46,6 +52,12 @@ pin = re.search(r'module_name = "pero_theia",\s*commit = "(\w+)"', (top / "MODUL
 have = subprocess.run(["git", "-C", theia, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 if pin != have:
     sys.exit(f"THEIA_ROOT is at {have}, MODULE.bazel pins {pin}")
+
+if name == "template":
+    sys.exit("plugins/template is no plugin but what a new one is made of: `plugins/generate plugins/NAME --id N`; tests/plugins/counter is it, filled in")
+if (here / "generate").is_file():
+    sys.exit(subprocess.run([here / "generate"]).returncode)
+
 
 def fetched(file):  # from ivx's main; GitHub is sometimes busy for a moment (503). IVX_MANIFESTS: a checkout's manifests/ instead, for a change not landed yet
     if os.environ.get("IVX_MANIFESTS"):
@@ -139,6 +151,8 @@ def written(f):
         text = text.replace(k, v)
     return text.encode()
 kept = {f: written(f) for f in hand}
+# What the scaffold writes where it is not; from a plugin that is there already a person took it away.
+gone = [f for f in (here / "setup_local.sh", here / "test/try_plugin.py", here / ".bazelrc") if not new and not f.exists()]
 if served:
     # The scaffold names the nodes by the package, and hers are named otherwise; so its last two steps alone.
     (here / f"system/{package}/package.art").write_bytes(fetched(f"{package}.art"))
@@ -158,6 +172,16 @@ else:
                    cwd=here, env={**os.environ, "THEIA_INVOCATION_CWD": str(here)}, check=True)
 for f, data in kept.items():
     f.write_bytes(data)
+for f in gone:
+    f.unlink(missing_ok=True)
+    if f.parent != here and f.parent.is_dir() and not any(f.parent.iterdir()):
+        f.parent.rmdir()
+# The scaffold does this for a plugin with a view alone.
+(here / ".bazelversion").write_bytes((theia / ".bazelversion").read_bytes())
+# It notes the template and at the next run writes from it what is missing: on this machine alone, and what a person deleted too.
+noted = here / ".theia"  # Git ignores it
+if noted.exists():
+    noted.write_text("".join(line for line in noted.read_text().splitlines(True) if not line.startswith("template=")))
 
 # The generator names targets for the imported models that nobody makes: //proto:platform_protos
 # has their messages.

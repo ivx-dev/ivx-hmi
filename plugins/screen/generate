@@ -5,7 +5,9 @@ set -eu
 cd "$(dirname "$0")"
 here=$PWD
 mkdir -p ../common/system/ivx_plugin
-curl -sSf --max-time 30 -o ../common/system/ivx_plugin/package.art https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/ivx_plugin.art
+if [ -n "${IVX_MANIFESTS:-}" ]; then cp "$IVX_MANIFESTS/ivx_plugin.art" ../common/system/ivx_plugin/package.art
+else curl -sSf --max-time 30 -o ../common/system/ivx_plugin/package.art https://raw.githubusercontent.com/ivx-dev/ivx/main/manifests/ivx_plugin.art
+fi
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 cp -rL system "$tmp/system"

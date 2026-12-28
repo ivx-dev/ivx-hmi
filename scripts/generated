@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The files that Theia makes from the plugins' models are committed. Here they are made again, in a copy, with
 ivx's shared packages as they are on ivx's main today, and compared; and the counter is plugins/template, filled in.
+Then all plugins are made a second time, which changes nothing; and in a new one a line written by hand into what is made
+goes, and what a person deleted stays away.
 
     THEIA_ROOT=<checkout> scripts/generated      # and `artheia` on PATH, as for plugins/generate
 
@@ -32,22 +34,30 @@ def make(tree, *command):
         sys.exit(f"{did.stdout}{' '.join(map(str, command))}: exit {did.returncode}")
 
 
-def differ(new, part=""):
-    """The files under part that are not as committed; those that Git ignores are not looked at."""
-    trees = [copy / "committed", copy / new]
+def differ(new, part="", old="committed"):
+    """The files under part that are not as in the old tree; those that Git ignores are not looked at."""
+    trees = [copy / old, copy / new]
     here = {str(f.relative_to(tree)) for tree in trees for f in (tree / part).rglob("*") if f.is_symlink() or f.is_file()}
     ignored = subprocess.run(["git", "check-ignore", "--stdin", "-z"], cwd=top, capture_output=True, text=True, input="\0".join(here)).stdout.split("\0")
     return [f for f in sorted(here - set(ignored)) if subprocess.run(["diff", "-N", "--no-dereference", "-u", *(tree / f for tree in trees)]).returncode]
 
 
+def plugins(tree):
+    make(tree, "plugins/generate", "plugins/common")
+    for system in sorted([*(copy / tree / "plugins").glob("*/system"), *(copy / tree / "tests/plugins").glob("*/system")]):
+        if system.parent.name not in ("common", "template"):
+            make(tree, "plugins/generate", system.parent.relative_to(copy / tree))
+
+
 put("committed", files)
 put("made", files)
-for system in sorted([*(copy / "made/plugins").glob("*/system"), *(copy / "made/tests/plugins").glob("*/system")]):
-    plugin = system.parent.relative_to(copy / "made")
-    if (system.parent / "generate").is_file():  # its node is in another's process
-        make("made", plugin / "generate")
-    elif plugin.name != "template":
-        make("made", "plugins/generate", plugin)
+plugins("made")
+# Once more, on what the first run left: its notes that Git ignores too.
+shutil.copytree(copy / "made", copy / "again", symlinks=True)
+plugins("again")
+again = differ("again", old="made")
+if again:
+    sys.exit(f"a second run changes what the first made: {', '.join(again)}\n- is of the first, + of the second; both are in {copy}")
 make("made", "vehicle/generate")
 make("made", "dials/generate")
 make("made", "keyboard/generate")
@@ -62,6 +72,28 @@ make("template", "plugins/generate", "tests/plugins/paged", "--id", "32002", "--
 paged = copy / "template/tests/plugins/paged"
 if not (paged / "web/index.html").is_file() or (paged / "qml").exists() or "  web: true\n" not in (paged / "plugin.yaml").read_text():
     sys.exit(f"plugins/generate --web did not make a page: {paged}")
+# A new plugin made again: nothing changes; what is made is not to be mended by hand, and what was written once is a person's.
+for name in ("counter", "paged"):
+    plugin = copy / "template/tests/plugins" / name
+    shutil.copytree(plugin, copy / "once" / name, symlinks=True)
+    deleted = [plugin / "setup_local.sh", plugin / "test/try_plugin.py", *plugin.glob("qml/Simple.qml"), *plugin.glob("web/page.js")]
+    for f in deleted:
+        f.unlink()
+    (plugin / "test").rmdir()
+    node = name.capitalize()
+    mended = [plugin / f for f in (f"apps/{node}Plugin/lib/{node}Plugin.hh", f"apps/{node}Plugin/main/main.cc", f"apps/{node}View/library/library.cc",
+                                   f"proto/system/{name}/{name}.proto", f"config/{name}.json", "config/settings.hh", ".bazelversion")]
+    for f in mended:
+        f.write_text(f.read_text() + "\n")
+    make("template", "plugins/generate", plugin.relative_to(copy / "template"))
+    back = [str(f) for f in deleted if f.exists()]
+    if len(deleted) != 3 or back:
+        sys.exit(f"what a person deleted is back: {', '.join(back) or 'not tried'}")
+    for f in deleted:
+        f.parent.mkdir(exist_ok=True)
+        shutil.copy2(copy / "once" / name / f.relative_to(plugin), f)
+    if subprocess.run(["diff", "-r", "-u", "--no-dereference", copy / "once" / name, plugin]).returncode:
+        sys.exit(f"a new plugin made again is another; - is of the first run, + of the second; both are in {copy}")
 for f in (copy / "template" / COUNTER).rglob("*"):
     if f.is_file() and not f.is_symlink() and b"32001" in f.read_bytes():
         f.write_bytes(f.read_bytes().replace(b"32001", b"65001"))
