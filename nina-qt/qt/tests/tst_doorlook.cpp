@@ -109,6 +109,35 @@ private slots:
     for (int i = 0; i < 8; ++i) door.ended(); // the wait stops at 10 s
     QCOMPARE(look.waitMs(), DoorLook::MostMs);
   }
+  // bugs.md #3 (bugfix, 28 December 2026): asked at her start, before her core's door was there, nothing came back and
+  // nothing ended (her panel's port, beside it, said "no answer in 5 s"), so she never asked again: the look the person
+  // chose in Settings was never heard. An ask unanswered for AnswerMs is a link that is not there: it connects again.
+  void itConnectsAgainWhenItsAskIsNeverAnswered() {
+    FakeDoor door;
+    DoorLook look(door.link());
+    look.start();
+    QCOMPARE(door.listens, 1);
+    QTest::qWait(DoorLook::AnswerMs - 500);
+    QCOMPARE(door.listens, 1); // not before its time
+    QTRY_COMPARE_WITH_TIMEOUT(door.listens, 2, 500 + DoorLook::FirstMs + 400);
+    QCOMPARE(door.stopped, 1); // the silent stream let go
+    QCOMPARE(door.calls.size(), 2);
+    auto late = door.answer;
+    door.answer(true, R"({"choice":"light","daynight":"day"})"); // this connection's
+    QCOMPARE(look.choice(), QByteArray("light"));
+    QTest::qWait(DoorLook::AnswerMs + 200);
+    QCOMPARE(door.listens, 2); // answered: the link is there, its stream's end alone brings it again
+  }
+  void anAnswerOfAnOldConnectionIsNotTaken() { // one let go answers late: its look may be older than the next one's
+    FakeDoor door;
+    DoorLook look(door.link());
+    look.start();
+    auto first = door.answer;
+    QTRY_COMPARE_WITH_TIMEOUT(door.listens, 2, DoorLook::AnswerMs + DoorLook::FirstMs + 400);
+    door.answer(true, R"({"choice":"dark","daynight":"night"})");
+    first(true, R"({"choice":"light","daynight":"day"})");
+    QCOMPARE(look.choice(), QByteArray("dark"));
+  }
 };
 
 QTEST_GUILESS_MAIN(TstDoorLook)

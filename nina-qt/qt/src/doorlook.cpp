@@ -5,24 +5,39 @@
 DoorLook::DoorLook(Link link, QObject *parent) : QObject(parent), link_(std::move(link)) {
   again_.setSingleShot(true);
   connect(&again_, &QTimer::timeout, this, &DoorLook::connectNow);
+  quiet_.setSingleShot(true);
+  connect(&quiet_, &QTimer::timeout, this, [this] { // asked and never answered: no link; its stream let go
+    stream_.reset();
+    later();
+  });
 }
 
 void DoorLook::start() { connectNow(); }
 
+void DoorLook::later() {
+  quiet_.stop();
+  again_.start(wait_);
+  wait_ = qMin(wait_ * 2, MostMs);
+}
+
 void DoorLook::connectNow() {
+  const int run = ++run_;
+  stream_.reset(); // the earlier one let go before this one begins
   stream_ = link_.listen(
-      [this](const QString &name, const QByteArray &body) {
-        if (name != "ev") return; // her panel's events come as "ev", the kind in their body
+      [this, run](const QString &name, const QByteArray &body) {
+        if (run != run_ || name != "ev") return; // her panel's events come as "ev", the kind in their body
         const QJsonObject e = QJsonDocument::fromJson(body).object();
         if (e.value("ev").toString() != "appearance") return; // every other kind is not hers here
         wait_ = FirstMs;
         take(body);
       },
-      [this] { // ended: again later, the look kept (the stream is let go at the next connection, not in its own signal)
-        again_.start(wait_);
-        wait_ = qMin(wait_ * 2, MostMs);
+      [this, run] { // ended: again later, the look kept
+        if (run == run_) later();
       });
-  link_.call(Path, State, [this](bool ok, const QByteArray &body) {
+  quiet_.start(AnswerMs);
+  link_.call(Path, State, [this, run](bool ok, const QByteArray &body) {
+    if (run != run_) return; // a connection let go: its look may be older than this one's
+    quiet_.stop();
     if (!ok) return; // the stream's end brings it again
     wait_ = FirstMs;
     take(body);
@@ -54,7 +69,7 @@ using namespace nina::car::pages::v1;
 
 DoorLook::Link DoorLook::grpc(const QString &door, QObject *owner) {
   auto client = std::make_shared<Pages::Client>(); // the link's alone: no parent, or it is freed twice
-  client->attachChannel(std::make_shared<QGrpcHttp2Channel>(GrpcPort::url(door)));
+  const QUrl url = GrpcPort::url(door);
   const auto of = [] {
     QGrpcCallOptions o;
     o.setMetadata(QMultiHash<QByteArray, QByteArray>{{"plugin", "16"}}); // her settings page (ivx manifests/addresses.yaml)
@@ -71,7 +86,12 @@ DoorLook::Link DoorLook::grpc(const QString &door, QObject *owner) {
       answer(a && a->status() == 200, a ? a->body() : QByteArray());
     });
   };
-  l.listen = [client, of, owner](Link::Each each, std::function<void()> ended) -> std::shared_ptr<void> {
+  l.listen = [client, url, of, owner](Link::Each each, std::function<void()> ended) -> std::shared_ptr<void> {
+    // a channel of its own at each connection (begun here, before the state's call): QtGrpc's HTTP/2 channel does not
+    // come back by itself (GrpcPort's), so one that first met no socket never reached the door. In a car her view is
+    // started with her core and asks before her core has made the door (bugfix, 28 December 2026: 0.18 s before):
+    // the look the person chose was never heard (bugs.md #3)
+    client->attachChannel(std::make_shared<QGrpcHttp2Channel>(url));
     std::shared_ptr<QGrpcServerStream> s(client->Events(PageNow{}, of()).release());
     QObject::connect(s.get(), &QGrpcServerStream::messageReceived, owner, [w = std::weak_ptr(s), each] {
       if (auto s = w.lock())

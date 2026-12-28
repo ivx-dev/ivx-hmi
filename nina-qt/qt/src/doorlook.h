@@ -5,8 +5,10 @@
 //   Events, plugin 16 (settings)   her settings page's stream; of it only the event "appearance" {choice, daynight}
 //   Call /api/appearance {do: "state"}, plugin 16   -> {choice, daynight}: asked after each stream begins, as the event
 //                                                     is not kept for a stream that begins later
-// Its stream ended (her core restarted, the socket not yet there): it connects again after 0.5 s, doubling to 10 s,
-// and keeps the last look meanwhile. Until a daynight is heard none is said (the System UI keeps Auto dark).
+// Its stream ended (her core restarted, the socket not yet there), or its state's ask unanswered for 5 s (the link not
+// there: asked before her core made the door, nothing answers and nothing ends, bugs.md #3): it lets that go and
+// connects again after 0.5 s, doubling to 10 s, and keeps the last look meanwhile; what a connection let go answers
+// late is not taken. Until a daynight is heard none is said (the System UI keeps Auto dark).
 #pragma once
 #include <QByteArray>
 #include <QObject>
@@ -19,6 +21,7 @@ class DoorLook : public QObject {
   Q_OBJECT
 public:
   static constexpr int FirstMs = 500, MostMs = 10000; // its waits before it connects again
+  static constexpr int AnswerMs = 5000; // its state's ask unanswered this long: the link is not there (bugs.md #3)
   static constexpr const char *Path = "/api/appearance";
   static constexpr const char *State = R"({"do":"state"})";
   // Link: how the door is reached. call: a call's path and body, answered once (ok false: no answer); listen: the
@@ -52,10 +55,12 @@ signals:
 
 private:
   void connectNow();
+  void later(); // this connection is over: again after wait_
   void take(const QByteArray &json); // {choice, daynight}: what of it is a word of theirs
   Link link_;
   std::shared_ptr<void> stream_;
-  QTimer again_;
+  QTimer again_, quiet_; // quiet_: its state's ask not yet answered
   int wait_ = FirstMs;
+  int run_ = 0; // this connection's number: what an earlier one answers or ends is not this one's
   QByteArray choice_, daynight_;
 };
