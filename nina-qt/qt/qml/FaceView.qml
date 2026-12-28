@@ -11,7 +11,10 @@ Item {
     id: face
     objectName: "view-nina"
     property real topInset: 56                 // her top bar, over her face
-    property real faceAt: 0.35                 // object-position's y (Live's 35%); the car with its row wrapped: her top
+    // The part of a film that is always seen, in fractions of the film: the person's head, from the hair to the chin.
+    // Nina Live's persons carry no focus point of their own; they are drawn to one frame (896×1120, the head in the middle
+    // near the top), and this holds each of them: their hair reaches from 0 (Elio) to 9% down, their chins to 64%
+    property rect head: Qt.rect(0.2, 0, 0.6, 0.68)
     // car: her panel in a car's System UI (CarPanel): compact, her voice the way in: no glyphs (the System UI has its
     // own controls), no typing, no profile's setup; more of her conversation
     property bool car: false
@@ -239,10 +242,27 @@ Item {
         }
     }
 
+    // Where the film is drawn: ONE RULE for every person and every area, by the area's proportion against the film's. The
+    // film covers the area, its overflow cut, never stretched: at its own proportion it is whole, narrower its sides go,
+    // wider its bottom (its head is at its top). It is cut no further than its head: past that the film is scaled to the
+    // area with its head whole, in the middle, her ground beside it.
+    Item {
+        id: film
+        readonly property real ratio: base.implicitHeight > 0 ? base.implicitWidth / base.implicitHeight : 0.8 // the film's own
+        readonly property real ca: height > 0 ? width / height : 1
+        // the part of the film that is seen, in its fractions
+        readonly property size vis: ca > ratio ? Qt.size(1, ratio / ca) : Qt.size(ca / ratio, 1)
+        readonly property point org: Qt.point((1 - vis.width) * (face.head.width < 1 ? face.head.x / (1 - face.head.width) : 0.5),
+                                              (1 - vis.height) * (face.head.height < 1 ? face.head.y / (1 - face.head.height) : 0))
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width, parent.height * ratio / face.head.height)
+        height: Math.min(parent.height, parent.width / (ratio * face.head.width))
+    }
+
     Item { // the frames: the shader's textures (an Image hidden gives none: they stay shown, under it), and themselves the
         // face where the shader is not
         id: rig
-        anchors.fill: parent
+        anchors.fill: film
         opacity: face.fade // under the shader too: a texture is taken before it
         transform: gl.on ? [] : sway
         readonly property list<QtObject> sway: [
@@ -272,7 +292,7 @@ Item {
     ShaderEffect {
         id: gl
         objectName: "face-gl"
-        anchors.fill: parent
+        anchors.fill: film
         // Qt's software renderer (a machine without a GPU; the tests' offscreen) runs no shader: the frames themselves
         readonly property bool on: base.there && depth.there && status !== ShaderEffect.Error
                                    && GraphicsInfo.api !== GraphicsInfo.Software
@@ -293,16 +313,25 @@ Item {
         // her head's turn (face.vert): the drift, larger than the web's pixel shift, since here her features move whole
         property vector2d turn: Qt.vector2d(face.ox * face.turnGain, face.oy * face.turnGain)
         property vector2d size: Qt.vector2d(width, height)
-        // object-fit: cover, object-position 50% 35%
-        readonly property real ia: base.implicitHeight > 0 ? base.implicitWidth / base.implicitHeight : 1
-        readonly property real ca: height > 0 ? width / height : 1
-        property vector2d vis: ca > ia ? Qt.vector2d(1, ia / ca) : Qt.vector2d(ca / ia, 1)
-        property vector2d org: Qt.vector2d((1 - vis.x) * 0.5, (1 - vis.y) * face.faceAt)
+        property vector2d vis: Qt.vector2d(film.vis.width, film.vis.height)
+        property vector2d org: Qt.vector2d(film.org.x, film.org.y)
         mesh: GridMesh { resolution: Qt.size(48, 80) }
         vertexShader: "qrc:/qt/qml/Nina/shaders/face.vert.qsb"
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("nina-qt: her face's shader:", log)
     }
+    component Side: Rectangle { // an area too wide for the film: its sides go into her ground, no hard line
+        visible: base.there && film.width < face.width
+        y: film.y; width: 32; height: film.height
+        property bool last: false
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: last ? 1 : 0; color: Theme.ground }
+            GradientStop { position: last ? 0 : 1; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0) }
+        }
+    }
+    Side { x: film.x }
+    Side { x: film.x + film.width - width; last: true }
     Rectangle { // she sleeps, and her picture is as dark as her orb (the car's, on a desk too)
         objectName: "asleep-veil"
         anchors.fill: parent

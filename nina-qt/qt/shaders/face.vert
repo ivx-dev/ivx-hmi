@@ -13,7 +13,7 @@ layout(std140, binding = 0) uniform buf {
     float zoom;
     vec2 turn;  // her head's turn: x to the right as one faces the screen, y down; in fractions of the window
     vec2 vis;   // the part of the frame seen (cover)
-    vec2 org;   // its corner (object-position 50% 35%)
+    vec2 org;   // its corner (FaceView's film: her head always in it)
     vec2 size;  // the window's size in pixels
 };
 layout(binding = 6) uniform sampler2D td;

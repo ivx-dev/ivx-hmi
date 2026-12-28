@@ -57,6 +57,14 @@ Tests (`ctest`, offscreen): `tst_port` (the reading; the copies equal fsttm-live
 `tst_screen` (the record's rules), `tst_ivx` (nina-car --ivx-control as the System UI drives it), `tst_ivxnopos` (contracts 2 and 4 in process), `tst_doorlook` (day and night at the door, its reconnects), `tst_qml` (her catalog, the host's card, Home, Settings), `tst_grpcjson` (fsttm-live's
 protojson fixtures through QtProtobuf's typed messages and back, the same).
 
+## Whoever is here, in any area
+
+One rule for every person and every area, desktop and car (`qml/FaceView.qml`, `film`): the frames are Nina Live's own
+(896×1120), never cut or scaled beforehand, and are fitted as they are drawn, by the area's proportion. At their own 4:5
+they are whole; a narrower area cuts their sides, a wider one their bottom; the head (`FaceView.head`, a part of the
+frame) is always whole, so an area too wide or too narrow for it has the frames scaled into it, in the middle. A person
+is added in Nina Live alone, drawn to the same frame. `tests/tst_fit.qml` holds the rule.
+
 ## Her car panel (`-DNINA_QT_CAR=ON`)
 
 A car's System UI hosts her panel as an item: `CarPanel` (module `Nina`), 370×336, the right column of a 1280×400

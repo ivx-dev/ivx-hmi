@@ -63,7 +63,7 @@ TestCase {
         verify(findChild(car, "car-bar").implicitHeight <= car.height * 0.25, "her row clear of her eyes: " + findChild(car, "car-bar").implicitHeight);
         const nm = findChild(car, "car-name");
         verify(nm.width >= nm.implicitWidth - 0.5 && nm.width > 0, "her name whole: " + nm.width + " of " + nm.implicitWidth);
-        const bar = findChild(car, "car-bar"); compare(findChild(car, "view-nina").faceAt, bar.wraps ? 0 : 0.35, "her picture from its top when her row wraps; wraps " + bar.wraps + ", buttons " + findChild(car, "car-buttons").width);
+        compare(findChild(car, "face-gl").org.y, 0, "her picture from its top");
         const mic = !!Presenter.prefs.mic, voice = !!Presenter.prefs.voice;
         const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
         const face = findChild(car, "view-nina");
