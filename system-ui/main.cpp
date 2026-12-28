@@ -7,6 +7,7 @@
 // platform.yaml allows installing, from the installed ones. The options move these
 // and the platform's table.
 #include "AglShell.h"
+#include "IvxLog.h"
 #include "Fonts.h"
 #include "Shell.h"
 #include <QGuiApplication>
@@ -19,6 +20,8 @@
 Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 int main(int argc, char** argv) {
+    // Its log through Theia's logger, Qt's and QML's messages with it (log/IvxLog.h; the owner, 28 December 2026)
+    ivx::log::start("system_ui");
     // Eight bits a colour: without this Qt takes the first that EGL offers, on a virtual or
     // embedded GPU 5-6-5, and the dark tiles turn green.
     QSurfaceFormat format;
@@ -30,7 +33,7 @@ int main(int argc, char** argv) {
     ivx::prepareWebPages();
 #endif
     QGuiApplication app(argc, argv);
-    if (!ivx::ui::useFamily()) std::fprintf(stderr, "ivx-system-ui: %s is not installed: another font is used\n", ivx::ui::Family);
+    if (!ivx::ui::useFamily()) ivx::log::say(ivx::log::Warn, "ivx-system-ui: %s is not installed: another font is used\n", ivx::ui::Family);
     auto args = app.arguments().mid(1);
     const bool sitl = args.removeAll("--sitl") > 0;
     QString personaManifest;
@@ -58,11 +61,11 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (!device.problem.isEmpty())
-        std::fprintf(stderr, "platform: %s: only the image's plugins are read\n", qPrintable(device.problem));
+        ivx::log::say(ivx::log::Warn, "platform: %s: only the image's plugins are read\n", qPrintable(device.problem));
     ivx::ui::Shell shell;
     for (int i = 0; i < args.size(); i += 3)
         if (!shell.discover(args[i], args[i + 1], args[i + 2]))
-            std::fprintf(stderr, "refused feature %s\n", qPrintable(args[i + 2]));
+            ivx::log::say(ivx::log::Warn, "refused feature %s\n", qPrintable(args[i + 2]));
     // A plugin that plays gets its focus from ivx-audiod; without it there is none to offer.
     QStringList facilities{"ivx-view/1"};
 #ifdef IVX_PLUGIN_NODES
@@ -76,15 +79,15 @@ int main(int argc, char** argv) {
     if (qEnvironmentVariable("IVX_AUDIO_BACKEND") == "service") facilities << "audio-focus/1";
     const auto platform = [&] { return ivx::readPlatform(services, facilities); };
     for (const auto& refused : platform().refused)
-        std::fprintf(stderr, "platform table: not used: %s\n", qPrintable(refused));
+        ivx::log::say(ivx::log::Warn, "platform table: not used: %s\n", qPrintable(refused));
     for (const auto& found : shell.core.discoverPlugins(ivx::pluginRoots(plugins, installed, device), platform))
         if (found.outcome != ivx::PluginRead::Loaded)
-            std::fprintf(stderr, "plugin %s %s: %s\n", qPrintable(found.name),
+            ivx::log::say(ivx::log::Warn, "plugin %s %s: %s\n", qPrintable(found.name),
                          found.outcome == ivx::PluginRead::Skipped ? "skipped" : "refused", qPrintable(found.reason));
     if (!personaManifest.isEmpty()) {
         QString error;
         if (!shell.usePersona(personaManifest, &error))  // degraded, not the shell-only mode
-            std::fprintf(stderr, "persona component invalid, running without it: %s\n", qPrintable(error));
+            ivx::log::say(ivx::log::Warn, "persona component invalid, running without it: %s\n", qPrintable(error));
     }
 #ifdef IVX_PANE_RULES
     shell.usePane(rules);  // it says why not
@@ -119,11 +122,11 @@ int main(int argc, char** argv) {
         placed();  // Home is shown now, so the region has its place; she is not ready before the event loop runs
         break;
     case ivx::ui::AglShell::Held:
-        std::fprintf(stderr, "ivx-system-ui: not agl-compositor's shell client: exit 3\n");
+        ivx::log::say(ivx::log::Warn, "ivx-system-ui: not agl-compositor's shell client: exit 3\n");
         return 3;
     case ivx::ui::AglShell::NotOffered:
         if (qEnvironmentVariable("IVX_REQUIRE_AGL_SHELL") == "1") {
-            std::fprintf(stderr, "ivx-system-ui: IVX_REQUIRE_AGL_SHELL=1 and no agl_shell: exit 3\n");
+            ivx::log::say(ivx::log::Warn, "ivx-system-ui: IVX_REQUIRE_AGL_SHELL=1 and no agl_shell: exit 3\n");
             return 3;
         }
         ready = true;
@@ -142,7 +145,7 @@ int main(int argc, char** argv) {
         fixture.start(1000);
     }
 #else
-    if (sitl) std::fprintf(stderr, "--sitl: this build has no radio feature\n");
+    if (sitl) ivx::log::say(ivx::log::Warn, "--sitl: this build has no radio feature\n");
 #endif
     return app.exec();
 }

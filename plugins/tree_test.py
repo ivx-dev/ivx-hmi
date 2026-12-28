@@ -11,12 +11,13 @@ del sys.argv[1:]
 TMP = pathlib.Path(os.environ["TEST_TMPDIR"])
 
 
-def made(manifest, name="my-radio", package="my_radio", env=()):
-    """(the file or None, what CMake said)"""
+def made(manifest, name="my-radio", package="my_radio", env=(), log=None, limit=""):
+    """(the file or None, what CMake said); log, limit: the build's IVX_PLUGIN_LOG and IVX_PLUGIN_LOG_LIMIT"""
     out, script = TMP / f"ivx-{name}.json", TMP / "make.cmake"
     out.unlink(missing_ok=True)
     said = " ".join(f'"{e}"' for e in env)
-    script.write_text(f'include("{FUNCTION}")\nivx_plugin_tree({name} PACKAGE {package} MANIFEST "{manifest}"\n'
+    given = (f'set(IVX_PLUGIN_LOG "{log}")\nset(IVX_PLUGIN_LOG_LIMIT "{limit}")\n' if log is not None else "")
+    script.write_text(given + f'include("{FUNCTION}")\nivx_plugin_tree({name} PACKAGE {package} MANIFEST "{manifest}"\n'
                       f'    LIBEXECDIR /usr/libexec OUT "{out}" ENV {said})\n')
     r = subprocess.run([CMAKE, "-P", script], capture_output=True, text=True)
     return (json.loads(out.read_text()) if r.returncode == 0 else None), " ".join(r.stderr.split())
@@ -78,6 +79,20 @@ class Tree(unittest.TestCase):
                 tree, said = of(GOOD + f"  address_families: {bad}\n")
                 self.assertIsNone(tree)
                 self.assertIn("the one address family a plugin may add is netlink", said)
+
+    def test_its_log(self):
+        """Off unless the build names the folder of the logs; then Theia's file logger, the limit's words after the path."""
+        tree, _ = of(GOOD)
+        self.assertNotIn("logger", tree["children"][0], "off by default (the Pi)")
+        tree, _ = of(GOOD, log="/var/log/ivx")
+        self.assertEqual(tree["children"][0]["logger"], "file:/var/log/ivx/ivx-my-radio/ivx-my-radio.log")
+        tree, _ = of(GOOD, log="/var/log/ivx", limit=";max=1M;keep=4")
+        self.assertEqual(tree["children"][0]["logger"], "file:/var/log/ivx/ivx-my-radio/ivx-my-radio.log;max=1M;keep=4")
+        for log, limit in (("var/log", ""), ("/var/log/IVX", ""), ("/var/log/ivx", "max=1M"), ("/var/log/ivx", ";max=1 M")):
+            with self.subTest(log=log, limit=limit):
+                tree, said = of(GOOD, log=log, limit=limit)
+                self.assertIsNone(tree)
+                self.assertIn("IVX_PLUGIN_LOG", said)
 
     def test_memory_is_64_when_not_said(self):
         tree, _ = of(GOOD.replace("  memory_mb: 96\n", ""))

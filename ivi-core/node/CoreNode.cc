@@ -1,4 +1,5 @@
 #include "PluginNodes.h"
+#include "IvxLog.h"
 #include "CarWatch.h"
 #include "Hearing.h"
 #include "Marketplace.h"
@@ -161,7 +162,7 @@ public:
             out.reason = why.isEmpty() ? system_ivx_plugin_PluginReason_PluginReason_PLUGIN_OK : system_ivx_plugin_PluginReason_PluginReason_PLUGIN_REFUSED;
             put(out.said, why);
             // How long this node's thread was held: no other question to it is answered meanwhile.
-            std::fprintf(stderr, "plugin %s: %s, %lld ms%s%s\n", name, what,
+            ivx::log::say(ivx::log::Info, "plugin %s: %s, %lld ms%s%s\n", name, what,
                          static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from).count()),
                          why.isEmpty() ? "" : ": ", out.said);
             return out;
@@ -294,7 +295,7 @@ public:
 #endif
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
         if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
-        else if (dial) std::fprintf(stderr, "TIPC gives the dials no address: they do nothing\n");
+        else if (dial) ivx::log::say(ivx::log::Warn, "TIPC gives the dials no address: they do nothing\n");
         auto* shown = asked && version_ ? mux_.bind_node(screen_, ScreenPlugin::kTipcType, ScreenPlugin::kTipcInstance) : nullptr;
         if (shown) {
             using namespace system_screen;
@@ -303,7 +304,7 @@ public:
             mux_.register_call<system_screen_ScreenFold, system_screen_ScreenAnswer>(shown, screen_);
             mux_.register_call<system_screen_ScreenSize, system_screen_ScreenAnswer>(shown, screen_);
         } else if (version_) {
-            std::fprintf(stderr, "TIPC gives the screen no address: Nina shows nothing\n");
+            ivx::log::say(ivx::log::Warn, "TIPC gives the screen no address: Nina shows nothing\n");
         }
         if (dictated && dictation) hearing_ = std::make_unique<HearingLink>(mux_, dictated, dictation);
         mux_.start();

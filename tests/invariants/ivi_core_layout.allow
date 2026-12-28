@@ -9,6 +9,8 @@ ok   dep      //ivi-core*                                   its own packages
 ok   dep      //framework:headers                           the System UI framework's (Feature.h: the registry's features)
 ok   dep      @pero_theia//platform/runtime                 its node, its mux, its timers
 ok   dep      @pero_theia//platform/runtime:node_library    the loader of the plugins' view nodes
+ok   dep      //log:ivx_log                                 the owner's rule, 28 Dec 2026: every process logs through Theia's log service (bugs.md #14)
+ok   dep      //log:theia_sink                              the owner's rule, 28 Dec 2026: every process logs through Theia's log service (bugs.md #14)
 ok   dep      @ivx//sitl:ivxapi_contract                    the contract's hash, which a backend must say
 ok   dep      @noble_yaml//:ROOT                            libyaml, for each plugin.yaml of the registry
 ok   link     theia::runtime                                the same, in CMake
@@ -32,6 +34,7 @@ ok   include  <signal.h>                                    web/: SIGKILL of its
 ok   include  Feature.h                                     the registry's features
 ok   include  TipcMux.hh                                    Theia: the process's mux
 ok   include  TimerService.hh                               Theia: timers
+ok   include  IvxLog.h                                      the owner's rule, 28 Dec 2026: every process logs through Theia's log service (bugs.md #14)
 ok   include  NodeRef.hh                                    Theia: a node's address (CorePort's answer; ivx-plugins, the installer's word)
 ok   include  NodeLibrary.hh                                Theia: the plugins' view nodes, loaded
 ok   include  HeartbeatPublisher.hh                         Theia: its own heartbeat to its supervisor

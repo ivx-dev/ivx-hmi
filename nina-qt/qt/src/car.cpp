@@ -18,6 +18,7 @@
 // Offscreen: QT_QPA_PLATFORM=offscreen; her face's shader needs QT_QUICK_BACKEND=rhi there (the software renderer draws
 // her plain frames).
 #include "Swipe.h"
+#include "IvxLog.h"
 #include "fakeport.h"
 #include "ivxcontrol.h"
 #include "presenter.h"
@@ -72,6 +73,7 @@ static QString besideHer(const char *rel) {
 }
 
 int main(int argc, char **argv) {
+  ivx::log::start("nina_view"); // her log through Theia's logger, Qt's and QML's messages with it (log/IvxLog.h)
   QGuiApplication app(argc, argv);
   QGuiApplication::setApplicationName("nina-car");
   QQuickStyle::setStyle("Basic");

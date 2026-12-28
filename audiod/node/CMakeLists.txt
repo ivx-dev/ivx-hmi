@@ -21,7 +21,7 @@ target_include_directories(heard_from_pb PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(heard_from_pb PUBLIC theia::view_node)
 set_target_properties(heard_from_pb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(audio_node STATIC AudioNode.cc ${gen}/${lib}/AudioPort.hh)
+add_library(audio_node STATIC AudioNode.cc ${gen}/${lib}/AudioPort.hh ${CMAKE_CURRENT_SOURCE_DIR}/../../log/TheiaSink.cc)
 target_include_directories(audio_node PUBLIC . ../../audio PRIVATE ${gen}/apps/Audiod ../heard)
 target_link_libraries(audio_node PUBLIC ivxaudio_pb heard_from_pb theia::runtime)
 set_target_properties(ivxaudio_pb PROPERTIES IVX_PROTO_ROOT ${gen}/proto)

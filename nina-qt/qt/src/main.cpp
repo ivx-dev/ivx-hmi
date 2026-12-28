@@ -17,6 +17,7 @@
 // --prepare (or NINA_QT_PREPARE): what prepares a new profile's folder (CMD prepare DIR). Its window's desktop file name
 // is nina-<id> (its GNOME launcher's StartupWMClass): its windows grouped apart.
 #include "fakeport.h"
+#include "IvxLog.h"
 #include "icons.h"
 #ifdef NINA_QT_WEBENGINE
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
@@ -78,6 +79,7 @@ static QJsonObject fixture(const QString &dir, const QString &name) {
 }
 
 int main(int argc, char **argv) {
+  ivx::log::start("nina_view"); // her log through Theia's logger, Qt's and QML's messages with it (log/IvxLog.h)
   // this launch's activation token (GNOME's, for the app it launched): given to the window it raises, if one is open;
   // read before Qt does (its Wayland plugin takes it at the first activation)
   const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN", qEnvironmentVariable("DESKTOP_STARTUP_ID"));

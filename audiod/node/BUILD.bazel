@@ -61,7 +61,7 @@ cc_library(
 cc_static_library(
     name = "libaudio_node",
     visibility = ["//visibility:public"],
-    deps = [":node"],
+    deps = [":node", "//log:theia_sink"],
 )
 
 exports_files(["AudioNode.h"])

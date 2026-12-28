@@ -1,4 +1,5 @@
 #include "Hearing.h"
+#include "IvxLog.h"
 
 #include "TimerService.hh"
 
@@ -44,7 +45,7 @@ HearingLink::HearingLink(rt::TipcMux& mux, std::function<void(const QString&, bo
     };
     auto* bound = mux.bind_node(node_, KeyboardEar::kTipcType, KeyboardEar::kTipcInstance);
     if (!bound) {
-        std::fprintf(stderr, "TIPC gives the keyboard's voice key no address: it does nothing\n");
+        ivx::log::say(ivx::log::Warn, "TIPC gives the keyboard's voice key no address: it does nothing\n");
         return;
     }
     mux.register_cast<system_nina_page_PageState>(bound, node_);
@@ -113,7 +114,7 @@ bool HearingLink::say(Hearing wanted, QString* why) {
     *why = "Nina does not answer";
     rt::RemoteRef<NinaKeyboard, 0xd0495309u, 0u> nina;
     if (!nina.connect(500)) {
-        if (wanted == Hearing::On) std::fprintf(stderr, "voice key: Nina's keyboard node is not there\n");
+        if (wanted == Hearing::On) ivx::log::say(ivx::log::Warn, "voice key: Nina's keyboard node is not there\n");
         return false;
     }
     auto call = std::make_unique<system_nina_page_PageCall>();
@@ -126,11 +127,11 @@ bool HearingLink::say(Hearing wanted, QString* why) {
     if (!done && wanted == Hearing::On) {
         if (r.tag == rt::CallTag::Reply) {
             const QByteArray body(reinterpret_cast<const char*>(r.reply.body.bytes), int(r.reply.body.size));
-            std::fprintf(stderr, "voice key: Nina refuses, %d %.300s\n", int(r.reply.status), body.constData());
+            ivx::log::say(ivx::log::Warn, "voice key: Nina refuses, %d %.300s\n", int(r.reply.status), body.constData());
             // "dictate: nobody hears now: the microphone is off": the last of it is for the person.
             *why = QJsonDocument::fromJson(body).object()["error"].toString().section(": ", -1);
         } else {
-            std::fprintf(stderr, "voice key: no answer from Nina (%d)\n", int(r.tag));
+            ivx::log::say(ivx::log::Warn, "voice key: no answer from Nina (%d)\n", int(r.tag));
         }
     }
     return done;

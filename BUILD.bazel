@@ -2,3 +2,10 @@
 exports_files(["nina-qt/qt/qml/SettingsWeb.qml"])  # tests/node-plugin/same.sh
 
 exports_files(["MODULE.bazel"], visibility = ["//tests/theme:__pkg__"])  # plugin_colours_test: its plugin modules
+
+# Nina's view's sources, for //tests/invariants:log_through_theia_test
+filegroup(
+    name = "log_files",
+    srcs = glob(["nina-qt/qt/src/*.cpp", "nina-qt/qt/src/*.h"]),
+    visibility = ["//tests/invariants:__pkg__"],
+)

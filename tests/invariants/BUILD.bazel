@@ -14,3 +14,15 @@ py_test(
     ] + ["$(rootpaths %s)" % f for f in IVI_CORE],
     data = ["ivi_core_layout.allow", "//plugins/common:lib/CorePort.hh"] + IVI_CORE,
 )
+
+# Every process logs through Theia's logger (#14): nothing written to stderr past log/IvxLog.h in the System UI, IVI Core's
+# nodes and Nina's view, and their mains start it with their node's names.
+LOGGED = ["//:log_files", "//audiod:main.cpp", "//ivi-core:inv_files", "//ivi-core/node:inv_files", "//system-ui:log_files"]
+
+py_test(
+    name = "log_through_theia_test",
+    size = "small",
+    srcs = ["log_through_theia_test.py"],
+    args = ["$(rootpaths %s)" % f for f in LOGGED],
+    data = LOGGED,
+)

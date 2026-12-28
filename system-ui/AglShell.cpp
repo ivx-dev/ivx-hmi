@@ -2,6 +2,7 @@
 // The agl_shell part is taken over from meta-ivx-emu's ivx-shell (main.cpp,
 // Apache-2.0), which follows AGL's homescreen (apps/homescreen, Apache-2.0).
 #include "AglShell.h"
+#include "IvxLog.h"
 
 #include <QByteArray>
 #include <QGuiApplication>
@@ -55,7 +56,7 @@ void bound_fail(void* data, agl_shell*) {
 void app_state(void* data, agl_shell* shell, const char* app_id, uint32_t state) {
     auto* s = static_cast<State*>(data);
     static const char* names[] = {"started", "terminated", "activated", "deactivated"};
-    std::fprintf(stderr, "ivx-system-ui: %s %s\n", app_id, state < 4 ? names[state] : "?");
+    ivx::log::say(ivx::log::Info, "ivx-system-ui: %s %s\n", app_id, state < 4 ? names[state] : "?");
     if (s->component == app_id && (s->armed || s->window)) {  // floats over Home: never activated, that is for full windows
         if (state == AGL_SHELL_APP_STATE_STARTED) {
             s->window = true;
@@ -98,12 +99,12 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
     wl_display_roundtrip(display);
     wl_registry_destroy(reg);
     if (!state.shell) {
-        std::fprintf(stderr, "ivx-system-ui: agl_shell (v3+) not advertised, an ordinary window\n");
+        ivx::log::say(ivx::log::Warn, "ivx-system-ui: agl_shell (v3+) not advertised, an ordinary window\n");
         return NotOffered;
     }
     while (state.waiting && wl_display_dispatch(display) != -1) {}
     if (!state.bound) {
-        std::fprintf(stderr, "ivx-system-ui: agl_shell held by another shell client\n");
+        ivx::log::say(ivx::log::Warn, "ivx-system-ui: agl_shell held by another shell client\n");
         return Held;
     }
     QScreen* screen = home->screen() ? home->screen() : QGuiApplication::primaryScreen();
@@ -115,12 +116,12 @@ AglShell::Result AglShell::attach(QQuickWindow* home, std::function<void()> read
     home->show();
     auto* surface = static_cast<wl_surface*>(native->nativeResourceForWindow("surface", home));
     if (!state.output || !surface) {
-        std::fprintf(stderr, "ivx-system-ui: no output or surface for the background\n");
+        ivx::log::say(ivx::log::Warn, "ivx-system-ui: no output or surface for the background\n");
         return Held;
     }
     agl_shell_set_background(state.shell, surface, state.output);
     state.floatNext();
-    std::fprintf(stderr, "ivx-system-ui: background on %s (%dx%d)\n", qPrintable(screen->name()),
+    ivx::log::say(ivx::log::Info, "ivx-system-ui: background on %s (%dx%d)\n", qPrintable(screen->name()),
                  screen->size().width(), screen->size().height());
     // ready after Qt has finished its own setup, as AGL's homescreen does
     QTimer::singleShot(500, home, [display, ready = std::move(ready)] {

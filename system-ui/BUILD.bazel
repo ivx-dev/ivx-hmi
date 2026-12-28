@@ -2,6 +2,13 @@ load("//bazel:qt.bzl", "qt_build")
 
 exports_files(["CMakeLists.txt", "Fonts.h", "HomeColumn.h"])
 
+# What tests/invariants:log_through_theia_test reads: its sources.
+filegroup(
+    name = "log_files",
+    srcs = glob(["*.cpp", "*.h", "persona/*.cpp"]),
+    visibility = ["//tests/invariants:__pkg__"],
+)
+
 # What tests/theme reads: no colour outside Theme.qml.
 filegroup(
     name = "qml",
@@ -25,6 +32,7 @@ qt_build(
         "@noble_yaml//:ROOT",
         "//framework:wire",
         "//ivi-core:headers",
+        "//log:IvxLog.h",
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
         "//ivi-core/web",

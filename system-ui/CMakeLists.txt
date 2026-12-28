@@ -16,7 +16,7 @@ add_library(systemui STATIC
     AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod" "${CMAKE_CURRENT_SOURCE_DIR}/../log")
 target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network)
 if(DEFINED WIRE)
     # AUD's PipeWire backend needs the PipeWire client library (the pinned noble one).
@@ -84,7 +84,7 @@ endif()
 if(CORE_NODE)
     target_link_libraries(ivx-system-ui PRIVATE "${CORE_NODE}" systemui)
     target_link_options(ivx-system-ui PRIVATE -rdynamic "-Wl,--exclude-libs,libstdc++.a")
-    target_compile_definitions(ivx-system-ui PRIVATE IVX_PLUGIN_NODES)
+    target_compile_definitions(ivx-system-ui PRIVATE IVX_PLUGIN_NODES IVX_LOG_THEIA)  # IVX_LOG_THEIA: log/IvxLog.h, Theia's logger
 endif()
 if(TARGET core_web)
     set(CORE_WEB core_web)

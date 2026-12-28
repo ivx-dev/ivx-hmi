@@ -11,7 +11,7 @@ if(NOT CMAKE_BUILD_RPATH)  # Bazel's tests need theirs; nothing that is installe
 endif()
 
 add_library(audiod STATIC AudioService.cpp AudioService.h CaptureService.cpp CaptureService.h Port.cpp Port.h Wire.cpp Wire.h)
-target_include_directories(audiod PUBLIC . ../audio ../ivi-core)
+target_include_directories(audiod PUBLIC . ../audio ../ivi-core ../log)
 if(AUDIO)
     target_link_libraries(audiod PUBLIC "${IVI_CORE}" "${YAML_ROOT}/usr/lib/x86_64-linux-gnu/libyaml.a" "${AUDIO}"
         "${PIPEWIRE_ROOT}/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0" Qt6::Core)
@@ -32,7 +32,7 @@ endif()
 if(AUDIO_NODE)
     target_sources(audiod PRIVATE NodePort.cpp NodePort.h node/AudioNode.h)
     target_link_libraries(audiod PUBLIC "${AUDIO_NODE}")
-    target_compile_definitions(audiod PUBLIC IVX_AUDIO_NODE)
+    target_compile_definitions(audiod PUBLIC IVX_AUDIO_NODE IVX_LOG_THEIA)  # IVX_LOG_THEIA: log/IvxLog.h, Theia's logger
 endif()
 
 qt_add_executable(ivx-audiod main.cpp)

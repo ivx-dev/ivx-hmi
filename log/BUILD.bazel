@@ -1,0 +1,21 @@
+# A process's log through Theia's logger (IvxLog.h): the header for programs of Qt's, and Theia's half, linked where
+# Theia's runtime is (//ivi-core/node:libcore_node).
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+exports_files(["IvxLog.h", "TheiaSink.cc"])
+
+# The header: for code that has Qt already (IVI Core's nodes in the System UI)
+cc_library(
+    name = "ivx_log",
+    hdrs = ["IvxLog.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "theia_sink",
+    srcs = ["TheiaSink.cc"],
+    copts = ["-std=c++20", "-Wall", "-Wextra"],
+    visibility = ["//visibility:public"],
+    deps = ["@pero_theia//platform/runtime"],
+)

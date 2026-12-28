@@ -1,4 +1,5 @@
 #include "SupervisorWatch.h"
+#include "IvxLog.h"
 
 #include "NodeRef.hh"
 #include "system/supervisor/supervisor.pb.h"
@@ -84,7 +85,7 @@ SupervisorWatch::SupervisorWatch(std::function<void(const Processes&)> changed)
                   std::snprintf(which.name, sizeof which.name, "%s", name->second.c_str());
                   const auto r = rt::call<system_supervisor_ControlReply>(supervisor, which, 0, 1500);
                   if (r.tag != rt::CallTag::Reply || r.reply.status)
-                      std::fprintf(stderr, "the supervisor did not start %s again\n", which.name);
+                      ivx::log::say(ivx::log::Warn, "the supervisor did not start %s again\n", which.name);
               }
               ask();
               lock.lock();

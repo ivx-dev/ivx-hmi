@@ -283,6 +283,11 @@ qt_add_executable(tst_doorlook tests/tst_doorlook.cpp src/doorlook.h src/doorloo
 target_include_directories(tst_doorlook PRIVATE src)
 target_link_libraries(tst_doorlook PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME doorlook COMMAND tst_doorlook)
+# her log through Theia's logger (ivx-hmi log/IvxLog.h, #14)
+qt_add_executable(tst_log tests/tst_log.cpp)
+target_include_directories(tst_log PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../log)
+target_link_libraries(tst_log PRIVATE Qt6::Core Qt6::Qml Qt6::Test)
+add_test(NAME log COMMAND tst_log)
 # the swipe that moves a border of the car's screen, with few and late frames
 qt_add_executable(tst_swipe tests/tst_swipe.cpp)
 target_include_directories(tst_swipe PRIVATE ../../gesture)
@@ -363,4 +368,14 @@ if(_nina_qt_core_type STREQUAL "STATIC_LIBRARY")
       qt_import_plugins(${t} INCLUDE ${_nina_qt_plugins})
     endif()
   endforeach()
+endif()
+
+# Her log through Theia's logger (ivx-hmi log/IvxLog.h; the owner, 28 December 2026: every process logs through the log
+# service): with Theia's runtime where the build has it (the car's image, TheiaNode), else Theia's own stdio line.
+find_package(TheiaNode CONFIG QUIET)
+target_include_directories(ninaview PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../log)
+if(TheiaNode_FOUND)
+  target_sources(ninaview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../log/TheiaSink.cc)
+  target_link_libraries(ninaview PUBLIC theia::runtime)
+  target_compile_definitions(ninaview PUBLIC IVX_LOG_THEIA)
 endif()

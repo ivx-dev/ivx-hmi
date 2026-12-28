@@ -140,6 +140,25 @@ function(ivx_plugin_units name)
     endforeach()
 endfunction()
 
+# Where the plugin's process logs, through Theia's logger (the owner, 28 December 2026: every process logs through Theia's log
+# service): a build's choice, off unless IVX_PLUGIN_LOG names the folder of the logs (the emulator's /var/log/ivx; the Pi has
+# none until its logs have a limit). IVX_PLUGIN_LOG_LIMIT is what follows the file's path for Theia's file logger, as
+# ";max=1M;keep=4" (Theia 0.3.10). Read as variables, not arguments: an argument would be cut at its semicolons. The supervisor
+# gives the child's "logger" to the process as THEIA_LOGGER; the folder is made by the plugin's tmpfiles.d (plugin.cmake).
+function(ivx_plugin_logger out name)
+    set(text "")
+    if(IVX_PLUGIN_LOG)
+        if(NOT IVX_PLUGIN_LOG MATCHES "^(/[a-z0-9._-]+)+$")
+            message(FATAL_ERROR "IVX_PLUGIN_LOG: an absolute folder of lower-case letters, digits, . _ and -, not: ${IVX_PLUGIN_LOG}")
+        endif()
+        if(NOT "${IVX_PLUGIN_LOG_LIMIT}" MATCHES "^(;[a-z]+=[0-9A-Za-z]+)*$")
+            message(FATAL_ERROR "IVX_PLUGIN_LOG_LIMIT: what follows the log's path, as ;max=1M;keep=4, not: ${IVX_PLUGIN_LOG_LIMIT}")
+        endif()
+        set(text "\n      \"logger\": \"file:${IVX_PLUGIN_LOG}/ivx-${name}/ivx-${name}.log${IVX_PLUGIN_LOG_LIMIT}\",")
+    endif()
+    set(${out} "${text}" PARENT_SCOPE)
+endfunction()
+
 function(ivx_plugin_tree name)
     cmake_parse_arguments(P "" "PACKAGE;MANIFEST;LIBEXECDIR;OUT" "ENV" ${ARGN})
     foreach(key id version memory_mb)
@@ -157,6 +176,7 @@ function(ivx_plugin_tree name)
     list(JOIN families "\", \"" families)
     set(families "\"${families}\"")
     set(at ${P_LIBEXECDIR}/ivx/${name})
+    ivx_plugin_logger(logger ${name})
     set(env "\"THEIA_CONFIG\": \"${at}/${P_PACKAGE}.json\"")
     foreach(one IN LISTS P_ENV)
         if(NOT one MATCHES "^([A-Z][A-Z0-9_]*)=([^\"\\]*)$")
@@ -185,7 +205,7 @@ function(ivx_plugin_tree name)
       \"address_families\": [${families}],
       \"start_cmd\": [
         \"${at}/${P_PACKAGE}\"
-      ],
+      ],${logger}
       \"nodes\": [
         {
           \"name\": \"${P_PACKAGE}_plugin\",

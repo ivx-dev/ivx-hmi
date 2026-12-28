@@ -1,5 +1,7 @@
 load("//bazel:qt.bzl", "qt_build")
 
+exports_files(["main.cpp"])
+
 filegroup(
     name = "headers",
     srcs = ["AudioService.h", "CaptureService.h", "NodePort.h", "Port.h", "Wire.h", "//audiod/node:AudioNode.h"],
@@ -15,6 +17,7 @@ qt_build(
         "//audiod/node:libaudio_node",
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
+        "//log:IvxLog.h",
         "@noble_pipewire//:ROOT",
         "@noble_yaml//:ROOT",
     ],

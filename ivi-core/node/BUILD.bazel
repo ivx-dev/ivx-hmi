@@ -22,6 +22,7 @@ cc_library(
         "//dials:node",
         "//ivi-core:nodes",
         "//keyboard:node",
+        "//log:ivx_log",
         "//plugins/common:core_port",
         "//plugins/common:plugin",
         "@pero_theia//platform/proto:platform_protos",
@@ -43,7 +44,7 @@ cc_binary(
 cc_static_library(
     name = "libcore_node",
     visibility = ["//visibility:public"],
-    deps = [":node"],
+    deps = [":node", "//log:theia_sink"],
 )
 
 # Its sources and build files: //tests/invariants:ivi_core_layout_test reads that it is layout only (INV-2).

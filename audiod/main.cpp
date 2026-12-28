@@ -4,6 +4,7 @@
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
 //              [--audio-capture [--capture-state FILE]] [--call-state DIR]
 #ifdef IVX_AUDIO_NODE
+#include "IvxLog.h"
 #include "NodePort.h"
 #endif
 #include "Port.h"
@@ -44,6 +45,8 @@ QString peerUnit(int fd) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Its log through Theia's logger, Qt's messages with it (log/IvxLog.h; the owner, 28 December 2026)
+    ivx::log::start("audiod");
     QCoreApplication app(argc, argv);
     QCommandLineParser options;
     options.addOptions({{"socket", "The port.", "path", ivx::audio::wire::Socket},
@@ -66,9 +69,9 @@ int main(int argc, char** argv) {
 
     const auto installed = ivx::audio::readInstalled(
         ivx::pluginRoots(options.value("plugins"), options.value("installed"), ivx::readDevice(options.value("platform"))), options.value("services"));
-    for (const auto& problem : installed.problems) std::fprintf(stderr, "not used: %s\n", qPrintable(problem));
+    for (const auto& problem : installed.problems) ivx::log::say(ivx::log::Warn, "not used: %s", qPrintable(problem));
     ivx::audio::AudioService service("pipewire", installed.config, 0,
-                                     [](const QString& line) { std::fprintf(stderr, "%s\n", qPrintable(line)); });
+                                     [](const QString& line) { ivx::log::say(ivx::log::Info, "%s", qPrintable(line)); });
     std::unique_ptr<ivx::audio::CaptureService> capture;
     if (options.isSet("audio-capture"))
         capture = std::make_unique<ivx::audio::CaptureService>(installed.config, options.value("capture-state"),
@@ -80,7 +83,7 @@ int main(int argc, char** argv) {
 
     QString error;
     if (!port.listen(options.value("socket"), &error)) {
-        std::fprintf(stderr, "%s\n", qPrintable(error));
+        ivx::log::say(ivx::log::Error, "%s", qPrintable(error));
         return 1;
     }
 #ifdef IVX_AUDIO_NODE
@@ -88,7 +91,7 @@ int main(int argc, char** argv) {
     ivx::audio::NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
     node.callCard(service.pipewire());  // where a call is heard: the phone's Bluetooth card, on PipeWire
     node.callMute(service.pipewire(), options.value("call-state").toStdString());  // a call's mute, on the car's side
-    if (!node.listen(&error)) std::fprintf(stderr, "no port for plugin nodes: %s\n", qPrintable(error));
+    if (!node.listen(&error)) ivx::log::say(ivx::log::Warn, "no port for plugin nodes: %s", qPrintable(error));
 #endif
     return app.exec();
 }
