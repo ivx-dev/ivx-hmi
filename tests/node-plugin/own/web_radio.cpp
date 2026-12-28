@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
     };
     const QString card = "document.querySelector('nina-domain-card').shadowRoot.";
     CHECK(core->ask("close web-radio") == "gone" && core->ask("show web-radio full") == "ok");
-    CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 890 323") == "ok");
+    CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 940 323") == "ok");
     QTest::qWait(1500);
     CHECK(core->ask("grab web-radio radio-page") == "ok");
     // As in Live the picture is seen behind the card: IVI Core's, so nothing of the card's own lies over it.
@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
 
     // In the left pane: nothing is cut at the sides, and a finger scrolls to what is below.
     CHECK(core->ask("show web-radio pane") == "ok");
-    for (const char* size : {"455 400", "640 400", "910 400"}) {
+    for (const char* size : {"480 400", "640 400", "960 400"}) {
         CHECK(core->ask(QString("size web-radio ") + size) == "ok" && page("document.querySelector('nina-domain-card') !== null", "true"));
         QTest::qWait(700);
         core->ask(QString("grab web-radio radio-pane-") + QString(size).section(' ', 0, 0));

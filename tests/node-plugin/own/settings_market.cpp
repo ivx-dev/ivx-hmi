@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
     const auto pause = [&](int ms) { rig.wait([] { return false; }, ms); };
     const auto grab = [&](const char* name) { return core.ask(QString("grab settings ") + name) == "ok"; };
     // The car's middle, as on the screen there.
-    CHECK(core.ask("size settings 910 338") == "ok");
+    CHECK(core.ask("size settings 960 338") == "ok");
     const auto offer = [](const char* name, const char* version) { return QJsonObject{{"name", name}, {"category", "services/information"}, {"about", "the news, as they publish it"}, {"version", version}}; };
     shop.tell({{"there", true}, {"valid", true}, {"number", 1}, {"plugins", QJsonArray{offer("feeds", "0.1.0")}}});
     js("(location.reload(), 1)");

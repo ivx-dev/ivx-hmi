@@ -12,10 +12,10 @@ TestCase {
     name: "Car"
     when: windowShown
     visible: true
-    width: 370; height: 400
+    width: 320; height: 400
 
-    Component { id: carC; CarPanel { width: 370; height: 400 } }
-    Component { id: deskFaceC; FaceView { width: 370; height: 400 } }
+    Component { id: carC; CarPanel { width: 320; height: 400 } }
+    Component { id: deskFaceC; FaceView { width: 320; height: 400 } }
     property var car: null
 
     function shown(name) { const x = findChild(car, name); return !!x && x.visible; }
@@ -26,7 +26,7 @@ TestCase {
 
     function test_1_noBarTitleGlyphsOrTypingOfItsOwn() {
         car = createTemporaryObject(carC, tc);
-        compare(car.implicitWidth, 370); compare(car.implicitHeight, 400);
+        compare(car.implicitWidth, 320); compare(car.implicitHeight, 400);
         verify(!findChild(car, "top"), "not the desktop's top bar");
         verify(!shown("say"), "no typing: her voice the way in");
         verify(!shown("glyph-weather"), "no glyph for the card that is up");
@@ -58,7 +58,7 @@ TestCase {
         const xs = ["car-mic", "car-voice", "car-small"].map(n => findChild(car, n).mapToItem(car, 0, 0).x);
         verify(xs.every((x, i) => i === 0 || x > xs[i - 1]), "Live's order, then make small last: " + xs);
         compare(findChild(car, "car-bar").y, 0, "on her picture's top: no strip above it");
-        // her eyes are at a quarter of her height: her row, wrapped at 370 as Live's narrow card does, ends above them, and
+        // her eyes are at a quarter of her height: her row, wrapped at 320 for a long name as Live's narrow card does, ends above them, and
         // her picture is shown from its top
         verify(findChild(car, "car-bar").implicitHeight <= car.height * 0.25, "her row clear of her eyes: " + findChild(car, "car-bar").implicitHeight);
         const nm = findChild(car, "car-name");
@@ -97,7 +97,7 @@ TestCase {
         const chat = findChild(car, "chat");
         wait(100);
         verify(inside(chat), "the chat inside the panel");
-        verify(chat.width <= 370, "by its width");
+        verify(chat.width <= 320, "by its width");
     }
     function test_3_hiddenItsStreamRunsOn() {
         car = createTemporaryObject(carC, tc);
@@ -359,7 +359,7 @@ TestCase {
         told(was);
     }
     // Her first face waits for her panel, and not for ever
-    Component { id: faceC; FaceView { width: 370; height: 400; car: true; told: false } }
+    Component { id: faceC; FaceView { width: 320; height: 400; car: true; told: false } }
     function test_9f_herFirstFaceWaitsForHerPanel() {
         let v = createTemporaryObject(faceC, tc, { firstMs: 60000 });
         wait(150);
@@ -370,7 +370,7 @@ TestCase {
         compare(v.persona, "");
         tryVerify(() => v.persona === v.wanted, 2000, "a panel that says nothing: the day's");
     }
-    Component { id: anyFaceC; FaceView { width: 370; height: 400; told: false } }
+    Component { id: anyFaceC; FaceView { width: 320; height: 400; told: false } }
     function test_9g_inTheCarHerFirstFaceDoesNotWait() {
         let v = createTemporaryObject(anyFaceC, tc, { car: true });
         compare(v.persona, v.lookOn(new Date()), "the day's, before her panel has said anything");
@@ -991,7 +991,7 @@ TestCase {
         fresh();
         fake.push({ card: q("open") });
         fake.push({ replyDone: { said: "All right." } });
-        fake.push({ replyDone: { said: "The radio is ready, the station chosen, the volume where you left it on the last drive." } });
+        fake.push({ replyDone: { said: "The radio is ready, the volume where you left it." } });
         tryVerify(() => drawn("confirm-r-7") && Presenter.conversation.length === 3);
         const chat = findChild(car, "chat");
         tryVerify(() => after("confirm-r-7") > chat.height, 1000, "more than her chat's part: " + after("confirm-r-7") + " > " + chat.height);

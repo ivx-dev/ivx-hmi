@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
         const auto name = w.value(1), part = w.value(2);
         if (w[0] == "wished") return wished.isEmpty() ? "nothing" : wished;
         const auto fit = [&](const QString& room) {     // as the shell has them, beside Nina and with the margins of the middle
-            const int across = room == "third" ? 455 : room == "whole" ? 1280 : 910;
+            const int across = room == "third" ? 480 : room == "whole" ? 1280 : 960;
             views[name]->setX(0);
             views[name]->setSize(views[name]->property("kind") == "pane" ? QSizeF(across, 400) : QSizeF(across - 16, 326));
         };

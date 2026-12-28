@@ -252,6 +252,27 @@ int main(int argc, char** argv) {
     }
     shot("menus-cabin-wide");
     std::puts("PASS MB-09 the bar fits 1280 with a menu open a level down, beside the clock and Nina's orb");
+    // And in the three quarters beside her panel: each menu, a level down too, whole beside the clock, nothing scrolled.
+    host.restore();
+    CHECK(wait([&] { return host.projection().appliedPersona && rect("topBar").width() == 960; }));
+    const auto whole = [&](const char* id) {
+        return settled(id) && wait([&] { return rect("launchers").contains(rect(QString("launcher.") + id)) && rect("launchers").contains(rect("launcher.settings")); }) &&
+               rect("launcher.home").right() <= rect("launchers").x() && rect("clock").x() > rect("launchers").right() && rect("clock").right() <= 960;
+    };
+    for (const char* id : {"test-music", "test-navigation"}) {
+        CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && !expanded("test-music") && !expanded("test-navigation"); }));
+        CHECK(click(QString("launcher.") + id) && wait([&] { return expanded(id); }) && whole(id));
+        shot(QString(id) == "test-music" ? "menus-agenda-beside" : "menus-cabin-beside");
+        CHECK(click(QString("launcher.") + id + (QString(id) == "test-music" ? ".calendar" : ".seats")) && whole(id));
+        shot(QString(id) == "test-music" ? "menus-calendar-beside" : "menus-seats-beside");
+    }
+    host.settings();
+    CHECK(wait([&] { return host.mode() == "settings" && expanded("settings"); }) && whole("settings"));
+    shot("menus-settings-beside");
+    CHECK(click("launcher.test-navigation") && opens("test-navigation.full", "seats"));
+    host.minimize();
+    CHECK(wait([&] { return !host.projection().appliedPersona && rect("topBar").width() == 1280; }));
+    std::puts("PASS MB-12 beside Nina's panel each menu is whole in the 960 there are, a level down too");
 
     // A page asks for a node of its own menu (model.askView), as Cabin does when its doors open by Nina's word: the page and the
     // menu move together. Not a node of its tree, nor while it is not up: nothing changes.

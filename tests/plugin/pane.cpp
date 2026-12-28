@@ -160,29 +160,29 @@ int main(int argc, char** argv) {
             if (!so) qCritical() << "not" << left << middle << nina << "but" << shell.item("pane")->isVisible() << shell.item("pane")->width() << shell.layout.application() << shell.host.projection().appliedPersona;
             return so;
         };
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         swipe(1, 600);  // the middle: Nina is small, and open again
         CHECK(stands(640, 640, false));
         swipe(1, 800);
         CHECK(stays(Size::Container, 200) && stands(640, 640, false));
         swipe(-1, 1000);
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         swipe(-1, 700);  // she is open: no other border moves
-        CHECK(stays(Size::Container, 200) && stands(455, 455, true));
+        CHECK(stays(Size::Container, 200) && stands(480, 480, true));
         swipe(1);  // the left one: over the middle, then over Nina too, and back
-        CHECK(stands(910, 0, true));
+        CHECK(stands(960, 0, true));
         swipe(1);
         CHECK(stands(1280, 0, false));
         swipe(1);
         CHECK(stands(1280, 0, false));
         shell.host.select("radio.full", "persona");  // a card needs room: what was pushed small comes back meanwhile
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         shell.host.close({}, "persona");
         CHECK(wait([&] { return shell.layout.pane() == Size::Over; }, 2500) && stands(1280, 0, false));
         swipe(-1);
-        CHECK(stands(910, 0, true));
+        CHECK(stands(960, 0, true));
         swipe(-1);
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         shell.host.minimize();  // small by the person: she stays so, whatever the left one does
         CHECK(stands(640, 640, false));
         swipe(1);
@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
         CHECK(stands(640, 640, false));
         CHECK(at("orb").x() > 0);
         swipe(-1, at("orb").x());  // and by her sign she is open
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         // Her sign is small: one finger is on it and the other beside it, or both beside it. It is hers all the same.
         const auto from_sign = [&](const char* sign, QPoint second) {
             const QPoint a = at(sign), b = a + second, way(-120, 0);
@@ -205,38 +205,38 @@ int main(int argc, char** argv) {
             shell.host.minimize();
             CHECK(stands(640, 640, false));
             from_sign("orb", second);
-            CHECK(stands(455, 455, true));
+            CHECK(stands(480, 480, true));
             swipe(1);
-            CHECK(stands(910, 0, true));
+            CHECK(stands(960, 0, true));
             shell.host.minimize();
             CHECK(stands(1280, 0, false));
             from_sign("pane.nina", second);
-            CHECK(stands(910, 0, true));
+            CHECK(stands(960, 0, true));
             swipe(-1);
-            CHECK(stands(455, 455, true));
+            CHECK(stands(480, 480, true));
         }
         const QPoint from(300, 200), to(450, 205);  // Ctrl and a drag of the mouse: the same step
         QTest::mousePress(shell.window, Qt::LeftButton, Qt::ControlModifier, from);
         QTest::mouseRelease(shell.window, Qt::LeftButton, Qt::ControlModifier, to);
-        CHECK(stands(910, 0, true));
+        CHECK(stands(960, 0, true));
         QTest::mousePress(shell.window, Qt::LeftButton, Qt::ControlModifier, to);
         QTest::mouseRelease(shell.window, Qt::LeftButton, Qt::ControlModifier, from);
-        CHECK(stands(455, 455, true));
+        CHECK(stands(480, 480, true));
         // Every source, the same result for the same step.
         const std::vector<std::pair<const char*, std::function<void(int)>>> sources{
             {"fingers", [&](int by) { swipe(by); }},
             {"a message", [&](int by) { shell.host.step("left", by > 0 ? "right" : "left"); }}};
         for (const auto& [name, step] : sources) {
             step(1);
-            CHECK(stands(910, 0, true));
+            CHECK(stands(960, 0, true));
             step(1);
             CHECK(stands(1280, 0, false));
             step(-1);
-            CHECK(stands(910, 0, true));
+            CHECK(stands(960, 0, true));
             step(-1);
-            CHECK(stands(455, 455, true));
+            CHECK(stands(480, 480, true));
             step(-1);
-            CHECK(stands(0, 910, true) && tap("launcher.test-radio") && stands(455, 455, true));
+            CHECK(stands(0, 960, true) && tap("launcher.test-radio") && stands(480, 480, true));
         }
         CHECK(!shell.host.step("left", "up") && !shell.host.step("home", "left"));
         std::puts("PASS UI-PR-09 a swipe moves its border on every window and its opposite leads back; pushed small she comes back, small by the person not; fingers, mouse and a message alike");
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
         const auto left = [&] { return shell.layout.paneShown() ? shell.host.pane() : QString(); };
         const auto middle = [&] { return shell.host.mode() == "full" ? shell.host.active().section('.', 0, 0) : shell.host.mode(); };
         const auto stands = [&](const char* l, const char* m, bool nina) {
-            const int all = nina ? 910 : 1280, beside = *l ? all / 2 : all;
+            const int all = nina ? 960 : 1280, beside = *l ? all / 2 : all;
             const bool so = wait([&] {
                 const auto* full = shell.host.full();
                 return left() == l && middle() == m && shell.layout.pane() != Size::Over && shell.host.projection().appliedPersona == nina && shell.layout.application().width() == beside &&
@@ -489,7 +489,7 @@ int main(int argc, char** argv) {
     CHECK(word({Wish::Fold}, Outcome::NothingThere) && word({Wish::Larger}, Outcome::NothingThere));
     CHECK(word({Wish::Show, "test-radio"}, Outcome::Done) && shell.layout.pane() == Size::Container && place(after, "test-radio") == Place::Left);
     CHECK(word({Wish::Larger}, Outcome::Done) && shell.layout.pane() == Size::Over && word({Wish::Larger}, Outcome::Done) && shell.item("pane")->width() == 1280 && word({Wish::Larger}, Outcome::AtItsLargest));
-    CHECK(word({Wish::Smaller}, Outcome::Done) && shell.item("pane")->width() == 910 && shell.layout.pane() == Size::Over);
+    CHECK(word({Wish::Smaller}, Outcome::Done) && shell.item("pane")->width() == 960 && shell.layout.pane() == Size::Over);
     CHECK(place(vehicle->stands, "test-radio") == Place::LeftLarge && !vehicle->stands.home);
     CHECK(word({Wish::Show, " RADIO "}, Outcome::Done) && shell.host.active() == "radio.full" && shell.layout.pane() == Size::Container);
     CHECK(place(after, "radio") == Place::Middle && place(after, "test-radio") == Place::Left);

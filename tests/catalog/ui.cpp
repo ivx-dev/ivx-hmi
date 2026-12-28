@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
     QQmlEngine engine;
     QQuickWindow window;
     window.setColor("#0b0d10");
-    window.resize(910, 1000);
+    window.resize(960, 1000);
     Model model;
     QQmlComponent sheet(&engine, QUrl::fromLocalFile(QFileInfo(argv[1]).absoluteFilePath())), around(&engine);
     around.loadFromModule("IVX.Catalog", "Frame");
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
     CHECK(frame);
     frame->setParentItem(window.contentItem());
     frame->setPosition({10, 10});
-    frame->setSize({890, 980});
+    frame->setSize({940, 980});
     window.show();
     CHECK(QTest::qWaitForWindowExposed(&window));
 
@@ -330,7 +330,7 @@ int main(int argc, char** argv) {
     CHECK(frame);
     frame->setParentItem(window.contentItem());
     frame->setPosition({10, 10});
-    frame->setSize({890, 420});
+    frame->setSize({940, 420});
     const auto there = [&](const QString& name) { return QTest::qWaitFor([&] { return visual(name) != nullptr; }, 3000); };
     CHECK(there("x.set.feed"));
     shot("settings");

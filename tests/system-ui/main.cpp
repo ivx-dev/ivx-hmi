@@ -168,15 +168,18 @@ int main(int argc, char** argv) {
     CHECK(shell.load());
     CHECK(QTest::qWaitForWindowExposed(shell.window));
     CHECK(shell.window->width() == 1280 && shell.window->height() == 400);
-    CHECK(wait([&] { return rect("application") == QRect(0, 62, 910, 338); }));
-    CHECK(rect("topBar") == QRect(0, 0, 910, 62));
-    CHECK(rect("persona") == QRect(910, 0, 370, 400));
+    CHECK(wait([&] { return rect("application") == QRect(0, 62, 960, 338); }));
+    CHECK(rect("topBar") == QRect(0, 0, 960, 62));
+    CHECK(rect("persona") == QRect(960, 0, 320, 400));
+    // Nina's part is a quarter of the screen, computed from it.
+    static_assert(ivx::ui::ninasWidth(1280) == 320 && ivx::ui::ninasWidth(1920) == 480);
+    CHECK(shell.layout.personaWidth() * 4 == shell.window->width());
     CHECK(host.mode() == "home" && host.policy() == "L8 reference (deterministic)");
     CHECK(projection().desiredPersona && projection().appliedPersona && !projection().pending);
     shot("p01-home-empty");
     // Nina starts with L8 and covers her region under the System UI's header.
     CHECK(wait([&] { return nina.ready() && nina.shown(); }));
-    CHECK(region().size() == QSize(370, 400) && region().topLeft() == shell.window->position() + QPoint(910, 0));
+    CHECK(region().size() == QSize(320, 400) && region().topLeft() == shell.window->position() + QPoint(960, 0));
     CHECK(wait([&] { return nina.appliedRect() == region(); }));
     CHECK(item("persona.fallback")->property("text").toString().isEmpty());
     const auto ninaPid = nina.pid();
@@ -210,8 +213,8 @@ int main(int argc, char** argv) {
         CHECK(checked.contains("libEGL") && checked.contains("libQt6Gui"));
     }
     CHECK(ninaPid > 0 && ninaPid != app.applicationPid());
-    std::puts("PASS NINA-P01 the persona component starts with L8 and covers 370x400 at (910,0)");
-    std::puts("PASS UI-P01 1280x400 surface, main 910 + persona 370, top bar 64; L8 starts at Home, Nina expanded");
+    std::puts("PASS NINA-P01 the persona component starts with L8 and covers 370x400 at (960,0)");
+    std::puts("PASS UI-P01 1280x400 surface, main 960 + persona 320, top bar 62; L8 starts at Home, Nina expanded");
 
     // UI-P02: launcher entries come from the registry; no shell edits.
     CHECK(!item("launcher.radio"));
@@ -245,7 +248,7 @@ int main(int argc, char** argv) {
     CHECK(shown(host.full()) == "100.9 MHz" && projection().activity == "activity:radio");
     CHECK(!environment(core.backendPid("radio")).isEmpty());
     CHECK(!hasPrefix(environment(core.backendPid("radio")), "NINA_"));  // her credential is hers alone
-    CHECK(rect("fullSlot") == QRect(10, 62, 890, 323));
+    CHECK(rect("fullSlot") == QRect(10, 62, 940, 323));
     shot("p03-full-radio");  // state C: full native app, Nina expanded
     CHECK(click("launcher.home"));
     CHECK(wait([&] { return host.mode() == "home" && host.card("radio"); }));
@@ -264,7 +267,7 @@ int main(int argc, char** argv) {
     // UI-P04 / L8-P05: minimize and restore Nina; the mic restores the panel only.
     // Nina Live's tabs and nothing else in their row but the time; her orb only while she is small.
     for (const char* gone : {"mic", "volume", "volume.mute", "status", "audio.backend"}) CHECK(!item(gone));
-    CHECK(!item("orb")->isVisible() && rect("clock").right() < 910 && rect("clock").x() > rect("launcher.settings").right());
+    CHECK(!item("orb")->isVisible() && rect("clock").right() < 960 && rect("clock").x() > rect("launcher.settings").right());
     CHECK(rect("launcher.home").right() < rect("launchers").x() + 1);
     CHECK(rect("launcher.home").y() == rect("launcher.settings").y());
     for (const char* plugin : {"launcher.receiver", "launcher.radio"}) CHECK(rect("launcher.settings").x() > rect(plugin).right());
@@ -273,17 +276,17 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return host.mode() == "home" && !projection().pending && host.card("radio"); }));
     CHECK(rect("launcher.home").height() == 43 || rect("launcher.home").height() == 42);
     // Home is a column: a card is as wide as the page and as high as it says, and the page scrolls.
-    CHECK(rect("home") == QRect(10, 62, 890, 323));
+    CHECK(rect("home") == QRect(10, 62, 940, 323));
     auto* radioCard = host.card("radio");
-    CHECK(radioCard->position() == QPointF() && radioCard->width() == 890 && radioCard->height() == 158);
+    CHECK(radioCard->position() == QPointF() && radioCard->width() == 940 && radioCard->height() == 158);
     radioCard->setImplicitHeight(700);
     CHECK(wait([&] { return radioCard->height() == 700 && item("home.bar")->isVisible(); }));
     CHECK(item("home.page")->property("contentHeight").toReal() == 700);
     radioCard->setImplicitHeight(20);  // never lower than Live's 64
     CHECK(wait([&] { return radioCard->height() == 80 && !item("home.bar")->isVisible(); }));
     using ivx::ui::homeColumn;
-    CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 890, 10) ==
-          QList<QRectF>({{0, 0, 890, 100}, {0, 110, 440, 90}, {450, 110, 440, 90}, {0, 210, 890, 70}, {0, 290, 890, 50}}));
+    CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 940, 10) ==
+          QList<QRectF>({{0, 0, 940, 100}, {0, 110, 465, 90}, {475, 110, 465, 90}, {0, 210, 940, 70}, {0, 290, 940, 50}}));
     // More buttons than fit (a long title stands for them): the one in front is moved into sight, and
     // Home stays where it is.
     CHECK(!item("policy") && item("launcher.radio")->property("icon").toString() == "radio");
@@ -373,8 +376,8 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return host.active() == "radio.full"; }) && !projection().appliedPersona);
     CHECK(wait([&] { return rect("fullSlot") == QRect(10, 62, 1260, 323); }));
     CHECK(swap());
-    CHECK(wait([&] { return rect("persona") == QRect(910, 0, 370, 400); }));
-    CHECK(wait([&] { return rect("application") == QRect(0, 62, 910, 338); }));
+    CHECK(wait([&] { return rect("persona") == QRect(960, 0, 320, 400); }));
+    CHECK(wait([&] { return rect("application") == QRect(0, 62, 960, 338); }));
     CHECK(shell.layout.descriptor().persona == rect("persona"));
     CHECK(wait([&] { return projection().appliedPersona; }));  // once Nina's window shows again
     CHECK(projection().layoutRevision > minimizedRevision);
@@ -579,7 +582,7 @@ int main(int argc, char** argv) {
         CHECK(typing());
         {   // The on-screen keyboard: parked only, beside Nina's panel; its voice key is her core's hearing.
             constexpr auto Off = ivx::Hearing::Off, On = ivx::Hearing::On, None = ivx::Hearing::None;
-            CHECK(keys.allowed && keys.voiceAllowed && keys.room == QSizeF(910, 200));
+            CHECK(keys.allowed && keys.voiceAllowed && keys.room == QSizeF(960, 200));
             const auto asked = [&](ivx::Hearing last) { return !nodes->heard.isEmpty() && nodes->heard.takeLast() == int(last); };
             keys.setVoiceOn(true);
             CHECK(asked(On));
@@ -605,7 +608,7 @@ int main(int argc, char** argv) {
             host.minimize();
             CHECK(wait([&] { return keys.room == QSizeF(1280, 200); }));
             host.restore();
-            CHECK(wait([&] { return keys.room == QSizeF(910, 200) && !projection().pendingPersona; }));
+            CHECK(wait([&] { return keys.room == QSizeF(960, 200) && !projection().pendingPersona; }));
             // It lifts the page for a field; what the shell measures, and her window, stay where they are.
             const auto place = shell.persona.region();
             shell.window->contentItem()->setY(-120);

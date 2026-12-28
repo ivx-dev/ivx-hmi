@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
     CHECK(press("head") && wait([&] { return shell.host.active() == "web-radio.full"; }));
     view = shell.host.full();
     CHECK(shell.host.stack().size() == 1);
-    CHECK(wait([&] { return part("close") && part("close")->mapRectToScene(part("close")->boundingRect()).right() <= 890; }));
+    CHECK(wait([&] { return part("close") && part("close")->mapRectToScene(part("close")->boundingRect()).right() <= 940; }));
     CHECK(press("close"));
     CHECK(wait([&] { return shell.host.mode() == "home"; }));
     CHECK(shell.host.stack().isEmpty() && wait([&] { return (view = shell.host.card("web-radio")); }));

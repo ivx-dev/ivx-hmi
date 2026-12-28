@@ -67,8 +67,8 @@ is added in Nina Live alone, drawn to the same frame. `tests/tst_fit.qml` holds 
 
 ## Her car panel (`-DNINA_QT_CAR=ON`)
 
-A car's System UI hosts her panel as an item: `CarPanel` (module `Nina`), 370×336, the right column of a 1280×400
-display under the System UI's own title bar. Her face and conversation, compact; her tools' cards over her face; no top
+A car's System UI hosts her panel as an item: `CarPanel` (module `Nina`), 320×400, the right quarter of a 1280×400
+display. Her face and conversation, compact; her tools' cards over her face; no top
 bar, pages, glyphs or typing of its own; hidden (minimized), her stream and state run on. Tab, Backtab and Return move
 through its controls (a dial).
 
@@ -81,7 +81,7 @@ System UI imports `Nina` and places `CarPanel`; the module makes its own connect
 (her core's panel, `unix:/path` or `host:port`), `NINA_TOKEN`, `NINA_ASSETS` (her www: personas/, nina-icons.js).
 
     import Nina
-    CarPanel { x: 910; y: 64; width: 370; height: 336 }
+    CarPanel { x: 960; y: 0; width: 320; height: 400 }
 
 `nina-car` shows it by itself and renders it (both builds):
 

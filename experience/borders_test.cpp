@@ -41,12 +41,17 @@ struct Screen {
 int main() {
     std::string here;
     // The table of the rectangles.
-    const std::map<std::pair<int, bool>, std::tuple<int, int, int>> table{{{0, true}, {0, 910, 370}}, {{0, false}, {0, 1280, 0}}, {{1, true}, {455, 455, 370}},
-                                                                         {{1, false}, {640, 640, 0}}, {{2, true}, {910, 0, 370}}, {{2, false}, {1280, 0, 0}}};
+    const std::map<std::pair<int, bool>, std::tuple<int, int, int>> table{{{0, true}, {0, 960, 320}}, {{0, false}, {0, 1280, 0}}, {{1, true}, {480, 480, 320}},
+                                                                         {{1, false}, {640, 640, 0}}, {{2, true}, {960, 0, 320}}, {{2, false}, {1280, 0, 0}}};
     for (const auto& [at, widths] : table) {
-        const auto s = space({at.first, at.second}, 1280, 370);
+        const auto s = space({at.first, at.second}, 1280, 320);
         CHECK(std::tuple(s.left.width, s.middle.width, s.nina.width) == widths);
         CHECK(s.left.x == 0 && s.middle.x == s.left.width && s.nina.x == s.middle.x + s.middle.width && s.nina.x + s.nina.width == 1280);
+    }
+
+    {   // A screen of 1920: Nina's quarter is 480, and the other two share the rest.
+        const auto s = space({1, true}, 1920, 480);
+        CHECK(std::tuple(s.left.width, s.middle.width, s.nina.x, s.nina.width) == std::tuple(720, 720, 1440, 480));
     }
 
     const std::vector<Step> steps{{Window::Left, Way::Left}, {Window::Left, Way::Right}, {Window::Middle, Way::Left}, {Window::Middle, Way::Right}, {Window::Nina, Way::Left}, {Window::Nina, Way::Right}};
@@ -88,7 +93,7 @@ int main() {
                 CHECK(is.at.left <= 2 && is.at.left >= 0);
                 if (!moved) { CHECK(is.key() == was.key()); continue; }
                 // Its border went the way of the hand.
-                const auto a = space(was.at, 1280, 370), b = space(is.at, 1280, 370);
+                const auto a = space(was.at, 1280, 320), b = space(is.at, 1280, 320);
                 const int went = is.at.nina != was.at.nina ? b.nina.x - a.nina.x : b.middle.x - a.middle.x;
                 CHECK(went * by > 0);
                 // The opposite leads back, on the same window; a window folded away has no place for a finger.

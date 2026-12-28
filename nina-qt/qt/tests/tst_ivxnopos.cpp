@@ -129,20 +129,20 @@ private slots:
     QQuickWindow w;
     IvxControl c(&w, pipe_[0], out_, [] {}, nopos);
     c.ready("ivx-nina");
-    c.line("place 1 910 64 370 336 1");
+    c.line("place 1 960 64 320 336 1");
     QTRY_COMPARE(lines().size(), 2);
     c.line("place 2 0 0 0 0 0");
     c.line("place 3 0 0 640 200 1");
     QTRY_COMPARE(lines().size(), 4);
     const QList<QByteArray> l = lines();
     if (nopos) {
-      QCOMPARE(l, (QList<QByteArray>{"ivx.persona/1 ready ivx-nina nopos", "applied 1 - - 370 336 1", "applied 2 - - 0 0 0",
+      QCOMPARE(l, (QList<QByteArray>{"ivx.persona/1 ready ivx-nina nopos", "applied 1 - - 320 336 1", "applied 2 - - 0 0 0",
                                      "applied 3 - - 640 200 1"}));
     } else {
       // off Wayland, her window's own position (a window in this process, not framed as nina-car's: numbers, the
       // place's exactly is tst_ivx's)
       QCOMPARE(l[0], QByteArray("ivx.persona/1 ready ivx-nina"));
-      const QRegularExpression shown("^applied (1|3) -?\\d+ -?\\d+ (370 336|640 200) 1$");
+      const QRegularExpression shown("^applied (1|3) -?\\d+ -?\\d+ (320 336|640 200) 1$");
       QVERIFY2(shown.match(QString::fromUtf8(l[1])).hasMatch(), l[1].constData());
       QCOMPARE(l[2], QByteArray("applied 2 0 0 0 0 0"));
       QVERIFY2(shown.match(QString::fromUtf8(l[3])).hasMatch(), l[3].constData());

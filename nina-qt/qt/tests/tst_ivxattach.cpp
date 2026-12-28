@@ -68,8 +68,8 @@ private slots:
     say("speaks 3");
     say("speaks 4");
     QVERIFY(heard("state hearing") && heard("look dark") && heard("daynight night"));
-    say("place 1 910 64 370 336 1");
-    QVERIFY(heard("applied 1 910 64 370 336 1"));
+    say("place 1 960 64 320 336 1");
+    QVERIFY(heard("applied 1 960 64 320 336 1"));
     QVERIFY(w.isVisible() && c.asks());
     her_->abort(); // the System UI ended
     QVERIFY(QTest::qWaitFor([&] { return !w.isVisible(); }, 2000)); // gone for the compositor
@@ -82,8 +82,8 @@ private slots:
     say("speaks 2");
     say("speaks 4");
     QVERIFY(heard("state hearing") && heard("look dark") && heard("daynight night"));
-    say("place 2 910 64 370 336 1");
-    QVERIFY(heard("applied 2 910 64 370 336 1") && w.isVisible());
+    say("place 2 960 64 320 336 1");
+    QVERIFY(heard("applied 2 960 64 320 336 1") && w.isVisible());
     QCOMPARE(stopped, -1);
   }
 
@@ -102,12 +102,12 @@ private slots:
     say("speaks 2");
     say("pointers");
     say("pointer 1");
-    say("place 1 910 64 370 336 1");
-    QVERIFY(heard("applied 1 910 64 370 336 1"));
+    say("place 1 960 64 320 336 1");
+    QVERIFY(heard("applied 1 960 64 320 336 1"));
     QCOMPARE(told, 0); // not its word
     say("pointer");
-    say("place 2 910 64 370 336 1");
-    QVERIFY(heard("applied 2 910 64 370 336 1") && w.isVisible());
+    say("place 2 960 64 320 336 1");
+    QVERIFY(heard("applied 2 960 64 320 336 1") && w.isVisible());
     QCOMPARE(told, 1);
     QCOMPARE(stopped, -1);
   }
@@ -141,8 +141,8 @@ private slots:
     QVERIFY(heard("ivx.persona/1 ready ivx-nina"));
     QTest::qWait(200);
     QVERIFY(!w.isVisible());
-    say("place 1 0 0 370 400 0"); // hidden: applied at once, still unseen
-    QVERIFY(heard("applied 1 0 0 370 400 0") && !w.isVisible());
+    say("place 1 0 0 320 400 0"); // hidden: applied at once, still unseen
+    QVERIFY(heard("applied 1 0 0 320 400 0") && !w.isVisible());
   }
 };
 

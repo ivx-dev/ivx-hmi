@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
     std::puts("PASS AG-05 her process is killed: the list is there again; on Home the next three, or one line");
 
     // A small card on Home, its line and no page under it: with much memory the pages' process is a new one, and the line stays.
-    CHECK(core.ask("close agenda") == "gone" && rig.show(mine, "card") && core.ask("size agenda 441 55") == "ok" && says("ivx.available", "true"));
+    CHECK(core.ask("close agenda") == "gone" && rig.show(mine, "card") && core.ask("size agenda 465 55") == "ok" && says("ivx.available", "true"));
     const auto process = Rig::renderers();
     const auto words = core.ask("text agenda agenda.line");
     js("(globalThis.eaten = Array.from({length: 16}, () => new Float64Array(1 << 20).fill(1)), 1)");

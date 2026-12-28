@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     const auto is = [&](const char* state, int ms = 40000) { return Rig::wait([&] { return js("info.playerState") == state; }, ms); };
     const auto at_ = [&] { return js("info.currentTime ?? 0").toDouble(); };
     const auto rest = [](int ms) { Rig::wait([] { return false; }, ms); };
-    CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("size videos 441 270") == "ok");
+    CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("size videos 465 270") == "ok");
     listen();
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }));
     const bool plays = is("1");
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     CHECK(is("1", 5000));
     for (const char* kind : {"full", "card", "pane", "card", "full"}) {
         const double before = at_();
-        CHECK(rig.core->ask(QString("move videos %1 60").arg(kind)) == "ok" && rig.core->ask(QString(kind) == "card" ? "size videos 441 270" : QString(kind) == "pane" ? "size videos 455 400" : "size videos 892 322") == "ok");
+        CHECK(rig.core->ask(QString("move videos %1 60").arg(kind)) == "ok" && rig.core->ask(QString(kind) == "card" ? "size videos 465 270" : QString(kind) == "pane" ? "size videos 480 400" : "size videos 892 322") == "ok");
         rest(6000);
         const double went = at_() - before;
         std::printf("to %s: from %.1f on by %.1f s in 6\n", kind, before, went);

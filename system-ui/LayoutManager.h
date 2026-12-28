@@ -11,6 +11,10 @@ namespace ivx::ui {
 // leaves; over the middle too.
 enum class PaneSize { Folded, Container, Over };
 
+// Nina's area is a quarter of a landscape screen's width, over its whole height (the owner, 28 December 2026: "25% - seems to
+// be rule on landscape screen"): 320 of 1280x400, where her picture is seen whole, and 480 of 1920x720.
+constexpr int ninasWidth(int screen) { return screen / 4; }
+
 // Owns the shell layout requests and the last measured geometry (prototype §2, initial geometry fixture).
 class LayoutManager : public QObject {
     Q_OBJECT
@@ -26,7 +30,7 @@ class LayoutManager : public QObject {
     Q_PROPERTY(bool captureGranted READ captureGranted CONSTANT FINAL)
 
 public:
-    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = 370;
+    static constexpr int Width = 1280, Height = 400, TopBar = 62, PersonaWidth = ninasWidth(Width);
 
     void attach(QQuickItem* root) {
         root_ = root;

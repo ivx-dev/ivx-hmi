@@ -1,6 +1,7 @@
-// CarPanel: her panel in a car's System UI (ivx; the owner, 2026-12-23: "370 x 400 is the right proportion for Nina"): the
-// right column of its 1280×400 display, 370×400, her own window from the top of the display to its bottom. Her picture
-// over the whole of it, her face whole and not stretched (FaceView car: covered, from its top); on her picture what Nina
+// CarPanel: her panel in a car's System UI (ivx): the right quarter of its display (the owner, 2026-12-28, in
+// place of 23 December's 370: "25% - seems to be rule on landscape screen"), 320×400 of 1280×400, her own window from
+// the top of the display to its bottom; the size is the System UI's to give. Her picture over the whole of it, her face
+// whole and not stretched (FaceView film); on her picture what Nina
 // Live's card has (nina-card.js .top): her orb, her name and state, her microphone and her voice, and for the car Home
 // and the button that makes her small (asked of the System UI: Presenter.askHost). Her conversation, compact, under her
 // face; the glyphs of docked cards on her left edge. No card over her face: a card is drawn in the System UI's cards'
@@ -13,7 +14,7 @@ import QtQuick.Controls.Basic
 Control {
     id: car
     objectName: "car-panel"
-    implicitWidth: 370
+    implicitWidth: 320
     implicitHeight: 400
     padding: 0
     focusPolicy: Qt.NoFocus

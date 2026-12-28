@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     CHECK(core->ask(graphs("bottom <= innerHeight")) == "true" && core->ask(graphs("height").replace("s.height", "s.height > 250")) == "true");
     QTest::qWait(500);
     CHECK(core->ask("grab weather forecast") == "ok");
-    CHECK(core->ask("size weather 890 323") == "ok");  // the room that the car has beside Nina's panel
+    CHECK(core->ask("size weather 940 323") == "ok");  // the room that the car has beside Nina's panel
     QTest::qWait(1000);
     CHECK(core->ask("grab weather forecast-car") == "ok");
     // Beside the left pane, at half that width: its words are whole, the caution is under them, and neither is under the cross.

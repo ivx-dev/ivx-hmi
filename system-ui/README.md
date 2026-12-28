@@ -7,7 +7,7 @@ It runs at 1280×400.
 | Part | Role |
 |---|---|
 | [`FeatureModel`](FeatureModel.h) | Core's registry as a QML list model, with a revision. It updates in place while the set of features is unchanged. |
-| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 910 wide, Nina 370, tabs 62. Minimized: main area 1280. The left pane takes half of that (455, or 640). |
+| [`LayoutManager`](LayoutManager.h) | Requests the fixture geometry and measures the attached Qt scene for feedback. Expanded: main area 960 wide, Nina 320, tabs 62. Minimized: main area 1280. The left pane takes half of that (480, or 640). |
 | [`PresentationHost`](PresentationHost.h) | L7's side of the L8 boundary. It turns gestures into intents and executes L8's decisions (Core readiness, then QML attachment and layout). It acknowledges each result with the decision ID. It decides nothing itself. |
 | [`qml/`](qml) | The window as a port of Nina Live's page (nina-kiosk `ha-ui/www/nina/side.html`): the tabs (Home, which stays in its place, one per plugin, Settings as the last, the time, her orb while she is small), Home as a column that scrolls ([`HomeColumn.h`](HomeColumn.h)), the settings (the Plugins card, where the supervisor's word on a plugin's process comes first: stopped, how often it failed, too much memory, Start again; then one card per plugin that declares `settings:`; Core keeps one panel of a plugin, so its card comes back with Home), and Nina's panel. `Theme.px` is the one scale. No volume, mute or microphone: the owner's order. Nina's panel is a labelled placeholder until Nina's native Qt view (nina-controller's `qt/` in nina-kiosk) is adapted to it. |
 | [`Shell.h`](Shell.h) | The process wiring: Core, L8, the L7 parts, and the QML engine. |
@@ -82,7 +82,7 @@ across a restart of the System UI: Nina tells it again.
 Nina is mandatory and is started with L8 when the System UI starts. Core does
 not discover her. She runs as a separate process with her own window, so she
 can be updated (Mender) and restarted independently of the System UI, and the
-System UI places that window over its persona region (370×400, hers from edge to edge, at (910,0) when expanded). The contract is `ivx.persona/1`; its text
+System UI places that window over its persona region (320×400, hers from edge to edge, at (960,0) when expanded). The contract is `ivx.persona/1`; its text
 is in [`PersonaComponent.h`](PersonaComponent.h). In short:
 - **Manifest:** exactly id, kind `persona`, contract, `"mandatory": true`, a
   non-empty version, appId, exec (all strings) and an optional env object.
@@ -200,7 +200,7 @@ Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../
 
 One line whenever it has come to rest in another form, with the rectangles as they were measured:
 
-    ivx-system-ui: layout {"left":{"app":"navigation","rect":[0,0,455,400],"step":1},"middle":{"app":"hvac","rect":[455,62,455,338],"view":"simple"},"nina":{"open":true,"rect":[910,0,370,400]},"back_s":10}
+    ivx-system-ui: layout {"left":{"app":"navigation","rect":[0,0,480,400],"step":1},"middle":{"app":"hvac","rect":[480,62,480,338],"view":"simple"},"nina":{"open":true,"rect":[960,0,320,400]},"back_s":10}
 
 A window that is not there is `null`, and so is the middle under a left window at step 2. `app` is the plugin, `home` or `settings`; `view` is what the
 plugin's root item says in a property of that name, if it has one, and `starts` how often it began anew what plays in it (a page: `ivx.look({begun})`): the
@@ -302,7 +302,7 @@ Commands:
 
 | ID | Evidence | Status |
 |---|---|---|
-| UI-P01 | The surface is 1280×400. Measured item geometry: application (0,62,910,338), tabs (0,0,910,62), Nina (910,0,370,400). Screenshot `p03-home-cards`. | PASS (host) |
+| UI-P01 | The surface is 1280×400. Measured item geometry: application (0,62,960,338), tabs (0,0,960,62), Nina (960,0,320,400). Screenshot `p03-home-cards`. | PASS (host) |
 | UI-P02 | Launcher buttons for two independently generated features (radio, receiver) appear in descriptor order. A third feature is added and removed at run time with no shell edit. A duplicate identity is refused. | PASS (host) |
 | UI-P03 | The Radio card sits in the media slot. Selecting Radio goes through L8 and shows the full presentation, confirmed after attachment and measurement (`p03-full-radio`, state C). Home brings the card back. Unknown and disabled targets are denied and their reason is shown. | PASS (host) |
 | UI-P04 | Small, Nina is an orb among the tabs: application (0,62,1280,338) (`p04-home-minimized`). This holds while a presentation is shown. The orb restores the panel and `captureGranted` stays false. | PASS (host) |

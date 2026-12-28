@@ -1,11 +1,11 @@
-// nina-car: her car panel (CarPanel.qml) by itself, as a car's System UI hosts it (ivx; the owner, 2026-12-23: 370×400):
+// nina-car: her car panel (CarPanel.qml) by itself, as a car's System UI hosts it (ivx: 320×400, a quarter of its screen):
 // her own window, in a plain view here for a look and for a render to compare with the System UI's.
 //   nina-car --panel ADDR [--token T]           her panel's gRPC (host:port or unix:/path; or NINA_GRPC)
 //   nina-car --fake DIR [--talk] [--card]       her panel faked from DIR's *.protojson.json (the tests' fixtures), and a
 //                                               host that takes her asks (said on stderr); --talk:
 //                                               a short conversation in it, her reply as she says it; --card: her
 //                                               tools' card open over her face
-//   [--size 370x400] [--assets DIR] [--shot FILE.png [--after MS]]: the view drawn into FILE after MS (1500), then done
+//   [--size 320x400] [--assets DIR] [--shot FILE.png [--after MS]]: the view drawn into FILE after MS (1500), then done
 //   --ivx-control [--app-id ivx-nina]: the IVX System UI's persona component (contract ivx.persona/1, ivxcontrol.h):
 //                                               her own frameless window, placed and shown by the System UI's lines
 //                                               on stdin, reported on stdout; stdin closed: she ends
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
   QString www = besideHer(NINA_ASSETS_REL);
   if (www.isEmpty()) www = QString::fromUtf8(NINA_ASSETS_DIR);
   cl.addOption({"assets", "her screens' www", "dir", qEnvironmentVariable("NINA_ASSETS", www)});
-  cl.addOption({"size", "the panel's size", "WxH", "370x400"});
+  cl.addOption({"size", "the panel's size", "WxH", "320x400"});
   cl.addOption({"shot", "draw the view into FILE.png and end", "file"});
   cl.addOption({"after", "the shot after MS", "ms", "1500"});
   cl.addOption({"ivx-control", "the IVX System UI's persona component (ivx.persona/1 on stdin/stdout)"});

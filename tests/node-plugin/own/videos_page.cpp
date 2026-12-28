@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
 
     // In the left pane, in its three sizes, the largest with Nina open and small: the film and its buttons are there whole, and nothing of ours lies over the film.
     CHECK(rig.core->ask("show videos pane") == "ok" && says(card + " !== null", "true"));
-    for (const char* size : {"455 400", "640 400", "910 400", "1280 400"}) {
+    for (const char* size : {"480 400", "640 400", "960 400", "1280 400"}) {
         CHECK(rig.core->ask(QString("size videos ") + size) == "ok" && says(card + " !== null", "true"));
         Rig::wait([] { return false; }, 700);
         rig.core->ask(QString("grab videos videos-pane-") + QString(size).section(' ', 0, 0));
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('iframe, [data-f]')].every(at => (r => r.right <= innerWidth - 40 || r.bottom <= innerHeight - 40)(at.getBoundingClientRect()))") == "true");
         CHECK(js("[..." + card + ".shadowRoot.querySelectorAll('[data-f]')].every(b => (r => !r.width || r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(b.getBoundingClientRect()))") == "true");
     }
-    CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 455 400") == "ok" && js(card + ".playing") == "true");
+    CHECK(says(card + ".playing", "true") && rig.core->ask("size videos 480 400") == "ok" && js(card + ".playing") == "true");
     CHECK(rig.core->ask("fold videos yes") == "ok" && says(card + ".playing", "false") && rig.core->ask("fold videos no") == "ok" && says(card + ".playing", "true"));
     // Paused by the person, it stays so.
     button("play");
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
     CHECK(js("document.hidden + ' ' + " + card + ".playing") == "false false");
     // Play pressed, at half and at the largest: the signs and the film stay where they are, clear of each other; and they are there
     // again after a line that came and went.
-    for (const int wide : {455, 910}) {
+    for (const int wide : {480, 960}) {
         CHECK(rig.core->ask(QString("size videos %1 400").arg(wide)) == "ok" && says("innerWidth", QString::number(wide)));
         const auto cross = [&] { return rig.core->ask("place videos videos.close"); };
         const auto stood = cross(), film = js("innerWidth + ' ' + innerHeight");
@@ -206,7 +206,7 @@ int main(int argc, char** argv) {
         button("play");
         CHECK(says(card + ".playing", "false"));
     }
-    CHECK(rig.core->ask("size videos 455 400") == "ok" && says("innerWidth", "455"));
+    CHECK(rig.core->ask("size videos 480 400") == "ok" && says("innerWidth", "480"));
     button("play");
     CHECK(says(card + ".playing", "true"));
     std::puts("PASS VI-08 in the left pane the film and its buttons are whole in every size; it plays on when the size changes, never unseen, and goes on when a fold ends that paused it");
@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
     std::puts("PASS VI-09 folded away while the car moves it waits for both; a player that does not pause is ended");
 
     // On Home, collapsed: one line and one button, as the radio's; the player over them while a film is on.
-    CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    CHECK(rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 465 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
     const auto tall = [&] { return rig.core->ask("tall videos page").toDouble(); };
     CHECK(line("Escape Velocity") && js("!" + card + "?.playing") == "true" && Rig::wait([&] { return tall() < 2; }));
     rig.core->ask("grab videos videos-home-off");
@@ -305,7 +305,7 @@ int main(int argc, char** argv) {
     const auto players = asked.count("www.youtube-nocookie.com /embed/videoseries");
     for (const char* kind : {"full", "pane", "card", "pane", "full", "card"}) {
         CHECK(rig.core->ask(QString("show videos ") + kind) == "ok" && says("ivx.kind", kind));
-        CHECK(rig.core->ask(QString(kind) == "card" ? "size videos 441 55" : "size videos 892 322") == "ok");
+        CHECK(rig.core->ask(QString(kind) == "card" ? "size videos 465 55" : "size videos 892 322") == "ok");
         if (QString(kind) == "card") CHECK(rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
         else CHECK(says("innerHeight", "322"));
         Rig::wait([] { return false; }, 1000);
@@ -321,12 +321,12 @@ int main(int argc, char** argv) {
         CHECK(so == "false,1,true,0");
     }
     CHECK(asked.count("www.youtube-nocookie.com /embed/videoseries") == players && js(card + ".pauses") == "0");  // nor a gap in its sound
-    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
+    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 465 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && Rig::wait([&] { return tall() == 200; }));
     CHECK(rig.core->ask("hide videos") == "ok" && says(card + ".playing", "false"));     // and this one is
     CHECK(rig.core->ask("unhide videos") == "ok");
     // Its pane is closed while another page covers Home: no frame has it (Settings), or its card has it and nobody sees that.
     for (const char* then : {"", "move videos card covered"}) {
-        CHECK(rig.core->ask("show videos pane") == "ok" && rig.core->ask("size videos 455 400") == "ok" && says(card + ".playing", "true"));
+        CHECK(rig.core->ask("show videos pane") == "ok" && rig.core->ask("size videos 480 400") == "ok" && says(card + ".playing", "true"));
         js("(globalThis.left = Date.now(), globalThis.quiet = 0, setInterval(() => { if (!quiet && !" + card + ".playing) quiet = Date.now() }, 100), 1)");
         CHECK(rig.core->ask("leave videos") == "ok" && (!*then || rig.core->ask(then) == "ok"));
         Rig::wait([] { return false; }, 5000);
@@ -335,7 +335,7 @@ int main(int argc, char** argv) {
         if (!after || after > 3000) qCritical() << "it plays on:" << then << after << js("[document.hidden, ivx.kind, ivx.seen, ivx.folded].join()");
         CHECK(after && after < 3000);
     }
-    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && says(card + ".playing", "true"));
+    CHECK(rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 465 55") == "ok" && rig.core->ask("within videos 300 900") == "ok" && says(card + ".playing", "true"));
     std::puts("PASS VI-10 collapsed on Home: one button, the player over the line while a film is on; unseen it is paused, and goes on when seen");
 
     // Behind an opened card it waits with its turn of the sound. The radio takes that: the film is put away and stays so.
@@ -358,7 +358,7 @@ int main(int argc, char** argv) {
 
     // A player that knows its film and stays black, or loads for ever: it is loaded once more, and no oftener by itself.
     const auto loads = [&] { return asked.count("www.youtube-nocookie.com /embed/videoseries"); };
-    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 465 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
     stuck = "3";
     const auto before = loads();
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }));
@@ -367,7 +367,7 @@ int main(int argc, char** argv) {
     stuck.clear();
     CHECK(line("loading…") && Rig::wait([&] { return loads() == before + 2; }, 20000) && says(card + ".playing", "true") && line("Escape Velocity"));
     rig.core.reset();
-    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 441 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
+    CHECK(rig.startCore() && rig.core->ask("parked yes") == "ok" && rig.core->ask("show videos card") == "ok" && rig.core->ask("size videos 465 55") == "ok" && rig.core->ask("within videos 300 900") == "ok");
     stuck = "-1";
     const auto first = loads();
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && Rig::wait([&] { return loads() == first + 2; }, 20000));
@@ -385,7 +385,7 @@ int main(int argc, char** argv) {
     Rig::wait([] { return false; }, 4000);
     CHECK(loads() == cut && line("YouTube stopped the film"));
     CHECK(rig.core->ask("press videos videos.act") == "ok" && says(card + "?.playing", "true") && loads() == cut + 1 && line("Escape Velocity"));
-    CHECK(rig.core->ask("show videos full") == "ok" && rig.core->ask("size videos 890 323") == "ok" && says(card + ".playing", "true"));
+    CHECK(rig.core->ask("show videos full") == "ok" && rig.core->ask("size videos 940 323") == "ok" && says(card + ".playing", "true"));
     js("(" + card + ".cmd('cut'), 1)");
     CHECK(line("YouTube stopped the film") && says(card + "?.playing", "false") && Rig::wait([&] { return loads() == cut + 2; }));
     Rig::wait([] { return false; }, 4000);

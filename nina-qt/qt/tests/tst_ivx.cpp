@@ -34,8 +34,8 @@ private slots:
 
   void placedShownHiddenAndStopped() {
     QCOMPARE(next(), QByteArray("ivx.persona/1 ready ivx-nina"));
-    send("place 1 910 64 370 336 1");
-    QCOMPARE(next(), QByteArray("applied 1 910 64 370 336 1"));
+    send("place 1 960 64 320 336 1");
+    QCOMPARE(next(), QByteArray("applied 1 960 64 320 336 1"));
     send("place 2 0 0 0 0 0"); // minimized
     QCOMPARE(next(), QByteArray("applied 2 0 0 0 0 0"));
     send("hello there"); // not the contract's: ignored
@@ -63,8 +63,8 @@ private slots:
     QVERIFY2((QList<QByteArray>{"state asleep", "state awake", "state hearing", "state speaking", "state away"}).contains(state),
              state.constData());
     send("speaks 2"); // again: said once
-    send("place 1 910 0 370 400 1");
-    QCOMPARE(next(), QByteArray("applied 1 910 0 370 400 1"));
+    send("place 1 960 0 320 400 1");
+    QCOMPARE(next(), QByteArray("applied 1 960 0 320 400 1"));
   }
 
   // Contract 3 is said beside 2, and places go on as before.
@@ -73,8 +73,8 @@ private slots:
     send("speaks 2");
     QVERIFY(next().startsWith("state "));
     send("speaks 3");
-    send("place 1 910 0 370 400 1");
-    QCOMPARE(next(), QByteArray("applied 1 910 0 370 400 1"));
+    send("place 1 960 0 320 400 1");
+    QCOMPARE(next(), QByteArray("applied 1 960 0 320 400 1"));
   }
 
   // --ivx-attach (her supervisor starts her): the real binary connects to the System UI, says her ready line there and
@@ -98,8 +98,8 @@ private slots:
       return c->readLine().trimmed();
     };
     QCOMPARE(line(), QByteArray("ivx.persona/1 ready ivx-nina"));
-    c->write("place 1 910 64 370 336 1\n");
-    QCOMPARE(line(), QByteArray("applied 1 910 64 370 336 1"));
+    c->write("place 1 960 64 320 336 1\n");
+    QCOMPARE(line(), QByteArray("applied 1 960 64 320 336 1"));
     QCOMPARE(next(300), QByteArray()); // nothing of the contract on stdout
     QElapsedTimer t;
     t.start();
@@ -118,8 +118,8 @@ private slots:
     her.setArguments({"--ivx-control", "--app-id", "nina-test", "--fake", FIXTURES});
     her.start();
     QCOMPARE(next(), QByteArray("ivx.persona/1 ready nina-test"));
-    send("place 1 0 0 370 336 1");
-    QCOMPARE(next(), QByteArray("applied 1 0 0 370 336 1"));
+    send("place 1 0 0 320 336 1");
+    QCOMPARE(next(), QByteArray("applied 1 0 0 320 336 1"));
   }
 };
 
