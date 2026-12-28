@@ -41,6 +41,23 @@ option(IVX_GOOGLE "Install the person's Google account's plugin (plugins/google)
 # while it is joined to IVI Core's loader and page host. OFF: the image builds nina-qt/qt by itself. Needs Qt Protobuf/Grpc.
 option(IVX_NINA_QT "Build Nina Qt's car window (nina-qt/qt) and its tests" OFF)
 
+# One plugin alone, for its own repository's release (ivx-skills sdk/GUIDE.md): its folder under plugins/ and what
+# every plugin shares, with the published SDK (ivx-sdk), which has no System UI's libraries. Nothing else of this tree.
+set(IVX_PLUGIN_ALONE "" CACHE STRING "Build only the plugin in plugins/<this folder>, for its release")
+if(IVX_PLUGIN_ALONE)
+    if(NOT EXISTS ${CMAKE_SOURCE_DIR}/plugins/${IVX_PLUGIN_ALONE}/CMakeLists.txt OR IVX_PLUGIN_ALONE MATCHES "/|^common$|^\\.")
+        message(FATAL_ERROR "IVX_PLUGIN_ALONE: plugins/${IVX_PLUGIN_ALONE} is no plugin of this tree")
+    endif()
+    if(NOT IVX_THEIA)
+        message(FATAL_ERROR "IVX_PLUGIN_ALONE: a plugin is a Theia node: -DIVX_THEIA=ON")
+    endif()
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
+    include(GNUInstallDirs)
+    add_subdirectory(plugins/common)
+    add_subdirectory(plugins/${IVX_PLUGIN_ALONE})
+    return()
+endif()
+
 add_subdirectory(experience)
 add_subdirectory(audio)      # ivx-plugin's
 add_subdirectory(audiod)     # ivx-plugin's
