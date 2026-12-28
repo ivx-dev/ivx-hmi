@@ -42,25 +42,36 @@ ListView {
     // where the lines above lie is estimated again): what is kept is what the eye saw, the newest line and where it
     // sat in her chat's part (seenIdx, seenTop), and the slide goes from there. The person's finger stops it, and
     // what they scroll to is not slid from; a far place (more than three of her chat's parts) is jumped to.
-    NumberAnimation { id: glide; target: chat; property: "contentY"; duration: 220; easing.type: Easing.OutQuad }
+    // What slides is lag, how far the eye is from where the view is going (glideTo): a new piece of her words while a slide
+    // runs (her words come faster than it lasts) adds its own move to what is left of it, and the slide goes on from where
+    // the eye is. CONTROL: stopped and begun again from the new place, each word jumped by what was left (#13, the owner on
+    // the VM, 28 December: "jumping in the car image").
+    NumberAnimation { id: glide; target: chat; property: "lag"; to: 0; duration: 220; easing.type: Easing.OutQuad }
     readonly property bool gliding: glide.running
+    property real lag: 0
+    property real glideTo: 0
+    onLagChanged: if (glide.running) contentY = glideTo - lag
     property int seenIdx: -1
     property real seenTop: 0
     function newest() {
         if (!follow) return; // the person scrolled meanwhile: a call queued before it does not take them back
-        glide.stop();
+        const running = glide.running, left = running ? lag : 0; // what the eye has not seen of the slide yet
         const k = pinned();
         if (k >= 0) positionViewAtIndex(k, ListView.Beginning);
         else positionViewAtEnd();
         const to = contentY;
         const b = seenIdx >= 0 && seenIdx < count ? itemAtIndex(seenIdx) : null;
-        const d = b ? seenTop - (b.y - to) : 0; // how far that line moved up, as the eye sees it
+        const moved = b ? seenTop - (b.y - to) : 0; // how far that line moved up, as the eye sees it
         const it = itemAtIndex(count - 1);
         seenIdx = it ? count - 1 : -1;
         seenTop = it ? it.y - to : 0;
+        if (running && Math.abs(moved) < 1) { glideTo = to; contentY = to - lag; return; } // nothing new: the slide goes on
+        glide.stop();
+        const d = moved + left;
         if (!visible || Math.abs(d) < 1 || Math.abs(d) > 3 * height) return;
-        glide.from = to - d;
-        glide.to = to;
+        glideTo = to;
+        glide.from = d;
+        lag = d;
         contentY = to - d;
         glide.start();
     }

@@ -981,6 +981,36 @@ TestCase {
     // view passes through the places between, and ends at the newest; a person's finger stops the slide; a place
     // far away is jumped to (there the line seen before is no longer drawn: nothing to slide from; Chat's bound of
     // three parts is not reached by it). CONTROLS: no slide (the old jump), a slide a finger does not stop.
+    // Her words as she speaks them, faster than a slide lasts (#13, the owner on the VM, 28 December: the chat "jumping in the
+    // car image"): the newest line's bottom, seen every 16 ms, moves up in small steps only, never drifts more than a new
+    // line below her chat's part, and is at its bottom soon after her last word. CONTROL: a slide stopped and begun again
+    // from the new place at each word (887ecb0) jumped up to 103 px in 16 ms and left the line 150 px below the part.
+    function test_35_herWordsAsSheSpeaksThemSlideAndDoNotJump() {
+        fresh();
+        const chat = findChild(car, "chat");
+        for (let k = 0; k < 4; k++) fake.push({ replyDone: { said: "Line " + k + " of hers, long enough to take a line or two of her chat." } });
+        tryVerify(() => chat.count >= 4 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
+        fake.push({ heard: { seq: 90, heard: "tell me the news" } });
+        wait(100);
+        const words = ("Here are the headlines for today. From a paper of the town, a long headline about the day's events and what"
+                       + " it means for the town, read out slowly, one word after another as she speaks it.").split(" ");
+        const bottom = () => { const it = chat.itemAtIndex(chat.count - 1); return it ? it.y + it.height - chat.contentY : NaN; };
+        let last = bottom(), up = 0, below = 0;
+        for (const w of words) {
+            fake.push({ said: { text: w + " " } });
+            for (let f = 0; f < 6; f++) {
+                wait(16);
+                const now = bottom();
+                if (!isNaN(now) && !isNaN(last)) up = Math.max(up, last - now);
+                if (!isNaN(now)) below = Math.max(below, now - chat.height);
+                last = now;
+            }
+        }
+        verify(up <= 20, "the newest line moves up in steps of at most 20 px in 16 ms, not jumps: " + up);
+        verify(below <= 60, "never more than a new line below her chat's part: " + below);
+        tryVerify(() => !chat.gliding, 400, "settled soon after her last word");
+        verify(Math.abs(bottom() - chat.height) <= 1, "at the bottom of her chat's part: " + bottom() + " of " + chat.height);
+    }
     function test_34_herChatSlidesToTheNewestLine() {
         fresh();
         const chat = findChild(car, "chat");
