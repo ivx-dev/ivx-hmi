@@ -261,7 +261,11 @@ void PersonaComponent::accepted() {
         QByteArray refused;
         if (!known) refused = "bye who you are is not known\n";
         else if (cred.uid != userId_) refused = "bye not " + user_.toUtf8() + "\n";
-        else if (stopping_) refused = "bye the System UI is stopping\n";
+        if (refused.isEmpty() && stopping_) {  // hers, but the System UI is stopping: closed without a word (a bye would
+            c->abort();                        // end her, and the supervisor's restarts would stop her group): she redials
+            c->deleteLater();
+            continue;
+        }
         if (!refused.isEmpty()) {
             qWarning("persona %s: a connection refused (uid %u): %s", qPrintable(name()), known ? cred.uid : 0u,
                      refused.trimmed().constData());

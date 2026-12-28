@@ -1006,6 +1006,13 @@ int main(int argc, char** argv) {
         // The System UI stops: her connection closes without bye (she connects again to the next one).
         nina.stop();
         CHECK(wait([&] { return view->closed; }) && !view->heard("bye") && nina.state() == "none");
+        {   // while it stays stopped (her persona off), hers comes again: no bye, which would end her each time
+            View again;
+            connectView(again);  // refused at once: nobody listens
+            ready(again);
+            QTest::qWait(300);
+            CHECK(!again.heard("bye") && again.s->state() != QLocalSocket::ConnectedState);
+        }
         std::puts("PASS NINA-P15 attached: a lost connection is her restarting; back, she is placed by the layout of now; "
                   "the System UI's stop closes without bye");
         QFile::remove(at);
