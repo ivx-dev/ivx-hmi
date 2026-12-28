@@ -9,6 +9,10 @@
 // under the title, its height) is that view's alone, and a page may ask only of its own plugin.
 #pragma once
 #include <QHash>
+#include <QJsonObject>
+#include <QTimer>
+#include <QUrl>
+#include <functional>
 #include <QPointer>
 #include <QObject>
 #include <QWebEngineUrlSchemeHandler>
@@ -58,13 +62,28 @@ public:
   // id: a page's plugin id in the ledger (ivx manifests/addresses.yaml), by its name; 0: not hers
   static quint32 id(const QString &name);
   void serve(PageView *view, QWebEngineUrlRequestJob *job);
+  // the two things a page asks of her core (serve's /-/ready and /-/call), apart from a web view for a test: ready, the
+  // page listens; call, what it asks its plugin, answered once ({came: false}: no answer within AnswerMs)
+  static constexpr int AnswerMs = 5000, FirstMs = 500, MostMs = 10000; // a call's deadline; the waits before it listens again
+  void ready(const QString &plugin);
+  void call(const QString &plugin, const QString &path, const QByteArray &body,
+            std::function<void(const QJsonObject &)> answered);
 
 private:
+  // her core not there (a call unanswered or refused, a stream ended): what she is asked next goes by a channel of its
+  // own (QtGrpc's HTTP/2 channel does not come back by itself: GrpcPort's), and the pages listen again after a wait,
+  // 0.5 s doubling to 10 s (bugs.md #3: asked before her core made the door, nothing answered and nothing ended)
+  void gone();
   void listen(const QString &plugin);
+  void again(const QString &plugin);
   void tellAll(const QString &plugin, const QString &js);
   QString told(const QString &plugin) const;
   QString root_;
   std::unique_ptr<nina::car::pages::v1::Pages::Client> client_;
+  QUrl url_;
+  bool fresh_ = false; // the next ask: a channel of its own
+  int wait_ = FirstMs;
+  QHash<QString, int> listened_; // the pages that listen, by plugin: this stream's number (an older one's end is not this one's)
   QHash<QString, std::shared_ptr<QGrpcServerStream>> streams_;
   QHash<QString, QByteArray> states_; // a page's state as her core last told it (its JSON)
   QList<PageView *> views_;

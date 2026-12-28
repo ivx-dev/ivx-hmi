@@ -5,6 +5,8 @@
 #include "pages.qpb.h"
 #include "pages_client.grpc.qpb.h"
 #include <QBuffer>
+#include <QGrpcCallReply>
+#include <utility>
 #include <QFile>
 #include <QFileInfo>
 #include <QGrpcCallOptions>
@@ -22,8 +24,8 @@ using namespace nina::car::pages::v1;
 static constexpr auto Scheme = "ivx-card";
 
 PageHost::PageHost(const QString &root, const QString &door, QObject *parent)
-    : QObject(parent), root_(root), client_(std::make_unique<Pages::Client>()) {
-  client_->attachChannel(std::make_shared<QGrpcHttp2Channel>(GrpcPort::url(door)));
+    : QObject(parent), root_(root), client_(std::make_unique<Pages::Client>()), url_(GrpcPort::url(door)) {
+  client_->attachChannel(std::make_shared<QGrpcHttp2Channel>(url_));
 }
 PageHost::~PageHost() = default;
 
@@ -92,9 +94,36 @@ static void answer(QWebEngineUrlRequestJob *job, const QJsonObject &o) {
   job->reply("application/json", b);
 }
 
+void PageHost::ready(const QString &plugin) {
+  listen(plugin);
+  tellAll(plugin, told(plugin));
+}
+
+void PageHost::gone() {
+  fresh_ = true;
+  const auto pages = listened_.keys();
+  for (const auto &plugin : pages) again(plugin);
+}
+
+// again: the page listens again after the wait; told meanwhile that her core is being reached
+void PageHost::again(const QString &plugin) {
+  if (streams_.remove(plugin)) tellAll(plugin, "ivx.told({available: false, link: 'connecting'})");
+  const int n = ++listened_[plugin];
+  QTimer::singleShot(wait_, this, [this, plugin, n] {
+    if (listened_.value(plugin) != n || streams_.contains(plugin)) return; // listened again meanwhile
+    ready(plugin);
+  });
+  wait_ = qMin(wait_ * 2, MostMs);
+}
+
 // listen: her panel's events for the page, from its "ready" on; the car's System UI's heard({name, data})
 void PageHost::listen(const QString &plugin) {
   if (auto at = streams_.value(plugin); at) return;
+  if (fresh_) {
+    fresh_ = false;
+    client_->attachChannel(std::make_shared<QGrpcHttp2Channel>(url_));
+  }
+  const int n = ++listened_[plugin];
   std::shared_ptr<QGrpcServerStream> s(client_->Events(PageNow{}, of(plugin)).release());
   streams_.insert(plugin, s);
   connect(s.get(), &QGrpcServerStream::messageReceived, this, [this, plugin, w = std::weak_ptr(s)] {
@@ -102,6 +131,7 @@ void PageHost::listen(const QString &plugin) {
     if (!s) return;
     const auto e = s->read<PageEvent>();
     if (!e) return;
+    wait_ = FirstMs; // her core is there
     if (e->name() == "state") { // the page's own state (pagedoor.go): told as IVI Core tells it
       if (!QJsonDocument::fromJson(e->body()).isObject()) return;
       states_.insert(plugin, e->body());
@@ -111,9 +141,48 @@ void PageHost::listen(const QString &plugin) {
     const QJsonObject heard{{"name", e->name()}, {"data", QString::fromUtf8(e->body())}};
     tellAll(plugin, "ivx.heard(" + QString::fromUtf8(QJsonDocument(heard).toJson(QJsonDocument::Compact)) + ")");
   });
-  connect(s.get(), &QGrpcServerStream::finished, this, [this, plugin](const QGrpcStatus &) {
-    streams_.remove(plugin);
-    tellAll(plugin, "ivx.told({available: false, link: 'connecting'})");
+  connect(s.get(), &QGrpcServerStream::finished, this, [this, plugin, n](const QGrpcStatus &) {
+    if (listened_.value(plugin) != n) return; // a stream let go
+    fresh_ = true;
+    again(plugin);
+  });
+}
+
+void PageHost::call(const QString &plugin, const QString &path, const QByteArray &body,
+                    std::function<void(const QJsonObject &)> answered) {
+  if (fresh_) {
+    fresh_ = false;
+    client_->attachChannel(std::make_shared<QGrpcHttp2Channel>(url_));
+  }
+  PageCall c;
+  c.setPath(path);
+  c.setBody(body);
+  // answered once: by her core, or after AnswerMs by nobody (QtGrpc's own deadline does not run while its channel has
+  // not yet met her core: the call waits in it for ever, as on bugfix)
+  struct Ask {
+    std::shared_ptr<QGrpcCallReply> reply;
+    std::function<void(const QJsonObject &)> answered;
+    bool done = false;
+  };
+  auto ask = std::make_shared<Ask>();
+  ask->answered = std::move(answered);
+  ask->reply = std::shared_ptr<QGrpcCallReply>(client_->Call(c, of(plugin)).release());
+  connect(ask->reply.get(), &QGrpcCallReply::finished, this, [this, ask](const QGrpcStatus &st) {
+    if (std::exchange(ask->done, true)) return;
+    const auto a = st.isOk() ? ask->reply->read<PageAnswer>() : std::nullopt;
+    if (!a) {
+      if (st.code() == QtGrpc::StatusCode::DeadlineExceeded || st.code() == QtGrpc::StatusCode::Unavailable) gone();
+      ask->answered({{"came", false}});
+      return;
+    }
+    wait_ = FirstMs;
+    ask->answered({{"came", true}, {"answer", QJsonObject{{"status", int(a->status())}, {"body", QString::fromUtf8(a->body())}}}});
+  }, Qt::SingleShotConnection);
+  QTimer::singleShot(AnswerMs, this, [this, ask] {
+    if (std::exchange(ask->done, true)) return;
+    ask->answered({{"came", false}});
+    gone(); // no link: what she is asked next goes by a channel of its own, and the pages listen again
+    ask->reply->cancel();
   });
 }
 
@@ -130,8 +199,7 @@ void PageHost::serve(PageView *view, QWebEngineUrlRequestJob *job) {
     if (auto *in = job->requestBody(); in && (in->isOpen() || in->open(QIODevice::ReadOnly))) body = in->read(1 << 20);
     const QJsonObject asked = QJsonDocument::fromJson(body).object();
     if (path == "/-/ready") { // the page listens: she is there, with its state as her core last told it
-      listen(plugin);
-      tellAll(plugin, told(plugin));
+      ready(plugin);
       answer(job, {});
     } else if (path == "/-/look") { // the line under its title and its height: this view's
       view->look(asked["line"].toString().left(200), qBound(0., asked["height"].toDouble(), 20000.));
@@ -139,18 +207,8 @@ void PageHost::serve(PageView *view, QWebEngineUrlRequestJob *job) {
     } else if (path == "/-/call") {
       const QJsonObject args = asked["arguments"].toObject();
       if (asked["operation"].toString() != "page") { answer(job, {{"came", false}}); return; }
-      PageCall c;
-      c.setPath(args["path"].toString());
-      c.setBody(args["body"].toString().toUtf8());
       QPointer<QWebEngineUrlRequestJob> j(job);
-      auto r = client_->Call(c, of(plugin));
-      auto *rp = r.get();
-      connect(rp, &QGrpcCallReply::finished, this, [j, r = std::shared_ptr<QGrpcCallReply>(std::move(r))](const QGrpcStatus &st) {
-        if (!j) return;
-        const auto a = st.isOk() ? r->read<PageAnswer>() : std::nullopt;
-        if (!a) { answer(j, {{"came", false}}); return; }
-        answer(j, {{"came", true}, {"answer", QJsonObject{{"status", int(a->status())}, {"body", QString::fromUtf8(a->body())}}}});
-      }, Qt::SingleShotConnection);
+      call(plugin, args["path"].toString(), args["body"].toString().toUtf8(), [j](const QJsonObject &o) { if (j) answer(j, o); });
     } else {
       answer(job, {}); // touch, wheel: the car's frame and dials, none on a desktop
     }
