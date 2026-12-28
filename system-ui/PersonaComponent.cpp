@@ -261,7 +261,7 @@ void PersonaComponent::accepted() {
         QByteArray refused;
         if (!known) refused = "bye who you are is not known\n";
         else if (cred.uid != userId_) refused = "bye not " + user_.toUtf8() + "\n";
-        else if (socket_ || stopping_) refused = "bye she is connected already\n";
+        else if (stopping_) refused = "bye the System UI is stopping\n";
         if (!refused.isEmpty()) {
             qWarning("persona %s: a connection refused (uid %u): %s", qPrintable(name()), known ? cred.uid : 0u,
                      refused.trimmed().constData());
@@ -270,6 +270,16 @@ void PersonaComponent::accepted() {
             QTimer::singleShot(1000, c, &QLocalSocket::abort);
             c->disconnectFromServer();
             continue;
+        }
+        if (socket_) {  // hers again, before her former one was seen to close: the newer wins, the older goes without a word
+            auto* old = socket_.data();
+            socket_ = nullptr;
+            old->disconnect(this);
+            old->abort();
+            old->deleteLater();
+            for (auto* timer : {&readyTimeout_, &placeTimeout_, &healthy_}) timer->stop();
+            ++restarts_;
+            qWarning("persona %s: a newer connection of hers: the former one closed", qPrintable(name()));
         }
         // Nothing a previous connection answered counts for this one.
         socket_ = c;

@@ -957,12 +957,18 @@ int main(int argc, char** argv) {
         CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }));
         CHECK(floatable && view->heard("speaks 4") && view->heard("place "));
         QObject::disconnect(watching);
-        {   // a second one while she is connected: bye, and she stays as she is
-            View second;
-            CHECK(connectView(second));
-            CHECK(wait([&] { return second.closed; }) && second.heard("bye she is connected already") && healthy());
+        {   // a second one of hers while the first is open (she came again before her former end was seen): the newer
+            // wins, from nothing; the older is closed without a bye, which would end her
+            auto second = std::make_unique<View>();
+            const int r = nina.restarts();
+            CHECK(connectView(*second));
+            CHECK(wait([&] { return view->closed; }) && !view->heard("bye") && nina.restarts() == r + 1 && !nina.ready());
+            ready(*second);
+            CHECK(wait([&] { return healthy() && nina.shown() && nina.appliedRect() == region(); }) && !second->closed);
+            view = std::move(second);
         }
-        std::puts("PASS NINA-P13 attached: her user alone is taken (SO_PEERCRED), floated before her first place, one at a time");
+        std::puts("PASS NINA-P13 attached: her user alone is taken (SO_PEERCRED), floated before her first place; a newer "
+                  "connection of hers replaces the older without a bye");
 
         // B: a protocol failure is bye and a close, never a kill; the next connection starts from nothing.
         const int before = nina.restarts();

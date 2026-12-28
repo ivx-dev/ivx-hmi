@@ -67,7 +67,8 @@ namespace ivx::ui {
 //   The System UI closes stdin to stop the component, and kills it after 1 s.
 //   Attached (Theia's supervisor starts her, PLT-SUP step 2; revisor's yes, 28 December 2026): the manifest names
 //              "attach": an absolute path, and "user": hers, in place of "exec" and "env". The System UI listens there
-//              (0660) and takes one connection at a time, from that user alone (SO_PEERCRED; never by group). The lines
+//              (0660) and takes connections from that user alone (SO_PEERCRED; never by group); a newer one of hers replaces
+//              the older, closed without a word (only her processes carry her uid; a bye would end her). The lines
 //              are the same, on the connection. Each connection starts from nothing, as a new process does. A
 //              protocol failure is no kill (her process is the supervisor's, of another user): the System UI says
 //              "bye <why>" and closes; she ends on it and the supervisor starts her again. A closed connection
