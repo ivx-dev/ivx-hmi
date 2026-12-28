@@ -29,6 +29,7 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
   signed and pushed. `market/ends.py` says how long there is; a daily workflow goes red and opens an issue from 30 days before.
   The day is that of the car's own clock. A board without a clock that runs on (the Pi) may be behind until it has the time, so an old listing is kept out only as well as that clock is right.
 - A version fits when it names this shell's interface (`plugins/INTERFACE`), this Qt and this machine, and needs nothing that the car lacks. Never an older one than is there.
+- And when this IVI Core reads every key of its `plugin.yaml` that is younger than the interface number: the version's `keys` (`system.address_families`, `system.units`), which `release.py` takes from the manifest and IVI Core's `systemKeys()` holds. IVI Core refuses a manifest with a key that it doesn't know, and the interface number doesn't say which ones it knows. A car that doesn't know one is told "it needs a newer version of the car's software (KEY)" and is offered the newest version it can read. A version without keys is as old as the number. The package says the same to rpm (meta-ivx `ivx-plugin-interface.bbclass`: the System UI provides `ivx-plugin-key(KEY)`).
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
 - `removable: false` in the plugin's own `plugin.yaml`: updated, never removed.
 - A plugin that a person added and that the listing has no more is removed at the next look, without a word.
@@ -42,7 +43,7 @@ The owner, 27 December 2026: a plugin's packages are released as GitHub Release 
 holds only the signed listing, which names each package by its full URL (ivx-docs `design/IVX-PLT/IVX_Plugin_Release_v0.1.md`).
 
 Schema 2: `{schema: 2, number, valid_until, categories, plugins: [{name, category, description, removable, versions: [{version,
-interface, qt, needs, services, packages: [{machine, file, size, sha256}]}]}]}`; a package lies on the server beside the listing,
+interface, qt, needs, services, keys (only when it has some), packages: [{machine, file, size, sha256}]}]}]}`; a package lies on the server beside the listing,
 `server/` and its `file`. Schema 3 is the same, and a package may have `url` besides, its full `https://` address, where the car takes
 it from; `file` stays, the name it has in the car. And at the top `hosts`: the hosts that a package's address may send the car on to.
 The car reads both schemas; one that reads only schema 2 refuses a listing of 3, so a schema 2 listing is published until every car reads 3. A package's `url`

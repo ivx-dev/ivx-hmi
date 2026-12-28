@@ -184,6 +184,10 @@ Market::Offer Market::offer(const QJsonObject& of, bool urls) const {
         else if (v["qt"] != device.qt) one.why = "it is made for another version of the car's software (Qt)";
         for (const auto& need : list(v["needs"]))
             if (one.why.isEmpty() && !device.facilities.contains(need)) one.why = "it needs " + need + ", which this car does not have";
+        // The keys of its plugin.yaml younger than the interface number (release.py): an older IVI Core refuses a manifest with one.
+        for (const auto& key : list(v["keys"]))
+            if (one.why.isEmpty() && !(key.startsWith("system.") && systemKeys().contains(key.mid(7))))
+                one.why = "it needs a newer version of the car's software (" + key + ")";
         for (const auto& need : list(v["services"]))
             if (one.why.isEmpty() && !services.count(need)) one.why = "it needs " + need + ", which this car does not have";
         for (const auto value : v["packages"].toArray()) {

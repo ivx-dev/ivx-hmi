@@ -95,6 +95,9 @@ ViewForm viewForm(const QString& folder, const QString& module = {});
 // Where a version's QML is among the process's resources, without the colon or qrc: before it.
 QString viewFolder(const PluginManifest& plugin);
 
+// The keys under a plugin.yaml's `system` that this IVI Core reads (Plugin.cpp).
+QStringList systemKeys();
+
 // Why this device cannot run the plugin, naming the missing part; empty: it can.
 QString unmet(const PluginManifest& plugin, const Platform& platform);
 

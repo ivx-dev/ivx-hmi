@@ -302,6 +302,8 @@ int main(int argc, char** argv) {
     CHECK(no("otherqt", {{"qt", "6.13.0"}}, "it is made for another version of the car's software (Qt)"));
     CHECK(no("needy", {{"needs", QJsonArray{"flight/1"}}}, "it needs flight/1, which this car does not have"));
     CHECK(no("tuner", {{"services", QJsonArray{"tunerd"}}}, "it needs tunerd, which this car does not have"));
+    CHECK(no("younger", {{"keys", QJsonArray{"system.address_families", "system.lanes"}}}, "it needs a newer version of the car's software (system.lanes)"));
+    CHECK(no("unsystem", {{"keys", QJsonArray{"view.lanes"}}}, "it needs a newer version of the car's software (view.lanes)"));
     CHECK(no("foreign", {{"packages", QJsonArray{QJsonObject{{"machine", "riscv64"}, {"file", "a.mender"}, {"size", 1}, {"sha256", QString(64, '0')}}}}}, "it has no package for this car"));
     CHECK(no("escape", {{"packages", QJsonArray{QJsonObject{{"machine", Here}, {"file", "../a.mender"}, {"size", 1}, {"sha256", QString(64, '0')}}}}}, "it has no package for this car"));
     CHECK(no("unversioned", {{"version", "1.0"}}, "the listing has no version of it"));
@@ -314,6 +316,9 @@ int main(int argc, char** argv) {
     CHECK(refused(ask("refresh"), "address is not https://", start) && refused(ask("install", "radio"), "address is not https://", start));
     scheme = "file";
     CHECK(script("parked", "echo it stands\n") && !calls().contains("plugin ") && !calls().contains("remove "));
+    shop.put("known", {shop.version("known", "1.0.0", {}, {{"keys", QJsonArray{"system.address_families", "system.units"}}})});
+    CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("known")["version"] == "1.0.0" && offered("known")["why"] == "");
+    shop.take("known");
     std::puts("PASS MK-03 what does not fit, is not listed, is another file or comes while the car is not parked is refused before anything is laid");
 
     // MK-04: install, update, remove.

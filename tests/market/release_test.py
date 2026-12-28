@@ -25,12 +25,13 @@ release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
 
-def artifact(name, version, machine="x86_64"):
+def artifact(name, version, machine="x86_64", system=None):
     """A stand-in for a plugin's signed artifact: its bytes, and what it says of itself."""
     file = TMP / f"ivx-plugin-{name}-{version}.{machine}.mender"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(f"{name} {version} {machine}".encode())
-    said[file.name] = ({"name": name, "version": version}, {"machine": machine, "qt": "6.12.0", "interface": "0123456789abcdef"})
+    said[file.name] = ({"name": name, "version": version, **({"system": system} if system else {})},
+                       {"machine": machine, "qt": "6.12.0", "interface": "0123456789abcdef"})
     return file
 
 
@@ -100,6 +101,18 @@ class Listing(unittest.TestCase):
         self.assertEqual(made["schema"], 2)
         self.assertNotIn("hosts", made)
         self.assertFalse(any("url" in p for p in packages(made)))
+
+    def test_keys_younger_than_the_interface(self):
+        made = listing("--number", 1, artifact("radio", "1.0.0", system={"services": [{"name": "mpd"}], "memory_mb": 64}),
+                       artifact("phone", "1.0.0", system={"units": {}, "address_families": ["bluetooth"], "folders": []}))
+        versions = {e["name"]: e["versions"][0] for e in made["plugins"]}
+        self.assertNotIn("keys", versions["radio"])  # as old as the number: as it was
+        self.assertEqual(versions["phone"]["keys"], ["system.address_families", "system.units"])
+        had = TMP / "had.json"
+        (TMP / "out/marketplace.json").rename(had)
+        self.assertIn("is another", self.refused("--number", 2, "--had", had, artifact("phone", "1.0.0", "aarch64")))
+        made = listing("--number", 2, "--had", had, artifact("phone", "1.0.0", "aarch64", system={"address_families": ["bluetooth"], "units": {}}))
+        self.assertEqual(len(next(e for e in made["plugins"] if e["name"] == "phone")["versions"][0]["packages"]), 2)
 
     def test_refused(self):
         one = artifact("radio", "1.0.0")

@@ -121,6 +121,15 @@ def plugin(a):
               {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
 
 
+# The keys under `system` as old as the interface number; any other is younger, and a car whose IVI Core does not know it refuses the
+# plugin. The listing names those that a version uses ("keys"), and the store offers it only where they are known (Market.cpp).
+OLDEST_SYSTEM_KEYS = {"services", "folders", "memory_mb"}
+
+
+def younger_keys(its):
+    return sorted("system." + k for k in (its.get("system") or {}) if k not in OLDEST_SYSTEM_KEYS)
+
+
 HOST = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*")
 
 
@@ -170,13 +179,15 @@ def listing(a):
                   "preinstalled": its.get("preinstalled", False), "removable": its.get("removable", True)}
         needs = {"interface": meta["interface"], "qt": meta["qt"], "needs": its.get("needs", []),
                  "services": [s["name"] for s in (its.get("system") or {}).get("services", [])]}
+        if keys := younger_keys(its):  # only when it has some: a version listed before keys were told stays the same
+            needs["keys"] = keys
         package = {"machine": meta["machine"], "file": file.name, "size": file.stat().st_size, "sha256": sum_of(file)}
         if file.name in named:
             package["url"] = named[file.name]
         same = [v for v in entry["versions"] if v["version"] == str(its["version"])]
         if not same:
             entry["versions"].append({"version": str(its["version"]), **needs, "packages": [package]})
-        elif {k: same[0][k] for k in needs} != needs or any(p["machine"] == package["machine"] and p != package for p in same[0]["packages"]):
+        elif {k: same[0].get(k) for k in needs} != needs or "keys" in same[0] and "keys" not in needs or any(p["machine"] == package["machine"] and p != package for p in same[0]["packages"]):
             sys.exit(f"{its['name']} {its['version']} is listed already, and is another: give it a new version")
         elif package not in same[0]["packages"]:
             same[0]["packages"].append(package)

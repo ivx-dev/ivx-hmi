@@ -254,6 +254,11 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
 
 }  // namespace
 
+// The keys under `system` that this IVI Core reads; any other is refused. A plugin that uses one younger than the interface number
+// is offered only to a car that knows it (market/Market.cpp), and its package asks for it (meta-ivx ivx-plugin-interface.bbclass reads
+// this list from here, so it stays a list of words on one line).
+QStringList systemKeys() { return {"services", "folders", "memory_mb", "address_families", "units"}; }
+
 PluginRead readPlugin(const QString& directory, const QString& machine) {
     const QFileInfo dir(directory);
     PluginRead out;
@@ -304,7 +309,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
-            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb", "address_families", "units"});
+            const auto system = object(root["system"], "system", systemKeys());
             if (const auto mb = system["memory_mb"]; !mb.isUndefined()) {
                 if (!mb.isDouble() || mb.toDouble() != mb.toInteger() || mb.toInteger() < 8 || mb.toInteger() > 1024)
                     throw Refusal("system.memory_mb must be a whole number, 8 to 1024");
