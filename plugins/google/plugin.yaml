@@ -8,6 +8,8 @@ needs: [ivx-view/2, web-view/1]
 preinstalled: true
 removable: false           # updated from the marketplace, and never removed: setting the car up needs it
 hosts: [oauth2.googleapis.com, www.googleapis.com, tasks.googleapis.com]
+system:
+  address_families: [netlink]  # a watch of the network (common/net/NetWatch.h): asked again at once when it changes
 view:
   title: Google
   icon: agenda             # the calendar is what is read with it; it has no card

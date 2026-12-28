@@ -8,6 +8,8 @@
 # The group is ivx-NAME, never the child's name: Theia refuses a file with both. The process runs as the user ivx-NAME, whom the car's
 # installer makes (ivx-docs, IVX-PLT-SUP §5b). A plugin that ends again and
 # again gives up alone. ENV: what this image says to it, NAME=VALUE; one without a value is left out.
+# Its sockets: unix, inet, inet6 and tipc (it is a Theia node), and netlink when plugin.yaml says
+# `  address_families: [netlink]` (a watch of the network, plugins/common/net/NetWatch.h); the supervisor refuses any other.
 function(ivx_plugin_tree name)
     cmake_parse_arguments(P "" "PACKAGE;MANIFEST;LIBEXECDIR;OUT" "ENV" ${ARGN})
     foreach(key id version memory_mb)
@@ -21,6 +23,14 @@ function(ivx_plugin_tree name)
         set(${key} ${CMAKE_MATCH_1})
     endforeach()
     math(EXPR memory "${memory_mb} * 1048576")
+    set(families "\"unix\", \"inet\", \"inet6\", \"tipc\"")
+    file(STRINGS ${P_MANIFEST} line REGEX "^ *address_families:")
+    if(line)
+        if(NOT line MATCHES "^  address_families: \\[netlink\\] *(#.*)?$")
+            message(FATAL_ERROR "${name}: plugin.yaml: the one address family a plugin may add is netlink, as `  address_families: [netlink]`, not: ${line}")
+        endif()
+        string(APPEND families ", \"netlink\"")
+    endif()
     set(at ${P_LIBEXECDIR}/ivx/${name})
     set(env "\"THEIA_CONFIG\": \"${at}/${P_PACKAGE}.json\"")
     foreach(one IN LISTS P_ENV)
@@ -47,6 +57,7 @@ function(ivx_plugin_tree name)
       \"shutdown\": 1000,
       \"mem_limit_bytes\": 1073741824,
       \"memory_max_bytes\": ${memory},
+      \"address_families\": [${families}],
       \"start_cmd\": [
         \"${at}/${P_PACKAGE}\"
       ],

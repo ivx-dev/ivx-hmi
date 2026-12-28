@@ -40,9 +40,22 @@ class Tree(unittest.TestCase):
             "children": [{
                 "name": "my_radio", "type": "worker", "user": "ivx-my-radio", "restart": "permanent", "shutdown": 1000,
                 "mem_limit_bytes": 1 << 30, "memory_max_bytes": 96 << 20,
+                "address_families": ["unix", "inet", "inet6", "tipc"],
                 "start_cmd": ["/usr/libexec/ivx/my-radio/my_radio"],
                 "nodes": [{"name": "my_radio_plugin", "reporting": True, "tipc_type": "0xD0495301", "tipc_instance": "7"}],
                 "env": {"THEIA_CONFIG": "/usr/libexec/ivx/my-radio/my_radio.json", "IVX_SOCKET": "/run/mpd/socket"}}]})
+
+    def test_its_sockets(self):
+        """unix, inet, inet6 and tipc always; netlink only when plugin.yaml asks; any other family is refused."""
+        tree, _ = of(GOOD)
+        self.assertEqual(tree["children"][0]["address_families"], ["unix", "inet", "inet6", "tipc"])
+        tree, _ = of(GOOD + "  address_families: [netlink]   # a watch\n")
+        self.assertEqual(tree["children"][0]["address_families"], ["unix", "inet", "inet6", "tipc", "netlink"])
+        for bad in ("[packet]", "[netlink, can]", "[bluetooth]", "netlink", "[]"):
+            with self.subTest(bad=bad):
+                tree, said = of(GOOD + f"  address_families: {bad}\n")
+                self.assertIsNone(tree)
+                self.assertIn("the one address family a plugin may add is netlink", said)
 
     def test_memory_is_64_when_not_said(self):
         tree, _ = of(GOOD.replace("  memory_mb: 96\n", ""))
@@ -74,6 +87,8 @@ class Tree(unittest.TestCase):
             self.assertIsNotNone(tree, said)
             child = tree["children"][0]
             addresses.add(child["nodes"][0]["tipc_instance"])
+            watch = name in ("feeds", "weather")  # they ask again at once when the network changes
+            self.assertEqual(child["address_families"][4:], ["netlink"] if watch else [], name)
             names |= {tree["name"], child["name"]}
         self.assertEqual((len(addresses), len(names)), (4, 8))
 

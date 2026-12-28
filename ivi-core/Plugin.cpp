@@ -304,13 +304,15 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
-            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb"});
+            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb", "address_families"});
             if (const auto mb = system["memory_mb"]; !mb.isUndefined()) {
                 if (!mb.isDouble() || mb.toDouble() != mb.toInteger() || mb.toInteger() < 8 || mb.toInteger() > 1024)
                     throw Refusal("system.memory_mb must be a whole number, 8 to 1024");
                 m.memoryMb = mb.toInt();
             }
             m.folders = strings(system["folders"], "system.folders", "run|state");
+            // Beside unix, inet, inet6 and tipc, which every plugin has (plugins/tree.cmake): netlink, for a watch of the network.
+            strings(system["address_families"], "system.address_families", "netlink");
             for (const auto& value : array(system["services"], "system.services")) {
                 const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
                 const auto name = string(s, "name", "system.services[].", Name);

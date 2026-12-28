@@ -5,6 +5,8 @@ category: services/information
 description: the forecast of the car's area
 targets: [ivx]
 hosts: [api.met.no]
+system:
+  address_families: [netlink]  # a watch of the network (common/net/NetWatch.h): asked again at once when it changes
 needs: [ivx-view/2, web-view/1]
 view:
   title: Weather

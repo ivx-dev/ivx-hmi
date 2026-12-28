@@ -45,6 +45,7 @@ view:
 system:
   folders: [run, state]
   memory_mb: 48
+  address_families: [netlink]
   services:
     - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
 settings:
@@ -144,6 +145,10 @@ int main() {
         {"[run, state]", "[run, run]", "system.folders: twice: run"},
         {"[run, state]", "[run]", "settings are kept in the folder state"},
         {"memory_mb: 48", "memory_mb: 2000", "system.memory_mb"},
+        {"[netlink]", "[packet]", "system.address_families: not valid: packet"},
+        {"[netlink]", "[netlink, can]", "system.address_families: not valid: can"},
+        {"[netlink]", "[netlink, netlink]", "system.address_families: twice: netlink"},
+        {"[netlink]", "netlink", "system.address_families must be a list"},
         {"api.example.org", "\"https://api.example.org\"", "hosts: not valid"},
         {"api.example.org", "10.0.0.1", "hosts: not valid"},
         {"api.example.org", "\"*.org\"", "hosts: not valid"},
