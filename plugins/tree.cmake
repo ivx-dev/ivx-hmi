@@ -145,6 +145,17 @@ endfunction()
 # none until its logs have a limit). IVX_PLUGIN_LOG_LIMIT is what follows the file's path for Theia's file logger, as
 # ";max=1M;keep=4" (Theia 0.3.10). Read as variables, not arguments: an argument would be cut at its semicolons. The supervisor
 # gives the child's "logger" to the process as THEIA_LOGGER; the folder is made by the plugin's tmpfiles.d (plugin.cmake).
+# The tmpfiles line of a plugin's log folder (IVX_PLUGIN_LOG, as ivx_plugin_logger names it): its own user's, read by
+# Theia's group; "" without IVX_PLUGIN_LOG. Not IVX_PLUGIN_LOG itself: that is the image's (on the emulator a link to
+# /data, which a line of ours met with a notice for every plugin), and tmpfiles makes it if it is missing.
+function(ivx_plugin_log_folder out name)
+    set(text "")
+    if(IVX_PLUGIN_LOG)
+        set(text "# Its log (IVX_PLUGIN_LOG).\nd ${IVX_PLUGIN_LOG}/ivx-${name} 2750 ivx-${name} theia -\n")
+    endif()
+    set(${out} "${text}" PARENT_SCOPE)
+endfunction()
+
 function(ivx_plugin_logger out name)
     set(text "")
     if(IVX_PLUGIN_LOG)

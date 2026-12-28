@@ -145,8 +145,8 @@ function(ivx_plugin name)
     file(STRINGS ${here}/plugin.yaml folders REGEX "^ *folders:")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${here}/plugin.yaml)
     set(lines "")
-    if(IVX_PLUGIN_LOG AND NOT P_SERVED AND NOT P_UNITS)  # its log's folder (tree.cmake, ivx_plugin_logger): its own, read by Theia's group
-        string(APPEND lines "# Its log (IVX_PLUGIN_LOG).\nd ${IVX_PLUGIN_LOG} 0755 root root -\nd ${IVX_PLUGIN_LOG}/ivx-${name} 2750 ivx-${name} theia -\n")
+    if(NOT P_SERVED AND NOT P_UNITS)  # its log's folder (tree.cmake): its own, read by Theia's group
+        ivx_plugin_log_folder(lines ${name})
     endif()
     if(folders)
         if(NOT folders MATCHES "^  folders: \\[((run|state)(, (run|state))?)\\] *(#.*)?$")

@@ -94,6 +94,19 @@ class Tree(unittest.TestCase):
                 self.assertIsNone(tree)
                 self.assertIn("IVX_PLUGIN_LOG", said)
 
+    def test_its_log_folder(self):
+        """Its own folder, its user's and Theia's group's; never a line for IVX_PLUGIN_LOG, the image's (a link to /data on
+        the emulator); nothing without IVX_PLUGIN_LOG."""
+        def folder(log):
+            script, out = TMP / "folder.cmake", TMP / "folder.txt"
+            given = f'set(IVX_PLUGIN_LOG "{log}")\n' if log is not None else ""
+            script.write_text(given + f'include("{FUNCTION}")\nivx_plugin_log_folder(lines my-radio)\nfile(WRITE "{out}" "${{lines}}")\n')
+            r = subprocess.run([CMAKE, "-P", script], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return [l for l in out.read_text().splitlines() if not l.startswith("#")]
+        self.assertEqual(folder(None), [])
+        self.assertEqual(folder("/var/log/ivx"), ["d /var/log/ivx/ivx-my-radio 2750 ivx-my-radio theia -"])
+
     def test_memory_is_64_when_not_said(self):
         tree, _ = of(GOOD.replace("  memory_mb: 96\n", ""))
         self.assertEqual(tree["children"][0]["memory_max_bytes"], 64 << 20)
