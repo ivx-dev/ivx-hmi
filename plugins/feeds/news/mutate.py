@@ -10,9 +10,10 @@ root = pathlib.Path(__file__).resolve().parents[3]
 NEWS, FETCH, STORY = "plugins/feeds/news/News.cpp", "plugins/feeds/news/Fetch.cpp", "plugins/feeds/news/Story.cpp"
 GET, NODE = "plugins/common/net/Get.cpp", "plugins/feeds/apps/FeedsPlugin/impl/FeedsPlugin_handlers.cc"
 PANEL = "plugins/feeds/qml/Panel.qml"
-NEWS = "plugins/feeds/qml/News.qml"
+CARD = "plugins/feeds/qml/News.qml"  # not NEWS: that is News.cpp
+BACKOFF, WATCH = "plugins/common/net/Backoff.h", "plugins/common/net/NetWatch.cpp"
 M = [
- (NEWS, "the card's story without its publisher", "arg(stories[0].publisher)", 'arg("")'),
+ (CARD, "the card's story without its publisher", "arg(stories[0].publisher)", 'arg("")'),
  (PANEL, "the summary is not there", "panel.story.summary || ", ""),
  (PANEL, "no way back to the list", 'onPressed: panel.chosen = ""', "onPressed: {}"),
  (GET, "a redirect leads anywhere", "if (!allowed(url)) {", "if (!hop && !allowed(url)) {"),
@@ -36,8 +37,16 @@ M = [
  (NEWS, "a publisher that is not there has no news", "if (!known) return std::nullopt;", ""),
  (NODE, "a change is not told to the view", "            broadcast_events_feeds_page(page(s));\n            if", "            if"),
  (NODE, "nothing new is told when nobody can be reached", "case Phase::Offline: return FEEDS_OFFLINE;", "case Phase::Offline: return FEEDS_LOADING;"),
+ # a server that is not reached: asked again soon, and at once when the network changes (common/net/Backoff.h, NetWatch.h)
+ (NEWS, "no answer waits as an error", "} else if (what.what == Fetched::Unreachable) {", "} else if (false) {"),
+ (NEWS, "a change of the network not taken", "if (f.unreached && !f.asked) f.due = std::min(f.due, ms_());", ";"),
+ (NEWS, "a change of the network asks one that answered", "if (f.unreached && !f.asked)", "if (!f.asked)"),
+ (BACKOFF, "no doubling", "d *= 2;", "d *= 1;"),
+ (BACKOFF, "no ceiling", "std::min(d, RetryMost)", "d"),
+ (BACKOFF, "no jitter", "* retryJitter())", ")"),
+ (WATCH, "a change never seen", "            any = true;\n            continue;\n        }\n        if (n < 0 && errno == EINTR)", "            continue;\n        }\n        if (n < 0 && errno == EINTR)"),
 ]
-TESTS = ["@feeds//...", "//plugins/common:net_test", "//tests/node-plugin:feeds_own_test"]
+TESTS = ["@feeds//...", "//plugins/common:net_test", "//plugins/common:netwatch_test", "//tests/node-plugin:feeds_own_test"]
 part = sys.argv[1] if len(sys.argv) > 1 else ""
 left = 0
 for name, what, old, new in M:

@@ -1,5 +1,7 @@
 #include "Source.h"
 
+#include "Backoff.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <ctime>
@@ -42,6 +44,7 @@ void Source::forget(int64_t now) {
     modified_.clear();
     why_.clear();
     retry_ = kFirstRetry;
+    unanswered_ = 0;
     next_ = now;
 }
 
@@ -55,7 +58,7 @@ void Source::place(std::optional<Area> area, int64_t now) {
 }
 
 std::optional<Request> Source::due(int64_t now) {
-    if (asking_ && now - asked_ >= kTimeout) failed("the weather service did not answer", 0, now);
+    if (asking_ && now - asked_ >= kTimeout) failed("the weather service did not answer", 0, now, Service::Unreachable, false);
     if (!area_ || !wants(now)) return {};
     asking_ = area_;
     asked_ = now;
@@ -66,19 +69,28 @@ std::optional<Request> Source::due(int64_t now) {
     return out;
 }
 
-void Source::failed(std::string why, int64_t wait, int64_t now, Service service) {
+void Source::failed(std::string why, int64_t wait, int64_t now, Service service, bool answered) {
     service_ = service;
     asking_.reset();
     why_ = std::move(why);
+    if (!answered) {
+        next_ = now + ivx::net::retryWait(++unanswered_);
+        return;
+    }
+    unanswered_ = 0;
     next_ = now + std::max(wait, retry_);
     retry_ = std::min(retry_ * 2, kLeast);
+}
+
+void Source::netChanged(int64_t now) {
+    if (unanswered_ && !asking_) next_ = std::min(next_, now);
 }
 
 void Source::take(uint64_t number, const Answer& answer, int64_t now) {
     if (number != number_ || !asking_) return;  // of a place that is no longer
     const bool same = answer.status == 304 && kept(now) && of_ == asking_;
     if (!same) {
-        if (answer.status == 0) return failed("the weather service did not answer", 0, now);
+        if (answer.status == 0) return failed("the weather service did not answer", 0, now, Service::Unreachable, false);
         // It refuses us, or asks for fewer requests: no second try soon.
         if (answer.status == 403 || answer.status == 429)
             return failed("the weather service refuses: " + std::to_string(answer.status), kLeast, now, Service::Refuses);
@@ -96,6 +108,7 @@ void Source::take(uint64_t number, const Answer& answer, int64_t now) {
     service_ = Service::Well;
     why_.clear();
     retry_ = kFirstRetry;
+    unanswered_ = 0;
     next_ = now + std::clamp(freshFor(answer.date, answer.expires), kLeast, kMost);
 }
 

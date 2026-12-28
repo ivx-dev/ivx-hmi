@@ -1,6 +1,8 @@
 // When it asks, for where, and when it must not.
 #include "Source.h"
 
+#include "Backoff.h"
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -29,6 +31,7 @@ static Source ready() {
 }
 
 int main() {
+    ivx::net::retryJitter = [] { return 1.0; };
     {
         Source s;
         CHECK(!s.due(0) && s.state(0) == State::NoPlace && s.wants(0));
@@ -97,6 +100,17 @@ int main() {
         s.take(r->number, status(304), now);   // "not changed", and we have nothing
         CHECK(s.state(now) == State::Unreachable && s.why().find("304") != std::string::npos);
     }
+    // An answer between: the next failure waits a minute again, not half an hour.
+    {
+        Source s = ready();
+        int64_t now = 4600;
+        for (int i = 0; i < 6; ++i, now += 1800) s.take(s.due(now)->number, status(500), now);
+        s.take(s.due(now)->number, good(), now);
+        std::optional<Request> again;
+        while (!(again = s.due(++now))) {}
+        s.take(again->number, status(500), now);
+        CHECK(!s.due(now + 59) && s.due(now + 60));
+    }
     {
         Source s;
         s.place(kOslo, 0);
@@ -129,11 +143,53 @@ int main() {
         answer.body = "<html>";
         s.take(s.due(0)->number, answer, 0);
         CHECK(s.state(0) == State::Unreachable && s.why().find("no forecast") != std::string::npos);
-        // It went well once: the next failure waits a minute again.
+        // It went well once: the next failure is tried again soon.
         s.take(s.due(60)->number, good(), 60);
         CHECK(s.why().empty());
         s.take(s.due(3660)->number, status(0), 3660);
-        CHECK(!s.due(3719) && s.due(3720));
+        CHECK(!s.due(3660) && s.due(3661));
+    }
+    // A car that starts with no network: nothing answers, and it is asked again 1, 2, 4 ... s later, never more than a
+    // minute; the network comes, and it is read at the next try, with no restart. CONTROL: an error the service
+    // answered waits its minute and longer, as before.
+    {
+        Source s;
+        s.place(kOslo, 0);
+        int64_t now = 0;
+        for (int64_t wait : {1, 2, 4, 8, 16, 32, 60, 60}) {
+            s.take(s.due(now)->number, status(0), now);
+            CHECK(s.state(now) == State::Unreachable && s.service() == Service::Unreachable);
+            CHECK(!s.due(now + wait - 1));
+            now += wait;
+        }
+        s.take(s.due(now)->number, good(), now);
+        CHECK(s.state(now) == State::Ready && s.why().empty());
+        Source e;
+        e.place(kOslo, 0);
+        e.take(e.due(0)->number, status(503), 0);
+        CHECK(!e.due(59) && !e.wants(59));
+    }
+    // A change of the network asks a service that did not answer at once. CONTROL: not one that answered well, nor
+    // one that refused us, nor while a request is under way.
+    {
+        Source s;
+        s.place(kOslo, 0);
+        s.take(s.due(0)->number, status(0), 0);
+        s.take(s.due(1)->number, status(0), 1);
+        s.take(s.due(3)->number, status(0), 3);  // the next try at 7
+        s.netChanged(4);
+        const auto r = s.due(4);
+        CHECK(r);
+        s.netChanged(4);  // under way: nothing more
+        CHECK(!s.due(4));
+        s.take(r->number, good(), 4);
+        s.netChanged(5);
+        CHECK(!s.due(5));
+        Source no;
+        no.place(kOslo, 0);
+        no.take(no.due(0)->number, status(429), 0);
+        no.netChanged(1);
+        CHECK(!no.due(1));
     }
     // No answer at all, and one that comes too late.
     {

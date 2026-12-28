@@ -156,6 +156,7 @@ void WeatherPlugin::init(WeatherPluginState& s) {
         s.get = std::make_unique<ivx::net::Get>("ivx-weather/0.1" + (who.empty() ? "" : " " + who), std::vector{s.from.substr(s.from.find("://") + 3)},
                                                 standIn ? "http" : "https");
     if (standIn) rt::process_logger().warn("STAND-IN: the forecast is an invented one, from " + s.from);
+    if (!s.get) rt::process_logger().warn("the weather service is never asked: IVX_WEATHER_CONTACT names nobody it could reach");
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.2.1", ivx::plugin::Model};
@@ -175,13 +176,9 @@ static void tell(WeatherPlugin& node, WeatherPluginState& s) {
 }
 
 static void ask(WeatherPlugin& node, WeatherPluginState& s) {
+    if (!s.get) return;  // not set up: nobody is asked, then or later (said once, at the start)
     const auto request = s.source.due(running());
     if (!request) return;
-    if (!s.get) {
-        s.source.take(request->number, {}, running());
-        rt::process_logger().warn("the weather service is not asked: IVX_WEATHER_CONTACT names nobody it could reach");
-        return;
-    }
     ivx::net::Headers headers;
     if (!request->modifiedSince.empty()) headers["if-modified-since"] = request->modifiedSince;
     s.get->ask(s.from + request->url.substr(Service.size()), headers, [&node, &s, number = request->number](ivx::net::Answer a) {
@@ -192,6 +189,8 @@ static void ask(WeatherPlugin& node, WeatherPluginState& s) {
         rt::post_info(node, "came");
     });
 }
+
+static void said(WeatherPluginState& s, const std::string& problem);
 
 static void take(WeatherPluginState& s) {
     std::deque<std::pair<uint64_t, ivx::net::Answer>> came;
@@ -204,13 +203,26 @@ static void take(WeatherPluginState& s) {
         if (a.what == ivx::net::Answer::Answered)
             answer = {int(a.status), std::move(a.body), header(a, "date"), header(a, "expires"), header(a, "last-modified")};
         s.source.take(number, answer, running());
-        if (!s.source.why().empty()) rt::process_logger().warn(s.source.why() + (a.problem.empty() ? "" : ": " + a.problem));
+        said(s, a.problem);
     }
+}
+
+// What went wrong, once for each change: a service that is not reached is asked again within seconds, and the log
+// says it when it starts, when its words change, and when it answers again.
+static void said(WeatherPluginState& s, const std::string& problem) {
+    const std::string why = s.source.why().empty() ? "" : s.source.why() + (problem.empty() ? "" : ": " + problem);
+    if (why == s.logged) return;
+    if (why.empty())
+        rt::process_logger().info("the weather service answers again");
+    else
+        rt::process_logger().warn(why + (s.logged.empty() ? "; asked again within a minute, and at once when the network changes" : ""));
+    s.logged = why;
 }
 
 void WeatherPlugin::handle_info(const char* info, WeatherPluginState& s) {
     const std::string_view what = info;
     if (what == "tick") {
+        if (s.net.changed()) s.source.netChanged(running());
         place(s);
         ask(*this, s);
         tell(*this, s);

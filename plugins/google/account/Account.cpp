@@ -1,5 +1,7 @@
 #include "Account.h"
 
+#include "Backoff.h"
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -104,7 +106,8 @@ std::optional<Request> Account::due(int64_t now, int64_t wall) {
 
 void Account::later(Part& p, Phase phase, int64_t now) {
     p.phase = phase;
-    p.next = now + after(++p.failures);
+    ++p.failures;
+    p.next = now + (phase == Phase::Unreachable ? ivx::net::retryWait(p.failures) : after(p.failures));
 }
 
 void Account::failed(const char* end, const Answer& a, const std::string& said, int64_t now) {
@@ -116,6 +119,11 @@ void Account::failed(const char* end, const Answer& a, const std::string& said, 
         if ((all && used(s)) || s == for_) later(part(s), phase, now);
     asking_ = What::None;
     listed_ = bare_ = false;
+}
+
+void Account::netChanged(int64_t now) {
+    for (const auto s : {Service::Calendar, Service::Tasks})
+        if (used(s) && part(s).phase == Phase::Unreachable) part(s).next = std::min(part(s).next, now);
 }
 
 void Account::read(Service s, int64_t now) {

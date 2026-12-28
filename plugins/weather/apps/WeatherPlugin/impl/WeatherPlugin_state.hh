@@ -5,6 +5,7 @@
 
 #include "Attach.h"
 #include "net/Get.h"
+#include "net/NetWatch.h"
 #include "Source.h"
 
 #include <cstdint>
@@ -30,6 +31,8 @@ struct WeatherPluginState {
     std::string from;            // "https://api.met.no", or a test's own server
     std::mutex mutex;
     std::deque<std::pair<uint64_t, ivx::net::Answer>> came;
+    std::string logged;          // what went wrong, as the log said it last; empty: all well
+    ivx::net::NetWatch net;      // asks a service that was not reached at once when the network changes
     std::unique_ptr<ivx::net::Get> get;  // none: nobody may be asked. Last: its thread ends before what it writes to
 };
 

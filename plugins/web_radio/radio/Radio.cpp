@@ -1,5 +1,7 @@
 #include "Radio.h"
 
+#include "Backoff.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -45,11 +47,41 @@ Answer Radio::end(Problem why, std::string about) {
     state_.wanted = false;
     state_.problem = why;
     state_.about = std::move(about);
+    resumeEnds(why);
     changed();
     return {why == Problem::None ? Reason::Ok : Reason::Refused, why};
 }
 
+// What a resume() does when the station ends: tried again soon while its time lasts, then shown stopped; quietly, both.
+void Radio::resumeEnds(Problem why) {
+    if (!resuming_) return;
+    const bool stations = why == Problem::DidNotPlay || why == Problem::StoppedAtOnce || why == Problem::NoSound ||
+                          why == Problem::StoppedPlaying || why == Problem::WentQuiet;
+    if (!stations) {
+        resuming_.reset(), resumeAt_.reset();
+        return;
+    }
+    const Station* s = find(list_, resumed_);
+    state_.station = resumed_;
+    state_.name = s ? s->name : std::string();
+    state_.problem = Problem::None;
+    state_.about.clear();
+    aside_.erase(resumed_);  // it is no fault of the station's that the network is not there yet
+    if (clock_() - *resuming_ < ResumeFor) resumeAt_ = clock_() + ivx::net::retryWaitMs(++resumeFailures_);
+    else resuming_.reset(), resumeAt_.reset();
+}
+
+Answer Radio::resume(std::string_view id) {
+    const auto began = resuming_.value_or(clock_());
+    const int failures = resumeFailures_;
+    const auto a = play(id);
+    if (a.reason != Reason::Ok || !find(list_, std::string(id))) return a;
+    resuming_ = began, resumed_ = std::string(id), resumeFailures_ = failures;
+    return a;
+}
+
 Answer Radio::play(std::string_view words) {
+    resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
     const Station* s = known(words);
     if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
@@ -77,6 +109,7 @@ Answer Radio::play(std::string_view words) {
 }
 
 Answer Radio::next() {
+    resuming_.reset(), resumeAt_.reset();
     if (state_.phase == Phase::Stopped) return {Reason::Refused, Problem::NothingPlays};
     left_ = state_.station;
     const Station* s = following();
@@ -94,7 +127,7 @@ Answer Radio::next() {
     return {};
 }
 
-Answer Radio::stop() { return end(Problem::None); }
+Answer Radio::stop() { return end(Problem::None); }  // also the end of a resume: it is no station's trouble
 
 Answer Radio::like(std::string_view words, bool on) {
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
@@ -228,6 +261,12 @@ void Radio::waits(Lease told) {
 
 void Radio::tick() {
     const auto now = clock_();
+    if (resuming_ && state_.phase == Phase::Playing) resuming_.reset(), resumeAt_.reset();
+    if (resumeAt_ && now >= *resumeAt_ && state_.phase == Phase::Stopped) {
+        resumeAt_.reset();
+        resume(resumed_);
+        return;
+    }
     if (gone_) return comeBack();
     if (rests_ && now >= *rests_) {
         --tried_;  // the same station

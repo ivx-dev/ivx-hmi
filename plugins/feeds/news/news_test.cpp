@@ -1,5 +1,7 @@
 #include "News.h"
 
+#include "Backoff.h"
+
 #include <cstdio>
 
 using namespace ivx::feeds;
@@ -65,17 +67,18 @@ void again() {
     CHECK(c.told == told);
     CHECK(c.titles({}) == "x;" && c.news.source(0).read == c.wall);
 
-    // The network goes: what there is stays for an hour, and the feed is asked more and more seldom.
+    // The network goes: what there is stays for an hour, and the feed is asked again after 1 s, twice as long each time,
+    // never more than a minute (common/net/Backoff.h).
     c.pass(News::Again);
     CHECK(!c.anew || c.asked.back() == 1);
     int64_t gone = News::Again;
-    int64_t wait = News::Retry;
-    for (int i = 0; i < 8; ++i) {
+    int64_t wait = 1000;
+    while (gone <= News::Held + 60'000) {
         c.news.got(0, {Fetched::Unreachable, {}, {}});
         CHECK(c.pass(wait - 1) == 0 && c.pass(1) == 1);
         gone += wait;
         CHECK(c.titles({}) == (gone > News::Held ? "" : "x;") && c.anew == (gone > News::Held));
-        wait = std::min(wait * 2, News::Again);
+        wait = std::min<int64_t>(wait * 2, 60'000);
     }
     CHECK(gone > News::Held && c.told == told + 2);  // not to be reached; given up
     c.news.got(0, {Fetched::New, {c.story("x", 1)}, {}});  // back: the next failure is the first again
@@ -87,6 +90,22 @@ void again() {
     c.news.got(1, {Fetched::Refused, {}, {}});
     CHECK(c.news.phase() == Phase::Offline);
     CHECK(c.pass(News::Refused - 1) == 0 && c.pass(1) == 2);
+}
+
+// The network changes: a feed that was not reached is asked at once; one whose server answered wrongly is not.
+void aChangeOfTheNetwork() {
+    Case c;
+    c.both({c.story("x", 1)}, {});
+    c.pass(News::Again);
+    c.news.got(0, {Fetched::Unreachable, {}, {}});
+    c.news.got(1, {Fetched::NotAFeed, {}, {}});
+    c.news.netChanged();
+    CHECK(c.pass(0) == 1 && c.asked[0] == 0);
+    c.news.netChanged();
+    CHECK(c.pass(0) == 0);  // asked already, and the other waits its own
+    c.news.got(0, {Fetched::NotChanged, {}, {}});
+    c.news.netChanged();
+    CHECK(c.pass(0) == 0 && c.pass(News::Retry) == 1 && c.asked[0] == 1);
 }
 
 void choice() {
@@ -139,7 +158,8 @@ void list() {
 }  // namespace
 
 int main() {
-    phases(), again(), choice(), chosen(), list();
+    ivx::net::retryJitter = [] { return 1.0; };
+    phases(), again(), aChangeOfTheNetwork(), choice(), chosen(), list();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

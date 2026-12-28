@@ -64,6 +64,19 @@ void nothing() {
     CHECK(b.read(big.url()).body.size() == Get::MaxBody);  // and it goes on after that
 }
 
+// A service that is not there when the plugin starts and comes later is read by the same Get: nothing of the failure
+// is kept (the owner, 28 December 2026). CONTROL: while it is not there, no answer.
+void later() {
+    int port = 0;
+    { Server s([](const std::string&) { return ""; }); port = std::stoi(s.host().substr(10)); }
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+    Reader r({host});
+    CHECK(r.read("http://" + host + "/").what == Answer::NoAnswer);
+    Server s([](const std::string&) { return reply("200 OK", "", "here now"); }, port);
+    const auto a = r.read(s.url("/"));
+    CHECK(a.what == Answer::Answered && a.status == 200 && a.body == "here now");
+}
+
 void elsewhere() {
     Server other([](const std::string&) { return reply("200 OK", "", "theirs"); });
     Server s([&](const std::string& in) {
@@ -131,7 +144,7 @@ int main(int argc, char** argv) {
         const auto a = Reader({argv[1]}, "https").read(argv[i]);
         std::printf("%d %ld %zu bytes %s\n", a.what, a.status, a.body.size(), a.problem.c_str());
     }
-    answers(), nothing(), elsewhere(), posts(), ends();
+    answers(), nothing(), later(), elsewhere(), posts(), ends();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

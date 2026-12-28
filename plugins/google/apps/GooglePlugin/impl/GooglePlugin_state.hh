@@ -4,6 +4,7 @@
 #include "Account.h"
 #include "Attach.h"
 #include "net/Get.h"
+#include "net/NetWatch.h"
 
 #include <cstdint>
 #include <deque>
@@ -27,6 +28,8 @@ struct GooglePluginState {
     std::string from;            // empty, or a test's own server
     std::mutex mutex;
     std::deque<std::pair<uint64_t, ivx::net::Answer>> came;
+    std::string logged;          // the last failure as the log said it; empty: none since Google last answered
+    ivx::net::NetWatch net;      // asks Google at once when the network changes, if it was not reached
     std::unique_ptr<ivx::net::Get> get;  // last: its thread ends before what it writes to
 };
 

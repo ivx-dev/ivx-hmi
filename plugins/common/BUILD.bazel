@@ -154,12 +154,19 @@ cc_library(
 # For a process that reads from the internet: plain C++ on libcurl, no Theia.
 cc_library(
     name = "net",
-    srcs = ["net/Get.cpp"],
-    hdrs = ["net/Get.h"],
+    srcs = ["net/Get.cpp", "net/NetWatch.cpp"],
+    hdrs = ["net/Get.h", "net/NetWatch.h"],
     copts = ["-Wall", "-Wextra"],
     includes = ["net"],
     linkopts = ["-pthread"],
-    deps = ["@curl"],
+    deps = [":backoff", "@curl"],
+)
+
+# How soon a service that did not answer is asked again: for the plugins' own logic too, which knows no network.
+cc_library(
+    name = "backoff",
+    hdrs = ["net/Backoff.h"],
+    includes = ["net"],
 )
 
 # A server on this machine, for the tests of such a process.
@@ -176,6 +183,14 @@ cc_test(
     srcs = ["net/get_test.cpp"],
     copts = ["-Wall", "-Wextra"],
     deps = [":net", ":net_server"],
+)
+
+cc_test(
+    name = "netwatch_test",
+    size = "small",
+    srcs = ["net/netwatch_test.cpp"],
+    copts = ["-Wall", "-Wextra"],
+    deps = [":net"],
 )
 
 # What scripts/plugin-interface reads here.

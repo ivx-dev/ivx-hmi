@@ -52,7 +52,9 @@ struct Asked {
 class News {
 public:
     static constexpr int64_t Again = 15 * 60'000;  // ms until a feed is read again
-    static constexpr int64_t Retry = 30'000;       // after a failure; doubled each time, up to Again
+    static constexpr int64_t Retry = 30'000;       // after a failure that the server said; doubled each time, up to Again
+    // A feed whose server did not answer at all (no network, no name, not in time): 1 s doubling to a minute, with jitter
+    // (common/net/Backoff.h), and at once when the network changes (netChanged).
     static constexpr int64_t Refused = 60 * 60'000;  // after a server's no: it is not asked again and again
     static constexpr int64_t Held = 60 * 60'000;   // without a good reading since: its stories are given up
     static constexpr int64_t Kept = 48 * 3600;     // s: an older story is no news
@@ -65,6 +67,7 @@ public:
          std::vector<Publisher> list = publishers());
 
     void tick();  // once a second
+    void netChanged();  // the network changed: a feed whose server was not reached is read at once
     void got(size_t publisher, Fetched what);
     void choose(const std::vector<bool>& on);  // which publishers, in the list's order
 
@@ -82,6 +85,7 @@ private:
         Source source;
         std::vector<Story> stories;
         int64_t due = 0, wait = 0, good = 0;  // good: when it was last read well
+        int unreached = 0;                    // tries in a row that had no answer at all
         bool asked = false, stale = false;  // stale: what comes was asked for before a change of the choice
     };
 

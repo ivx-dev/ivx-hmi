@@ -2,7 +2,9 @@
 // there is, asks due(), makes the request and hands the answer to take(). One request at a time.
 //
 //  - It only reads. What was read stays while Google cannot be reached, and goes with the sign-in or when its service is switched off.
-//  - Each service is read every five minutes; after a failure first after 15 seconds, then twice as long each time.
+//  - Each service is read every five minutes. After Google answered with an error: first after 15 seconds, then twice as long
+//    each time, up to five minutes. After no answer at all (no network, no name, not in time): 1 s doubling to a minute, with
+//    jitter (common/net/Backoff.h), and at once when the network changes (netChanged).
 //  - A sign-in that Google does not take any more is not tried again by itself: only another one, or the person (again()), helps.
 //  - Times are of a clock that only goes on; `wall` is the car's date.
 #pragma once
@@ -50,6 +52,7 @@ public:
     void use(Service service, bool on, int64_t now);
     void choose(const std::string& list, int64_t now);      // the tasks of this one; one that is not there is the first
     void again(int64_t now);                                // the person asks for it: at once
+    void netChanged(int64_t now);                           // the network changed: a service not reached is asked at once
 
     std::optional<Request> due(int64_t now, int64_t wall);
     void take(uint64_t number, const Answer& answer, int64_t now);

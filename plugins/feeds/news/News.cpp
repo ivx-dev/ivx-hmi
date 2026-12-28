@@ -1,5 +1,7 @@
 #include "News.h"
 
+#include "Backoff.h"
+
 #include <algorithm>
 #include <utility>
 #include <cctype>
@@ -96,8 +98,12 @@ void News::got(size_t i, Fetched what) {
         f.source.read = wall_();
         f.good = ms_();
         f.wait = 0;
+        f.unreached = 0;
         f.due = ms_() + Again;
+    } else if (what.what == Fetched::Unreachable) {
+        f.due = ms_() + ivx::net::retryWaitMs(++f.unreached);
     } else {
+        f.unreached = 0;
         f.wait = what.what == Fetched::Refused ? Refused : f.wait ? std::min(f.wait * 2, Again) : Retry;
         f.due = ms_() + f.wait;
     }
@@ -108,6 +114,11 @@ void News::got(size_t i, Fetched what) {
         changed = true;
     }
     if (changed || phase != this->phase()) change();
+}
+
+void News::netChanged() {
+    for (Feed& f : feeds_)
+        if (f.unreached && !f.asked) f.due = std::min(f.due, ms_());
 }
 
 Phase News::phase() const {

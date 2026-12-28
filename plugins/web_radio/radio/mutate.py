@@ -110,6 +110,14 @@ M = [
  (D, "the last stop not sent", "(greeted_ && owed_.empty())", "true"),
  (D, "a stuck mpd keeps the end", "Steady::now() >= *farewell || ", ""),
  (D, "a broken connection taken for mpd gone", "if (was && Steady::now() - from > Again) continue;", ""),
+ # after a crash: the station again, quietly, for two minutes (Radio::resume)
+ (R, "the resume gives up at once", "if (clock_() - *resuming_ < ResumeFor) resumeAt_", "if (false) resumeAt_"),
+ (R, "the resume never gives up", "*resuming_ < ResumeFor)", "*resuming_ < 100 * ResumeFor)"),
+ (R, "the resume shows the station's problem", "    state_.problem = Problem::None;\n    state_.about.clear();\n    aside_.erase", "    aside_.erase"),
+ (R, "a station tried again is set aside", "    aside_.erase(resumed_);", ""),
+ (R, "the station is not shown while it waits", "    state_.station = resumed_;\n", ""),
+ (R, "the person's own play does not end it", "    resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;\n", ""),
+ (R, "another trouble taken for the station's", "    if (!stations) {", "    if (false) {"),
 ]
 
 

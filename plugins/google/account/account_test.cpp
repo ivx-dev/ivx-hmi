@@ -1,5 +1,7 @@
 #include "Account.h"
 
+#include "Backoff.h"
+
 #include <cstdio>
 
 using namespace ivx::google;
@@ -60,7 +62,7 @@ void noNetwork() {
     CHECK(r.step("/token", {}) && !r.due() && r.a.phase() == Phase::Unreachable && r.a.why() == "google's token end: no answer" && r.a.why().empty());
     CHECK(r.a.events().size() == 1 && r.a.tasks().size() == 1);  // they stay
     int64_t waited = 0;
-    for (const int64_t wait : {15, 30, 60, 120, 240, 300, 300}) {
+    for (const int64_t wait : {1, 2, 4, 8, 16, 32, 60}) {  // no answer: 1 s doubling to a minute (common/net/Backoff.h)
         r.now += wait - 1;
         CHECK(!r.due());
         r.now += 1;
@@ -74,6 +76,22 @@ void noNetwork() {
     CHECK(has(r.due(), "/events"));
     r.now += Account::kTimeout;
     CHECK(!r.due() && r.a.phase() == Phase::Unreachable);
+}
+
+// The network changes: what was not reached is asked at once; what Google refused is not.
+void aChangeOfTheNetwork() {
+    Rig r;
+    CHECK(r.whole());
+    r.now += 3600;
+    CHECK(r.step("/token", {}) && !r.due() && r.a.phase() == Phase::Unreachable);
+    r.a.netChanged(r.now);
+    CHECK(r.whole());
+    r.now += 3600;
+    CHECK(r.step("/token", {503, ""}) && r.a.phase() == Phase::Refused);
+    r.a.netChanged(r.now);
+    CHECK(!r.due());  // Google answered: its own wait, 15 s
+    r.now += Account::kSoon;
+    CHECK(has(r.due(), "/token"));
 }
 
 void theSignInEnds() {
@@ -161,7 +179,8 @@ void anotherList() {
 }  // namespace
 
 int main() {
-    itReads(), noNetwork(), theSignInEnds(), refusals(), whatThePersonUses(), anotherList();
+    ivx::net::retryJitter = [] { return 1.0; };
+    itReads(), noNetwork(), aChangeOfTheNetwork(), theSignInEnds(), refusals(), whatThePersonUses(), anotherList();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

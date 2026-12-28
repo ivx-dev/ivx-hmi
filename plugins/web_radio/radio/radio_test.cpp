@@ -3,6 +3,8 @@
 // 3c3c870, plugin_test.go), case by case; F1 to F6 are its faults, not copied.
 #include "Radio.h"
 
+#include "Backoff.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
@@ -17,6 +19,7 @@ namespace {
 // decoded), stops, quiet (no sound after two looks).
 struct FakePlayer : Player {
     bool there = true, hung = false, restarted = false;
+    bool offline = false;  // no network: every station is as a dead one
     std::string url;
     bool on = true;  // it may play from before
     int looks = 0, plays = 0, stops = 0;
@@ -38,8 +41,9 @@ struct FakePlayer : Player {
         r.start = start;
         r.fresh = restarted;
         if (!there) r.what = Reading::NotReachable;
-        r.playing = on && !restarted && url != "dead" && url != "stops";
-        r.failed = url == "dead";
+        const bool dead = url == "dead" || offline;
+        r.playing = on && !restarted && !dead && url != "stops";
+        r.failed = dead;
         r.decoding = r.playing && url != "silent" && !(url == "quiet" && looks > 2);
         if (r.playing) r.elapsed = url == "stuck" ? 5 : looks;
         said.push_back(r);
@@ -802,7 +806,90 @@ void afterItsEnd() {
 
 }  // namespace
 
+// After a crash the station is played again (Radio::resume): with no network yet it is tried again soon, quietly, for two
+// minutes; then shown stopped. Whatever the person asks ends it.
+void afterACrash() {
+    const auto quiet = [](const Rig& r) {
+        const auto& s = r.state();
+        return s.phase == Phase::Stopped && s.problem == Problem::None && s.station == "a" && s.name == "Station a" && !s.wanted;
+    };
+    // tried, after so many seconds: true when it was asked for again
+    const auto again = [](Rig& r, int after) {
+        r.ticks(after - 1);
+        if (r.phase() != Phase::Stopped) return false;
+        r.ticks(1);
+        if (r.phase() != Phase::Waiting) return false;
+        r.grant();
+        r.ticks(1);
+        return true;
+    };
+    {
+        Rig r({"ok", "ok"});
+        r.player.offline = true;
+        CHECK(r.radio.resume("a").reason == Reason::Ok);
+        r.grant();
+        r.ticks(1);
+        CHECK(quiet(r) && r.player.plays == 1 && !r.radio.aside(r.radio.list()[0]));
+        CHECK(again(r, 1) && quiet(r) && again(r, 2) && quiet(r) && again(r, 4) && quiet(r) && r.player.plays == 4);
+        r.player.offline = false;  // the network comes
+        CHECK(again(r, 8) && r.phase() == Phase::Playing && r.state().wanted && r.state().station == "a");
+        r.player.offline = true;   // and goes, later: as any station that stops, said
+        r.ticks(5);
+        CHECK(r.state().problem != Problem::None || r.phase() != Phase::Stopped);
+    }
+    std::puts("PASS after a crash, a station that cannot play yet is tried again soon, quietly");
+    {
+        Rig r({"ok"});
+        r.player.offline = true;
+        r.radio.resume("a");
+        r.grant();
+        r.ticks(1);
+        const Millis began = r.now - 1000;
+        while (r.now - began < Radio::ResumeFor + 60'000) {
+            r.ticks(1);
+            if (r.phase() == Phase::Waiting) r.grant();
+        }
+        const int plays = r.player.plays;
+        CHECK(plays >= 7 && plays <= 9);  // 1, 2, 4, 8, 16, 32, 60 s
+        r.ticks(300);
+        CHECK(quiet(r) && r.player.plays == plays);
+    }
+    std::puts("PASS after two minutes it is shown stopped, with no problem");
+    {
+        Rig r({"ok", "ok"});
+        r.player.offline = true;
+        r.radio.resume("a");
+        r.grant();
+        r.ticks(1);
+        CHECK(quiet(r) && r.radio.stop().reason == Reason::Ok);
+        r.ticks(30);
+        CHECK(r.stopped(Problem::None) && r.player.plays == 1);
+        r.radio.resume("a");
+        r.grant();
+        r.ticks(1);
+        CHECK(quiet(r) && r.radio.play("b").reason == Reason::Ok);  // the person's own choice: said if it fails
+        r.grant();
+        r.ticks(1);
+        CHECK(r.stopped(Problem::DidNotPlay, "Station b"));
+        r.ticks(30);
+        CHECK(r.stopped(Problem::DidNotPlay, "Station b") && r.player.plays == 3);
+    }
+    {
+        Rig r({"ok"});
+        r.player.offline = true;
+        r.radio.resume("a");
+        r.grant();
+        r.decide(Lease::Revoked, Notice::Loss);  // another sound takes the turn: that is said, and not tried again
+        CHECK(r.stopped(Problem::OtherSource));
+        r.ticks(30);
+        CHECK(r.stopped(Problem::OtherSource) && r.player.plays == 1);
+    }
+    std::puts("PASS whatever the person asks ends it, and so does another sound");
+}
+
 int main() {
+    ivx::net::retryJitter = [] { return 1.0; };
+    afterACrash();
     theModule();
     itsFaults();
     more();

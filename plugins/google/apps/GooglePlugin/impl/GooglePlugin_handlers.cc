@@ -133,6 +133,19 @@ static void tell(GooglePlugin& node, GooglePluginState& s, bool read) {
     node.broadcast_events_google_state(m);
 }
 
+// What went wrong, once for each change: Google that is not reached is asked again within seconds, and the log says it
+// when it starts, when its words change, and when Google answers again.
+static void said(GooglePluginState& s, const std::string& problem) {
+    if (const auto why = s.account.why(); !why.empty()) {
+        const std::string now = why + (problem.empty() ? "" : ": " + problem);
+        if (now != s.logged) rt::process_logger().warn(now);
+        s.logged = now;
+    } else if (!s.logged.empty() && s.account.phase() != g::Phase::Unreachable && s.account.phase() != g::Phase::Refused) {
+        rt::process_logger().info("Google answers again");
+        s.logged.clear();
+    }
+}
+
 static void ask(GooglePlugin& node, GooglePluginState& s) {
     auto r = s.account.due(running(), std::time(nullptr));
     if (!r) return;
@@ -150,6 +163,7 @@ static void ask(GooglePlugin& node, GooglePluginState& s) {
 void GooglePlugin::handle_info(const char* info, GooglePluginState& s) {
     const std::string_view what = info;
     if (what == "tick") {
+        if (s.net.changed()) s.account.netChanged(running());
         look(s);
         ask(*this, s);
         tell(*this, s, false);
@@ -166,7 +180,7 @@ void GooglePlugin::handle_info(const char* info, GooglePluginState& s) {
             const auto calendar = age(g::Service::Calendar), tasks = age(g::Service::Tasks);
             s.account.take(number, a.what == ivx::net::Answer::Answered ? g::Answer{int(a.status), std::move(a.body)} : g::Answer{}, running());
             read |= age(g::Service::Calendar) != calendar || age(g::Service::Tasks) != tasks;
-            if (const auto why = s.account.why(); !why.empty()) rt::process_logger().warn(why + (a.problem.empty() ? "" : ": " + a.problem));
+            said(s, a.problem);
         }
         ask(*this, s);
         tell(*this, s, read);

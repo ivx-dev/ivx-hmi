@@ -315,7 +315,7 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
     } else if (what == "again") {  // the process before died while this played
         if (s.radio->state().phase == Phase::Stopped) {
             rt::process_logger().info("plays again after a crash: " + s.kept->before());
-            s.radio->play(s.kept->before());
+            s.radio->resume(s.kept->before());
         }
     } else if (what == "found") {
         std::pair<std::string, ivx::net::Answer> one;

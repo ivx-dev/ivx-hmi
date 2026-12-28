@@ -4,6 +4,7 @@
 #include "Attach.h"
 #include "Fetch.h"
 #include "News.h"
+#include "net/NetWatch.h"
 #include "Settings.h"
 #include "settings.hh"
 
@@ -12,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace system_feeds {
 
@@ -26,6 +28,8 @@ struct FeedsPluginState {
     // What was read, from the thread that reads to the node's.
     std::mutex mutex;
     std::deque<std::pair<size_t, ivx::feeds::Fetched>> came;
+    std::vector<std::string> logged;  // each publisher's last problem, as the log said it; empty: read well
+    ivx::net::NetWatch net;           // a publisher that was not reached is asked at once when the network changes
     std::unique_ptr<ivx::feeds::Fetch> fetch;  // last: its thread ends before what it writes to
 };
 

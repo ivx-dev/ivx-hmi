@@ -126,6 +126,12 @@ public:
           std::vector<Station> list = stations());
 
     Answer play(std::string_view words);
+    // The station that played before a crash of the process: played again. While it gives no sound for its own part (the
+    // network may still be coming), it is tried again after 1 s, twice as long each time, never more than a minute
+    // (common/net/Backoff.h), with no problem shown, until ResumeFor after this call. Then it is shown stopped, with no
+    // problem: the person chooses. Whatever the person asks ends it.
+    static constexpr Millis ResumeFor = 120000;
+    Answer resume(std::string_view id);
     Answer next();
     Answer stop();
     Answer like(std::string_view words, bool on);
@@ -166,6 +172,12 @@ private:
     Answer end(Problem why, std::string about = {});
     void granted();
     void changed();
+    void resumeEnds(Problem why);
+
+    // resume(): when it began, how often the station failed since, and when it is tried again.
+    std::optional<Millis> resuming_, resumeAt_;
+    std::string resumed_;
+    int resumeFailures_ = 0;
 
     Player& player_;
     Audio& audio_;

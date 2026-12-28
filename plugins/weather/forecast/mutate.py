@@ -50,7 +50,8 @@ M = [
  (S, "a refusal tried again in a minute", "std::to_string(answer.status), kLeast, now", "std::to_string(answer.status), 0, now"),
  (S, "every failure waits a minute", "retry_ = std::min(retry_ * 2, kLeast);", ""),
  (S, "waits for hours", "retry_ = std::min(retry_ * 2, kLeast);", "retry_ = retry_ * 2;"),
- (S, "a failure long ago still counts", "    why_.clear();\n    retry_ = kFirstRetry;\n    next_ = now + std::clamp", "    why_.clear();\n    next_ = now + std::clamp"),
+ (S, "a failure long ago still counts", "    why_.clear();\n    retry_ = kFirstRetry;\n    unanswered_ = 0;\n    next_ = now + std::clamp", "    why_.clear();\n    unanswered_ = 0;\n    next_ = now + std::clamp"),
+ (S, "a silence long ago still counts", "    retry_ = kFirstRetry;\n    unanswered_ = 0;\n    next_ = now + std::clamp", "    retry_ = kFirstRetry;\n    next_ = now + std::clamp"),
  (S, "any date in Expires", "std::clamp(freshFor(answer.date, answer.expires), kLeast, kMost)", "std::max(freshFor(answer.date, answer.expires), kLeast)"),
  (S, "asked too often", "std::clamp(freshFor(answer.date, answer.expires), kLeast, kMost)", "std::min(freshFor(answer.date, answer.expires), kMost)"),
  (S, "every crossing asks anew", "<= 1 && across <= 1", "<= 0 && across <= 0"),
@@ -63,6 +64,10 @@ M = [
  (S, "a no from the service told as silence", ", kLeast, now, Service::Refuses)", ", kLeast, now)"),
  (S, "a service that is well again is not", "    service_ = Service::Well;\n", ""),
  ("Source.h", "an old forecast shown for ever", "!steps_.empty() && now - confirmed_ < kKept", "!steps_.empty()"),
+ # a service that did not answer: asked again soon, and at once when the network changes (common/net/Backoff.h)
+ (S, "no answer waits as an error", "    if (!answered) {", "    if (false) {"),
+ (S, "a change of the network not taken", "    if (unanswered_ && !asking_) next_ = std::min(next_, now);", ""),
+ (S, "a change of the network asks one that answered", "    if (unanswered_ && !asking_)", "    if (!asking_)"),
 ]
 part = sys.argv[1] if len(sys.argv) > 1 else ""
 left = 0

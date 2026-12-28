@@ -175,6 +175,7 @@ void FeedsPlugin::init(FeedsPluginState& s) {
 void FeedsPlugin::handle_info(const char* info, FeedsPluginState& s) {
     const std::string_view what = info;
     if (what == "tick") {
+        if (s.net.changed()) s.news->netChanged();
         s.news->tick();
         rt::process_timers().send_after(1000, *this, "tick");
     } else if (what == "came") {
@@ -185,8 +186,16 @@ void FeedsPlugin::handle_info(const char* info, FeedsPluginState& s) {
             one = std::move(s.came.front());
             s.came.pop_front();
         }
-        if (!one.second.problem.empty())
-            rt::process_logger().warn(s.news->list()[one.first].name + " was not read: " + one.second.problem);
+        // Once for each change of a publisher: one that is not reached is asked again within seconds.
+        if (s.logged.size() < s.news->list().size()) s.logged.resize(s.news->list().size());
+        if (auto& was = s.logged[one.first]; one.second.problem != was) {
+            const auto& name = s.news->list()[one.first].name;
+            if (one.second.problem.empty())
+                rt::process_logger().info(name + " is read again");
+            else
+                rt::process_logger().warn(name + " was not read: " + one.second.problem);
+            was = one.second.problem;
+        }
         s.news->got(one.first, std::move(one.second));
     } else if (what == "listeners") {
         broadcast_events_feeds_page(page(s));
