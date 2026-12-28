@@ -61,6 +61,8 @@ using FocusAnswer = system_ivxaudio_FocusAnswer;
 using FocusRenew = system_ivxaudio_FocusRenew;
 using FocusRelease = system_ivxaudio_FocusRelease;
 using FocusIntent = system_ivxaudio_FocusIntent;
+using CallRouteAsk = system_ivxaudio_CallRouteAsk;
+using CallMuteAsk = system_ivxaudio_CallMuteAsk;
 using FocusDecision = system_ivxaudio_FocusDecision;
 
 

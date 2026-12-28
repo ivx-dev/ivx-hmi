@@ -111,6 +111,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusRelease)
 #define THEIA_CODEC_system_ivxaudio_FocusIntent
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_FocusIntent)
 #endif
+#ifndef THEIA_CODEC_system_ivxaudio_CallRouteAsk
+#define THEIA_CODEC_system_ivxaudio_CallRouteAsk
+THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_CallRouteAsk)
+#endif
+#ifndef THEIA_CODEC_system_ivxaudio_CallMuteAsk
+#define THEIA_CODEC_system_ivxaudio_CallMuteAsk
+THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_CallMuteAsk)
+#endif
 #ifndef THEIA_CODEC_system_profile_ProfileNow
 #define THEIA_CODEC_system_profile_ProfileNow
 THEIA_DECLARE_REMOTE_CODEC(system_profile_ProfileNow)

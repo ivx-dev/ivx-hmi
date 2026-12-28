@@ -156,7 +156,7 @@ void WeatherPlugin::init(WeatherPluginState& s) {
         s.get = std::make_unique<ivx::net::Get>("ivx-weather/0.1" + (who.empty() ? "" : " " + who), std::vector{s.from.substr(s.from.find("://") + 3)},
                                                 standIn ? "http" : "https");
     if (standIn) rt::process_logger().warn("STAND-IN: the forecast is an invented one, from " + s.from);
-    if (!s.get) rt::process_logger().warn("the weather service is never asked: IVX_WEATHER_CONTACT names nobody it could reach");
+    if (!s.get) rt::process_logger().warn("the weather service is not asked: IVX_WEATHER_CONTACT names nobody it could reach");
     s.told = words(whole(s));
     pg_watch<WeatherState>([this] { rt::post_info(*this, "listeners"); });
     const ivx::plugin::Identity me{tipc_instance(), "weather", s.start, "0.2.1", ivx::plugin::Model};
