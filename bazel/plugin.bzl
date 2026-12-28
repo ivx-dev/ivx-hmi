@@ -67,8 +67,8 @@ def plugin_folder(name, plugin, package, protos, view = None, nina = [], web = [
             has=$$(cat /dev/null {settings} | sed -n 's|^// keys: ||p' | xargs -n1 | LC_ALL=C sort | xargs)
             [ "$$told" = "$$has" ] || {{ echo "{plugin}: plugin.yaml declares the settings [$$told], the model has [$$has]" >&2; exit 1; }}
             dir=$$(mktemp -d); to=$$dir/{plugin}; mkdir -p $$to
-            for f in {nina}; do t=$$to/nina/$${{f##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
-            for f in {web}; do t=$$to/web/$${{f##*/web/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
+            for f in {nina}; do t=/$$f; t=$$to/nina/$${{t##*/nina/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
+            for f in {web}; do t=/$$f; t=$$to/web/$${{t##*/web/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
             [ ! -d $$to/nina ] || cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
             install -m 0644 $(execpath plugin.yaml) $$to/plugin.yaml
             {view}
