@@ -101,6 +101,7 @@ function(ivx_plugin name)
         install(TARGETS ${P_PACKAGE} RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
         install(FILES ${here}/config/${P_PACKAGE}.json DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx/${name})
         if(P_UNITS)
+            ivx_plugin_units(${name} MANIFEST ${here}/plugin.yaml UNITS ${P_UNITS})
             install(FILES ${P_UNITS} DESTINATION lib/systemd/system)
         else()
             ivx_plugin_tree(${name} PACKAGE ${P_PACKAGE} MANIFEST ${here}/plugin.yaml LIBEXECDIR ${CMAKE_INSTALL_FULL_LIBEXECDIR}

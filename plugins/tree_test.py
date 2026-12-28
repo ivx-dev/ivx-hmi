@@ -22,6 +22,28 @@ def made(manifest, name="my-radio", package="my_radio", env=()):
     return (json.loads(out.read_text()) if r.returncode == 0 else None), " ".join(r.stderr.split())
 
 
+def checked(manifest, units, name="my-radio"):
+    """What CMake said of ivx_plugin_units: "" when the units are as plugin.yaml asks."""
+    script = TMP / "units.cmake"
+    listed = " ".join(f'"{u}"' for u in units)
+    script.write_text(f'include("{FUNCTION}")\nivx_plugin_units({name} MANIFEST "{manifest}" UNITS {listed})\n')
+    r = subprocess.run([CMAKE, "-P", script], capture_output=True, text=True)
+    return "" if r.returncode == 0 else " ".join(r.stderr.split()) or f"exit {r.returncode}"
+
+
+def units(text, *bodies):
+    manifest = TMP / "plugin.yaml"
+    manifest.write_text(text)
+    files = []
+    for i, body in enumerate(bodies):
+        files.append(TMP / f"ivx-my-radio-{i}.service")
+        files[-1].write_text(body)
+    return checked(manifest, files)
+
+
+PROGRAM = "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n"
+
+
 def of(text, **more):
     manifest = TMP / "plugin.yaml"
     manifest.write_text(text)
@@ -91,6 +113,35 @@ class Tree(unittest.TestCase):
             self.assertEqual(child["address_families"][4:], ["netlink"] if watch else [], name)
             names |= {tree["name"], child["name"]}
         self.assertEqual((len(addresses), len(names)), (4, 8))
+
+
+    def test_its_units(self):
+        """A unit of the plugin's own that starts its program says the same families as plugin.yaml: no more, no fewer."""
+        netlink = GOOD + "  address_families: [netlink]\n"
+        base = "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n"
+        self.assertEqual(units(GOOD, PROGRAM + base), "")
+        self.assertEqual(units(netlink, PROGRAM + "RestrictAddressFamilies=AF_UNIX AF_TIPC AF_NETLINK AF_INET6 AF_INET\n"), "")
+        self.assertEqual(units(GOOD, "[Service]\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n"), "")  # not its program
+        self.assertEqual(units(GOOD, "[Service]\nExecStart=-/usr/libexec/ivx/my-radio/my_radio --once\n" + base), "")
+        for manifest, body, said in (
+                (GOOD, PROGRAM, "needs one line `RestrictAddressFamilies=AF_INET AF_INET6 AF_TIPC AF_UNIX`"),  # any family at all
+                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK\n", "is not what plugin.yaml"),
+                (netlink, PROGRAM + base, "is not what plugin.yaml"),
+                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n", "is not what plugin.yaml"),
+                (GOOD, PROGRAM + "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_PACKET\n", "is not what plugin.yaml"),
+                (GOOD, PROGRAM + base + base, "it has 2"),
+                (GOOD + "  address_families: [packet]\n", PROGRAM + base, "the one address family a plugin may add is netlink")):
+            with self.subTest(body=body):
+                self.assertIn(said, units(manifest, body))
+        # One unit of several is wrong: refused, by its name.
+        self.assertIn("ivx-my-radio-1.service", units(GOOD, PROGRAM + base, PROGRAM))
+
+    def test_googles_units(self):
+        """The Google plugin's units (it starts by systemd, not by the supervisor) and its plugin.yaml agree."""
+        manifest, *its = (os.path.abspath(f) for f in os.environ["GOOGLE"].split())
+        self.assertEqual(len(its), 2)
+        self.assertEqual(checked(manifest, its, name="google"), "")
+        self.assertIn("netlink", pathlib.Path(manifest).read_text())
 
 
 if __name__ == "__main__":

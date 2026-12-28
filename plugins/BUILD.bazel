@@ -34,7 +34,11 @@ py_test(
         "@videos//:plugin.yaml",
         "@weather//:plugin.yaml",
         "@web_radio//:plugin.yaml",
+        "@google//:plugin.yaml",
+        "@google//:ivx-google.service",
+        "@google//:ivx-google-again@.service",
     ],
+    env = {"GOOGLE": "$(rootpath @google//:plugin.yaml) $(rootpath @google//:ivx-google.service) $(rootpath @google//:ivx-google-again@.service)"},
 )
 
 # Nina's screen tool and prompt name every view a manifest declares (IVX-HMI-BAR: she opens what she attends to).
