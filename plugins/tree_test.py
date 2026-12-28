@@ -119,7 +119,7 @@ class Tree(unittest.TestCase):
         """A unit of the plugin's own that starts a process opens no more than plugin.yaml lets it, and the program's
         unit what plugin.yaml declares (unit_cases.json, which ivx's scripts/check_bundle_units reads too)."""
         cases = json.loads(pathlib.Path(os.environ["UNIT_CASES"]).read_text())["cases"]
-        self.assertGreaterEqual(len(cases), 27)
+        self.assertGreaterEqual(len(cases), 31)
         for case in (c for c in cases if c["cmake"]):
             with self.subTest(unit=case["unit"], netlink=case["netlink"], units=case["units"], file=case["file"]):
                 said = units(GOOD + ("  address_families: [netlink]\n" if case["netlink"] else "") + case["units"], case["unit"],

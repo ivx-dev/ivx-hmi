@@ -321,6 +321,9 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
                 for (auto it = map.begin(); it != map.end(); ++it) {
                     if (!matches(it.key(), "ivx-[a-z0-9][a-z0-9@._-]*[.](service|socket)"))
                         throw Refusal("system.units: not a unit's name: " + it.key());
+                    // Only its own: ivx-NAME.service, ivx-NAME-*, ivx-NAME@*. Another plugin's unit is not its to open wider.
+                    if (!matches(it.key(), QString("ivx-%1([-@][a-z0-9@._-]*)?[.](service|socket)").arg(m.name).toUtf8().constData()))
+                        throw Refusal("system.units: " + it.key() + " is not a unit of " + m.name + "'s own (ivx-" + m.name + ".service, ivx-" + m.name + "-*, ivx-" + m.name + "@*)");
                     const auto where = "system.units." + it.key();
                     const auto unit = object(it.value(), where, {"address_families"});
                     if (strings(unit["address_families"], where + ".address_families", "netlink|bluetooth").isEmpty())

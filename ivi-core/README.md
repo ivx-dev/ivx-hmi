@@ -86,7 +86,8 @@ system:
   memory_mb: 96           # real memory its process may use, 8 to 1024; default 64. An image's plugin gets it so (plugins/tree.cmake)
   address_families: [netlink]  # beside unix, inet, inet6 and tipc, which every plugin has: netlink, the one; its program's unit opens it
   units:                  # its own systemd units (ivx_plugin's UNITS), each may open fewer families and never more than the plugin's,
-    ivx-my-radio-obex.service:  # and those named here: netlink, bluetooth. Bluetooth only in an ivx-NAME-system package, of the car's bundle
+    ivx-my-radio-obex.service:  # and those named here: netlink, bluetooth. Bluetooth only in an ivx-NAME-system package, of the car's bundle;
+                                # only its own units: ivx-NAME.service, ivx-NAME-*, ivx-NAME@*
       address_families: [bluetooth]
   services:
     - {name: mpd, provided_by: image, audio: {role: Music}}

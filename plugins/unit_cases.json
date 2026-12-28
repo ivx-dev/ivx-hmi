@@ -243,6 +243,42 @@
    "cmake": true,
    "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
    "refused": "system.units is a unit's name on a line of its own"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-phone-obex.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio-obex.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": "ivx-phone-obex.service is not a unit of my-radio's own"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radiox.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio-obex.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": "is not a unit of my-radio's own"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio@.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio@.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "  # its folder is the unit's (§6.8); nothing is kept\n  units:\n    ivx-my-radio-engine.service:  # the engine (§2)\n      address_families: [netlink]\n",
+   "file": "ivx-my-radio-engine.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/engine\nRestrictAddressFamilies=AF_UNIX AF_NETLINK\n",
+   "refused": ""
   }
  ]
 }

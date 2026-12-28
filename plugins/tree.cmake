@@ -25,14 +25,14 @@ function(ivx_plugin_families out name manifest)
 endfunction()
 
 # What plugin.yaml's system.units lets one unit open beyond the plugin's own families, into the variable OUT (netlink,
-# bluetooth: the closed list). Its one form, each unit on a line and its families on the next:
+# bluetooth: the closed list). It names the plugin's own units only (ivx-NAME.service, ivx-NAME-*, ivx-NAME@*). Its one form, each unit on a line and its families on the next:
 #
 #   system:
 #     units:
 #       ivx-phone-obex.service:
 #         address_families: [bluetooth]
 function(ivx_plugin_unit_extras out name manifest unit)
-    file(STRINGS ${manifest} lines)
+    file(STRINGS ${manifest} lines ENCODING UTF-8)  # without it a line is cut at its first byte that is not ASCII (a "§")
     set(where "") # "", system, units, or the unit's name
     set(extras "")
     foreach(line IN LISTS lines)
@@ -50,6 +50,9 @@ function(ivx_plugin_unit_extras out name manifest unit)
         elseif(where STREQUAL "system")
         elseif(line MATCHES "^    ([A-Za-z0-9@._-]+[.](service|socket|path|timer)): *(#.*)?$")
             set(where ${CMAKE_MATCH_1})
+            if(NOT where MATCHES "^ivx-${name}([-@][a-z0-9@._-]*)?[.](service|socket)$")
+                message(FATAL_ERROR "${name}: plugin.yaml: system.units: ${where} is not a unit of ${name}'s own (ivx-${name}.service, ivx-${name}-*, ivx-${name}@*)")
+            endif()
         elseif(NOT where STREQUAL "units" AND line MATCHES "^      address_families: \\[([a-z, ]*)\\] *(#.*)?$")
             string(REGEX REPLACE "[ ,]+" ";" these "${CMAKE_MATCH_1}")
             foreach(f IN LISTS these)
