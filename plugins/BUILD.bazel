@@ -65,7 +65,7 @@ py_test(
     ],
 )
 
-exports_files(["INTERFACE", "unit_cases.json"])
+exports_files(["INTERFACE", "template/plugin.yaml", "unit_cases.json"])
 exports_files(glob(["template-web/*"]))
 
 # The templates' views: //tests/theme:plugin_colours_test (INV-3).

@@ -1,7 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Nodes.h", "Support.h", "live.cpp", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
+exports_files(["Nodes.h", "Support.h", "live.cpp", "manifest_check.cpp", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
 
 LIVE = ["libtest2-view.so"]  # the next version of the first
 

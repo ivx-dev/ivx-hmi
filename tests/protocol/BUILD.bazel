@@ -1,0 +1,48 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:qt.bzl", "qt_build")
+
+# Every plugin.yaml of this repository, and the template's.
+MANIFESTS = ["@%s//:plugin.yaml" % p for p in [
+    "agenda",
+    "counter",
+    "feeds",
+    "fm_radio",
+    "google",
+    "narration",
+    "notices",
+    "profile",
+    "screen",
+    "settings",
+    "test_air",
+    "timers",
+    "videos",
+    "weather",
+    "web_radio",
+]] + ["//plugins:template/plugin.yaml"]
+
+qt_build(
+    name = "native",
+    testonly = True,
+    srcs = [
+        "Schema.h",
+        "schema_check.cpp",
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//tests/plugin:manifest_check.cpp",
+        "@noble_yaml//:ROOT",
+    ],
+    outs = ["schema_check"],
+    args = " ".join([
+        "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
+        "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
+    ]),
+)
+
+# protocol/plugin.schema.json and IVI Core's reader give one verdict on each.
+sh_test(
+    name = "schema_test",
+    size = "small",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath :schema_check)", "$(rootpath //protocol:plugin.schema.json)"] + ["$(rootpath %s)" % m for m in MANIFESTS],
+    data = [":schema_check", "//protocol:plugin.schema.json"] + MANIFESTS,
+)

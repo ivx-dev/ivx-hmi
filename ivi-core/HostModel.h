@@ -18,7 +18,7 @@ class HostModel : public QObject {
     Q_PROPERTY(bool folded READ folded NOTIFY changed FINAL)  // it has the left pane, and the pane is folded away: not seen, not left
     // How much of the screen its expanded view has: third, two_thirds or whole. The shell's word, and never made of a width.
     Q_PROPERTY(QString room READ room NOTIFY changed FINAL)
-    // Which of its views (view.views) its full page shows: one's id, or empty for its own page. The shell's word, as the room.
+    // Which node of its menu (view.menu) its full page shows: the path, as "seats/driver", or empty for its own page. The shell's word, as the room.
     Q_PROPERTY(QString view READ view NOTIFY changed FINAL)
     // Day or night (ivx-docs IVX-HMI-DAY): the palette the System UI shows, "day" or "night". The shell's word, as the room.
     Q_PROPERTY(QString mode READ mode NOTIFY changed FINAL)

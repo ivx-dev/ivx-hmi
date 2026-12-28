@@ -1,0 +1,9 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["README.md", "plugin.schema.json"])
+
+# The messages and ViewLink.h of README.md, for a plugin in a repository of its own; //plugins/common has the libraries made of them.
+alias(
+    name = "interface",
+    actual = "//plugins/common:interface",
+)

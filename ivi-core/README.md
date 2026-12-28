@@ -41,15 +41,19 @@ export it (`-rdynamic`), as `system-ui/CMakeLists.txt` does.
 
 ## Every field
 
+[`protocol/plugin.schema.json`](../protocol/plugin.schema.json) is the same in full, for a plugin's own repository and its editor;
+`//tests/protocol:schema_test` holds it to the reader here. What crosses between a plugin and the car: [`protocol/`](../protocol/README.md).
+
 ```
 /usr/share/ivx/plugins/tuner/plugin.yaml
-/usr/share/ivx/plugins/tuner/view/x86_64/libtuner-view.so     (or aarch64): its view node
+/usr/share/ivx/plugins/tuner/view/x86_64/0.1.0/libtuner-view.so     (or aarch64; then its version): its view node
 /etc/ivx/services.d/mpd.yaml                                  the platform's
 ```
 
 ```yaml
 name: tuner                     # the directory's name
 id: 30                          # of its node; a plugin with a view has one
+version: 0.1.0                  # and a version: three numbers, for YAML reads 0.10 as a number, which is no version
 targets: [ivx]                  # without ivx: skipped
 needs: [ivx-view/2]
 view:
@@ -143,8 +147,8 @@ A plugin with `settings` has a third presentation, `settings`, made by Core. `pl
 the views of `tests/plugin/view` are Qt plugins that the tests' own node (`tests/plugin/Nodes.h`) loads in Theia's place. Give each
 library its own `qt_add_resources` name: two of the same name in one CMake project share one file.
 
-`model` has `state`, `link`, `available`, `revision` and `call(operation, arguments, answer)`; the rules are at the top of
-`NodeModel.h`. A view is native code in the System UI's process: the interface is compatibility, not isolation.
+`model` has `state`, `link`, `available`, `revision` and `call(operation, arguments, answer)`, by the rules at the top of
+`NodeModel.h`, and what the shell says: `typing`, `folded`, `room`, `view`, `mode`, `scheme`, and `askView(path)` (`HostModel.h`). A view is native code in the System UI's process: the interface is compatibility, not isolation.
 
 ### Two faces
 
@@ -191,8 +195,8 @@ card may have one button of Core's at the end of its line, and then stands over 
   could be refused one by one. When `QTWEBENGINE_CHROMIUM_FLAGS` names a proxy already, no page is shown: that one would undo this. So the hosts of a plugin that is installed while Core runs are reached from Core's next start; a bundle restarts it. Within the
   hosts of all plugins such a connection, which is no request, is not told apart by page. No other name is looked up either.
   `tests/node-plugin/own/counter_probe.cpp` tries all ways out; `scripts/probe-pages` runs it with a network interface, without which WebRTC does not begin, and as the resolver.
-- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, the event `state`, `ivx.call(operation, arguments)`, `ivx.look({line,
-  standIn})` for the line in the Frame's head (`web/ivx.js`). A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
+- `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, `room`, `view`, `mode`, `kind`, `seen`, `named`, the event `state`,
+  `ivx.call(operation, arguments)`, `ivx.look({line, standIn})` for the line in the Frame's head; all of it at the top of `web/ivx.js`. A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
 - `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,
   the only one there, and nothing in it is changed: `ivx.js`, `nina.js` (of a card that Nina serves) and `web/car.js` run before it begins. It alone
   may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and hears `point` when Configure is pressed elsewhere.

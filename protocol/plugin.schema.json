@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ivx-dev/ivx-hmi/main/protocol/plugin.schema.json",
+  "title": "plugin.yaml of a plugin of IVX",
+  "$comment": "What IVI Core's reader (ivi-core/Plugin.cpp) takes. //tests/protocol:schema_test holds the two together; protocol/README.md says what a schema cannot.",
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "description": "The folder's name. At most 31 characters for a plugin with nodes: its messages hold no more."
+    },
+    "targets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+      "description": "Without ivx in it the car skips the plugin and looks at nothing else."
+    }
+  },
+  "if": {"required": ["targets"], "properties": {"targets": {"contains": {"const": "ivx"}}}},
+  "then": {"$ref": "#/$defs/ivx"},
+  "$defs": {
+    "ivx": {
+      "description": "The rules for a plugin whose targets name ivx.",
+      "properties": {
+        "module": false,
+        "id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The TIPC instance of its nodes, from ivx's manifests/addresses.yaml. Asked of every plugin with a view, a persona and one with served_by. Theia's generator takes none above 32766."
+        },
+        "preinstalled": {"type": "boolean", "default": false, "description": "The first bundle has it."},
+        "removable": {"type": "boolean", "default": true, "description": "False: a person can update it and not remove it."},
+        "category": {
+          "type": "string",
+          "description": "Where the Plugins card and the marketplace put it: BRANCH or BRANCH/GROUP, at most 47 bytes. BRANCH is persons, skills, services or management."
+        },
+        "description": {"type": "string", "description": "What it does, one line for a person, at most 199 bytes."},
+        "kind": {
+          "type": "string",
+          "description": "persona: somebody who may stand in for Nina, files alone. Any other is Nina's to read."
+        },
+        "version": {
+          "type": "string",
+          "description": "Of three numbers, 0.10.0: YAML reads 0.10 as a number, and the build of a plugin with a process takes no quotes. At most 23 bytes. Its package has the same."
+        },
+        "needs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*/[0-9]+$"},
+          "description": "What the car must offer, by /etc/ivx/platform.yaml: ivx-view/2, web-view/1 for a page, audio-focus/1 for sound."
+        },
+        "hosts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(\\*\\.)?(?=.*[a-z])([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$"},
+          "description": "Every host it calls; *.NAME: all under it. Its page reaches these alone, by https."
+        },
+        "settings": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/setting"},
+          "description": "The words for what a person can set, in the order to show them. What each may be is in the plugin's model. Kept in the folder state."
+        },
+        "served_by": {
+          "enum": ["nina", "ivi-core"],
+          "description": "Its node is in another's process, and it has none: nina, a card that she serves; ivi-core, files for Nina alone."
+        },
+        "system": {"$ref": "#/$defs/system"},
+        "view": {"$ref": "#/$defs/view"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"removable": {"const": false}}, "required": ["removable"]},
+          "then": {"properties": {"preinstalled": {"const": true}}, "required": ["preinstalled"]}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "persona"}}, "required": ["kind"]},
+          "then": {
+            "required": ["id", "provides"],
+            "properties": {
+              "name": {"pattern": "^persona-"},
+              "provides": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["persona"],
+                "properties": {"persona": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}}
+              },
+              "view": false,
+              "system": false,
+              "process": false,
+              "hosts": false,
+              "settings": false,
+              "skill": false
+            }
+          },
+          "else": {"properties": {"name": {"maxLength": 31}}}
+        },
+        {
+          "if": {"required": ["served_by"]},
+          "then": {"required": ["id"], "properties": {"system": false, "hosts": false, "settings": false, "skill": false}}
+        },
+        {
+          "if": {"properties": {"served_by": {"const": "ivi-core"}}, "required": ["served_by"]},
+          "then": {"properties": {"view": false}}
+        },
+        {
+          "if": {"properties": {"settings": {"minItems": 1}}, "required": ["settings"]},
+          "then": {
+            "required": ["system"],
+            "properties": {"system": {"required": ["folders"], "properties": {"folders": {"contains": {"const": "state"}}}}}
+          }
+        },
+        {
+          "if": {"required": ["view"]},
+          "then": {"required": ["id", "version"], "properties": {"version": {"pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"}}}
+        },
+        {
+          "if": {
+            "required": ["view"],
+            "properties": {"view": {"anyOf": [{"required": ["web"]}, {"properties": {"presentations": {"contains": {"required": ["web"]}}}}]}}
+          },
+          "then": {"required": ["needs"], "properties": {"needs": {"contains": {"const": "web-view/1"}}}}
+        }
+      ]
+    },
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,30}$", "description": "The field of the model's message NAMESettings."},
+        "label": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,60}$"},
+        "unit": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,16}$"},
+        "note": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,160}$", "description": "A sentence under it."}
+      }
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What its process needs of the car.",
+      "properties": {
+        "folders": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["run", "state"]},
+          "description": "Its own to write in: run, empty after the car's start; state, for good."
+        },
+        "memory_mb": {"type": "integer", "minimum": 8, "maximum": 1024, "default": 64, "description": "Real memory its process may use."},
+        "address_families": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["netlink"]},
+          "description": "Beside unix, inet, inet6 and tipc, which every plugin has. Younger than the interface number: an IVI Core that does not know it refuses the plugin."
+        },
+        "units": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "What one of its own systemd units may open beyond those: ivx-NAME.service, ivx-NAME-*, ivx-NAME@*. Bluetooth only in a package of the car's bundle. Younger than the interface number, as address_families.",
+          "propertyNames": {"pattern": "^ivx-[a-z0-9][a-z0-9@._-]*[.](service|socket)$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["address_families"],
+            "properties": {
+              "address_families": {"type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["netlink", "bluetooth"]}, "minItems": 1}
+            }
+          }
+        },
+        "services": {
+          "type": "array",
+          "description": "Parts of the car it uses, each once: /etc/ivx/services.d/NAME.yaml.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "provided_by"],
+            "properties": {
+              "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+              "version": {"description": "Not read."},
+              "provided_by": {"const": "image"},
+              "audio": {"$ref": "#/$defs/audio"}
+            }
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "The roles its sound has, as the part's own: role or roles. Assistant is Nina's alone, and the car refuses it to a plugin.",
+      "properties": {
+        "role": {"type": "string", "pattern": "^[A-Z][A-Za-z]*$"},
+        "roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z][A-Za-z]*$"},
+          "minItems": 1,
+          "if": {"contains": {"const": "Assistant"}},
+          "then": {"maxItems": 1}
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "library", "presentations"],
+      "description": "What a person sees of it.",
+      "properties": {
+        "title": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$", "description": "In the launcher and on the card."},
+        "library": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+          "description": "The file view/MACHINE/VERSION/LIBRARY of the plugin's folder: its view node."
+        },
+        "qml": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$",
+          "description": "The module in the library's resources."
+        },
+        "web": {"const": true, "description": "In place of qml: every presentation is the page web/index.html."},
+        "moves": {"const": true, "description": "With web: one page is the card, the opened panel and the pane, and is not loaded anew."},
+        "restart": {
+          "const": true,
+          "description": "A library beside its view is never unloaded: another version comes with a new start of the System UI."
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "default": "app",
+          "description": "A word of ivi-core/catalog/Symbol.qml."
+        },
+        "scene": {
+          "enum": [
+            "agenda",
+            "air",
+            "asks",
+            "explain",
+            "fortune",
+            "glow",
+            "habits",
+            "music",
+            "news",
+            "routines",
+            "surprise",
+            "timers",
+            "weather"
+          ],
+          "description": "The picture behind it."
+        },
+        "focus": {"type": "string", "pattern": "^([0-9]{1,2}|100)% ([0-9]{1,2}|100)%$", "description": "Where a card cuts the scene."},
+        "order": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 100, "description": "Its place in the launcher."},
+        "launcher": {"type": "boolean", "default": true, "description": "A button of its own; needs a full presentation."},
+        "look": {
+          "const": "own",
+          "description": "Only of a look that was approved: the catalog's lint leaves out its rules on colours, fonts and imports."
+        },
+        "one_face": {"type": "string", "pattern": "\\S", "description": "Why nothing changes with the size."},
+        "menu": {
+          "$ref": "#/$defs/menu",
+          "description": "Its menu, a tree: the root is the plugin, each node a page of its full presentation, to three levels below the root. The page hears the path, as seats/driver."
+        },
+        "menu_of": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plugin", "id", "name"],
+          "properties": {
+            "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+            "under": {
+              "type": "string",
+              "pattern": "^([a-z][a-z0-9_-]{0,31}(/[a-z][a-z0-9_-]{0,31}){0,2})?$",
+              "description": "The path of the node it stands under; empty: the root."
+            },
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+            "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+            "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
+          },
+          "description": "Its full page is a node of another plugin's menu."
+        },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "deprecated": true,
+          "description": "The menu of before: read as a tree of one level.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "icon"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+              "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+              "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
+            }
+          }
+        },
+        "default_view": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "deprecated": true,
+          "description": "With views: which of them stands first, in place of the root's page."
+        },
+        "view_of": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plugin", "id", "name"],
+          "properties": {
+            "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+            "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+            "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
+          },
+          "deprecated": true,
+          "description": "The menu_of of before, under the root."
+        },
+        "presentations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/presentation"},
+          "description": "At most one of each kind.",
+          "allOf": [
+            {"contains": {"properties": {"kind": {"const": "card"}}, "required": ["kind"]}, "minContains": 0, "maxContains": 1},
+            {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}, "minContains": 0, "maxContains": 1},
+            {"contains": {"properties": {"kind": {"const": "pane"}}, "required": ["kind"]}, "minContains": 0, "maxContains": 1},
+            {
+              "contains": {"properties": {"kind": {"const": "settings"}}, "required": ["kind"]},
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ]
+        }
+      },
+      "dependentRequired": {"focus": ["scene"], "moves": ["web"], "default_view": ["views"]},
+      "allOf": [
+        {
+          "if": {"required": ["web"]},
+          "then": {"properties": {"qml": false, "presentations": {"items": {"properties": {"web": false}}}}},
+          "else": {
+            "required": ["qml"],
+            "properties": {"presentations": {"contains": {"not": {"required": ["web"]}}, "items": {"properties": {"page": false}}}}
+          }
+        },
+        {
+          "if": {"not": {"properties": {"launcher": {"const": false}}, "required": ["launcher"]}},
+          "then": {"properties": {"presentations": {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}}}}
+        },
+        {"not": {"required": ["menu", "views"]}},
+        {"not": {"required": ["menu_of", "view_of"]}},
+        {
+          "if": {"anyOf": [{"required": ["menu"]}, {"required": ["views"]}]},
+          "then": {
+            "anyOf": [
+              {"$comment": "A menu is a launcher's.", "properties": {"launcher": {"const": true}}},
+              {
+                "$comment": "Or that of the page of the settings, which has no launcher and no full presentation: its menu is at the top bar's Settings.",
+                "required": ["launcher"],
+                "properties": {
+                  "launcher": {"const": false},
+                  "presentations": {
+                    "contains": {"properties": {"kind": {"const": "settings"}}, "required": ["kind"]},
+                    "not": {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}}
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {"anyOf": [{"required": ["menu_of"]}, {"required": ["view_of"]}]},
+          "then": {
+            "required": ["launcher"],
+            "allOf": [
+              {"properties": {"launcher": {"const": false}}},
+              {"properties": {"presentations": {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}}}}
+            ]
+          }
+        }
+      ]
+    },
+    "menu": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether it has a page of its own. Without one a press opens the first below it that has."
+        },
+        "items": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/menu1"}}
+      },
+      "if": {"required": ["card"], "properties": {"card": {"const": false}}},
+      "then": {"required": ["items"]}
+    },
+    "menu1": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "One of its own in the whole tree."},
+        "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+        "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+        "card": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether it has a page of its own. Without one a press opens the first below it that has."
+        },
+        "items": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/menu2"}}
+      },
+      "required": ["id", "name"],
+      "if": {"required": ["card"], "properties": {"card": {"const": false}}},
+      "then": {"required": ["items"]}
+    },
+    "menu2": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "One of its own in the whole tree."},
+        "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+        "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+        "card": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether it has a page of its own. Without one a press opens the first below it that has."
+        },
+        "items": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/menu3"}}
+      },
+      "required": ["id", "name"],
+      "if": {"required": ["card"], "properties": {"card": {"const": false}}},
+      "then": {"required": ["items"]}
+    },
+    "menu3": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "One of its own in the whole tree."},
+        "name": {"type": "string", "pattern": "^[^\\x00-\\x1f]{1,12}$"},
+        "icon": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+        "card": {"const": true, "description": "The deepest has a page."}
+      },
+      "required": ["id", "name"]
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "kind": {"enum": ["card", "full", "pane", "settings"]},
+        "web": {"const": true, "description": "Of a view that has qml: this one is the page web/index.html."},
+        "size": {"const": "half", "description": "Of a card: half a place on Home."},
+        "compact": {"type": "boolean", "description": "Of a card."},
+        "head": {"type": "boolean", "description": "Of a full one or a pane: whether IVI Core draws the head."},
+        "edge": {"const": true, "description": "With head: false: it reaches to the edge."},
+        "folded": {
+          "enum": ["returns", "stays"],
+          "description": "Of a pane, always said: folded away by a person it comes back by itself, or stays so."
+        },
+        "on_full": {
+          "const": "fold",
+          "description": "Of a pane that stays folded: folded away while a view has all that is free, and back after it."
+        },
+        "parked": {"const": true, "description": "Of a pane: its picture is shown only while the car is known to be parked."},
+        "priority": {
+          "enum": [1, 2],
+          "description": "Of a pane: an opening takes the left window from none of the same priority or a higher one."
+        },
+        "page": {
+          "type": "string",
+          "pattern": "^([a-z0-9_-]+/)*[a-z0-9_-]+\\.html(\\?[a-z0-9_=&-]+)?$",
+          "description": "Of a settings one with view.web: the finished page below web/."
+        },
+        "before": {"type": "string", "pattern": "^[a-z0-9_-]+\\.js$", "description": "With page: a script of web/ that runs before it."}
+      },
+      "dependentRequired": {"before": ["page"]},
+      "dependentSchemas": {
+        "size": {"properties": {"kind": {"enum": ["card"]}}},
+        "compact": {"properties": {"kind": {"enum": ["card"]}}},
+        "head": {"properties": {"kind": {"enum": ["full", "pane"]}}},
+        "edge": {"required": ["head"], "properties": {"head": {"const": false}}},
+        "parked": {"properties": {"kind": {"enum": ["pane"]}}},
+        "priority": {"properties": {"kind": {"enum": ["pane"]}}},
+        "on_full": {"properties": {"kind": {"const": "pane"}, "folded": {"const": "stays"}, "parked": false}},
+        "web": {"properties": {"kind": {"enum": ["card", "full", "pane"]}}},
+        "page": {"properties": {"kind": {"enum": ["settings"]}}}
+      },
+      "if": {"properties": {"kind": {"const": "pane"}}, "required": ["kind"]},
+      "then": {"required": ["folded"]},
+      "else": {"properties": {"folded": false}}
+    }
+  }
+}
