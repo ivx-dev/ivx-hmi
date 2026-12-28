@@ -25,7 +25,7 @@ struct Said : Nodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 5);
+    CHECK(argc == 6);
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
@@ -47,6 +47,11 @@ int main(int argc, char** argv) {
                  "      - {id: charging, name: Charging, icon: charging, card: false, items: [{id: limit, name: Limit}, {id: schedule, name: Schedule}]}\n", false));
     CHECK(plugin("test-plain", "TestPlain.View", argv[4], "Timers", 50,
                  "  launcher: false\n  menu_of: {plugin: test-music, id: timers, name: Timers, icon: timer}\n", false));
+
+    CHECK(install(root, "test-settings", argv[5], manifest("test-settings", "TestSettings.View", "settings:\n  - {key: loud, label: Louder at night}\nsystem: {folders: [state]}\n").replace("Test radio", "Nina")
+                      .replace("  presentations: [{id: full, kind: full}, {id: card, kind: card}]",
+                               "  launcher: false\n  menu: {card: false, items: [{id: nina, name: Nina, icon: person}, {id: plugins, name: Plugins, icon: app}, {id: system, name: System, icon: wrench}]}\n"
+                               "  presentations: [{id: page, kind: settings}]")));
 
     ivx::ui::Shell shell;
     auto nodes = std::make_unique<Said>();
@@ -193,7 +198,8 @@ int main(int argc, char** argv) {
     CHECK(tab("test-radio")->property("views").toList().isEmpty() && !shell.item("launcher.test-radio.views")->isVisible());
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && click("launcher.home") && wait([&] { return host.mode() == "home"; }) && !expanded("test-music"));
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && expanded("test-music") && click("launcher.settings") && wait([&] { return host.mode() == "settings"; }) && !expanded("test-music"));
-    CHECK(settled("test-music") && rect("launcher.test-music") == music);
+    CHECK(expanded("settings") && settled("test-music") && !named("test-music"));  // the settings have a menu too: the others show their icons alone
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }) && settled("settings") && wait([&] { return rect("launcher.test-music") == music; }));
     std::puts("PASS MB-06 another launcher, Home or Settings folds the menu; a launcher without a menu is unchanged");
 
     // The widening moves, 0.28 s; with reduced motion asked for it is there at once.
@@ -266,5 +272,32 @@ int main(int argc, char** argv) {
     QTest::qWait(200);
     CHECK(host.mode() == "home");  // a page that is not up opens nothing by itself
     std::puts("PASS MB-10 a page asks for a node of its own menu: page and menu move together; not another's, not while it is not up");
+
+    // The bar's Settings has the menu of the plugin whose page they are: Nina, Plugins, System (the owner, 29 December 2026).
+    const auto group = [&](const char* view) {
+        const bool ok = wait([&] {
+            QObject* model = nullptr;
+            ivx::ui::walk(shell.window->contentItem(), [&](QQuickItem* item) {
+                if (item->property("plugin") == "test-settings" && item->property("model").isValid()) model = item->property("model").value<QObject*>();
+            });
+            left = model;
+            return host.mode() == "settings" && host.view("test-settings") == view && model && model->property("view") == view;
+        });
+        if (!ok) qCritical() << host.mode() << host.views() << left;
+        return ok;
+    };
+    CHECK(!seen("test-settings"));
+    CHECK(click("launcher.settings") && group("nina") && expanded("settings") && settled("settings") && lit("settings.nina"));
+    CHECK(rect("launchers").contains(rect("launcher.settings")) && seen("settings.plugins") && seen("settings.system"));
+    shot("menus-settings");
+    CHECK(click("launcher.settings.system") && group("system") && wait([&] { return lit("settings.system"); }) && !lit("settings.nina"));
+    CHECK(click("launcher.settings.plugins") && group("plugins"));
+    CHECK(QMetaObject::invokeMethod(left, "askView", Q_ARG(QString, QString("nina"))) && group("nina"));  // Configure of a card in another group
+    CHECK(ask("system") == Outcome::Done && group("system"));
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && !expanded("settings"); }));
+    CHECK(ask("settings") == Outcome::Done && group("system"));  // by their name, as they were left
+    CHECK(click("launcher.test-radio") && wait([&] { return host.active() == "test-radio.full"; }) && !expanded("settings"));
+    CHECK(click("launcher.settings") && group("nina"));
+    std::puts("PASS MB-11 the bar's Settings opens as a menu, Nina first; a group's button, the page and Nina's word lead to each");
     return 0;
 }

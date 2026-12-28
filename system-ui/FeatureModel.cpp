@@ -49,7 +49,7 @@ void FeatureModel::refresh() {
             app.presentations.append({p["id"].toString(), p["kind"].toString(), p["on_full"] == "fold", p["folded"] == "returns", p["parked"].toBool(), p["priority"].toInt(), p["edge"].toBool()});
         }
         // Its tree, depth first (IVX-HMI-VIEW §3); without a page of its own, a press opens its first node with one.
-        if (const auto* full = app.first("full"); full && ui.contains("menu")) {
+        if (const auto* full = app.menuOf(); full && ui.contains("menu")) {
             const auto menu = ui["menu"].toObject();
             const std::function<void(const QJsonArray&, const QString&)> walk = [&](const QJsonArray& items, const QString& parent) {
                 for (const auto& value : items) {
@@ -118,6 +118,19 @@ void FeatureModel::refresh() {
     emit revisionChanged();
 }
 
+static QVariantList nodes(const ApplicationDescriptor& app) {
+    QVariantList out;
+    for (const auto& v : app.views)
+        out.append(QVariantMap{{"id", v.id}, {"name", v.name}, {"icon", v.icon}, {"presentation", v.presentation}, {"view", v.view},
+                               {"parent", v.parent}, {"card", v.card}, {"items", v.items}});
+    return out;
+}
+
+QVariantMap FeatureModel::settings() const {
+    const auto* app = snapshot_.settings();
+    return app ? QVariantMap{{"feature", app->id}, {"views", nodes(*app)}, {"defaultView", app->defaultView}} : QVariantMap{};
+}
+
 int FeatureModel::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : count();
 }
@@ -135,13 +148,7 @@ QVariant FeatureModel::data(const QModelIndex& index, int role) const {
     case Error: return app.error;
     case Full: { const auto* p = app.first("full"); return p ? p->id : QString(); }
     case Card: { const auto* p = app.first("card"); return p ? p->id : QString(); }
-    case Views: {
-        QVariantList out;
-        for (const auto& v : app.views)
-            out.append(QVariantMap{{"id", v.id}, {"name", v.name}, {"icon", v.icon}, {"presentation", v.presentation}, {"view", v.view},
-                                   {"parent", v.parent}, {"card", v.card}, {"items", v.items}});
-        return out;
-    }
+    case Views: return app.first("full") ? nodes(app) : QVariantList();  // the settings' are of the bar's own button: settings()
     case DefaultView: return app.defaultView;
     case ViewOf: return app.viewOf;
     }

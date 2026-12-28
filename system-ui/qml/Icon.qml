@@ -41,6 +41,7 @@ Canvas {
         case "seats": line(6, 3, 8, 13, 16, 13); line(8, 13, 7, 19); line(16, 13, 17, 19); line(9.5, 3, 11, 10, 17, 10); break
         case "doors": c.beginPath(); c.moveTo(3, 20); c.lineTo(3, 10); c.lineTo(9, 3); c.lineTo(19, 3); c.lineTo(19, 20); c.closePath(); c.stroke(); line(3, 11, 19, 11); line(14, 14, 17, 14); break
         case "charging": c.strokeRect(2, 6, 16, 11); line(20, 10, 20, 13); c.beginPath(); c.moveTo(11, 7.5); c.lineTo(7, 12); c.lineTo(10, 12); c.lineTo(9, 15.5); c.lineTo(13, 11); c.lineTo(10, 11); c.closePath(); c.fill(); break
+        case "person": ring(11, 7, 4); c.beginPath(); c.arc(11, 21, 8, 1.12 * Math.PI, 1.88 * Math.PI); c.stroke(); break
         case "book":line(11, 6, 11, 19); line(11, 6, 8, 4, 2, 4, 2, 17, 8, 17, 11, 19, 14, 17, 20, 17, 20, 4, 14, 4, 11, 6); break
         case "wrench": line(9, 13, 3.5, 18.5); c.beginPath(); c.arc(14, 8, 5.5, -0.25 * Math.PI + 0.55, 1.75 * Math.PI - 0.55); c.stroke(); line(17.9, 7, 14, 8, 15, 4.1); break
         case "left": line(4, 4, 4, 18); line(18, 11, 9, 11); line(13, 6.5, 8.5, 11, 13, 15.5); break

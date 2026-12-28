@@ -229,8 +229,10 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         throw Refusal("view.default_view is not one of view.views");
     }
     if (menu) {
-        if (!launcher.toBool(true)) throw Refusal("view.menu is of a plugin with a launcher");
-        if (!kinds.contains("full")) throw Refusal("view.menu needs a full presentation");
+        // The page of the settings has its menu at the top bar's Settings, and no launcher of its own.
+        const bool settings = kinds.contains("settings") && !kinds.contains("full");
+        if (!settings && !launcher.toBool(true)) throw Refusal("view.menu is of a plugin with a launcher");
+        if (!settings && !kinds.contains("full")) throw Refusal("view.menu needs a full presentation");
         each(*menu);
         out["menu"] = *menu;
     }

@@ -95,6 +95,8 @@ public:
     Q_INVOKABLE void dock(const QString& origin = "encoder");
     Q_INVOKABLE void close(const QString& presentation = {}, const QString& origin = "card");  // empty: what is up
     Q_INVOKABLE void settings(const QString& feature = {}, const QString& origin = "gear");
+    // A node of the settings' menu, as its button at the top bar opens it; the bar's Settings itself (`launcher`) opens the first.
+    Q_INVOKABLE void settingsView(const QString& view, const QString& origin = "launcher");
     // The mark on Home, the dial's place among the cards that can be expanded. It stays while a card is up; a touch,
     // like the right dial pressed, takes it away. On the settings page it goes from card to card, and inside a card from
     // one control to the next: whatever has use() (the catalog's Button, Switch and Choice).

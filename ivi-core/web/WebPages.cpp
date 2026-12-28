@@ -185,6 +185,7 @@ public:
     bool dials = false;  // both dials are the page's now
     QRectF mark;         // where the dial stands in it; empty: nowhere
     double begun = 0;    // when what plays in it was begun anew, ms; 0: nothing was
+    QString wants;       // the node of its menu it asks for
     QPoint rest;         // how many of its places are before that one and after it
     bool pressed = false;  // a finger is down, anywhere in the window
     QPointer<QQuickItem> view;
@@ -257,6 +258,7 @@ signals:
     void touched(bool own);  // what began now is for the page itself: a slider, a list that scrolls
     void rolled(double by);  // a wheel that is not
     void looked();
+    void viewAsked(const QString& view);
     void called(qint64 id, const QString& operation, const QVariantMap& arguments);
 
 private:
@@ -304,6 +306,8 @@ public:
                 link->begun = asked["begun"].toDouble();
                 const auto rest = asked["rest"].toArray();
                 link->rest = {rest[0].toInt(), rest[1].toInt()};
+                // Said with every look until the page takes it back; asked once.
+                if (const auto wants = asked["view"].toString().left(110); std::exchange(link->wants, wants) != wants && !wants.isEmpty()) emit link->viewAsked(wants);
                 emit link->looked();
             } else if (path == "/-/room") {  // from where to where of its height is on the screen
                 const auto room = PageLink::part(link->view);

@@ -7,6 +7,8 @@ LIVE = ["libtest2-view.so"]  # the next version of the first
 
 VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
+SETTINGS = ["libsettings-view.so"]  # whose page the settings are, in the menus' test
+
 BESIDE = ["libmusic-view.so", "libnavigation-view.so", "libplain-view.so"]  # beside the first in the left pane's test
 
 UI = [
@@ -25,7 +27,7 @@ qt_build(
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["manifest_check", "plugin_check"] + VIEWS + LIVE + BESIDE,
+    outs = ["manifest_check", "plugin_check"] + VIEWS + LIVE + BESIDE + SETTINGS,
     args = " ".join([
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
@@ -86,6 +88,7 @@ MENUS = [
     ":libmusic-view.so",
     ":libnavigation-view.so",
     ":libplain-view.so",
+    ":libsettings-view.so",
 ]
 
 sh_test(

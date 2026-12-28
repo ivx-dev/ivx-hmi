@@ -34,6 +34,8 @@
 //                                     where the dial stands: [x, y, width, height], or null. The mark is drawn for it.
 //                                     rest: how many places are before it and after it, [n, n]; past them the dial goes on
 //                                     to what is beside the page
+//   ivx.look({view})                  it asks for a node of its own menu (view.menu), by its path; the shell decides, and then ivx.view says
+//                                     it. "" when it has been given, so that the same can be asked again
 //   "point" {detail: {name}}          on the page of the settings: a person pressed Configure of this plugin elsewhere
 //   "others"                          on that page too: something of a plugin of this car is another than it was
 //   ivx.kind                          card, full or pane; of a plugin with `view: {moves: true}` it changes, with the event "state":

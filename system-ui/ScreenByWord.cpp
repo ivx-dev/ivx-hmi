@@ -73,12 +73,12 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         for (const auto& app : now().apps)
             if (said(word, app.id, app.name)) {
                 const auto* own = features_.snapshot().find(app.id);
-                return {app.id, own ? own->defaultView : QString()};
+                return {app.id, own && app.id != "settings" ? own->defaultView : QString()};  // the settings by their name: as they were left
             }
         for (const auto& app : features_.snapshot().applications)
             for (const auto& v : app.views)
                 if (said(word, v.id, v.name))
-                    if (const auto* owner = features_.snapshot().owner(v.presentation)) return {owner->id, v.view.isEmpty() ? QString() : owner->opening(v.view)};
+                    if (const auto* owner = features_.snapshot().owner(v.presentation)) return {owner == features_.snapshot().settings() ? QString("settings") : owner->id, v.view.isEmpty() ? QString() : owner->opening(v.view)};
         return {};
     };
     static const QRegularExpression article("\\A(the|a|an)\\s+", QRegularExpression::CaseInsensitiveOption);
@@ -87,7 +87,9 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     if (call.id.isEmpty()) call = called(QString(word).remove(article));
     const auto id = call.id, view = call.view;
     if (id.isEmpty()) return end(Screen::Outcome::NoSuchApp);
-    const auto there = [this, id, view] { return stands(id) && (id == "home" || id == "settings" || host_.view(id) == view); };
+    const auto* paged = features_.snapshot().settings();  // whose menu the settings have
+    const auto whose = id == "settings" && paged ? paged->id : id;
+    const auto there = [this, id, whose, view] { return stands(id) && (id == "home" || (id == "settings" && view.isEmpty()) || host_.view(whose) == view); };
     if (there()) return end(Screen::Outcome::Done);
     const auto* app = features_.snapshot().find(id);
     if (const auto* pane = app ? app->first("pane") : nullptr; pane && pane->parkedOnly && host_.projection().car != exp::Car::Parked)
@@ -98,7 +100,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         if (layout_.paneOver()) emit host_.paneStep(-1);
         host_.home();
     } else if (id == "settings") {
-        host_.settings();
+        view.isEmpty() ? host_.settings() : host_.settingsView(view, "gear");
     } else {
         host_.select(app->first("full")->id, "launcher", view);
     }

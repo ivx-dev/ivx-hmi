@@ -62,8 +62,13 @@ struct ApplicationDescriptor {
         for (const auto& p : presentations) if (p.kind == kind) return &p;
         return nullptr;
     }
-    bool hasView(const QString& path) const {
+    // What its menu is of: its full page, or the page of the settings.
+    const PresentationDescriptor* menuOf() const {
         const auto* full = first("full");
+        return full ? full : first("settings");
+    }
+    bool hasView(const QString& path) const {
+        const auto* full = menuOf();
         for (const auto& v : views) if (full && v.presentation == full->id && v.view == path) return true;
         return false;
     }
@@ -71,7 +76,7 @@ struct ApplicationDescriptor {
     // root ("") is its own page or the default view. Not one of its nodes: what a press on its launcher opens.
     QString opening(const QString& path) const {
         if (path.isEmpty() || !hasView(path)) return defaultView;
-        const auto* full = first("full");
+        const auto* full = menuOf();
         bool below = false;
         for (const auto& v : views) {
             if (v.presentation != full->id) continue;
@@ -93,6 +98,11 @@ struct RegistrySnapshot {
     }
     const ApplicationDescriptor* owner(const QString& presentation) const {
         for (const auto& a : applications) if (a.presentation(presentation)) return &a;
+        return nullptr;
+    }
+    // Whose page the settings are, and in what groups: the plugin with a menu of its settings page. Without one they have no menu.
+    const ApplicationDescriptor* settings() const {
+        for (const auto& a : applications) if (!a.first("full") && !a.views.isEmpty()) return &a;
         return nullptr;
     }
 };

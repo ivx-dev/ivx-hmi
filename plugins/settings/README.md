@@ -14,6 +14,10 @@ answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes
 the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`) without Her models: plugins, who is here, Nina, the
 sound bubble, and a plugin's own card of settings.
 
+The cards stand in three groups, one at a time, the menu of the top bar's Settings (`menu` in `plugin.yaml`, `Groups` in `car.js`; the owner,
+29 December 2026): **Nina** has all about the person and the setup, Google's settings with it; **System** the car's own, day and night and its
+software; **Plugins** the marketplace's list and every other plugin's card of settings. Configure on a plugin's row leads to its card, in whichever group that is.
+
 One card is the car's own and not Live's: `ivx-software-card`, after Live's, the car's software and its update (IVX-PLT-UPD v0.1, §6).
 `car.js` puts it there; it asks Nina `/api/software` through her transport as Live's cards ask her, and she asks Theia's UCM. IVI Core
 is not on the path. The stand-in answers it as she does, and the test moves its steps.

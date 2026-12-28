@@ -14,6 +14,13 @@ view:
   scene: explain
   library: libSettingsView.so
   web: true                # Nina Live's own cards: web/
-  launcher: false          # it is the first card of the settings page
+  launcher: false          # it is the page behind the top bar's Settings
+  # The top bar's Settings has these three (the owner, 29 December 2026); which cards are whose: web/car.js, `Groups`
+  menu:
+    card: false
+    items:
+      - {id: nina, name: Nina, icon: person}
+      - {id: plugins, name: Plugins, icon: app}
+      - {id: system, name: System, icon: wrench}
   # Nina Live's own page, not a byte of it changed; car.js is put in before it begins
   presentations: [{id: page, kind: settings, page: "live/side.html?page=settings", before: car.js}]

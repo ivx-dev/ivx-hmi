@@ -196,6 +196,7 @@ card may have one button of Core's at the end of its line, and then stands over 
 - `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,
   the only one there, and nothing in it is changed: `ivx.js`, `nina.js` (of a card that Nina serves) and `web/car.js` run before it begins. It alone
   may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and hears `point` when Configure is pressed elsewhere.
+  Its plugin may have a `menu` with `launcher: false`: the top bar's Settings has it. `ivx.view` says which node is shown, and `ivx.look({view})` asks for one.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.
 - A mouse on a page is a finger: held and moved it scrolls, as on a native panel.

@@ -34,11 +34,12 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
         if (const auto* app = features_.snapshot().find(id))
             if (const auto* full = app->first("full")) select(full->id, "system", app->hasView(views_.value(id)) ? views_.value(id) : QString());
     });
-    // A page asks for a node of its own menu (HostModel::askView): only the one whose full page is up, only a node of its tree;
+    // A page asks for a node of its own menu (HostModel::askView): only the one whose full page is up, or the settings' while they are; only a node of its tree;
     // the menu and the page's `view` then move together, as by the node's button.
     connect(&registry_, &Registry::viewAsked, this, [this](const QString& id, const QString& view) {
-        if (id != shownFeature_ || !fullItem_ || mode() != "full") return;
         const auto* app = features_.snapshot().find(id);
+        const bool ofSettings = app && app == features_.snapshot().settings();
+        if (ofSettings ? mode() != "settings" : id != shownFeature_ || !fullItem_ || mode() != "full") return;
         if (!app || view.isEmpty() || !app->hasView(view)) return;
         choose(id, app->opening(view));
     });
@@ -175,7 +176,14 @@ void PresentationHost::close(const QString& presentation, const QString& origin)
 }
 
 void PresentationHost::settings(const QString& feature, const QString& origin) {
+    // The bar's button opens the menu's first node, as of any launcher; whoever else asks finds them as they were left.
+    if (const auto* app = features_.snapshot().settings(); app && feature.isEmpty() && origin == "launcher") choose(app->id, app->defaultView);
     submit({0, origin.toStdString(), exp::IntentKind::Settings, feature.toStdString(), true, 0});
+}
+
+void PresentationHost::settingsView(const QString& view, const QString& origin) {
+    if (const auto* app = features_.snapshot().settings()) choose(app->id, app->opening(view));
+    if (mode() != "settings" || !projection_.pendingTarget.empty()) submit({0, origin.toStdString(), exp::IntentKind::Settings, {}, true, 0});
 }
 
 QVariantList PresentationHost::stack() const {
@@ -628,6 +636,7 @@ void PresentationHost::showSettings(const exp::Decision& d) {
     shownFeature_.clear();
     const bool there = settingsSlot_->isVisible();
     front(settingsSlot_);
+    if (const auto* app = features_.snapshot().settings()) choose(app->id, app->opening(views_.value(app->id)));  // never a page without its place in the menu
     refreshSettings();
     if (!acknowledge(d, exp::Outcome::Applied)) {
         if (current(d) || !projection_.pending) home("system");  // what was there before is gone from its place
@@ -657,6 +666,7 @@ void PresentationHost::refreshSettings() {
         if ((state != State::Ready && state != State::Active) || settings_.value(app.id)) continue;
         // Where Nina Live's own page is, it has a card in it for each of the others (plugins/settings/web/car.js).
         if (std::any_of(settings_.begin(), settings_.end(), [](const auto& frame) { return wholePage(frame); })) continue;
+        registry_.showView(app.id, views_.value(app.id));
         auto* item = registry_.present(app.id, "settings");
         if (!item) continue;  // it has none
         if (wholePage(item)) {

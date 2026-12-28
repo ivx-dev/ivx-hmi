@@ -309,7 +309,18 @@ Rectangle {
                     Tab {
                         objectName: "launcher.settings"
                         anchors.verticalCenter: parent.verticalCenter
-                        compact: bar.menuOpen !== ""
+                        // Its menu is of the plugin whose page the settings are: Nina, Plugins, System.
+                        readonly property var menu: bar.features.settings
+                        views: menu.views ?? []
+                        defaultView: menu.defaultView ?? ""
+                        fullPresentation: "settings"
+                        shown: bar.shown
+                        seen: bar.host.views[menu.feature] ?? ""
+                        still: bar.reducedMotion
+                        compact: bar.menuOpen !== "" && bar.menuOpen !== "settings"
+                        onExpandedChanged: if (expanded) bar.menuOpen = "settings"; else if (bar.menuOpen === "settings") bar.menuOpen = ""
+                        onWidthChanged: if (expanded) row.show(this)
+                        onChosen: view => bar.host.settingsView(view.view)
                         icon: "settings"
                         text: qsTr("Settings")
                         current: bar.host.mode === "settings"

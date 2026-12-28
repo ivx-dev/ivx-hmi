@@ -70,6 +70,7 @@ int main(int argc, char** argv) {
     if (argc != 3) return 2;
     ivx::Registry core;
     core.useNodes(ivx::makePluginNodes());
+    QObject::connect(&core, &ivx::Registry::viewAsked, &core, [&](const QString& id, const QString& view) { core.showView(id, view); });  // the shell's part
     core.useWeb(ivx::makeWebPages());
     QHash<QString, QString> refused;
     for (const auto& f : core.discoverPlugins({argv[1]}, [&] { return ivx::readPlatform(argv[2], {"ivx-view/2", ivx::WebView, "audio-focus/1"}); }))

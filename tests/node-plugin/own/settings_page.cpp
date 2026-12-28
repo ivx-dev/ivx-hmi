@@ -108,6 +108,23 @@ int main(int argc, char** argv) {
     CHECK(says(card.arg(".bg img") + "?.naturalWidth > 0", "true") && js(card.arg(".icon ha-icon") + "?.querySelector('svg') !== null") == "true");
     rig.wait([] { return false; }, 2500);  // its picture comes up
     CHECK(core.ask("grab settings nina-settings") == "ok");
+    // In three groups, as the top bar's Settings menu says; told of none, all of them. Google's settings are Nina's.
+    js("(globalThis.google = Object.assign(document.createElement('div'), {id: 'config-google', textContent: 'Google'}), google.dataset.plugin = 'google',"
+       " document.querySelector('section.page.on').append(google), 1)");
+    CHECK(core.ask("view settings nina") == "ok" && says(shown, "persona,settings,bubble,div:google"));
+    CHECK(core.ask("view settings plugins") == "ok" && says(shown, "plugins,plugin-settings:counter"));
+    CHECK(core.ask("view settings system") == "ok" && says(shown, "appearance,software"));
+    // Configure leads to the card in whichever group it is, by the shell's word and by Live's own button, and asks as often as it is pressed.
+    for (int twice = 0; twice < 2; ++twice) {
+        js("(ivx.pointed({name: 'counter'}), 1)");
+        CHECK(says("ivx.view", "plugins") && says("document.querySelector('#config-counter').classList.contains('configure')", "true"));
+        js("(google.classList.add('configure'), document.body.click(), 1)");
+        CHECK(says("ivx.view", "nina") && says(shown, "persona,settings,bubble,div:google"));
+        js("(google.classList.remove('configure'), 1)");
+    }
+    js("(google.remove(), 1)");
+    CHECK(core.ask("view settings") == "ok" && says(shown, "plugins,persona,settings,bubble,plugin-settings:counter,appearance,software"));
+    std::puts("PASS NS-29 the settings in three groups, Nina with Google's, Plugins, System; Configure goes to the group that has the card");
     std::puts("PASS NS-01 Live's own page, its cards in Live's order; its tabs and a host's cards are not shown");
 
     // Day and night (ivx-docs IVX-HMI-DAY v0.1 §4, §6): the page is told the mode as the room; ivx.js puts it on the root with its

@@ -12,6 +12,7 @@ class FeatureModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY revisionChanged FINAL)
+    Q_PROPERTY(QVariantMap settings READ settings NOTIFY revisionChanged FINAL)
 
 public:
     enum Role { Id = Qt::UserRole + 1, Name, Icon, Launcher, State, Available, Full, Card, Error, Views, DefaultView, ViewOf };
@@ -23,6 +24,8 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     const RegistrySnapshot& snapshot() const { return snapshot_; }
+    // The menu of the settings (Nina, Plugins, System), of the plugin whose page they are: {feature, views, defaultView}; empty without one.
+    QVariantMap settings() const;
     int revision() const { return int(snapshot_.revision); }
     int count() const { return int(snapshot_.applications.size()); }
     void refresh();

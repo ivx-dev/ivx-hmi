@@ -68,6 +68,7 @@ Content {
     Connections {
         target: content.link
         function onReady() { content.listens = true; content.tell(); content.point(content.asked) }
+        function onViewAsked(view) { content.model.askView(view) }
         function onCalled(id, operation, given) {
             if (!content.model.call(operation, given, (came, reply) => content.link.answered(id, came, came ? reply : {})))
                 content.link.answered(id, false, {})

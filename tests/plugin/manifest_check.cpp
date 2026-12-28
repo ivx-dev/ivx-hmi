@@ -230,6 +230,10 @@ int main() {
     CHECK(ivx::readPlugin(root + "/nothing").reason.contains("cannot read"));
     std::printf("PASS %zu broken manifests and 6 broken files, each refused for its own reason\n", std::size(refused));
 
+    // The settings' page has a menu, at the top bar's Settings, and no launcher.
+    const auto groups = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  menu: {card: false, items: [{id: a, name: A}, {id: b, name: B}]}").replace("kind: full", "kind: settings"));
+    if (groups.outcome != PluginRead::Loaded) qCritical() << groups.reason;
+    CHECK(groups.outcome == PluginRead::Loaded && groups.manifest.ui["launcher"] == false && groups.manifest.ui["menu"].toObject()["items"].toArray().size() == 2);
     // The menu (IVX-HMI-VIEW §3): a tree given on as written, each node's card said; views and default_view of before read as a tree
     // of one level, the default view first and the root without a page; view_of as a menu_of under the root.
     const auto tree = read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  menu:\n    card: false\n    items:\n"

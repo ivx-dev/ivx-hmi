@@ -6,6 +6,7 @@
 //     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026); the page at
 //     half its size, and her sound bubble whole on it;
 //   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does;
+//   - the cards in three groups, one at a time, as the top bar's Settings menu says (ivx.view): Nina, Plugins, System;
 //   - Live's cards in the car's two palettes, day and night: live-look.js, rules added to Live's own sheet in the car's variables;
 //   - two cards of the car's own after Live's: ivx-appearance-card, Auto, Light or Dark, kept by Nina; and ivx-software-card, the
 //     car's software and its update, asked of Nina.
@@ -36,7 +37,35 @@ html, body { font-family: "Roboto Flex", sans-serif; }
 html, body { background: var(--ivx-bg) !important; color: var(--ivx-text) !important; }   /* her page's ground is the car's, day and night */
 nina-plugins-card { --list-height: none; }
 section.page[data-path=settings] { zoom: .5; }   /* the whole page at half its size (the owner, 28 December 2026) */`)
+// The settings in three groups (the owner, 29 December 2026): Nina has all about the person and the setup, Google's settings
+// with it; System is the car's own: day and night, its software; Plugins is the rest, a plugin of tomorrow too. A page that is told of no
+// group shows all.
+const Hers = ["google", "nina-google"]
+const Groups = {
+    nina: ["nina-persona-card", "nina-settings-card", "nina-bubble-card", ...Hers.map(name => `[data-plugin="${name}"]`)],
+    system: ["ivx-appearance-card", "ivx-software-card"],
+}
+const inGroup = {
+    nina: `:not(${Groups.nina.join()})`,
+    system: `:not(${Groups.system.join()})`,
+    plugins: `:is(${[...Groups.nina, ...Groups.system].join()})`,
+}
+for (const [group, others] of Object.entries(inGroup))
+    style.insertRule(`:root[data-group=${group}] section.page[data-path=settings] > ${others} { display: none !important; }`, style.cssRules.length)
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
+const ofPlugin = name => Hers.includes(name) ? "nina" : "plugins"
+let wanted = ""     // the group asked for (a plugin's Configure), until the bar has it
+function group() {
+    if (wanted && ivx.view === wanted) ivx.look({view: wanted = ""})
+    const root = document.documentElement, now = inGroup[ivx.view] ? ivx.view : ""
+    if (!root || (root.dataset.group ?? "") === now) return
+    if (now) root.dataset.group = now
+    else delete root.dataset.group
+    const at = page()
+    if (at) at.scrollTop = 0        // another group begins at its top
+    rest()
+}
+ivx.addEventListener("state", group)
 // The zoom is the settings page's, not the root's: what is put over the page from outside (ivx.js's list of a <select>) is
 // placed in the screen's pixels, which a zoomed root would halve. Live's sound bubble is as wide as its card, and its height
 // follows: 1236 by 880 pixels on the car's screen of 1280 by 340, where the page shows 320 of its height; it was never seen
@@ -296,16 +325,23 @@ ivx.addEventListener("dial", ({detail: {dial, by}}) => {
     rest()
 })
 addEventListener("scroll", rest, {capture: true, passive: true})
-ivx.addEventListener("point", ({detail: {name}}) => {
+const point = name => {
     let tries = 50
+    if (ivx.view && ivx.view !== ofPlugin(name)) ivx.look({view: wanted = ofPlugin(name)})
     const go = () => {
         const card = document.getElementById(`config-${name}`)
-        if (!card) return void (tries-- && setTimeout(go, 100))     // the page is still being made
+        if (!card?.checkVisibility()) return void (tries-- && setTimeout(go, 100))     // the page is still being made, or its group is on its way
         card.scrollIntoView({block: "start"})
         card.classList.add("configure")
         setTimeout(() => card.classList.remove("configure"), 1800)
     }
     go()
+}
+ivx.addEventListener("point", ({detail: {name}}) => point(name))
+// Configure on a plugin's row is Live's own and goes to a card of the page: that may be in another group.
+addEventListener("click", () => {
+    const card = [...document.querySelectorAll("section.page.on > .configure[id^=config-]")].find(at => !at.checkVisibility())
+    if (card) point(card.id.slice("config-".length))
 })
 
 // The car's own card, not Live's, last on the settings page: the car's software as Theia's UCM says it, asked of Nina
