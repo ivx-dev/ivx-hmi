@@ -33,3 +33,10 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [":model", ":pb", "@ivx_hmi//ivi-core:nodes", "@pero_theia//platform/runtime"],
 )
+
+# Its views' QML, JS, CSS and HTML: //tests/theme:plugin_colours_test finds no colour written in them (INV-3); plugin.yaml says it was given.
+filegroup(
+    name = "view_files",
+    srcs = ["plugin.yaml"] + glob(["**/*.qml", "**/*.js", "**/*.mjs", "**/*.css", "**/*.html"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

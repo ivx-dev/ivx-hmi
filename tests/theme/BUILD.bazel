@@ -26,3 +26,21 @@ py_test(
     args = ["$(rootpaths %s)" % f for f in FILES],
     data = FILES,
 )
+
+# No colour written in a plugin (ivx-docs IVX_Invariants INV-3): every plugin module of MODULE.bazel, and the templates. Exceptions
+# only in plugin_colours.allow, each with its count and its reason.
+PLUGINS = ["agenda", "feeds", "fm_radio", "google", "narration", "notices", "profile", "screen", "settings", "timers", "videos", "weather", "web_radio"]
+
+VIEWS = ["@%s//:view_files" % p for p in PLUGINS] + ["//plugins:template_views"]
+
+py_test(
+    name = "plugin_colours_test",
+    size = "small",
+    srcs = ["plugin_colours_test.py"],
+    args = [
+        "--plugins=" + ",".join(PLUGINS),
+        "--module=$(rootpath //:MODULE.bazel)",
+        "--allow=$(rootpath plugin_colours.allow)",
+    ] + ["$(rootpaths %s)" % v for v in VIEWS],
+    data = ["plugin_colours.allow", "//:MODULE.bazel"] + VIEWS,
+)

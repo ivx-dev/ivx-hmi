@@ -14,3 +14,10 @@ plugin_folder(
     ],
     view = "//apps/FeedsView/library:FeedsView",
 )
+
+# Its views' QML, JS, CSS and HTML: //tests/theme:plugin_colours_test finds no colour written in them (INV-3); plugin.yaml says it was given.
+filegroup(
+    name = "view_files",
+    srcs = ["plugin.yaml"] + glob(["**/*.qml", "**/*.js", "**/*.mjs", "**/*.css", "**/*.html"], allow_empty = True) + ["//qml:view_files"],
+    visibility = ["//visibility:public"],
+)

@@ -6,3 +6,9 @@ qml_resources(
     prefix = "/qt/qml/Narration/View",
     plugin = "//:plugin.yaml",
 )
+
+filegroup(
+    name = "view_files",
+    srcs = glob(["*.qml", "*.js"], allow_empty = True),
+    visibility = ["//:__pkg__"],
+)

@@ -58,3 +58,10 @@ py_test(
 
 exports_files(["INTERFACE"])
 exports_files(glob(["template-web/*"]))
+
+# The templates' views: //tests/theme:plugin_colours_test (INV-3).
+filegroup(
+    name = "template_views",
+    srcs = glob(["template/**/*.qml", "template/**/*.js", "template-web/*.js", "template-web/*.html", "template-web/*.css"], allow_empty = True),
+    visibility = ["//tests/theme:__pkg__"],
+)

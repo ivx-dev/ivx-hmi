@@ -1,2 +1,4 @@
 
 exports_files(["nina-qt/qt/qml/SettingsWeb.qml"])  # tests/node-plugin/same.sh
+
+exports_files(["MODULE.bazel"], visibility = ["//tests/theme:__pkg__"])  # plugin_colours_test: its plugin modules

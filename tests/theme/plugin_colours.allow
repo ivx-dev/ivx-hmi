@@ -1,0 +1,36 @@
+# Colours written in a plugin, allowed for now (tests/theme/plugin_colours_test.py, INV-3). Every line is a candidate to remove,
+# not a permission. PATH COUNT WHY: COUNT is exact, the lines of the file that have a colour; lower it as they go.
+#
+# web/live/: Nina Live's cards, copied as they are (Live's files, hers; the same file in each plugin that has it). Their colours
+# are Live's own dark palette; live-look.js turns them into the car's day and night palettes on the page. Remove a line when
+# Live's card reads ivx.js's variables instead.
+
+plugins/agenda/web/live/nina-calendar.js 42 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/agenda/web/live/nina-cards.js 73 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/agenda/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/agenda/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/agenda/web/live/nina-panels.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/agenda/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-calendar.js 42 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-cards.js 73 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-narration-card.js 9 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-panels.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-people-card.js 3 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-sensors-card.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/nina-weather.js 31 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/settings/web/live/side.html 15 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/timers/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/timers/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/timers/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/videos/web/live/nina-cards.js 73 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/videos/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/videos/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/weather/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/weather/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/weather/web/live/nina-weather.js 31 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/web_radio/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/web_radio/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
+plugins/web_radio/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
