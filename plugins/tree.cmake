@@ -14,7 +14,7 @@
 # asks for it), into the variable OUT.
 function(ivx_plugin_families out name manifest)
     set(families unix inet inet6 tipc)
-    file(STRINGS ${manifest} line REGEX "^ *address_families:")
+    file(STRINGS ${manifest} line REGEX "^  address_families:")  # system's own; system.units' are deeper
     if(line)
         if(NOT line MATCHES "^  address_families: \\[netlink\\] *(#.*)?$")
             message(FATAL_ERROR "${name}: plugin.yaml: the one address family a plugin may add is netlink, as `  address_families: [netlink]`, not: ${line}")
@@ -24,24 +24,65 @@ function(ivx_plugin_families out name manifest)
     set(${out} ${families} PARENT_SCOPE)
 endfunction()
 
+# What plugin.yaml's system.units lets one unit open beyond the plugin's own families, into the variable OUT (netlink,
+# bluetooth: the closed list). Its one form, each unit on a line and its families on the next:
+#
+#   system:
+#     units:
+#       ivx-phone-obex.service:
+#         address_families: [bluetooth]
+function(ivx_plugin_unit_extras out name manifest unit)
+    file(STRINGS ${manifest} lines)
+    set(where "") # "", system, units, or the unit's name
+    set(extras "")
+    foreach(line IN LISTS lines)
+        if(line MATCHES "^ *(#.*)?$")
+            continue()
+        elseif(line MATCHES "^system: *(#.*)?$")
+            set(where system)
+        elseif(line MATCHES "^[^ ]")
+            set(where "")
+        elseif(where STREQUAL "")
+        elseif(line MATCHES "^  units: *(#.*)?$")
+            set(where units)
+        elseif(line MATCHES "^  [^ ]")
+            set(where system)
+        elseif(where STREQUAL "system")
+        elseif(line MATCHES "^    ([A-Za-z0-9@._-]+[.](service|socket|path|timer)): *(#.*)?$")
+            set(where ${CMAKE_MATCH_1})
+        elseif(NOT where STREQUAL "units" AND line MATCHES "^      address_families: \\[([a-z, ]*)\\] *(#.*)?$")
+            string(REGEX REPLACE "[ ,]+" ";" these "${CMAKE_MATCH_1}")
+            foreach(f IN LISTS these)
+                if(NOT f MATCHES "^(netlink|bluetooth)$")
+                    message(FATAL_ERROR "${name}: plugin.yaml: system.units.${where}: the families a unit may add are netlink and bluetooth, not ${f}")
+                endif()
+            endforeach()
+            if(where STREQUAL unit)
+                set(extras ${these})
+            endif()
+        else()
+            message(FATAL_ERROR "${name}: plugin.yaml: system.units is a unit's name on a line of its own and `      address_families: [...]` under it, not: ${line}")
+        endif()
+    endforeach()
+    set(${out} ${extras} PARENT_SCOPE)
+endfunction()
+
 # A plugin that starts its process by systemd units of its own (ivx_plugin's UNITS) and not by the supervisor: every unit
-# that starts a process has RestrictAddressFamilies= with the families above, no more and no fewer, on one line; it holds
-# for each Exec*= line of the unit (ExecStartPre and the rest too). Without the line a unit may open any family, so a
-# missing one is refused as well. Not checked: a unit with no Exec*= line (a .path, a .timer: systemd starts nothing of
-# it), and one whose every Exec*= line is systemctl's (`systemctl try-restart ivx-google.service`). A drop-in
-# (NAME.service.d/*.conf) could set the line again: UNITS takes none.
+# that starts a process has one line RestrictAddressFamilies= that opens no more than its ceiling, and may open fewer
+# (revisor, 28 Dec: narrower, never wider). The ceiling: unix inet inet6 tipc, the plugin's own (system.address_families)
+# and the unit's (system.units). The unit of the plugin's program, ivx-NAME.service, has the plugin's own extras: netlink
+# declared and not opened is a unit that forgot it. It holds for each Exec*= line (ExecStartPre and the
+# rest). Without the line, with an empty one or with a list of what not (~AF_...), a unit may open any family: refused.
+# Not checked: a unit with no Exec*= line (a .path, a .timer: systemd starts nothing of it), and one whose every Exec*=
+# line is systemctl's (`systemctl try-restart ivx-google.service`). A drop-in (NAME.service.d/*.conf) could set the line
+# again: UNITS takes none. Bluetooth only in a package of the car's bundle: ivx's scripts/check_bundle_units says that.
 #
 #   ivx_plugin_units(google MANIFEST plugin.yaml UNITS ivx-google.service ivx-google-again@.service)
 function(ivx_plugin_units name)
     cmake_parse_arguments(P "" "MANIFEST" "UNITS" ${ARGN})
     ivx_plugin_families(families ${name} ${P_MANIFEST})
-    set(wanted "")
-    foreach(f ${families})
-        string(TOUPPER "AF_${f}" af)
-        list(APPEND wanted ${af})
-    endforeach()
-    list(SORT wanted)
-    list(JOIN wanted " " w)
+    set(own ${families})
+    list(REMOVE_ITEM own unix inet inet6 tipc)
     foreach(unit ${P_UNITS})
         get_filename_component(file ${unit} NAME)
         if(file MATCHES "[.]conf$" OR unit MATCHES "[.]d/[^/]*$")
@@ -57,16 +98,41 @@ function(ivx_plugin_units name)
         if(NOT others)
             continue()  # it starts nothing, or only systemctl
         endif()
+        ivx_plugin_unit_extras(extras ${name} ${P_MANIFEST} ${file})
+        set(ceiling ${families} ${extras})
+        list(REMOVE_DUPLICATES ceiling)
+        set(allowed "")
+        foreach(f ${ceiling})
+            string(TOUPPER "AF_${f}" af)
+            list(APPEND allowed ${af})
+        endforeach()
+        list(SORT allowed)
+        list(JOIN allowed " " a)
         file(STRINGS ${unit} lines REGEX "^ *RestrictAddressFamilies=")
         list(LENGTH lines n)
         if(NOT n EQUAL 1)
-            message(FATAL_ERROR "${name}: ${file} starts a process and needs one line `RestrictAddressFamilies=${w}` (plugin.yaml's system.address_families), it has ${n}")
+            message(FATAL_ERROR "${name}: ${file} starts a process and needs one line `RestrictAddressFamilies=` with what it opens, of ${a} at most (plugin.yaml's system.address_families and system.units), it has ${n}")
         endif()
         string(REGEX REPLACE "^ *RestrictAddressFamilies= *" "" said "${lines}")
+        string(STRIP "${said}" said)
+        if(said STREQUAL "" OR said MATCHES "~")
+            message(FATAL_ERROR "${name}: ${file}: RestrictAddressFamilies= empty or with ~ lets it open any other family: name those it opens, of ${a} at most")
+        endif()
         string(REGEX REPLACE " +" ";" said "${said}")
-        list(SORT said)
-        if(NOT said STREQUAL wanted)
-            message(FATAL_ERROR "${name}: ${file}: RestrictAddressFamilies= is not what plugin.yaml's system.address_families gives: ${w}")
+        foreach(af ${said})
+            list(FIND allowed ${af} i)
+            if(i EQUAL -1)
+                message(FATAL_ERROR "${name}: ${file}: RestrictAddressFamilies= is wider than plugin.yaml lets it be: ${af} is not of ${a}")
+            endif()
+        endforeach()
+        if(file STREQUAL "ivx-${name}.service")
+            foreach(f ${own})
+                string(TOUPPER "AF_${f}" af)
+                list(FIND said ${af} i)
+                if(i EQUAL -1)
+                    message(FATAL_ERROR "${name}: ${file} runs the plugin's program and lacks ${af}, which plugin.yaml's system.address_families declares")
+                endif()
+            endforeach()
         endif()
     endforeach()
 endfunction()

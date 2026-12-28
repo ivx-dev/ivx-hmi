@@ -31,12 +31,12 @@ def checked(manifest, units, name="my-radio"):
     return "" if r.returncode == 0 else " ".join(r.stderr.split()) or f"exit {r.returncode}"
 
 
-def units(text, *bodies):
+def units(text, *bodies, names=()):
     manifest = TMP / "plugin.yaml"
     manifest.write_text(text)
     files = []
     for i, body in enumerate(bodies):
-        files.append(TMP / f"ivx-my-radio-{i}.service")
+        files.append(TMP / (names[i] if i < len(names) else f"ivx-my-radio-{i}.service"))
         files[-1].write_text(body)
     return checked(manifest, files)
 
@@ -116,19 +116,25 @@ class Tree(unittest.TestCase):
 
 
     def test_its_units(self):
-        """A unit of the plugin's own that starts a process says the same families as plugin.yaml: no more, no fewer
-        (unit_cases.json, which ivx's scripts/check_bundle_units reads too)."""
+        """A unit of the plugin's own that starts a process opens no more than plugin.yaml lets it, and the program's
+        unit what plugin.yaml declares (unit_cases.json, which ivx's scripts/check_bundle_units reads too)."""
         cases = json.loads(pathlib.Path(os.environ["UNIT_CASES"]).read_text())["cases"]
-        self.assertGreaterEqual(len(cases), 18)
-        for case in cases:
-            with self.subTest(unit=case["unit"], netlink=case["netlink"]):
-                said = units(GOOD + ("  address_families: [netlink]\n" if case["netlink"] else ""), case["unit"])
+        self.assertGreaterEqual(len(cases), 27)
+        for case in (c for c in cases if c["cmake"]):
+            with self.subTest(unit=case["unit"], netlink=case["netlink"], units=case["units"], file=case["file"]):
+                said = units(GOOD + ("  address_families: [netlink]\n" if case["netlink"] else "") + case["units"], case["unit"],
+                             names=[case["file"]])
                 if case["refused"]:
                     self.assertIn(case["refused"], said)
                 else:
                     self.assertEqual(said, "")
         base = "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n"
         self.assertIn("the one address family a plugin may add is netlink", units(GOOD + "  address_families: [packet]\n", PROGRAM + base))
+        # What system.units names is that unit's alone; a second unit of the same name is not.
+        obex = "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n"
+        bt = "  units:\n    ivx-my-radio-obex.service:\n      address_families: [bluetooth]\n    ivx-my-radio-engine.service:\n      address_families: [netlink]\n"
+        self.assertEqual(units(GOOD + bt, PROGRAM + base, obex, names=["ivx-my-radio.service", "ivx-my-radio-obex.service"]), "")
+        self.assertIn("ivx-my-radio-engine.service", units(GOOD + bt, obex, names=["ivx-my-radio-engine.service"]))
         # One unit of several is wrong: refused, by its name.
         self.assertIn("ivx-my-radio-1.service", units(GOOD, PROGRAM + base, PROGRAM))
         # A drop-in could set the line again.

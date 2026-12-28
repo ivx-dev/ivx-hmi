@@ -1,23 +1,248 @@
 {
-  "about": "A plugin's own systemd unit against its plugin.yaml's system.address_families (tree.cmake's ivx_plugin_units; ivx's scripts/check_bundle_units reads the same table). netlink: plugin.yaml declares it. unit: the unit's text, of the plugin my-radio. refused: a part of what is said when it is refused; empty, it is taken.",
-  "cases": [
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": ""},
-    {"netlink": true, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_UNIX AF_TIPC AF_NETLINK AF_INET6 AF_INET\n", "refused": ""},
-    {"netlink": false, "unit": "[Service]\nType=oneshot\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n", "refused": ""},
-    {"netlink": false, "unit": "[Path]\nPathChanged=/var/lib/ivx-plugin-state/my-radio/stations.json\nUnit=ivx-my-radio-again@now.service\n", "refused": ""},
-    {"netlink": false, "unit": "[Service]\nExecStart=-/usr/libexec/ivx/my-radio/my_radio --once\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": ""},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n", "refused": "starts a process and needs one line"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/bin/sh -c 'exec /usr/libexec/ivx/my-radio/my_radio'\n", "refused": "starts a process and needs one line"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/opt/elsewhere/my_radio\n", "refused": "starts a process and needs one line"},
-    {"netlink": false, "unit": "[Service]\nExecStartPre=/usr/bin/systemctl is-active network-online.target\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n", "refused": "starts a process and needs one line"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/bin/systemctl start x.service\nExecStartPost=/usr/libexec/ivx/my-radio/after\n", "refused": "starts a process and needs one line"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK\n", "refused": "is not what plugin.yaml"},
-    {"netlink": true, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": "is not what plugin.yaml"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n", "refused": "is not what plugin.yaml"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_PACKET\n", "refused": "is not what plugin.yaml"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=~AF_PACKET\n", "refused": "is not what plugin.yaml"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_PACKET\n", "refused": "is not what plugin.yaml"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n", "refused": "it has 2"},
-    {"netlink": false, "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=\n", "refused": "is not what plugin.yaml"}
-  ]
+ "about": "A plugin's own systemd units against its plugin.yaml (tree.cmake's ivx_plugin_units; ivx's scripts/check_bundle_units runs the same table). Narrower, never wider (revisor, 28 Dec): a unit opens at most unix inet inet6 tipc, the plugin's system.address_families and its own system.units entry; the unit of the plugin's program (/usr/libexec/ivx/my-radio/my_radio) opens what system.address_families declares. netlink: plugin.yaml declares it. units: lines under plugin.yaml's system:. file: the unit's name; package: the package that brings it (bluetooth only in ivx-NAME-system). cmake false: a case of a bundle only. refused: part of what is said; empty, it is taken.",
+ "cases": [
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": ""
+  },
+  {
+   "netlink": true,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_UNIX AF_TIPC AF_NETLINK AF_INET6 AF_INET\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nType=oneshot\nExecStart=/usr/bin/systemctl try-restart ivx-my-radio.service\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.path",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Path]\nPathChanged=/var/lib/ivx-plugin-state/my-radio/stations.json\nUnit=ivx-my-radio-again@now.service\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=-/usr/libexec/ivx/my-radio/my_radio --once\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_UNIX AF_TIPC\n",
+   "refused": ""
+  },
+  {
+   "netlink": true,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_UNIX AF_NETLINK\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n",
+   "refused": "starts a process and needs one line"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/bin/sh -c 'exec /usr/libexec/ivx/my-radio/my_radio'\n",
+   "refused": "starts a process and needs one line"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/opt/elsewhere/my_radio\n",
+   "refused": "starts a process and needs one line"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStartPre=/usr/bin/systemctl is-active network-online.target\nExecStart=/usr/libexec/ivx/my-radio/my_radio\n",
+   "refused": "starts a process and needs one line"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/bin/systemctl start x.service\nExecStartPost=/usr/libexec/ivx/my-radio/after\n",
+   "refused": "starts a process and needs one line"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK\n",
+   "refused": "is wider than plugin.yaml lets it be"
+  },
+  {
+   "netlink": true,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": "lacks AF_NETLINK"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_PACKET\n",
+   "refused": "is wider than plugin.yaml lets it be"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_PACKET\n",
+   "refused": "is wider than plugin.yaml lets it be"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=~AF_PACKET\n",
+   "refused": "empty or with ~"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=\n",
+   "refused": "empty or with ~"
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": "it has 2"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio-obex.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio-obex.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "",
+   "file": "ivx-my-radio-obex.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": "is wider than plugin.yaml lets it be"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio-obex.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio-obex.service",
+   "package": "ivx-plugin-my-radio",
+   "cmake": false,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": "AF_BLUETOOTH only in a package of the car's bundle"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio-obex.service:\n      address_families: [bluetooth]\n",
+   "file": "ivx-my-radio-other.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/obex\nRestrictAddressFamilies=AF_UNIX AF_BLUETOOTH\n",
+   "refused": "is wider than plugin.yaml lets it be"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio-engine.service:\n      address_families: [netlink]\n",
+   "file": "ivx-my-radio-engine.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/engine\nRestrictAddressFamilies=AF_UNIX AF_NETLINK\n",
+   "refused": ""
+  },
+  {
+   "netlink": true,
+   "units": "",
+   "file": "ivx-my-radio-engine.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/engine\nRestrictAddressFamilies=AF_UNIX\n",
+   "refused": ""
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio.service:\n      address_families: [packet]\n",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": "the families a unit may add are netlink and bluetooth"
+  },
+  {
+   "netlink": false,
+   "units": "  units:\n    ivx-my-radio.service: {address_families: [netlink]}\n",
+   "file": "ivx-my-radio.service",
+   "package": "ivx-my-radio-system",
+   "cmake": true,
+   "unit": "[Service]\nExecStart=/usr/libexec/ivx/my-radio/my_radio\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC\n",
+   "refused": "system.units is a unit's name on a line of its own"
+  }
+ ]
 }

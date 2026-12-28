@@ -46,6 +46,9 @@ system:
   folders: [run, state]
   memory_mb: 48
   address_families: [netlink]
+  units:
+    ivx-test-obex.service:
+      address_families: [bluetooth]
   services:
     - {name: mpd, version: 0.24, provided_by: image, audio: {role: Music}}
 settings:
@@ -149,6 +152,11 @@ int main() {
         {"[netlink]", "[netlink, can]", "system.address_families: not valid: can"},
         {"[netlink]", "[netlink, netlink]", "system.address_families: twice: netlink"},
         {"[netlink]", "netlink", "system.address_families must be a list"},
+        {"[bluetooth]", "[packet]", "system.units.ivx-test-obex.service.address_families: not valid: packet"},
+        {"[bluetooth]", "[]", "system.units.ivx-test-obex.service.address_families names no family"},
+        {"    ivx-test-obex.service:", "    obex:", "system.units: not a unit's name: obex"},
+        {"      address_families: [bluetooth]", "      families: [bluetooth]", "unknown key system.units.ivx-test-obex.service.families"},
+        {"  units:\n    ivx-test-obex.service:\n      address_families: [bluetooth]\n", "  units: {}\n", "system.units must be a mapping of units"},
         {"api.example.org", "\"https://api.example.org\"", "hosts: not valid"},
         {"api.example.org", "10.0.0.1", "hosts: not valid"},
         {"api.example.org", "\"*.org\"", "hosts: not valid"},

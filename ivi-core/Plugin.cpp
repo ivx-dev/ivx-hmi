@@ -304,7 +304,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         }
         // `system` is checked for every plugin of this target, with a view or not.
         if (root.contains("system")) {
-            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb", "address_families"});
+            const auto system = object(root["system"], "system", {"services", "folders", "memory_mb", "address_families", "units"});
             if (const auto mb = system["memory_mb"]; !mb.isUndefined()) {
                 if (!mb.isDouble() || mb.toDouble() != mb.toInteger() || mb.toInteger() < 8 || mb.toInteger() > 1024)
                     throw Refusal("system.memory_mb must be a whole number, 8 to 1024");
@@ -313,6 +313,20 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
             m.folders = strings(system["folders"], "system.folders", "run|state");
             // Beside unix, inet, inet6 and tipc, which every plugin has (plugins/tree.cmake): netlink, for a watch of the network.
             strings(system["address_families"], "system.address_families", "netlink");
+            // What one of its own systemd units may open beyond those (plugins/tree.cmake): netlink, bluetooth. Bluetooth only in a
+            // package of the car's bundle (ivx's scripts/check_bundle_units).
+            if (const auto units = system["units"]; !units.isUndefined()) {
+                if (!units.isObject() || units.toObject().isEmpty()) throw Refusal("system.units must be a mapping of units");
+                const auto map = units.toObject();
+                for (auto it = map.begin(); it != map.end(); ++it) {
+                    if (!matches(it.key(), "ivx-[a-z0-9][a-z0-9@._-]*[.](service|socket)"))
+                        throw Refusal("system.units: not a unit's name: " + it.key());
+                    const auto where = "system.units." + it.key();
+                    const auto unit = object(it.value(), where, {"address_families"});
+                    if (strings(unit["address_families"], where + ".address_families", "netlink|bluetooth").isEmpty())
+                        throw Refusal(where + ".address_families names no family");
+                }
+            }
             for (const auto& value : array(system["services"], "system.services")) {
                 const auto s = object(value, "system.services[]", {"name", "version", "provided_by", "audio"});
                 const auto name = string(s, "name", "system.services[].", Name);
