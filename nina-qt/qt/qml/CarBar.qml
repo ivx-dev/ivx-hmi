@@ -15,11 +15,15 @@ Item {
     id: bar
     objectName: "car-bar"
     readonly property real s: Theme.carTopScale
-    readonly property real pad: 16 * Theme.carScale                    // ha-card padding 14px 16px
-    readonly property real gap: 12 * s                    // .top gap
+    // On a panel under 360 wide (the car's 320) her row is closer, its words and its height the same, so that a name as
+    // long as Juliette's has her buttons beside it and not across her brow. Ours, not Live's, which wraps there
+    readonly property bool close: width < 360 * s
+    readonly property real pad: (close ? 8 : 16) * Theme.carScale      // ha-card padding 14px 16px
+    readonly property real gap: (close ? 8 : 12) * s      // .top gap
     implicitHeight: 14 * s + (wraps ? head.height + 6 * s + buttons.height : Math.max(head.height, buttons.height))
-    // who she is, at its words' width (its column's own is its parent's: none of its own)
-    readonly property real whoWidth: Math.max(nameRow.implicitWidth, stateLine.implicitWidth + (cloud ? cloudMark.width + 6 : 0))
+    // who she is, at its words' own width, not as they are cut to the room (nameRow's): a longer name on a narrow panel
+    // puts the buttons under it (its column's own is its parent's: none of its own)
+    readonly property real whoWidth: Math.max(nameLine.implicitWidth + (flag.visible ? flag.width + nameRow.spacing : 0), stateLine.implicitWidth + (cloud ? cloudMark.width + 6 : 0))
     readonly property bool wraps: orb.width + gap + whoWidth + gap + buttons.implicitWidth > width - 2 * pad
 
     // Live's own (nina-card.js status()): asleep is just "asleep" (a voice asleep is only a voice), awake is "here"; asleep
@@ -173,7 +177,7 @@ Item {
         readonly property real s: Theme.carTopScale
         padding: 0
         implicitHeight: glyph ? 30 * s : t.implicitHeight + 16 * s // the round ones: padding 6 8 around 18; a pill: its line and 8 above and below
-        implicitWidth: glyph ? 34 * s : t.implicitWidth + 28 * s
+        implicitWidth: glyph ? 34 * s : t.implicitWidth + (bar.close ? 24 : 28) * s
         focusPolicy: Qt.StrongFocus
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) { clicked(); } } // a held key is one press
         background: Item {
@@ -198,7 +202,7 @@ Item {
     Row { // .toggles: gap 8, at the right
         id: buttons
         objectName: "car-buttons"
-        spacing: 8 * bar.s
+        spacing: (bar.close ? 6 : 8) * bar.s
         x: bar.width - bar.pad - width
         y: bar.wraps ? head.y + head.height + 6 * bar.s : head.y + (head.height - height) / 2
         LiveButton { objectName: "car-mic"; text: "mic"; on: !!Presenter.prefs.mic && !bar.unreachable; enabled: !bar.unreachable; focus: true; anchors.verticalCenter: parent.verticalCenter

@@ -214,6 +214,35 @@ TestCase {
         verify(!Presenter.standIn.said, "nobody stands in");
     }
 
+    // A narrower panel, a longer name: the name whole, the buttons under it where they do not fit beside it. CONTROL: her
+    // own name on the car's panel, beside them.
+    function test_9a_everyNameWholeAt320() {
+        car = createTemporaryObject(carC, tc, { width: 320, height: 400 });
+        Presenter.hostAsks = true;
+        const bar = findChild(car, "car-bar"), name = findChild(car, "car-name"), buttons = findChild(car, "car-buttons");
+        const called = (said) => {
+            fake.push({ personas: { personas: [{ name: "nina", said: "Nina" },
+                { name: "another", said: said, standsIn: true, here: true, voice: "Kore", face: "/none" }] } });
+            tryCompare(name, "text", said);
+            waitForRendering(car);
+            verify(name.width >= name.implicitWidth - 0.5, "her name whole: " + name.width + " of " + name.implicitWidth);
+            const right = name.mapToItem(car, name.width, 0).x, left = buttons.mapToItem(car, 0, 0).x;
+            verify(bar.wraps ? buttons.y >= name.mapToItem(bar, 0, name.height).y : right < left, "nothing over it: " + right + ", " + left);
+            verify(inside(buttons), "her buttons inside");
+        };
+        called("Ida");
+        verify(!bar.wraps, "a short name: one row");
+        called("Wilhelmina");
+        verify(bar.wraps, "a long one: her buttons under it");
+        verify(bar.implicitHeight <= car.height * 0.25, "clear of her eyes: " + bar.implicitHeight);
+        car.width = 480;
+        called("Wilhelmina");
+        verify(!bar.wraps, "at a larger car's 480: one row");
+        fake.push({ personas: { personas: [{ name: "nina", said: "Nina", here: true }] } });
+        tryVerify(() => !Presenter.standIn.said);
+        Presenter.hostAsks = false;
+    }
+
     // Who stands in, its face her panel's (a desktop's core, Live's: no folder named): its frames asked of her panel's web,
     // /personas/NAME/face/, as Live's card asks; none there: her own look, and the name it is called by still. CONTROL:
     // a folder named is still the folder (test_9)
