@@ -48,7 +48,9 @@ class Presenter : public QObject {
   Q_PROPERTY(QVariantMap standIn READ standIn NOTIFY whoChanged)    // who stands in for her now (Persona: name, said, face…); {}: she
   Q_PROPERTY(QString look READ look NOTIFY lookChanged)             // the look of the mood she is in (Mood.artwork); empty: her panel tells none
   Q_PROPERTY(bool told READ told NOTIFY lookChanged)                // her panel has said how she is, once: with no look then, there is none
-  Q_PROPERTY(bool pointer READ pointer CONSTANT) // a bench with a mouse (IVX_POINTER=1): her window in a car has its two arrows
+  // the screen has a mouse: IVX_POINTER=1, or (attached: her supervisor gives her not that variable) the System UI's
+  // "pointer" line (car.cpp, ivxcontrol.h). Her arrow is shown over her window then
+  Q_PROPERTY(bool pointer READ pointer NOTIFY pointerChanged)
   // a car's screen as its System UI shows it: "day" (Solarized light) or "night" (dark), by the System UI's own rule (its
   // Appearance: light and dark hold, auto follows the car's day or night, dark until that is heard) from the two words
   // she has at her pages' door (car.cpp, doorlook.h). "": not a car's. Her picture's edge goes into that ground (FaceView)
@@ -96,7 +98,8 @@ public:
   // host is asked, and does it. false: no host takes it (the button is not shown then). Home and Settings are the car's
   // top bar's, not her picture's (the owner, 24 December 2026).
   bool hostAsks() const { return hostAsks_; }
-  bool pointer() const { return qEnvironmentVariable("IVX_POINTER") == QLatin1String("1"); }
+  bool pointer() const { return pointer_; }
+  void setPointer(bool on) { if (on != pointer_) { pointer_ = on; emit pointerChanged(); } }
   void setHostAsks(bool on) { if (on != hostAsks_) { hostAsks_ = on; emit hostAsksChanged(); } }
   QString screenMode() const { return screenMode_; }
   void setScreenMode(const QString &m) { if (m != screenMode_) { screenMode_ = m; emit screenModeChanged(); } }
@@ -141,6 +144,7 @@ signals:
   void whoChanged();
   void hostAsksChanged();
   void screenModeChanged();
+  void pointerChanged();
   void hostAsk(const QString &what); // askHost, while a host takes it
   void moodChanged();
   void lookChanged();
@@ -167,6 +171,7 @@ private:
   QString fault_, account_, profile_, opened_;
   bool hostAsks_ = false;
   QString screenMode_;
+  bool pointer_ = qEnvironmentVariable("IVX_POINTER") == QLatin1String("1");
   QString mood_; // as last told (moodChanged)
   void tellMood();
   bool setupDue_ = false;

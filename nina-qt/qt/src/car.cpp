@@ -165,9 +165,10 @@ int main(int argc, char **argv) {
     QObject::connect(p, &Presenter::hostAsk, control, [control](const QString &what) { control->ask(what); });
     new Steps(&view, control);
     p->setScreenMode(DoorLook::screenMode("", "")); // the System UI's Auto: dark until day or night is heard
-    QObject::connect(control, &IvxControl::pointer, &app, [&blank] {
+    QObject::connect(control, &IvxControl::pointer, &app, [&blank, p] {
       if (blank) QGuiApplication::restoreOverrideCursor();
       blank = false;
+      p->setPointer(true); // the screen's word, not only her environment's
     });
 #ifdef NINA_QT_GRPC
     // contract 4: day and night as her core has them, read at her pages' door, which in a car carries this alone
