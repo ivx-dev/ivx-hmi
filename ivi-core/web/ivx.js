@@ -6,7 +6,7 @@
 //   ivx.folded                        it is in the left pane, and that is folded away: not seen (document.hidden), and not left
 //   ivx.room                          how much of the screen its expanded view has: third, two_thirds or whole. In a third a page shows
 //                                     its simple view, else its full one; the event "state" when it changes
-//   ivx.view                          which of its views (view.views in plugin.yaml) its full page shows: one's id, or "" for its own
+//   ivx.view                          which node of its menu (view.menu in plugin.yaml) its page shows: one's path, or "" for its own
 //                                     page; the top bar's buttons and Nina choose it. The event "state" when it changes
 //   ivx.mode                          day or night (ivx-docs IVX-HMI-DAY): the palette the System UI shows, "day" (Solarized light) or
 //                                     "night" (Solarized dark); the event "state" when it changes. It is on the page's root as

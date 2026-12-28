@@ -1,6 +1,6 @@
 // protocol/plugin.schema.json against the reader (ivi-core/Plugin.cpp): the same verdict on every manifest that manifest_check.cpp
-// reads, as it is and as it will be, and on every plugin.yaml of this repository. What the two may differ in is listed here, in
-// `unsaid`, `coming` and `stricter`, as in protocol/README.md; a difference that is in none of them fails.
+// reads, and on every plugin.yaml of this repository. What the two may differ in is listed here, in
+// `unsaid` and `stricter`, as in protocol/README.md; a difference that is in none of them fails.
 //
 //     schema_check SCHEMA PLUGIN.YAML...
 #include "Plugin.h"
@@ -41,14 +41,6 @@ static const char* const unsaid[] = {
     "view\\.default_view is not one of view\\.views", "view\\.(menu|view)_of names another plugin",
     "system\\.units: .* is not a unit of .*'s own .*", "a persona's name is persona- and provides\\.persona",
 };
-// Refused by a reader from before the settings page had a menu; the schema has it already. To go when Plugin.cpp takes it.
-static bool coming(const Seen& one) {
-    const auto view = (*ivx::parseYaml(one.text, nullptr))["view"];
-    QStringList kinds;
-    for (const auto& p : view["presentations"].toArray()) kinds << p.toObject()["kind"].toString();
-    return one.read.reason == "view.menu is of a plugin with a launcher" && view["launcher"] == false && kinds.contains("settings") && !kinds.contains("full");
-}
-
 static bool among(const QString& reason) {
     for (const auto* rule : unsaid)
         if (QRegularExpression(QString("\\A(?:%1)\\z").arg(rule)).match(reason).hasMatch()) return true;
@@ -139,7 +131,7 @@ int main(int argc, char** argv) {
         const auto says = Schema(schema).problem(*its);
         if (says.isEmpty() == reads) {
             ++(reads ? taken : refused);
-        } else if (!reads && (among(one.read.reason) || coming(one))) {
+        } else if (!reads && among(one.read.reason)) {
             ++notSaid;
         } else {
             ++wrong;
