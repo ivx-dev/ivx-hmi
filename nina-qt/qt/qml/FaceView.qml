@@ -1,7 +1,8 @@
 // FaceView: her face, the whole panel (nina-card.js upright): her persona's face (its frames: neutral, talking while she
 // speaks, a blink now and then, her head's drift over its depth map; her dark ground and her orb where the frames can't be
-// read), what the person said and her answer at the bottom with a line to write to her; the card her screen shows open
-// over her lower half (a tool's, the stage) and the glyphs of the others on the edge (Glyphs).
+// read), what the person said and her answer from under her top bar down, newest at the bottom (Chat), with a line to
+// write to her; the card her screen shows open over her lower half (a tool's, the stage) and the glyphs of the others on
+// the edge (Glyphs).
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -15,6 +16,14 @@ Item {
     // own controls), no typing, no profile's setup; more of her conversation
     property bool car: false
     property real bottomInset: 0                       // what her host has over her lowest edge: her words end above it
+    // tapped: her face tapped, where her words lie on it too: her host's to say (CarPanel). Over her words it is her
+    // chat's (Chat's tapped): a view that flicks keeps a press from her face's own handler, or shares it with it, as the
+    // view's own handlers are; so her face's counts only off her chat, and a tap is told once
+    signal tapped()
+    TapHandler {
+        objectName: "face-tap"
+        onTapped: (ep) => { if (!chat.visible || !chat.contains(chat.mapFromItem(null, ep.scenePosition))) face.tapped(); }
+    }
     readonly property real glyphRoom: car ? 0 : 52                     // the desktop's glyphs: on her right
     readonly property real carGlyphRoom: car && carGlyphs.keys.length > 0 ? carGlyphs.width + 4 : 0 // the car's: on her left
     readonly property real s: car ? Theme.carScale : 1
@@ -335,12 +344,15 @@ Item {
         }
     }
 
-    ColumnLayout { // the car: Live's ha-card padding 14 16, the hint 18 above the bottom
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: face.car ? 16 * face.s : 12
+    ColumnLayout { // the car: Live's ha-card padding 14 16, the hint 18 above the bottom; from her top bar down, its gap 10 under it
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; margins: face.car ? 16 * face.s : 12
+                  topMargin: face.topInset + 10 * face.s
                   bottomMargin: face.car ? Math.max(14 * face.s, face.bottomInset) : 12 }
         spacing: 8
+        Item { visible: cardBox.visible; Layout.fillHeight: true } // a card open over her: it and her chat in her lower part, as before
         // what her screen shows open: over her lower half
         Flickable {
+            id: cardBox
             Layout.fillWidth: true
             Layout.rightMargin: face.glyphRoom // her glyphs
             Layout.leftMargin: face.carGlyphRoom
@@ -356,16 +368,18 @@ Item {
                 sourceComponent: face.car ? null : face.stageOpen ? stageC : face.openGuest ? guestC : null
             }
         }
-        Chat { // the conversation, in her lower part: less of it while a card is open over her
+        Item { // her conversation's part: her face's whole height from under her top bar to her line (her bottom in the
+            // car), as Live's .chat (flex 1) has it, its newest at the bottom (the owner, 28 December 2026: on Live "it's just
+            // running from down up ... just fading when it's reached almost 90% up to the screen"; in place of 24 December's
+            // part below her gradient's 55%). Kept when empty, so her line and her hint stay at her bottom. Her chat fills it
+            // and slides its lines up within it as they come (its glide), a short conversation at its bottom (its margin).
+            // A card open over her (the desktop's): less of it, under the card, as before
             Layout.fillWidth: true
+            Layout.fillHeight: !cardBox.visible
+            Layout.preferredHeight: cardBox.visible ? Math.min(chat.contentHeight, face.height * 0.16) : -1
             Layout.rightMargin: face.glyphRoom // her glyphs
             Layout.leftMargin: face.carGlyphRoom
-            // the car: her turns where Live lets text lie, below her gradient's 55% (ivx-controller, 24 December: at 400
-            // high, Live's whole-card chat reached her eyes), the newest at the bottom, the older fading out upward
-            Layout.preferredHeight: face.car ? Math.min(contentHeight, face.height * 0.45 - 14 * face.s - 2)
-                                             : Math.min(contentHeight, face.height * (shown.visible ? 0.16 : 0.3))
-            live: face.car
-            visible: count > 0
+            Chat { id: chat; anchors.fill: parent; visible: count > 0; onTapped: face.tapped() }
         }
         Button { // a new profile: her setup (a Google account linked names it)
             id: setup

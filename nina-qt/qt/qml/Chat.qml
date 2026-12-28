@@ -1,7 +1,12 @@
-// Chat: her conversation in the lower part of her face (the user, 2026-12-21: "we use only lower part to show the
-// dialog progress", not the phone's chat climbing over her face): the newest at the bottom, the person's on the right
-// and hers on the left, semi-transparent, the older fading out upwards; it scrolls within its part, back to the newest
-// with each new line. Her cards that ask are in it too, where they were asked (ChoiceCard, Live's nina-choice.js).
+// Chat: her conversation over her face as Nina Live's own screen draws it (nina-kiosk nina-card.js .chat, .b, .user,
+// .nina, on shell.html, which has no Home Assistant theme): from just under her top bar down to her line or her bottom,
+// the newest at the bottom and rising upwards, the older fading out over the top 35% of it; no frame, box or panel
+// behind it, and no hard cut. Her words plain on her face, on the left; the person's on the right in Live's blue (the
+// owner, 28 December 2026, of Live on his host: "her dialog doesn't have frame at all, it's just running from down up,
+// and my responses have blue background, but there is no cut off like it in the Nina Qt. The dialog is just fading when
+// it's reached almost 90% up to the screen"; in place of 21 December's "we use only lower part to show the dialog
+// progress"). The desktop's and the car's alike. It scrolls within its part, back to the newest with each new line. Her
+// cards that ask are in it too, where they were asked (ChoiceCard, Live's nina-choice.js).
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -10,24 +15,30 @@ ListView {
     objectName: "chat"
     model: Presenter.conversation
     clip: true
-    // live: her face card's bubbles as Live has them (nina-card.js .chat, .b, .user, .nina), at Live's own sizes:
-    // 16 px, padding 8 12, corners 20, at most 82% wide, gap 8; hers rgba(60,60,60,.66); faded out over the top 35%
-    property bool live: false
+    // Live's own sizes (nina-card.js .chat, .b): 16 px, line height 1.35, padding 8 12, corners 20, at most 82% wide, gap 8.
+    // The person's bubble Live's blue at 62% (#3b6ea5, color-mix 62% over her face); hers has none: on Live's own screen
+    // her bubble's colour is a theme's variable no theme sets, and her words lie on her face as they are
     // its sizes' scale: 1, Live's own sizes, in the car too (ivx-controller, 24 December), while her face's other parts
     // are Live's times Theme.carScale. Its slide goes by what it measures, not by s (tst_car test_35, at both scales)
     property real s: 1
-    spacing: live ? 8 * s : 6
+    // tapped: a tap on her conversation is a tap on her face (it lies over her face from her top bar down, and a view
+    // that flicks keeps a press from her face's own TapHandler). A drag scrolls it; a press on a card's option is the card's
+    signal tapped()
+    TapHandler { objectName: "chat-tap"; onTapped: chat.tapped() }
+    spacing: 8 * s
     boundsBehavior: Flickable.StopAtBounds
     // short: its lines at the bottom of its part (set a moment after, not bound: placing the view at an open card
     // makes the delegates that change contentHeight, and a bound margin loops on it)
     function margin() { topMargin = Math.max(0, height - contentHeight); }
     Component.onCompleted: margin()
-    readonly property real fade: height * (live ? 0.35 : 0.5) // older lines fade out over the top of it
+    // the older lines fade out over its top 35%, as Live's mask-image (transparent 0 to #000 35%) over its .chat (flex 1,
+    // her card's height from under her top row): a short conversation at the bottom is not faded
+    readonly property real fade: height * 0.35
     // follow: kept at the newest as lines come and take their size, unless the person scrolled up to read
     property bool follow: true
     // asked: the newest open card of hers (-1: none). It need not be the newest line: her reply comes after it (her
-    // real core, s-6cc9d47a). From its top to the newest line more than this part holds (the car's 164 px hold no
-    // question with three 48 px options): its top is shown, the question first, what came after it scrolled to
+    // real core, s-6cc9d47a). From its top to the newest line more than this part holds: its top is shown, the
+    // question first, what came after it scrolled to
     readonly property int asked: {
         for (let i = count - 1; i >= 0; i--)
             if (model[i] && model[i].who === "card" && model[i].card.state === "open") return i;
@@ -118,41 +129,40 @@ ListView {
                 more: !!line.modelData.more
                 busy: line.modelData.busy || ""
                 closedText: line.modelData.closed || ""
-                s: chat.live ? chat.s : 1
-                fontSize: chat.live ? 16 * chat.s : Theme.font
+                s: chat.s
+                fontSize: 16 * chat.s
             }
         }
-        // under the fade (the top half of its part): fainter the higher
+        // under the fade (the top 35% of its part): fainter the higher, as Live's mask fades its pixels
         // Live: an open bubble .92, an aside's .55 (.b.live, .user.aside)
         readonly property real own: modelData.aside ? 0.55 : modelData.live ? 0.92 : 1
         // an open card is not faded: it is still asked. A closed one fades by its last line, how it was answered (taller
         // than the fade, by its top it was gone the moment it was answered: her real core, s-6cc9d47a)
-        // a bubble taller than the fade (the news read out, in the car's 164 px) fades by its last lines too: by its top
+        // a bubble taller than the fade (the news read out, in the car's 164 px of then) fades by its last lines too: by its top
         // the newest of all was gone, and the lines before it with it (the rehearsal on the image, 2026-12-24)
-        readonly property real tall: isCard ? Math.min(height, 40 * (chat.live ? chat.s : 1)) : Math.min(height, chat.fade) // what is measured
+        readonly property real tall: isCard ? Math.min(height, 40 * chat.s) : Math.min(height, chat.fade) // what is measured
         readonly property real measured: y + height - tall
-        opacity: isCard && modelData.card.state === "open" ? 1 : own * (chat.live ? Math.max(0, Math.min(1, (measured - chat.contentY + tall * 0.5) / chat.fade))
-                                  : Math.max(0.12, Math.min(1, (measured - chat.contentY + tall * 0.6) / chat.fade)))
+        opacity: isCard && modelData.card.state === "open" ? 1 : own * Math.max(0, Math.min(1, (measured - chat.contentY + tall * 0.5) / chat.fade))
         Rectangle {
             id: bubble
             visible: !line.isCard
             x: line.mine ? line.width - width : line.note ? (line.width - width) / 2 : 0
-            readonly property real padX: chat.live ? 12 * chat.s : 13
-            readonly property real padY: chat.live ? 8 * chat.s : 7
-            readonly property real most: line.width * (chat.live ? 0.82 : 0.84)
+            readonly property real padX: 12 * chat.s
+            readonly property real padY: 8 * chat.s
+            readonly property real most: line.width * 0.82
             width: Math.min(words.implicitWidth + 2 * padX, most)
             height: words.implicitHeight + 2 * padY
-            radius: chat.live ? 20 * chat.s : 16
-            color: line.note ? "transparent" : line.mine ? Qt.rgba(59 / 255, 110 / 255, 165 / 255, 0.62)
-                 : chat.live ? Qt.rgba(60 / 255, 60 / 255, 60 / 255, 0.66) : Qt.rgba(30 / 255, 26 / 255, 24 / 255, 0.66)
+            radius: 20 * chat.s
+            // the person's in Live's blue; hers and her notes with no background, her words on her face
+            color: line.mine ? Qt.rgba(59 / 255, 110 / 255, 165 / 255, 0.62) : "transparent"
             Label {
                 id: words
                 objectName: "text"
                 x: bubble.padX; y: bubble.padY
                 width: Math.min(implicitWidth, bubble.most - 2 * bubble.padX)
-                font.pixelSize: (chat.live ? 16 * chat.s : Theme.font) * (line.note ? 0.9 : 1)
+                font.pixelSize: 16 * chat.s * (line.note ? 0.9 : 1)
                 font.italic: line.note || !!line.modelData.aside
-                lineHeight: chat.live ? 1.35 : 1
+                lineHeight: 1.35
                 readonly property var parts: line.modelData.parts || []
                 textFormat: parts.length ? Text.StyledText : Text.PlainText
                 text: parts.length ? chat.styled(parts) : line.modelData.text

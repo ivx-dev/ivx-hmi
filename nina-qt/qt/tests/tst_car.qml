@@ -597,22 +597,33 @@ TestCase {
         putBack(was);
     }
 
-    // ivx-controller (24 December): her turns lie below 55% of her height, where Live's gradient darkens, at Live's sizes
-    function test_20_herTurnsBelowHerGradientsLine() {
+    // her turns from just under her bar down to her bottom, as Live's own screen has them (the owner, 28 December 2026:
+    // "it's just running from down up ... The dialog is just fading when it's reached almost 90% up to the screen"; in
+    // place of 24 December's, below 55% of her height): the newest at the bottom, the older fading out over the top 35%
+    // of it, no hard cut; at Live's sizes
+    function test_20_herTurnsFromUnderHerBarDown() {
         car = createTemporaryObject(carC, tc);
         tryVerify(() => Presenter.up);
         for (let k = 0; k < 6; k++) {
             fake.push({ turn: { text: "Question number " + k + " about the road ahead and the weather there?" } });
             fake.push({ replyDone: { said: "Answer " + k + ": dry, eight degrees, light traffic on the ring road." } });
         }
-        const chat = findChild(car, "chat");
-        tryVerify(() => chat.count >= 12);
+        const chat = findChild(car, "chat"), bar = findChild(car, "car-bar");
+        tryVerify(() => chat.count >= 12 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
         wait(200);
-        const top = chat.mapToItem(car, 0, 0).y;
-        verify(top >= car.height * 0.55 - 0.5, "her turns from 55% down: " + top);
+        const top = chat.mapToItem(car, 0, 0).y, under = bar.mapToItem(car, 0, bar.implicitHeight).y;
+        verify(top >= under - 0.5 && top <= under + 16 * Theme.carScale, "her turns from just under her bar: " + top + ", her bar to " + under);
         verify(inside(chat));
+        verify(chat.mapToItem(car, 0, chat.height).y >= car.height - 40 * Theme.carScale, "down to her bottom: " + chat.mapToItem(car, 0, chat.height).y);
         const b = chat.itemAtIndex(chat.count - 1);
         compare(findChild(b, "text").font.pixelSize, 16, "Live's size");
+        verify(Math.abs(b.y + b.height - chat.contentY - chat.height) <= 1, "the newest at the bottom");
+        compare(b.opacity, 1, "the newest not faded");
+        compare(chat.fade, chat.height * 0.35, "faded over Live's top 35%");
+        let high = null; // a line drawn at the top of her chat: faded out, not cut
+        for (let k = 0; k < chat.count; k++) { const it = chat.itemAtIndex(k); if (it && it.y + it.height > chat.contentY && it.y < chat.contentY + 20) { high = it; break; } }
+        verify(high, "a line at the top of her chat");
+        verify(high.opacity < 0.5, "faded at the top: " + high.opacity);
     }
     // Live's .flag: hidden without surprises; "⚑ N" for the new ones; a quiet "⚑" for those only open; a tap asks her
     function test_21_herFlagAsLives() {
@@ -779,6 +790,10 @@ TestCase {
             to: ["owner"], opened: 1000, until: 1120, state: state }, more || {});
     }
     function cards() { return Presenter.conversation.filter(l => l.who === "card"); }
+    function settle() { // her chat placed: its lines at the bottom of its part (its margin), no slide running; a tap lands then
+        const chat = findChild(car, "chat");
+        tryVerify(() => !chat.gliding && Math.abs(chat.topMargin - Math.max(0, chat.height - chat.contentHeight)) < 1, 1000, "her chat settled");
+    }
     function drawn(id) { // the card as drawn in her chat, or null
         const chat = findChild(car, "chat");
         for (let k = 0; k < chat.count; k++) { const it = chat.itemAtIndex(k); const c = it && findChild(it, "card:" + id); if (c && c.visible) return c; }
@@ -836,6 +851,7 @@ TestCase {
         fresh();
         fake.push({ card: q("open") });
         tryVerify(() => drawn("confirm-r-7"));
+        settle(); // her chat's whole part from under her bar: its first line placed at its bottom a moment after it is made
         refusals.clear();
         fake.refuse = "another generation of this card";
         mouseClick(findChild(drawn("confirm-r-7"), "opt:no"));
@@ -904,16 +920,23 @@ TestCase {
         fake.push({ card: q("open", { card: "confirm-r-2" }) }); // were it told again after all: a new line, the newest
         tryVerify(() => Presenter.conversation.slice(-1)[0].who === "card");
     }
-    // in the car her chat's part is lower than a confirm card with its three options: the card's top is shown, so the
-    // question is read first; an open card is not faded; answered, the newest line is at the bottom again
+    function after(id) { // from the top of the card as drawn in her chat to its newest line's bottom
+        const chat = findChild(car, "chat");
+        let it = drawn(id); while (it && it.parent !== chat.contentItem) it = it.parent;
+        return it ? chat.originY + chat.contentHeight - it.y : 0;
+    }
+    // a confirm card with its three options and her words after it, more than her chat's part holds: the card's top is
+    // shown, so the question is read first; an open card is not faded; answered, the newest line is at the bottom again
     function test_30_anOpenCardShowsItsQuestionFirst() {
         fresh();
         fake.push({ turn: { text: "I am bored on this drive." } });
         fake.push({ replyDone: { said: "I can play some music. Shall I put on SomaFM Groove Salad?" } });
         fake.push({ card: q("open") });
-        tryVerify(() => drawn("confirm-r-7"));
+        fake.push({ replyDone: { said: "Or a station of your own, a podcast you follow, or the news of the hour read out to you." } });
+        fake.push({ replyDone: { said: "Tell me which, or tap one of them." } });
+        tryVerify(() => drawn("confirm-r-7") && Presenter.conversation.length === 5);
         const chat = findChild(car, "chat");
-        verify(drawn("confirm-r-7").height > chat.height, "taller than her chat's part: " + drawn("confirm-r-7").height + " > " + chat.height);
+        tryVerify(() => after("confirm-r-7") > chat.height, 1000, "it and her words after it more than her chat's part: " + after("confirm-r-7") + " > " + chat.height);
         const qn = () => findChild(drawn("confirm-r-7"), "question");
         wait(500); // settled: every placing of her chat done
         const qy = qn().mapToItem(chat, 0, 0).y;
@@ -932,12 +955,15 @@ TestCase {
     }
     // her real core with the real radio (s-6cc9d47a): the card comes, then her reply ("All right.") after it; the open
     // card is not the newest line, and its question is still what the person sees first
+    // (her chat's part now her face's height from under her bar: her words after the card more than it holds)
     function test_32_herReplyAfterAnOpenCardLeavesItsQuestionShown() {
         fresh();
         fake.push({ card: q("open") });
         fake.push({ replyDone: { said: "All right." } });
-        tryVerify(() => drawn("confirm-r-7"));
+        fake.push({ replyDone: { said: "The radio is ready, the station chosen, the volume where you left it on the last drive." } });
+        tryVerify(() => drawn("confirm-r-7") && Presenter.conversation.length === 3);
         const chat = findChild(car, "chat");
+        tryVerify(() => after("confirm-r-7") > chat.height, 1000, "more than her chat's part: " + after("confirm-r-7") + " > " + chat.height);
         const qn = () => findChild(drawn("confirm-r-7"), "question");
         const inside = (what) => { wait(500); const y = qn().mapToItem(chat, 0, 0).y;
                                    verify(y >= 0 && y + qn().height <= chat.height, what + ": the question inside her chat's part: " + y); };
@@ -1018,6 +1044,61 @@ TestCase {
         } finally {
             chat.s = 1;
         }
+    }
+
+    // her chat as Live's own screen draws it (nina-card.js on shell.html; the owner, 28 December 2026: "her dialog doesn't
+    // have frame at all, it's just running from down up, and my responses have blue background"), in the car and on a
+    // desk alike (one source): her words with no background behind them, on the left; the person's on the right in Live's
+    // blue at 62%; her chat's part from just under her top bar (Live's gap 10 under her top row), a short conversation at
+    // its bottom. CONTROL: origin/main drew hers in a grey box (rgba(60,60,60,.66) in the car), its part in her lower half
+    function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar_data() {
+        return [{ tag: "car", c: carC, s: Theme.carScale, bar: () => { const b = findChild(car, "car-bar"); return b.implicitHeight; } },
+                { tag: "desk", c: deskFaceC, s: 1, bar: () => car.topInset }];
+    }
+    function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar(d) {
+        const was = clearRecord(); // no card open over her (on a desk her chat is less under one)
+        try { herWordsOnHerFace(d); } finally { putBack(was); }
+    }
+    function herWordsOnHerFace(d) {
+        fresh(); // its car panel, and on a desk her face alone in its place
+        if (d.c !== carC) { car.visible = false; car = createTemporaryObject(d.c, tc); }
+        fake.push({ turn: { text: "Is the bakery on the corner open?" } });
+        fake.push({ replyDone: { said: "It opens at seven and closes at noon today." } });
+        const chat = findChild(car, "chat");
+        tryVerify(() => chat.visible && chat.count >= 2, 3000, "her chat drawn");
+        settle();
+        let hers = null, his = null;
+        tryVerify(() => {
+            hers = his = null;
+            for (let k = 0; k < chat.count; k++) {
+                const it = chat.itemAtIndex(k);
+                if (it && it.objectName.startsWith("nina:")) hers = it;
+                if (it && it.mine) his = it;
+            }
+            return hers && his;
+        }, 3000, "her line and his drawn");
+        const herBubble = findChild(hers, "text").parent, hisBubble = findChild(his, "text").parent;
+        compare(herBubble.color.a, 0, "no background behind her words: " + herBubble.color);
+        verify(Qt.colorEqual(hisBubble.color, Qt.rgba(59 / 255, 110 / 255, 165 / 255, 0.62)), "his in Live's blue: " + hisBubble.color);
+        compare(herBubble.mapToItem(chat, 0, 0).x, 0, "hers on the left");
+        verify(Math.abs(hisBubble.mapToItem(chat, hisBubble.width, 0).x - chat.width) <= 0.5, "his on the right");
+        compare(hisBubble.radius, 20, "Live's corners"); compare(findChild(hers, "text").font.pixelSize, 16, "Live's size");
+        const top = chat.mapToItem(car, 0, 0).y, under = d.bar();
+        verify(top >= under - 0.5 && top <= under + 10 * d.s + 0.5, "her chat's part from just under her bar: " + top + ", her bar to " + under);
+        verify(chat.height > car.height * 0.6, "her face's height, not her lower part: " + chat.height + " of " + car.height);
+        const last = chat.itemAtIndex(chat.count - 1);
+        verify(Math.abs(last.y + last.height - chat.contentY - chat.height) <= 1, "a short conversation at its bottom");
+        compare(hers.opacity, 1, "low in her part: not faded"); compare(his.opacity, 1);
+        if (d.tag !== "car") return;
+        // over her face from under her bar, her chat is her face to a tap: on her words or above them, a turning to her, once
+        Presenter.hostAsks = true;
+        try {
+            asked.clear();
+            mouseClick(herBubble);
+            mouseClick(chat, chat.width / 2, 10);
+            const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
+            compare(heard(), 2, "two taps, each told once");
+        } finally { Presenter.hostAsks = false; }
     }
 
     function test_34_herChatSlidesToTheNewestLine() {
