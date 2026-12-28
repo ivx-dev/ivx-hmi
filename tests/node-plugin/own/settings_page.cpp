@@ -212,7 +212,7 @@ int main(int argc, char** argv) {
        " globalThis.told = name => (r => r && [...r.querySelectorAll('.pill, .what > div, button, .plugsw')].map(e => e.textContent || 'switch').join('|'))(row(name)), !!plugs)";
     CHECK(rig.wait([&] { return js(again) == "true" && js("told('tides')") != "undefined"; }, 15000));
     CHECK(js("told('tides')") == "plugin|What it is \u00b7 1.2.0 \u00b7 from ivx|Install" && js("told('elsewhere')") == "undefined");
-    CHECK(js("told('counter')").contains("|counter@ivx \u00b7 0.1.0|") && js("told('counter')").endsWith("Configure|Restart|Upgrade to 0.10.0|Test|Uninstall"));
+    CHECK(js("told('counter')").contains("|counter@ivx \u00b7 0.1.0|") && js("told('counter')").endsWith("Configure|Upgrade to 0.10.0|Test|Uninstall"));  // it runs well: no Restart
     CHECK(js("told('settings')").endsWith("ships with her (0.1.0)|Upgrade to 0.2.0") && !js("told('settings')").contains("Uninstall") && js("told('recipes').startsWith('installed|')") == "true");
     CHECK(js("plugs.querySelector('.mks .mk b').textContent") == "ivx");
     // A closed branch counts what the car has, its own among them, and not what is only offered.
@@ -221,7 +221,7 @@ int main(int argc, char** argv) {
     js("(plugs.querySelectorAll('.br > summary').forEach(s => s.click()), 1)");
     rig.wait([] { return false; }, 300);
     CHECK(core.ask("grab settings nina-market") == "ok");
-    std::puts("PASS NS-14 with a marketplace: Install, Upgrade, Uninstall and Restart are Live's own; what belongs to the car has no Uninstall, what does not fit is not there");
+    std::puts("PASS NS-14 with a marketplace: Install, Upgrade and Uninstall are Live's own; a plugin that runs well has no Restart; what belongs to the car has no Uninstall, what does not fit is not there");
 
     shop.refuse = {{"done", false}, {"said", "only while the car is parked"}};
     press_("tides", "Install");
@@ -260,7 +260,7 @@ int main(int argc, char** argv) {
     press_("counter", "Test");
     CHECK(says(msg, "counter is ready"));
     const auto old = rig.life(rig.plugin("counter"));
-    press_("counter", "Restart");
+    js("(plugs.host.act('plugin_restart', 'counter', ''), 1)");
     CHECK(rig.anew(rig.plugin("counter"), old));
     js("(plugs.querySelector('.from').value = 'someone/else', plugs.querySelector('.addmk').click(), 1)");
     CHECK(says(msg, "not in the car: it has its own") && shop.all().endsWith("|refresh |refresh "));

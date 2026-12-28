@@ -20,7 +20,8 @@ is not on the path. The stand-in answers it as she does, and the test moves its 
 
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
 list. In a car without a marketplace they are `builtin`. With one (`market/README.md`) they have Live's own buttons: Install for what the signed listing offers,
-Upgrade, Uninstall, Restart; a plugin that belongs to the car (`removable: false`) is one that "ships with her", without Uninstall. The switch for on and off
+Upgrade, Uninstall, and Restart for one that has stopped, does not answer or is not taken by Nina: a plugin that runs well has none, nor does an
+install or an upgrade need it; a plugin that belongs to the car (`removable: false`) is one that "ships with her", without Uninstall. The switch for on and off
 says "not in the car yet". What is pressed goes to IVI Core with the plugin's name, and from there to `ivx-plugind`; what came of it is said in the card's line. A plugin names its branch in its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under
 Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are her
 switch for on and off, else text: a number, one of the names it lists, typed when the car is parked.

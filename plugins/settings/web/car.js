@@ -100,7 +100,7 @@ function rows() {
         ...shop.offers.filter(offer => shop.valid && !car.some(one => one.name === offer.name))
             .map(offer => ({name: offer.name, version: offer.version, category: offer.category, description: about(offer.about, offer.name), marketplace: Shop}))],
         installed: car.filter(one => one.removable).map(one => ({name: one.name, marketplace: Shop, version: one.version,
-            state: one.process || one.state !== "ready" ? one.state : "", error: one.why}))}
+            state: one.state !== "ready" ? one.state : "", error: one.why}))}    // Live's row has Restart for one with a state: not for one that runs well
 }
 function market(of) {
     const {available, installed} = rows(), others = (list, less) => (list || []).filter(one => !less.some(own => own.name === one.name)), settable = Object.entries(sets)
