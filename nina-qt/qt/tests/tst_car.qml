@@ -200,11 +200,13 @@ TestCase {
         verify(own.indexOf("/personas/") > 0, "her own look: " + own);
         const dir = String(Presenter.assets).replace(/^file:\/\//, "").replace(/\/?$/, "/") + "personas/contact";
         fake.push({ personas: { personas: [{ name: "nina", said: "Nina" },
-            { name: "elio", said: "Elio", standsIn: true, here: true, voice: "Enceladus", face: dir }] } });
+            { name: "elio", said: "Elio", standsIn: true, here: true, voice: "Enceladus", face: dir,
+              credit: "Elio · invented · AI-generated" }] } });
         tryCompare(Presenter.standIn, "said", "Elio");
         tryVerify(() => String(findChild(car, "face").source) === "file://" + dir + "/neutral.webp", 2000, "its face from the folder her core names");
         tryCompare(findChild(car, "face"), "status", Image.Ready);
         compare(findChild(car, "nothing-open").text, "Say “Elio”, or tap the mic.");
+        verify(shown("credit")); compare(findChild(car, "credit").text, "Elio · invented · AI-generated", "whose picture it is, as its package says it");
         fake.push({ personas: { personas: [{ name: "nina", said: "Nina", here: true }, // someone here who does not stand in: she
             { name: "elio", said: "Elio", standsIn: true, face: dir }] } });
         tryVerify(() => String(findChild(car, "face").source) === own, 2000, "her own look again");

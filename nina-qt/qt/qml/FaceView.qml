@@ -471,11 +471,12 @@ Item {
     Glyphs { id: carGlyphs; car: true; visible: face.car; active: face.car; room: face.height - face.dockTop
              anchors { left: parent.left; top: parent.top; topMargin: face.dockTop } }
 
-    Label { // Live's .credit: who drew her picture, at its bottom left
+    Label { // Live's .credit: whose picture it is, at its bottom left
         objectName: "credit"
-        visible: face.car && base.status === Image.Ready && !face.standInDir
+        visible: face.car && base.status === Image.Ready
         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
-        text: "Claudia by anabology · AI-generated"
+        // a stand-in's own, as its package says it (its terms ask for it); as Live's where it says none
+        text: !face.standInDir ? "Claudia by anabology · AI-generated" : Presenter.standIn.credit || face.herName + " · AI-generated"
         color: Qt.rgba(1, 1, 1, 0.55)
         font.pixelSize: 10 * face.s; font.letterSpacing: 0.2
     }
