@@ -149,7 +149,9 @@ int main(int argc, char** argv) {
 
     // A finger scrolls the page itself, and presses nothing.
     js("(globalThis.page = document.querySelector('section.page.on'), globalThis.clicked = 0, addEventListener('click', () => ++clicked, true), 1)");
-    CHECK(core.ask("drag settings page 0 -150 600 250") == "ok" && says("page.scrollTop > 100 && page.scrollTop < 200", "true") && js("clicked") == "0");
+    // In the screen's pixels: the page is drawn at half its size (NS-28), and its scrollTop is its own.
+    js("(globalThis.scrolled = () => page.scrollTop * page.getBoundingClientRect().height / page.clientHeight, 1)");
+    CHECK(core.ask("drag settings page 0 -150 600 250") == "ok" && says("scrolled() > 100 && scrolled() < 200", "true") && js("clicked") == "0");
     js("(page.scrollTop = 0, 1)");
 
     // What Live draws, whole: nothing of a card is taken out, whether she does it here or not.
@@ -391,6 +393,49 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return js("(at => at && Math.max(...at.split(',')) / (" + plan + ".querySelector('canvas').width / 5) < .8)(" + out + ")") == "true"; }, 3000));
     CHECK(core.ask("grab settings nina-waves") == "ok");
     std::puts("PASS NS-13 the settings stand on the screen: the waves about her move, the memory stays, and a finger moves the bubble by its edge only");
+
+    // Half the size (the owner, 28 December 2026: "you can scale down all settings. In the half"; the bubble "quite big. It's not
+    // possible to see it at all"). What it was is measured on the same page at once: its zoom and the bubble's limit taken off.
+    // Each card within the screen's width; the bubble half of what it was at most, whole on the page, its edge in sight and in hand.
+    js("(globalThis.sizes = () => { const r = e => e.getBoundingClientRect(), b = document.querySelector('nina-bubble-card').shadowRoot;"
+       " const p = r(b.querySelector('.plan')), i = r(document.querySelector('nina-settings-card').shadowRoot.querySelector('.icon'));"
+       " return [p.width, p.height, i.width].map(v => Math.round(v * 10) / 10) },"
+       " globalThis.was = () => { const at = document.querySelector('section.page.on'), p = document.querySelector('nina-bubble-card').shadowRoot.querySelector('.plan');"
+       " at.style.zoom = 1; p.style.maxWidth = 'none'; const s = sizes(); at.style.zoom = p.style.maxWidth = ''; return s },"
+       " globalThis.within = () => [...document.querySelector('section.page.on').children].filter(c => c.checkVisibility())"
+       " .filter(c => (r => !(r.left >= 0 && r.right <= innerWidth + .5 && r.width > 0))(c.getBoundingClientRect())).map(c => c.localName).join() || 'all', 1)");
+    // in sight: the drawing within the page's box, and the point a finger takes the edge by within the drawing; the drawing's
+    // own picture of the screen (getScreenCTM, by which the card reads a finger) where the engine draws it
+    const QString sight = "((p, w, page) => { const r = p.getBoundingClientRect(), s = page.getBoundingClientRect(), [x, y] = " + at + "(0).split(' ').map(Number),"
+                          " m = p.getScreenCTM(), b = w.getBBox(), q = p.createSVGPoint(), c = w.getBoundingClientRect(), o = [[b.x, b.y], [b.x + b.width, b.y + b.height]].map(([u, v]) => (q.x = u, q.y = v, q.matrixTransform(m)));"
+                          " return [r.left >= 0 && r.right <= innerWidth + .5, r.top >= s.top - .5 && r.bottom <= s.bottom + .5, x > r.left && x < r.right && y > r.top && y < r.bottom,"
+                          " Math.abs(o[0].x - c.left) < 3 && Math.abs(o[0].y - c.top) < 3 && Math.abs(o[1].x - c.right) < 3 && Math.abs(o[1].y - c.bottom) < 3].map(Number).join('') })"
+                          "(" + plan + ", " + plan + ".querySelector('.wall'), document.querySelector('section.page.on'))";
+    const auto halved = [&](const char* screen) {
+        js("(" + plan + ".scrollIntoView({block: 'center'}), 1)");
+        rig.wait([] { return false; }, 800);
+        const auto then = js("was().join(' ')").split(' '), now = js("sizes().join(' ')").split(' ');
+        qInfo() << screen << "the bubble's drawing and a card's icon, px (width height icon) before:" << then << "now:" << now << "cards outside the screen's width:" << js("within()") << "in sight:" << js(sight);
+        return then.size() == 3 && now.size() == 3 && now[0].toDouble() <= then[0].toDouble() / 2 + .5 && now[1].toDouble() <= then[1].toDouble() / 2 + .5
+            && std::abs(now[2].toDouble() - then[2].toDouble() / 2) < .5 && js("within()") == "all" && js(sight) == "1111";
+    };
+    CHECK(halved("1280x340"));
+    // A finger on the edge sets the bubble anew: what is sent to her panel is larger, so is her gain.
+    js("(document.querySelector('nina-bubble-card').load(), globalThis.gains = [], globalThis.gainsWas = __ninaTransport.call,"
+       " __ninaTransport.call = (at, path, body, ...more) => (path === '/api/prefs' && 'bubble' in (body || {}) && gains.push(body.bubble), gainsWas(at, path, body, ...more)), 1)");
+    rig.wait([] { return false; }, 800);
+    const double r0 = js(edge).toDouble();
+    const auto said = js("document.querySelector('nina-bubble-card').shadowRoot.querySelector('.r').textContent");
+    CHECK(core.ask("drag settings page 40 0 " + js(at + "(0)")) == "ok" && rig.wait([&] { return js("gains.length") == "1"; }, 3000));
+    qInfo() << "the bubble before:" << r0 << said << "sent:" << js("gains[0]");
+    CHECK(js("gains[0]").toDouble() > r0 + .2);
+    js("(__ninaTransport.call = gainsWas, 1)");
+    CHECK(core.ask("grab settings nina-half") == "ok");
+    CHECK(core.ask("size settings 450 800") == "ok" && says("innerWidth + ' ' + innerHeight", "450 800") && halved("450x800"));
+    CHECK(core.ask("grab settings nina-half-upright") == "ok");
+    CHECK(core.ask("size settings 1280 340") == "ok" && says("innerWidth + ' ' + innerHeight", "1280 340"));
+    std::puts("PASS NS-28 the page at half its size: each card within the screen's width, the bubble half of what it was or less and whole on the page, "
+              "its edge in sight and in a finger's hold, and a drag of it sets her gain");
 
     // The car's own card, last after Live's: its software as UCM says it, asked of Nina (/api/software, IVX-PLT-UPD v0.1 §6).
     // Her stand-in answers as she does from UCM, and the test moves UCM (test_software). What the card says: its line, its

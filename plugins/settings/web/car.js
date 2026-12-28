@@ -3,7 +3,8 @@
 // (nina-qt qml/SettingsWeb.qml). Nothing here touches a card. What it gives:
 //   - her transport (/-/nina.js, before this), with the plugins of this car as data in the fields that Live has for its own;
 //   - one style: Live's tabs and the cards that only a host has are not shown, and the Plugins card's list is not a box that
-//     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026);
+//     scrolls inside the page that scrolls (it hid its last rows with no sign: a test guest, 26 December 2026); the page at
+//     half its size, and her sound bubble whole on it;
 //   - the right dial scrolls the page, and Configure pressed elsewhere leads to the plugin's card, as Live's own does;
 //   - Live's cards in the car's two palettes, day and night: live-look.js, rules added to Live's own sheet in the car's variables;
 //   - two cards of the car's own after Live's: ivx-appearance-card, Auto, Light or Dark, kept by Nina; and ivx-software-card, the
@@ -33,8 +34,17 @@ style.replaceSync(`nav, section.page[data-path=settings] > :is(:not(${cards.join
 { display: none !important; }
 html, body { font-family: "Roboto Flex", sans-serif; }
 html, body { background: var(--ivx-bg) !important; color: var(--ivx-text) !important; }   /* her page's ground is the car's, day and night */
-nina-plugins-card { --list-height: none; }`)
+nina-plugins-card { --list-height: none; }
+section.page[data-path=settings] { zoom: .5; }   /* the whole page at half its size (the owner, 28 December 2026) */`)
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
+// The zoom is the settings page's, not the root's: what is put over the page from outside (ivx.js's list of a <select>) is
+// placed in the screen's pixels, which a zoomed root would halve. Live's sound bubble is as wide as its card, and its height
+// follows: 1236 by 880 pixels on the car's screen of 1280 by 340, where the page shows 320 of its height; it was never seen
+// whole (the owner: "not possible to see it at all"). The page's half size does not make it smaller: it is still its card's
+// width. So it is at most 640 of the page's pixels wide (320 on the screen, 228 high), or 45% of its card where that is less
+// (half of what it was, with the card's padding halved too), in the middle. Live's card sets no limit of a width, so this
+// rule is added to her sheet, which each card adopts first.
+const Bubble = ":host(nina-bubble-card) .plan { max-width: min(45%, 640px); margin: 0 auto; }"
 
 // Live asks for more at once than a plugin's view takes (NodeModel.h, MaxCalls): what is over waits its turn, as in a browser.
 let going = 0
@@ -449,6 +459,7 @@ const dressing = setInterval(() => {
     const sheet = window.Nina?.ui?.sheet
     if (!sheet) return
     clearInterval(dressing)
+    sheet.insertRule(Bubble, sheet.cssRules.length)
     import(new URL("/live-look.js", location.href).href).then(({dress}) => dress(sheet))     // from here, a script put in: by its whole name
 }, 50)
 
