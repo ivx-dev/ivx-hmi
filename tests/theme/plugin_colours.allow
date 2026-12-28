@@ -1,6 +1,8 @@
 # Colours written in a plugin, allowed for now (tests/theme/plugin_colours_test.py, INV-3). Every line is a candidate to remove,
 # not a permission. PATH COUNT WHY: COUNT is exact, the lines of the file that have a colour; lower it as they go.
 #
+# Not covered here: plugins in repositories of their own (navigation, and its map style JSON); their own repositories check them.
+#
 # web/live/: Nina Live's cards, copied as they are (Live's files, hers; the same file in each plugin that has it). Their colours
 # are Live's own dark palette; live-look.js turns them into the car's day and night palettes on the page. Remove a line when
 # Live's card reads ivx.js's variables instead.
