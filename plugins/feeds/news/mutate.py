@@ -44,6 +44,8 @@ M = [
  (BACKOFF, "no doubling", "d *= 2;", "d *= 1;"),
  (BACKOFF, "no ceiling", "std::min(d, RetryMost)", "d"),
  (BACKOFF, "no jitter", "* retryJitter())", ")"),
+ (WATCH, "a refused socket not said", "    if (fd_ < 0) {\n        error_ = errno;\n        return;", "    if (fd_ < 0) {\n        return;"),
+ (WATCH, "a reason said while it watches", "    if (fd_ >= 0) return {};\n", ""),
  (WATCH, "a change never seen", "            any = true;\n            continue;\n        }\n        if (n < 0 && errno == EINTR)", "            continue;\n        }\n        if (n < 0 && errno == EINTR)"),
 ]
 TESTS = ["@feeds//...", "//plugins/common:net_test", "//plugins/common:netwatch_test", "//tests/node-plugin:feeds_own_test"]

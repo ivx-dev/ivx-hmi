@@ -169,6 +169,7 @@ void FeedsPlugin::init(FeedsPluginState& s) {
     const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.2.0", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
+    if (!s.net.watching()) rt::process_logger().warn(s.net.why());  // once a start: it asks again by time only
     rt::post_info(*this, "tick");
 }
 

@@ -26,7 +26,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateDevices=yes
 InaccessiblePaths=-/var/lib/nina
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_TIPC AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

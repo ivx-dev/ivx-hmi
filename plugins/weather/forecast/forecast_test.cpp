@@ -164,6 +164,8 @@ int main(int argc, char** argv) {
         CHECK(days(f, kNoon - kHour, 7)[0].condition == "rain");
         CHECK(days({f[0], f[1], f[3]}, kNoon - kHour, 7)[0].condition == "cloudy");
         CHECK(days({at(-6, 1, 6, "rain", 1), at(0, 1, 6, "fog", 0)}, kNoon - 6 * kHour, 7)[0].condition == "fog");
+        // 09:00 for six hours is 12:00 by its middle, nearer than 15:00 for one.
+        CHECK(days({at(-3, 1, 6, "rain", 1), at(3, 1, 1, "fog", 0)}, kNoon - 3 * kHour, 7)[0].condition == "rain");
         // In the evening it is the first that is left.
         const std::vector<Step> e{at(4, 1, 1, "fog", 0), at(5, 1, 6, "rain", 0)};
         CHECK(days(e, kNoon + 4 * kHour, 7)[0].condition == "fog");

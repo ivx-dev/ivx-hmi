@@ -12,7 +12,7 @@ R, S, D = "radio", "stations", "mpd"
 FILE = {R: "Radio.cpp", S: "Stations.cpp", D: "Mpd.cpp"}
 M = [
  # the module's behaviour
- (R, "it plays before its turn", "        turn_ = Turn::Asked;\n    }", "        turn_ = Turn::Mine;\n    }"),
+ (R, "it plays before its turn", "        renewed_ = clock_();\n        turn_ = Turn::Asked;\n        state_.waits", "        renewed_ = clock_();\n        turn_ = Turn::Mine;\n        state_.waits"),
  (R, "no answer from the audio service taken for a yes", "if (!asked.answered) return end(Problem::AudioNoAnswer);", ""),
  (R, "a denied turn taken for a wait", "if (asked.state == Lease::Denied) return end(Problem::OtherSource);", ""),
  (R, "it plays without being heard", "const bool sound = !r.failed && r.playing && r.decoding;", "const bool sound = !r.failed && r.playing;"),
@@ -66,7 +66,7 @@ M = [
  (R, "F4 an old problem stays after a stop", "    state_.problem = why;\n", "    if (why != Problem::None) state_.problem = why;\n"),
  (R, "F5 a station heard stays aside", "            aside_.erase(state_.station);\n", ""),
  # and more than the module did
- (R, "a second turn asked while it waits", "    if (turn_ == Turn::None) {\n        const auto asked", "    if (turn_ != Turn::Mine) {\n        const auto asked"),
+ (R, "a second turn asked while it waits", "    if (turn_ == Turn::None && !gone_) {\n        const auto asked", "    if (turn_ != Turn::Mine && !gone_) {\n        const auto asked"),
  (R, "an old decision obeyed", " || d.revision < revision_", ""),
  (R, "another lease's decision obeyed", " || d.lease != lease_", ""),
  (R, "a new lease judged by the old one's count", "        lease_ = asked.lease;\n        revision_ = 0;\n", "        lease_ = asked.lease;\n"),
@@ -81,8 +81,8 @@ M = [
  (R, "AUD a new service judged by the old one's count", "    lease_ = asked.lease;\n    revision_ = 0;\n    renewed_", "    lease_ = asked.lease;\n    renewed_"),
  (R, "AUD a second turn asked while it is waited for", "    if (turn_ != Turn::None) return;  // asked, and not answered yet\n", ""),
  (R, "AUD a no taken for a wait", "if (asked.state == Lease::Denied) return void(end(Problem::OtherSource));", ""),
- (R, "AUD another source's turn taken for a service not ready", "if (gone_ && d.failed) return;", "if (gone_) return;"),
- (R, "AUD a service not ready taken for a no", "if (gone_ && d.failed) return;", ""),
+ (R, "AUD another source's turn taken for a service not ready", "if (gone_ && d.failed) {", "if (gone_) {"),
+ (R, "AUD a service not ready taken for a no", "if (gone_ && d.failed) {", "if (false) {"),
  (R, "AUD the person's stop does not end the wait", "    gone_.reset();\n    rests_.reset();\n    state_.phase = Phase::Stopped;", "    rests_.reset();\n    state_.phase = Phase::Stopped;"),
  (R, "AUD another station while it waits is given up", "if (turn_ == Turn::None && !gone_) {", "if (turn_ == Turn::None) {"),
  (R, "AUD a station that ended begun without end", "if (retried_ && now - *retried_ < Once) return silent(Problem::StoppedPlaying);", ""),
@@ -96,7 +96,7 @@ M = [
  (D, "no word that mpd is not there", "if (link_ == Link::Down) return NotReachable;", ""),
  (D, "who waits is not told", "        if (start) heard_({Reading::NotReachable, start});\n", ""),
  (D, "a stop forgotten while mpd is away", "            if (stopped || start) orders_.push_back", "            if (false) orders_.push_back"),
- (D, "a stopped start still waited for", "if (o.kind != Kind::Ping) start = o.start;", "if (o.start) start = o.start;"),
+ (D, "a stopped start still waited for", "                        start = o.start;  // after a stop, nobody (0)", "                        if (o.start) start = o.start;"),
  (D, "any program taken for mpd", 'greeted_ = l.rfind("OK MPD", 0) == 0;', "greeted_ = true;"),
  (D, "the queue of answers without an end", "if (owed_.size() > MostOwed) return;", ""),
  (D, "every unanswered stop said again", "if (said && !std::exchange(*said, true))", "if (said)"),
