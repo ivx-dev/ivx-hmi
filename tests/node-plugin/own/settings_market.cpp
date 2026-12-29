@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
     js("(ivx.call('market').then(async a => { const [one, two] = a.offers, got = await fetch(one.avatar).catch(() => null);"
        " globalThis.pictures = [one.avatar, two.avatar ?? 'none', got && (await got.arrayBuffer()).byteLength].join('|') }), 1)");
     CHECK(says("globalThis.pictures", "/-/avatar/tides?1.0.0|none|30"));
-    js("(fetch('/-/face/nobody/face').then(() => globalThis.nobody = 'there', () => globalThis.nobody = 'refused'), 1)");
+    js("(fetch('/-/face/nobody/face').then(a => a.ok, () => false).then(ok => globalThis.nobody = ok ? 'there' : 'refused'), 1)");
     CHECK(says("globalThis.nobody", "refused"));
     std::puts("PASS SM-04 what the marketplace offers has its small picture on the page, from the listing");
 

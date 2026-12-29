@@ -2,9 +2,9 @@
 """ivx-plugind with the real ivx-bundle, rpm and mender-artifact, over artifacts that release.py makes. By hand, not in CI: the two halves
 have tests of their own (//tests/market; meta-ivx-emu tests/ivx-update-modules/host.py), and this shows that they speak the same language.
 
-    scripts/bazel build //market:market && MENDER_ARTIFACT=... python3 market/whole.py META_IVX_EMU
+    scripts/bazel build //market:market && MENDER_ARTIFACT=... python3 market/whole.py META_IVX_EMU [PERSON.rpm]
 
-META_IVX_EMU is a checkout of that layer, whose test has the played car. Needs bwrap, rpmbuild, socat.
+META_IVX_EMU is a checkout of that layer, whose test has the played car. PERSON.rpm: the package of somebody who stands in for Nina, taken in and out too. Needs bwrap, rpmbuild, socat.
 """
 import json
 import pathlib
@@ -70,7 +70,8 @@ def built(package):
 
 
 def main():
-    host.package = built(host.package)
+    host.package, shown = built(host.package), host.shown
+    host.shown = lambda *a, head="", **k: shown(*a, head=head if k.get("alone") else f"Requires: ivx-plugin-interface = {D}\n{head}", **k)
     with tempfile.TemporaryDirectory() as t:
         out = pathlib.Path(t) / "shop"
         shop = host.Shop(out)
@@ -82,12 +83,12 @@ def main():
         def sign(f):
             subprocess.run([host.ARTIFACT, "sign", f, "-k", out / "release.key"], check=True, capture_output=True)
 
-        def publish(*rpms, keep=True):
+        def publish(*rpms, keep=True, build=("--machine", "x86_64", "--qt", QT)):
             nonlocal number, had
             number += 1
             new = pathlib.Path(t) / f"new{number}"
             for rpm in rpms:
-                release("plugin", "--machine", "x86_64", "--qt", QT, "-o", new, rpm)
+                release("plugin", *build, "-o", new, rpm)
             files = sorted(new.glob("*.mender"))
             for f in files:
                 sign(f)
@@ -132,6 +133,15 @@ def main():
         got = car.ask("remove", "chess")
         check(f"remove: {got}", got["done"] and "chess" not in car.has() and not (car.at / "var/lib/ivx-plugin-state/chess").exists())
         check("install it again", car.ask("install", "chess")["done"] and car.one("mine")[1] == "added chess 1.2.0\n")
+        if sys.argv[2:]:
+            name, version = subprocess.run(["rpm", "-qp", "--qf", "%{NAME} %{VERSION}", sys.argv[2]], check=True, capture_output=True, text=True).stdout.removeprefix("ivx-plugin-").split()
+            publish(pathlib.Path(sys.argv[2]), build=("--machine", "any"))
+            check("the listing with a person", car.ask("refresh")["done"])
+            row = next(p for p in car.ask("now")["plugins"] if p["name"] == name)
+            check(f"the person is offered, with a picture: {row['about']}", row["version"] == version and row["category"] == "persons" and row["avatar"])
+            check("the person comes", car.ask("install", name)["done"] and car.has()[name] == version and (car.at / f"share-ivx/plugins/{name}/persona.md").is_file())
+            check("with no user", f"ivx-{name}" not in (car.at / "passwd").read_text())
+            check("the person goes", car.ask("remove", name)["done"] and name not in car.has() and not (car.at / f"share-ivx/plugins/{name}").exists())
         publish(radio, keep=False)
         got = car.ask("refresh")
         check(f"it vanishes from the listing and from the car, without a word: {got}", got["said"] == "the marketplace is up to date" and "chess" not in car.has() and "radio" in car.has())

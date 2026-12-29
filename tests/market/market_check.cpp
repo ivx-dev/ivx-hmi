@@ -332,6 +332,7 @@ int main(int argc, char** argv) {
     CHECK(files("persona-elio", "any", {"interface", "qt"}) && done(ask("install", "persona-elio"), "persona-elio 1.0.0 installed") && done(ask("remove", "persona-elio"), "removed"));
     CHECK(files("persona-elio", "any", {}) && offered("persona-elio")["why"] == "it has no package for this car");
     CHECK(files("persona-elio", "any", {"qt"}) && offered("persona-elio")["version"] == "");
+    CHECK(files("persona-elio", "any", {"interface"}) && offered("persona-elio")["version"] == "");
     CHECK(files("persona-elio", Here, {"interface", "qt"}) && offered("persona-elio")["why"] == "it has no package for this car");
     // A small picture in the listing is told before anything is installed; what is none is left out, and stops nothing.
     QByteArray picture = "RIFF....WEBPVP8X....";
