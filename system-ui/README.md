@@ -28,7 +28,8 @@ A feature joins the System UI through the `ui` block of its manifest. See the
   icons alone. A button selects the full presentation with the node's path, which the page is told as `model.view` (`ivx.view`), as
   the room. Nina's word for the screen (`ScreenByWord`) finds a node by its own name too ("the week", "seats") and opens it as
   presses would, the menu along its path. `configure` names the node that the plugin's own settings are on: the settings page has a
-  button for it, and while that page is up the bar's Settings is an arrow back to the plugin's settings.
+  button for it, and while that page is up the bar's Settings is an arrow back to the plugin's settings. A plugin without a button in
+  the bar may have such a menu too: it is reached there, and nothing of it is in the bar.
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.
@@ -203,6 +204,19 @@ sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a
 compositor's own road. Not tried: a real finger.
 Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../plugins/screen`](../plugins/screen)), as a finger does, where that is installed.
 By the same class the page of a plugin comes up after a deed of hers that the plugin took, without a word of hers; when it does not, and what the log says: that plugin's README.
+
+## A page that comes by itself
+
+Of a plugin that shows what is connected to the car, and only while it is (`visit` in its view's state, [`../ivi-core/README.md`](../ivi-core/README.md)). [`Visits`](Visits.h):
+- Its page comes up once for each visit, by L8's `claim`, the road of what comes without a person's press. It waits while a call has the
+  screen, on the settings, while the person types or has a finger down, and for a page that says it `holds` the screen; then it comes. Nothing is
+  asked of the left window but what opening it from its button would ask.
+- Left, it is not brought back. Its card stands on Home while the visit lasts, first and over the whole width, and Nina opens it by its name.
+- While it is up and the visit lasts it is in use, touched or not: L8 does not take it away after its three minutes.
+- When the visit ends, its page goes and what was up before is up again, if that is still open, else Home; with another page up nothing moves.
+- That its process is away ends nothing; a new process of its counts anew. After a new session of L8's nothing comes that has come.
+
+The log has `ivx-system-ui: visit: NAME comes up` and `NAME has gone`. `visits_ui_test`.
 
 ## What the log says of the layout
 

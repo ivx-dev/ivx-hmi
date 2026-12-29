@@ -23,7 +23,8 @@ Screen ScreenByWord::now() const {
     out.home = host_.mode() == "home" && !layout_.paneOver();
     for (const auto& app : features_.snapshot().applications) {
         const auto* full = app.first("full");
-        if (!full || (!app.launcher && app.viewOf.isEmpty()) || app.id == "settings") continue;  // one of another's views is reached by its button
+        // One without a button in the bar is reached as one of another's views, or by its card on Home.
+        if (!full || (!app.launcher && app.viewOf.isEmpty() && !app.first("card")) || app.id == "settings") continue;
         auto place = Place::Nowhere;
         if (host_.pane() == app.id)
             place = layout_.paneOver() ? Place::LeftLarge : layout_.paneShown() ? Place::Left : Place::LeftFolded;
@@ -33,6 +34,12 @@ Screen ScreenByWord::now() const {
     }
     out.apps.push_back({"settings", "Settings", host_.mode() == "settings" && !layout_.paneOver() ? Place::Middle : Place::Nowhere});
     return out;
+}
+
+// What it shows comes and goes (Visits.h) and is not there now: its page would be an empty one.
+bool ScreenByWord::gone(const QString& app) const {
+    const auto visit = core_.visit(app);
+    return visit && !visit->number;
 }
 
 bool ScreenByWord::stands(const QString& id) const {
@@ -88,6 +95,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     if (call.id.isEmpty()) call = called(QString(word).remove(article));
     const auto id = call.id, view = call.view;
     if (id.isEmpty()) return end(Screen::Outcome::NoSuchApp);
+    if (gone(id)) return end(Screen::Outcome::NothingThere);
     shown_.start();
     showed_ = id;
     const auto* paged = features_.snapshot().settings();  // whose menu the settings have
@@ -121,6 +129,7 @@ void ScreenByWord::attend(const Screen::Wish& wish) {
         end(outcome);
     };
     if (!full) return stays("it has no page", Screen::Outcome::NoSuchApp);
+    if (gone(wish.app)) return stays("nobody is there for it to show", Screen::Outcome::NothingThere);
     const auto* pane = app->first("pane");
     if (host_.projection().call) return stays("a call has the screen");
     if (typing()) return stays("the person types");

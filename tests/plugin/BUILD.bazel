@@ -1,7 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
-exports_files(["Nodes.h", "Support.h", "live.cpp", "manifest_check.cpp", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp"])
+exports_files(["Nodes.h", "Support.h", "live.cpp", "manifest_check.cpp", "menus.cpp", "pane.cpp", "run.sh", "ui.cpp", "visits.cpp"])
 
 LIVE = ["libtest2-view.so"]  # the next version of the first
 
@@ -22,7 +22,7 @@ UI = [
 qt_build(
     name = "native",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["live.cpp", "menus.cpp", "pane.cpp", "ui.cpp"]) + [
+    srcs = glob(["*.cpp", "*.h", "view/*"], exclude = ["live.cpp", "menus.cpp", "pane.cpp", "ui.cpp", "visits.cpp"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "@noble_yaml//:ROOT",
@@ -97,6 +97,23 @@ sh_test(
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in MENUS],
     data = MENUS,
+)
+
+# What comes to the screen by itself while it is connected, and goes (system-ui/README.md).
+VISITS = [
+    "//system-ui:visits_ui_check",
+    ":libmusic-view.so",
+    ":libnavigation-view.so",
+    ":libtest-view.so",
+    ":libsettings-view.so",
+]
+
+sh_test(
+    name = "visits_ui_test",
+    size = "medium",  # each time that it must not come is waited for
+    srcs = ["run.sh"],
+    args = ["$(rootpath %s)" % t for t in VISITS],
+    data = VISITS,
 )
 
 # One plugin installed, exchanged and taken out while the System UI runs (ivx-docs IVX-HMI-LIVE §7).

@@ -146,6 +146,37 @@ void PresentationHost::open(const QString& feature, const QString& view) {
     if (const auto* full = app ? app->first("full") : nullptr) submit({0, "launcher", exp::IntentKind::Select, full->id.toStdString(), true, 0});
 }
 
+std::optional<QString> PresentationHost::up() const {
+    if (!projection_.appliedValid || projection_.pending || !projection_.pendingTarget.empty()) return std::nullopt;
+    const auto* app = features_.snapshot().owner(QString::fromStdString(projection_.applied));
+    return projection_.settings ? QString("settings") : app ? app->id : QString();
+}
+
+bool PresentationHost::mayCome() const {
+    const auto now = up();
+    return now && *now != "settings" && !projection_.call && !down_ && !registry_.holds(*now);
+}
+
+void PresentationHost::claim(const QString& feature, const QString& id, bool ended) {
+    const auto* app = features_.snapshot().find(feature);
+    if (!ended && app) {
+        choose(feature, app->defaultView);
+        if (ruled() && !app->first("pane")) emit viewOpened(feature);  // as one that is opened: the left window makes room
+    }
+    experience_->claim({id.toStdString(), 1, projection_.epoch, feature.toStdString(), {}, "visit", ended});
+}
+
+void PresentationHost::back(const QString& feature, const QString& before) {
+    const auto* app = features_.snapshot().find(feature);
+    const auto* full = app ? app->first("full") : nullptr;
+    if (!full) return;
+    if (up() != feature) return close(full->id, "system");  // open behind another: it is no open card any more
+    if (before == "settings") return settings({}, "system");
+    for (const auto& card : projection_.stack)
+        if (!before.isEmpty() && before != feature && card.feature == before.toStdString()) return select(QString::fromStdString(card.presentation), "glyph", view(before));
+    close(full->id, "system");
+}
+
 void PresentationHost::configure(const QString& feature, const QString& view) {
     const auto* app = features_.snapshot().find(feature);
     if (!app || !app->first("full") || !app->hasView(view)) return;
@@ -324,7 +355,7 @@ void PresentationHost::mark(int by) {
     }
     QStringList cards;
     for (const auto& app : features_.snapshot().applications)
-        if (app.first("full") && cards_.value(app.id)) cards << app.id;
+        if (app.first("full") && cards_.value(app.id) && !away(app)) cards << app.id;
     if (cards.isEmpty()) return unmark();
     const auto at = cards.indexOf(marked_);
     marked_ = cards[at < 0 ? 0 : std::clamp<qsizetype>(at + by, 0, cards.size() - 1)];
@@ -821,6 +852,13 @@ void PresentationHost::sync() {
 
 // Home content (shell-owned): each feature with a card presentation is started for it and stands
 // in the column in descriptor order. A failed or disabled feature is not there and not restarted here.
+// The card of what comes and goes (Visits.h) is there while that is. And one without a button in the bar waits for its plugin's
+// first word, so that it does not come for a moment at the start.
+bool PresentationHost::away(const ApplicationDescriptor& app) const {
+    const auto visit = registry_.visit(app.id);
+    return visit ? !visit->number : !app.launcher && registry_.isPlugin(app.id) && !registry_.seen(app.id);
+}
+
 void PresentationHost::refreshCards() {
     if (!homeCards_ || !settingsSlot_) return;
     if (settingsSlot_->isVisible()) return refreshSettings();
@@ -837,7 +875,7 @@ void PresentationHost::refreshCards() {
             if (model && registry_.generation(app.id) == app.generation &&
                 registry_.state(app.id) == State::Registered)
                 registry_.initialize(app.id, dependencies, std::move(model));
-        } else if (state == State::Ready || (state == State::Active && !cards_.value(app.id))) {
+        } else if (!away(app) && (state == State::Ready || (state == State::Active && !cards_.value(app.id)))) {
             if (auto* item = registry_.present(app.id, "card")) {
                 if (registry_.generation(app.id) != app.generation ||
                     registry_.state(app.id) != State::Active ||
@@ -1078,19 +1116,24 @@ void PresentationHost::arrange() {
         const auto* card = app.first("card");
         auto* item = (settings ? settings_ : cards_).value(app.id).data();
         if (!item || item->parentItem() != page) return;
+        const bool visitor = !settings && registry_.visit(app.id);
+        if (visitor) item->setVisible(!away(app));
+        if (visitor && away(app)) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
         if (settings && !item->property("page").toBool()) {  // a card of the catalog among Live's own, at their size
             item->setTransformOrigin(QQuickItem::TopLeft);
             item->setScale(Lives);
         }
-        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) * item->scale() : Unsaid, !settings && card && !layout_.paneShown() && homeHalf(app.id)};
+        cards << HomeCard{item->implicitHeight() > 0 ? std::max(item->implicitHeight(), least) * item->scale() : Unsaid, !settings && card && !layout_.paneShown() && !visitor && homeHalf(app.id)};
     };
     // On the settings page: a plugin's own page of settings (Nina's), the shell's card, and what the others declare.
     auto apps = features_.snapshot().applications;
     if (!settings)
-        std::stable_sort(apps.begin(), apps.end(), [](const auto& a, const auto& b) {
-            return std::pair(homePlace(a.id), a.number) < std::pair(homePlace(b.id), b.number);
+        std::stable_sort(apps.begin(), apps.end(), [this](const auto& a, const auto& b) {
+            // What is there for a while stands first: it is the way back to it, and is seen without scrolling.
+            const auto place = [this](const auto& app) { return registry_.visit(app.id) ? qsizetype(-1) : homePlace(app.id); };
+            return std::pair(place(a), a.number) < std::pair(place(b), b.number);
         });
     if (settings)
         for (const auto& app : apps)

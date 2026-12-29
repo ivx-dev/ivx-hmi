@@ -12,7 +12,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp Fonts.h Keyboard.h Keyboard.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp Appearance.h ScreenByWord.h ScreenByWord.cpp Shell.h
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp Appearance.h ScreenByWord.h ScreenByWord.cpp Shell.h Visits.h Visits.cpp
     AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
@@ -138,6 +138,11 @@ if(TEST_MENUS)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     qt_add_executable(menus_ui_check "${TEST_MENUS}")
     target_link_libraries(menus_ui_check PRIVATE systemui systemuiplugin Qt6::Test)
+endif()
+if(TEST_VISITS)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(visits_ui_check "${TEST_VISITS}")
+    target_link_libraries(visits_ui_check PRIVATE systemui systemuiplugin Qt6::Test)
 endif()
 if(TEST_PLUGIN)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

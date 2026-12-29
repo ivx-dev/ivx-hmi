@@ -14,6 +14,7 @@
 #include "PresentationHost.h"
 #include "Registry.h"
 #include "ScreenByWord.h"
+#include "Visits.h"
 // The SITL radio feature (feature apps given on the command line) needs ivx's
 // generated wire library and the Radio scaffold; the shipped shell starts with
 // no feature apps and is built without it (IVX_FEATURE_RADIO off).
@@ -74,6 +75,7 @@ struct Shell {
     QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
     bool dialsRest = (qEnvironmentVariableIntValue("IVX_DIALS_REST") > 0 ? dials.restBetween(qEnvironmentVariableIntValue("IVX_DIALS_REST")) : void(), true);
     ScreenByWord screen{core, host, features, layout};
+    Visits visits{core, host, features};
     // Day or night: the Theme follows it in QML (Main.qml), IVI Core carries it to the catalog and to every page.
     Appearance appearance;
     QMetaObject::Connection painted = QObject::connect(&appearance, &Appearance::changed, &core, [this] { core.setMode(appearance.mode()); });

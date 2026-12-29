@@ -33,6 +33,7 @@ private:
     void look();
     void end(Screen::Outcome outcome);
     bool stands(const QString& app) const;
+    bool gone(const QString& app) const;
 
     Registry& core_;
     PresentationHost& host_;

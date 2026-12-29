@@ -16,6 +16,7 @@
 #include <QQuickItem>
 #include <QTimer>
 #include <QVariantList>
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -114,6 +115,15 @@ public:
     bool leaveMarked();   // out of the card on the settings page; false: it stands in none
     bool toPage(Dial event);  // a plugin's page that has the dials takes it; false: it is for nobody there
     void use();  // the card that is up was used, if one is
+    // For a page that comes by itself (Visits.h): whose page is up once it has come to rest (`settings` too, empty: Home; none: it is on
+    // its way); whether one may come now, which waits for a call, the settings, a finger and a page that says it `holds`; its claim to
+    // L8, as Experience.h has it; its use, while what it shows lasts; and the way back from it, to `before` or Home.
+    std::optional<QString> up() const;
+    bool mayCome() const;
+    void claim(const QString& feature, const QString& id, bool ended);
+    void usedBy(const QString& feature) { experience_->use(feature.toStdString()); }
+    bool isOpen(const QString& feature) const { return std::any_of(projection_.stack.begin(), projection_.stack.end(), [&](const auto& c) { return c.feature == feature.toStdString(); }); }
+    void back(const QString& feature, const QString& before);
     // The person's hand was on the screen: a finger, a dial that moves something there, a step on Nina's window. What follows a
     // word of theirs by itself (ScreenByWord) gives way to a hand that came after the word.
     void touched() { hand_.start(); }
@@ -185,6 +195,7 @@ private:
     bool acknowledge(const exp::Decision& decision, exp::Outcome outcome, const QString& reason = {});
     void sync();
     void refreshCards();
+    bool away(const ApplicationDescriptor& app) const;  // its card has no place on Home now
     void refreshPane();
     void layPane();
     void fingers(QEvent* event);

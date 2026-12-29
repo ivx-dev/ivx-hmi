@@ -306,7 +306,7 @@ Rectangle {
                             seen: bar.host.views[featureId] ?? ""
                             still: bar.reducedMotion
                             compact: bar.menuOpen !== "" && bar.menuOpen !== featureId
-                            onExpandedChanged: if (expanded) bar.menuOpen = featureId; else if (bar.menuOpen === featureId) bar.menuOpen = ""
+                            onExpandedChanged: if (expanded && launcher) bar.menuOpen = featureId; else if (bar.menuOpen === featureId) bar.menuOpen = ""
                             onWidthChanged: if (expanded) row.show(this)    // as it opens, all of it is brought into view
                             onClicked: bar.host.select(fullPresentation, "launcher", "")
                             onChosen: view => bar.host.select(view.presentation, "launcher", view.view)
