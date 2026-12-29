@@ -1,6 +1,6 @@
 // The subjects of the group Plugins: the marketplace, what can be updated, and what is installed, by its kind. And Google, which is among Nina's:
 // there is the person's account, and among the Services the plugin.
-import {data, plugins, doing, came, change, turnOn, restart, openPanel, set, call, door, source, isAddress, look} from "./data.js"
+import {data, plugins, doing, came, change, restart, openPanel, set, call, door, source, isAddress, look} from "./data.js"
 import {esc, called, begun, sentence, sign, picture, button, off, toggle, chip, pick, back, warning, note, row, does} from "./parts.js"
 import {slider, personOf, isHere} from "./hers.js"
 
@@ -68,9 +68,10 @@ function detail(one, ui) {
         const words = its.declared.find(at => at.key === ui.pick)
         return {head: back(["pick", ""], `${esc(named(one))}: ${label(words)}`), body: `<div class="grid options">${choice.options.map(at => chip(["set", one.name, ui.pick, at], at === choice.value, esc(at))).join("")}</div>${told(one, ui)}`}
     }
+    const lit = ({on: true, off: false})[doing(one.name)] ?? !one.off      // while it is being switched, as it will be
     // Every plugin has the same in the same place. What comes with the car is always on and stays.
     const acts = !one.here ? canHave(one) ? have(one, "Install") : "" : one.car ? (down(one) ? one.process ? button(["restart", one.name], "Restart", "go") : "" : one.off ? "" : button(["test", one.name], "Test")) +
-        (!one.own && one.off !== undefined ? `<button class="onoff" role="switch" aria-checked="${!one.off}" aria-label="${esc(named(one))}" ${does("on", one.name, one.off)} ${off(!!busy(one))}><span>${one.off ? "Off" : "On"}</span><i></i></button>` : "") +
+        (!one.own && one.off !== undefined ? `<button class="onoff" role="switch" aria-checked="${lit}" aria-label="${esc(named(one))}" ${does("on", one.name, one.off)} ${off(!!data.shop.doing?.what)}><span>${lit ? "On" : "Off"}</span><i></i></button>` : "") +
         (canHave(one) ? have(one, "Update") : "") +
         (!one.own && data.shop.there ? ui.sure === one.name ? button(["change", "remove", one.name], "Sure?", "sure") : button(["sure", one.name], busy(one) || "Uninstall", "", off(!!busy(one))) : "") : ""
     const fields = one.off ? "" : its?.declared.filter(at => its.settings[at.key]).map(at => control(one.name, at, its.settings[at.key])).join("") ?? ""
@@ -155,7 +156,7 @@ export const actions = {
         if (what === "remove" && !why && ui.open === name) ui.open = ""      // back to the list
         say(ui, name || "refresh", why)
     },
-    on: async (ui, name, on) => { const why = await turnOn(name, on); say(ui, name, why || (on ? "On again" : ""), !!why) },
+    on: async (ui, name, on) => { const why = await change(on ? "on" : "off", name); say(ui, name, why || (on ? "On again" : ""), !!why) },
     "google again": async (ui, name) => say(ui, name, await call(name, "again")),
     restart: async (ui, name) => { const why = await restart(name); say(ui, name, why || "it starts again", !!why) },
     test: async (ui, name) => { await look(); const one = find(name); say(ui, name, one && ready(one) ? `${named(one)} is ready` : one?.why || one?.state || "it is not there", !(one && ready(one))) },

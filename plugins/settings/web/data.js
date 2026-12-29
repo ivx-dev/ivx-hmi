@@ -132,15 +132,16 @@ export function plugins() {
         })
     return [...all, ...herOwn]
 }
-// What the marketplace is doing with a plugin ("install", "remove"), and what came of the last (two minutes, market/README.md).
+// What the marketplace is doing with a plugin ("install", "remove", "on", "off"), and what came of the last (two minutes, market/README.md).
 export const doing = name => data.shop.there && data.shop.doing?.name === name ? data.shop.doing.what : ""
 export const came = name => data.shop.there && data.shop.last?.name === name && ["install", "remove"].includes(data.shop.last.what) ? data.shop.last : null
 
-// Asked by a person: "install" (or the newer version), "remove", of a plugin; "refresh", of the marketplace. It says that it has begun, and
+// Asked by a person: "install" (or the newer version), "remove", "on" and "off" (it stays installed: its page is closed, and Nina does not use it), of a
+// plugin; "refresh", of the marketplace. It says that it has begun, and
 // what came of it is the marketplace's `last`. With a plugin that is new the System UI may start anew, and this page.
-const Asks = {install: "plugin_install", remove: "plugin_remove", refresh: "market_refresh"}
+const Asks = {install: "plugin_install", remove: "plugin_remove", on: "plugin_switch", off: "plugin_switch", refresh: "market_refresh"}
 export async function change(what, name = "") {
-    const answer = await ivx.call(Asks[what], name ? {name} : {}).catch(() => null)
+    const answer = await ivx.call(Asks[what], !name ? {} : Asks[what] === "plugin_switch" ? {name, on: what === "on"} : {name}).catch(() => null)
     const wrong = !answer ? "no answer: nobody knows whether it is done" : answer.done ? "" : answer.said || "it was not taken"
     if (wrong && what === "refresh") { asked({said: wrong}); changed() }
     if (wrong) return wrong
@@ -155,12 +156,6 @@ export async function change(what, name = "") {
     const end = data.shop.last
     if (what === "refresh" && end?.what === what) { asked(end); changed() }
     return end?.what === what && (end.name ?? "") === name && !end.done ? end.said : ""
-}
-// Off it stays installed: its page is closed, and Nina does not use it.
-export async function turnOn(name, on) {
-    const answer = await ivx.call("plugin_switch", {name, on}).catch(() => null)
-    await look()
-    return !answer ? "no answer: nobody knows whether it is done" : answer.done ? "" : answer.said || "it was not taken"
 }
 // The marketplace's list is looked at, so it is asked for anew, once in three minutes at the most: the old one is shown meanwhile.
 let fresh = -Infinity

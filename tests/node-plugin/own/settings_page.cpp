@@ -236,6 +236,11 @@ int main(int argc, char** argv) {
     CHECK(view("nina", "Speaking up") && press("Quiet time") && says("T.head()", "A quiet time Remove") && says("T.body().includes('From − 22:00 + To − 07:00 +')", "true"));
     CHECK(press("From, later") && says("T.body().includes('22:30')", "true") && press("Sunday") && says("T.lit()", "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday"));
     CHECK(press("Saturday") && says("T.lit()", "Monday,Tuesday,Wednesday,Thursday,Friday") && grab("span"));
+    // It has a day at least: the last one stays, and the page says what to do instead.
+    for (const char* day : {"Monday", "Tuesday", "Wednesday", "Thursday"}) CHECK(press(day));
+    CHECK(says("T.lit()", "Friday") && press("Friday") && says("T.lit()", "Friday") && says("document.getElementById('card').innerText.includes('switch it off instead')", "true"));
+    for (const char* day : {"Monday", "Tuesday", "Wednesday", "Thursday"}) CHECK(press(day));
+    CHECK(says("T.lit()", "Monday,Tuesday,Wednesday,Thursday,Friday"));
     CHECK(press("In use") && says("T.on('In use')", "false") && press("Back") && says("T.body().includes('22:30 – 07:00 Weekdays Off')", "true"));
     CHECK(asked().endsWith("dnd_spans [{\"from\":\"22:30\",\"to\":\"07:00\",\"days\":[1,2,3,4,5],\"off\":true}]"));
     js("(document.querySelector('.span').click(), 1)");
@@ -497,7 +502,7 @@ int main(int argc, char** argv) {
     CHECK(js("T.go('Updates')") == "ok" && says("T.body()", "Counter 0.1.0 to 0.10.0 Update Settings 0.2.0 to 0.3.0 Update"));
     CHECK(js("T.go('Skills')") == "ok" && js("(T.tile('settings').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test|Update") && js("T.body()").endsWith("never uninstalled.") && press("Back"));
     js("(T.tile('counter').querySelector('.open').click(), 1)");
-    CHECK(says("T.buttons().startsWith('Back|Test|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
+    CHECK(says("T.buttons().startsWith('Back|Test|Counter|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
     CHECK(js("T.go('Marketplace')") == "ok" && js("(T.tile('tides').querySelector('.open').click(), 1)") == "1" && says("T.head() + ' ' + T.body()", "Tides 1.2.0 Install What it is. From this car’s marketplace.") && press("Back"));
     CHECK(press("Sources") && says("T.body()", "This car’s marketplace Official; every package is signed") && js("T.buttons()") == "Back" && press("Back") && says("T.head()", "1 you can install · Checked just now Sources Check again"));
     std::puts("PASS NS-14 the Marketplace has what can be installed and is not yet, and Sources; Update and Uninstall are at the plugin; what comes with the car has no Uninstall, what does not fit is not there");
@@ -673,8 +678,17 @@ int main(int argc, char** argv) {
     CHECK(anew() && core.ask("view settings system") == "ok" && says("T.subjects()", "Software"));
     std::puts("PASS NS-26 a Nina that has no Appearance: it says what she answers and lights nothing that she did not keep; begun anew, there is no such subject");
 
+    // The switch on the page, with IVI Core and the installer: it stands as it will be while that is under way; refused at the end, it is back with the reason.
+    CHECK(view("plugins", "Skills") && says("!!T.tile('counter')", "true") && js("(T.tile('counter').querySelector('.open').click(), 1)") == "1" && says("T.switched()", "true"));
+    CHECK(press("Counter") && rig.wait([&] { return shop.all().endsWith("off counter"); }, 5000) && says("T.switched() + T.buttons().includes('Counter off')", "falsetrue"));
+    shop.did(false, "only while the car is parked");
+    CHECK(says("T.switched() + T.body().includes('Only while the car is parked.') + T.buttons().includes('Counter off')", "truetruefalse"));
+    // A refusal at once.
+    shop.refuse = {{"done", false}, {"said", "another change of the plugins is at work"}};
+    CHECK(press("Counter") && says("T.body().includes('Another change of the plugins is at work.')", "true") && js("T.switched()") == "true");
+
     // plugins/common/CarPluginsCard.h, plugin_switch: what the page asks reaches ivx-plugind, and what is off is told so.
-    const auto page = [&](const QString& what) { return rig.core->ask("page settings " + what); };  // the IVI Core of now: it is started again below
+    const auto page = [&](const QString& what) { return rig.core->ask("page settings " + QString(what).replace('\n', QChar(0x2028))); };  // the IVI Core of now: it is started again below
     const auto call = [&](const char* what, const char* with, const char* take) {
         page(QString("(globalThis.got = '', globalThis.ivx.call('%1', %2).then(a => got = String((a => %3)(a)), () => got = 'nobody'), 1)").arg(what, with, take));
         return rig.wait([&] { return !page("got").isEmpty(); }, 5000) ? page("got") : QString("slow");
@@ -690,6 +704,8 @@ int main(int argc, char** argv) {
     CHECK(call("plugin_switch", "{name: 'counter'}", "a.done + ' ' + a.said") == "false on or off?" && shop.all() == before + "|off counter|on counter");
     CHECK(write(rig.root + "/switched-off", "counter\n") && rig.startCore() && rig.show(mine, "settings"));
     CHECK(rig.wait([&] { return call("plugins", "{}", off) == "true off"; }, 15000));
+    CHECK(rig.core->ask("view settings plugins") == "ok" && rig.wait([&] { return page(Tools) == "ok"; }, 15000));
+    CHECK(rig.wait([&] { return page("T.go('Skills') + T.told('counter').startsWith('Off|')") == "oktrue"; }, 15000) && page("(T.tile('counter').querySelector('.open').click(), T.switched())") == "false" && page("T.buttons().includes('Test')") == "false");
     std::puts("PASS NS-38 plugin_switch {name, on} is asked of the installer and its refusal told; one that is off has `off`");
     CHECK(rig.supervisor->end());
     return 0;
