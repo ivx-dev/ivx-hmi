@@ -38,5 +38,8 @@ constexpr auto WebView = "web-view/1";  // in `needs` of a plugin with a page, a
 // Before the application object, and once: a program that shows pages calls it first.
 void prepareWebPages();
 std::unique_ptr<WebPages> makeWebPages();
+// Nina speaks or hears now (her persona's state): the pages' collection of their memory waits until she does not (bugs.md #16).
+// Without pages, or before the first, it does nothing.
+void pagesHearHer(bool speaksOrHears);
 
 }  // namespace ivx

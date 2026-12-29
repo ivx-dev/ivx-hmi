@@ -89,6 +89,13 @@ int main(int argc, char** argv) {
         if (!shell.usePersona(personaManifest, &error))  // degraded, not the shell-only mode
             ivx::log::say(ivx::log::Warn, "persona component invalid, running without it: %s\n", qPrintable(error));
     }
+#ifdef IVX_WEB_PAGES
+    // the pages collect their memory only while she neither speaks nor hears (WebPages.h, bugs.md #16)
+    QObject::connect(&shell.persona, &ivx::ui::PersonaComponent::changed, &shell.persona, [&shell] {
+        const auto mood = shell.persona.mood();
+        ivx::pagesHearHer(mood == "speaking" || mood == "hearing");
+    });
+#endif
 #ifdef IVX_PANE_RULES
     shell.usePane(rules);  // it says why not
 #endif

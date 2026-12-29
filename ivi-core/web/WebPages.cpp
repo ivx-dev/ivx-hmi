@@ -13,6 +13,9 @@
 //   POST /-/call     {operation, arguments}: a call of the plugin's node; {came, answer}, when it is there
 #include "WebPages.h"
 
+#include <QWebEngineScript>
+#include <atomic>
+
 #include <QBuffer>
 #include <QDir>
 #include <QElapsedTimer>
@@ -53,6 +56,54 @@ namespace ivx {
 namespace {
 
 constexpr auto Scheme = "ivx-card";
+// The engine runs no full collection of its own in these pages: they never go and never rest as a browser's tab does, and
+// what a request or a drawing leaves (the engine's own objects, outside the script's memory and its bounds) is freed by
+// that alone. An idle Settings page grew by about 1 MiB a minute until the bound below ended its process (bugs.md #16,
+// 29 December 2026: 1200 requests in two minutes added 20 MiB; with a full collection every ten seconds the same stayed
+// flat at 55 MiB). So the engine is given its collection as a function under this name, and the script below, put into
+// every document before anything of it runs, takes it away (the name stays, empty and read-only: the engine's property
+// cannot be deleted): a page of ours keeps it in that script's own closure, every other document (a frame from the
+// network, YouTube's player) loses it. What a page could do with it, a page can do by
+// asking for much memory: it gives no access, only the convenience (revisor's ruling, 29 December 2026).
+constexpr auto CollectAs = "__ivxCollect";
+// Not on a clock alone: once a page has asked or drawn since the last one, at most this often, when the page is idle, and
+// never while Nina speaks or hears (the page asks first, /-/collect). How long it took is told (/-/collected) and logged.
+constexpr int CollectEveryMs = 30000;
+std::atomic<bool> herVoice{false};  // she speaks or hears now (the System UI's persona)
+
+QString collector() {
+    return QString(R"js((() => {
+  const take = globalThis.%1;
+  // the engine makes it so that it cannot be deleted, but written: no document has it after this line, ours neither
+  try { globalThis.%1 = undefined; Object.defineProperty(globalThis, "%1", {writable: false}); } catch (_) {}
+  if (typeof take !== "function" || location.protocol !== "%2:" || window !== window.top) return;
+  const send = globalThis.fetch.bind(globalThis);
+  let did = false; // asked or drew since the last collection
+  globalThis.fetch = function (...a) { did = true; return send(...a); };
+  const mark = (of, names) => names.forEach((name) => {
+    const own = of && of[name];
+    if (typeof own === "function") of[name] = function (...a) { did = true; return own.apply(this, a); };
+  });
+  mark(XMLHttpRequest.prototype, ["send"]);
+  mark(globalThis.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype, ["stroke", "fill", "fillText", "drawImage", "clearRect", "putImageData"]);
+  const post = (path, body) => send(path, {method: "POST", body: JSON.stringify(body)}).then((r) => r.json());
+  let busy = false;
+  const once = async () => {
+    if (!did || busy) return;
+    busy = true;
+    try {
+      const may = await post("/-/collect", {}).catch(() => ({}));
+      if (!may.now) return; // she speaks or hears: the next time
+      did = false;
+      const begun = performance.now();
+      let how = "major, async";
+      try { await take({type: "major", execution: "async"}); } catch (_) { how = "plain"; take(); }
+      post("/-/collected", {ms: Math.round(performance.now() - begun), how}).catch(() => {});
+    } finally { busy = false; }
+  };
+  setInterval(() => (globalThis.requestIdleCallback ? requestIdleCallback(once, {timeout: 5000}) : once()), %3);
+})();)js").arg(QString::fromLatin1(CollectAs), QString::fromLatin1(Scheme)).arg(CollectEveryMs);
+}
 constexpr qint64 MaxAsked = 65536;
 constexpr qint64 MaxPagesKiB = 200 * 1024;  // of its own memory, for the process that has all pages; looked at each second
 // The engine does not see what touches leave in it (1 MiB each on a long page) and collects nothing for them. So from here
@@ -319,6 +370,11 @@ public:
                 emit link->rolled(asked["by"].toDouble());
             } else if (path == "/-/ready") {
                 emit link->ready();
+            } else if (path == "/-/collect") {  // whether a page of ours may collect now: not while she speaks or hears
+                return answer(job, {{"now", !herVoice.load()}});
+            } else if (path == "/-/collected") {
+                qInfo("pages: a full collection in %d ms (%s, from %s)", qBound(0, asked["ms"].toInt(), 600000),
+                      qPrintable(asked["how"].toString().left(20)), qPrintable(url.host()));
             } else {
                 return job->fail(Job::UrlNotFound);
             }
@@ -552,6 +608,15 @@ private:
         if (!profile_ || !profile_->isOffTheRecord()) qFatal("no profile for the plugins' pages: %s", qPrintable(made.errorString()));
         profile_->installUrlSchemeHandler(Scheme, &pages_);
         profile_->setUrlRequestInterceptor(&shut_);
+        QWebEngineScript collect;
+        collect.setName("ivx-collect");
+        collect.setSourceCode(collector());
+        collect.setInjectionPoint(QWebEngineScript::DocumentCreation);
+        collect.setWorldId(QWebEngineScript::MainWorld);
+        collect.setRunsOnSubFrames(true);
+        auto* scripts = profile_->property("userScripts").value<QObject*>();
+        if (!scripts || !QMetaObject::invokeMethod(scripts, "insert", Q_ARG(QWebEngineScript, collect)))
+            qWarning("the pages' collection is not put in: their memory grows until their process is ended");
     }
 
 public:
@@ -693,11 +758,15 @@ void prepareWebPages() {
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --renderer-process-limit=1 --lang=en-GB"
         " --isolate-origins=https://www.youtube-nocookie.com"
         // Calls between browsers: no UDP but by a proxy, and that takes none (reach).
-        " --force-webrtc-ip-handling-policy=disable_non_proxied_udp").trimmed());
+        " --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+        // the engine's full collection as a function (CollectAs), taken away from every document but ours: no other js-flag
+        " --js-flags=--expose-gc-as=" + QByteArray(CollectAs)).trimmed());
     QtWebEngineQuick::initialize();
 }
 
 std::unique_ptr<WebPages> makeWebPages() { return std::make_unique<WebEnginePages>(); }
+
+void pagesHearHer(bool speaksOrHears) { herVoice = speaksOrHears; }
 
 }  // namespace ivx
 

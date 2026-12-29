@@ -392,6 +392,33 @@ int main(int argc, char** argv) {
     qInfo() << "kB in ten seconds:" << before << "->" << uses() << "waves at:" << then << now << "asked:" << js("asked");
     CHECK(uses() < before + 3 * 1024 && rig.wait([&] { return js(out) != now; }, 1000) && now.split(',').size() >= 2 && js("asked").toInt() <= 1);
     CHECK(js(plan + ".querySelectorAll('animate').length") == "0");
+    // The engine's full collection (WebPages.cpp, bugs.md #16) is no page's: not on the window of ours, nor of a frame made
+    // empty by it, nor of a frame of another origin (sandboxed: it says itself what it has; a frame from the network is refused
+    // here, by the engine's proxy)
+    CHECK(js("typeof __ivxCollect + ' ' + typeof gc") == "undefined undefined");
+    js("(globalThis.foreign = '', addEventListener('message', e => e.data?.held !== undefined && (foreign = e.data.held)), 1)");
+    js("(f => { f.id = 'empty'; document.body.append(f); const g = document.createElement('iframe'); g.sandbox = 'allow-scripts'; g.srcdoc = '<script>parent.postMessage({held: typeof __ivxCollect + \\' \\' + typeof gc}, \\'*\\')</script>'; g.id = 'foreign'; document.body.append(g); return 1 })(document.createElement('iframe'))");
+    CHECK(says("foreign", "undefined undefined"));
+    const auto blank = js("typeof document.getElementById('empty').contentWindow.__ivxCollect");
+    qInfo() << "a frame made empty by the page has the collection:" << blank;  // the remainder revisor accepted, if it is there
+    js("(document.getElementById('empty').remove(), document.getElementById('foreign').remove(), 1)");
+    // Left alone, its memory levels off within a minute: a full collection once it has asked or drawn, every 30 s. Without
+    // it the same minute grew by 1.1 MiB (29 December 2026), and on until its process was ended
+    // and what Live's cards read on a clock is asked of her once (nina.js): the bubble card's /api/recent every 5 s, the
+    // activity's every 15 s (car.js). Her node here refuses it, as a car's does: asked again once her link came again
+    js("(globalThis.recent = 0, (own => ivx.call = (what, given) => (recent += what === 'page' && given?.path === '/api/recent', own.call(ivx, what, given)))(ivx.call), 1)");
+    rig.wait([] { return false; }, 35000);
+    const int levelled = uses();
+    CHECK(js("recent").toInt() <= 1);
+    js("(ivx.dispatchEvent(new CustomEvent('heard', {detail: {name: 'ev', data: JSON.stringify({ev: 'presence'})}})), 1)");
+    rig.wait([] { return false; }, 6000);
+    CHECK(js("recent").toInt() <= 1);  // one of her events: a refusal stands
+    js("(['down', 'up'].forEach(name => ivx.dispatchEvent(new CustomEvent('heard', {detail: {name, data: ''}}))), recent = 0, 1)");
+    rig.wait([] { return false; }, 60000);
+    qInfo() << "/api/recent asked after her link came again:" << js("recent");
+    CHECK(js("recent").toInt() >= 1 && js("recent").toInt() <= 2);
+    qInfo() << "kB a minute after a collection:" << levelled << "->" << uses();
+    CHECK(uses() < levelled + 600);
     // The canvas lies on the drawing, and the waves end at the bubble's edge.
     CHECK(js("((a, b) => Math.abs(a.left - b.left) < 6 && Math.abs(a.top - b.top) < 6 && Math.abs(a.right - b.right) < 6 && Math.abs(a.bottom - b.bottom) < 6)(" + plan + ".querySelector('canvas').getBoundingClientRect(), " + plan + ".querySelector('.wall').getBoundingClientRect())") == "true");
     // A finger beside the edge scrolls the page, on it it moves the edge and not the page.

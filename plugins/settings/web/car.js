@@ -265,8 +265,36 @@ async function row(action, arg) {
     setTimeout(say)     // the switch goes back
     return {error: "not in the car yet"}
 }
+// Two reads of Live's cards are asked on a clock: /api/recent (her bubble card's every 5 s, her activity's every 15 s) and the
+// act surprises_read (every 30 s; its answer comes as an event, surprises_page). What they read changes only with her
+// events, and each request leaves memory in the page until a full collection (bugs.md #16). So such a read is asked of her
+// again only once one of her events came after it; before that it has the same answer, a copy of it, and surprises_read is
+// not sent: its card has its page already. A card that is shown again and asks again has what is true now: her events since
+// are what makes it ask her. Refused by her node (404: a car's Nina has no /api/recent, and logs each refusal), it is asked
+// again only once her link came again: a new node.
+const kept = new Map()      // a read's key -> its last answer, until one of her events
+const refused = new Map()   // a read's key -> her node's refusal, until her link comes again
+let heard = 0               // her events so far: an answer asked before the last one is not kept
+const keyOf = (path, body) => path === "/api/recent" && body === undefined ? path
+    : path === "/api/do" && body?.action === "surprises_read" ? "surprises_read" : ""
+async function readKept(key, ...what) {
+    if (kept.has(key)) return structuredClone(kept.get(key))
+    if (refused.has(key)) return {...refused.get(key)}
+    const asked = heard, answer = await ask(...what)
+    if (asked !== heard || answer === null || typeof answer !== "object") return answer
+    if (!answer.error) kept.set(key, structuredClone(answer))
+    else if (/^not in (a|the) car/.test(answer.error)) refused.set(key, answer)   // nina.js says a 404 so, or her node does
+    return answer
+}
+const anew = () => (kept.clear(), heard++)
+hers.stream().addEventListener("ev", anew)
+hers.stream().addEventListener("up", () => (anew(), refused.clear()))
+hers.stream().addEventListener("down", () => (anew(), refused.clear()))
+
 globalThis.__ninaTransport = {...hers, stream: () => stream, async call(at, path, body, ...more) {
     if (path === "/api/state") return state(at, path, body, ...more)
+    const key = keyOf(path, body)
+    if (key) return readKept(key, at, path, body, ...more)
     if (path === "/api/do" && opens(body?.action, (body?.arg ?? "").trim())) return door(body.action === "plugin_market_add" ? body.arg.trim() : "")
     if (path === "/api/do" && body?.action === "plugin_config") {
         const {plugin, values} = JSON.parse(body.arg)
