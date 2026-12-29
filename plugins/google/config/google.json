@@ -1,8 +1,0 @@
-{
-  "package": "system.google",
-  "nodes": {},
-  "aliases": {
-    "process": "google_plugin",
-    "view": "google_view"
-  }
-}

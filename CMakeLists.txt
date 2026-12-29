@@ -34,8 +34,6 @@ if(IVX_PROFILES)
     message(FATAL_ERROR "IVX_PROFILES: the active profile's node is in no image yet; it is built with Bazel (plugins/profile/README.md)")
 endif()
 
-# The person's Google account (plugins/google). OFF until the image's recipe has its package.
-option(IVX_GOOGLE "Install the person's Google account's plugin (plugins/google)" OFF)
 
 # Nina Qt (nina-qt/, moved from nina-car with its history): her car window only (NINA_QT_CAR), with its tests,
 # while it is joined to IVI Core's loader and page host. OFF: the image builds nina-qt/qt by itself. Needs Qt Protobuf/Grpc.
@@ -85,9 +83,6 @@ if(IVX_THEIA)
     add_subdirectory(plugins/timers)
     add_subdirectory(plugins/settings)
     add_subdirectory(plugins/videos)
-    if(IVX_GOOGLE)
-        add_subdirectory(plugins/google)
-    endif()
 endif()
 # Plugins whose panels are pages (ivi-core/web), where the target has Qt WebEngine.
 find_package(Qt6 6.12 QUIET OPTIONAL_COMPONENTS WebEngineQuick)

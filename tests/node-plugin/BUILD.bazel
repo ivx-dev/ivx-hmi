@@ -153,8 +153,6 @@ home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_
     "web_radio": "WebRadio",
 })
 
-node_plugin("google", "Google")
-
 # A plugin exchanged while IVI Core runs, by the installer's command, with Theia's own loader (ivx-docs IVX-HMI-LIVE).
 LIVE = [
     ":live_check",
