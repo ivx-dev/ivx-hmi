@@ -602,9 +602,10 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-26 a Nina that has no Appearance: the card says what she answers, and lights nothing that she did not keep");
 
     // plugins/common/CarPluginsCard.h, plugin_switch: what the page asks reaches ivx-plugind, and what is off is told so.
+    const auto page = [&](const QString& what) { return rig.core->ask("page settings " + what); };  // the IVI Core of now: it is started again below
     const auto call = [&](const char* what, const char* with, const char* take) {
-        js(QString("(globalThis.got = '', globalThis.ivx.call('%1', %2).then(a => got = String((a => %3)(a)), () => got = 'nobody'), 1)").arg(what, with, take));
-        return rig.wait([&] { return !js("got").isEmpty(); }, 5000) ? js("got") : QString("slow");
+        page(QString("(globalThis.got = '', globalThis.ivx.call('%1', %2).then(a => got = String((a => %3)(a)), () => got = 'nobody'), 1)").arg(what, with, take));
+        return rig.wait([&] { return !page("got").isEmpty(); }, 5000) ? page("got") : QString("slow");
     };
     const char* off = "(p => p.off + ' ' + p.state)(a.plugins.find(p => p.name === 'counter'))";
     CHECK(call("plugins", "{}", off).startsWith("false "));
