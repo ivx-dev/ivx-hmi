@@ -632,7 +632,9 @@ TestCase {
     // "it's just running from down up ... The dialog is just fading when it's reached almost 90% up to the screen"; in
     // place of 24 December's, below 55% of her height): the newest at the bottom, the older fading out over the top 35%
     // of it, no hard cut; at Live's sizes
-    // a tall panel: her chat from just under her bar; a low one (the car's 320×400): from under her lips, the same otherwise
+    // a tall panel: her chat from just under her bar; a low one (the car's 320×400), where her bar is more of the height: from
+    // about 90% of it, partly under her bar (the owner, 29 December 2026: "it completely disappears on the half of the Nina
+    // screen. In the PC version, the dialog scrolled up until probably 90%"). How it fades: tst_chat
     function test_20_herTurnsFromUnderHerBarDown_data() {
         return [{ tag: "low, 320x400", w: 320, h: 400, low: true }, { tag: "tall, 480x720", w: 480, h: 720, low: false }];
     }
@@ -646,20 +648,21 @@ TestCase {
         const chat = findChild(car, "chat"), bar = findChild(car, "car-bar");
         tryVerify(() => chat.count >= 12 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
         wait(200);
-        const top = chat.mapToItem(car, 0, 0).y, under = d.low ? car.height * 0.55 : bar.mapToItem(car, 0, bar.implicitHeight).y;
-        verify(top >= under - 0.5 && top <= under + (d.low ? 1 : 16 * Theme.carScale), "her turns from: " + top + ", " + under);
-        if (d.low) verify(chat.height > 5 * 16 * 1.35, "five lines of it: " + chat.height);
+        const top = chat.mapToItem(car, 0, 0).y, under = d.low ? car.height * 0.08 : bar.mapToItem(car, 0, 0).y;
+        verify(top >= under - 0.5 && top <= car.height * 0.1, "her turns from: " + top + ", " + under);
         verify(inside(chat));
         verify(chat.mapToItem(car, 0, chat.height).y >= car.height - 40 * Theme.carScale, "down to her bottom: " + chat.mapToItem(car, 0, chat.height).y);
         const b = chat.itemAtIndex(chat.count - 1);
         compare(findChild(b, "text").font.pixelSize, 16, "Live's size");
         verify(Math.abs(b.y + b.height - chat.contentY - chat.height) <= 1, "the newest at the bottom");
         compare(b.opacity, 1, "the newest not faded");
-        compare(chat.fade, chat.height * 0.35, "faded over Live's top 35%");
+        verify(chat.fade > chat.height * 0.2 && chat.fade <= chat.height * 0.35 + 0.01, "faded over Live's top 35%, or less of a low area: " + chat.fade / chat.height);
         let high = null; // a line drawn at the top of her chat: faded out, not cut
-        for (let k = 0; k < chat.count; k++) { const it = chat.itemAtIndex(k); if (it && it.y + it.height > chat.contentY && it.y < chat.contentY + 20) { high = it; break; } }
+        for (let k = 0; k < chat.count; k++) { const it = chat.itemAtIndex(k); if (it && it.y + it.height > chat.contentY && it.y < chat.contentY + chat.gap + 0.5) { high = it; break; } }
         verify(high, "a line at the top of her chat");
-        verify(high.opacity < 0.5, "faded at the top: " + high.opacity);
+        // the shader's, at the middle of the first row; the software renderer's, the whole line's by its last rows (Chat)
+        if (chat.masks) verify(chat.seen(13) < 0.5, "faded at the top: " + chat.seen(13));
+        else verify(high.opacity < 0.7, "faded at the top: " + high.opacity);
     }
     // Live's .flag: hidden without surprises; "⚑ N" for the new ones; a quiet "⚑" for those only open; a tap asks her
     function test_21_herFlagAsLives() {
@@ -826,9 +829,9 @@ TestCase {
             to: ["owner"], opened: 1000, until: 1120, state: state }, more || {});
     }
     function cards() { return Presenter.conversation.filter(l => l.who === "card"); }
-    function settle() { // her chat placed: its lines at the bottom of its part (its margin), no slide running; a tap lands then
+    function settle() { // her chat placed, no slide running; a tap lands then
         const chat = findChild(car, "chat");
-        tryVerify(() => !chat.gliding && Math.abs(chat.topMargin - Math.max(0, chat.height - chat.contentHeight)) < 1, 1000, "her chat settled");
+        tryVerify(() => !chat.gliding && !chat.settling, 1000, "her chat settled");
     }
     function drawn(id) { // the card as drawn in her chat, or null
         const chat = findChild(car, "chat");
@@ -1020,13 +1023,11 @@ TestCase {
         verify(st.visible && st.mapToItem(chat, 0, 0).y + st.height <= chat.height, "its state inside her chat's part");
         let it = drawn("confirm-r-7"); while (it && it.parent !== chat.contentItem) it = it.parent;
         verify(it.y - chat.contentY < 0, "its top above her chat's part: " + (it.y - chat.contentY));
-        verify(chat.mapToItem(car, 0, 0).y > car.height / 2, "nothing asked: her chat under her lips again");
         // answered with one line of hers after it, as she does: how it was answered is seen
         fresh();
         fake.push({ card: q("open") });
         tryVerify(() => drawn("confirm-r-7"));
         const c2 = findChild(car, "chat");
-        verify(c2.mapToItem(car, 0, 0).y < car.height / 4, "an open question has the room from her bar");
         fake.push({ card: q("answered", { chosen: "yes", by: "tapped" }) });
         fake.push({ replyDone: { said: "All right." } });
         tryVerify(() => c2.count === 2 && c2.atYEnd && !c2.gliding, 3000);
@@ -1128,11 +1129,11 @@ TestCase {
     // blue at 62%; her chat's part from just under her top bar (Live's gap 10 under her top row), a short conversation at
     // its bottom. CONTROL: origin/main drew hers in a grey box (rgba(60,60,60,.66) in the car), its part in her lower half
     function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar_data() {
-        const bar = () => findChild(car, "car-bar").implicitHeight;
-        return [{ tag: "car", c: carC, w: 320, h: 400, s: Theme.carScale, from: () => 0.55 * 400 - 10 * Theme.carScale, least: 0.35 },
-                { tag: "a taller car's", c: carC, w: 480, h: 720, s: Theme.carScale, from: bar, least: 0.6 },
-                { tag: "desk", c: deskFaceC, w: 450, h: 800, s: 1, from: () => car.topInset, least: 0.6 },
-                { tag: "a low desk", c: deskFaceC, w: 320, h: 400, s: 1, from: () => 0.55 * 400 - 10, least: 0.3 }]; // by the area, not by whose
+        const high = () => 0.0825 * car.height - 10 * Theme.carScale; // in a low area by its height: to about 90% of it
+        return [{ tag: "car", c: carC, w: 320, h: 400, s: Theme.carScale, from: high },
+                { tag: "a taller car's", c: carC, w: 480, h: 720, s: Theme.carScale, from: high },
+                { tag: "desk", c: deskFaceC, w: 450, h: 800, s: 1, from: () => car.topInset },
+                { tag: "a low desk", c: deskFaceC, w: 320, h: 400, s: 1, from: () => 0.0825 * 400 - 10 }]; // by the area, not by whose
     }
     function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar(d) {
         const was = clearRecord(); // no card open over her (on a desk her chat is less under one)
@@ -1169,17 +1170,17 @@ TestCase {
         compare(hisBubble.radius, 20, "Live's corners"); compare(findChild(hers, "text").font.pixelSize, 16, "Live's size");
         const top = chat.mapToItem(car, 0, 0).y, under = d.from();
         verify(top >= under - 0.5 && top <= under + 10 * d.s + 0.5, "her chat's part from: " + top + ", " + under);
-        verify(chat.height > car.height * d.least, "its height: " + chat.height + " of " + car.height);
+        verify(chat.height > car.height * 0.75, "its height: " + chat.height + " of " + car.height);
         const last = chat.itemAtIndex(chat.count - 1); // its slide over: the newest whole at the bottom
         tryVerify(() => !chat.gliding && Math.abs(last.y + last.height - chat.contentY - chat.height) <= 1, 1000, "a short conversation at its bottom");
-        compare(hers.opacity, 1, "low in her part: not faded"); verify(his.opacity > (d.least < 0.5 ? 0.5 : 0.99), "his before it: " + his.opacity);
+        compare(hers.opacity, 1, "low in her part: not faded"); verify(his.opacity > 0.99, "his before it: " + his.opacity);
         if (d.tag !== "car") return;
         // over her face from under her bar, her chat is her face to a tap: on her words or above them, a turning to her, once
         Presenter.hostAsks = true;
         try {
             asked.clear();
             mouseClick(herBubble);
-            mouseClick(chat, chat.width / 2, 10);
+            mouseClick(chat, chat.width / 2, 45); // under her bar
             const heard = () => { let n = 0; for (let i = 0; i < asked.count; ++i) n += asked.signalArguments[i][0] === "hear"; return n; };
             compare(heard(), 2, "two taps, each told once");
             // a press on a card's option in her chat is the card's: no turning to her
@@ -1199,7 +1200,7 @@ TestCase {
         fresh();
         const chat = findChild(car, "chat");
         for (let k = 0; k < 6; k++) fake.push({ replyDone: { said: "Line " + k + " of hers, long enough to take a line or two of her chat." } });
-        tryVerify(() => chat.count >= 6 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
+        tryVerify(() => chat.count >= 6 && !chat.settling && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
         fake.push({ replyDone: { said: "One more of hers, a line or two." } });
         const top = () => { const it = chat.itemAtIndex(chat.count - 1); return it ? it.y - chat.contentY : NaN; }; // as seen
         tryVerify(() => chat.gliding && !isNaN(top()), 1000, "it slides, the newest line made");
@@ -1219,7 +1220,7 @@ TestCase {
         let said = "Here are the headlines.";
         for (let k = 0; k < 14; k++) said += " From The Guardian, a long headline about the day's events, number " + k + ", read out.";
         fake.push({ replyDone: { said: said } });
-        tryVerify(() => chat.count > 0 && chat.model[chat.count - 1].text === said);
+        tryVerify(() => chat.count > 0 && Presenter.conversation[chat.count - 1].text === said);
         wait(60);
         verify(chat.itemAtIndex(chat.count - 1).height > 3 * chat.height, "longer than three of her chat's parts");
         verify(!chat.gliding && chat.atYEnd, "far: jumped to the newest");

@@ -54,7 +54,7 @@ scenes are WebP: without Qt's WebP image plugin (qtimageformats) a card shows he
   the gRPC port, through fsttm-live's panel-bridge).
 
 Tests (`ctest`, offscreen): `tst_port` (the reading; the copies equal fsttm-live's with `-DFSTTM_LIVE_DIR`),
-`tst_screen` (the record's rules), `tst_ivx` (nina-car --ivx-control as the System UI drives it), `tst_ivxnopos` (contracts 2 and 4 in process), `tst_doorlook` (day and night at the door, its reconnects), `tst_qml` (her catalog, the host's card, Home, Settings), `tst_grpcjson` (fsttm-live's
+`tst_screen` (the record's rules), `tst_ivx` (nina-car --ivx-control as the System UI drives it), `tst_ivxnopos` (contracts 2 and 4 in process), `tst_doorlook` (day and night at the door, its reconnects), `tst_qml` (her catalog, the host's card, Home, Settings, her chat), `tst_grpcjson` (fsttm-live's
 protojson fixtures through QtProtobuf's typed messages and back, the same).
 
 ## Whoever is here, in any area
@@ -64,6 +64,19 @@ One rule for every person and every area, desktop and car (`qml/FaceView.qml`, `
 they are whole; a narrower area cuts their sides, a wider one their bottom; the head (`FaceView.head`, a part of the
 frame) is always whole, so an area too wide or too narrow for it has the frames scaled into it, in the middle. A person
 is added in Nina Live alone, drawn to the same frame. `tests/tst_fit.qml` holds the rule.
+
+## Her chat, desktop and car
+
+- **Places** (`Presenter.lines`, `qml/Chat.qml`): a line has its place when it comes, by its id, and is drawn by one
+  delegate as long as it is there. To the eye it only ever goes up, in a slide. A line that grows pushes up what is above
+  it; one that gets shorter, or is taken back (what was heard was her own voice), leaves its room empty: what is under it
+  comes up, else the next words fill it. What she says after words of the person's is under them, in a line of its own,
+  though it is the same reply.
+- **Fade** (`Chat.seen`, `shaders/chat.frag`): nothing at the top of its part, whole from Live's 35% of it down, in a low
+  area from less; its part begins at about 92% of her height or under her bar, whichever is higher. An open card is not
+  faded. The software renderer has no shader: each line is then as faint as its middle.
+
+`tests/tst_chat.qml` holds both, at 320×400 and at 450×800, frame by frame.
 
 ## Her car panel (`-DNINA_QT_CAR=ON`)
 
@@ -127,7 +140,7 @@ System UI's Appearance:
 She reads them at her pages' door (`--door unix:/path`, or `NINA_PAGES`; `doorlook.h`, PageHost's car mode), because
 her typed panel is fsttm-live's, pinned, and has no appearance. In a car the door carries her settings page alone
 (nina-car's `-pages-group`), and she asks it nothing but `/api/appearance {do: "state"}` and its `appearance` events.
-Without `--door` neither line is said, and the System UI keeps Auto dark. Its mutations: `NINA_QT_BUILD=... python3 mutate.py`.
+Without `--door` neither line is said, and the System UI keeps Auto dark. Its mutations, and her chat's: `NINA_QT_BUILD=... python3 mutate.py [NAME-PART]`.
 
 For her view: `Presenter.mood`, `Presenter.hostAsks` (show her make-small button only then) and `Presenter.askHost("small")`, `Presenter.askHost("hear")`.
 

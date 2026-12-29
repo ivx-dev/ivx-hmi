@@ -5,6 +5,7 @@
 #include "port.h"
 #include "screen.h"
 #include "voicekey.h"
+#include <QAbstractListModel>
 #include <QHash>
 #include <QJSValue>
 #include <QSet>
@@ -15,6 +16,25 @@
 
 class QQmlEngine;
 class QJSEngine;
+
+// Lines: her conversation as a view draws it line by line (Chat.qml), changed in place: a line is known by its id, so one
+// that grows, is settled or goes leaves the others and their delegates alone. A conversation with no line of the one
+// before (her panel's, told again) is a new one: reset.
+class Lines : public QAbstractListModel {
+  Q_OBJECT
+  QML_ANONYMOUS
+public:
+  using QAbstractListModel::QAbstractListModel;
+  int rowCount(const QModelIndex &parent = {}) const override { return parent.isValid() ? 0 : int(lines_.size()); }
+  QVariant data(const QModelIndex &i, int role) const override {
+    return i.isValid() && role == Qt::UserRole ? QVariant(lines_.at(i.row())) : QVariant();
+  }
+  QHash<int, QByteArray> roleNames() const override { return {{Qt::UserRole, "entry"}}; }
+  void take(const QVariantList &now); // the lines as they are now, each a map with its id, in their order
+
+private:
+  QList<QVariantMap> lines_;
+};
 
 class Presenter : public QObject {
   Q_OBJECT
@@ -33,8 +53,11 @@ class Presenter : public QObject {
   Q_PROPERTY(QString heard READ heard NOTIFY saidChanged)
   // conversation: what was said here, in order, the last 20: her face's chat, as Live's presenter keeps it
   // (nina-kiosk nina-presenter.js): {who: "you", "nina" or "note", text}; the person's as heard also parts: [{text,
-  // final}] (the utterances as the endpointer split them, a part not final still forming), live (still open), aside
+  // final}] (the utterances as the endpointer split them, a part not final still forming), live (still open), aside; id:
+  // the line, as long as it is there. A line has its place when it comes, and keeps it; goesOn: hers, going on from the line
+  // before it (below)
   Q_PROPERTY(QVariantList conversation READ conversation NOTIFY saidChanged)
+  Q_PROPERTY(QAbstractItemModel *lines READ lines CONSTANT)         // the same, line by line, for her chat
   // listeningTo: a hearing open (its number), before its words come: Live's dots; -1 none
   Q_PROPERTY(int listeningTo READ listeningTo NOTIFY saidChanged)
   Q_PROPERTY(QUrl assets READ assets CONSTANT)                      // her www (scenes/)
@@ -75,6 +98,7 @@ public:
   Screen *screen() const { return screen_; }
   QString said() const { return said_; }
   QVariantList conversation() const;
+  QAbstractItemModel *lines() const { return shown_; }
   int listeningTo() const { return listening_; }
   QString heard() const { return heard_; }
   QUrl assets() const { return assets_; }
@@ -201,7 +225,8 @@ private:
   // and its event 5 (open again, the same card and generation) shows it there again; busy: the option pressed, until
   // the card is told again or the press is refused
   struct Line { quint64 id = 0; QString who, text; QList<Part> parts; bool parted = false, live = false, aside = false, bare = false; qint64 at = 0;
-                QVariantMap card; bool hidden = false, more = false; QString busy; };
+                QVariantMap card; bool hidden = false, more = false; QString busy;
+                quint64 from = 0; }; // her reply going on after words of the person: the line it goes on from
   QList<Line> lines_;
   quint64 nextLine_ = 1;
   Line *line(quint64 id);
@@ -220,6 +245,14 @@ private:
   QString bareText_;                                  // such a transcript, now in its bubble
   qint64 bareAt_ = 0;
   QString saying_;                                    // her reply so far (its "said" pieces)
+  // Her reply goes on in a new line, under the person's, when they were heard (seen) while she spoke: what she says after
+  // them comes after them, theirs slides up as any line does, and nothing above it changes (the owner, 29 December 2026:
+  // theirs held at the bottom, hers growing over it, and all of it jumping). Not in the middle of a word. What the lines before
+  // it hold: placed_
+  void goOn(const QString &piece);
+  QString placed_;
+  static QString after(const QString &whole, const QString &begun); // the words of whole after begun; whole, when it does not begin so
+  Lines *shown_;
   void takeState(const QJsonObject &s);
   void takeEvent(const QJsonObject &e);
   void takeConversation(const QJsonArray &events);

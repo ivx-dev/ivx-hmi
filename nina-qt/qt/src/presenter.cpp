@@ -16,8 +16,36 @@
 
 Presenter *Presenter::s_instance = nullptr;
 
+// plain: words to compare: no case, no punctuation
+static QString plain(QString x) {
+  static const QRegularExpression nonWord(QStringLiteral("[^\\p{L}\\p{N} ]"), QRegularExpression::UseUnicodePropertiesOption);
+  return x.toLower().remove(nonWord).simplified();
+}
+
+void Lines::take(const QVariantList &now) {
+  QList<QVariantMap> to;
+  QSet<quint64> ids;
+  for (const QVariant &v : now) { to << v.toMap(); ids << to.last().value("id").toULongLong(); }
+  const auto id = [](const QVariantMap &l) { return l.value("id").toULongLong(); };
+  bool kept = false;
+  for (const QVariantMap &l : std::as_const(lines_)) kept = kept || ids.contains(id(l));
+  if (!kept && !lines_.isEmpty() && !to.isEmpty()) {
+    beginResetModel();
+    lines_ = to;
+    endResetModel();
+    return;
+  }
+  for (int i = int(lines_.size()) - 1; i >= 0; --i)
+    if (!ids.contains(id(lines_[i]))) { beginRemoveRows({}, i, i); lines_.removeAt(i); endRemoveRows(); }
+  for (int i = 0; i < to.size(); ++i) { // what is left is in its order: a line keeps its place
+    if (i >= lines_.size() || id(lines_[i]) != id(to[i])) { beginInsertRows({}, i, i); lines_.insert(i, to[i]); endInsertRows(); }
+    else if (lines_[i] != to[i]) { lines_[i] = to[i]; emit dataChanged(index(i), index(i)); }
+  }
+}
+
 Presenter::Presenter(Port *port, const QUrl &assets, QObject *parent)
-    : QObject(parent), port_(port), assets_(assets) {
+    : QObject(parent), port_(port), assets_(assets), shown_(new Lines(this)) {
+  connect(this, &Presenter::saidChanged, shown_, [this] { shown_->take(conversation()); });
   // this view, as its writes name it ("from"): her web pages' ids are 8 letters; a view's own, "qt-" first
   screen_ = new Screen(port, "qt-" + QUuid::createUuid().toString(QUuid::Id128).left(8), this);
   // her core hears for a field, for nobody or for her (Do dictate on, none, off); a refusal (a core without it) is
@@ -98,6 +126,7 @@ void Presenter::takeState(const QJsonObject &s) {
 void Presenter::takeConversation(const QJsonArray &events) {
   lines_.clear();
   saying_.clear();
+  placed_.clear();
   cur_ = split_ = nina_ = 0;
   closed_.clear();
   tent_.clear();
@@ -232,20 +261,12 @@ void Presenter::takeEvent(const QJsonObject &e) {
       if (Line *c = line(cur_); c && !t.isEmpty()) { // heard as it was spoken: the turn's text settles it
         for (const Part &x : c->parts) closed_.insert(x.seq, c->id); // a late transcript of these corrects this bubble
         if (closed_.size() > 200) closed_.clear();
-        const auto norm = [](QString x) {
-          static const QRegularExpression nonWord(QStringLiteral("[^\\p{L}\\p{N} ]"), QRegularExpression::UseUnicodePropertiesOption);
-          return x.toLower().remove(nonWord).simplified();
-        };
         QString tt = t; // a bubble closed above her reply holds this turn's first words: not repeated here
-        if (const Line *s = line(split_); s && norm(t).startsWith(norm(s->text))) {
-          const QStringList w = t.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-          const qsizetype n = s->text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts).size();
-          tt = w.mid(n).join(' ');
-          if (tt.isEmpty()) tt = t;
-        }
+        if (const Line *s = line(split_)) tt = after(t, s->text);
+        if (tt.isEmpty()) tt = t;
         QStringList now;
         for (const Part &x : c->parts) now << x.text;
-        if (norm(now.join(' ')) != norm(tt)) c->parts = {Part{0, tt, true}};
+        if (plain(now.join(' ')) != plain(tt)) c->parts = {Part{0, tt, true}};
         for (Part &x : c->parts) x.final = true;
         c->live = false;
         join(*c);
@@ -262,20 +283,53 @@ void Presenter::takeEvent(const QJsonObject &e) {
         add("you", t); // a typed line: shown already
       bare_ = -1;
     }
-    nina_ = split_ = 0; saying_.clear(); // her reply to it: a new line
+    nina_ = split_ = 0; saying_.clear(); placed_.clear(); // her reply to it: a new line
   } else if (e.contains("said")) { // a piece of her reply as she speaks it: her line grows
-    saying_ += e.value("said").toObject().value("text").toString();
-    if (Line *n = line(nina_)) { n->text = saying_.trimmed(); emit saidChanged(); }
-    else nina_ = add("nina", saying_);
+    goOn(e.value("said").toObject().value("text").toString());
   } else if (e.contains("replyDone")) {
     said_ = e.value("replyDone").toObject().value("said").toString().trimmed();
     if (said_.isEmpty()) said_ = saying_.trimmed();
-    if (Line *n = line(nina_)) n->text = said_; // the whole, in the line it grew in
-    else add("nina", said_);
-    nina_ = 0; saying_.clear();
+    if (Line *n = line(nina_); n && placed_.isEmpty()) n->text = said_; // the whole, in the line it grew in
+    else if (n) { // in several: what the ones before do not hold, in the last. Other words than she was heard to say: as they grew
+      if (const QString t = after(said_, placed_); !t.isEmpty() && t != said_) n->text = t;
+    } else add("nina", said_);
+    nina_ = 0; saying_.clear(); placed_.clear();
     emit saidChanged();
   }
   else if (e.contains("explanation")) { said_ = e.value("explanation").toObject().value("text").toString().trimmed(); add("nina", said_); }
+}
+
+// goOn: a piece of her reply as she speaks it: its line grows, or a new one begins under what the person said meanwhile
+void Presenter::goOn(const QString &piece) {
+  Line *n = line(nina_);
+  if (!n) {
+    saying_ += piece;
+    nina_ = add("nina", saying_);
+    return;
+  }
+  const bool word = !saying_.isEmpty() && (saying_.back().isSpace() || (!piece.isEmpty() && piece.front().isSpace()));
+  if (word && !piece.trimmed().isEmpty()) {
+    bool heard = false; // words of the person under her line
+    for (qsizetype i = n - lines_.constData() + 1; i < lines_.size(); ++i)
+      heard = heard || (lines_[i].who == QLatin1String("you") && !lines_[i].text.isEmpty());
+    if (heard) {
+      placed_ = saying_;
+      saying_ += piece;
+      const quint64 before = nina_;
+      nina_ = add("nina", piece);
+      if (Line *l = line(nina_)) l->from = before;
+      return;
+    }
+  }
+  saying_ += piece;
+  n->text = saying_.mid(placed_.size()).trimmed();
+  emit saidChanged();
+}
+
+QString Presenter::after(const QString &whole, const QString &begun) {
+  if (!plain(whole).startsWith(plain(begun))) return whole;
+  static const QRegularExpression space(QStringLiteral("\\s+"));
+  return whole.split(space, Qt::SkipEmptyParts).mid(begun.split(space, Qt::SkipEmptyParts).size()).join(' ');
 }
 
 // takeHearing: the person's words as her ears hear them, into the open bubble (Live's nina-presenter.js, its cases
@@ -547,13 +601,15 @@ QVariantList Presenter::conversation() const {
     if (l.parted && parts.isEmpty()) continue;
     if (l.who == QLatin1String("card")) { // her card: its view, what is pressed, and its state in words when closed
       if (l.hidden) continue;
-      out << QVariantMap{{"who", l.who}, {"text", l.card.value("question")}, {"card", l.card}, {"more", l.more}, {"busy", l.busy},
+      out << QVariantMap{{"id", l.id}, {"who", l.who}, {"text", l.card.value("question")}, {"card", l.card}, {"more", l.more}, {"busy", l.busy},
                          {"closed", closedWords(l.card)}};
       continue;
     }
-    QVariantMap m{{"who", l.who}, {"text", l.text}};
+    QVariantMap m{{"id", l.id}, {"who", l.who}, {"text", l.text}};
     if (l.parted) { m["parts"] = parts; m["live"] = l.live; }
     if (l.aside) m["aside"] = true;
+    // what the person said between is taken back (her own voice, heard): her reply is whole again to the eye
+    if (l.from && !out.isEmpty() && out.last().toMap().value("id").toULongLong() == l.from) m["goesOn"] = true;
     out << m;
   }
   return out;
