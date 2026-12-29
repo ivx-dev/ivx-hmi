@@ -1,6 +1,6 @@
 // The top bar's menus (ivx-docs IVX-HMI-BAR, IVX-HMI-VIEW §4): a plugin's menu is a tree; its launcher widens to the right into an
 // ellipse with one level's nodes, the levels passed before them as breadcrumbs; its own button goes back to the root, and at the
-// root folds the menu; while one is open the other launchers show their icons alone. A node's button, and Nina's word for it, open
+// root changes nothing; while one is open the other launchers show their icons alone. A node's button, and Nina's word for it, open
 // it, and the page is told its path. Four plugins of the tests stand in: a plain one, one with its own page and a tree (as Agenda,
 // its calendar with a day, a week and a month), one without a page of its own whose charging has none either (as Cabin), and one
 // whose page is a node of the second's, with no launcher and no card (as Timers). And each view is given the colour scheme.
@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
     std::puts("PASS MB-02 a launcher with a menu widens into its first level; Agenda opens its own page, lit; the others show their icons alone");
 
     // Down the tree: Calendar, a page with nodes under it: its page, its nodes after it as a breadcrumb; a node of it; the crumb
-    // back; the root back to the root; the root again folds the menu, the page staying; once more, the menu at the root.
+    // back; the root back to the root; the root again changes nothing: its page is up, so its button is lit and its menu open.
     CHECK(click("launcher.test-music.calendar") && opens("test-music.full", "calendar") && settled("test-music"));
     CHECK(lit("test-music.crumb.calendar") && !lit("test-music.self") && seen("test-music.day") && seen("test-music.week") && !seen("test-music.todo"));
     shot("menus-agenda-calendar");
@@ -172,13 +172,12 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.test-music.crumb.calendar") && opens("test-music.full", "calendar") && lit("test-music.crumb.calendar") && !lit("test-music.week"));
     CHECK(click("launcher.test-music.week") && opens("test-music.full", "calendar/week"));
     CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self") && seen("test-music.todo") && !seen("test-music.crumb.calendar"));
-    CHECK(click("launcher.test-music.self") && wait([&] { return !expanded("test-music"); }) && settled("test-music") && host.active() == "test-music.full");
-    CHECK(named("test-radio") && named("home") && rect("launcher.test-radio") == radio && !shell.item("launcher.test-music.views")->isVisible());
-    shot("menus-agenda-folded");
-    CHECK(click("launcher.test-music") && wait([&] { return expanded("test-music"); }) && opens("test-music.full", "") && lit("test-music.self") && settled("test-music"));
+    CHECK(click("launcher.test-music.self") && !wait([&] { return !expanded("test-music") || !lit("test-music.self") || host.active() != "test-music.full"; }, 500));
+    CHECK(settled("test-music") && seen("test-music.todo") && !named("test-radio"));
+    shot("menus-agenda-again");
     CHECK(click("launcher.test-music.notes") && opens("test-music.full", "notes") && lit("test-music.notes") && !lit("test-music.self"));
     CHECK(click("launcher.test-music.self") && opens("test-music.full", "") && lit("test-music.self"));
-    std::puts("PASS MB-03 down the tree with breadcrumbs and back by a crumb; the plugin's button goes back to the root, and at the root folds the menu");
+    std::puts("PASS MB-03 down the tree with breadcrumbs and back by a crumb; the plugin's button goes back to the root, and at the root leaves it lit and open");
 
     // Another plugin's page as a node: Agenda's menu stays open with it lit.
     CHECK(click("launcher.test-music.timers") && opens("test-plain.full", "") && expanded("test-music") && lit("test-music.timers") && !lit("test-music.self"));
@@ -197,16 +196,16 @@ int main(int argc, char** argv) {
     shot("menus-cabin-charging");
     CHECK(click("launcher.test-navigation.seats") == false);  // not on this level
     CHECK(click("launcher.test-navigation.self") && opens("test-navigation.full", "seats") && lit("test-navigation.seats") && seen("test-navigation.doors"));
-    CHECK(click("launcher.test-navigation.self") && wait([&] { return !expanded("test-navigation"); }) && host.active() == "test-navigation.full");
+    CHECK(click("launcher.test-navigation.self") && !wait([&] { return !expanded("test-navigation") || !lit("test-navigation.seats") || host.active() != "test-navigation.full"; }, 500));
     std::puts("PASS MB-05 a plugin without a page opens its first node with one, and so does a node without one; the other menu folds");
 
     // Another launcher, Home or Settings folds the menu; the plain launcher is as it was, its own way of being lit too.
-    CHECK(click("launcher.test-navigation") && opens("test-navigation.full", "seats") && expanded("test-navigation"));
     CHECK(click("launcher.test-radio") && wait([&] { return host.active() == "test-radio.full"; }) && !expanded("test-navigation") && settled("test-navigation"));
     CHECK(rect("launcher.test-radio") == radio && lit("test-radio") && !lit("test-radio.self") && named("test-navigation"));
     CHECK(tab("test-radio")->property("views").toList().isEmpty() && !shell.item("launcher.test-radio.views")->isVisible());
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && click("launcher.home") && wait([&] { return host.mode() == "home"; }) && !expanded("test-music"));
     CHECK(click("launcher.test-music") && opens("test-music.full", "") && expanded("test-music") && click("launcher.settings") && wait([&] { return host.mode() == "settings"; }) && !expanded("test-music"));
+    CHECK(click("launcher.settings.self") && !wait([&] { return !expanded("settings") || host.mode() != "settings"; }, 500));
     CHECK(expanded("settings") && settled("test-music") && !named("test-music"));  // the settings have a menu too: the others show their icons alone
     CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }) && settled("settings") && wait([&] { return rect("launcher.test-music") == music; }));
     std::puts("PASS MB-06 another launcher, Home or Settings folds the menu; a launcher without a menu is unchanged");

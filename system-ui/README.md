@@ -24,7 +24,7 @@ A feature joins the System UI through the `ui` block of its manifest. See the
   whether nodes are under it. Its launcher, pressed, widens to the right into an ellipse with the first level's nodes; a node with
   nodes under it (marked) opens its page and shows them, the levels passed before them as breadcrumbs, each a way back; a node
   without nodes keeps its level. A node without a page opens the first below it with one. The plugin's own button goes back to the
-  root, and at the root folds the menu, the page staying. One menu is open at a time; while it is, the other launchers show their
+  root, and at the root changes nothing: while its page is up its button is lit and its menu open. One menu is open at a time; while it is, the other launchers show their
   icons alone. A button selects the full presentation with the node's path, which the page is told as `model.view` (`ivx.view`), as
   the room. Nina's word for the screen (`ScreenByWord`) finds a node by its own name too ("the week", "seats") and opens it as
   presses would, the menu along its path. `configure` names the node that the plugin's own settings are on: the settings page has a

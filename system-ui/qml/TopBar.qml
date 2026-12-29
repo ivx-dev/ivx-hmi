@@ -39,10 +39,8 @@ Rectangle {
         property string shown           // the presentation shown, or about to be
         property string seen            // the node its page shows, by its path
         property bool still             // no movement
-        // Where the person is in its tree, by a node's key (its path; another's page in it: the path under, and its id), and
-        // whether its menu is folded with its page still shown.
+        // Where the person is in its tree, by a node's key (its path; another's page in it: the path under, and its id).
         property string at
-        property bool folded
         readonly property bool plain: views.length === 0
         function keyOf(v) { return v.view !== "" ? v.view : (v.parent !== "" ? v.parent + "/" : "") + v.id }
         function node(key) { return views.find(v => keyOf(v) === key) }
@@ -62,10 +60,9 @@ Rectangle {
         // What is shown from elsewhere (Nina's word, a card) moves the place in the tree to it, and opens the menu.
         onShowingChanged: {
             if (showing === null) return
-            folded = false
             if (opening(at) !== showing) at = showing
         }
-        readonly property bool expanded: !plain && !folded && showing !== null
+        readonly property bool expanded: !plain && showing !== null
         // The level whose nodes stand in the ellipse: the node it is at if nodes are under it, else the one it is under.
         readonly property string level: { const n = node(at); return !n ? "" : n.items ? at : n.parent }
         readonly property var items: views.filter(v => v.parent === level)
@@ -81,11 +78,11 @@ Rectangle {
         }
         signal clicked
         signal chosen(var view)
-        // Its own button: closed, it opens the menu at the root; at the root, open, it folds it; deeper, back to the root.
+        // Its own button: closed, it opens the menu at the root; deeper, back to the root; there it is where it leads, and nothing
+        // changes: while its page is up its button is lit and its menu open (the owner, 30 December 2026).
         function press() {
             if (plain) return clicked()
-            if (expanded && at === "") { folded = true; return }
-            folded = false
+            if (expanded && at === "") return
             at = ""
             clicked()
         }
