@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
         return order.size() == 5;
     }));
     // Timers have no card of their own: their page is Agenda's view (IVX-HMI-BAR).
-    CHECK(order == QStringList({"web-radio", "agenda", "feeds", "videos", "narration"}));
+    CHECK(order == QStringList({"web-radio", "videos", "agenda", "feeds", "narration"}));
     CHECK(core.says("videos", "videos.line", "none is set up in this car"));
     Rig::wait([] { return false; }, 5000);  // the grounds, and what the pages say
     places = core.ask("home 940").split('|');
@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
     CHECK(core.ask("grab web-radio home") == "ok");
     const auto high = [&](int i) { return places[i].split(' ')[2].toDouble(); };
     CHECK(high(0) == high(1) && high(2) == high(3) && places[4].split(' ')[1].toDouble() > places[3].split(' ')[1].toDouble());
-    std::puts("PASS HO-01 two to a row: radio and agenda, news and videos, and narration");
+    std::puts("PASS HO-01 two to a row: radio and videos, agenda and news, and narration");
 
     // Where one card ends: each has the same thin frame, as large as it is, and no picture of its own.
     for (const auto& one : places) {
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     Rig::wait([] { return false; }, 5000);
     CHECK(rig.core->ask("grab videos home-film") == "ok");
     std::printf("%s\n", qPrintable(places.join('\n')));
-    CHECK(high(3) > 240 && high(3) < 280 && high(3) == high(2) && high(0) < 90 && high(4) < high(3));
+    CHECK(high(1) > 240 && high(1) < 280 && high(1) == high(0) && high(2) < 90 && high(4) < high(1));
     std::puts("PASS HO-03 a film is on in its card: its row is higher, no other");
     CHECK(rig.supervisor->end());
     return 0;

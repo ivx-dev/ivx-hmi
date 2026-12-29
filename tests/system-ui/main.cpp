@@ -285,6 +285,11 @@ int main(int argc, char** argv) {
     radioCard->setImplicitHeight(20);  // never lower than Live's 64
     CHECK(wait([&] { return radioCard->height() == 80 && !item("home.bar")->isVisible(); }));
     using ivx::ui::homeColumn;
+    {  // the owner's rows, whatever order the plugins came in
+        QStringList all{"diagnostics", "feeds", "videos", "cabin-management", "agenda", "web-radio", "navigation", "hvac", "weather"};
+        std::stable_sort(all.begin(), all.end(), [](const auto& x, const auto& y) { return ivx::ui::homePlace(x) < ivx::ui::homePlace(y); });
+        CHECK(all.mid(0, 7) == QStringList({"weather", "hvac", "cabin-management", "web-radio", "videos", "agenda", "feeds"}));
+    }
     CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 940, 10) ==
           QList<QRectF>({{0, 0, 940, 100}, {0, 110, 465, 90}, {475, 110, 465, 90}, {0, 210, 940, 70}, {0, 290, 940, 50}}));
     // More buttons than fit (a long title stands for them): the one in front is moved into sight, and

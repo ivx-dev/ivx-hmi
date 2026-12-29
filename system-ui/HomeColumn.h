@@ -15,10 +15,11 @@ struct HomeCard {
     bool half = false;
 };
 
-// The order on Home (the owner, 24 December 2026): the weather's line across, then two to a row. One that is not there
-// leaves no gap. A plugin that is not named here comes after them, by its number.
+// The order on Home (the owner, 29 December 2026): the weather's line across, for it can be long; then two to a row:
+// climate and cabin, radio and videos, agenda and news. One that is not there leaves no gap. A plugin that is not named
+// here (navigation, the manual, the car check) comes after them, by its number: a person scrolls to it, or asks Nina.
 inline qsizetype homePlace(const QString& plugin) {
-    static const QStringList order{"weather", "web-radio", "hvac", "agenda", "timers", "feeds", "videos"};
+    static const QStringList order{"weather", "hvac", "cabin-management", "web-radio", "videos", "agenda", "feeds"};
     const auto at = order.indexOf(plugin);
     return at < 0 ? order.size() : at;
 }
