@@ -68,6 +68,26 @@ int main(int argc, char** argv) {
     CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing && !goesOn());
     std::puts("PASS NP-03 play, next and stop from the view; the sound and its turn are the radio's");
 
+    // Nina speaks: lowered, and no loss. Then "Stop.", said to her: nothing plays, so no other source has the sound.
+    const auto shown = [&] { return core->see("web-radio")["state"].toObject(); };
+    const auto pressed = shown();
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone") && audio.heard("mpd.service", 1));
+    audio.tell("prompt 60000");
+    CHECK(audio.heard("mpd.service", 0.25));
+    QTest::qWait(500);
+    CHECK(shown()["state"] == "playing" && mpd.playing && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone"));
+    audio.tell("end");
+    CHECK(audio.heard("mpd.service", 1));
+    audio.tell("endmedia");
+    CHECK(wait([&] { return shown()["state"] == "stopped"; }) && !mpd.playing && shown()["problem"] == pressed["problem"]);
+    CHECK(core->says("web-radio", "web-radio.line", "ask for a station") && !goesOn() && !QFile::exists(played));
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone") && mpd.playing);
+    audio.tell("take");
+    CHECK(core->says("web-radio", "web-radio.line", "Another source has the sound") && !mpd.playing);
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "SomaFM Drone Zone") && mpd.playing);
+    CHECK(core->press("web-radio", "web-radio.play") && core->says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing);
+    std::puts("PASS NP-17 stopped through Nina it is stopped as by a press; another source is named when one takes the sound, and not when she speaks");
+
     const auto before = core->see("web-radio");
     CHECK(core->press("counter", "counter.play") && core->says("counter", "counter.title", "1"));
     CHECK(core->press("counter", "counter.play") && core->says("counter", "counter.title", "2"));

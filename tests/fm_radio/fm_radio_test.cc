@@ -217,6 +217,10 @@ int main(int, char** argv) {
     CHECK(until([](const FmState& s) { return s.phase == FM_PHASE_TUNED && s.audible; }));
     tell("take");
     CHECK(until([](const FmState& s) { return !s.audible && !s.wanted && s.problem == FM_PROBLEM_OTHER_SOURCE; }));
+    play();
+    CHECK(until([](const FmState& s) { return s.audible; }));
+    tell("endmedia");  // "Stop.", said to Nina: no other source has the sound
+    CHECK(until([](const FmState& s) { return !s.audible && !s.wanted; }) && now().problem == FM_PROBLEM_NONE);
     std::puts("PASS FM-03 paused by a call and back after it, gated while it retunes, given up to another source: as the audio service says");
 
     // ---- A profile's presets, kept where its settings are: the profile is the active profile's node's.

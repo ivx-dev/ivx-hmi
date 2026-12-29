@@ -17,6 +17,7 @@
 //   call [MS]      one that does not: the others pause
 //   end            the prompt or call is over
 //   take           another media source takes over for good
+//   endmedia       what the media role plays ends, as Nina asks it for the person (her sound_stop)
 //   hold MS        it does nothing else for so long, then prints "held"
 //   mic on|off     a microphone is there, or is unplugged (--audio-capture FILE)
 //   ring, hangup   a telephone rings; the call is over
@@ -176,6 +177,8 @@ int main(int argc, char** argv) {
                 prompt.end();
             } else if (what == "take") {
                 other.ask(FocusMode::Gain, 0);
+            } else if (what == "endmedia") {
+                service.policy().endMedia();
             } else if (capture && (what == "mic" || what == "ring" || what == "hangup")) {
                 if (what == "mic") capture->capture().device(argument == "on");
                 else capture->capture().call(what == "ring" ? CallPhase::Ringing : CallPhase::None, "a call");
