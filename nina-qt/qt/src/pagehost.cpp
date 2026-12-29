@@ -38,7 +38,7 @@ void PageHost::registerScheme() {
 
 QString PageHost::beforeSettings() const {
   QString all;
-  for (const char *name : {"/ivi-core/web/ivx.js", "/ivi-core/web/nina.js", "/plugins/settings/web/car.js"}) {
+  for (const char *name : {"/ivi-core/web/ivx.js", "/ivi-core/web/nina.js"}) {
     QFile f(root_ + name);
     if (!f.open(QIODevice::ReadOnly)) { qWarning("cannot read %s", qPrintable(f.fileName())); return {}; }
     all += QString::fromUtf8(f.readAll()) + "\n;\n";
