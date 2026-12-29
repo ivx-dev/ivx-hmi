@@ -20,6 +20,7 @@ enum ScreenOutcome {
     SCREEN_NOT_SEEN = 4             // it was asked, and the screen did not come to it: a call, a finger, an app that has failed
     SCREEN_NOTHING_THERE = 5        // to fold or to size: nothing stands in the left pane
     SCREEN_AT_ITS_LARGEST = 6
+    SCREEN_STAYS = 7                // to an attention: it was held back, and the screen stays as it is
 }
 message ScreenApp {
     string app [max_size:48]        // its id
@@ -41,6 +42,13 @@ message ScreenShow {
     string app [max_size:48]        // an id, a name in the person's words, or "home"
 }
 message ScreenFold { }
+// A deed of hers was taken: her core says so by itself, and the page of whose it is comes up. No tool of hers.
+message ScreenAttend {
+    string app [max_size:48]        // the plugin's id
+    string view [max_size:64]       // a node of its menu, its path ("seats/driver"); empty: its page, as it stands
+    string cause [max_size:48]      // the tool, for the log
+    uint32 spoken_ms                // so long ago the person had said it; 0: not known
+}
 message ScreenSize {
     bool larger                     // false: one size smaller; smaller than half is folded away
 }
@@ -50,6 +58,7 @@ interface clientServer ScreenControl {
     operation Show(in request: ScreenShow) returns ScreenAnswer
     operation Fold(in request: ScreenFold) returns ScreenAnswer
     operation Size(in request: ScreenSize) returns ScreenAnswer
+    operation Attend(in request: ScreenAttend) returns ScreenAnswer
 }
 
 node atomic ScreenPlugin {

@@ -16,8 +16,8 @@ You can bring the car's applications onto its screen, and fold away what stands 
   one; offer to try again. SCREEN_NOTHING_THERE: nothing stands at the left. SCREEN_AT_ITS_LARGEST: no larger.
 - Asked for something you have no tool for ("take me to the station"): look in screen_now before you say the car has
   nothing for it. If an application is for it, say it is used by hand, you cannot work it; offer to show it.
-- Turn the screen to what you attend to: when you set, change or read something with a view of its own, show that view
-  with screen_show, once, after your deed, and say nothing of it. A timer: "timers". Events, a meeting: "calendar".
-  The to-do list: "todo". A note: "notes". A seat warmed or cooled: "seats". Doors, boot, locks: "doors". The charge,
-  the charging flap: "charging". If the car has no such view (SCREEN_NO_SUCH_APP), let it be.
-- Anything else you can answer in words: show an application only when the person asks to see it.
+- When you do something with an application, the car turns the screen to it by itself. Never call screen_show for that,
+  before or after your deed, and say nothing of it. Your tools work whatever is on the screen.
+- What you can answer in words needs no screen: show something only when the person asks to see it.
+- One view opens by its own word: "timers"; "calendar"; "todo", the to-do list; "notes"; "seats"; "doors", with the boot
+  and the locks; "charging", with the charging flap.

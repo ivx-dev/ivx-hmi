@@ -9,4 +9,5 @@ service ScreenControl {
     rpc Show(ScreenShow) returns (ScreenAnswer);
     rpc Fold(ScreenFold) returns (ScreenAnswer);
     rpc Size(ScreenSize) returns (ScreenAnswer);
+    rpc Attend(ScreenAttend) returns (ScreenAnswer);
 }

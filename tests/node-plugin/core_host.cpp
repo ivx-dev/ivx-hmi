@@ -89,6 +89,7 @@ int main(int argc, char** argv) {
     core.tellScreen(screen);
     core.screenAsked = [&](const ivx::Screen::Wish& wish, ivx::Screen::Answer answer) {
         using Outcome = ivx::Screen::Outcome;
+        if (wish.what == ivx::Screen::Wish::Attend) return answer(Outcome::Done, screen);  // what follows a deed: the shell's alone, //tests/plugin:menus_ui_test
         wished = QString::number(wish.what) + " " + wish.app;
         auto& radio = screen.apps[1].place;
         auto outcome = Outcome::Done;

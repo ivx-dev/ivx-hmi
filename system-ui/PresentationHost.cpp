@@ -399,6 +399,7 @@ void PresentationHost::fingers(QEvent* event) {
 
 bool PresentationHost::eventFilter(QObject* to, QEvent* event) {
     if (to != window_) return false;
+    if (event->isPointerEvent() && static_cast<QPointerEvent*>(event)->isBeginEvent()) touched();
     // The on-screen keyboard is over the page: a key is no touch of what is under it, but a use of the card that is typed in.
     if (event->isPointerEvent() && !down_) {
         const auto* keys = QGuiApplication::inputMethod();
@@ -476,12 +477,13 @@ void PresentationHost::setPersona(PersonaComponent* component) {
     connect(component, &PersonaComponent::applied, this, &PresentationHost::personaPlaced);
     connect(component, &PersonaComponent::changed, this, &PresentationHost::personaPlaced);
     connect(component, &PersonaComponent::asked, this, [this](const QString& what) {
+        if (what != "hear") touched();
         if (what == "home") home("persona");
         else if (what == "small") minimize();
         else if (what == "hear") emit turnedToHer();
         else settings({}, "persona");
     });
-    connect(component, &PersonaComponent::stepped, this, [this](const QString& way) { step("nina", way); });
+    connect(component, &PersonaComponent::stepped, this, [this](const QString& way) { touched(); step("nina", way); });
 }
 
 // The component answered a placement, or its state changed: settle a waiting

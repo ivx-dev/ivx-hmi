@@ -18,6 +18,14 @@ Q_IMPORT_QML_PLUGIN(IVX_SystemUIPlugin)
 
 using Outcome = ivx::Screen::Outcome;
 
+// The lines of the log on what follows a deed of hers.
+QStringList attentions;
+QtMessageHandler before = nullptr;
+void hears(QtMsgType type, const QMessageLogContext& at, const QString& line) {
+    if (line.startsWith("ivx-system-ui: attention: ")) attentions << line.mid(26);
+    before(type, at, line);
+}
+
 struct Said : Nodes {
     void screen(const ivx::Screen& now) override { stands = now; }
     ivx::Screen stands;  // as Nina is told
@@ -25,6 +33,7 @@ struct Said : Nodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    before = qInstallMessageHandler(hears);
     CHECK(argc == 6);
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
     const auto out = qEnvironmentVariable("OUT");
@@ -320,5 +329,47 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.test-radio") && wait([&] { return host.active() == "test-radio.full"; }) && !expanded("settings"));
     CHECK(click("launcher.settings") && group("nina"));
     std::puts("PASS MB-11 the bar's Settings opens as a menu, Nina first; a group's button, the page and Nina's word lead to each");
+
+    // What follows a deed of hers: her core says whose it was, and the page comes up at the node that fits, whatever was there.
+    // One line of the log for each, also for one that is held back. The words were said `spoken` ms ago.
+    const auto deed = [&](const char* app, const char* view, quint32 spoken, Outcome want, const char* line) {
+        std::optional<Outcome> got;
+        attentions.clear();
+        shell.core.screenAsked({ivx::Screen::Wish::Attend, app, view, "a_deed", spoken}, [&](Outcome outcome, const ivx::Screen&) { got = outcome; });
+        wait([&] { return got.has_value(); });
+        const bool ok = got == want && attentions == QStringList(line);
+        if (!ok) qCritical() << "attention" << app << view << (got ? int(*got) : -1) << attentions << "not" << line;
+        return ok;
+    };
+    const auto homeAgain = [&] { return click("launcher.home") && wait([&] { return host.mode() == "home"; }) && (QTest::qWait(300), true); };
+    CHECK(homeAgain() && deed("test-navigation", "doors", 200, Outcome::Done, "test-navigation/doors, after a_deed"));
+    CHECK(opens("test-navigation.full", "doors") && wait([&] { return lit("test-navigation.doors"); }, 1000));
+    CHECK(deed("test-navigation", "seats/driver", 200, Outcome::Done, "test-navigation/seats/driver, after a_deed") && opens("test-navigation.full", "seats/driver"));
+    CHECK(deed("test-navigation", "seats/driver", 200, Outcome::Done, "not test-navigation/seats/driver, after a_deed: it is there already"));
+    CHECK(deed("test-navigation", "", 200, Outcome::Done, "not test-navigation, after a_deed: it is there already") && opens("test-navigation.full", "seats/driver"));
+    CHECK(homeAgain() && deed("test-navigation", "garage", 200, Outcome::Done, "test-navigation, after a_deed") && opens("test-navigation.full", "seats"));  // no node of its: its page
+    CHECK(homeAgain() && deed("test-radio", "", 0, Outcome::Done, "test-radio, after a_deed") && wait([&] { return host.active() == "test-radio.full"; }));
+    host.settings();
+    CHECK(wait([&] { return host.mode() == "settings"; }) && deed("test-navigation", "doors", 200, Outcome::Done, "test-navigation/doors, after a_deed") && opens("test-navigation.full", "doors"));
+    CHECK(deed("test-nobody", "", 200, Outcome::NoSuchApp, "not test-nobody, after a_deed: it has no page") && opens("test-navigation.full", "doors"));
+    // Two deeds of one turn: each comes up, the last one stays.
+    CHECK(homeAgain() && deed("test-navigation", "doors", 200, Outcome::Done, "test-navigation/doors, after a_deed") && deed("test-music", "todo", 250, Outcome::Done, "test-music/todo, after a_deed"));
+    CHECK(opens("test-music.full", "todo"));
+    std::puts("PASS MB-13 a deed of hers brings the page of whose it is, at its node, from Home, another page or the settings; two in a turn: the last");
+    // The person comes first.
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }));
+    CHECK(deed("test-navigation", "doors", 5000, Outcome::Stays, "not test-navigation/doors, after a_deed: the person touched the screen after they spoke") && host.mode() == "home");
+    QTest::qWait(300);
+    shell.screen.typing = [] { return true; };
+    CHECK(deed("test-navigation", "doors", 100, Outcome::Stays, "not test-navigation/doors, after a_deed: the person types") && host.mode() == "home");
+    shell.screen.typing = [] { return false; };
+    shell.experience->call(true);
+    CHECK(deed("test-navigation", "doors", 100, Outcome::Stays, "not test-navigation/doors, after a_deed: a call has the screen") && host.mode() == "home");
+    shell.experience->call(false);
+    // She was asked in the same words to show another: that stands. Asked to show the same one, it is there, and nothing is done twice.
+    CHECK(ask("the to-do") == Outcome::Done && deed("test-navigation", "doors", 250, Outcome::Stays, "not test-navigation/doors, after a_deed: she was asked to show something else") && opens("test-music.full", "todo"));
+    CHECK(ask("doors") == Outcome::Done && deed("test-navigation", "doors", 250, Outcome::Done, "not test-navigation/doors, after a_deed: it is there already"));
+    CHECK(deed("test-navigation", "seats", 5, Outcome::Done, "test-navigation/seats, after a_deed") && ask("seats") == Outcome::Done && opens("test-navigation.full", "seats"));
+    std::puts("PASS MB-14 it stays as it is after a touch that came after the words, while the person types, in a call, and when she was asked to show another");
     return 0;
 }

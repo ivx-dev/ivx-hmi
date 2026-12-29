@@ -78,6 +78,9 @@ ScreenState ScreenPlugin::handle_call(const ScreenNow&, ScreenPluginState& s) { 
 ScreenAnswer ScreenPlugin::handle_call(const ScreenShow& m, ScreenPluginState& s) { return s.ask({ivx::Screen::Wish::Show, QString::fromUtf8(m.app)}); }
 ScreenAnswer ScreenPlugin::handle_call(const ScreenFold&, ScreenPluginState& s) { return s.ask({ivx::Screen::Wish::Fold}); }
 ScreenAnswer ScreenPlugin::handle_call(const ScreenSize& m, ScreenPluginState& s) { return s.ask({m.larger ? ivx::Screen::Wish::Larger : ivx::Screen::Wish::Smaller}); }
+ScreenAnswer ScreenPlugin::handle_call(const ScreenAttend& m, ScreenPluginState& s) {
+    return s.ask({ivx::Screen::Wish::Attend, QString::fromUtf8(m.app), QString::fromUtf8(m.view), QString::fromUtf8(m.cause), m.spoken_ms});
+}
 
 }  // namespace system_screen
 
@@ -303,6 +306,7 @@ public:
             mux_.register_call<system_screen_ScreenShow, system_screen_ScreenAnswer>(shown, screen_);
             mux_.register_call<system_screen_ScreenFold, system_screen_ScreenAnswer>(shown, screen_);
             mux_.register_call<system_screen_ScreenSize, system_screen_ScreenAnswer>(shown, screen_);
+            mux_.register_call<system_screen_ScreenAttend, system_screen_ScreenAnswer>(shown, screen_);
         } else if (version_) {
             ivx::log::say(ivx::log::Warn, "TIPC gives the screen no address: Nina shows nothing\n");
         }
@@ -406,7 +410,7 @@ private:
         return m;
     }
     static_assert(int(Screen::Place::Middle) == system_screen_ScreenPlace_ScreenPlace_SCREEN_MIDDLE);
-    static_assert(int(Screen::Outcome::AtItsLargest) + 1 == system_screen_ScreenOutcome_ScreenOutcome_SCREEN_AT_ITS_LARGEST);
+    static_assert(int(Screen::Outcome::Stays) + 1 == system_screen_ScreenOutcome_ScreenOutcome_SCREEN_STAYS);
 
     rt::TimerService timers_;
     rt::TipcMux mux_;

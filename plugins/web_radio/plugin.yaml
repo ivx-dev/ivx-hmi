@@ -1,7 +1,7 @@
 # The web radio as an installed plugin (IVX-HMI §19).
 name: web-radio
 id: 1                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.0
+version: 0.2.1
 category: services
 description: radio stations of the world, over the internet
 targets: [ivx]
@@ -9,6 +9,7 @@ needs: [ivx-view/2, web-view/1, audio-focus/1]
 # Its own stations', in this order (radio/Stations.cpp), and the directory where a person finds others by name (radio/Directory.h). Those
 # play from wherever they are.
 hosts: [ice2.somafm.com, stream.radioparadise.com, stream.srg-ssr.ch, de1.api.radio-browser.info]
+attention: none             # Nina plays, changes and stops it: that is heard, and brings no page of it onto the screen (nina-car port/attention.go)
 system:
   folders: [run, state]     # what plays on after a crash; what is liked and was heard, for good
   services:

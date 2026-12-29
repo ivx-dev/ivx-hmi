@@ -125,6 +125,13 @@ two together, so change both. The folder's `README.md` says which files are your
    specification of her plugins. A Nina that is too old for it says so (from nina-car 728b319 on). Raise it only when
    you use what a later form has: a higher number shuts out every car whose Nina is older.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
+   A deed of hers brings the plugin's page onto the screen by itself (`plugins/screen`). Where that is wrong, or a node of its menu
+   fits better, `plugin.yaml` says so at its top; IVI Core does not read it, and a Nina from before lets it be:
+
+   ```yaml
+   attention: none                # no deed of it: what it does is heard, or goes on behind the rest
+   attention: {boot_open: doors, next: none, seat_warm: {seat: {driver: seats/driver, passenger: seats/passenger}}}
+   ```
    **More than one of a thing** (a zone, a lamp): the things are one repeated message
    of the state, with a key (a bounded string or an enum). In `tools.yaml`, at the top,
    `things: {field: zones, key: name, kind: my_zone}`, the kind being a type of your `nina/rules/port.llp`; and

@@ -195,6 +195,7 @@ CMake's with `-DIVX_PANE_RULES=ON`, which is off as it stands and needs metis' r
 sign, and such a plugin opens in the middle. `pane_ui_test` does by touch what a person does. In the emulator F8 and F9 are two fingers on the pane ([`dials`](../dials/README.md)), by the
 compositor's own road. Not tried: a real finger.
 Nina asks for it by the plugin `screen` ([`ScreenByWord`](ScreenByWord.h), [`../plugins/screen`](../plugins/screen)), as a finger does, where that is installed.
+By the same class the page of a plugin comes up after a deed of hers that the plugin took, without a word of hers; when it does not, and what the log says: that plugin's README.
 
 ## What the log says of the layout
 

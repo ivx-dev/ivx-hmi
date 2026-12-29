@@ -22,6 +22,7 @@ enum ScreenOutcome {
     ScreenOutcome_SCREEN_NOT_SEEN = 4;
     ScreenOutcome_SCREEN_NOTHING_THERE = 5;
     ScreenOutcome_SCREEN_AT_ITS_LARGEST = 6;
+    ScreenOutcome_SCREEN_STAYS = 7;
 }
 
 message ScreenApp {
@@ -52,6 +53,13 @@ message ScreenShow {
 
 message ScreenFold {
     // empty body
+}
+
+message ScreenAttend {
+    string app = 1;
+    string view = 2;
+    string cause = 3;
+    uint32 spoken_ms = 4;
 }
 
 message ScreenSize {

@@ -34,6 +34,7 @@ void Dials::turn(Dial event) {
     own_ = true;
     const std::shared_ptr<void> done(nullptr, [this](void*) { own_ = false; });
     host_.use();
+    if (event != Dial::LeftBack && event != Dial::LeftForward) host_.touched();  // those two are the volume's
     if (host_.projection().dials != exp::Dials::None && host_.toPage(event)) return;
     if (event == Dial::LeftBack || event == Dial::LeftForward) {
         audio_.stepVolume(event == Dial::LeftForward ? 1 : -1);

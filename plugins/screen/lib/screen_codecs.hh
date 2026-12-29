@@ -53,6 +53,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_screen_ScreenFold)
 #define THEIA_CODEC_system_screen_ScreenSize
 THEIA_DECLARE_REMOTE_CODEC(system_screen_ScreenSize)
 #endif
+#ifndef THEIA_CODEC_system_screen_ScreenAttend
+#define THEIA_CODEC_system_screen_ScreenAttend
+THEIA_DECLARE_REMOTE_CODEC(system_screen_ScreenAttend)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `ScreenPlace` / `SCREEN_NOWHERE`
@@ -75,4 +79,5 @@ inline constexpr ScreenOutcome SCREEN_ONLY_PARKED = system_screen_ScreenOutcome_
 inline constexpr ScreenOutcome SCREEN_NOT_SEEN = system_screen_ScreenOutcome_ScreenOutcome_SCREEN_NOT_SEEN;
 inline constexpr ScreenOutcome SCREEN_NOTHING_THERE = system_screen_ScreenOutcome_ScreenOutcome_SCREEN_NOTHING_THERE;
 inline constexpr ScreenOutcome SCREEN_AT_ITS_LARGEST = system_screen_ScreenOutcome_ScreenOutcome_SCREEN_AT_ITS_LARGEST;
+inline constexpr ScreenOutcome SCREEN_STAYS = system_screen_ScreenOutcome_ScreenOutcome_SCREEN_STAYS;
 }  // namespace system_screen

@@ -48,6 +48,7 @@ using ScreenShow = system_screen_ScreenShow;
 using ScreenAnswer = system_screen_ScreenAnswer;
 using ScreenFold = system_screen_ScreenFold;
 using ScreenSize = system_screen_ScreenSize;
+using ScreenAttend = system_screen_ScreenAttend;
 
 
 
@@ -187,6 +188,9 @@ public:
                                             ScreenPluginState& s);
 
     ScreenAnswer handle_call(const ScreenSize& req,
+                                            ScreenPluginState& s);
+
+    ScreenAnswer handle_call(const ScreenAttend& req,
                                             ScreenPluginState& s);
 
 

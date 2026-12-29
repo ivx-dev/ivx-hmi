@@ -506,6 +506,18 @@ int main(int argc, char** argv) {
         for (const auto& card : shell.host.stack()) shell.host.close(card.toMap()["presentation"].toString(), "persona");
         QTest::qWait(60);
     }
+    // What follows a deed of hers (Attend) with navigation at the left: it keeps the pane. Over the middle it makes room, and has its
+    // width again after the rules' time (a second here), with the page under it.
+    CHECK(word({Wish::Show, "test-navigation"}, Outcome::Done) && place(after, "test-navigation") == Place::Left && word({Wish::Show, "home"}, Outcome::Done));
+    CHECK(word({Wish::Attend, "radio", {}, "a_deed"}, Outcome::Done) && place(after, "radio") == Place::Middle && place(after, "test-navigation") == Place::Left);
+    CHECK(word({Wish::Show, "home"}, Outcome::Done) && word({Wish::Larger}, Outcome::Done) && shell.layout.pane() == Size::Over);
+    CHECK(word({Wish::Attend, "radio", {}, "a_deed"}, Outcome::Done) && place(after, "radio") == Place::Middle && place(after, "test-navigation") == Place::Left);
+    CHECK(wait([&] { return place(vehicle->stands, "test-navigation") == Place::LeftLarge; }, 2500) && shell.host.active() == "radio.full");
+    CHECK(word({Wish::Attend, "radio", {}, "a_deed"}, Outcome::Done) && place(after, "radio") == Place::Middle);  // it is up, and was covered
+    CHECK(word({Wish::Show, "home"}, Outcome::Done));
+    for (const auto& card : shell.host.stack()) shell.host.close(card.toMap()["presentation"].toString(), "persona");
+    CHECK(wait([&] { return shell.host.stack().isEmpty(); }));
+    std::puts("PASS UI-PR-15 what follows a deed of hers comes up beside navigation, which keeps the left window and its width");
     CHECK(shell.host.stack().isEmpty() && sign("close") && is(Size::Folded) && word({Wish::Show, "test-radio"}, Outcome::Done) && word({Wish::Fold}, Outcome::Done));
     std::puts("PASS UI-PR-06 by a word: shown at the left or in the middle, larger, folded, Home; what is not there is said");
     parked(Car::Driving);

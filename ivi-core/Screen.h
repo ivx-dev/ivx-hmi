@@ -20,10 +20,14 @@ struct Screen {
     std::vector<App> apps;
     bool operator==(const Screen& o) const { return home == o.home && apps == o.apps; }
 
-    enum class Outcome { Done, NoSuchApp, OnlyParked, NotSeen, NothingThere, AtItsLargest };
+    enum class Outcome { Done, NoSuchApp, OnlyParked, NotSeen, NothingThere, AtItsLargest, Stays };
     struct Wish {
-        enum What { Show, Fold, Larger, Smaller } what = Show;  // all but the first: of what is at the left
+        // Fold, Larger, Smaller: of what is at the left. Attend: no word of hers, but what follows a deed of hers that was taken.
+        enum What { Show, Fold, Larger, Smaller, Attend } what = Show;
         QString app = {};
+        // Of Attend: the node of the plugin's menu (empty: its page as it stands), the tool, and how long ago the person said it.
+        QString view = {}, cause = {};
+        quint32 spokenMs = 0;
     };
     using Answer = std::function<void(Outcome, const Screen& after)>;  // called once, on the Qt thread
 };

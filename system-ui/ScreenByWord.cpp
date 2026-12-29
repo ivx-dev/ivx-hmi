@@ -46,6 +46,7 @@ bool ScreenByWord::stands(const QString& id) const {
 void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     if (so_) end(Screen::Outcome::NotSeen);  // a newer word
     answer_ = std::move(answer);
+    if (wish.what == Screen::Wish::Attend) return attend(wish);
     if (wish.what != Screen::Wish::Show) {
         const auto was = layout_.pane();
         const int wide = layout_.paneWidth();
@@ -87,6 +88,8 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     if (call.id.isEmpty()) call = called(QString(word).remove(article));
     const auto id = call.id, view = call.view;
     if (id.isEmpty()) return end(Screen::Outcome::NoSuchApp);
+    shown_.start();
+    showed_ = id;
     const auto* paged = features_.snapshot().settings();  // whose menu the settings have
     const auto whose = id == "settings" && paged ? paged->id : id;
     const auto there = [this, id, whose, view] { return stands(id) && (id == "home" || (id == "settings" && view.isEmpty()) || host_.view(whose) == view); };
@@ -107,6 +110,32 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
     look();
 }
 
+void ScreenByWord::attend(const Screen::Wish& wish) {
+    const auto* app = features_.snapshot().find(wish.app);
+    const auto* full = app ? app->first("full") : nullptr;
+    // A path that its menu does not have is its page as it stands, and so is none.
+    const auto view = full && app->hasView(wish.view) ? app->opening(wish.view) : QString();
+    const auto who = view.isEmpty() ? wish.app : wish.app + "/" + view;
+    const auto stays = [&](const char* why, Screen::Outcome outcome = Screen::Outcome::Stays) {
+        qInfo("ivx-system-ui: attention: not %s, after %s: %s", qPrintable(who), qPrintable(wish.cause), why);
+        end(outcome);
+    };
+    if (!full) return stays("it has no page", Screen::Outcome::NoSuchApp);
+    const auto* pane = app->first("pane");
+    if (host_.projection().call) return stays("a call has the screen");
+    if (typing()) return stays("the person types");
+    if (host_.touchedWithin(wish.spokenMs)) return stays("the person touched the screen after they spoke");
+    if (shown_.isValid() && shown_.elapsed() < wish.spokenMs && showed_ != wish.app) return stays("she was asked to show something else");
+    if (pane && pane->parkedOnly && host_.projection().car != exp::Car::Parked) return stays("only while the car is parked", Screen::Outcome::OnlyParked);
+    const auto there = [this, id = wish.app, view] { return stands(id) && (view.isEmpty() || host_.view(id) == view); };
+    if (there()) return stays("it is there already", Screen::Outcome::Done);
+    follows_ = who + ", after " + wish.cause;
+    so_ = there;
+    late_.start(Within);
+    host_.select(full->id, "nina", view.isEmpty() && host_.active() == full->id ? host_.view(wish.app) : view);
+    look();
+}
+
 void ScreenByWord::look() {
     if (auto screen = now(); !(screen == told_)) core_.tellScreen(told_ = std::move(screen));
     if (so_ && so_()) end(Screen::Outcome::Done);
@@ -115,6 +144,8 @@ void ScreenByWord::look() {
 void ScreenByWord::end(Screen::Outcome outcome) {
     late_.stop();
     so_ = nullptr;
+    if (const auto what = std::exchange(follows_, {}); !what.isEmpty())
+        qInfo("ivx-system-ui: attention: %s%s", qPrintable(what), outcome == Screen::Outcome::Done ? "" : ": it did not come up");
     if (const auto answer = std::exchange(answer_, nullptr)) answer(outcome, now());
 }
 

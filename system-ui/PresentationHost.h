@@ -9,6 +9,7 @@
 #include "LayoutManager.h"
 #include "PersonaComponent.h"
 #include "Registry.h"
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -108,6 +109,10 @@ public:
     bool leaveMarked();   // out of the card on the settings page; false: it stands in none
     bool toPage(Dial event);  // a plugin's page that has the dials takes it; false: it is for nobody there
     void use();  // the card that is up was used, if one is
+    // The person's hand was on the screen: a finger, a dial that moves something there, a step on Nina's window. What follows a
+    // word of theirs by itself (ScreenByWord) gives way to a hand that came after the word.
+    void touched() { hand_.start(); }
+    bool touchedWithin(qint64 ms) const { return down_ || (hand_.isValid() && hand_.elapsed() < ms); }
 
     // The persona component, if any: persona decisions are acknowledged once its
     // window confirms the latest placement, failed (and the layout reverted) when
@@ -221,6 +226,7 @@ private:
     bool down_ = false;  // a finger: nothing moves under it but a picture that may not be shown, and a call
     QString leaving_;    // it goes from the pane to the middle: until it is there it is seen where it was
     QString reported_;   // the last line of the layout
+    QElapsedTimer hand_;  // since the last touch
     double back_ = 0;    // after so many seconds the left window takes its width again; 0: there are no rules for it
     void report();
     bool covered_ = false;  // the left window is over the middle: what is there is hidden, and stays what it is

@@ -11,3 +11,6 @@ system_screen.ScreenApp.app   max_size:48
 system_screen.ScreenApp.name   max_size:48
 system_screen.ScreenState.apps   max_count:24
 system_screen.ScreenShow.app   max_size:48
+system_screen.ScreenAttend.app   max_size:48
+system_screen.ScreenAttend.view   max_size:64
+system_screen.ScreenAttend.cause   max_size:48
