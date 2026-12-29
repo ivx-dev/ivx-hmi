@@ -67,7 +67,8 @@ view:
   qml: Tuner.View            # the module in the library's resources
   icon: radio
   order: 40                     # default 100
-  launcher: true                # default; needs a full presentation
+  launcher: true                # default; needs a full presentation. false: no button in the top bar; its card on Home, Nina, or its
+                                # settings lead to its page, and one with neither menu_of nor configure says in the settings how it is (below)
   restart: true                 # only with a library beside its view that is linked never to be unloaded (a type of Qt's, threads): another
                                 # version of it comes with a new start of the System UI, not in place. plugins/plugin.cmake refuses one that does not say it
   menu:                         # its menu, a tree (ivx-docs IVX-HMI-VIEW §3): the root is the plugin; a node a button in its launcher's ellipse
@@ -77,6 +78,8 @@ view:
       - {id: charging, name: Charging, card: false, items: [{id: limit, name: Limit}]}
                                 # a page that comes to show another node by itself (its doors opened by Nina's word) asks for it,
                                 # model.askView("doors"): the shell moves page and menu together, only while its full page is up
+  configure: driver             # the node of its menu that its own settings are on: Settings, Plugins has a button of its name. With
+                                # launcher: false the menu is reached there alone; an IVI Core before 29 December 2026 refuses the two together
   # views: [{id, name, icon}] and default_view: of before, read as a menu of one level (the default view first, the root without a page)
   # menu_of: {plugin: agenda, under: "", id: timers, name: Timers, icon: timer}   # with launcher: false: its full page is a node of another's
                                 # tree, under the node of that path (empty: the root); view_of of before is one under the root
@@ -117,6 +120,18 @@ unit: mpd.service
 socket: unix:///run/mpd/socket
 audio: {role: Music}
 ```
+
+## A page that comes by itself
+
+What a view says in its state map beside what its own QML reads, all optional; a shell that does not know a key lets it be:
+
+| Key | |
+|---|---|
+| `visit` | the number of what is there now, for a plugin that shows what is connected to the car and goes again (Android Auto: a phone by its cable): above 0 and another for each, 0 while nobody is there. The System UI brings its page up once for each and takes it away at its end, its card is on Home only while it lasts, and Nina is told that nothing is there (`system-ui/README.md`) |
+| `holds` | true: its page is not covered by one that comes by itself (a call that rings or runs) |
+| `headline`, `advice`, `offer: {call, name}` | how it is, in a sentence and another, and an operation without arguments that a person may press: what Settings says of a plugin without a button in the bar |
+
+They are the view's words, not the manifest's: a manifest with a key that an older IVI Core does not know is refused.
 
 ## Two roots, and what the image says of itself
 
@@ -211,8 +226,9 @@ card may have one button of Core's at the end of its line, and then stands over 
   `ivx.js` and `nina.js` (of a card that Nina serves) run before it begins, with `before: FILE` a file of the plugin's own too: so a finished page that
   knows nothing of the car can be shown and nothing in it be changed. It alone
   may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and, where one's settings are a node of its own
-  menu (`view.configure`), has that node's name (`panel: {name}`) and has it opened (`{name, open: true}`: `{done}`). Of a plugin whose own page is opened from Settings alone (`view.launcher: false`) it has the
-  `state` too, and may call what that page may, without arguments (`{name, call: OPERATION}`): so Settings says how the Google account is. And it hears `point` when Configure is pressed elsewhere.
+  menu (`view.configure`), has that node's name (`panel: {name}`) and has it opened (`{name, open: true}`: `{done}`). Of a plugin without a button in the bar (`view.launcher: false`) and without such a node it has the
+  `state` too, and may call what that page may, without arguments (`{name, call: OPERATION}`): so Settings says how the Google account is, and of any other its `headline` and `advice`, with a button
+  for what it offers (`offer: {call, name}`). And it hears `point` when Configure is pressed elsewhere.
   Its plugin may have a `menu` with `launcher: false`: the top bar's Settings has it. `ivx.view` says which node is shown, and `ivx.look({view})` asks for one.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.

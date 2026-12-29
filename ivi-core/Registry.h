@@ -103,6 +103,13 @@ public:
     const PluginProcess* process(const QString& id) const;
     // Something of the plugin goes on (it plays, waits); none: not known.
     std::optional<bool> goesOn(const QString& id) const;
+    // What the plugin's view says in its state map of what comes and goes (README.md, "A page that comes by itself"): the number
+    // of the visit that lasts, 0 while nobody is there or it was given up, none for a plugin that does not say it. `start` is of
+    // the process whose number it is.
+    struct Visit { quint64 number = 0; QString start; };
+    std::optional<Visit> visit(const QString& id) const;
+    bool holds(const QString& id) const;   // `holds`: its page is not covered by what comes by itself (a call)
+    bool seen(const QString& id) const;    // its state has been read, or it is known not to come
     // Why Nina does not take this plugin, in her words, as its process has it from her; empty: she does, or is not there.
     QString ninaRefuses(const QString& id) const;
     // The on-screen keyboard's voice key, for Nina's core (PluginNodes.h).
@@ -147,6 +154,7 @@ private:
     std::map<uint32_t, QString> refused_;  // those that Nina does not take, with her words
     struct Entry;
     Entry* find(const QString& id) const;
+    bool inner(const Entry& entry) const;
     Found admit(const QString& path, const QString& name, const Platform& offered);  // reads one plugin, and takes it
     void readAgain(const QString& name, Changed done);
     bool lasting(const QString& name) const;                   // its view.restart: it is neither exchanged nor let go while this runs

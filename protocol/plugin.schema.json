@@ -372,6 +372,15 @@
                     "not": {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}}
                   }
                 }
+              },
+              {
+                "$comment": "Or that of a plugin whose menu is opened from its settings: configure names the node.",
+                "required": ["launcher", "configure"],
+                "not": {"anyOf": [{"required": ["menu_of"]}, {"required": ["view_of"]}]},
+                "properties": {
+                  "launcher": {"const": false},
+                  "presentations": {"contains": {"properties": {"kind": {"const": "full"}}, "required": ["kind"]}}
+                }
               }
             ]
           }

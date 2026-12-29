@@ -215,6 +215,10 @@ int main() {
         {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A}]}\n  views: [{id: b, name: B, icon: b}]", "view.menu, or views and default_view of before, not both"},
         {"  launcher: true", "  launcher: false\n  menu: {items: [{id: a, name: A}]}", "view.menu is of a plugin with a launcher"},
         {"  launcher: true", "  launcher: true\n  configure: a", "view.configure needs view.menu"},
+        {"  launcher: true", "  launcher: false\n  configure: a", "view.configure needs view.menu"},
+        {"  launcher: true", "  launcher: false\n  views: [{id: a, name: A, icon: a}]\n  configure: b", "view.configure needs view.menu"},
+        {"  launcher: true", "  launcher: false\n  menu: {items: [{id: a, name: A}]}\n  configure: b", "view.configure is not a node of view.menu"},
+        {"  launcher: true", "  launcher: false\n  menu: {items: [{id: a, name: A}]}\n  configure: a\n  menu_of: {plugin: agenda, id: t, name: T}", "view.menu is of a plugin with a launcher"},
         {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A}]}\n  configure: b", "view.configure is not a node of view.menu"},
         {"  launcher: true", "  launcher: true\n  menu: {items: [{id: a, name: A}]}\n  configure: [a]", "view.configure is not valid"},
         {"  launcher: true", "  launcher: false\n  menu_of: {plugin: agenda, under: Calendar, id: t, name: T}", "view.menu_of.under is not valid"},
@@ -240,6 +244,10 @@ int main() {
     const auto groups = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  menu: {card: false, items: [{id: a, name: A}, {id: b, name: B}]}").replace("kind: full", "kind: settings"));
     if (groups.outcome != PluginRead::Loaded) qCritical() << groups.reason;
     CHECK(groups.outcome == PluginRead::Loaded && groups.manifest.ui["launcher"] == false && groups.manifest.ui["menu"].toObject()["items"].toArray().size() == 2);
+    // A plugin without a button in the bar whose menu is opened from its settings.
+    const auto configured = read(QByteArray(good).replace("  launcher: true", "  launcher: false\n  menu: {items: [{id: a, name: A}]}\n  configure: a"));
+    if (configured.outcome != PluginRead::Loaded) qCritical() << configured.reason;
+    CHECK(configured.outcome == PluginRead::Loaded && configured.manifest.ui["launcher"] == false && configured.manifest.ui["configure"] == "a");
     // The menu (IVX-HMI-VIEW §3): a tree given on as written, each node's card said; views and default_view of before read as a tree
     // of one level, the default view first and the root without a page; view_of as a menu_of under the root.
     const auto tree = read(QByteArray(good).replace("  launcher: true", "  launcher: true\n  menu:\n    card: false\n    items:\n"

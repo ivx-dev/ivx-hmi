@@ -579,6 +579,24 @@ std::optional<bool> Registry::goesOn(const QString& id) const {
     return entry && entry->node ? entry->node->goesOn() : std::nullopt;
 }
 
+std::optional<Registry::Visit> Registry::visit(const QString& id) const {
+    const auto* entry = find(id);
+    const auto said = entry && entry->node ? entry->node->state().value("visit") : QVariant();
+    if (!said.isValid()) return std::nullopt;
+    const bool ended = entry->node->link() == "stopped" || entry->node->link() == "failed";
+    return Visit{ended ? 0 : said.toULongLong(), entry->node->start()};
+}
+
+bool Registry::holds(const QString& id) const {
+    const auto* entry = find(id);
+    return entry && entry->node && entry->node->available() && entry->node->state().value("holds").toBool();
+}
+
+bool Registry::seen(const QString& id) const {
+    const auto* entry = find(id);
+    return !entry || !entry->node || entry->node->link() != "connecting";
+}
+
 QString Registry::ninaRefuses(const QString& id) const {
     const auto* entry = find(id);
     const auto at = entry && entry->plugin ? refused_.find(entry->plugin->id) : refused_.end();
@@ -618,7 +636,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
             p.state = "Nina does not take it";
             p.why = why;
         }
-        p.settings = shown && (!entry->plugin->settings.isEmpty() || entry->plugin->ui.contains("configure"));  // Core draws the card of the first
+        p.settings = shown && (!entry->plugin->settings.isEmpty() || entry->plugin->ui.contains("configure") || inner(*entry));  // Core draws the card of the first
         for (const auto& one : entry->plugin->ui["presentations"].toArray()) p.settings |= shown && one.toObject()["kind"] == "settings";
     }
     std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
@@ -730,10 +748,18 @@ QString Registry::titled(const QString& plugin) const {
     return nodes_ ? nodes_->titled(plugin) : QString();
 }
 
+// One without a button in the bar, whose page is its own and not one of its settings: they are where a person reads how it is.
+bool Registry::inner(const Entry& entry) const {
+    const auto& ui = entry.plugin->ui;
+    if (ui["launcher"] != false || ui.contains("configure") || ui.contains("menu_of")) return false;
+    for (const auto& one : ui["presentations"].toArray()) if (one.toObject()["kind"] == "full") return true;
+    return false;
+}
+
 // What a person can set of a plugin: its model's settings with their words in `declared`, and in `panel` the node of its own menu that it
 // says its settings are on (view.configure), by the node's name, for a button. `open`: that node is to be opened, which the shell does.
-// One whose page is opened from Settings alone (view.launcher: false) has its `state` there too, as its own page has it, and `call`: an
-// operation of that page, without arguments.
+// One without a button in the bar (view.launcher: false) and without such a node has its `state` there too, as its own page has it, and
+// `call`: an operation of that page, without arguments.
 bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin || entry->plugin->name != given["name"].toString()) continue;
@@ -756,9 +782,7 @@ bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
                     }
         }
         auto* model = qobject_cast<NodeModel*>(entry->model.get());
-        bool full = false;
-        for (const auto& one : entry->plugin->ui["presentations"].toArray()) full |= one.toObject()["kind"] == "full";
-        const bool inner = model && full && entry->plugin->ui["launcher"] == false && (entry->state == State::Ready || entry->state == State::Active);
+        const bool inner = model && this->inner(*entry) && (entry->state == State::Ready || entry->state == State::Active);
         if (given.contains("call")) return inner && model->ask(given["call"].toString(), {}, std::move(answer));
         if (entry->plugin->settings.isEmpty()) {
             if (panel.isEmpty() && !inner) return false;

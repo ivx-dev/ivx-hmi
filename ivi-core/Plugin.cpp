@@ -235,7 +235,9 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     if (menu) {
         // The page of the settings has its menu at the top bar's Settings, and no launcher of its own.
         const bool settings = kinds.contains("settings") && !kinds.contains("full");
-        if (!settings && !launcher.toBool(true)) throw Refusal("view.menu is of a plugin with a launcher");
+        // Nor has one whose menu is opened from its settings (`configure`): its pages are no button of the top bar.
+        const bool configured = view.contains("configure") && !view.contains("menu_of") && !view.contains("view_of");
+        if (!settings && !launcher.toBool(true) && !configured) throw Refusal("view.menu is of a plugin with a launcher");
         if (!settings && !kinds.contains("full")) throw Refusal("view.menu needs a full presentation");
         each(*menu);
         out["menu"] = *menu;
