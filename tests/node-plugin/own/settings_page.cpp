@@ -368,7 +368,7 @@ int main(int argc, char** argv) {
     CHECK(js("(r => r.bottom <= 138 && r.height >= 48)(document.activeElement.parentElement.querySelector('.go').getBoundingClientRect())") == "true" && js("T.faults()") == "none" && grab("typing"));
     js("(document.activeElement.select(), 1)");
     CHECK(core.ask("type Mill") == "ok" && says("document.activeElement.value", "Mill"));
-    js("(ivx.dispatchEvent(new CustomEvent('others')), 1)");   // what comes meanwhile takes nothing from under the fingers
+    js("(ivx.call('settings_of', {name: 'navigation', set: {far: 130}}).then(() => ivx.dispatchEvent(new CustomEvent('others'))), 1)");   // what comes meanwhile takes nothing from under the fingers
     pause(2500);
     CHECK(js("document.activeElement.value") == "Mill" && core.ask("touch settings " + js("(r => [r.x + r.width / 2, r.y + r.height / 2].join(' '))(document.activeElement.parentElement.querySelector('.go').getBoundingClientRect())")) == "ok");
     CHECK(says("sent.filter(s => s.includes('home')).at(-1)", "{\"name\":\"navigation\",\"set\":{\"home\":\"Mill\"}}") && says("document.querySelector('#card .head').checkVisibility()", "true") && says("document.querySelector('[data-text=\"navigation.home\"]').value", "Mill"));
