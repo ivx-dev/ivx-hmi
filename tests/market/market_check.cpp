@@ -319,6 +319,29 @@ int main(int argc, char** argv) {
     shop.put("known", {shop.version("known", "1.0.0", {}, {{"keys", QJsonArray{"system.address_families", "system.units"}}})});
     CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("known")["version"] == "1.0.0" && offered("known")["why"] == "");
     shop.take("known");
+    // A person is files alone: one package for every car, whatever its interface, Qt and machine. Another plugin is never offered so.
+    const auto files = [&](const QByteArray& name, const char* machine, const QStringList& without) {
+        auto v = shop.version(name, "1.0.0", "id: 7\nkind: persona\nprovides: {persona: elio}\n");
+        auto package = v["packages"].toArray()[0].toObject();
+        package["machine"] = machine;
+        v["packages"] = QJsonArray{package};
+        for (const auto& key : without) v.remove(key);
+        shop.put(name, {v});
+        return shop.publish() && done(ask("refresh"), "up to date");
+    };
+    CHECK(files("persona-elio", "any", {"interface", "qt"}) && done(ask("install", "persona-elio"), "persona-elio 1.0.0 installed") && done(ask("remove", "persona-elio"), "removed"));
+    CHECK(files("persona-elio", "any", {}) && offered("persona-elio")["why"] == "it has no package for this car");
+    CHECK(files("persona-elio", "any", {"qt"}) && offered("persona-elio")["version"] == "");
+    CHECK(files("persona-elio", Here, {"interface", "qt"}) && offered("persona-elio")["why"] == "it has no package for this car");
+    // A small picture in the listing is told before anything is installed; what is none is left out, and stops nothing.
+    QByteArray picture = "RIFF....WEBPVP8X....";
+    for (int one : {0, 0, 0, 0, 127, 0, 0, 127, 0, 0}) picture += char(one);
+    const auto pictured = [&](const QByteArray& bytes) {
+        shop.put("persona-elio", {shop.version("persona-elio", "1.0.0")}, {{"avatar", QString::fromLatin1(bytes.toBase64())}});
+        return shop.publish() && done(ask("refresh"), "up to date") && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio") : QJsonObject{{"avatar", "not offered"}};
+    };
+    CHECK(QByteArray::fromBase64(pictured(picture)["avatar"].toString().toLatin1()) == picture && !pictured("no picture").contains("avatar"));
+    shop.take("persona-elio");
     std::puts("PASS MK-03 what does not fit, is not listed, is another file or comes while the car is not parked is refused before anything is laid");
 
     // MK-04: install, update, remove.

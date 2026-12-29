@@ -147,6 +147,7 @@ int main(int argc, char** argv) {
     const struct { QByteArray text; const char* why; } stricter[] = {
         {"name: test-radio\ntargets: [ivx]\nversion: 0.1\n", "a version that YAML reads as a number is no version"},
         {"name: test-radio\ntargets: [ivx]\ndescription: [a]\n", "a description that is no text is none"},
+        {"name: test-radio\ntargets: [ivx]\navatar: other.webp\n", "a picture of another name is none"},
         {"name: test-radio\ntargets: [ivx]\ncategory: 7\n", "a category that is no text is none"},
         {QByteArray(good).replace(launcher, "  launcher: false\n  menu_of: {plugin: agenda, under: 7, id: a, name: A}"), "under, no text, is the root"},
         {"name: a-name-of-more-than-31-characters\ntargets: [ivx]\n", "PluginAttach.name holds 31: its process is never known"},

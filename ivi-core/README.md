@@ -131,7 +131,9 @@ plugins:                        # absent: nothing is installed here
 ```
 
 `kind: persona` is somebody who may stand in for Nina: files that she reads, with an `id` and
-`provides: {persona: NAME}`, named `persona-NAME`. It has no view, system part, host or setting; Core skips it.
+`provides: {persona: NAME}`, named `persona-NAME`. It has no view, system part, host or setting; Core lists it as ready and starts
+nothing: one that comes, changes or goes needs no restart. `avatar: avatar.webp` names a plugin's small picture, which the settings page has at
+`/-/avatar/PLUGIN`, and a person's large one at `/-/face/NAME/FACE` (`web/WebPages.cpp`).
 
 A refusal names its reason on stderr, and holds back only that plugin. `needs`
 and `system.services` are checked at discovery and again at each activation.

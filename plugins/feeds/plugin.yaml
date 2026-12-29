@@ -3,6 +3,7 @@ id: 6                      # ivx manifests/addresses.yaml: the instance of its n
 version: 0.2.0
 category: services/information
 description: the news of four publishers, as they publish it
+avatar: avatar.webp
 targets: [ivx]
 needs: [ivx-view/2]
 # The publishers, all of them (news/News.cpp). It asks these and no other; nothing of the person's goes out.

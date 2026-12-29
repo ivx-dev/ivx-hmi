@@ -59,6 +59,7 @@ QStringList pluginRoots(const QString& image, const QString& installed, const De
 
 struct PluginManifest {
     QString name, version, category, about;  // about: `description`
+    QString avatar;  // the file of its small picture; empty: it has none, or none that is as it should be
     bool preinstalled = false, removable = true;  // the first bundle has it; a person may remove it (README, the marketplace)
     uint32_t id = 0;  // of its node: the instance of its address (ivx manifests/addresses.yaml); 0: it has none
     QString web;        // the folder web/ of its page (WebPages.h); which of `ui.presentations` are the page: `web`. Empty: all are QML
@@ -94,6 +95,9 @@ struct ViewForm {
 ViewForm viewForm(const QString& folder, const QString& module = {});
 // Where a version's QML is among the process's resources, without the colon or qrc: before it.
 QString viewFolder(const PluginManifest& plugin);
+
+// A plugin's small picture (`avatar: avatar.webp`): a still WebP of 128 x 128, of at most 16 KiB.
+bool isAvatar(const QByteArray& bytes);
 
 // The keys under a plugin.yaml's `system` that this IVI Core reads (Plugin.cpp).
 QStringList systemKeys();

@@ -57,9 +57,10 @@ def plugin_folder(name, plugin, package, protos, view = None, nina = [], web = [
         visibility = ["//visibility:public"],
     )
     keys = str(Label("//bazel:settings_keys.sh"))
+    avatar = native.glob(["avatar.webp"], allow_empty = True)  # its small picture (protocol/README.md)
     native.genrule(
         name = name,
-        srcs = ["plugin.yaml"] + ([view] if view else []) + ["messages.binpb", "bounds.options", keys] + settings + nina + web,
+        srcs = ["plugin.yaml"] + ([view] if view else []) + ["messages.binpb", "bounds.options", keys] + avatar + settings + nina + web,
         outs = [name + ".tar"],
         cmd = """
             set -eu
@@ -71,9 +72,10 @@ def plugin_folder(name, plugin, package, protos, view = None, nina = [], web = [
             for f in {web}; do t=/$$f; t=$$to/web/$${{t##*/web/}}; mkdir -p $$(dirname $$t); cp -L $$f $$t; done
             [ ! -d $$to/nina ] || cp -L $(execpath messages.binpb) $(execpath bounds.options) $$to/nina/
             install -m 0644 $(execpath plugin.yaml) $$to/plugin.yaml
+            {avatar}
             {view}
             tar -C $$dir --sort=name --owner=0 --group=0 --mtime=@0 --mode=u+rw,go+r-w -cf $@ {plugin}
             rm -r $$dir
-        """.format(keys = keys, plugin = plugin, view = "if readelf -dW $(execpath %s) | grep -q NODELETE && ! grep -q '^  restart: true' $(execpath plugin.yaml); then echo '%s: its view stays in the System UI (nodelete), and plugin.yaml does not say restart: true' >&2; exit 1; fi; v=$$(sed -n 's/^version: *\"\\{0,1\\}\\([A-Za-z0-9.+_-]*\\).*/\\1/p' $(execpath plugin.yaml)); [ -n \"$$v\" ]; install -D -m 0644 $(execpath %s) $$to/view/$$(uname -m)/$$v/$$(basename $(execpath %s))" % (view, plugin, view, view) if view else "", settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina]), web = " ".join(["$(execpath %s)" % f for f in web])),
+        """.format(keys = keys, plugin = plugin, avatar = "install -m 0644 $(execpath avatar.webp) $$to/avatar.webp" if avatar else "", view = "if readelf -dW $(execpath %s) | grep -q NODELETE && ! grep -q '^  restart: true' $(execpath plugin.yaml); then echo '%s: its view stays in the System UI (nodelete), and plugin.yaml does not say restart: true' >&2; exit 1; fi; v=$$(sed -n 's/^version: *\"\\{0,1\\}\\([A-Za-z0-9.+_-]*\\).*/\\1/p' $(execpath plugin.yaml)); [ -n \"$$v\" ]; install -D -m 0644 $(execpath %s) $$to/view/$$(uname -m)/$$v/$$(basename $(execpath %s))" % (view, plugin, view, view) if view else "", settings = " ".join(["$(execpath %s)" % f for f in settings]), nina = " ".join(["$(execpath %s)" % f for f in nina]), web = " ".join(["$(execpath %s)" % f for f in web])),
         visibility = ["//visibility:public"],
     )

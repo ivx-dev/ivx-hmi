@@ -26,7 +26,7 @@ std::optional<QJsonObject> askMarket(const QJsonObject& request, int ms) {
     using Clock = std::chrono::steady_clock;
     const auto until = Clock::now() + std::chrono::milliseconds(ms);
     QByteArray all;
-    for (char some[4096]; all.size() < 1 << 20;) {
+    for (char some[4096]; all.size() < 4 << 20;) {
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Clock::now()).count();
         pollfd on{socket.fd, POLLIN, 0};
         if (left <= 0 || ::poll(&on, 1, int(left)) <= 0) return QJsonObject();

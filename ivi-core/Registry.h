@@ -113,6 +113,8 @@ public:
 
     // The plugins as the Plugins card has them, by their names.
     std::vector<CarPlugin> carPlugins() const;
+    // WebPages::Pictures: a plugin's small picture, of its folder, else of the marketplace; with `face`, the person's of that plugin.
+    QByteArray picture(const QString& plugin, const QString& face = {}) const;
     bool settingsOf(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer);  // WebPages::Other
 
 signals:
@@ -148,6 +150,7 @@ private:
     QStringList roots_;
     struct Refused { CarPlugin plugin; };
     std::map<QString, Refused> turnedAway_;  // read and refused, by the folder's name
+    std::map<QString, PluginManifest> persons_;  // `kind: persona`: Nina reads them; here they are in the car's list, and nothing else
     std::map<QString, std::unique_ptr<Entry>> entries_;
     quint64 generations_ = 0;
     QStringList withheld_;

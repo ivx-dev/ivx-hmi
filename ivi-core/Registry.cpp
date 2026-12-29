@@ -364,6 +364,8 @@ Registry::Found Registry::admit(const QString& path, const QString& name, const 
             read.outcome = PluginRead::Refused;
             read.reason = reason;
         };
+        const bool person = !plugin.persona.isEmpty() && read.outcome == PluginRead::Skipped;
+        if (const auto missing = person ? unmet(plugin, offered) : QString(); !missing.isEmpty()) refuse(missing);
         if (read.outcome == PluginRead::Loaded) {
             // The module's name is its place in the process's resources: one owner each.
             const auto taken = [&](const auto& entry) { return entry.second->plugin && entry.second->plugin->qml == plugin.qml; };
@@ -386,8 +388,10 @@ Registry::Found Registry::admit(const QString& path, const QString& name, const 
             own_.push_back(plugin);
         }
         turnedAway_.erase(name);
+        persons_.erase(name);
+        if (person && read.outcome == PluginRead::Skipped) persons_[name] = plugin;
         if (read.outcome == PluginRead::Refused)
-            turnedAway_[name] = {{name, plugin.version, plugin.category.isEmpty() ? QStringLiteral("skills") : plugin.category, plugin.about, "refused", read.reason, false, false, plugin.removable}};
+            turnedAway_[name] = {{name, plugin.version, plugin.category.isEmpty() ? QStringLiteral("skills") : plugin.category, plugin.about, "refused", read.reason, false, false, plugin.removable, plugin.avatar}};
         return {name, read.outcome, read.reason};
 }
 
@@ -402,7 +406,7 @@ void Registry::reach() {
 }
 
 void Registry::add(const QString& name, Changed done) {
-    if (find(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });
+    if (find(name) || persons_.count(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });
     readAgain(name, std::move(done));
 }
 
@@ -415,6 +419,7 @@ void Registry::readAgain(const QString& name, Changed done) {
     const auto found = admit(dir->path, name, platform_());
     reach();
     notify();
+    if (persons_.count(name)) return say({});  // nothing of it is shown or starts
     if (found.outcome != PluginRead::Loaded) return say(found.reason);
     find(name)->ready = std::move(done);
     initialize(name);
@@ -438,7 +443,7 @@ void Registry::stays(const QString& name, const Changed& done) {
 
 void Registry::replace(const QString& name, Changed done) {
     auto* entry = find(name);
-    if (!entry && turnedAway_.count(name)) return readAgain(name, std::move(done));  // the version before was refused
+    if (!entry && (turnedAway_.count(name) || persons_.count(name))) return readAgain(name, std::move(done));  // the version before was refused, or is files
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
     if (entry->plugin->restart) return stays(name, done);
@@ -456,7 +461,7 @@ void Registry::replace(const QString& name, Changed done) {
 
 void Registry::takeOut(const QString& name, Changed done) {
     auto* entry = find(name);
-    if (!entry && turnedAway_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
+    if (!entry && turnedAway_.erase(name) + persons_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
     if (entry->plugin->restart) return stays(name, done);
@@ -474,6 +479,7 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, Platf
     platform_ = std::move(platform);
     roots_ = roots;
     turnedAway_.clear();
+    persons_.clear();
     const auto offered = platform_();
     QList<Found> found;
     for (const auto& dir : pluginDirs(roots))
@@ -576,9 +582,10 @@ std::vector<CarPlugin> Registry::carPlugins() const {
     const auto add = [&](const PluginManifest& m) -> CarPlugin& {
         // A plugin that names no branch of the card: it is under Services when it reaches outside, else under Skills.
         const auto category = !m.category.isEmpty() ? m.category : m.hosts.isEmpty() ? QStringLiteral("skills") : QStringLiteral("services");
-        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable});
+        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable, m.avatar});
     };
     for (const auto& m : own_) add(m);
+    for (const auto& [name, m] : persons_) add(m);
     for (const auto& [name, refused] : turnedAway_) all.push_back(refused.plugin);
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin) continue;
@@ -692,6 +699,19 @@ quint64 Registry::generation(const QString& id) const {
     return entry ? entry->generation : 0;
 }
 
+QByteArray Registry::picture(const QString& plugin, const QString& face) const {
+    static const QRegularExpression folder("\\A[a-z][a-z0-9-]*\\z");
+    QString path;
+    if (face.isEmpty()) {
+        for (const auto& one : carPlugins()) if (one.name == plugin) path = one.avatar;
+        if (path.isEmpty()) return nodes_ ? nodes_->offered(plugin) : QByteArray();
+    } else if (persons_.count(plugin) && folder.match(face).hasMatch()) {
+        for (const auto& dir : pluginDirs(roots_)) if (dir.name == plugin && !dir.shadowed) path = dir.path + "/" + face + "/neutral.webp";
+    }
+    QFile file(path);
+    return !path.isEmpty() && !QFileInfo(path).isSymLink() && file.size() < 1 << 20 && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
 bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin || entry->plugin->name != given["name"].toString() || entry->plugin->settings.isEmpty()) continue;
@@ -737,7 +757,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         entry->moving->setProperty("kind", kind);
         entry->moving->setVisible(true);
     } else {
-        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), [this](const auto& given, auto answer) { return settingsOf(given, std::move(answer)); }, &why)
+        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), [this](const auto& given, auto answer) { return settingsOf(given, std::move(answer)); }, [this](const auto& plugin, const auto& face) { return picture(plugin, face); }, &why)
                           : component->createWithInitialProperties(given));
         if (moves && entry->state == before) entry->moving.reset(qobject_cast<QQuickItem*>(object.release()));
     }

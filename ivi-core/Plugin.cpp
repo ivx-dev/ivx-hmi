@@ -256,6 +256,26 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
 
 }  // namespace
 
+bool isAvatar(const QByteArray& bytes) {
+    constexpr qsizetype Most = 16 << 10;
+    constexpr int Side = 128;
+    if (bytes.size() < 30 || bytes.size() > Most || !bytes.startsWith("RIFF") || bytes.mid(8, 4) != "WEBP") return false;
+    const auto at = [&](int n) { return int(uchar(bytes[n])); };
+    const auto kind = bytes.mid(12, 4);
+    int width = 0, height = 0;  // as the format has them, by its three kinds
+    if (kind == "VP8 " && bytes.mid(23, 3) == "\x9d\x01\x2a") {
+        width = (at(26) | at(27) << 8) & 0x3fff;
+        height = (at(28) | at(29) << 8) & 0x3fff;
+    } else if (kind == "VP8L" && at(20) == 0x2f) {
+        width = 1 + (at(21) | (at(22) & 0x3f) << 8);
+        height = 1 + (at(22) >> 6 | at(23) << 2 | (at(24) & 0x0f) << 10);
+    } else if (kind == "VP8X" && !(at(20) & 0x02)) {  // that one moves
+        width = 1 + (at(24) | at(25) << 8 | at(26) << 16);
+        height = 1 + (at(27) | at(28) << 8 | at(29) << 16);
+    }
+    return width == Side && height == Side;
+}
+
 // The keys under `system` that this IVI Core reads; any other is refused. A plugin that uses one younger than the interface number
 // is offered only to a car that knows it (market/Market.cpp), and its package asks for it (meta-ivx ivx-plugin-interface.bbclass reads
 // this list from here, so it stays a list of words on one line).
@@ -285,6 +305,12 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
             *into = root[key].toBool();
         }
         if (!m.removable && !m.preinstalled) throw Refusal("removable: false is of a plugin that is preinstalled");
+        m.category = root["category"].toString();
+        m.about = root["description"].toString().simplified();
+        // It never stops a plugin: one that is not as it should be is not there.
+        if (QFile picture(dir.filePath() + "/avatar.webp"); root["avatar"] == "avatar.webp" && !QFileInfo(picture).isSymLink() && picture.size() < 1 << 20 &&
+            picture.open(QIODevice::ReadOnly) && isAvatar(picture.readAll()))
+            m.avatar = picture.fileName();
         if (root["kind"] == "persona") {
             m.persona = string(object(root["provides"], "provides", {"persona"}), "persona", "provides.", Name);
             if (m.name != "persona-" + m.persona) throw Refusal("a persona's name is persona- and provides.persona");
@@ -295,8 +321,6 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
             m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
             return {PluginRead::Skipped, "a persona: Nina reads it", m};
         }
-        m.category = root["category"].toString();
-        m.about = root["description"].toString().simplified();
         if (root.contains("served_by")) {
             m.own = string(root, "served_by", "", "nina|ivi-core") == "ivi-core";
             if (!m.id) throw Refusal("served_by: id is missing");

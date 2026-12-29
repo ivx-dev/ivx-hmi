@@ -170,7 +170,7 @@ public:
                          why.isEmpty() ? "" : ": ", out.said);
             return out;
         };
-        node_.state().market = [] {
+        node_.state().market = [this] {
             system_ivi_core_CarMarket m{};
             m.has_doing = m.has_last = true;
             const auto now = askMarket({{"do", "now"}}, 2000);
@@ -193,6 +193,13 @@ public:
                 to.done = from["done"].toBool();
                 put(to.said, from["said"].toString());
             };
+            std::map<QString, QByteArray> pictures;
+            for (const auto one : (*now)["plugins"].toArray())
+                if (const auto p = one.toObject(); p.contains("avatar")) pictures[p["name"].toString()] = QByteArray::fromBase64(p["avatar"].toString().toLatin1());
+            {
+                const std::lock_guard lock(mutex_);
+                pictures_ = std::move(pictures);
+            }
             did(m.doing, "doing");
             did(m.last, "last");
             for (const auto one : (*now)["plugins"].toArray()) {
@@ -345,6 +352,12 @@ public:
         plugins_ = now;
     }
 
+    QByteArray offered(const QString& name) const override {
+        const std::lock_guard lock(mutex_);
+        const auto at = pictures_.find(name);
+        return at == pictures_.end() ? QByteArray() : at->second;
+    }
+
     void screen(const Screen& now) override {
         uint64_t revision;
         {
@@ -422,9 +435,10 @@ private:
     std::unique_ptr<CarWatch> watch_;
     std::unique_ptr<HearingLink> hearing_;
     std::unique_ptr<SupervisorWatch> supervisor_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
     std::vector<CarPlugin> plugins_;
+    std::map<QString, QByteArray> pictures_;  // of what the marketplace offers, as it was asked last
     std::optional<std::string> version_;     // of the plugin `screen`; none: it is not installed
     std::string start_;
     Screen stands_;

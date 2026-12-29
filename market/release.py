@@ -3,6 +3,8 @@
 
     market/release.py plugin --machine x86_64 --qt 6.12.0 -o OUT PACKAGE.rpm...
         one plugin's packages -> OUT/ivx-plugin-NAME-VERSION.MACHINE.mender
+    market/release.py plugin --machine any -o OUT PACKAGE.rpm
+        the same of a person (`kind: persona`), which is files alone: one package for every car, of no Qt and no interface
     market/release.py listing --number N [--days N] [--had marketplace.json] [--drop NAME]... [--schema 2|3]
                               [--url-base URL | --url FILE=URL...] [--host HOST]... -o OUT [PLUGIN.mender...]
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
@@ -17,6 +19,7 @@ server beside the listing.
 Needs rpm, rpm2cpio, cpio, PyYAML, and mender-artifact on PATH or in MENDER_ARTIFACT. README.md has the format.
 """
 import argparse
+import base64
 import urllib.parse
 import datetime
 import gzip
@@ -61,6 +64,32 @@ def manifest(packages):
     if len(found) != 1:
         sys.exit(f"{len(found)} plugins in {', '.join(map(str, packages))}: one artifact has one")
     return found[0]
+
+
+def side(webp):
+    """(width, height) of a still WebP, by the format's three kinds; another: None. As IVI Core reads it (ivi-core/Plugin.cpp, isAvatar)."""
+    if len(webp) < 30 or webp[:4] + webp[8:12] != b"RIFFWEBP":
+        return None
+    number = lambda at, size: int.from_bytes(webp[at:at + size], "little")
+    if webp[12:16] == b"VP8 ":
+        return number(26, 2) & 0x3FFF, number(28, 2) & 0x3FFF
+    if webp[12:16] == b"VP8L":
+        return 1 + (number(21, 4) & 0x3FFF), 1 + (number(21, 4) >> 14 & 0x3FFF)
+    if webp[12:16] == b"VP8X" and not webp[20] & 2:
+        return 1 + number(24, 3), 1 + number(27, 3)
+
+
+def avatar(packages, its):
+    """The small picture that the plugin.yaml names, for the listing: the marketplace shows it before anything is installed."""
+    if "avatar" not in its:
+        return None
+    path = f".{PLUGINS}{its['name']}/avatar.webp"
+    for rpm in packages:
+        if path[1:] in run("rpm", "-qpl", rpm, text=True).split():
+            data = run("cpio", "-i", "--quiet", "--to-stdout", path, input=run("rpm2cpio", rpm))
+            if its["avatar"] == "avatar.webp" and side(data) == (128, 128) and len(data) <= 16 << 10:
+                return base64.b64encode(data).decode()
+    sys.exit(f"{its['name']}: avatar: avatar.webp, a WebP of 128 x 128 at its top, of at most 16 KiB")
 
 
 def nobodys(archive):
@@ -108,13 +137,21 @@ def plain(files, there):
 
 def plugin(a):
     its = manifest(a.files)
+    avatar(a.files, its)
     name, version = its["name"], str(its["version"])
     for f in a.files:  # rpm on the car orders two builds by this version alone, so it is the plugin's own
         package, its_version = run("rpm", "-qp", "--qf", "%{NAME} %{VERSION}", f, text=True).split()
         if package.startswith("ivx-plugin-") and its_version != version:
             sys.exit(f"{f.name}: its package's version is {its_version}, and the plugin's is {version}: an update could be the older one to rpm")
+    person = its.get("kind") == "persona"
+    if person != (a.machine == "any") or person == bool(a.qt):
+        sys.exit(f"{name}: a person's package is for --machine any, without --qt, and no other plugin's is")
     asked = {n for f in a.files for n in re.findall(r"^ivx-plugin-interface = ([0-9a-f]{16})$", run("rpm", "-qp", "--requires", f, text=True), re.M)}
-    if len(asked) != 1:  # what it was built with, by its own word: never what this checkout has
+    if person:
+        beside = [p for f in a.files for p in run("rpm", "-qpl", f, text=True).split() if p != PLUGINS + name and not p.startswith(f"{PLUGINS}{name}/")]
+        if asked or beside:
+            sys.exit(f"{name} {version}: a person is files in its own folder, and asks for no plugin interface: {' '.join([*asked, *beside])}")
+    elif len(asked) != 1:  # what it was built with, by its own word: never what this checkout has
         sys.exit(f"{name} {version}: its packages ask for {len(asked)} plugin interfaces, and need one")
     with tempfile.TemporaryDirectory() as t:
         files = plain(a.files, pathlib.Path(t))
@@ -122,7 +159,7 @@ def plugin(a):
         listed.write_text(f"plugin {name} {version}\n" + "".join(
             f"package {run('rpm', '-qp', '--qf', '%{NAME} %{VERSION}-%{RELEASE}', f, text=True)} {sum_of(f)} {f.name}\n" for f in files))
         write(a.o / f"ivx-plugin-{name}-{version}.{a.machine}.mender", f"ivx-plugin-{name}-{version}", "ivx-plugin", [listed, *files],
-              {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
+              {"machine": a.machine} if person else {"machine": a.machine, "qt": a.qt, "interface": asked.pop()})
 
 
 # The keys under `system` as old as the interface number; any other is younger, and a car whose IVI Core does not know it refuses the
@@ -176,12 +213,17 @@ def listing(a):
     for file in a.files:
         with tempfile.TemporaryDirectory() as t:
             run(TOOL, "dump", "--files", f"{t}/files", "--meta-data", f"{t}/meta", file)
-            its = manifest(sorted(pathlib.Path(t, "files").glob("*.rpm")))
+            rpms = sorted(pathlib.Path(t, "files").glob("*.rpm"))
+            its = manifest(rpms)
+            picture = avatar(rpms, its)
             meta = json.loads(next(pathlib.Path(t, "meta").iterdir()).read_text())
         entry = plugins.setdefault(its["name"], {"name": its["name"], "versions": []})
         entry |= {"category": its.get("category", "skills"), "description": its.get("description", ""),
                   "preinstalled": its.get("preinstalled", False), "removable": its.get("removable", True)}
-        needs = {"interface": meta["interface"], "qt": meta["qt"], "needs": its.get("needs", []),
+        entry.pop("avatar", None)
+        if picture:
+            entry["avatar"] = picture
+        needs = {**{k: meta[k] for k in ("interface", "qt") if k in meta}, "needs": its.get("needs", []),
                  "services": [s["name"] for s in (its.get("system") or {}).get("services", [])]}
         if keys := younger_keys(its):  # only when it has some: a version listed before keys were told stays the same
             needs["keys"] = keys
@@ -191,7 +233,7 @@ def listing(a):
         same = [v for v in entry["versions"] if v["version"] == str(its["version"])]
         if not same:
             entry["versions"].append({"version": str(its["version"]), **needs, "packages": [package]})
-        elif {k: same[0].get(k) for k in needs} != needs or "keys" in same[0] and "keys" not in needs or any(p["machine"] == package["machine"] and p != package for p in same[0]["packages"]):
+        elif {k: v for k, v in same[0].items() if k not in ("version", "packages")} != needs or any(p["machine"] == package["machine"] and p != package for p in same[0]["packages"]):
             sys.exit(f"{its['name']} {its['version']} is listed already, and is another: give it a new version")
         elif package not in same[0]["packages"]:
             same[0]["packages"].append(package)
@@ -214,8 +256,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(required=True)
     one = sub.add_parser("plugin")
-    one.add_argument("--machine", required=True, choices=["x86_64", "aarch64"])
-    one.add_argument("--qt", required=True)
+    one.add_argument("--machine", required=True, choices=["x86_64", "aarch64", "any"])
+    one.add_argument("--qt")
     one.set_defaults(do=plugin)
     all_ = sub.add_parser("listing")
     all_.add_argument("--number", required=True, type=int)

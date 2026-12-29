@@ -24,8 +24,10 @@ public:
     // For the page of the settings: what a person can set of another plugin of this car, {name}, and set it, {name, set: {key:
     // value}}. False: it is not there, or has nothing to set. The reply is the plugin's own (SettingsView.h), and `declared`.
     using Other = std::function<bool(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer)>;
+    // For the same page: a plugin's small picture, or the large one of a person that is that plugin, as they wear `face` (Registry).
+    using Pictures = std::function<QByteArray(const QString& plugin, const QString& face)>;
     // A Content of the catalog with the page in it; `kind` is card or full. Null with the reason. The model outlives it.
-    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, QString* error) = 0;
+    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, const Pictures& pictures, QString* error) = 0;
 };
 // A host as it may stand among the engine's arguments: a name, or "*." and a name of two parts or more ("*.com" is half the
 // network), and nothing that means something there.

@@ -4,6 +4,7 @@ id: 18                     # ivx manifests/addresses.yaml
 version: 0.1.1
 category: skills
 description: Nina opens an application on the screen, folds it away or makes it larger
+avatar: avatar.webp
 targets: [ivx]
 preinstalled: true         # one of Nina's own
 removable: false

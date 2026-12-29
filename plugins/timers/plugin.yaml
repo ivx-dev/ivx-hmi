@@ -3,6 +3,7 @@ id: 12                     # ivx manifests/addresses.yaml: the instance of its n
 version: 0.1.0             # Nina says the same (nina-car core/carcore/timerscard.go)
 category: skills
 description: timers that Nina sets and rings
+avatar: avatar.webp
 targets: [ivx]
 preinstalled: true         # one of Nina's own
 removable: false

@@ -64,6 +64,12 @@ ALL = [
     (F, "a second redirect", 'if (!answer.moved.isEmpty()) throw Refused(name + " is sent on a second time");', ""),
     (F, "a redirect's own bytes are kept", "else if (kept() && out.write(part)", "else if (out.write(part)"),
     (F, "a redirect's own bytes are hashed", "if (kept()) hash.addData(part);", "hash.addData(part);"),
+    # A person: files alone, for every car.
+    (M, "a person is of an interface", 'const bool files = !v.contains("interface") && !v.contains("qt");', 'const bool files = false;'),
+    (M, "any plugin may be without an interface", 'const bool files = !v.contains("interface") && !v.contains("qt");', 'const bool files = !v.contains("interface");'),
+    (M, "any package is a person's", '(files ? QStringLiteral("any") : device.machine)', '(files ? p["machine"].toString() : device.machine)'),
+    (M, "any picture is told", "isAvatar(QByteArray::fromBase64(avatar.toLatin1()))", "true"),
+    (M, "no picture is told", 'row["avatar"] = avatar;', ";"),
     # The development door.
     (B, "the switch does nothing", "if(IVX_MARKET_DEV_SOURCE)\n    target_compile_definitions", "if(TRUE)\n    target_compile_definitions"),
     (M, "a second marketplace at any address", 'if (!opens(server)) throw', 'if (false) throw'),

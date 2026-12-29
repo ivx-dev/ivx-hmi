@@ -10,7 +10,7 @@ option(IVX_SCREEN "Install the plugin screen: Nina brings applications onto the 
 if(IVX_SCREEN)
     include(GNUInstallDirs)
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/screen)
-    install(FILES plugin.yaml DESTINATION ${folder})
+    install(FILES plugin.yaml avatar.webp DESTINATION ${folder})
     install(DIRECTORY nina/ DESTINATION ${folder}/nina)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/messages.binpb ${CMAKE_CURRENT_BINARY_DIR}/bounds.options DESTINATION ${folder}/nina)
 endif()

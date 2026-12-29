@@ -10,6 +10,13 @@
 using State = ivx::Registry::State;
 using Outcome = ivx::PluginRead::Outcome;
 
+struct Told : Nodes {
+    void plugins(const std::vector<ivx::CarPlugin>& now) override { all = now; }
+    QByteArray offered(const QString& name) const override { return shop.value(name); }
+    std::vector<ivx::CarPlugin> all;
+    QMap<QString, QByteArray> shop;
+};
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     CHECK(argc == 4);  // the three views
@@ -134,4 +141,46 @@ int main(int argc, char** argv) {
     CHECK(!core.initialize("test-radio") && core.remove("test-radio") && core.remove("broken") && core.ids().isEmpty());
     CHECK(changes > 0);
     std::puts("PASS PL-03 what its node tells, and that it may be old; a call; leaving unloads the view, and a new activation reads the state again");
+
+    // PL-04: a person who can stand in for Nina is files: the installer's words for one are taken, and it is in the car's list.
+    {
+        const auto persons = root + "-persons";
+        const QByteArray elio = "name: persona-elio\nid: 7\nkind: persona\nversion: 0.1.0\ncategory: persons\ndescription: Elio stands in.\ntargets: [ivx]\nprovides: {persona: elio}\n";
+        CHECK(QDir().mkpath(persons));
+        ivx::Registry car;
+        auto own = std::make_unique<Told>();
+        auto* told = own.get();
+        car.useNodes(std::move(own));
+        CHECK(car.discoverPlugins({persons}, [&] { return platform; }).isEmpty());
+        const auto lay = [&](const QByteArray& text) { return write(persons + "/persona-elio/plugin.yaml", text); };
+        const auto said = [&](auto change) {
+            QString why = "nothing";
+            (car.*change)("persona-elio", [&](const QString& is) { why = is; });
+            return wait([&] { return why != "nothing"; }) ? why : QString("no answer");
+        };
+        const auto listed = [&](const QString& version, const QString& state) {
+            return wait([&] { return told->all.size() == 1 && told->all[0].version == version && told->all[0].state == state; }) && told->all[0].category == "persons" &&
+                   told->all[0].about == "Elio stands in." && told->all[0].removable && !told->all[0].process && !told->all[0].settings;
+        };
+        using Registry = ivx::Registry;
+        CHECK(lay(elio) && said(&Registry::add) == "" && listed("0.1.0", "ready") && car.ids().isEmpty());
+        CHECK(said(&Registry::add) == "it is here already");
+        CHECK(lay(QByteArray(elio).replace("0.1.0", "0.2.0")) && said(&Registry::replace) == "" && listed("0.2.0", "ready"));
+        CHECK(lay(elio + "hosts: [a.example]\n") && said(&Registry::replace).contains("files only") && listed("", "refused"));
+        CHECK(lay(elio + "needs: [flight/1]\n") && said(&Registry::replace).contains("flight/1") && listed("0.1.0", "refused"));
+        CHECK(lay(elio) && said(&Registry::replace) == "" && listed("0.1.0", "ready"));
+        // Its pictures for the settings page: the small one, of the marketplace while the folder has none, and the large one of a face.
+        QByteArray small = "RIFF....WEBPVP8X....";
+        for (int one : {0, 0, 0, 0, 127, 0, 0, 127, 0, 0}) small += char(one);
+        told->shop["persona-elio"] = told->shop["tides"] = "of the listing";
+        CHECK(car.picture("persona-elio") == "of the listing" && car.picture("tides") == "of the listing" && car.picture("nobody").isEmpty());
+        CHECK(write(persons + "/persona-elio/avatar.webp", small) && write(persons + "/persona-elio/face-work/neutral.webp", "the face") && write(persons + "/persona-elio/neutral.webp", "no face"));
+        CHECK(lay(elio + "avatar: avatar.webp\n") && said(&Registry::replace) == "" && car.picture("persona-elio") == small);
+        CHECK(car.picture("persona-elio", "face-work") == "the face" && car.picture("persona-elio", "face").isEmpty() && car.picture("persona-elio", "..").isEmpty() &&
+              car.picture("persona-elio", ".").isEmpty() && car.picture("persona-silas", "face-work").isEmpty());
+        CHECK(said(&Registry::takeOut) == "" && wait([&] { return told->all.empty(); }) && said(&Registry::takeOut).contains("no plugin of this name"));
+        for (const auto& f : car.discoverPlugins({persons}, [&] { return platform; })) CHECK(f.outcome == Outcome::Skipped);
+        CHECK(listed("0.1.0", "ready"));
+    }
+    std::puts("PASS PL-04 a person who can stand in for Nina is added, exchanged and taken out, and stands in the car's list");
 }

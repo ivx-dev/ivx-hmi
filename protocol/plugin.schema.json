@@ -38,6 +38,10 @@
           "description": "Where the Plugins card and the marketplace put it: BRANCH or BRANCH/GROUP, at most 47 bytes. BRANCH is persons, skills, services or management."
         },
         "description": {"type": "string", "description": "What it does, one line for a person, at most 199 bytes."},
+        "avatar": {
+          "const": "avatar.webp",
+          "description": "Its small picture in Settings and in the marketplace, a file at the top of the folder: a still WebP of 128 x 128, at most 16 KiB. It is optional; one that is not so is not shown, and stops nothing."
+        },
         "kind": {
           "type": "string",
           "description": "persona: somebody who may stand in for Nina, files alone. Any other is Nina's to read."

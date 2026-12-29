@@ -7,6 +7,8 @@
 //   GET  /FILE       a file of web/; …/scenes/NAME/N.webp that is not there: the catalog's
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
+//   GET  /-/avatar/PLUGIN     for the page of the settings: a plugin's small picture; its answers `plugins` and `market` name it, `avatar`
+//   GET  /-/face/PERSON/FACE  and the large one of a person that is installed, as they wear FACE, a folder of theirs
 //   GET  /-/font     the car's typeface, a file of the image (ivx.js names it)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
 //   POST /-/look     {line, standIn, height, act, on, off, dials, mark}: for the Frame and the car's dials
@@ -218,6 +220,7 @@ public:
     using QObject::QObject;
     QStringList hosts;  // the plugin's
     WebPages::Other other;  // of the page of the settings; else none
+    WebPages::Pictures pictures;  // and these
     std::function<void(const QUrl&)> refusal;
     Q_INVOKABLE void refused(const QUrl& to) const { if (refusal) refusal(to); }
     // Whether a frame within the page may go there.
@@ -256,7 +259,23 @@ public:
         if (at == waiting_.end()) return;
         const auto job = at->second;
         waiting_.erase(at);
-        if (job) answer(job, {{"came", came}, {"answer", QJsonObject::fromVariantMap(with)}});
+        if (job) answer(job, {{"came", came}, {"answer", pictured(QJsonObject::fromVariantMap(with))}});
+    }
+    // Where the car's plugins and the marketplace's stand in an answer, each has the address of its picture, if it has one.
+    QJsonObject pictured(QJsonObject with) const {
+        for (const QString list : {"plugins", "offers"}) {
+            if (!pictures || !with[list].isArray()) continue;
+            auto all = with[list].toArray();
+            for (auto one : all) {
+                auto plugin = one.toObject();
+                const auto name = plugin["name"].toString();
+                if (pictures(name, {}).isEmpty()) continue;
+                plugin["avatar"] = "/-/avatar/" + name + "?" + plugin["version"].toString();  // another version's is another address
+                one = plugin;
+            }
+            with[list] = all;
+        }
+        return with;
     }
     // What of it is on the screen, in the scene.
     static QRectF part(const QQuickItem* page) {
@@ -386,6 +405,15 @@ public:
             auto* font = new QFile(file, job);
             if (file.isEmpty() || !font->open(QIODevice::ReadOnly)) return job->fail(Job::UrlNotFound);
             return job->reply("font/ttf", font);
+        }
+        static const QRegularExpression picture("\\A/-/(?:avatar/([a-z0-9-]+)|face/([a-z0-9-]+)/([a-z0-9-]+))\\z");
+        if (const auto of = picture.match(path); of.hasMatch() && link->pictures) {
+            const auto bytes = of.hasCaptured(1) ? link->pictures(of.captured(1), {}) : link->pictures("persona-" + of.captured(2), of.captured(3));
+            if (bytes.isEmpty()) return job->fail(Job::UrlNotFound);
+            auto* body = new QBuffer(job);
+            body->setData(bytes);
+            body->open(QIODevice::ReadOnly);
+            return job->reply("image/webp", body);
         }
         // The pictures behind Live's cards are the catalog's own: live/scenes/NAME/N.webp.
         static const QRegularExpression scene("/scenes/([a-z]+/\\d)(\\.sm)?\\.webp$");
@@ -620,7 +648,7 @@ private:
     }
 
 public:
-    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, QString* error) override {
+    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, const Pictures& pictures, QString* error) override {
         if (!shutFor_.isEmpty()) {
             *error = shutFor_;
             return nullptr;
@@ -636,6 +664,7 @@ public:
         QString before;
         if (!finished.isEmpty()) {
             link->other = other;
+            link->pictures = pictures;
             QStringList files{":/ivx/web/ivx.js"};
             if (plugin.served) files << ":/ivx/web/nina.js";
             if (finished.contains("before")) files << plugin.web + "/" + finished.value("before").toString();

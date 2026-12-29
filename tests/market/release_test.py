@@ -3,6 +3,7 @@ And a plugin's artifact: the same bytes from two runs, and packages whose file n
 
 mender-artifact, rpm and PyYAML stand aside: what an artifact says of itself is this test's, and only the listing is looked at.
 """
+import base64
 import gzip
 import importlib.util
 import io
@@ -25,13 +26,13 @@ release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
 
-def artifact(name, version, machine="x86_64", system=None):
+def artifact(name, version, machine="x86_64", system=None, **more):
     """A stand-in for a plugin's signed artifact: its bytes, and what it says of itself."""
     file = TMP / f"ivx-plugin-{name}-{version}.{machine}.mender"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(f"{name} {version} {machine}".encode())
-    said[file.name] = ({"name": name, "version": version, **({"system": system} if system else {})},
-                       {"machine": machine, "qt": "6.12.0", "interface": "0123456789abcdef"})
+    said[file.name] = ({"name": name, "version": version, **({"system": system} if system else {}), **more},
+                       {"machine": machine} if machine == "any" else {"machine": machine, "qt": "6.12.0", "interface": "0123456789abcdef"})
     return file
 
 
@@ -114,6 +115,41 @@ class Listing(unittest.TestCase):
         made = listing("--number", 2, "--had", had, artifact("phone", "1.0.0", "aarch64", system={"address_families": ["bluetooth"], "units": {}}))
         self.assertEqual(len(next(e for e in made["plugins"] if e["name"] == "phone")["versions"][0]["packages"]), 2)
 
+    def test_a_person_is_one_package_for_every_car(self):
+        elio = {"kind": "persona", "category": "persons", "description": "Elio stands in for Nina."}
+        entry = listing("--number", 1, artifact("persona-elio", "1.0.0", "any", **elio))["plugins"][0]
+        self.assertEqual((entry["category"], entry["description"]), ("persons", "Elio stands in for Nina."))
+        version = entry["versions"][0]
+        self.assertFalse({"interface", "qt"} & set(version))
+        self.assertEqual([p["machine"] for p in version["packages"]], ["any"])
+        had = TMP / "had.json"
+        (TMP / "out/marketplace.json").rename(had)
+        self.assertIn("is another", self.refused("--number", 2, "--had", had, artifact("persona-elio", "1.0.0", **elio)))
+
+    def test_a_small_picture_stands_in_the_listing(self):
+        def webp(width, more=b""):
+            return b"RIFF....WEBPVP8X....\0\0\0\0" + (width - 1).to_bytes(3, "little") + (127).to_bytes(3, "little") + more
+        had, inside = release.run, {}
+
+        def run(*what, **more):
+            if what[0] == "rpm":
+                return "".join(f"{release.PLUGINS}radio/{name}\n" for name in inside)
+            return inside["avatar.webp"] if what[0] == "cpio" else b"" if what[0] == "rpm2cpio" else dump(*what, **more)
+        release.run = run
+        try:
+            inside["avatar.webp"] = webp(128)
+            made = listing("--number", 1, artifact("radio", "1.0.0", avatar="avatar.webp"), artifact("chess", "1.0.0"))
+            entries = {e["name"]: e for e in made["plugins"]}
+            self.assertEqual(base64.b64decode(entries["radio"]["avatar"]), webp(128))
+            self.assertNotIn("avatar", entries["chess"])
+            shutil.move(TMP / "out/marketplace.json", TMP / "had.json")
+            self.assertNotIn("avatar", listing("--number", 2, "--had", TMP / "had.json", artifact("radio", "1.0.1"))["plugins"][0])  # it has none any more
+            for wrong in ({"avatar.webp": webp(129)}, {"avatar.webp": webp(128, b"x" * (16 << 10))}, {"avatar.webp": b"GIF89a"}, {}):
+                inside = wrong
+                self.assertIn("a WebP of 128 x 128", self.refused("--number", 1, artifact("radio", "1.0.0", avatar="avatar.webp")))
+        finally:
+            release.run = had
+
     def test_refused(self):
         one = artifact("radio", "1.0.0")
         self.assertIn("no https:// address", self.refused("--number", 1, "--url-base", "http://github.com/x", one))
@@ -174,6 +210,31 @@ class Artifact(unittest.TestCase):
                 self.assertIn(says, str(stop.exception.code))
         finally:
             release.run, release.manifest, release.plain = had
+
+    def test_a_persons_package_is_its_folder_alone(self):
+        had = release.run, release.manifest, release.write
+        wrote = []
+        release.write = lambda out, name, kind, files, meta=None: wrote.append((out.name, meta))
+        rpm = TMP / "ivx-plugin-persona-elio-1.0.0-r0.noarch.rpm"
+        rpm.parent.mkdir(parents=True, exist_ok=True)
+        rpm.write_bytes(b"rpm")
+
+        def pack(kind="persona", machine="any", qt=None, files="", requires=""):
+            release.manifest = lambda rpms: {"name": "persona-elio", "version": "1.0.0", "kind": kind}
+            release.run = lambda *what, **more: ("ivx-plugin-persona-elio 1.0.0" if "--qf" in what else requires if "--requires" in what
+                                                 else f"{release.PLUGINS}persona-elio\n{release.PLUGINS}persona-elio/persona.md\n{files}")
+            release.plugin(types.SimpleNamespace(files=[rpm], o=TMP, machine=machine, qt=qt))
+        try:
+            pack()
+            self.assertEqual(wrote, [("ivx-plugin-persona-elio-1.0.0.any.mender", {"machine": "any"})])
+            for why, wrong in {"--machine any": {"machine": "x86_64"}, "without --qt": {"qt": "6.12.0"}, "no other plugin's": {"kind": "service"},
+                               "/usr/bin/x": {"files": "/usr/bin/x"}, "0123456789abcdef": {"requires": "ivx-plugin-interface = 0123456789abcdef"}}.items():
+                with self.assertRaises(SystemExit) as no:
+                    pack(**wrong)
+                self.assertIn(why, str(no.exception.code))
+            self.assertEqual(len(wrote), 1)
+        finally:
+            release.run, release.manifest, release.write = had
 
     def test_names_that_mender_artifact_takes(self):
         here = TMP / "plain"

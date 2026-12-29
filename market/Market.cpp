@@ -180,7 +180,10 @@ Market::Offer Market::offer(const QJsonObject& of, bool urls) const {
         Offer one;
         if (!is(v["version"].toString(), Number)) continue;
         one.version = QVersionNumber::fromString(v["version"].toString());
-        if (interface.isEmpty() || v["interface"] != interface) one.why = "it is made for another version of the car's software";
+        // A person who can stand in for Nina is files alone, of no interface, Qt or machine; a car from before it could read one says "another version".
+        const bool files = !v.contains("interface") && !v.contains("qt");
+        if (files) {}
+        else if (interface.isEmpty() || v["interface"] != interface) one.why = "it is made for another version of the car's software";
         else if (v["qt"] != device.qt) one.why = "it is made for another version of the car's software (Qt)";
         for (const auto& need : list(v["needs"]))
             if (one.why.isEmpty() && !device.facilities.contains(need)) one.why = "it needs " + need + ", which this car does not have";
@@ -192,7 +195,7 @@ Market::Offer Market::offer(const QJsonObject& of, bool urls) const {
             if (one.why.isEmpty() && !services.count(need)) one.why = "it needs " + need + ", which this car does not have";
         for (const auto value : v["packages"].toArray()) {
             const auto p = value.toObject();
-            if (p["machine"] != device.machine) continue;
+            if (p["machine"] != (files ? QStringLiteral("any") : device.machine)) continue;
             one.file = p["file"].toString();
             one.size = p["size"].toInteger();
             one.sha256 = p["sha256"].toString().toLatin1();
@@ -261,8 +264,10 @@ QJsonObject Market::now() const {
             told.insert(name);
             const auto pick = choose(name, false);
             const auto& one = pick.entry;
-            plugins.append(QJsonObject{{"name", name}, {"category", one["category"].toString()}, {"about", one["description"].toString().simplified()},
-                                       {"removable", one["removable"].toBool(true)}, {"version", pick.offer.version.toString()}, {"why", pick.offer.why}});
+            QJsonObject row{{"name", name}, {"category", one["category"].toString()}, {"about", one["description"].toString().simplified()},
+                                       {"removable", one["removable"].toBool(true)}, {"version", pick.offer.version.toString()}, {"why", pick.offer.why}};
+            if (const auto avatar = one["avatar"].toString(); isAvatar(QByteArray::fromBase64(avatar.toLatin1()))) row["avatar"] = avatar;
+            plugins.append(row);
         }
     out["plugins"] = plugins;
     return out;

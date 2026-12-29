@@ -8,7 +8,7 @@
 # IMPORTS: the packages that its .proto imports. USES: those of others whom its process calls;
 # Nina does not have them, and refuses a bounds.options that names their fields.
 #
-#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, view/<machine>/<version>/lib<Node>View.so, nina/
+#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, avatar.webp, view/<machine>/<version>/lib<Node>View.so, nina/
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
 #   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
 #                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
@@ -140,6 +140,7 @@ function(ivx_plugin name)
 
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})
+    install(FILES ${here}/avatar.webp DESTINATION ${folder} OPTIONAL)  # its small picture, if it has one (protocol/README.md)
     install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR}/${version})
     if(EXISTS ${here}/web)  # its panels are a page
         install(DIRECTORY ${here}/web/ DESTINATION ${folder}/web)

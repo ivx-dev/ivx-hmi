@@ -3,6 +3,7 @@ id: 5                  # ivx manifests/addresses.yaml
 version: 0.2.1
 category: services/information
 description: the forecast of the car's area
+avatar: avatar.webp
 targets: [ivx]
 hosts: [api.met.no]
 system:

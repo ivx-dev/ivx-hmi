@@ -164,5 +164,18 @@ int main(int argc, char** argv) {
     CHECK(grab("c-refused"));
     std::puts("PASS SM-02 Install: the row says that it is installing, then the reason it was refused");
 
+    // D: a plugin that is only offered has its small picture on the page: its address in the answer, and the bytes of the listing there.
+    QByteArray picture = "RIFF....WEBPVP8X....";
+    for (int one : {0, 0, 0, 0, 127, 0, 0, 127, 0, 0}) picture += char(one);
+    auto seen_there = offer("tides", "1.0.0");
+    seen_there["avatar"] = QString::fromLatin1(picture.toBase64());
+    shop.tell({{"plugins", QJsonArray{seen_there, offer("chess", "1.0.0")}}});
+    js("(ivx.call('market').then(async a => { const [one, two] = a.offers, got = await fetch(one.avatar).catch(() => null);"
+       " globalThis.pictures = [one.avatar, two.avatar ?? 'none', got && (await got.arrayBuffer()).byteLength].join('|') }), 1)");
+    CHECK(says("globalThis.pictures", "/-/avatar/tides?1.0.0|none|30"));
+    js("(fetch('/-/face/nobody/face').then(() => globalThis.nobody = 'there', () => globalThis.nobody = 'refused'), 1)");
+    CHECK(says("globalThis.nobody", "refused"));
+    std::puts("PASS SM-04 what the marketplace offers has its small picture on the page, from the listing");
+
     return 0;
 }

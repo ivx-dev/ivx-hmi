@@ -3,6 +3,7 @@ id: 27                     # ivx manifests/addresses.yaml
 version: 0.2.2
 category: services/google
 description: your Google account in the car, for the calendar and the tasks
+avatar: avatar.webp
 targets: [ivx]
 needs: [ivx-view/2, web-view/1]
 preinstalled: true

@@ -8,7 +8,7 @@ One line of JSON in, one out:
 
 | Asked | Answer |
 |---|---|
-| `{"do": "now"}` | `{there, number, valid, plugins: [{name, category, about, removable, version, why}], doing, last}`; asks no network. `version` is the one that can be installed; empty: `why` says why none |
+| `{"do": "now"}` | `{there, number, valid, plugins: [{name, category, about, removable, version, why, avatar}], doing, last}`; asks no network. `version` is the one that can be installed; empty: `why` says why none |
 | `{"do": "refresh"}` | the listing is fetched again |
 | `{"do": "install", "name": NAME}` | the newest version that fits, where the car has none or an older one |
 | `{"do": "remove", "name": NAME}` | the plugin and what it kept |
@@ -29,6 +29,10 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
   signed and pushed. `market/ends.py` says how long there is; a daily workflow goes red and opens an issue from 30 days before.
   The day is that of the car's own clock. A board without a clock that runs on (the Pi) may be behind until it has the time, so an old listing is kept out only as well as that clock is right.
 - A version fits when it names this shell's interface (`plugins/INTERFACE`), this Qt and this machine, and needs nothing that the car lacks. Never an older one than is there.
+- A person who can stand in for Nina (`kind: persona`, `persona-NAME`) is files alone: its version in the listing has no `interface` and no `qt`, and one package whose machine is `any`.
+  A car that does not know them says of it "it is made for another version of the car's software". `release.py plugin --machine any` makes it; how a person is made: nina-car `core/carcore/personapack/PACKAGE.md`.
+- A plugin's small picture (`avatar: avatar.webp`, `protocol/README.md`) is in the listing as `avatar`, its bytes in base64, so that it is shown before anything is installed; `release.py` takes it from the
+  newest package and refuses a wrong one. `now` tells it as it is there, or not at all when it is no such picture. A car that doesn't know the field lets it be.
 - And when this IVI Core reads every key of its `plugin.yaml` that is younger than the interface number: the version's `keys` (`system.address_families`, `system.units`), which `release.py` takes from the manifest and IVI Core's `systemKeys()` holds. IVI Core refuses a manifest with a key that it doesn't know, and the interface number doesn't say which ones it knows. A car that doesn't know one is told "it needs a newer version of the car's software (KEY)" and is offered the newest version it can read. A version without keys is as old as the number. The package says the same to rpm (meta-ivx `ivx-plugin-interface.bbclass`: the System UI provides `ivx-plugin-key(KEY)`).
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
 - `removable: false` in the plugin's own `plugin.yaml`: updated, never removed.

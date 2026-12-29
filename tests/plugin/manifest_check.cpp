@@ -305,6 +305,36 @@ int main() {
     CHECK(QDir(root + "/persona-elio").removeRecursively());
     std::puts("PASS a persona: files for Nina, nothing that runs or shows");
 
+    // Its small picture: there when it is as it should be, by the format's three kinds; else it has none, and is taken all the same.
+    {
+        const auto webp = [](const char* kind, std::initializer_list<int> rest, int more = 0) {
+            QByteArray out = QByteArray("RIFF....WEBP") + kind + "....";
+            for (int one : rest) out += char(one);
+            return out + QByteArray(std::max(0, 30 - int(out.size())) + more, 'x');
+        };
+        const auto lossy = webp("VP8 ", {0, 0, 0, 0x9d, 1, 0x2a, 128, 0, 128, 0}), lossless = webp("VP8L", {0x2f, 0x7f, 0xc0, 0x1f, 0});
+        const auto wide = webp("VP8X", {0, 0, 0, 0, 127, 0, 0, 127, 0, 0});
+        const auto file = root + "/test-radio/avatar.webp";
+        const QByteArray named = QByteArray(good) + "avatar: avatar.webp\n";
+        const auto has = [&](const QByteArray& text, const QByteArray& picture) {
+            write(file, picture);
+            const auto got = read(text);
+            if (got.outcome != PluginRead::Loaded || (!got.manifest.avatar.isEmpty() && QFileInfo(got.manifest.avatar) != QFileInfo(file))) return 2;
+            return int(!got.manifest.avatar.isEmpty());
+        };
+        CHECK(has(named, lossy) == 1 && has(named, lossless) == 1 && has(named, wide) == 1);
+        CHECK(has(good, lossy) == 0);
+        CHECK(has(named, webp("VP8 ", {0, 0, 0, 0x9d, 1, 0x2a, 129, 0, 128, 0})) == 0 && has(named, webp("VP8L", {0x2f, 0x7f, 0xc0, 0x3f, 0})) == 0);
+        CHECK(has(named, webp("VP8X", {2, 0, 0, 0, 127, 0, 0, 127, 0, 0})) == 0 && has(named, webp("VP8X", {0, 0, 0, 0, 127, 0, 0, 127, 1, 0})) == 0);  // it moves; too high
+        CHECK(has(named, lossy + QByteArray(16 << 10, 'x')) == 0 && has(named, lossy.left(20)) == 0 && has(named, QByteArray(lossy).replace("RIFF", "GIF8")) == 0);
+        write(root + "/../outside.webp", lossy);
+        CHECK(QFile::remove(file) && QFile::link(root + "/../outside.webp", file) && read(named).manifest.avatar.isEmpty());
+        CHECK(QFile::remove(file) && read(named).outcome == PluginRead::Loaded && read(named).manifest.avatar.isEmpty());
+        write(root + "/persona-elio/avatar.webp", lossy);
+        CHECK(!persona(elio + "avatar: avatar.webp\n").manifest.avatar.isEmpty() && QDir(root + "/persona-elio").removeRecursively());
+    }
+    std::puts("PASS a plugin's small picture, and none that is missing, larger, moving or a link");
+
     // A library reached through a link out of the plugin's directory.
     for (const auto* machine : {"x86_64", "aarch64"}) {
         write(root + "/../outside.so", "");

@@ -3,6 +3,7 @@ id: 17                     # ivx manifests/addresses.yaml
 version: 0.2.0
 category: services
 description: films from YouTube, while the car is parked
+avatar: avatar.webp
 targets: [ivx]
 needs: [ivx-view/2, web-view/1, audio-focus/1]
 hosts:                     # what YouTube's player loads; its page reaches these alone
