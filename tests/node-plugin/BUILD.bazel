@@ -79,7 +79,7 @@ node_plugin("test_air", "TestAir", nina = True)
 
 node_plugin("narration", "Narration", beside = {"test_air": "TestAir"}, served = True)
 
-node_plugin("settings", "Settings", beside = {"counter": "Counter", "google": "Google"}, served = True)
+node_plugin("settings", "Settings", beside = {"counter": "Counter", "google": "Google"}, served = True, slow = True)
 
 # Nina Live's page beside the car's own is Live's, to the byte, and all of it.
 sh_test(

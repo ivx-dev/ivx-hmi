@@ -85,7 +85,7 @@ owner's words: "workaround for fast test release … this is like giving the hac
 - A refresh asks both, each though the other fails; the offers are merged, and of one plugin the higher version wins. What a person added
   goes at a refresh only when no listing has it, and only when every listing was taken.
 - `now` tells it as `source: {server, number, valid}`, with `server` empty while there is none (so Settings knows the door is there);
-  `valid` is that some listing the car has is valid. Settings, Plugins, Sources: Add with an `http(s)://` address sets it, and it
+  `valid` is that some listing the car has is valid. Settings, Plugins, Marketplace, Sources: Add with an `http(s)://` address sets it, and it
   stands there with Remove (`plugins/settings/web/plugins.js`).
 
 ## What is laid

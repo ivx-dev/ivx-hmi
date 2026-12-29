@@ -88,23 +88,26 @@ const kind = key => ({id: key, icon: Kinds[key][1], name: Kinds[key][0], there: 
     return {sub: `${all.length} installed`, acts: button(["go", "plugins", "market"], `${sign("plus")}Add plugins`),
         body: all.length ? row(key, all.map(one => tile(one, ui)).join("")) : `<p class="said">None of these is installed.</p>`}
 }})
-const checked = () => data.shop.doing?.what === "refresh" ? "Checking…" : data.shop.last?.what === "refresh" ? sentence(data.shop.last.said) : ""
+// How old the list is, or why no newer one came.
+const checked = () => {
+    const {at, wrong} = data.checked, minutes = Math.floor((Date.now() - at) / 60000)
+    return data.shop.doing?.what === "refresh" ? "Checking…" : wrong ? sentence(wrong) : !at ? "" : minutes < 1 ? "Checked just now" : minutes < 60 ? `Checked ${minutes} min ago` : `Checked ${Math.floor(minutes / 60)} h ago`
+}
 const again = () => button(["change", "refresh", ""], "Check again", "", off(!!data.shop.doing?.what))
-const failed = ui => ui.said?.of === "refresh" && ui.said.bad ? sentence(ui.said.text) : data.shop.last?.what === "refresh" && !data.shop.last.done ? sentence(data.shop.last.said) : ""
 // All that can be installed and is not yet, of whatever kind. One that was just installed is still open here: it has its switch and Uninstall now.
 const market = {id: "market", icon: "shop", name: "Marketplace", there: () => data.seen, view(ui) {
     if (ui.sources && data.shop.there) return sources(ui)
     const open = plugins().find(one => one.name === ui.open)
     if (open) return detail(open, ui)
-    const all = plugins().filter(one => !one.here && canHave(one)), wrong = failed(ui), last = data.shop.last
-    const nothing = !data.shop.there ? "No marketplace can be reached from this car." : !data.shop.valid ? wrong || "The marketplace’s list is not there or out of date." : ""
-    const now = data.shop.doing?.what === "refresh" ? "Checking…" : last?.what === "install" && last.done && find(last.name)?.here ? `${called(last.name)} is installed.` : wrong
-    return {sub: esc(now || (all.length ? `${all.length} you can install` : checked())), acts: (data.shop.there ? button(["sources", true], "Sources") : "") + again(),
+    const all = plugins().filter(one => !one.here && canHave(one)), last = data.shop.last
+    const nothing = !data.shop.there ? "No marketplace can be reached from this car." : !data.shop.valid ? "The marketplace’s list is not there or out of date." : ""
+    const news = last?.what === "install" && last.done && find(last.name)?.here ? `${called(last.name)} is installed.` : all.length ? `${all.length} you can install` : "", age = checked()
+    return {sub: [news, age].filter(Boolean).map(esc).join(news.endsWith(".") ? " " : " · "), acts: (data.shop.there ? button(["sources", true], "Sources") : "") + again(),
         body: nothing ? warning(esc(nothing)) : all.length ? row("market", all.map(one => tile(one, ui)).join("")) : `<p class="said">Everything the marketplace has is installed.</p>`}
 }}
 const updates = {id: "updates", icon: "down", name: "Updates", there: () => data.seen, view(ui) {
     const all = plugins().filter(one => one.here && one.next || one.here && doing(one.name) === "install")
-    return {sub: esc(failed(ui) || checked()), acts: again(),
+    return {sub: esc(checked()), acts: again(),
         body: all.length ? row("updates", all.map(one => `<div class="field ro snap">${avatar(one)}<span><b>${esc(called(one.name))}</b>${busy(one) ? "" : ui.said?.of === one.name && ui.said.bad ? esc(sentence(ui.said.text))
             : came(one.name)?.done === false ? esc(sentence(came(one.name).said)) : `${esc(one.version)} to ${esc(one.next)}`}</span>${have(one, "Update")}</div>`).join(""), "ups")
             : data.shop.there && data.shop.valid ? `<p class="said">Every plugin is up to date.</p>` : warning(data.shop.there ? "The marketplace’s list is not there or out of date: check again." : "No marketplace can be reached from this car.")}
@@ -116,6 +119,8 @@ function sources(ui) {
         (second ? `<div class="field second"><b>A second one, for testing</b><div>${second.server ? `<span>${esc(second.server)}</span>${button(["source", ""], "Remove")}` : `${typed("address", "", "https://market.example")}${button(["add source"], "Add", "go", off(!ivx.typing))}`}</div></div>` : "") +
         (ui.said?.of === "source" ? ui.said.bad ? warning(esc(sentence(ui.said.text))) : note(esc(sentence(ui.said.text))) : second ? note("Adding one means trusting its owner: its plugins run on this screen.") : "")}
 }
+// Opened, their list is asked for anew.
+export const listed = id => id === "market" || id === "updates"
 export const subjects = [market, updates, ...Object.keys(Kinds).map(kind)]
 
 // ---- the person's Google account: what its plugin says of it (plugins/google, its page's state). It reads the calendar and the tasks; a sign-in is made

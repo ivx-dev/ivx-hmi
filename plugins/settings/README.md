@@ -18,11 +18,11 @@ asks of her (`/api/state`, `/api/do`, `/api/prefs`, `/api/software`, `/api/appea
 **What Live's cards have, this page has.** `tests/node-plugin/drift.py` reads the actions and preferences of Live's cards in `web/live/` and finds each in our page, or
 in its own list of what the car has not, with the reason. A later copy of Live's that brings a new one fails that test, by its name.
 
-**A control is there only if it works.** Nina says in her state which actions she takes (`does`); a subject without any is not there. Nor are Updates and Sources
-in a car without a marketplace, a kind of plugin of which there is none, or a part of the system that Nina does not answer for.
+**A control is there only if it works.** Nina says in her state which actions she takes (`does`); a subject without any is not there, nor is a part
+of the system that Nina does not answer for. A plugin has a switch only where the car says `off` of it, Yes or No.
 
-The groups are the menu of the top bar's Settings (`menu` in `plugin.yaml`): **Nina** has all about the person, Google's settings with them; **Plugins** what
-can be updated, the plugins by their kind, and where they come from; **System** day and night and the car's software. In a window without that menu
+The groups are the menu of the top bar's Settings (`menu` in `plugin.yaml`): **Nina** has all about the person, Google's settings with them; **Plugins** the
+Marketplace, what can be updated, and what is installed, by its kind; **System** day and night and the car's software. In a window without that menu
 (Nina Qt on a desktop) they all stand in one column. Configure on a plugin leads to its settings, in whichever group they are.
 
 **Its size.** All is in `rem`, and `settings.html` says once how large one is, from the place the page has: a place of 960 x 338, the middle at 1280x400, has letters of 18 px and
@@ -35,9 +35,16 @@ or down what is longer than the card, and past the end to the next subject.
 **Typing** is for a parked car. The keys take the lower half of the screen, so the field that is typed in stands alone at the top with its button meanwhile.
 
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are tiles of their kind: the first word of a
-plugin's `category` when it is `services`, `skills` or `persons`, and the car's for every other (`navigation`, `phone`, `cabin`). With a marketplace (`market/README.md`) there is Install for what the signed
-listing offers, Update, and Remove, which is asked twice; Restart is for one that has stopped, does not answer or is not taken by Nina; a plugin that belongs to
-the car (`removable: false`) has no Remove. What is pressed goes to IVI Core with the plugin's name, and from there to `ivx-plugind`; what came of it is said at the plugin.
+plugin's `category` when it is `services`, `skills` or `persons`, the car's for its own (`navigation`, `phone`, `cabin`, `climate`, `management`), and a skill for any other, so that none is
+left out. Each has its picture (`avatar`), or the sign of its kind on a ground of its own. What the marketplaces (`market/README.md`) have and the car has not is in **Marketplace**, of every kind, with
+Install; "Add plugins" leads there. Every plugin opened has the same at its head: Test, or Restart when it has stopped, does not answer or is not taken by Nina; On and Off (`plugin_switch`: off it
+stays installed); Update; Uninstall, which is asked twice. What comes with the car (`removable: false`) has neither the switch nor Uninstall. What is pressed goes to IVI Core with the plugin's name, and from
+there to `ivx-plugind`; what came of it is said at the plugin.
+
+Marketplace and Updates, opened, ask for the list anew (`market_refresh`), once in three minutes at the most, and show the old one meanwhile. Their head says how old it is, or why no
+newer one came. The marketplace does not tell when it was last asked, so the age is as this page saw it.
+
+Google has a subject among Nina's: the person's account, as the plugin says it (`settings_of` has its `state` and may `call` what its page may, ivi-core/README.md).
 What a plugin declares in `settings` is a switch, a number, one of a list or a field; one that names a node of its own menu in `view.configure` has a
 button that opens that node, and the top bar's Settings leads back.
 
@@ -47,7 +54,7 @@ answers it as she does, and the test moves its steps.
 DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
 points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
 Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026). Where the car's
-marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Sources has a field for an `http(s)://` address, which goes
+marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Sources (a button of the Marketplace) has a field for an `http(s)://` address, which goes
 through IVI Core's `Source` (`market_source`), and then stands there with Remove. Elsewhere there is no such field.
 
 To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE, and do what `drift.py` names.

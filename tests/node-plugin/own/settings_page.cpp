@@ -16,6 +16,8 @@ struct Market {
     QJsonObject now{{"there", false}};
     QJsonObject refuse;  // what the next change is answered; else it has begun, and nothing is said
     QStringList asked;
+    std::atomic<bool> quick = true;  // a refresh is over at once, and is not in `asked`: the page asks for one by itself
+    std::atomic<int> refreshed = 0;
     std::vector<int> open;
     std::atomic<bool> end = false;
     std::thread thread;
@@ -36,7 +38,14 @@ struct Market {
                 const auto n = ::read(one, line, sizeof line);
                 const auto what = QJsonDocument::fromJson(QByteArray(line, std::max<ssize_t>(n, 0))).object();
                 const std::lock_guard lock(mutex);
-                const bool reads = what["do"] == "now";
+                const bool reads = what["do"] == "now", fresh = what["do"] == "refresh";
+                if (fresh) ++refreshed;
+                if (fresh && quick) {
+                    now["last"] = QJsonObject{{"what", "refresh"}, {"name", ""}, {"done", true}, {"said", "the marketplace is up to date"}};
+                    (void)!::write(one, "{\"done\":true}\n", 14);
+                    ::close(one);
+                    continue;
+                }
                 if (!reads) asked << what["do"].toString() + " " + what[what.contains("server") ? "server" : "name"].toString();
                 // The development door, as ivx-plugind keeps it: where it has the door, what it took is told from now on.
                 if (what["do"] == "source" && now.contains("source") && refuse["done"] == true) {
@@ -460,18 +469,39 @@ int main(int argc, char** argv) {
     const auto offer = [](const char* name, const char* version) { return QJsonObject{{"name", name}, {"category", "services/information"}, {"about", "What it is"}, {"version", version}}; };
     shop.without("source");
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
-    CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && js("T.head()") == "1 you can install Sources Check again");
+    CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && says("T.head()", "1 you can install · Checked just now Sources Check again"));
     CHECK(js("T.go('Services')") == "ok" && js("T.told('tides')") == "none" && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update||Update") && says("T.told('settings')", "Update|Nina's own settings|Update") && js("T.told('recipes')") == "Installed|What to cook|Details");
     CHECK(js("T.go('Updates')") == "ok" && says("T.body()", "Counter 0.1.0 to 0.10.0 Update Settings 0.2.0 to 0.3.0 Update"));
     CHECK(js("T.go('Skills')") == "ok" && js("(T.tile('settings').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test|Update") && js("T.body()").endsWith("never uninstalled.") && press("Back"));
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(says("T.buttons().startsWith('Back|Test|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
     CHECK(js("T.go('Marketplace')") == "ok" && js("(T.tile('tides').querySelector('.open').click(), 1)") == "1" && says("T.head() + ' ' + T.body()", "Tides 1.2.0 Install What it is. From this car’s marketplace.") && press("Back"));
-    CHECK(press("Sources") && says("T.body()", "This car’s marketplace Official; every package is signed") && js("T.buttons()") == "Back" && press("Back") && says("T.head()", "1 you can install Sources Check again"));
+    CHECK(press("Sources") && says("T.body()", "This car’s marketplace Official; every package is signed") && js("T.buttons()") == "Back" && press("Back") && says("T.head()", "1 you can install · Checked just now Sources Check again"));
     std::puts("PASS NS-14 the Marketplace has what can be installed and is not yet, and Sources; Update and Uninstall are at the plugin; what comes with the car has no Uninstall, what does not fit is not there");
 
+    // Opened, the Marketplace asks for its list anew, and shows the old one meanwhile; not again within three minutes. Its head says how old the list is.
+    shop.quick = false;
+    const int asks = shop.refreshed;
+    CHECK(anew() && view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checking… Sources Check again") && js("!!T.tile('tides')") == "true" && shop.refreshed == asks + 1);
+    shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("lately", "1.0.0"), offer("elsewhere", "")}}});
+    shop.did(true, "the marketplace is up to date");
+    CHECK(says("T.head()", "2 you can install · Checked just now Sources Check again") && js("!!T.tile('lately')") == "true");
+    js("(globalThis.real = Date.now, Date.now = () => real() + 4 * 60000, 1)");
+    CHECK(js("T.go('Car')") == "ok" && js("T.go('Marketplace')") == "ok" && says("T.head()", "2 you can install · Checked 4 min ago Sources Check again") && shop.refreshed == asks + 1);
+    CHECK(press("Check again") && says("T.head()", "2 you can install · Checking… Sources Check again"));
+    shop.did(false, "the marketplace cannot be reached: no network");
+    CHECK(says("T.head()", "2 you can install · The marketplace cannot be reached: no network. Sources Check again") && js("!!T.tile('tides')") == "true" && js("T.go('Updates')") == "ok" && says("T.head()", "The marketplace cannot be reached: no network. Check again"));
+    shop.quick = true;
+    shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
+    CHECK(anew());
+    {
+        const std::lock_guard lock(shop.mutex);
+        shop.asked.clear();
+    }
+    std::puts("PASS NS-37 the Marketplace, opened, asks for its list anew and shows the old one meanwhile; its head says how old it is, or why no newer one came");
+
     shop.refuse = {{"done", false}, {"said", "only while the car is parked"}};
-    CHECK(js("T.go('Marketplace')") == "ok" && press("Install", "T.tile('tides')") && says("T.told('tides')", "Services|Only while the car is parked.|Install") && shop.all() == "install tides");
+    CHECK(view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checked just now Sources Check again") && press("Install", "T.tile('tides')") && says("T.told('tides')", "Services|Only while the car is parked.|Install") && shop.all() == "install tides");
     CHECK(press("Install", "T.tile('tides')") && says("T.told('tides')", "Installing…|What it is|Installing… off") && rig.wait([&] { return shop.all() == "install tides|install tides"; }));
     pause(2500);
     CHECK(js("T.told('tides')") == "Installing…|What it is|Installing… off");
@@ -481,12 +511,13 @@ int main(int argc, char** argv) {
     CHECK(js("T.told('tides')") == "Services|Refused: rights on the vehicle that are not its own.|Install");
     CHECK(js("T.go('Updates')") == "ok" && says("T.body().startsWith('Counter')", "true") && press("Update") && says("T.body().startsWith('Counter Installing…')", "true") && rig.wait([&] { return shop.all().endsWith("|install counter"); }));
     shop.did(true, "counter 0.10.0 installed");
-    CHECK(js("T.go('Marketplace')") == "ok" && says("T.head()", "Counter is installed. Sources Check again") && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update|Installed.|Update"));   // the test's marketplace lays nothing
+    CHECK(js("T.go('Marketplace')") == "ok" && says("T.head()", "Counter is installed. Checked just now Sources Check again") && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update|Installed.|Update"));   // the test's marketplace lays nothing
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(press("Uninstall") && says("T.buttons().includes('Sure?')", "true") && !shop.all().contains("remove") && press("Sure?") && rig.wait([&] { return shop.all().endsWith("|remove counter"); }));
     shop.did(true, "counter removed");
     CHECK(says("T.head()", "3 installed Add plugins"));   // back to the list
     // The listing has something else now, and is out of date the next time.
+    shop.quick = false;
     CHECK(js("T.go('Updates')") == "ok" && press("Check again") && says("T.head()", "Checking… Check again") && rig.wait([&] { return shop.all().endsWith("|refresh "); }));
     shop.tell({{"plugins", QJsonArray{offer("news", "1.0.0"), offer("counter", "0.0.9")}}});
     shop.did(true, "the marketplace is up to date");
@@ -495,6 +526,7 @@ int main(int argc, char** argv) {
     shop.tell({{"valid", false}});
     shop.did(true, "the marketplace's listing is out of date");
     CHECK(says("T.body().includes('out of date')", "true") && js("T.go('Marketplace')") == "ok" && says("T.body().includes('out of date')", "true"));
+    shop.quick = true;
     std::puts("PASS NS-15 what a person presses is asked with the plugin's name alone; its tile waits, and says what came of it in the installer's words; what is removed is asked twice");
 
     CHECK(js("T.go('Skills')") == "ok");

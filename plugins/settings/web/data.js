@@ -11,6 +11,7 @@ export const data = new class extends EventTarget {
     car = []            // IVI Core's plugins
     sets = {}           // by a plugin's name what can be set of it: {declared, settings, panel}
     shop = {}           // the car's marketplace; not `there`: its plugins are as built in
+    checked = {at: 0, wrong: ""}   // when the marketplace was last asked for its list, as far as this page knows, and why it did not come since
     seen = false        // the car was asked for both
     can(action) { return !this.does || this.does.includes(action) }
 }
@@ -61,11 +62,16 @@ export async function prefer(change) {
 }
 
 // ---- the plugins of the car
+const asked = ({done, said}) => { data.checked = done ? {at: Date.now(), wrong: ""} : {...data.checked, wrong: said || "the marketplace cannot be reached"} }
 // The marketplace is asked now and then, and while it is at work: each question starts a program there.
 let looked = 0
 async function visit() {
     looked = Date.now()
-    data.shop = await ivx.call("market").catch(() => null) ?? data.shop
+    const was = data.shop, now = await ivx.call("market").catch(() => null)
+    if (!now) return
+    data.shop = now
+    // The car's own timer asks too. What is over is told for two minutes, without its time: so seen for the first time it is of now.
+    if (now.last?.what === "refresh" && now.doing?.what !== "refresh" && (was.doing?.what === "refresh" || JSON.stringify(was.last) !== JSON.stringify(now.last))) asked(now.last)
 }
 const whole = () => JSON.stringify([data.car, data.sets, data.shop])
 export async function look(anew) {
@@ -135,8 +141,9 @@ export const came = name => data.shop.there && data.shop.last?.name === name && 
 const Asks = {install: "plugin_install", remove: "plugin_remove", refresh: "market_refresh"}
 export async function change(what, name = "") {
     const answer = await ivx.call(Asks[what], name ? {name} : {}).catch(() => null)
-    if (!answer) return "no answer: nobody knows whether it is done"
-    if (!answer.done) return answer.said || "it was not taken"
+    const wrong = !answer ? "no answer: nobody knows whether it is done" : answer.done ? "" : answer.said || "it was not taken"
+    if (wrong && what === "refresh") { asked({said: wrong}); changed() }
+    if (wrong) return wrong
     for (;;) {
         await visit()
         changed()
@@ -146,6 +153,7 @@ export async function change(what, name = "") {
     await look()
     changed()
     const end = data.shop.last
+    if (what === "refresh" && end?.what === what) { asked(end); changed() }
     return end?.what === what && (end.name ?? "") === name && !end.done ? end.said : ""
 }
 // Off it stays installed: its page is closed, and Nina does not use it.
@@ -153,6 +161,13 @@ export async function turnOn(name, on) {
     const answer = await ivx.call("plugin_switch", {name, on}).catch(() => null)
     await look()
     return !answer ? "no answer: nobody knows whether it is done" : answer.done ? "" : answer.said || "it was not taken"
+}
+// The marketplace's list is looked at, so it is asked for anew, once in three minutes at the most: the old one is shown meanwhile.
+let fresh = -Infinity
+export function freshen() {
+    if (!data.shop.there || data.shop.doing?.what || performance.now() - fresh < 180000) return
+    fresh = performance.now()
+    change("refresh")
 }
 export async function restart(name) {
     return (await ivx.call("plugin_restart", {name}).catch(() => null))?.done ? "" : "it was not started again"

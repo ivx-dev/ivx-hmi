@@ -2,7 +2,7 @@
 // plugin.yaml, ivx.view); a window without one, as Nina Qt on a desktop, has all subjects in one column. The look is settings.html's, what is known and asked
 // data.js's, each group's subjects hers.js's, plugins.js's and system.js's. A subject is {id, icon, name, there(), view(ui)}, its view {head or sub, acts, body} in
 // HTML, and what a press does an action by its name (parts.js, `does`). Drawn anew only where the words are other than before, and never under a finger.
-import {data} from "./data.js"
+import {data, freshen} from "./data.js"
 import {does, esc, sign, warning} from "./parts.js"
 import * as hers from "./hers.js"
 import * as plugins from "./plugins.js"
@@ -60,9 +60,14 @@ function draw() {
         if (place === was.place) card.querySelector(".body").scrollTop = body
         was.place = place
     }
+    if (plugins.listed(one?.id) && !document.hidden && listed !== one.id) freshen()
+    listed = data.shop.there ? one?.id : ""
     drawBubble()
     more()
 }
+let listed = ""
+setInterval(() => { if (!document.hidden && plugins.listed(listed)) draw() }, 60000)     // "Checked 4 min ago"
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { listed = ""; draw() } })
 data.addEventListener("change", draw)
 ivx.addEventListener("state", () => {
     if (ivx.view === wanted) ivx.look({view: wanted = ""})

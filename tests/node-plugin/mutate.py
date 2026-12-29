@@ -41,6 +41,8 @@ M = [
  (HERS, "the settings: a control is there though she does not take its action", "data.can(\"greet\") ? toggle", "true ? toggle"),
  (HERS, "the settings: a quiet time begins when it ends or has no day", "if (!days.length) return", "if (false) return"),
  (OWN, "the settings: a plugin is removed at the first press", "ui.sure === one.name ? button", "true ? button"),
+ (OWN, "the settings: a switched off plugin is asked for as on", "one.name, one.off)} ${off(!!busy", "one.name, !one.off)} ${off(!!busy"),
+ (PAGE, "the settings: the Marketplace does not ask for its list by itself", "listed !== one.id) freshen()", "listed !== one.id) {}"),
  (PAGE, "the settings: the dial stays at the end of a subject", "    if (next) open(next.id)\n", ""),
  (PAGE, "the settings: what is typed is taken by what comes meanwhile", "if (held || field()) return", "if (held) return"),
  (PAGE, "the settings: the field stays under the keys", "    card.dataset.typing = \"\"\n", ""),
