@@ -8,7 +8,7 @@
 //   GET  /-/ivx.js   what a page has of its plugin (ivx.js)
 //   GET  /-/nina.js  and of Nina, where she serves the card (nina.js)
 //   GET  /-/avatar/PLUGIN     for the page of the settings: a plugin's small picture; its answers `plugins` and `market` name it, `avatar`
-//   GET  /-/face/PERSON/FACE  and the large one of a person that is installed, as they wear FACE, a folder of theirs
+//   GET  /-/face/PERSON/FACE  and the large one of a person that is installed, as they wear FACE, a folder of theirs; nina: herself, in one of her looks
 //   GET  /-/font     the car's typeface, a file of the image (ivx.js names it)
 //   POST /-/ready    the page listens: it is told the state, from then on at each change
 //   POST /-/look     {line, standIn, height, act, on, off, dials, mark}: for the Frame and the car's dials
@@ -221,6 +221,7 @@ public:
     QStringList hosts;  // the plugin's
     WebPages::Other other;  // of the page of the settings; else none
     WebPages::Pictures pictures;  // and these
+    WebPages::Titles titles;
     std::function<void(const QUrl&)> refusal;
     Q_INVOKABLE void refused(const QUrl& to) const { if (refusal) refusal(to); }
     // Whether a frame within the page may go there.
@@ -261,16 +262,16 @@ public:
         waiting_.erase(at);
         if (job) answer(job, {{"came", came}, {"answer", pictured(QJsonObject::fromVariantMap(with))}});
     }
-    // Where the car's plugins and the marketplace's stand in an answer, each has the address of its picture, if it has one.
+    // Where the car's plugins and the marketplace's stand in an answer, each has the address of its picture and its name for a person, if it has them.
     QJsonObject pictured(QJsonObject with) const {
         for (const QString list : {"plugins", "offers"}) {
-            if (!pictures || !with[list].isArray()) continue;
+            if (!pictures || !titles || !with[list].isArray()) continue;
             auto all = with[list].toArray();
             for (auto one : all) {
                 auto plugin = one.toObject();
                 const auto name = plugin["name"].toString();
-                if (pictures(name, {}).isEmpty()) continue;
-                plugin["avatar"] = "/-/avatar/" + name + "?" + plugin["version"].toString();  // another version's is another address
+                if (const auto title = titles(name); !title.isEmpty()) plugin["title"] = title;
+                if (!pictures(name, {}).isEmpty()) plugin["avatar"] = "/-/avatar/" + name + "?" + plugin["version"].toString();  // another version's is another address
                 one = plugin;
             }
             with[list] = all;
@@ -648,7 +649,7 @@ private:
     }
 
 public:
-    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, const Pictures& pictures, QString* error) override {
+    QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& given, QObject* model, const Other& other, const Pictures& pictures, const Titles& titles, QString* error) override {
         if (!shutFor_.isEmpty()) {
             *error = shutFor_;
             return nullptr;
@@ -665,6 +666,7 @@ public:
         if (!finished.isEmpty()) {
             link->other = other;
             link->pictures = pictures;
+            link->titles = titles;
             QStringList files{":/ivx/web/ivx.js"};
             if (plugin.served) files << ":/ivx/web/nina.js";
             if (finished.contains("before")) files << plugin.web + "/" + finished.value("before").toString();

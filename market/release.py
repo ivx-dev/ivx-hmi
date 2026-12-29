@@ -221,6 +221,9 @@ def listing(a):
         entry |= {"category": its.get("category", "skills"), "description": its.get("description", ""),
                   "preinstalled": its.get("preinstalled", False), "removable": its.get("removable", True)}
         entry.pop("avatar", None)
+        entry.pop("title", None)
+        if name := (its.get("view") or {}).get("title"):  # its name for a person; one without a view has none
+            entry["title"] = name
         if picture:
             entry["avatar"] = picture
         needs = {**{k: meta[k] for k in ("interface", "qt") if k in meta}, "needs": its.get("needs", []),

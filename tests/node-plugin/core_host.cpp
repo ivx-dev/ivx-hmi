@@ -1,5 +1,5 @@
 // IVI Core with its node, as the System UI has it, in a process that a test can kill:
-//   core_host PLUGINS SERVICES
+//   core_host PLUGINS SERVICES [HER_FACES]
 // On stdin, each answered with one line:
 //   show NAME KIND [ROOM] ok, or why not. ROOM is third, two_thirds or whole: told to it, and its size in the car
 //   room NAME ROOM       the same of what is shown
@@ -73,8 +73,9 @@ int main(int argc, char** argv) {
     ivx::prepareWebPages();
     QGuiApplication app(argc, argv);
     ivx::ui::useFamily();
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     ivx::Registry core;
+    if (argc == 4) core.herFaces = argv[3];
     core.useNodes(ivx::makePluginNodes());
     QObject::connect(&core, &ivx::Registry::viewAsked, &core, [&](const QString& id, const QString& view) { core.showView(id, view); });  // the shell's part
     core.useWeb(ivx::makeWebPages());

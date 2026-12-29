@@ -343,6 +343,11 @@ int main(int argc, char** argv) {
         return shop.publish() && done(ask("refresh"), "up to date") && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio") : QJsonObject{{"avatar", "not offered"}};
     };
     CHECK(QByteArray::fromBase64(pictured(picture)["avatar"].toString().toLatin1()) == picture && !pictured("no picture").contains("avatar"));
+    const auto titled = [&](const QJsonValue& title) {
+        shop.put("persona-elio", {shop.version("persona-elio", "1.0.0")}, {{"title", title}});
+        return shop.publish() && done(ask("refresh"), "up to date") && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio")["title"].toString("none") : "not offered";
+    };
+    CHECK(titled("Elio") == "Elio" && titled(7) == "none" && titled(QString(13, 'a')) == "none");
     shop.take("persona-elio");
     std::puts("PASS MK-03 what does not fit, is not listed, is another file or comes while the car is not parked is refused before anything is laid");
 

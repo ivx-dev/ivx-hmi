@@ -27,6 +27,7 @@ M = [
  (P, "a picture that moves", ' && !(at(20) & 0x02)', ""),
  (P, "a picture by a link", "!QFileInfo(picture).isSymLink()", "true"),
  (P, "a picture that the manifest does not name", 'root["avatar"] == "avatar.webp"', "true"),
+ (R, "Nina's own picture is not hers", 'plugin == "persona-nina"', "false"),
  (R, "a person is not listed", "for (const auto& [name, m] : persons_) add(m);", ""),
  (R, "a person is refused when they come", "persons_.count(name) || off_.count(name)) return say", "off_.count(name)) return say"),
  (R, "a person that went is listed", " + persons_.erase(name)", ""),

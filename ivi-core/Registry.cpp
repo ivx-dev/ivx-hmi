@@ -398,7 +398,7 @@ Registry::Found Registry::admit(const QString& path, const QString& name, const 
         persons_.erase(name);
         if (person && read.outcome == PluginRead::Skipped) persons_[name] = plugin;
         if (read.outcome == PluginRead::Refused)
-            turnedAway_[name] = {{name, plugin.version, plugin.category.isEmpty() ? QStringLiteral("skills") : plugin.category, plugin.about, "refused", read.reason, false, false, plugin.removable, plugin.avatar}};
+            turnedAway_[name] = {{name, plugin.version, plugin.category.isEmpty() ? QStringLiteral("skills") : plugin.category, plugin.about, "refused", read.reason, false, false, plugin.removable, plugin.avatar, plugin.ui["name"].toString()}};
         return {name, read.outcome, read.reason};
 }
 
@@ -590,7 +590,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
     const auto add = [&](const PluginManifest& m) -> CarPlugin& {
         // A plugin that names no branch of the card: it is under Services when it reaches outside, else under Skills.
         const auto category = !m.category.isEmpty() ? m.category : m.hosts.isEmpty() ? QStringLiteral("skills") : QStringLiteral("services");
-        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable, m.avatar});
+        return all.emplace_back(CarPlugin{m.name, m.version, category, m.about, "ready", {}, false, false, m.removable, m.avatar, m.ui["name"].toString()});
     };
     for (const auto& m : own_) add(m);
     for (const auto& [name, m] : persons_) add(m);
@@ -714,11 +714,20 @@ QByteArray Registry::picture(const QString& plugin, const QString& face) const {
     if (face.isEmpty()) {
         for (const auto& one : carPlugins()) if (one.name == plugin) path = one.avatar;
         if (path.isEmpty()) return nodes_ ? nodes_->offered(plugin) : QByteArray();
-    } else if (const auto off = off_.find(plugin); (persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())) && folder.match(face).hasMatch()) {
+    } else if (!folder.match(face).hasMatch()) {
+        return {};
+    } else if (plugin == "persona-nina") {  // she is no plugin, and no plugin's name may be hers here
+        if (!herFaces.isEmpty()) path = herFaces + "/" + face + "/neutral.webp";
+    } else if (const auto off = off_.find(plugin); persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())) {
         for (const auto& dir : pluginDirs(roots_)) if (dir.name == plugin && !dir.shadowed) path = dir.path + "/" + face + "/neutral.webp";
     }
     QFile file(path);
     return !path.isEmpty() && !QFileInfo(path).isSymLink() && file.size() < 1 << 20 && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QString Registry::titled(const QString& plugin) const {
+    for (const auto& one : carPlugins()) if (one.name == plugin && !one.title.isEmpty()) return one.title;
+    return nodes_ ? nodes_->titled(plugin) : QString();
 }
 
 // What a person can set of a plugin: its model's settings with their words in `declared`, and in `panel` the node of its own menu that it
@@ -801,7 +810,7 @@ QQuickItem* Registry::present(const QString& id, const QString& kind) {
         entry->moving->setProperty("kind", kind);
         entry->moving->setVisible(true);
     } else {
-        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), [this](const auto& given, auto answer) { return settingsOf(given, std::move(answer)); }, [this](const auto& plugin, const auto& face) { return picture(plugin, face); }, &why)
+        object.reset(page ? web_->make(entry->engine.get(), *entry->plugin, kind, entry->model.get(), [this](const auto& given, auto answer) { return settingsOf(given, std::move(answer)); }, [this](const auto& plugin, const auto& face) { return picture(plugin, face); }, [this](const auto& plugin) { return titled(plugin); }, &why)
                           : component->createWithInitialProperties(given));
         if (moves && entry->state == before) entry->moving.reset(qobject_cast<QQuickItem*>(object.release()));
     }

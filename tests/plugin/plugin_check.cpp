@@ -14,7 +14,9 @@ struct Told : Nodes {
     void plugins(const std::vector<ivx::CarPlugin>& now) override { all = now; }
     QByteArray offered(const QString& name) const override { return shop.value(name); }
     std::vector<ivx::CarPlugin> all;
+    QString titled(const QString& name) const override { return names.value(name); }
     QMap<QString, QByteArray> shop;
+    QMap<QString, QString> names;
 };
 
 int main(int argc, char** argv) {
@@ -184,6 +186,12 @@ int main(int argc, char** argv) {
               car.picture("persona-elio", "face").isEmpty());
         platform.off.clear();
         CHECK(said(&Registry::replace) == "" && listed("0.1.0", "ready"));
+        // Their names for a person, in the same order; and Nina's own picture, of her view's frames, in one of her looks.
+        told->names["persona-elio"] = "Elio of the listing", told->names["tides"] = "High tides";
+        CHECK(car.titled("persona-elio") == "Elio of the listing" && car.titled("tides") == "High tides" && car.titled("nobody").isEmpty());
+        CHECK(car.picture("persona-nina", "graphite").isEmpty() && write(persons + "/../her/graphite/neutral.webp", "herself"));
+        car.herFaces = persons + "/../her";
+        CHECK(car.picture("persona-nina", "graphite") == "herself" && car.picture("persona-nina", "sketch").isEmpty() && car.picture("persona-nina", "..").isEmpty());
         CHECK(write(persons + "/radio/face/neutral.webp", "no person's") && car.picture("radio", "face").isEmpty() && QDir(persons + "/radio").removeRecursively());
         CHECK(said(&Registry::takeOut) == "" && wait([&] { return told->all.empty(); }) && said(&Registry::takeOut).contains("no plugin of this name"));
         for (const auto& f : car.discoverPlugins({persons}, [&] { return platform; })) CHECK(f.outcome == Outcome::Skipped);

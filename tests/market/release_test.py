@@ -126,6 +126,11 @@ class Listing(unittest.TestCase):
         (TMP / "out/marketplace.json").rename(had)
         self.assertIn("is another", self.refused("--number", 2, "--had", had, artifact("persona-elio", "1.0.0", **elio)))
 
+    def test_a_name_for_a_person_stands_in_the_listing(self):
+        entries = {e["name"]: e for e in listing("--number", 1, artifact("android-auto", "1.0.0", view={"title": "Android Auto"}), artifact("chess", "1.0.0"))["plugins"]}
+        self.assertEqual(entries["android-auto"]["title"], "Android Auto")
+        self.assertNotIn("title", entries["chess"])
+
     def test_a_small_picture_stands_in_the_listing(self):
         def webp(width, more=b""):
             return b"RIFF....WEBPVP8X....\0\0\0\0" + (width - 1).to_bytes(3, "little") + (127).to_bytes(3, "little") + more

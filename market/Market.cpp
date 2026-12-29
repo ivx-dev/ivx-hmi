@@ -267,6 +267,7 @@ QJsonObject Market::now() const {
             QJsonObject row{{"name", name}, {"category", one["category"].toString()}, {"about", one["description"].toString().simplified()},
                                        {"removable", one["removable"].toBool(true)}, {"version", pick.offer.version.toString()}, {"why", pick.offer.why}};
             if (const auto avatar = one["avatar"].toString(); isAvatar(QByteArray::fromBase64(avatar.toLatin1()))) row["avatar"] = avatar;
+            if (const auto title = one["title"].toString().simplified(); !title.isEmpty() && title.size() <= 12) row["title"] = title;  // as long as `view.title` may be
             plugins.append(row);
         }
     out["plugins"] = plugins;

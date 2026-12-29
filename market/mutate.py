@@ -72,6 +72,7 @@ ALL = [
     (M, "any plugin may be without an interface", 'const bool files = !v.contains("interface") && !v.contains("qt");', 'const bool files = !v.contains("interface");'),
     (M, "any package is a person's", '(files ? QStringLiteral("any") : device.machine)', '(files ? p["machine"].toString() : device.machine)'),
     (M, "any picture is told", "isAvatar(QByteArray::fromBase64(avatar.toLatin1()))", "true"),
+    (M, "no title is told", 'row["title"] = title;', ";"),
     (M, "no picture is told", 'row["avatar"] = avatar;', ";"),
     # The development door.
     (B, "the switch does nothing", "if(IVX_MARKET_DEV_SOURCE)\n    target_compile_definitions", "if(TRUE)\n    target_compile_definitions"),

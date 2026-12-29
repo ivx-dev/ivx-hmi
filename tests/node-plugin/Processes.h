@@ -27,7 +27,7 @@ struct Child {
 };
 
 struct Core : Child {
-    Core(const QString& program, const QString& root) : Child(program, {root + "/plugins", root + "/services"}, {}, true) {
+    Core(const QString& program, const QString& root) : Child(program, {root + "/plugins", root + "/services", root + "/her"}, {}, true) {
         if (!comesUp(process, "IVI Core", [this] { return seen.contains("listening"); }, [this] { return logged + seen; })) qFatal("no IVI Core");
     }
     // How often it has said this in its log.

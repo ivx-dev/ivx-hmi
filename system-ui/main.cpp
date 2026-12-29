@@ -54,16 +54,18 @@ int main(int argc, char** argv) {
     const auto services = directory("--services", "/etc/ivx/services.d");
     const auto off = directory("--off", ivx::SwitchedOff);
     const auto rules = directory("--rules", "/usr/share/ivx/experience.rules");  // the left pane's, where this build has their engine
+    const auto faces = directory("--her-faces", "/usr/share/nina/www/personas");  // of Nina's own view (nina-qt), for her picture in the settings
     // What the person set on the screen and finds again after a start: of itself only on the image (its environment file).
     const auto kept = directory("--kept", qEnvironmentVariable("IVX_REQUIRE_AGL_SHELL") == "1"
         ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/ivx/system-ui.json" : QString());
     if (args.size() % 3) {
-        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--off FILE] [--rules FILE] [--kept FILE] (<app.so> <backend> <manifest.json>)...\n");
+        std::fprintf(stderr, "usage: ivx-system-ui [--sitl] [--persona component.json] [--plugins DIR] [--installed DIR] [--platform FILE] [--services DIR] [--off FILE] [--rules FILE] [--her-faces DIR] [--kept FILE] (<app.so> <backend> <manifest.json>)...\n");
         return 2;
     }
     if (!device.problem.isEmpty())
         ivx::log::say(ivx::log::Warn, "platform: %s: only the image's plugins are read\n", qPrintable(device.problem));
     ivx::ui::Shell shell;
+    shell.core.herFaces = faces;
     for (int i = 0; i < args.size(); i += 3)
         if (!shell.discover(args[i], args[i + 1], args[i + 2]))
             ivx::log::say(ivx::log::Warn, "refused feature %s\n", qPrintable(args[i + 2]));

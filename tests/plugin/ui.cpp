@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return supervisor->of("test-radio").settings; }));
     const auto one = supervisor->of("test-radio");
     CHECK(one.state == "ready" && one.version == "0.1.0" && one.why.isEmpty() && !one.process);
-    CHECK(one.category == "services" && one.about == "a radio for the tests" && supervisor->all.size() == 1);  // it names no branch, and reaches outside
+    CHECK(one.category == "services" && one.about == "a radio for the tests" && one.title == "Test radio" && supervisor->all.size() == 1);  // it names no branch, and reaches outside
     QTest::qWait(100);
     shot("plugin-settings");
     auto* theirs = shell.item("test-radio.head");

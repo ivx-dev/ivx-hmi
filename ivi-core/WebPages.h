@@ -26,8 +26,10 @@ public:
     using Other = std::function<bool(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer)>;
     // For the same page: a plugin's small picture, or the large one of a person that is that plugin, as they wear `face` (Registry).
     using Pictures = std::function<QByteArray(const QString& plugin, const QString& face)>;
+    // And its name for a person, where it says one.
+    using Titles = std::function<QString(const QString& plugin)>;
     // A Content of the catalog with the page in it; `kind` is card or full. Null with the reason. The model outlives it.
-    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, const Pictures& pictures, QString* error) = 0;
+    virtual QQuickItem* make(QQmlEngine* engine, const PluginManifest& plugin, const QString& kind, QObject* model, const Other& other, const Pictures& pictures, const Titles& titles, QString* error) = 0;
 };
 // A host as it may stand among the engine's arguments: a name, or "*." and a name of two parts or more ("*.com" is half the
 // network), and nothing that means something there.

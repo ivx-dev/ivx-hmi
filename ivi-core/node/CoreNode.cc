@@ -200,11 +200,16 @@ public:
                 put(to.said, from["said"].toString());
             };
             std::map<QString, QByteArray> pictures;
-            for (const auto one : (*now)["plugins"].toArray())
-                if (const auto p = one.toObject(); p.contains("avatar")) pictures[p["name"].toString()] = QByteArray::fromBase64(p["avatar"].toString().toLatin1());
+            std::map<QString, QString> titles;
+            for (const auto one : (*now)["plugins"].toArray()) {
+                const auto p = one.toObject();
+                if (p.contains("avatar")) pictures[p["name"].toString()] = QByteArray::fromBase64(p["avatar"].toString().toLatin1());
+                if (p.contains("title")) titles[p["name"].toString()] = p["title"].toString();
+            }
             {
                 const std::lock_guard lock(mutex_);
                 pictures_ = std::move(pictures);
+                titles_ = std::move(titles);
             }
             did(m.doing, "doing");
             did(m.last, "last");
@@ -372,6 +377,12 @@ public:
         return at == pictures_.end() ? QByteArray() : at->second;
     }
 
+    QString titled(const QString& name) const override {
+        const std::lock_guard lock(mutex_);
+        const auto at = titles_.find(name);
+        return at == titles_.end() ? QString() : at->second;
+    }
+
     void screen(const Screen& now) override {
         uint64_t revision;
         {
@@ -454,6 +465,7 @@ private:
     std::vector<CarPlugin> plugins_;
     std::map<QString, QByteArray> pictures_;  // of what the marketplace offers, as it was asked last
     std::vector<QString> off_;  // the names of those switched off
+    std::map<QString, QString> titles_;       // and their names for a person
     std::optional<std::string> version_;     // of the plugin `screen`; none: it is not installed
     std::string start_;
     Screen stands_;

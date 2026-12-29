@@ -116,7 +116,10 @@ public:
     // The plugins as the Plugins card has them, by their names.
     std::vector<CarPlugin> carPlugins() const;
     // WebPages::Pictures: a plugin's small picture, of its folder, else of the marketplace; with `face`, the person's of that plugin.
+    // `persona-nina` is Nina herself: her own neutral frame as she wears `face`, one of her looks (nina-qt/assets/personas), from `herFaces`.
     QByteArray picture(const QString& plugin, const QString& face = {}) const;
+    QString titled(const QString& plugin) const;  // WebPages::Titles: its name for a person, its view's title, else what the marketplace has
+    QString herFaces;  // the folder of her looks; empty: none
     bool settingsOf(const QVariantMap& given, std::function<void(bool came, const QVariantMap& reply)> answer);  // WebPages::Other
 
 signals:

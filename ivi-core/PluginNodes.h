@@ -27,6 +27,7 @@ struct CarPlugin {
     QString name, version, category, about, state, why;
     bool process = false, settings = false, removable = true;
     QString avatar = {};  // the file of its small picture; empty: it has none
+    QString title = {};   // its name for a person, its view's title; empty: it has no view
 };
 
 // What Nina's ear is for while the on-screen keyboard is up: for her as always, for the field in focus (its voice key), or for nobody (a secret).
@@ -77,6 +78,7 @@ public:
     virtual void screen(const Screen&) {}  // what stands there, at each change
     virtual void plugins(const std::vector<CarPlugin>&) {}  // the car's plugins, at each change
     virtual QByteArray offered(const QString&) const { return {}; }  // the small picture of a plugin that the marketplace offers, by its name
+    virtual QString titled(const QString&) const { return {}; }  // and its name for a person
     // On the node's thread, once this serves: a person asked it on the Plugins card; else than to configure: to restart.
     std::function<void(const QString& plugin, bool configure)> pluginAsked;
     // The installer has laid a plugin ("add"), another version of it ("replace"), or takes it away ("remove"). `done` is called once, on
