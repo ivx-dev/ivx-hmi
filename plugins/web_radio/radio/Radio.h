@@ -100,6 +100,7 @@ struct Decision {
     bool expired = false;  // revoked because it was not renewed
     bool resume = false;
     bool failed = false;  // the sound itself did not do it: nobody's no
+    bool person = false;  // the person had it ended ("Stop.", said to Nina): as a press on stop
 };
 
 struct Audio {

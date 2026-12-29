@@ -338,7 +338,8 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
 }
 
 void WebRadioPlugin::handle_cast(const FocusDecision& m, WebRadioPluginState& s) {
-    s.radio->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume, m.reason == FOCUS(Reason, AUDIO_FAILED)});
+    s.radio->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume, m.reason == FOCUS(Reason, AUDIO_FAILED),
+                      m.reason == FOCUS(Reason, USER)});
 }
 
 RadioState WebRadioPlugin::handle_call(const RadioNow&, WebRadioPluginState& s) { return whole(s); }

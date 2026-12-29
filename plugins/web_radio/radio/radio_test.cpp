@@ -488,6 +488,47 @@ void more() {
     }
     std::puts("PASS an old decision, or one for another lease, changes nothing");
 
+    // "Stop.", said to Nina: the audio service ends the turn for the person. As after a press on stop.
+    const auto byNina = [](Rig& r) { r.radio.decided({++r.revision, r.audio.lease, Lease::Revoked, Notice::Loss, false, false, false, true}); };
+    {
+        Rig pressed({"ok"}), told({"ok"});
+        pressed.playing("a");
+        pressed.radio.stop();
+        told.playing("a");
+        byNina(told);
+        CHECK(pressed.stopped(Problem::None) && told.stopped(Problem::None) && told.state().before == pressed.state().before);
+        CHECK(told.audio.ops == "ask|playing");  // the turn is gone already
+        told.ticks(40);
+        CHECK(told.stopped(Problem::None) && told.player.plays == 1);
+        told.playing("a");  // and Play plays
+        told.pause();       // under a call, too
+        byNina(told);
+        CHECK(told.stopped(Problem::None));
+        told.radio.play("a");  // and before its turn came
+        told.decide(Lease::Delayed);
+        byNina(told);
+        CHECK(told.stopped(Problem::None) && told.state().waits == Waits::Nothing);
+        told.player.offline = true;
+        told.radio.resume("a");
+        told.grant();
+        byNina(told);
+        told.player.offline = false;
+        told.ticks(40);
+        CHECK(told.stopped(Problem::None));
+    }
+    std::puts("PASS stopped by the person through Nina it is stopped as by a press, and no other source is named");
+    {
+        Rig r({"ok"});
+        r.playing("a");
+        r.decide(Lease::Active, Notice::LossCanDuck);  // Nina speaks
+        CHECK(r.phase() == Phase::Playing && r.state().problem == Problem::None && r.player.on);
+        r.decide(Lease::Active, Notice::Restored);
+        CHECK(r.phase() == Phase::Playing && r.state().problem == Problem::None && r.player.plays == 1);
+        r.decide(Lease::Revoked, Notice::Loss);  // a film takes it
+        CHECK(r.stopped(Problem::OtherSource));
+    }
+    std::puts("PASS Nina speaking is no loss, and a source that takes the turn is named");
+
     {
         Rig r({"ok", "silent"});
         r.playing("a");
@@ -716,7 +757,7 @@ void afterTheService() {
         r.ticks(1);
         CHECK(r.phase() == Phase::Playing && r.audio.ops == "ask|ask|ask|playing");
         r.radio.decided({++r.revision, r.audio.lease, Lease::Revoked, Notice::Loss, false, false, true});
-        CHECK(r.stopped(Problem::OtherSource));  // while it plays, that is an end as ever
+        CHECK(r.stopped(Problem::AudioGone));  // while it plays, that is an end, and no other source's doing
     }
     std::puts("PASS a service that has no sound yet, or goes a second time, is asked again");
 }

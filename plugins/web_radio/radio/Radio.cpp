@@ -399,7 +399,8 @@ void Radio::decided(const Decision& d) {
             if (std::exchange(state_.waits, Waits::CarsSound) != Waits::CarsSound) changed();
             return;
         }
-        end(d.expired ? Problem::TurnRanOut : Problem::OtherSource);
+        // Another source is named only when one took the turn.
+        end(d.person ? Problem::None : d.expired ? Problem::TurnRanOut : d.failed ? Problem::AudioGone : Problem::OtherSource);
         return;
     case Lease::Pending:
     case Lease::Delayed:
