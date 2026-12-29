@@ -141,6 +141,8 @@ int main(int argc, char** argv) {
     CHECK(up(beam) && visits.filter("comes up").size() == 1);
     CHECK(home() && wait([&] { return stands(beam); }));
     CHECK(host.card(beam)->y() == 0 && host.card(beam)->width() == host.card(beam)->parentItem()->width() && host.card(radio)->y() > 0);
+    // Under it the others keep their pairs: two to a row, as without it.
+    CHECK(wait([&] { return host.card(radio)->y() == host.card(talk)->y() && host.card(radio)->x() != host.card(talk)->x() && host.card(radio)->y() > host.card(beam)->height(); }));
     connected(1);
     CHECK(rests() && host.up() == "");
     QMetaObject::invokeMethod(host.card(beam), "expand");
