@@ -1,6 +1,6 @@
 name: feeds
 id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.0
+version: 0.2.1
 category: services/information
 description: the news of four publishers, as they publish it
 avatar: avatar.webp
@@ -18,7 +18,6 @@ settings:                  # which are read; all are the demonstration's own cho
   - {key: npr, label: "NPR"}
 view:
   title: News
-  scene: news
   library: libFeedsView.so
   qml: Feeds.View
   icon: feeds

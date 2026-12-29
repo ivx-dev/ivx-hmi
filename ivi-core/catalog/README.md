@@ -56,7 +56,7 @@ is only its head, as Live's Timers. In `plugin.yaml`, under `view`:
 
 ```yaml
 title: Radio                    # at most 12 characters
-scene: music                    # the ground of its open view, one of scenes/; without it plain
+scene: music                    # only for a page that keeps a picture as its ground: scenes/ has music and explain; another is plain
 focus: 92% 55%                  # where a card cuts that picture; the open panel shows its middle
 presentations:
   - {id: card, kind: card, compact: true}   # Live's smallest: no head, its icon and then the title and `line`, in two
@@ -71,10 +71,11 @@ pane the cross is then at the bottom right, and a page keeps that corner free (4
 
 Where a card stands on Home, and that all but the weather's share a row, is Home's to say (`system-ui/HomeColumn.h`).
 
-A small card on Home has a thin frame in place of its scene; `drawn` in Frame.qml holds the one line that gives the scene back.
-The scenes are Nina's (NOTICE). Nothing is put over them, and they do not fade into the ground: put no ground of your own over them.
-Words on a scene are light with a dark edge, by day and night alike, as on Live's cards; words on a fill (a button, a field, a tile, a marked
-line) and on a small card, which has no scene, have the mode's ink. `Words.qml` finds it out by itself; a view says nothing.
+A page has no picture behind it: its ground is the palette's, as Home's, for a picture diverts the attention in a car (the owner, 29 December
+2026). The radio (`scene: music`) and the car's manual (`scene: explain`) keep theirs for now; `scenes/` has no other, and a manifest that names one is
+read, and is plain. The scenes are Nina's (NOTICE). Nothing is put over them, and they do not fade into the ground: put no ground of your own over them.
+Words on a scene are light with a dark edge, by day and night alike, as on Live's cards; all others have the mode's ink and no edge.
+`Words.qml` finds it out by itself, a view says nothing; a page of Live's cards says it once (`live-look.js`, `dress(sheet, {picture: true})`).
 
 ## What IVI Core adds
 

@@ -146,8 +146,8 @@ class Catalog(unittest.TestCase):
         """Light with a dark edge in both modes (the owner, 28 and 29 December 2026): roles that do not change with the mode, and they
         read on the edge even where the picture is white. Every element's words take their ink as `_ink`, or it would hold on a picture too."""
         words = one("Words.qml")
-        for said in ("property color _light: Look.accentText", "color: _pictured ? _light : _ink", "style: _pictured ? Q.Text.Outline : Q.Text.Raised",
-                     "styleColor: _pictured ? Look.night.shadow : Look.shadow"):
+        for said in ("property color _light: Look.accentText", "color: _pictured ? _light : _ink", "style: _pictured ? Q.Text.Outline : Q.Text.Normal",
+                     "styleColor: Look.night.shadow"):
             self.assertIn(said, words)
         self.assertEqual(self.night["accentText"], self.day["accentText"])
         edge = over(self.night["shadow"], "#ffffff")

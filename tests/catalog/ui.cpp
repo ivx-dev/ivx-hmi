@@ -275,7 +275,7 @@ int main(int argc, char** argv) {
         auto* inside = qobject_cast<QQuickItem*>(source.createWithInitialProperties({{"model", given}}));
         if (!inside) qFatal("%s", qPrintable(source.errorString()));
         keep.emplace_back(around.createWithInitialProperties({{"plugin", title}, {"title", title}, {"icon", icon}, {"kind", "card"}, {"model", given},
-                                                              {"content", QVariant::fromValue(inside)}, {"scene", QStringList{own.arg(1), own.arg(2)}}, {"cutAt", focus}, {"compact", QString(title) == "Weather"}}));
+                                                              {"content", QVariant::fromValue(inside)}, {"scene", QString(title) == "Radio" ? QStringList{own.arg(1), own.arg(2)} : QStringList()}, {"cutAt", focus}, {"compact", QString(title) == "Weather"}}));
         auto* made = qobject_cast<QQuickItem*>(keep.back().get());
         inside->QObject::setParent(made);
         made->setParentItem(window.contentItem());

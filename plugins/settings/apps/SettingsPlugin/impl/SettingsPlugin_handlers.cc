@@ -82,7 +82,7 @@ void SettingsPlugin::init(State& s) {
     pg_watch<PageState>([this] { ::theia::runtime::post_info(*this, "listeners"); });
     pg_watch<PageEvent>();
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core,
-                                                   ivx::plugin::Identity{tipc_instance(), "settings", s.start, "0.2.1", ivx::plugin::Model});
+                                                   ivx::plugin::Identity{tipc_instance(), "settings", s.start, "0.2.2", ivx::plugin::Model});
 }
 
 void SettingsPlugin::handle_info(const char*, State& s) { broadcast_events_page_state(whole(s)); }

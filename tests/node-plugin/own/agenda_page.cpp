@@ -3,6 +3,7 @@
 #include "Rig.h"
 
 #include <QTimeZone>
+#include <tuple>
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
@@ -32,10 +33,11 @@ int main(int argc, char** argv) {
     const QString account = "document.querySelector('p')?.textContent";
     CHECK(says(inner + "?.textContent", "Nothing coming in the next two days.") && line("no calendar signed in"));
     CHECK(js(account) == "Without a calendar, only timers and routines are listed." && core.ask("grab agenda agenda-none") == "ok");
-    // The words that stand on the picture are light with a dark shadow, by day and by night, as the title over them.
-    const QString light = "(e => { const s = getComputedStyle(e); return s.color + '|' + /rgba?\\(0, 0, 0/.test(s.textShadow) })(%1)", Light = "rgb(253, 246, 227)|true";
-    for (const char* mode : {"day", "night"})
-        CHECK(core.ask(QString("mode ") + mode) == "ok" && says(light.arg(inner + "?.querySelector('.vl')"), Light) && says(light.arg("document.querySelector('p')"), Light) &&
+    // It stands on the page's own ground, with no picture behind it: in the ink of the mode, and no edge on it.
+    const QString ink = "(s => s.color + '|' + s.textShadow)(getComputedStyle(%1))";
+    for (const auto& [mode, words, second] : {std::tuple("day", "rgb(7, 54, 66)|none", "rgb(88, 110, 117)|none"), std::tuple("night", "rgb(147, 161, 161)|none", "rgb(131, 148, 150)|none")})
+        CHECK(core.ask(QString("mode ") + mode) == "ok" && says(ink.arg(inner + "?.querySelector('.vl')"), words) && says(ink.arg("document.querySelector('p')"), second) &&
+              core.ask("tall agenda agenda.scene.0") == "nothing" &&
               core.ask(QString("grab agenda agenda-none-") + mode) == "ok");
     std::puts("PASS AG-01 nobody is signed in: it says so, on its line and on the page");
 
@@ -123,12 +125,12 @@ int main(int argc, char** argv) {
     std::puts("PASS AG-07 her calendar: a week, a month chosen from the list, an event opened; + only while the car is parked");
 
     CHECK(view("todo") && says(of("tasks", ".what") + "?.textContent", "Call the bank") && js(of("tasks", ".title") + ".textContent") == "Home" && js(seen("tasks", "input")) == "false");
-    // One picture, the page's: the panel brings none, nor a ground under it; the list it stands for is away, and each row has its own ground.
+    // On the page's own ground, one frame: the panel brings no picture and no ground of its own, the list it stands for is away, and each row is a card.
     const auto bare = [&](const char* panel) {
         const QString none = "rgba(0, 0, 0, 0)";
         return says(styled(panel, ".bg", "display"), "none") && says(styled(panel, "ha-card", "backgroundColor"), none) && says("getComputedStyle(document.querySelector('main')).visibility", "hidden") &&
                says("['#nina-expand', '#nina-expand .box'].map(e => getComputedStyle(document.querySelector(e)).backgroundColor).join('|')", none + "|" + none) &&
-               js(styled(panel, ".item", "backgroundColor")) != none;
+               js(styled(panel, ".item", "borderTopWidth")) == "1px" && js(styled(panel, ".item", "textShadow")) == "none";
     };
     CHECK(bare("tasks") && core.ask("mode day") == "ok" && core.ask("grab agenda agenda-tasks-day") == "ok" && core.ask("mode night") == "ok");
     CHECK(core.ask("grab agenda agenda-tasks") == "ok" && press(of("tasks", ".tick")) && says(of("tasks", ".empty") + "?.textContent", "Nothing to do."));
@@ -136,7 +138,7 @@ int main(int argc, char** argv) {
     CHECK(asked.open(QIODevice::ReadOnly) && asked.readAll().contains("task_done") && list());
     CHECK(view("notes") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && bare("keep") && core.ask("grab agenda agenda-notes") == "ok");
     CHECK(core.ask("mode day") == "ok" && core.ask("grab agenda agenda-notes-day") == "ok" && core.ask("mode night") == "ok");
-    std::puts("PASS AG-11 the to-do list and the notes stand on the page's one picture, each row on its own ground");
+    std::puts("PASS AG-11 the to-do list and the notes stand on the page's own ground, one frame, each row a card");
     CHECK(rig.kill(mine) && says("ivx.available", "true") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && list());
     // Not ticked in this car: said, and the list is there again by itself; asked anew, not remembered.
     const auto no = [&](const QByteArray& tick) {

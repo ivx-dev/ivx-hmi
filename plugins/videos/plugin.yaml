@@ -1,6 +1,6 @@
 name: videos
 id: 17                     # ivx manifests/addresses.yaml
-version: 0.2.0
+version: 0.2.1
 category: services
 description: films from YouTube, while the car is parked
 avatar: avatar.webp
@@ -21,7 +21,6 @@ system:
 view:
   title: Videos
   icon: video
-  scene: glow
   library: libVideosView.so
   web: true                # Nina Live's video card: web/
   moves: true              # one page for the card, the panel and the pane: the film goes on

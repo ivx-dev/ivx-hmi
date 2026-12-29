@@ -11,23 +11,14 @@
 // tests/theme/theme_test.py keeps the copies the same.
 //
 //   import("./live-look.js").then(({dress}) => dress(sheet))     sheet: Live's (nina-ui.js `sheet`, or window.Nina.ui.sheet)
+//   dress(sheet, {picture: true})     on a page that keeps its picture (plugin.yaml, view.scene): its words are light on it
 const veil = share => `color-mix(in srgb, var(--ivx-bg) ${share}%, transparent)`
 export const Rules = `
   ha-card { color: var(--ivx-text) !important; background-color: var(--ivx-bg);   /* a page that lets IVI Core's picture through keeps its own */
             --primary-text-color: var(--ivx-text); --secondary-text-color: var(--ivx-muted); --state-icon-color: var(--ivx-text);
             --divider-color: var(--ivx-line); scrollbar-color: var(--ivx-muted) transparent !important; }
-  ha-card * { text-shadow: 0 1px 3px var(--ivx-shadow) !important; }
-  button, button *, .rwarn { text-shadow: none !important; }   /* words on a fill of their own: a halo of the ground only blurs them */
-  /* A picture is shown whole: nothing of ours, and none of Live's darkening, over it (the owner, 28 December 2026: "defacing, just
-     hiding stuff, it doesn't help"). Words on it are light with a dark halo, by day and night alike, as Live's own cards have them:
-     in a card whose picture is shown the mode's words become those, and what has a fill of its own (a row, a field, a button) keeps
-     the mode's, copied on the card before they change. */
+  .bg { display: none !important; }      /* the picture, where a page has one, is IVI Core's (Frame.qml), behind the whole page */
   .bg::after { background: none !important; }
-  :host { --live-text: var(--ivx-text); --live-muted: var(--ivx-muted); --live-shadow: var(--ivx-shadow); }
-  ha-card:has(> .bg > img) { --ivx-text: var(--ivx-accent-text); --ivx-muted: color-mix(in srgb, var(--ivx-accent-text) 82%, transparent);
-    --ivx-shadow: rgba(0, 0, 0, .65); }
-  ha-card:has(> .bg > img) :is(input, select, button, .icon, .head .hb, .head a.open, .vl.stations .st, .vl.routines li, .vl.coming li,
-    .vl.timers li, .item.over, .rwarn, .wx, ivx-choice) { --ivx-text: var(--live-text); --ivx-muted: var(--live-muted); --ivx-shadow: var(--live-shadow); }
   .icon, .head .hb, .head a.open, .head button.close, button.ghost, .dndspan button.day, .mbtns button, .rfind button, .rhead .rclear
     { background: var(--ivx-surface) !important; color: var(--ivx-text) !important; }
   .icon.mark, ha-card.expandable .icon:hover, .head .hb:hover { background: var(--ivx-accent) !important; color: var(--ivx-accent-text) !important; }
@@ -56,17 +47,38 @@ export const Rules = `
   .warn, .note.err, ha-card.alert .title, .vl.routines .w.err, .vl.timers .left { color: var(--ivx-warn) !important; }
   .item.over { background: color-mix(in srgb, var(--ivx-red) 45%, transparent) !important; }
   .rwarn { background: var(--ivx-red) !important; color: var(--ivx-accent-text) !important; font-weight: 600; }
-  .vl.stations .st, .vl.routines li, .vl.coming li, .vl.timers li, .vl.routines button
-    { background: ${veil(70)} !important; color: var(--ivx-text) !important; border-color: var(--ivx-line) !important; }
+  .vl.stations .st, .vl.routines li, .vl.coming li, .vl.timers li, .vl.routines button { color: var(--ivx-text) !important; }
   .vl.stations .fav { color: var(--ivx-text) !important; } .vl.stations .fav.on { color: var(--ivx-yellow) !important; }
   .vl.routines button.rm.sure { background: var(--ivx-red) !important; color: var(--ivx-accent-text) !important; }
-  .wx { color: var(--ivx-text) !important; background: ${veil(28)} !important; text-shadow: 0 1px 2px var(--ivx-shadow) !important; }`
+  .wx { color: var(--ivx-text) !important; background: none !important; text-shadow: none !important; }`
+
+// A page has the ground of all of them, the palette's, as Home (the owner, 29 December 2026: a picture diverts the attention in a car):
+// a thing of a list is a card there as Home's are, the ground and a thin line around it, and no word has a shadow.
+export const Plain = `
+  ha-card { background: none !important; } ha-card * { text-shadow: none !important; }
+  .vl.stations .st, .vl.routines li, .vl.coming li, .vl.timers li, .vl.routines button
+    { background: var(--ivx-bg) !important; border: 1px solid var(--ivx-line) !important; }`
+
+// The pages that keep their picture. It is shown whole: nothing of ours, and none of Live's darkening, over it (the owner, 28 December
+// 2026: "defacing, just hiding stuff, it doesn't help"). Words on it are light with a dark halo, by day and night alike, as Live's own
+// cards have them; what has a fill of its own (a row, a field, a button) keeps the mode's, copied on the card before they change.
+export const Pictured = `
+  :host { --live-text: var(--ivx-text); --live-muted: var(--ivx-muted); --live-shadow: var(--ivx-shadow); }
+  ha-card { background: none !important; }
+  ha-card { --ivx-text: var(--ivx-accent-text); --ivx-muted: color-mix(in srgb, var(--ivx-accent-text) 82%, transparent);
+    --ivx-shadow: rgba(0, 0, 0, .65); }
+  ha-card :is(input, select, button, .icon, .head .hb, .head a.open, .vl.stations .st, .vl.routines li, .vl.coming li,
+    .vl.timers li, .item.over, .rwarn, ivx-choice) { --ivx-text: var(--live-text); --ivx-muted: var(--live-muted); --ivx-shadow: var(--live-shadow); }
+  ha-card * { text-shadow: 0 1px 3px var(--ivx-shadow), 0 0 8px var(--ivx-shadow) !important; }
+  button, button *, .rwarn { text-shadow: none !important; }   /* words on a fill of their own: a halo of the ground only blurs them */
+  .vl.stations .st, .vl.routines li, .vl.coming li, .vl.timers li, .vl.routines button
+    { background: ${veil(70)} !important; border-color: var(--ivx-line) !important; }`
 
 let dressed = null
-export function dress(sheet) {
+export function dress(sheet, {picture = false} = {}) {
     if (dressed === sheet) return
     dressed = sheet
     const ours = new CSSStyleSheet()
-    ours.replaceSync(Rules)
+    ours.replaceSync(Rules + (picture ? Pictured : Plain))
     for (const rule of ours.cssRules) sheet.insertRule(rule.cssText, sheet.cssRules.length)
 }

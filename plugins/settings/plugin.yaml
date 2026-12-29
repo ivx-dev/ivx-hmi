@@ -1,6 +1,6 @@
 name: settings
 id: 16                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.1
+version: 0.2.2
 category: skills
 description: Nina's own settings
 avatar: avatar.webp
@@ -12,7 +12,6 @@ served_by: nina            # its node is in her process: the plugin has a view a
 view:
   title: Nina
   icon: settings
-  scene: explain
   library: libSettingsView.so
   web: true
   launcher: false          # it is the page behind the top bar's Settings

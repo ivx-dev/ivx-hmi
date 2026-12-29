@@ -1,6 +1,6 @@
 name: agenda
 id: 13                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.0             # Nina says the same
+version: 0.1.1             # Nina says the same
 category: services/google
 description: what is in your calendar for the next two days
 avatar: avatar.webp
@@ -12,8 +12,6 @@ served_by: nina            # its node is in her process: the plugin has a view a
 view:
   title: Agenda
   icon: agenda
-  scene: agenda
-  focus: 90% 45%
   library: libAgendaView.so
   web: true                # Nina Live's own list: web/
   order: 55

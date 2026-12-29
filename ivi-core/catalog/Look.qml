@@ -32,7 +32,6 @@ QtObject {
         readonly property color quiet: "#073642"            // .mbtns button, button.ghost: base02
         readonly property color field: "#073642"            // input
         readonly property color line: "#586e75"             // input's border, a switch that is off: base01
-        readonly property color faint: "#073642"            // .item's border
         readonly property color pill: "#073642"             // .pill, the scrollbar
         readonly property color tile: "#9e002b36"           // .stations .st: the ground at .62
         readonly property color tileLine: "#586e75"
@@ -60,7 +59,6 @@ QtObject {
         readonly property color quiet: "#eee8d5"
         readonly property color field: "#eee8d5"
         readonly property color line: "#93a1a1"             // base1
-        readonly property color faint: "#eee8d5"
         readonly property color pill: "#eee8d5"
         readonly property color tile: "#9efdf6e3"
         readonly property color tileLine: "#93a1a1"
@@ -88,7 +86,6 @@ QtObject {
     readonly property color quiet: palette.quiet
     readonly property color field: palette.field
     readonly property color line: palette.line
-    readonly property color faint: palette.faint
     readonly property color pill: palette.pill
     readonly property color tile: palette.tile
     readonly property color tileLine: palette.tileLine

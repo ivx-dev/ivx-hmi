@@ -23,10 +23,8 @@ dress(hers)     // Live's cards in the car's palettes, day and night
 const card = document.createElement("nina-domain-card")
 card.setConfig({bare: true, scene: "timers", view: "^timer", empty: full ? "Ask {who} for one: “a timer for ten minutes”." : ""})
 const ours = new CSSStyleSheet()    // its count is in the Frame's line; and rows for a car's screen
-ours.replaceSync(".head { display: none !important } .content { margin: 0 } .vl.timers li { font-size: 1.15em; padding: 10px 14px } .vl { text-shadow: 0 1px 3px var(--ivx-shadow), 0 0 8px var(--ivx-shadow) !important }")
+ours.replaceSync(".head { display: none !important } .content { margin: 0 } .vl.timers li { font-size: 1.15em; padding: 10px 14px } .vl:not(.timers) { color: var(--ivx-muted); font-size: 1em }")
 card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, ours]
-// Opened, the words stand on the picture that IVI Core's Frame shows behind the page. Live's sheets know that by the card's own picture: an empty one, never seen.
-if (full) card.shadowRoot.querySelector(".bg").append(document.createElement("img"))
 document.querySelector("main").append(card)
 
 function show() {

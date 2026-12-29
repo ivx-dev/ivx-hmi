@@ -44,7 +44,7 @@ def looks(copies, reference=REFERENCE):
         faults.append("live-look.js writes a colour with #")
     # Words on a picture: accent-text with a dark halo, by day and night alike, and nothing of ours over the picture.
     for rule, want in ((r"\.bg::after \{ background: none !important; \}", True),
-                       (r"ha-card:has\(> \.bg > img\) \{ --ivx-text: var\(--ivx-accent-text\);", True),
+                       (r"ha-card \{ --ivx-text: var\(--ivx-accent-text\);", True),
                        (r"--ivx-shadow: rgba\(0, 0, 0, \.65\); \}", True),
                        (r"\.bg::after \{[^}]*(gradient|veil)", False)):
         if bool(re.search(rule, text)) != want:

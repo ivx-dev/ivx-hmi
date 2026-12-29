@@ -32,9 +32,7 @@ Q.Rectangle {
 
     readonly property var cut: (kind === "card" && cutAt || "50% 30%").split(" ").map(part => parseFloat(part) / 100)
     readonly property bool small: kind === "card"
-    // A/B (26 December 2026): a small card on Home has no picture, and a thin frame with round corners instead. To have the
-    // pictures back: the line that is commented out here in place of the one under it, and `framed` false.
-    // readonly property list<string> drawn: scene
+    // A small card on Home has no picture, and a thin frame with round corners instead.
     property list<string> drawn: small ? [] : scene
     readonly property bool framed: small
     readonly property bool _pictured: drawn.length > 0 && !bare      // its words are on a picture (Words.qml)

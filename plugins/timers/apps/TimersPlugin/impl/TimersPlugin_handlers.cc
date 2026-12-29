@@ -58,7 +58,7 @@ void TimersPlugin::init(State& s) {
     look(s);
     pg_watch<TimersState>([this] { rt::post_info(*this, "listeners"); });
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core,
-                                                   ivx::plugin::Identity{tipc_instance(), "timers", s.start, "0.1.0", ivx::plugin::Model});
+                                                   ivx::plugin::Identity{tipc_instance(), "timers", s.start, "0.1.1", ivx::plugin::Model});
     s.clock = std::thread([this] {
         for (; !stopping(); std::this_thread::sleep_for(std::chrono::milliseconds(100))) rt::post_info(*this, "look");
     });

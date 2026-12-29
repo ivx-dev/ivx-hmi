@@ -1,6 +1,6 @@
 name: narration
 id: 15                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.0             # Nina says the same (nina-car core/carcore/narrationcard.go)
+version: 0.1.1             # Nina says the same (nina-car core/carcore/narrationcard.go)
 category: skills
 description: what Nina did, and why
 avatar: avatar.webp
@@ -12,7 +12,6 @@ served_by: nina            # its node is in her process: the plugin has a view a
 view:
   title: What and why
   icon: message
-  scene: explain
   library: libNarrationView.so
   qml: Narration.View
   order: 90

@@ -1,7 +1,7 @@
 import QtQuick as Q
 
 // Things: {key, name, words, time, mark, on, warn}, all but key and name as wanted. `on`: the one
-// that is, now. A thing is a line of Live's list; with `tiles` a tile, as her stations: as many beside
+// that is, now. A thing is a card across the page, as Home's are; with `tiles` a tile, as her stations: as many beside
 // each other as fit. The item of a thing has the list's objectName, a dot and its key.
 Q.Flow {
     id: list
@@ -11,7 +11,7 @@ Q.Flow {
     signal chosen(string key)
     readonly property int columns: tiles ? Math.max(1, Math.floor((width + spacing) / (Look.px(118) + spacing))) : 1
     width: parent?.width ?? 0
-    spacing: tiles ? Look.px(6) : 0
+    spacing: Look.px(tiles ? 6 : 4)
 
     Q.Repeater {
         model: list.items
@@ -27,14 +27,8 @@ Q.Flow {
             height: what.height + Look.px(14)
             radius: Look.px(10)
             color: on ? Look.tileOn : touch.pressed ? Look.pill : list.tiles ? Look.tile : Look.clear
-            border { width: list.tiles && !on ? 1 : 0; color: Look.tileLine }
+            border { width: on || touch.pressed ? 0 : 1; color: list.tiles || when._pictured ? Look.tileLine : Look.cardLine }
 
-            Q.Rectangle {
-                visible: !list.tiles && !thing.on && !touch.pressed     // a filled one has corners of its own
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 1
-                color: Look.faint
-            }
             Words {
                 id: when
                 anchors { left: parent.left; leftMargin: Look.px(9); top: what.top; topMargin: Look.px(2) }
