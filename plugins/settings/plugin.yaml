@@ -3,6 +3,7 @@ id: 16                     # ivx manifests/addresses.yaml: the instance of its n
 version: 0.2.0
 category: skills
 description: Nina's own settings
+avatar: avatar.webp
 targets: [ivx]
 preinstalled: true         # one of Nina's own
 removable: false

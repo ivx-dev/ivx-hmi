@@ -84,6 +84,8 @@ button:disabled { opacity: .45; cursor: default; }
 .face, .ava { position: relative; overflow: hidden; }
 .face img, .ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
 .who[aria-pressed=true] .face::after { content: ""; position: absolute; inset: 0; border-radius: 1.4rem; box-shadow: inset 0 0 0 .4rem var(--ivx-accent); }
+.waits { flex: none; display: flex; align-items: center; gap: 1rem; }
+.waits p { flex: 1; }
 /* when she speaks up */
 .time { align-items: center; gap: .6rem; padding: .8rem .8rem .8rem 1.4rem; font-size: 2rem; }
 .time b { font-size: 2.6rem; min-width: 7.8rem; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -136,8 +138,8 @@ button:disabled { opacity: .45; cursor: default; }
 .head .ava ~ .sub { flex: none; display: block; }
 .head .ava ~ .acts { gap: .5rem; }
 .head .ava ~ .acts .btn { padding: 0 1.3rem; }
-.pers { display: flex; gap: 1.8rem; align-items: center; flex: 1 0 auto !important; }
-.pers .face { flex: none; align-self: stretch; width: 19rem; max-height: 26rem; }
+.pers { display: flex; gap: 1.8rem; align-items: center; flex: 1 0 auto !important; max-height: 26rem; }
+.pers .face { flex: none; align-self: stretch; width: 19rem; }
 .pers > div { flex: 1; display: grid; gap: 1rem; justify-items: start; }
 .tile { flex: none; width: 20rem; border-radius: 1.4rem; background: var(--ivx-bg); display: flex; flex-direction: column; overflow: hidden; min-height: 21rem; }
 .tile .open { flex: 1; display: flex; flex-direction: column; padding: 1.1rem 1.3rem .4rem; min-height: 0; gap: .3rem; }
@@ -179,7 +181,7 @@ button:disabled { opacity: .45; cursor: default; }
     .head { flex-wrap: wrap; gap: 0 1rem; }
     .head .name { display: block; }
     .head .sub { flex-basis: 13.5rem; min-width: 13.5rem; }
-    .head .name + .sub { display: none; }
+    .head .name + .sub:not(.age) { display: none; }
     .head .btn { padding: 0 1.3rem; }
     .head .ava ~ .sub { flex: none; min-width: 0; }
     .onoff span { display: none; }

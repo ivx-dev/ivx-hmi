@@ -1,6 +1,6 @@
 // The subjects of the group Nina: who is here, what wakes her, when she speaks up, her temperament and her sound bubble. A control is here
 // only if she takes its action in this car (`data.can`).
-import {data, act, plugins, prefer, read} from "./data.js"
+import {data, act, prefer, read} from "./data.js"
 import {esc, called, sign, picture, button, off, toggle, chip, pick, back, steps, row, does} from "./parts.js"
 
 const settings = () => data.facts.settings ?? {}
@@ -42,11 +42,12 @@ const who = {id: "who", icon: "person", name: "Person", there: () => list().leng
     if (open) return {head: back(["pick", ""], `${said()}: ${open.title.toLowerCase()}`),
         body: `<div class="grid options">${open.options.map(([value, words]) => chip(["choose", ui.pick, value], value === open.now, words)).join("")}</div>`}
     const choices = Object.entries(Choices).map(([key, of]) => [key, of()]).filter(([, of]) => of)
-    // The picture is that of the person's plugin; a letter stands for one without.
-    const face = one => one.avatar || plugins().find(at => at.name === plugin(one))?.avatar
+    // Each is a plugin of its own, and there only while installed. The picture is the car's to serve; on a desktop it is not there, and a letter stands for it.
     const tiles = list().map(one => `<button class="who snap" ${does("person", one.name)} aria-pressed="${one.name === here().name}" aria-label="${esc(one.said || called(one.name))}" ${off(!data.can("persona"))}>` +
-        `<span class="face" aria-hidden="true">${esc((one.said || called(one.name)).charAt(0))}${picture(face(one))}</span>${esc(one.said || called(one.name))}</button>`)
-    return {body: row("who", tiles.join(""), "people") + (choices.length ? `<div class="picks">${choices.map(([key, of]) =>
+        `<span class="face" aria-hidden="true">${esc((one.said || called(one.name)).charAt(0))}${picture(one.picture)}</span>${esc(one.said || called(one.name))}</button>`)
+    // Who was chosen and is not installed is waited for.
+    const waits = people().waits_for
+    return {body: row("who", tiles.join(""), "people") + (waits ? `<div class="waits"><p>${word(waits)} is not installed. Nina is here until then.</p>${button(["go", "plugins", "market"], "Marketplace")}</div>` : "") + (choices.length ? `<div class="picks">${choices.map(([key, of]) =>
         pick(["pick", key], of.title, of.options.find(([value]) => value === of.now)?.[1] ?? esc(of.now))).join("")}</div>` : "")}
 }}
 

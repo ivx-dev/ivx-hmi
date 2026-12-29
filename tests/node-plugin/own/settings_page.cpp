@@ -325,7 +325,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-36 the Google account's state is the real plugin's, over IVI Core; what is not opened from Settings alone is not called from there");
 
     // Every kind of field, and the plugin whose settings are a node of its own menu: IVI Core's answers are the test's here, as
-    // no plugin of this rig has them all (tests/plugin:menus_test, MB-13, has the real way to such a node and back).
+    // no plugin of this rig has them all (tests/plugin:menus_ui_test, MB-15, has the real way to such a node and back).
     const QString fake = "(() => { const own = ivx.call; globalThis.sent = [];"
         " globalThis.account = {phase: 'no sign-in', calendar: {phase: 'no sign-in', count: 0}, tasks: {phase: 'no sign-in', count: 0}};"
         " const face = (hair, skin, dress, ground) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 80 100\"><path fill=\"${ground}\" d=\"M0 0h80v100H0z\"/><path fill=\"${hair}\" d=\"M18 74V34a22 24 0 0 1 44 0v40z\"/><path fill=\"${dress}\" d=\"M6 100c2-20 16-28 34-28s32 8 34 28z\"/><path fill=\"${skin}\" d=\"M33 54h14v18q-7 7-14 0z\"/><ellipse fill=\"${skin}\" cx=\"40\" cy=\"40\" rx=\"15\" ry=\"19\"/><path fill=\"${hair}\" d=\"M24 36q4-18 16-18t16 18q-8-10-16-10t-16 10z\"/></svg>`);"
@@ -383,7 +383,16 @@ int main(int argc, char** argv) {
     CHECK(press("Let Mira stand in") && says("T.find('Mira is here')?.disabled", "true") && asked() == "persona Mira");
     CHECK(js("T.go('Services')") == "ok" && says("!!T.tile('feeds').querySelector('.ava svg') && !T.tile('feeds').querySelector('img')", "true"));
     CHECK(view("nina", "Person") && js("T.lit()") == "Mira" && js("document.querySelectorAll('.who').length + ' ' + document.querySelectorAll('.who img').length") == "6 3" && press("Nina") && says("T.lit()", "Nina"));
-    std::puts("PASS NS-34 a plugin has its own picture on its tile and beside its name, else the sign of its kind; Person shows the persons who are there, by their plugins' pictures, and nothing else");
+    // One who was chosen and is not installed is waited for: that is said, with the way to the Marketplace.
+    js("(T.ask('/api/state').then(() => 1), 1)");
+    CHECK(says("!!answer?.facts?.personas?.list", "true"));
+    js("(globalThis.tell = more => __ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', ...answer.facts.personas, ...more})})), tell({waits_for: 'elio'}), 1)");
+    CHECK(says("T.body().includes('Elio is not installed. Nina is here until then. Marketplace')", "true") && js("(T.whole = true, T.faults())") == "none" && grab("person-waits"));
+    js("(tell({}), 1)");
+    CHECK(says("T.body().includes('is not installed')", "false"));
+    js("(tell({waits_for: 'elio'}), 1)");
+    CHECK(press("Marketplace") && says("ivx.view + ' ' + T.open()", "plugins Marketplace"));
+    std::puts("PASS NS-34 a plugin has its own picture on its tile and beside its name, else the sign of its kind; Person shows the persons who are there, with their pictures, and who is waited for");
 
     // Google among Nina's is the person's account, as the plugin says it; among the Services it is a plugin like any other that comes with the car.
     CHECK(view("nina", "Google") && says("T.body()", "Nobody is signed in to Google in this car. The calendar and the tasks stay empty.") && js("T.buttons()") == "" && js("T.head()") == "Calendar and tasks" && grab("google-none"));

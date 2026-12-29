@@ -12,9 +12,9 @@ const kindOf = one => (branch => Kinds[branch] ? branch : Branch[branch] ? "car"
 const Branch = {navigation: "map", phone: "phone", cabin: "seat", climate: "seat", management: "wrench"}, Group = {google: "google", information: "news", devices: "wrench"}
 const signOf = one => (([branch, group]) => Group[group] ?? Branch[branch] ?? Kinds[kindOf(one)][1])((one.category || "").split("/"))
 // Its picture; where it has none, the sign of its kind on a ground of its own, by its name always the same.
-const Hues = ["blue", "cyan", "green", "yellow", "orange", "magenta", "violet", "red"]
+const Hues = ["--ivx-blue", "--ivx-cyan", "--ivx-green", "--ivx-yellow", "--ivx-orange", "--ivx-magenta", "--ivx-violet", "--ivx-red"]
 const hue = name => Hues[[...name].reduce((sum, at) => (sum * 31 + at.codePointAt(0)) % 9973, 7) % Hues.length]
-const avatar = one => `<span class="ava" style="--hue: var(--ivx-${hue(one.name)})" aria-hidden="true">${sign(signOf(one))}${picture(one.avatar)}</span>`
+const avatar = one => `<span class="ava" style="--hue: var(${hue(one.name)})" aria-hidden="true">${sign(signOf(one))}${picture(one.avatar)}</span>`
 const find = name => plugins().find(one => one.name === name)
 const mine = () => plugins().find(one => one.here && Hers.includes(one.name))
 // Where a plugin's settings are: the group and the subject.
@@ -78,7 +78,7 @@ function detail(one, ui) {
         : !one.here ? "From this car’s marketplace." : person ? "Voice, mood and outfit are set in the group Nina." : fields || more ? "" : "Nothing to set here."))
     const about = `<p class="said">${esc(sentence(one.about))}</p>`
     return {head: `${back(["open", ""], esc(called(one.name)), avatar(one))}<span class="sub">${esc(one.version)}</span>`, acts,
-        body: (down(one) && one.why ? warning(esc(sentence(one.why))) : "") + (kindOf(one) === "persons" ? `<div class="pers"><span class="face" aria-hidden="true">${esc(called(one.name).charAt(0))}${picture(one.avatar)}</span><div>${about}${more}${last}</div></div>`
+        body: (down(one) && one.why ? warning(esc(sentence(one.why))) : "") + (kindOf(one) === "persons" ? `<div class="pers"><span class="face" aria-hidden="true">${esc(called(one.name).charAt(0))}${picture(personOf(one.name)?.picture || one.avatar)}</span><div>${about}${more}${last}</div></div>`
             : `${fields ? "" : about}${more}${fields ? `<div class="grid pair fields">${fields}</div>` : ""}${last}`)}
 }
 
@@ -102,12 +102,12 @@ const market = {id: "market", icon: "shop", name: "Marketplace", there: () => da
     const all = plugins().filter(one => !one.here && canHave(one)), last = data.shop.last
     const nothing = !data.shop.there ? "No marketplace can be reached from this car." : !data.shop.valid ? "The marketplace’s list is not there or out of date." : ""
     const news = last?.what === "install" && last.done && find(last.name)?.here ? `${called(last.name)} is installed.` : all.length ? `${all.length} you can install` : "", age = checked()
-    return {sub: [news, age].filter(Boolean).map(esc).join(news.endsWith(".") ? " " : " · "), acts: (data.shop.there ? button(["sources", true], "Sources") : "") + again(),
+    return {sub: [news, age].filter(Boolean).map(esc).join(news.endsWith(".") ? " " : " · "), age: true, acts: (data.shop.there ? button(["sources", true], "Sources") : "") + again(),
         body: nothing ? warning(esc(nothing)) : all.length ? row("market", all.map(one => tile(one, ui)).join("")) : `<p class="said">Everything the marketplace has is installed.</p>`}
 }}
 const updates = {id: "updates", icon: "down", name: "Updates", there: () => data.seen, view(ui) {
     const all = plugins().filter(one => one.here && one.next || one.here && doing(one.name) === "install")
-    return {sub: esc(checked()), acts: again(),
+    return {sub: esc(checked()), age: true, acts: again(),
         body: all.length ? row("updates", all.map(one => `<div class="field ro snap">${avatar(one)}<span><b>${esc(called(one.name))}</b>${busy(one) ? "" : ui.said?.of === one.name && ui.said.bad ? esc(sentence(ui.said.text))
             : came(one.name)?.done === false ? esc(sentence(came(one.name).said)) : `${esc(one.version)} to ${esc(one.next)}`}</span>${have(one, "Update")}</div>`).join(""), "ups")
             : data.shop.there && data.shop.valid ? `<p class="said">Every plugin is up to date.</p>` : warning(data.shop.there ? "The marketplace’s list is not there or out of date: check again." : "No marketplace can be reached from this car.")}

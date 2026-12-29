@@ -48,7 +48,7 @@ function draw() {
     }
     // Until she has answered there is nothing of hers to show, and it is said after a while (data.js reads again).
     const it = one ? one.view(ui) : {body: `<p class="said" role="status">${group() === "nina" || !group() ? "Waiting for Nina…" : "Looking what the car has…"}</p>`}
-    const name = one ? `<h2 class="name">${one.name}</h2>` : "", head = it.head ?? (it.sub !== undefined || it.acts ? `${name}<span class="sub">${it.sub ?? ""}</span>` : "")
+    const name = one ? `<h2 class="name">${one.name}</h2>` : "", head = it.head ?? (it.sub !== undefined || it.acts ? `${name}<span class="sub ${it.age ? "age" : ""}">${it.sub ?? ""}</span>` : "")
     const html = (head || it.acts ? `<div class="head">${head}<span class="acts">${it.acts ?? ""}</span></div>` : "") + `<div class="body">${it.body}${ui.why ? warning(esc(ui.why)) : ""}</div>` +
         `<span class="hint u" aria-hidden="true"></span>`
     if (html !== was.card) {

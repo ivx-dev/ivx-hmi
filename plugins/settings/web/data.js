@@ -46,7 +46,7 @@ hers.stream().addEventListener("up", read)     // there again, or something she 
 hers.stream().addEventListener("ev", ({data: text}) => {
     const {ev, ...fact} = JSON.parse(text)
     if (ev !== "settings" && ev !== "personas") return
-    data.facts = {...data.facts, [ev]: {...data.facts[ev], ...fact}}
+    data.facts = {...data.facts, [ev]: {...data.facts[ev], ...(fact.list ? {waits_for: ""} : {}), ...fact}}      // who is waited for is told only while so
     changed()
 })
 // A change of hers: "" when she took it, else why not, in her words. What it changed in her preferences is read, for no event has them.

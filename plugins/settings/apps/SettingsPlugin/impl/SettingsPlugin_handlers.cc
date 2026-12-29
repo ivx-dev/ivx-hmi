@@ -43,14 +43,19 @@ std::string argument(std::string_view body) {
     for (auto i = at == body.npos ? body.size() : at + key.size(); i < body.size() && body[i] != '"'; ++i) out += body[i] == '\\' && i + 1 < body.size() ? body[++i] : body[i];
     return out;
 }
-// Those who can be here: she and five who stand in for her, all invented.
+// Those who can be here: she and five who stand in for her, all invented; three have a picture, a drawn one.
+std::string drawn(const std::string& name) {
+    const std::string hair = name == "Mira" ? "5b3a29" : name == "Teo" ? "2b2b2b" : "b8532a", dress = name == "Mira" ? "2aa198" : name == "Teo" ? "6c71c4" : "859900";
+    return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 100'%3E%3Cpath fill='%23d9c7a8' d='M0 0h80v100H0z'/%3E%3Cpath fill='%23" + hair + "' d='M18 74V34a22 24 0 0 1 44 0v40z'/%3E%3Cpath fill='%23" + dress +
+        "' d='M6 100c2-20 16-28 34-28s32 8 34 28z'/%3E%3Cellipse fill='%23e8b998' cx='40' cy='42' rx='15' ry='20'/%3E%3Cpath fill='%23" + hair + "' d='M24 36q4-18 16-18t16 18q-8-10-16-10t-16 10z'/%3E%3C/svg%3E";
+}
 std::string personas(const State& s) {
     std::string list;
     for (const auto* name : {"nina", "Mira", "Teo", "Ada", "Ivo", "Lena"}) {
         const bool her = name == std::string("nina"), one = s.person == name;
         list += std::string(list.empty() ? "" : ",") + "{\"name\":\"" + name + "\",\"said\":\"" + (her ? "Nina" : name) + "\",\"stands_in\":" + word(!her) + ",\"voice\":\"Alder\",\"alternative\":\"Birch\"" +
                 (one && !s.voice.empty() ? ",\"chosen_voice\":\"" + s.voice + "\"" : "") + ",\"moods\":[\"calm\",\"warm\",\"playful\",\"dry\",\"focused\"]" + (one ? ",\"hold\":\"" + s.hold + "\"" : "") +
-                (her ? ",\"attires\":[\"work\",\"weekend\"],\"attire\":\"" + (s.attire.empty() ? "work" : s.attire) + "\"" : "") + "}";
+                (name == std::string("Mira") || name == std::string("Teo") || name == std::string("Ada") ? ",\"picture\":\"" + drawn(name) + "\"" : "") + (her ? ",\"attires\":[\"work\",\"weekend\"],\"attire\":\"" + (s.attire.empty() ? "work" : s.attire) + "\"" : "") + "}";
     }
     return "\"active\":\"" + s.person + "\",\"voices\":[\"Alder\",\"Birch\",\"Cedar\",\"Hazel\",\"Linden\",\"Maple\",\"Rowan\"],\"list\":[" + list + "]";
 }
