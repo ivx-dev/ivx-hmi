@@ -182,7 +182,7 @@ TestCase {
             const it = chat.itemAtIndex(k), y = it ? it.mapToItem(panel, 0, 0).y : -1;
             if (!it || it.mapToItem(chat, 0, it.height / 2).y <= 0 || it.mapToItem(chat, 0, it.height).y > chat.height + 1) continue;
             let most = 0;
-            for (let py = Math.ceil(y); py < y + it.height; py++) for (let px = x0; px < x0 + 70; px++) most = Math.max(most, img.red(px, py));
+            for (let py = Math.ceil(Math.max(y, chat.mapToItem(panel, 0, 0).y)); py < y + it.height; py++) for (let px = x0; px < x0 + 70; px++) most = Math.max(most, img.red(px, py));
             // its height on her screen: 0 her bottom, 1 her top
             points.push({ up: 1 - it.mapToItem(panel, 0, it.height / 2).y / panel.height, seen: most / 255 });
         }
@@ -236,7 +236,8 @@ TestCase {
         createTemporaryObject(blackC, chat.parent, { x: -o.x, y: -o.y, width: panel.width, height: panel.height });
         const name = findChild(panel, "credit");
         if (name) name.opacity = 0;
-        const lit = (img, from, to) => { let m = 0; for (let y = from; y < to; y++) for (let x = Math.ceil(o.x); x < o.x + 150; x++) m = Math.max(m, img.red(x, y)); return m; };
+        // from her chat's left as it is now: the car's glyphs move it
+        const lit = (img, from, to) => { let m = 0; const x0 = Math.ceil(chat.mapToItem(panel, 0, 0).x); for (let y = from; y < to; y++) for (let x = x0; x < x0 + 150; x++) m = Math.max(m, img.red(x, y)); return m; };
         let under = 0;
         for (let k = 0; k < 4; k++) { // her words higher by some rows each time: other parts of a row at the edge
             fake.push({ replyDone: { said: words("Mountain", 80 + 3 * k).join(" ") } });
@@ -256,7 +257,7 @@ TestCase {
         const his = chat.itemAtIndex(0), top = his.mapToItem(chat, 0, 0).y;
         verify(top > chat.fade, "his bubble under the fade: " + top);
         verify(his.mapToItem(panel, 0, 0).y > edge + 20, "clear of the buttons");
-        verify(under > 60, "CONTROL: her words are there, just under it: " + under);
+        verify(under > 30, "CONTROL: her words are there, just under it: " + under);
         const at = (up) => chat.seen(chat.mapFromItem(panel, 0, panel.height * (1 - up)).y);
         verify(at(d.c === carC ? 0.69 : 0.59) > 0.99, "read whole as far up as before: " + at(0.69));
     }

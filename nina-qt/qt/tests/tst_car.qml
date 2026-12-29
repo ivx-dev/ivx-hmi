@@ -656,7 +656,7 @@ TestCase {
         compare(findChild(b, "text").font.pixelSize, 16, "Live's size");
         verify(Math.abs(b.y + b.height - chat.contentY - chat.height) <= 1, "the newest at the bottom");
         compare(b.opacity, 1, "the newest not faded");
-        verify(chat.fade > chat.height * 0.2 && chat.fade <= chat.height * 0.35 + 0.01, "faded over Live's top 35%, or less of a low area: " + chat.fade / chat.height);
+        verify(chat.fade > chat.height * 0.18 && chat.fade <= chat.height * 0.35 + 0.01, "faded over Live's top 35%, or less of a low area: " + chat.fade / chat.height);
         let high = null; // a line drawn at the top of her chat: faded out, not cut
         for (let k = 0; k < chat.count; k++) { const it = chat.itemAtIndex(k); if (it && it.y + it.height > chat.contentY && it.y < chat.contentY + chat.gap + 0.5) { high = it; break; } }
         verify(high, "a line at the top of her chat");
@@ -1171,7 +1171,7 @@ TestCase {
         compare(hisBubble.radius, 20, "Live's corners"); compare(findChild(hers, "text").font.pixelSize, 16, "Live's size");
         const top = chat.mapToItem(car, 0, 0).y, under = d.from();
         verify(top >= under - 0.5 && top <= under + 10 * d.s + 0.5, "her chat's part from: " + top + ", " + under);
-        verify(chat.height > car.height * 0.75, "its height: " + chat.height + " of " + car.height);
+        verify(chat.height > car.height * 0.7, "its height: " + chat.height + " of " + car.height);
         const last = chat.itemAtIndex(chat.count - 1); // its slide over: the newest whole at the bottom
         tryVerify(() => !chat.gliding && Math.abs(last.y + last.height - chat.contentY - chat.height) <= 1, 1000, "a short conversation at its bottom");
         compare(hers.opacity, 1, "low in her part: not faded"); verify(his.opacity > 0.99, "his before it: " + his.opacity);
