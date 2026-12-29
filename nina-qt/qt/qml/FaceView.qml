@@ -15,6 +15,9 @@ Item {
     // Nina Live's persons carry no focus point of their own; they are drawn to one frame (896×1120, the head in the middle
     // near the top), and this holds each of them: their hair reaches from 0 (Elio) to 9% down, their chins to 64%
     property rect head: Qt.rect(0.2, 0, 0.6, 0.68)
+    // Under the lips of each of them, in fractions of the film's height, and where that is in the area
+    property real lips: 0.55
+    readonly property real lipsAt: film.y + film.height * (lips - film.org.y) / film.vis.height
     // car: her panel in a car's System UI (CarPanel): compact, her voice the way in: no glyphs (the System UI has its
     // own controls), no typing, no profile's setup; more of her conversation
     property bool car: false
@@ -403,6 +406,13 @@ Item {
             // part below her gradient's 55%). Kept when empty, so her line and her hint stay at her bottom. Her chat fills it
             // and slides its lines up within it as they come (its glide), a short conversation at its bottom (its margin).
             // A card open over her (the desktop's): less of it, under the card, as before
+            // In a low area (320×400 of a car's: under her lips not ten lines of it) every conversation would lie on her
+            // face: there it has the part under her lips alone (29 December 2026), but for a question of
+            // hers that is open, which is whole. By the area and the film's place in it, not by whose panel it is
+            id: said
+            readonly property real under: face.lipsAt - parent.y
+            readonly property bool low: parent.height - under < 10 * 1.35 * 16 * chat.s
+            Layout.topMargin: low && !cardBox.visible && chat.asked < 0 ? Math.max(0, under) : 0
             Layout.fillWidth: true
             Layout.fillHeight: !cardBox.visible
             Layout.preferredHeight: cardBox.visible ? Math.min(chat.contentHeight, face.height * 0.16) : -1

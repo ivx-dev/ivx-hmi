@@ -168,6 +168,10 @@ ListView {
                 text: parts.length ? chat.styled(parts) : line.modelData.text
                 color: line.note ? Theme.note : Theme.text
                 wrapMode: Text.Wrap
+                // on her face, whatever is there: a dark halo, as words on a picture have in the plugins' pages (live-look.js,
+                // black at .65; ivx-hmi 7bc6db9); the person's have their bubble. Drawn with the words: no layer, no veil
+                style: line.mine ? Text.Normal : Text.Outline
+                styleColor: Qt.rgba(0, 0, 0, 0.65)
             }
         }
     }
