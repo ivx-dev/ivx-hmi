@@ -43,6 +43,15 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(mine) && shows("step", "number 60)") && rows() == 24);
     CHECK(steps(3) && shows("step", "number 3)") && rows() == 3);
     std::puts("PASS NA-04 a gap or another log begins the list again; a new start of hers does not");
+
+    // A deed in her words of now: neither a tool's name nor a mark of a held value among them.
+    CHECK(steps(112) && shows("step", "Navigation: go") && !text("step").contains("[held") && !text("step").contains("navigation go"));
+    for (const char* mode : {"day", "night"}) {
+        CHECK(rig.core->ask(QString("mode ") + mode) == "ok" && rig.show(mine, "full"));
+        Rig::wait([] { return false; }, 500);
+        CHECK(grab(qPrintable(QString("words-") + mode)));
+    }
+    std::puts("PASS NA-05 a deed as she words it");
     CHECK(rig.supervisor->end());
     return 0;
 }

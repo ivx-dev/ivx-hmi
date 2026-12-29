@@ -29,6 +29,8 @@ void fill(system_nina_narration_NarrationStep& to, int n) {
     if (to.end == NARRATION_END_UNKNOWN) put(to.end_why, "of a later Nina");
     if (to.end != NARRATION_NOTED) put(to.who, "owner");
     put(to.what, "Web Radio: radio play (number " + std::to_string(n) + ")");
+    static constexpr std::string_view Deeds[] = {"Navigation: go", "Navigation: stop", "Radio: play", "Climate: set (celsius 22, zone driver)"};
+    if (n >= 100) put(to.what, Deeds[n % 4]);  // in the words that hers have (nina-car core/carcore/narration)
     if (n % 7 == 5) return;  // no rule of hers
     to.why_count = 1;
     put(to.why[0].says, "Nobody asked me to begin a music: what was said was a question. I answer it and change nothing.");
