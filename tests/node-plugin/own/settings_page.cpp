@@ -600,6 +600,24 @@ int main(int argc, char** argv) {
     choose("light");
     CHECK(says("lk()", "Auto*,Light,Dark|Auto follows the sun where the car is: light from sunrise to sunset, dark at night.|Now: dark|Not in a car."));
     std::puts("PASS NS-26 a Nina that has no Appearance: the card says what she answers, and lights nothing that she did not keep");
+
+    // plugins/common/CarPluginsCard.h, plugin_switch: what the page asks reaches ivx-plugind, and what is off is told so.
+    const auto call = [&](const char* what, const char* with, const char* take) {
+        js(QString("(globalThis.got = '', globalThis.ivx.call('%1', %2).then(a => got = String((a => %3)(a)), () => got = 'nobody'), 1)").arg(what, with, take));
+        return rig.wait([&] { return !js("got").isEmpty(); }, 5000) ? js("got") : QString("slow");
+    };
+    const char* off = "(p => p.off + ' ' + p.state)(a.plugins.find(p => p.name === 'counter'))";
+    CHECK(call("plugins", "{}", off).startsWith("false "));
+    const auto asked = shop.all();
+    CHECK(call("plugin_switch", "{name: 'counter', on: false}", "a.done") == "true" && shop.all() == asked + "|off counter");
+    shop.did(true, "counter is switched off");
+    CHECK(call("market", "{}", "[a.last.what, a.last.name, a.last.done, a.last.said].join()") == "off,counter,true,counter is switched off");
+    shop.refuse = {{"done", false}, {"said", "another change of the plugins is at work"}};
+    CHECK(call("plugin_switch", "{name: 'counter', on: true}", "a.done + ' ' + a.said") == "false another change of the plugins is at work" && shop.all() == asked + "|off counter|on counter");
+    CHECK(call("plugin_switch", "{name: 'counter'}", "a.done + ' ' + a.said") == "false on or off?" && shop.all() == asked + "|off counter|on counter");
+    CHECK(write(rig.root + "/switched-off", "counter\n") && rig.startCore() && rig.show(mine, "settings"));
+    CHECK(rig.wait([&] { return call("plugins", "{}", off) == "true off"; }, 15000));
+    std::puts("PASS NS-28 plugin_switch {name, on} is asked of the installer and its refusal told; one that is off has `off`");
     CHECK(rig.supervisor->end());
     return 0;
 }

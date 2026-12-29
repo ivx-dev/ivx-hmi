@@ -22,7 +22,7 @@ static void known(const QString& user) {
     if (peer.uid != 0 && (!one || peer.uid != one->pw_uid)) throw Refused("not for this user");
 }
 
-// {"do": "now" | "refresh"} or {"do": "install" | "remove", "name": NAME}, a line, and nothing else in it; and, behind the switch,
+// {"do": "now" | "refresh"} or {"do": "install" | "remove" | "on" | "off", "name": NAME}, a line, and nothing else in it; and, behind the switch,
 // {"do": "source", "server": URL}.
 static QJsonObject answer(const Market& asked, const QJsonObject& request) {
     auto market = asked;
@@ -36,12 +36,13 @@ static QJsonObject answer(const Market& asked, const QJsonObject& request) {
         return {{"done", true}, {"said", market.source(request["server"].toString())}};
     }
 #endif
-    const bool named = what == "install" || what == "remove";
+    const bool named = what == "install" || what == "remove" || what == "on" || what == "off";
     if (request.size() != (named ? 2 : 1) || (named && name.isEmpty())) throw Refused("that is no request");
     if (what == "now") return market.now();
     if (what == "refresh") return {{"done", true}, {"said", market.refresh()}};
     if (what == "install") return {{"done", true}, {"said", market.install(name)}};
     if (what == "remove") return {{"done", true}, {"said", market.remove(name)}};
+    if (what == "on" || what == "off") return {{"done", true}, {"said", market.turn(name, what == "on")}};
     throw Refused("that is no request");
 }
 

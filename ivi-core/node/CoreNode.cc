@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <future>
 #include <map>
 #include <mutex>
@@ -48,7 +49,12 @@ static CarPluginAnswer asked(bool known) {
 CarPlugins CorePort::handle_call(const CarPluginsNow&, CorePortState& s) { return s.plugins(); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRestart& m, CorePortState& s) { return asked(s.plugin(m.name, false)); }
 CarPluginAnswer CorePort::handle_call(const CarPluginConfigure& m, CorePortState& s) { return asked(s.plugin(m.name, true)); }
-CarPluginAnswer CorePort::handle_call(const CarPluginLive& m, CorePortState& s) { return s.live(m.what, m.name); }
+// The installer's word (ivx-plugins), or a person's from the Plugins card, which goes to ivx-plugind as the other changes do.
+CarPluginAnswer CorePort::handle_call(const CarPluginLive& m, CorePortState& s) {
+    if (!std::strcmp(m.what, "switch_on")) return s.change("on", m.name);
+    if (!std::strcmp(m.what, "switch_off")) return s.change("off", m.name);
+    return s.live(m.what, m.name);
+}
 CarMarket CorePort::handle_call(const CarMarketNow&, CorePortState& s) { return s.market(); }
 CarPluginAnswer CorePort::handle_call(const CarPluginInstall& m, CorePortState& s) { return s.change("install", m.name); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRemove& m, CorePortState& s) { return s.change("remove", m.name); }
@@ -348,8 +354,16 @@ public:
     }
 
     void plugins(const std::vector<CarPlugin>& now) override {
-        const std::lock_guard lock(mutex_);
-        plugins_ = now;
+        std::vector<QString> off;
+        for (const auto& p : now)
+            if (p.state == "off") off.push_back(p.name);
+        uint64_t revision = 0;
+        {
+            const std::lock_guard lock(mutex_);
+            plugins_ = now;
+            if (std::exchange(off_, off) != off) revision = ++revision_;
+        }
+        if (nina_ && revision) nina_->changed(revision);  // she asks CarPluginsNow, and what is off is off for her too
     }
 
     QByteArray offered(const QString& name) const override {
@@ -439,6 +453,7 @@ private:
     std::map<uint32_t, std::string> names_;  // the installed plugins that are nodes
     std::vector<CarPlugin> plugins_;
     std::map<QString, QByteArray> pictures_;  // of what the marketplace offers, as it was asked last
+    std::vector<QString> off_;  // the names of those switched off
     std::optional<std::string> version_;     // of the plugin `screen`; none: it is not installed
     std::string start_;
     Screen stands_;

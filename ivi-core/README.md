@@ -29,6 +29,11 @@ system: {...}                   # as below
 `preinstalled: true` (absent: false): the first bundle has it. `removable: false` (absent: true): a person can update it and not
 remove it; only with `preinstalled: true`. The shell knows no plugin by its name.
 
+A person can switch a plugin off without removing it (Settings, Plugins: `plugin_switch` {name, on}, which is `CarPluginLive`
+with `switch_on` or `switch_off`). It then has no view, tile or menu, its process does not run, and its state in `CarPlugins`
+is `off`. The names are in `/var/lib/ivx/switched-off` (`--off FILE`), one a line, which ivx-bundle alone writes; Core reads it
+with the plugins. A file that is not there or cannot be read, and the name of a plugin with `removable: false`, switch nothing off.
+
 An `id`. Its process is the supervisor's child; its view is a library with a node
 (`plugins/common/README.md`), which Core loads when the plugin is first shown, and unloads. Such a plugin
 comes with the image: nothing installs one. Core refuses a library that was built for another plugin, Qt, Theia

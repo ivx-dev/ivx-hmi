@@ -243,6 +243,7 @@ int main(int argc, char** argv) {
         "  sed -i \"/ $1 /d\" $R/mine; echo \"added $1 $2\" >> $R/mine ;;\n"
         "remove) rm -r $R/plugins/$2; sed -i \"/ $2 /d\" $R/mine ;;\n"
         "mine) cat $R/mine ;;\n"
+        "on | off) echo \"$2\" > $R/turned-$1 ;;\n"
         "esac\n";
     CHECK(script("bundle", bundle) && script("parked", "echo it stands\n"));
     const auto calls = [] { return read(root + "/calls"); };
@@ -363,6 +364,17 @@ int main(int argc, char** argv) {
     CHECK(offered("settings")["removable"] == false);
     std::puts("PASS MK-04 installed, updated to the newest that fits, never to an older one, removed with what it kept; what belongs to the car is only updated");
 
+    // MK-11: switched off and on, which is no change of what is installed.
+    const auto stands = disk();
+    CHECK(script("parked", "exit 1\n") && quiet() && done(ask("off", "climate"), "climate is switched off") && read(root + "/turned-off") == "climate\n" && calls() == "off climate\n");
+    CHECK(ask("now")["last"].toObject()["what"] == "off" && ask("now")["last"].toObject()["name"] == "climate" && !ask("now").contains("doing"));
+    CHECK(quiet() && done(ask("on", "climate"), "climate is switched on") && read(root + "/turned-on") == "climate\n" && calls() == "on climate\n" && disk() == stands && script("parked", "echo it stands\n") && quiet());
+    for (const char* what : {"on", "off"})
+        CHECK(refused(ask(what, "settings"), "settings belongs to the car and cannot be switched off", stands) && refused(ask(what, "nobody"), "nobody is not installed", stands) &&
+              refused(ask(what, "../climate"), "that is no plugin's name", stands) && refused(ask(what), "that is no request", stands));
+    CHECK(calls().isEmpty() && write(root + "/fails", "the System UI does not let it go") && refused(ask("off", "climate"), "the System UI does not let it go", stands) && QFile::remove(root + "/fails"));
+    std::puts("PASS MK-11 a plugin is switched off and on also while the car drives; what belongs to the car is not, nor what is not there; the module's reason is told");
+
     // MK-05: the module refuses, or goes back: its reason is what the person reads, and the car is as it was.
     const auto before = disk();
     CHECK(write(root + "/fails", "refused: rights on the vehicle that are not its own") && refused(ask("install", "radio"), "refused: rights on the vehicle", before));
@@ -377,7 +389,7 @@ int main(int argc, char** argv) {
         CHECK(QTest::qWaitFor([] { return QFile::exists(root + "/begun"); }, 10000));
         now = ask("now");
         CHECK(now["doing"].toObject()["what"] == "install" && now["doing"].toObject()["name"] == "radio");
-        for (const auto& got : {ask("install", "radio"), ask("remove", "climate"), ask("refresh")}) CHECK(got["done"] == false && got["said"].toString().contains("is at work"));
+        for (const auto& got : {ask("install", "radio"), ask("remove", "climate"), ask("refresh"), ask("off", "radio"), ask("on", "climate")}) CHECK(got["done"] == false && got["said"].toString().contains("is at work"));
         ::close(std::exchange(first.fd, -1));  // the System UI starts anew
         CHECK(QFile::remove(root + "/slow") && first.ended() == 0);
     }

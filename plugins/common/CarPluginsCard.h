@@ -4,6 +4,8 @@
 
 #include "system/ivi_core/ivi_core.pb.h"
 
+#include <cstring>
+
 #ifndef THEIA_CODEC_system_ivi_core_CarPluginsNow
 #define THEIA_CODEC_system_ivi_core_CarPluginsNow
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginsNow)
@@ -40,6 +42,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginInstall)
 #define THEIA_CODEC_system_ivi_core_CarPluginRemove
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginRemove)
 #endif
+#ifndef THEIA_CODEC_system_ivi_core_CarPluginLive
+#define THEIA_CODEC_system_ivi_core_CarPluginLive
+THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarPluginLive)
+#endif
 #ifndef THEIA_CODEC_system_ivi_core_CarMarketRefresh
 #define THEIA_CODEC_system_ivi_core_CarMarketRefresh
 THEIA_DECLARE_REMOTE_CODEC(system_ivi_core_CarMarketRefresh)
@@ -58,6 +64,7 @@ struct CorePortNode {
 // A PageCard whose page also asks IVI Core for the plugins of this car (ivx manifests/ivi_core.art): `plugins` {}: {plugins},
 // `plugin_restart` {name}, `plugin_configure` {name}. And for the marketplace: `market` {}: {there, valid, doing, last, offers};
 // `plugin_install` {name}, `plugin_remove` {name}, `market_refresh` {}: {done, said}, done: it was asked, and is in `doing` or `last`.
+// `plugin_switch` {name, on}: the same answer; in `doing` and `last` its `what` is "on" or "off". Of `plugins`, `off` is true of one that is switched off.
 // With IVX_MARKET_DEV_SOURCE, the development door (market/README.md): `market` has `source` {server, number, valid} where the car's
 // marketplace has the door, and `market_source` {server} sets it, "" takes it away: {done, said}.
 template <class R> struct CarPluginsCard : PageCard<R> {
@@ -81,6 +88,13 @@ template <class R> struct CarPluginsCard : PageCard<R> {
         if (call.operation == QLatin1String("plugin_configure")) return ask(system_ivi_core_CarPluginConfigure{});
         if (call.operation == QLatin1String("plugin_install")) return ask(system_ivi_core_CarPluginInstall{});
         if (call.operation == QLatin1String("plugin_remove")) return ask(system_ivi_core_CarPluginRemove{});
+        if (call.operation == QLatin1String("plugin_switch")) {
+            system_ivi_core_CarPluginLive m{};
+            const auto on = call.arguments["on"];
+            if (on.typeId() != QMetaType::Bool) return QVariantMap{{"done", false}, {"said", "on or off?"}};
+            std::strcpy(m.what, on.toBool() ? "switch_on" : "switch_off");
+            return ask(m);
+        }
         if (call.operation == QLatin1String("market_refresh")) return send(system_ivi_core_CarMarketRefresh{});
 #ifdef IVX_MARKET_DEV_SOURCE
         // DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket:
@@ -104,7 +118,7 @@ template <class R> struct CarPluginsCard : PageCard<R> {
             const auto& p = r.reply.plugins[i];
             all.append(QVariantMap{{"name", QString::fromUtf8(p.name)}, {"version", QString::fromUtf8(p.version)}, {"category", QString::fromUtf8(p.category)},
                                    {"about", QString::fromUtf8(p.about)}, {"state", QString::fromUtf8(p.state)}, {"why", QString::fromUtf8(p.why)},
-                                   {"process", p.process}, {"settings", p.settings}, {"removable", p.removable}});
+                                   {"process", p.process}, {"settings", p.settings}, {"removable", p.removable}, {"off", !std::strcmp(p.state, "off")}});
         }
         return QVariantMap{{"plugins", all}};
     }

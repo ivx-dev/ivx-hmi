@@ -37,6 +37,12 @@ int main(int argc, char** argv) {
     CHECK(plugins("add", "counter") == 0 && rig.show(counter, "full"));
     std::puts("PASS LV-03 taken out, nothing of its library is mapped; put back beside the process that ran on, it is shown");
 
+    // Switched off by the updater: it is written down, and then told; so again when its next version is laid.
+    CHECK(write(rig.root + "/switched-off", "counter\n") && plugins("replace", "counter") == 0 && !mapped("/counter/view/") && rig.core->ask("show counter full") != "ok");
+    CHECK(plugins("replace", "counter") == 0 && plugins("add", "counter") == 0 && !mapped("/counter/view/") && rig.core->ask("show counter full") != "ok");
+    CHECK(QFile::remove(rig.root + "/switched-off") && plugins("replace", "counter") == 0 && rig.show(counter, "full") && Rig::pid(counter) == process);
+    std::puts("PASS LV-08 switched off it is let go and not taken again until it is switched on; then it is shown, in the same IVI Core");
+
     // As a new plugin comes: its process runs first, and IVI Core does not know it yet.
     const int old = Rig::pid(counter);
     CHECK(plugins("remove", "counter") == 0 && old && ::kill(old, SIGKILL) == 0 && Rig::wait([&] { const int now = Rig::pid(counter); return now && now != old; }));

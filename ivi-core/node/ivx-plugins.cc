@@ -1,5 +1,6 @@
 // ivx-plugins add|replace|remove NAME: the installer (ivx-bundle) tells IVI Core that it has laid a plugin, laid another version of it, or
-// takes it away (ivx-docs, IVX-HMI-LIVE). 0: it can be shown now, or is gone; 1: not, and stderr says why; 2: that is no such command;
+// takes it away (ivx-docs, IVX-HMI-LIVE); a plugin that a person switches off or on is told as `replace`,
+// when that is written down. 0: it can be shown now, or is gone; 1: not, and stderr says why; 2: that is no such command;
 // 3: nothing is changed, for this plugin changes only with a new start of the System UI (view.restart in its plugin.yaml).
 #include "NodeRef.hh"
 #include "TipcMux.hh"

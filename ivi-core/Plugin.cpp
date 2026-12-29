@@ -463,6 +463,13 @@ Platform readPlatform(const QString& servicesDir, const QStringList& facilities)
     return out;
 }
 
+QStringList readSwitchedOff(const QString& path) {
+    static const QRegularExpression name(QStringLiteral("\\A(?:%1)\\z").arg(Name));
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    return QString::fromUtf8(file.read(1 << 16)).split('\n').filter(name);
+}
+
 Device readDevice(const QString& file, bool ofAnyMachine) {
     Device out;
     try {

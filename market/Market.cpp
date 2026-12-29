@@ -440,4 +440,18 @@ QString Market::remove(const QString& name) {
     });
 }
 
+// What is off is the updater's to keep (ivx-bundle, /var/lib/ivx/switched-off): it is who lays and starts the plugins. Unlike a
+// change of what is installed this may be while the car drives.
+QString Market::turn(const QString& name, bool on) {
+    if (!is(name, Name)) throw Refused("that is no plugin's name");
+    Work work(*this, on ? "on" : "off", name);
+    return work.run([&]() -> QString {
+        const auto its = installed(name);
+        if (its.name.isEmpty()) throw Refused(name + " is not installed");
+        if (!its.removable) throw Refused(name + " belongs to the car and cannot be switched off");
+        if (const auto why = bundle({on ? "on" : "off", name}); !why.isEmpty()) throw Refused(why);
+        return name + (on ? " is switched on" : " is switched off");
+    });
+}
+
 }  // namespace ivx

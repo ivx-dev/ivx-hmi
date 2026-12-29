@@ -12,6 +12,7 @@ One line of JSON in, one out:
 | `{"do": "refresh"}` | the listing is fetched again |
 | `{"do": "install", "name": NAME}` | the newest version that fits, where the car has none or an older one |
 | `{"do": "remove", "name": NAME}` | the plugin and what it kept |
+| `{"do": "off" \| "on", "name": NAME}` | switched off, it stays installed and what it kept stays; also while the car drives |
 | `{"do": "source", "server": URL}` | the development door (below): a second marketplace's address; `""` removes it |
 
 All but `now` answer `{done, said}`; `said` is for the person. **A request has a plugin's name and nothing else**: no address, no version, no path.
@@ -35,7 +36,7 @@ Only root and the shell's user are answered (the socket's mode, and the peer's o
   newest package and refuses a wrong one. `now` tells it as it is there, or not at all when it is no such picture. A car that doesn't know the field lets it be.
 - And when this IVI Core reads every key of its `plugin.yaml` that is younger than the interface number: the version's `keys` (`system.address_families`, `system.units`), which `release.py` takes from the manifest and IVI Core's `systemKeys()` holds. IVI Core refuses a manifest with a key that it doesn't know, and the interface number doesn't say which ones it knows. A car that doesn't know one is told "it needs a newer version of the car's software (KEY)" and is offered the newest version it can read. A version without keys is as old as the number. The package says the same to rpm (meta-ivx `ivx-plugin-interface.bbclass`: the System UI provides `ivx-plugin-key(KEY)`).
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
-- `removable: false` in the plugin's own `plugin.yaml`: updated, never removed.
+- `removable: false` in the plugin's own `plugin.yaml`: updated, never removed and never switched off.
 - A plugin that a person added and that the listing has no more is removed at the next look, without a word.
 
 `ivx-bundle listing FILE | plugin FILE | remove NAME | mine` does the work, with the rights on the vehicle, the trial run and the way back. When it

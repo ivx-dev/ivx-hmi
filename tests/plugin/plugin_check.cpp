@@ -178,6 +178,12 @@ int main(int argc, char** argv) {
         CHECK(lay(elio + "avatar: avatar.webp\n") && said(&Registry::replace) == "" && car.picture("persona-elio") == small);
         CHECK(car.picture("persona-elio", "face-work") == "the face" && car.picture("persona-elio", "face").isEmpty() && car.picture("persona-elio", "..").isEmpty() &&
               car.picture("persona-elio", ".").isEmpty() && car.picture("persona-silas", "face-work").isEmpty());
+        // Switched off he stays in the list with his pictures, and is nobody who can be here; on again he is.
+        platform.off = {"persona-elio"};
+        CHECK(said(&Registry::replace) == "" && listed("0.1.0", "off") && !told->all[0].avatar.isEmpty() && car.picture("persona-elio") == small && car.picture("persona-elio", "face-work") == "the face" &&
+              car.picture("persona-elio", "face").isEmpty());
+        platform.off.clear();
+        CHECK(said(&Registry::replace) == "" && listed("0.1.0", "ready"));
         CHECK(write(persons + "/radio/face/neutral.webp", "no person's") && car.picture("radio", "face").isEmpty() && QDir(persons + "/radio").removeRecursively());
         CHECK(said(&Registry::takeOut) == "" && wait([&] { return told->all.empty(); }) && said(&Registry::takeOut).contains("no plugin of this name"));
         for (const auto& f : car.discoverPlugins({persons}, [&] { return platform; })) CHECK(f.outcome == Outcome::Skipped);

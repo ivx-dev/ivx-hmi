@@ -24,6 +24,7 @@ public:
     QString refresh();
     QString install(const QString& name);
     QString remove(const QString& name);
+    QString turn(const QString& name, bool on);  // it stays installed; off: no view, no process, no tool of Nina's
 #ifdef IVX_MARKET_DEV_SOURCE
     // The development door (README.md): a second marketplace's address, kept; empty: none any more.
     QString source(const QString& server);

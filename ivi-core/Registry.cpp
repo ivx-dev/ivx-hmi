@@ -360,6 +360,13 @@ bool Registry::discover(const QString& app, const QString& backend, const QJsonO
 Registry::Found Registry::admit(const QString& path, const QString& name, const Platform& offered) {
         auto read = readPlugin(path);
         const auto& plugin = read.manifest;
+        off_.erase(name);
+        if (plugin.removable && !plugin.own && offered.off.contains(name)) {
+            turnedAway_.erase(name);
+            persons_.erase(name);
+            (off_[name] = plugin).name = name;  // of a manifest that cannot be read, the folder's
+            return {name, PluginRead::Skipped, "it is switched off"};
+        }
         const auto refuse = [&](const QString& reason) {
             read.outcome = PluginRead::Refused;
             read.reason = reason;
@@ -419,7 +426,7 @@ void Registry::readAgain(const QString& name, Changed done) {
     const auto found = admit(dir->path, name, platform_());
     reach();
     notify();
-    if (persons_.count(name)) return say({});  // nothing of it is shown or starts
+    if (persons_.count(name) || off_.count(name)) return say({});  // nothing of it is shown or starts
     if (found.outcome != PluginRead::Loaded) return say(found.reason);
     find(name)->ready = std::move(done);
     initialize(name);
@@ -443,7 +450,7 @@ void Registry::stays(const QString& name, const Changed& done) {
 
 void Registry::replace(const QString& name, Changed done) {
     auto* entry = find(name);
-    if (!entry && (turnedAway_.count(name) || persons_.count(name))) return readAgain(name, std::move(done));  // the version before was refused, or is files
+    if (!entry && (turnedAway_.count(name) || persons_.count(name) || off_.count(name))) return readAgain(name, std::move(done));  // the version before was refused, is files, or is off
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
     if (entry->plugin->restart) return stays(name, done);
@@ -461,7 +468,7 @@ void Registry::replace(const QString& name, Changed done) {
 
 void Registry::takeOut(const QString& name, Changed done) {
     auto* entry = find(name);
-    if (!entry && turnedAway_.erase(name) + persons_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
+    if (!entry && turnedAway_.erase(name) + persons_.erase(name) + off_.erase(name)) return notify(), QTimer::singleShot(0, this, [done] { done({}); });
     if (!entry || !entry->plugin || entry->goes)
         return QTimer::singleShot(0, this, [done, why = QString(entry && entry->goes ? "it is being changed already" : "there is no plugin of this name")] { done(why); });
     if (entry->plugin->restart) return stays(name, done);
@@ -480,6 +487,7 @@ QList<Registry::Found> Registry::discoverPlugins(const QStringList& roots, Platf
     roots_ = roots;
     turnedAway_.clear();
     persons_.clear();
+    off_.clear();
     const auto offered = platform_();
     QList<Found> found;
     for (const auto& dir : pluginDirs(roots))
@@ -587,6 +595,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
     for (const auto& m : own_) add(m);
     for (const auto& [name, m] : persons_) add(m);
     for (const auto& [name, refused] : turnedAway_) all.push_back(refused.plugin);
+    for (const auto& [name, m] : off_) add(m).state = "off";
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin) continue;
         auto& p = add(*entry->plugin);
@@ -705,7 +714,7 @@ QByteArray Registry::picture(const QString& plugin, const QString& face) const {
     if (face.isEmpty()) {
         for (const auto& one : carPlugins()) if (one.name == plugin) path = one.avatar;
         if (path.isEmpty()) return nodes_ ? nodes_->offered(plugin) : QByteArray();
-    } else if (persons_.count(plugin) && folder.match(face).hasMatch()) {
+    } else if (const auto off = off_.find(plugin); (persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())) && folder.match(face).hasMatch()) {
         for (const auto& dir : pluginDirs(roots_)) if (dir.name == plugin && !dir.shadowed) path = dir.path + "/" + face + "/neutral.webp";
     }
     QFile file(path);

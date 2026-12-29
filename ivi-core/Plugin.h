@@ -29,8 +29,13 @@ struct Platform {
     QStringList facilities;  // "ivx-view/1", ...
     std::map<QString, Service> services;
     QStringList refused;  // table files not used, with the reason
+    QStringList off;      // the plugins that a person switched off (readSwitchedOff)
 };
 Platform readPlatform(const QString& servicesDir, const QStringList& facilities);
+// The updater's word (meta-ivx-emu, ivx-bundle: it alone writes the file), a name on each line. No file: none is off; a line that
+// is no plugin's name says nothing.
+constexpr auto SwitchedOff = "/var/lib/ivx/switched-off";
+QStringList readSwitchedOff(const QString& file);
 
 // What the image says of itself (/etc/ivx/platform.yaml): its build, the machine
 // and Qt a view must be built for, what it offers, and whether plugins may be

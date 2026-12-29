@@ -48,6 +48,8 @@ public:
     // or it goes (takeOut), and nothing else is made anew. `done` is called once, later, on this thread: with nothing when the plugin
     // can be shown, or is gone; else with the reason. One that is refused is as discoverPlugins would have left it.
     using Changed = std::function<void(const QString& why)>;
+    // One that a person switched off (Platform::off) is in the list and nothing else. replace makes it so, or shows it again: it reads
+    // what lies there now, and whether that is off.
     void add(const QString& name, Changed done);
     void replace(const QString& name, Changed done);
     void takeOut(const QString& name, Changed done);
@@ -151,6 +153,7 @@ private:
     struct Refused { CarPlugin plugin; };
     std::map<QString, Refused> turnedAway_;  // read and refused, by the folder's name
     std::map<QString, PluginManifest> persons_;  // `kind: persona`: Nina reads them; here they are in the car's list, and nothing else
+    std::map<QString, PluginManifest> off_;  // switched off by a person (Platform::off): installed, listed, and nothing else
     std::map<QString, std::unique_ptr<Entry>> entries_;
     quint64 generations_ = 0;
     QStringList withheld_;

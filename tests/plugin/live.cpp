@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     ::setenv("GLIBCXX_TUNABLES", "glibcxx.eh_pool.obj_count=0", 1);
     QGuiApplication app(argc, argv);
     CHECK(argc == 8);
-    const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
+    const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", off = qEnvironmentVariable("TEST_TMPDIR") + "/switched-off";
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
     const QByteArray Tree = "  menu:\n    items: [{id: near, name: Near}, {id: far, name: Far}]\n", Less = "  menu:\n    items: [{id: near, name: Near}, {id: new, name: New}]\n";
     // Laid as rpm does it: the version before is away when the next is there, and before IVI Core hears of it.
@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     auto* said = nodes.get();
     shell.core.useNodes(std::move(nodes));
     CHECK(shell.discover(argv[5], argv[6], QString(argv[7]) + "/manifest.json"));
-    for (const auto& read : shell.core.discoverPlugins({root}, [] { return ivx::Platform{{"ivx-view/1"}, {}, {}}; })) CHECK(read.outcome == ivx::PluginRead::Loaded);
+    for (const auto& read : shell.core.discoverPlugins({root}, [&] { return ivx::Platform{{"ivx-view/1"}, {}, {}, ivx::readSwitchedOff(off)}; })) CHECK(read.outcome == ivx::PluginRead::Loaded);
     said->start("test-radio", "a", 1, "on");
     said->start("test-music", "a", 1, "on");
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
@@ -160,6 +160,34 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return shell.core.state("radio") == ivx::Registry::State::Active; }) && mapped("libradio-app.so"));
     CHECK(shell.core.setEnabled("radio", false) && wait([&] { return shell.core.state("radio") == ivx::Registry::State::Disabled; }) && !mapped("libradio-app.so"));
     std::puts("PASS LIVE-07 a feature's library is not mapped after its release");
+
+    // LIVE-09: switched off, as the updater does it: first its file says so, then the word that it is another now.
+    const auto say = [&](const QByteArray& names) { QFile file(off); return file.open(QIODevice::WriteOnly) && file.write(names) == names.size(); };
+    CHECK(lay("0.1.0", Tree) && change(Replace, "test-radio") == "" && open("far"));
+    CHECK(say("no name\ntest-radio\n../x\n") && change(Replace, "test-radio") == "" && wait([&] { return host.mode() == "home"; }));
+    CHECK(!shell.item("launcher.test-radio") && !host.card("test-radio") && !shell.core.isPlugin("test-radio") && !mapped("/test-radio/") && launcher && card == host.card("test-music"));
+    const auto isOff = [&](const char* version) { const auto p = said->of("test-radio"); return p.name == "test-radio" && p.version == version && p.state == "off" && !p.process && !p.settings && p.removable; };
+    CHECK(isOff("0.1.0"));
+    CHECK(lay("0.2.0", Tree) && change(Replace, "test-radio") == "" && isOff("0.2.0") && !shell.core.isPlugin("test-radio") && !mapped("/test-radio/"));  // its next version is laid
+    CHECK(change(Add, "test-radio") == "" && isOff("0.2.0"));
+    CHECK(say("") && change(Replace, "test-radio") == "" && host.mode() == "home" && open("") && said->of("test-radio").state != "off" && shell.item("launcher.test-radio") && launcher);
+    CHECK(say("test-radio\n") && change(Replace, "test-radio") == "" && isOff("0.2.0") && change(Out, "test-radio") == "" && said->of("test-radio").name.isEmpty());  // off, and then removed
+    CHECK(lay("0.2.0", Tree, "preinstalled: true\nremovable: false\n") && change(Add, "test-radio") == "" && shell.core.isPlugin("test-radio") && said->of("test-radio").state != "off");
+    CHECK(QFile::remove(off) && change(Out, "test-radio") == "" && lay("0.2.0", Tree, "needs: [nothing/1]\n") && change(Add, "test-radio").contains("nothing/1"));
+    CHECK(say("test-radio\n") && change(Replace, "test-radio") == "" && isOff("0.2.0") && QFile::remove(off));  // one that was refused
+    CHECK(change(Replace, "test-radio").contains("nothing/1") && said->of("test-radio").state == "refused" && change(Out, "test-radio") == "");
+    {   // as the System UI starts: it is read so
+        CHECK(lay("0.2.0", Tree) && say("test-radio\n"));
+        ivx::Registry fresh;
+        auto own = std::make_unique<Said>();
+        const auto* list = own.get();
+        fresh.useNodes(std::move(own));
+        for (const auto& read : fresh.discoverPlugins({root}, [&] { return ivx::Platform{{"ivx-view/1"}, {}, {}, ivx::readSwitchedOff(off)}; }))
+            CHECK((read.outcome == ivx::PluginRead::Loaded) == (read.name != "test-radio"));
+        CHECK(wait([&] { return list->of("test-radio").state == "off"; }) && !fresh.isPlugin("test-radio") && fresh.isPlugin("test-music"));
+        CHECK(QFile::remove(off));
+    }
+    std::puts("PASS LIVE-09 switched off it is in the list and nowhere else, its next version too; switched on it is back; what belongs to the car stays on");
 
     // LIVE-08
     if (!said->of("test-radio").name.isEmpty()) CHECK(change(Out, "test-radio") == "");
