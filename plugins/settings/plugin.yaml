@@ -1,6 +1,6 @@
 name: settings
 id: 16                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.1             # Nina says the same
+version: 0.1.2             # Nina says the same
 category: skills
 description: Nina's own settings
 targets: [ivx]
