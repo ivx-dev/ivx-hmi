@@ -284,11 +284,18 @@ int main(int argc, char** argv) {
     CHECK(item("home.page")->property("contentHeight").toReal() == 700);
     radioCard->setImplicitHeight(20);  // never lower than Live's 64
     CHECK(wait([&] { return radioCard->height() == 80 && !item("home.bar")->isVisible(); }));
+    // One that has nothing to say (Frame.qml) is not there, and has no place; it is back when it has.
+    radioCard->setProperty("nothing", true);
+    radioCard->setImplicitHeight(90);
+    CHECK(wait([&] { return !radioCard->isVisible() && item("home.page")->property("contentHeight").toReal() == 0; }));
+    radioCard->setProperty("nothing", false);
+    radioCard->setImplicitHeight(20);
+    CHECK(wait([&] { return radioCard->isVisible() && radioCard->height() == 80; }));
     using ivx::ui::homeColumn;
     {  // the owner's rows, whatever order the plugins came in
-        QStringList all{"diagnostics", "feeds", "videos", "cabin-management", "agenda", "web-radio", "navigation", "hvac", "weather"};
+        QStringList all{"narration", "phone", "diagnostics", "car-manual", "feeds", "videos", "cabin-management", "agenda", "web-radio", "navigation", "hvac", "weather"};
         std::stable_sort(all.begin(), all.end(), [](const auto& x, const auto& y) { return ivx::ui::homePlace(x) < ivx::ui::homePlace(y); });
-        CHECK(all.mid(0, 7) == QStringList({"weather", "hvac", "cabin-management", "web-radio", "videos", "agenda", "feeds"}));
+        CHECK(all == QStringList({"weather", "hvac", "cabin-management", "web-radio", "videos", "agenda", "feeds", "navigation", "car-manual", "diagnostics", "phone", "narration"}));
     }
     CHECK(homeColumn({{100}, {60, true}, {90, true}, {70, true}, {50}}, 940, 10) ==
           QList<QRectF>({{0, 0, 940, 100}, {0, 110, 465, 90}, {475, 110, 465, 90}, {0, 210, 940, 70}, {0, 290, 940, 50}}));

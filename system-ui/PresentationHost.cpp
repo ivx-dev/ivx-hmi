@@ -355,7 +355,7 @@ void PresentationHost::mark(int by) {
     }
     QStringList cards;
     for (const auto& app : features_.snapshot().applications)
-        if (app.first("full") && cards_.value(app.id) && !away(app)) cards << app.id;
+        if (app.first("full") && cards_.value(app.id) && !away(app) && !cards_.value(app.id)->property("nothing").toBool()) cards << app.id;
     if (cards.isEmpty()) return unmark();
     const auto at = cards.indexOf(marked_);
     marked_ = cards[at < 0 ? 0 : std::clamp<qsizetype>(at + by, 0, cards.size() - 1)];
@@ -883,6 +883,7 @@ void PresentationHost::refreshCards() {
                 cards_[app.id] = item;
                 item->setParentItem(homeCards_);
                 connect(item, &QQuickItem::implicitHeightChanged, this, &PresentationHost::arrange, Qt::QueuedConnection);
+                if (item->metaObject()->indexOfProperty("nothing") >= 0) connect(item, SIGNAL(nothingChanged()), this, SLOT(rearrange()), Qt::QueuedConnection);
                 if (item->metaObject()->indexOfProperty("expandable") >= 0) {
                     item->setProperty("expandable", app.first("full") != nullptr);
                     connect(item, SIGNAL(expand()), this, SLOT(expandCard()), Qt::QueuedConnection);
@@ -1117,8 +1118,9 @@ void PresentationHost::arrange() {
         auto* item = (settings ? settings_ : cards_).value(app.id).data();
         if (!item || item->parentItem() != page) return;
         const bool visitor = !settings && registry_.visit(app.id);
-        if (visitor) item->setVisible(!away(app));
-        if (visitor && away(app)) return;
+        const bool out = (visitor && away(app)) || (!settings && item->property("nothing").toBool());  // Frame.qml: nothing to say
+        if (!settings) item->setVisible(!out);
+        if (out) return;
         items << item;
         const auto least = item->property("compact").toBool() ? Line : Least;
         if (settings && !item->property("page").toBool()) {  // a card of the catalog among Live's own, at their size

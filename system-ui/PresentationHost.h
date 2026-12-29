@@ -179,6 +179,7 @@ protected:
 private slots:
     // The head that IVI Core draws around a plugin's card (ivi-core/catalog/Frame.qml).
     void expandCard();
+    void rearrange() { arrange(); }
     void closeCard();
     void schedule();
 
