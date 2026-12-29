@@ -1,12 +1,14 @@
-// The stand-in for Nina's node, for the tests: her panel's answers as far as her settings card asks them, for "do not
-// disturb" and her greeting, and her state for all five; and what a test wants to see arrive: `test_long`, `test_miss`.
+// The stand-in for Nina's node, for the tests: her panel's answers as far as the settings page asks them, which keep what they are given and
+// judge nothing; what a test wants to see arrive (`test_long`, `test_miss`); and what was asked of her (`test_asked`), or she does not take (`test_does`).
 // The car's software (/api/software) as her answers from UCM would say it, moved by the test (`test_software`). Day and night
-// (/api/appearance) as she keeps it, Auto, Light or Dark: what the settings card asks of her (car.js); `test_appearance` takes it away.
+// (/api/appearance) as she keeps it, Auto, Light or Dark: what the settings page asks of her (web/system.js); `test_appearance` takes it away.
 #include "lib/SettingsPlugin.hh"
 
 #include "model.h"
 
+#include <algorithm>
 #include <string_view>
+#include <utility>
 
 namespace system_nina_settings {
 namespace {
@@ -29,8 +31,35 @@ std::string software(const State& s) {
            "\",\"checked_at\":1798360000,\"at\":1798360005" + (s.parked.empty() ? "" : ",\"parked\":" + s.parked) + "}";
 }
 
+std::string word(bool yes) { return yes ? "true" : "false"; }
 std::string settings(const State& s) {
-    return std::string("\"dnd\":{\"on\":") + (s.quiet ? "true" : "false") + ",\"spans\":[]},\"greet\":" + (s.greet ? "true" : "false");
+    return "\"dnd\":{\"on\":" + word(s.quiet) + ",\"now\":" + word(s.quiet) + ",\"spans\":" + s.spans + "},\"greet\":" + word(s.greet) + ",\"persona\":\"" + s.look + "\"," + s.weights;
+}
+// The argument of an action: a JSON string, with the quotes of the JSON in it.
+std::string argument(std::string_view body) {
+    const std::string_view key = "\"arg\":\"";
+    std::string out;
+    const auto at = body.find(key);
+    for (auto i = at == body.npos ? body.size() : at + key.size(); i < body.size() && body[i] != '"'; ++i) out += body[i] == '\\' && i + 1 < body.size() ? body[++i] : body[i];
+    return out;
+}
+// Those who can be here: she and five who stand in for her, all invented.
+std::string personas(const State& s) {
+    std::string list;
+    for (const auto* name : {"nina", "Mira", "Teo", "Ada", "Ivo", "Lena"}) {
+        const bool her = name == std::string("nina"), one = s.person == name;
+        list += std::string(list.empty() ? "" : ",") + "{\"name\":\"" + name + "\",\"said\":\"" + (her ? "Nina" : name) + "\",\"stands_in\":" + word(!her) + ",\"voice\":\"Alder\",\"alternative\":\"Birch\"" +
+                (one && !s.voice.empty() ? ",\"chosen_voice\":\"" + s.voice + "\"" : "") + ",\"moods\":[\"calm\",\"warm\",\"playful\",\"dry\",\"focused\"]" + (one ? ",\"hold\":\"" + s.hold + "\"" : "") +
+                (her ? ",\"attires\":[\"work\",\"weekend\"],\"attire\":\"" + (s.attire.empty() ? "work" : s.attire) + "\"" : "") + "}";
+    }
+    return "\"active\":\"" + s.person + "\",\"voices\":[\"Alder\",\"Birch\",\"Cedar\",\"Hazel\",\"Linden\",\"Maple\",\"Rowan\"],\"list\":[" + list + "]";
+}
+std::string does(const State& s) {
+    std::string all;
+    for (const auto* one : {"dnd", "dnd_spans", "look", "greet", "temperament", "persona", "persona_voice", "persona_hold", "persona_attire", "bubble", "sample", "louder", "quieter",
+                            "bubble_here", "bubble_reset", "noise_filter", "wake_word", "plugin_restart"})
+        if (one != s.lacks) all += std::string(all.empty() ? "\"" : ",\"") + one + "\"";
+    return "[" + all + "]";
 }
 PageState whole(const State& s) {
     PageState m{};
@@ -48,7 +77,7 @@ void SettingsPlugin::init(State& s) {
     pg_watch<PageState>([this] { ::theia::runtime::post_info(*this, "listeners"); });
     pg_watch<PageEvent>();
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core,
-                                                   ivx::plugin::Identity{tipc_instance(), "settings", s.start, "0.1.2", ivx::plugin::Model});
+                                                   ivx::plugin::Identity{tipc_instance(), "settings", s.start, "0.2.0", ivx::plugin::Model});
 }
 
 void SettingsPlugin::handle_info(const char*, State& s) { broadcast_events_page_state(whole(s)); }
@@ -75,9 +104,10 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
     };
     out.status = 200;
     if (path == "/api/state" && body.empty()) {
-        fill(out.body, "{\"facts\":{\"personas\":{\"active\":\"nina\",\"voices\":[],\"list\":[{\"name\":\"nina\",\"said\":\"Nina\",\"voice\":\"Aoede\",\"moods\":[\"calm\"]}]},\"settings\":{\"personas\":[\"nina:calm\"],\"persona\":\"\"," + settings(s) + ",\"task_models\":{\"all\":[\"google/one\",\"google/two\"],\"active\":[\"google/one\"],\"thinking\":\"low\"}"
+        fill(out.body, "{\"facts\":{\"personas\":{" + personas(s) + "},\"settings\":{\"personas\":[\"studio:calm\",\"drawing:playful\"]," + settings(s) +
             ",\"market\":{\"available\":[{\"name\":\"recipes\",\"description\":\"What to cook\",\"version\":\"1.0.0\",\"installed\":true}],\"installed\":[{\"name\":\"recipes\",\"marketplace\":\"nina\",\"version\":\"1.0.0\"}],\"marketplaces\":[]}"
-            "}},\"prefs\":{\"bubble\":1.5,\"bubble_slope\":0},\"choices\":{},\"does\":[\"dnd\",\"dnd_spans\",\"look\",\"greet\",\"persona\",\"persona_voice\",\"bubble\",\"sample\",\"task_models\",\"plugin_enable\"]}");
+            "}},\"prefs\":{\"bubble\":" + s.bubble + ",\"bubble_slope\":0,\"bubble_points\":" + s.points + ",\"wake_word\":" + word(s.wake) + ",\"noise_filter\":" + word(s.noise) +
+            "},\"choices\":{\"wake_word\":[\"on\"],\"noise_filter\":[\"on\",\"off\"]},\"does\":" + does(s) + "}");
     } else if (path == "/api/software" && s.silent) {
         out.status = 503;
         fill(out.body, "{\"error\":\"the update service does not answer\"}");
@@ -119,9 +149,42 @@ PageAnswer SettingsPlugin::handle_call(const PageCall& m, State& s) {
         s.number += 1;  // the one that nobody hears
         tell();
         fill(out.body, "{\"ok\":true}");
-    } else if (path == "/api/do" && (has("\"dnd\"") || has("\"greet\""))) {
-        (has("\"dnd\"") ? s.quiet : s.greet) = has("\"arg\":\"on\"");
-        tell();
+    } else if (path == "/api/do" && has("\"test_asked\"")) {
+        std::string said;       // as a JSON string
+        for (const char c : std::exchange(s.asked, {})) said += c == '"' ? "\\\"" : std::string(1, c);
+        fill(out.body, "{\"asked\":\"" + said + "\"}");
+    } else if (path == "/api/do" && has("\"test_does\"")) {
+        s.lacks = field(body, "without");
+        fill(out.body, "{\"ok\":true}");
+    } else if (path == "/api/prefs" && !body.empty()) {
+        s.asked += std::string(s.asked.empty() ? "" : "|") + "prefs " + std::string(body);
+        if (const auto at = body.find("\"bubble\":"); at != body.npos) s.bubble = std::string(body.substr(at + 9, body.find_first_of(",}", at + 9) - at - 9));
+        if (has("\"noise_filter\":")) s.noise = has("\"noise_filter\":true");
+        if (has("\"wake_word\":")) s.wake = has("\"wake_word\":true");
+        fill(out.body, "{\"ok\":true}");
+    } else if (path == "/api/do") {
+        const auto action = field(body, "action"), arg = argument(body), value = arg.find(' ') == arg.npos ? std::string() : arg.substr(arg.find(' ') + 1);
+        if (does(s).find("\"" + action + "\"") == std::string::npos) {
+            out.status = 404;
+            fill(out.body, "{\"error\":\"not in the car yet (" + action.substr(0, 40) + ")\"}");
+            return out;
+        }
+        s.asked += std::string(s.asked.empty() ? "" : "|") + action + (arg.empty() ? "" : " " + arg);
+        const bool on = arg == "on";
+        if (action == "dnd") s.quiet = on;
+        else if (action == "greet") s.greet = on;
+        else if (action == "dnd_spans") s.spans = arg;
+        else if (action == "look") s.look = arg == "auto" ? "" : arg;
+        else if (action == "temperament") s.weights = arg == "{}" ? State().weights : arg.substr(1, arg.size() - 2);
+        else if (action == "persona") s.person = arg, s.voice = s.hold = s.attire = "";
+        else if (action == "persona_voice") s.voice = value == " " ? "" : value;
+        else if (action == "persona_hold") s.hold = value;
+        else if (action == "persona_attire") s.attire = value;
+        else if (action == "louder" || action == "quieter") s.bubble = action == "louder" ? "2" : "1";
+        else if (action == "bubble_here") s.points = "[[" + arg + ",0]]";
+        else if (action == "bubble_reset") s.points = "[]";
+        if (action.rfind("persona", 0) == 0) tell("{\"ev\":\"personas\"," + personas(s) + "}");
+        else if (action != "sample") tell();
         fill(out.body, "{\"ok\":true}");
     } else {
         out.status = 404;

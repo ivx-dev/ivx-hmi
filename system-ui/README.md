@@ -67,7 +67,7 @@ System UI writes a colour (`//tests/theme:theme_test`). One property, `Appearanc
 (a fade of 0.6 s, none with reduced motion), and IVI Core carries it to every plugin's catalog and page (`Registry::setMode`). It is
 made of two words from outside, by two slots that are also the tests' hook:
 
-- `choose(auto|light|dark)`: the person's setting. The settings card (plugins/settings/web/car.js) asks Nina,
+- `choose(auto|light|dark)`: the person's setting. The settings card (plugins/settings/web/system.js) asks Nina,
   `/api/appearance {do: "state"}` → `{choice}` and `{do: "set", choice}` → `{done: true, choice}` or `{done: false, reason}`; she keeps
   it in the one profile. She tells the System UI over her component's contract, version 4: `look auto|light|dark`.
 - `sense(DAY|NIGHT)`: VSS `Vehicle.Cabin.Infotainment.HMI.DayNightMode`, from a provider of the sun's position (not in this

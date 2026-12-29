@@ -98,7 +98,7 @@ M = [
 # Day and night (ivx-docs IVX-HMI-DAY): the mode as IVI Core carries it, the System UI's Appearance and palettes, the pages' and Live's.
 A, SH, TH, LK, PG, IVX = "system-ui/Appearance.h", "system-ui/Shell.h", "system-ui/qml/Theme.qml", "ivi-core/catalog/Look.qml", "ivi-core/web/Page.qml", "ivi-core/web/ivx.js"
 UI, CAT, PAGE, THEME = "//tests/system-ui:system_ui_test", "//tests/catalog:catalog_test", "//tests/node-plugin:settings_page_test", "//tests/theme:theme_test"
-CARJS, LIVE = "plugins/settings/web/car.js", "plugins/settings/web/live-look.js"
+SYSTEM, SHOP, DATA, STYLE = (f"plugins/settings/web/{name}" for name in ("system.js", "plugins.js", "data.js", "settings.html"))
 M += [
  (H, "day: the mode not carried to the model", "if (std::exchange(mode_, mode) != mode) emit changed();", "", UI),
  (R, "day: the catalog's Look not told the mode", "        if (entry->engine) paint(*entry->engine, mode);\n", "", UI),
@@ -119,13 +119,11 @@ M += [
  (PG, "day: the mode not told to a page", "mode: model.mode", "mood: model.mode", PAGE),
  (IVX, "day: the page's root not given the mode", "root.dataset.mode = this.mode", "void root", PAGE),
  (IVX, "day: the variables of the day palette not given", ":root[data-mode=${mode}]", ":root[data-mode=${mode}-not]", PAGE),
- (CARJS, "day: Live's cards not dressed", "then(({dress}) => dress(sheet))", "then(() => sheet)", PAGE),
- (CARJS, "day: the appearance card lights what was pressed", "if (r?.done && Meant[r.choice]) this.show(r.choice)", "if (true) this.show(choice)", PAGE),
- (CARJS, "day: the appearance card does not read Nina's choice", "            this.showNow()\n            this.read()\n", "            this.showNow()\n", PAGE),
- (CARJS, "day: the appearance card's now not followed", 'ivx.addEventListener("state", this.now)', "void this.now", PAGE),
- (LIVE, "day: Live's veil over her picture too light", "${veil(92)} 0, ${veil(82)} 45%", "${veil(40)} 0, ${veil(30)} 45%", PAGE),
+ (SYSTEM, "day: Appearance lights what was pressed", "if (answer?.done && Choices[answer.choice]) look.choice = answer.choice", "if (true) look.choice = choice", PAGE),
+ (SYSTEM, "day: Appearance does not read Nina's choice", "draw = drawn; readLook(); readSoftware()", "draw = drawn; readSoftware()", PAGE),
+ (STYLE, "day: words that are not to be read on their ground", "color: var(--ivx-text); font:", "color: var(--ivx-muted); font:", PAGE),
 ]
-# The marketplace's development door (market/README.md): IVI Core's forward, the Settings plugin's, and car.js's, by the settings page's test.
+# The marketplace's development door (market/README.md): IVI Core's forward, the Settings plugin's and its page's, by the page's test.
 CORE, CARD = "ivi-core/node/CoreNode.cc", "plugins/common/CarPluginsCard.h"
 M += [
  (CORE, "door: Source not forwarded", "return s.source(m.server); }", "return {}; }", PAGE),
@@ -135,12 +133,10 @@ M += [
  (CORE, "door: the address not sent", '{"server", QString::fromUtf8(server)}', '{"server", QString()}', PAGE),
  (CARD, "door: market_source not asked", 'if (call.operation == QLatin1String("market_source")) {', "if (false) {", PAGE),
  (CARD, "door: source not given to the page", "if (r.reply.has_source)", "if (false)", PAGE),
- (CARJS, "door: opened without the door", "!!shop.source && (", "(", PAGE),
- (CARJS, "door: any text is an address", r"/^https?:\/\/\S+$/i.test(arg)", "true", PAGE),
- (CARJS, "door: the second not in the list", "...(shop.source?.server ? [{name: shop.source.server, from: Second}] : [])", "...[]", PAGE),
- (CARJS, "door: Remove does not take it away", 'action === "plugin_market_remove" && !!shop.source.server && arg === shop.source.server', "false", PAGE),
- (CARJS, "door: a refusal not told", 'if (!answer.done) return {error: answer.said || "it was not taken"}', "", PAGE),
- (CARJS, "door: the list not drawn anew", "    await visit()       // what it said is the marketplace's `last`\n    tell(true)\n", "", PAGE),
+ (DATA, "door: opened without the door", "data.shop.there && data.shop.source ? {", "data.shop.there ? {", PAGE),
+ (SHOP, "door: any text is an address", "return isAddress(server) ? actions", "return true ? actions", PAGE),
+ (SHOP, "door: the second not shown", "second.server ? `<span>", "false ? `<span>", PAGE),
+ (DATA, "door: a refusal not told", 'if (!answer.done) return {error: answer.said || "it was not taken"}\n    await visit()', "await visit()", PAGE),
 ]
 
 

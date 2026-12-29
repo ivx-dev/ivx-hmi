@@ -683,7 +683,7 @@ void PresentationHost::refreshSettings() {
         if (app.generation != registry_.generation(app.id) || !registry_.isPlugin(app.id)) continue;
         if (state == State::Registered) registry_.initialize(app.id);
         if ((state != State::Ready && state != State::Active) || settings_.value(app.id)) continue;
-        // Where Nina Live's own page is, it has a card in it for each of the others (plugins/settings/web/car.js).
+        // The settings page has a place in it for each of the others (plugins/settings/web/plugins.js).
         if (std::any_of(settings_.begin(), settings_.end(), [](const auto& frame) { return wholePage(frame); })) continue;
         registry_.showView(app.id, views_.value(app.id));
         auto* item = registry_.present(app.id, "settings");

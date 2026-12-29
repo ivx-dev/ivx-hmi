@@ -1,4 +1,4 @@
-// Nina's settings as Live's card with her own node, all real but her language model (scripts/with-nina settings).
+// The car's settings page with Nina's own node, all real but her language model (scripts/with-nina settings).
 #include "Rig.h"
 
 int main(int argc, char** argv) {
@@ -14,31 +14,28 @@ int main(int argc, char** argv) {
         if (!so) qCritical() << what << js(what);
         return so;
     };
-    const auto part = [](const char* name, const char* of) {
-        return QString("document.querySelector('nina-settings-card')?.shadowRoot?.querySelector('%1')?.%2").arg(name, of);
+    const auto go = [&](const char* group, const char* subject) {
+        return rig.core->ask(QString("view settings ") + group) == "ok" && says(QString("(b => b ? (b.click(), 'there') : 'none')([...document.querySelectorAll('#subjects button')].find(b => b.ariaLabel === '%1'))").arg(subject), "there");
     };
-    CHECK(says(part(".dndw", "checked"), "false"));
+    const auto press = [&](const QString& words) {
+        return says(QString("(b => b && !b.disabled ? (b.click(), 'pressed') : 'none')([...document.querySelectorAll('#card button')].find(b => (b.ariaLabel || b.querySelector('b')?.innerText || b.innerText).trim() === '%1'))").arg(words), "pressed");
+    };
+    const auto on = [](const char* title) { return QString("[...document.querySelectorAll('.sw')].find(b => b.querySelector('b').innerText === '%1')?.ariaChecked").arg(title); };
+    CHECK(go("nina", "Speaking up") && says(on("Do not disturb"), "false"));
     js("(globalThis.state = null, __ninaTransport.call('', '/api/state').then(s => state = s, e => state = String(e)), 1)");
     CHECK(says("state !== null", "true"));
     std::printf("her state: %s\n", qPrintable(js("JSON.stringify(state)")));
-    Rig::wait([] { return false; }, 2500);  // its picture comes up
     rig.core->ask("grab settings nina-settings-real");  // with TEST_UNDECLARED_OUTPUTS_DIR
-    std::printf("the cards: %s\n", qPrintable(js("[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5)).join()")));
-    CHECK(says("[...document.querySelector('section.page.on').children].filter(c => c.checkVisibility()).map(c => c.localName.slice(5, -5)).join().startsWith('plugins,persona,settings,bubble')", "true"));
-    const QString plugs = "document.querySelector('nina-plugins-card').shadowRoot.querySelector";
-    CHECK(says("[..." + plugs + "All('.pl b')].some(b => b.textContent === 'settings')", "true"));
-    std::printf("the rows: %s\n", qPrintable(js("[..." + plugs + "All('.pl')].map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')")));
-    js("(" + plugs + "All('details').forEach(at => at.open = true), 1)");
-    js("(" + plugs + "('.refresh').click(), 1)");
-    CHECK(says(plugs + "('.msg').textContent", "not in the car yet (plugin_market_update)"));
+    std::printf("her subjects: %s\n", qPrintable(js("[...document.querySelectorAll('#subjects button')].map(b => b.ariaLabel).join()")));
+    CHECK(go("plugins", "Skills") && says("!!document.querySelector('[data-tile=settings]')", "true"));
+    std::printf("the tiles: %s\n", qPrintable(js("[...document.querySelectorAll('.tile')].map(t => t.innerText.replace(/\\s+/g, ' ')).join(' | ')")));
     rig.core->ask("grab settings nina-plugins-real");
-    std::puts("PASS HS-01 her own node answers, and Live's card is drawn from her state");
+    std::puts("PASS HS-01 her own node answers, and the page is drawn from her state");
 
     js("(globalThis.heard = [], __ninaTransport.stream().addEventListener('ev', m => heard.push(JSON.parse(m.data))), 1)");
-    js("(" + part(".dndw", "click()") + ", 1)");
-    CHECK(says("heard.some(e => e.ev === 'settings' && e.dnd?.on === true)", "true") && says(part(".dndnow", "textContent"), "on now") && js(part(".dndmsg", "textContent")) == "");
-    js("(" + part(".dndadd", "click()") + ", 1)");
-    CHECK(says(part(".dndspans .from", "value"), "22:00") && says(part(".dndmsg", "textContent"), "saved"));
+    CHECK(go("nina", "Speaking up") && press("Do not disturb"));
+    CHECK(says("heard.some(e => e.ev === 'settings' && e.dnd?.on === true)", "true") && says(on("Do not disturb"), "true"));
+    CHECK(press("Quiet time") && says("document.querySelector('.time b')?.innerText", "22:00") && says("heard.some(e => e.dnd?.spans?.length === 1)", "true"));
     std::puts("PASS HS-02 do not disturb is switched on, and a time is added: she keeps both and tells it");
 
     const auto refused = [&](const char* path, const char* body) {
@@ -49,19 +46,15 @@ int main(int argc, char** argv) {
     };
     CHECK(refused("/api/do", "{action: 'temperament', arg: '{}'}") && refused("/api/do", "{action: 'play', arg: ''}") && refused("/api/guest", "{}"));
     std::puts("PASS HS-03 what a car's settings do not have is refused with a word");
-    // The sound bubble, as she keeps it: by a button, by a drag of its edge, and the point that the person saves.
-    const auto of = [](const char* name) { return QString("document.querySelector('nina-bubble-card').shadowRoot.querySelector('%1')").arg(name); };
-    const auto metres = [&](const char* want) { return says(of(".r") + ".textContent.split(' ')[0]", want); };
+    // The sound bubble, as she keeps it: by a button, by a drag of the knob, and the point that the person saves.
+    CHECK(go("nina", "Sound bubble"));
+    const auto metres = [&](const char* want) { return says("document.querySelector('#knob strong').textContent", QString(want) + " m"); };
     CHECK(metres("1.0"));  // nina-car-try's file has none: her dialogue's own. A car starts at 2 (car.yaml)
-    js("(" + of(".plus") + ".click(), 1)");
-    CHECK(metres("1.4"));
-    js("((plan) => { const m = plan.getScreenCTM(), e = far => ({pointerId: 1, clientX: m.e + (.25 + far) * m.a, clientY: m.f + 1.75 * m.d});"
-       " plan.setPointerCapture = () => {}; plan.dispatchEvent(new PointerEvent('pointerdown', e(1.4))); plan.dispatchEvent(new PointerEvent('pointermove', e(1))); plan.dispatchEvent(new PointerEvent('pointerup', e(1))) })(" + of(".plan") + ")");
-    CHECK(metres("1.0"));
-    js("(" + of(".d") + ".value = '1.2', " + of(".here") + ".click(), 1)");
-    CHECK(metres("1.2") && says(of(".pts") + ".children.length", "1"));
-    js("(" + of(".reset") + ".click(), 1)");
-    CHECK(metres("1.0") && says(of(".pts") + ".children.length", "0"));
+    CHECK(press("Louder") && metres("1.4"));
+    CHECK(rig.core->ask("drag settings page -40 20 " + js("(r => [r.x + r.width / 2, r.y + r.height * .12].join(' '))(document.getElementById('knob').getBoundingClientRect())")) == "ok");
+    CHECK(says("parseFloat(document.querySelector('#knob strong').textContent) < 1.4", "true"));
+    CHECK(press("Fit to seat") && press("Keep this distance") && says("document.querySelectorAll('#plan circle').length", "3") && metres("1.2"));
+    CHECK(press("Fit to seat") && press("Forget 1 point") && press("Back") && says("document.querySelectorAll('#plan circle').length", "2") && metres("1.0"));
     std::puts("PASS HS-04 the sound bubble: she keeps what a button, a drag and Save make of it");
 
     CHECK(rig.supervisor->end());

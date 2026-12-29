@@ -1,42 +1,55 @@
 # settings
 
-Nina's settings, id 16: Nina Live's own settings page, as Nina Qt shows it (`ivi-core/README.md`, "Panels that are a page"). Nina serves it: the node that
-answers is in her process, and what the page asks (`/api/state`, `/api/do`) goes to it as it is, over ivx's
-`nina_page.art`. The tests have a stand-in; `scripts/with-nina settings` tries it with hers.
+The car's settings, id 16: a page of the car's own (the owner, 29 December 2026), wide and low as the middle of the screen is: the subjects of a group on the
+left, one of them open beside them, and what is a list flows sideways. Nina serves it: the node that answers is in her process, and what the page
+asks of her (`/api/state`, `/api/do`, `/api/prefs`, `/api/software`, `/api/appearance`) goes to it as it is, over ivx's `nina_page.art`. The tests have a stand-in;
+`scripts/with-nina settings` tries it with hers.
 
 | Written by hand | What |
 |---|---|
-| `web/` | `web/live/` is Live's page and all it asks for, not a byte changed (NOTICE; `live.sha256`, and a test compares). `car.js` is put in before the page begins: her transport with the plugins of this car as data, and one style that hides Live's tabs and what only a host has |
+| `web/settings.html` | the page and its whole look; every colour is `ivx.js`'s |
+| `web/page.js` | what is open, drawing, the dial, typing, the knob of the sound bubble; `Groups` says which subjects are whose |
+| `web/data.js` | what is known and asked, of Nina and of IVI Core, with no word of how it looks |
+| `web/hers.js`, `web/plugins.js`, `web/system.js` | the subjects of each group: `there`, `view` and what a press does; `web/parts.js` what they are made of |
+| `web/live/` | Nina Live's own settings page and all it asks for, not a byte changed (NOTICE; `live.sha256`, and a test compares). The car does not show it: it is what ours is compared with |
 | `apps/SettingsView/impl/` | nothing of its own: `plugins/common/PageView.h` |
 | `apps/SettingsPlugin/impl/` | the stand-in for Nina's node, for the tests |
 
-**Nothing of ours draws, hides or moves a part of a card.** What the car lacks is answered in the card's own line ("not in the car yet"). The page has
-the whole panel and scrolls by itself. Which of Live's cards stay is Nina Qt's list (`nina-qt/qt/qml/SettingsWeb.qml`) without Her models: plugins, who is here, Nina, the
-sound bubble, and a plugin's own card of settings.
+**What Live's cards have, this page has.** `tests/node-plugin/drift.py` reads the actions and preferences of Live's cards in `web/live/` and finds each in our page, or
+in its own list of what the car has not, with the reason. A later copy of Live's that brings a new one fails that test, by its name.
 
-The cards stand in three groups, one at a time, the menu of the top bar's Settings (`menu` in `plugin.yaml`, `Groups` in `car.js`; the owner,
-29 December 2026): **Nina** has all about the person and the setup, Google's settings with it; **System** the car's own, day and night and its
-software; **Plugins** the marketplace's list and every other plugin's card of settings. Configure on a plugin's row leads to its card, in whichever group that is.
+**A control is there only if it works.** Nina says in her state which actions she takes (`does`); a subject without any is not there. Nor are Updates and Sources
+in a car without a marketplace, a kind of plugin of which there is none, or a part of the system that Nina does not answer for.
 
-One card is the car's own and not Live's: `ivx-software-card`, after Live's, the car's software and its update (IVX-PLT-UPD v0.1, §6).
-`car.js` puts it there; it asks Nina `/api/software` through her transport as Live's cards ask her, and she asks Theia's UCM. IVI Core
-is not on the path. The stand-in answers it as she does, and the test moves its steps.
+The groups are the menu of the top bar's Settings (`menu` in `plugin.yaml`): **Nina** has all about the person, Google's settings with them; **Plugins** what
+can be updated, the plugins by their kind, and where they come from; **System** day and night and the car's software. In a window without that menu
+(Nina Qt on a desktop) they all stand in one column. Configure on a plugin leads to its settings, in whichever group they are.
 
-The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are entries of Live's own
-list. In a car without a marketplace they are `builtin`. With one (`market/README.md`) they have Live's own buttons: Install for what the signed listing offers,
-Upgrade, Uninstall, and Restart for one that has stopped, does not answer or is not taken by Nina: a plugin that runs well has none, nor does an
-install or an upgrade need it; a plugin that belongs to the car (`removable: false`) is one that "ships with her", without Uninstall. The switch for on and off
-says "not in the car yet". What is pressed goes to IVI Core with the plugin's name, and from there to `ivx-plugind`; what came of it is said in the card's line. A plugin names its branch in its `plugin.yaml`, in Live's words (`category: services/information`); one that names none is under
-Services when it has `hosts`, else under Skills. What a plugin declares in `settings` is a card of Live's own (`market.settings`), whose fields are her
-switch for on and off, else text: a number, one of the names it lists, typed when the car is parked.
+**Its size.** All is in `rem`, and `settings.html` says once how large one is, from the place the page has: a place of 960 x 338, the middle at 1280x400, has letters of 18 px and
+targets of 48 px at the least, one of 1920x720 all half as large again. Beside a pane the subjects are their signs. The test measures every subject, by day and by night,
+in five places.
+
+**The dial and what is beside.** A row scrolls as the engine scrolls it and stops at a whole tile; a sign at its edge says that there is more. The right dial goes along the row,
+or down what is longer than the card, and past the end to the next subject.
+
+**Typing** is for a parked car. The keys take the lower half of the screen, so the field that is typed in stands alone at the top with its button meanwhile.
+
+The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are tiles of their kind: the first word of a
+plugin's `category` when it is `services`, `skills` or `persons`, and the car's for every other (`navigation`, `phone`, `cabin`). With a marketplace (`market/README.md`) there is Install for what the signed
+listing offers, Update, and Remove, which is asked twice; Restart is for one that has stopped, does not answer or is not taken by Nina; a plugin that belongs to
+the car (`removable: false`) has no Remove. What is pressed goes to IVI Core with the plugin's name, and from there to `ivx-plugind`; what came of it is said at the plugin.
+What a plugin declares in `settings` is a switch, a number, one of a list or a field; one that names a node of its own menu in `view.configure` has a
+button that opens that node, and the top bar's Settings leads back.
+
+The software is the car's own (IVX-PLT-UPD v0.1, §6): the page asks Nina `/api/software`, and she asks Theia's UCM. IVI Core is not on the path. The stand-in
+answers it as she does, and the test moves its steps.
 
 DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
 points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
 Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026). Where the car's
-marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Live's Add with an `http(s)://` address sets it,
-through IVI Core's `Source` (`market_source`), and it stands in the card's list of marketplaces beside `ivx`, with Remove. Anything else
-that is added is refused as before.
+marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Sources has a field for an `http(s)://` address, which goes
+through IVI Core's `Source` (`market_source`), and then stands there with Remove. Elsewhere there is no such field.
 
-To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE.
+To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE, and do what `drift.py` names.
 
 The rest is generated: `plugins/generate plugins/settings`.

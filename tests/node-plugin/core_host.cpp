@@ -8,7 +8,7 @@
 //   move NAME KIND [MS]  ok: shown before, it is shown so now, and was hidden on the way for a moment, or for MS
 //   move NAME KIND covered   ok: it stands there now, and another page is over all of that
 //   leave NAME           ok: its pane is taken from it, and it is shown nowhere
-//   size NAME W H        so large, with its cross
+//   size NAME W H        so large, with its cross, but for the settings
 //   fold NAME yes|no     its pane is folded away, or back
 //   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
 //   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
         answer(outcome, screen);
     };
     QQuickWindow window;
-    window.resize(1600, 600);
+    window.resize(1600, 800);
     window.show();
     std::map<QString, QPointer<QQuickItem>> views, lists;
     const auto item = [&](const QString& name, const QString& part) -> QQuickItem* {
@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
         }
         if (w[0] == "size") {  // NAME WIDTH HEIGHT, and with its cross
             if (!views[name]) return "not shown";
-            views[name]->setProperty("closable", true);
+            views[name]->setProperty("closable", views[name]->property("kind") != "settings");  // that page has none in the car
             views[name]->setSize({part.toDouble(), w.value(3).toDouble()});
             return "ok";
         }
