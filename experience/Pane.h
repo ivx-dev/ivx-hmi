@@ -58,6 +58,10 @@ public:
     // away while that view is up, or until the person asks for the pane. Any other is beside the middle at most, as for a card.
     void opened(const std::string& view);
 
+    // Two fingers move what is up in the middle to the left. Middle: another keeps the pane; it stays, waits, and no longer asks for
+    // all that is free, so that one which gave way is there again beside it.
+    Where put(const std::string& feature);
+
     // What else the person asks. False: refused, or nothing moved.
     bool step(int by);                     // two fingers: 1 larger, -1 smaller
     bool hide();                           // the fold button, or a word to Nina

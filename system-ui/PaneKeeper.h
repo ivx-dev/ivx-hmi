@@ -27,6 +27,7 @@ public:
         on(&PresentationHost::paneAsked, [this](const QString& who) { safely([&] {
             if (pane_->ask(who.toStdString()) == exp::Pane::Where::Middle) host_.open(who);
         }); });
+        on(&PresentationHost::viewPut, [this](const QString& view) { safely([&] { pane_->put(view.toStdString()); }); });
         on(&PresentationHost::viewOpened, [this](const QString& view) { safely([&] { pane_->opened(view.toStdString()); }); });
         on(&PresentationHost::paneStep, [this](int by) { safely([&] { pane_->step(by); }); });
         on(&PresentationHost::paneHidden, [this] { safely([&] { pane_->hide(); }); });

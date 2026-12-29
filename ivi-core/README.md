@@ -91,6 +91,8 @@ view:
                                                 # and is back after it (the radio). Without it, it stays beside that view;
                                                 # `priority: 1` (navigation, Android Auto) or `2` (a film, the radio): an opening never takes the left
                                                 # window from one of the same priority or a higher one; without it, from nobody;
+                                                # `reach: full`, of one that `stays`: it opens in the middle with all that is free, as one without a pane,
+                                                # and has the left window by the person's swipe to the left (Climate, Cabin); to the right it is whole again;
                                                 # `parked: true`: its picture is shown only while the car is known to be parked
 system:
   folders: [run, state]   # its own to write in, only if it needs them (plugins/common/README.md)

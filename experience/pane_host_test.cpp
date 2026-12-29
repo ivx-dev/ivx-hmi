@@ -39,6 +39,30 @@ int main(int argc, char** argv) try {
         for (const auto& a : t.said) CHECK(!a.now);
         std::puts("PASS PH-01 opened, a step at a time, folded, its tab, closed");
     }
+    {   // One that opens with all that is free (reach: full) and is moved to the left by the person's hand.
+        Table t(argv[1]);
+        t.apps.push_back({"climate", false, false, false, true, 0});
+        t.pane.apps(t.apps);
+        const auto opens = [&] { t.pane.opened("climate"), t.pane.middle("climate", {"climate"}); };
+        const auto put = [&] { return t.pane.put("climate"); };
+        opens();
+        CHECK(t.shows("", 0) && put() == Pane::Where::Pane && t.shows("climate", 1));
+        t.pane.middle("", {});  // it left the middle for it
+        CHECK(t.shows("climate", 1) && t.pane.step(-1) && t.shows("climate", 0) && t.asks("climate") && t.shows("climate", 1));
+        CHECK(t.asks("web-radio") && t.shows("web-radio", 1) && t.said.back().middle == "climate" && t.pane.close());
+        CHECK(t.shows("climate", 1) && t.pane.close() && t.shows("", 0));
+        // The radio made room for it: moved to the left it asks for no room any more, and the radio is there again beside it.
+        t.asks("web-radio");
+        opens();
+        CHECK(t.shows("web-radio", 0) && put() == Pane::Where::Middle && t.shows("web-radio", 1));
+        t.pass(20);
+        CHECK(t.shows("web-radio", 1) && t.pane.step(-1) && t.shows("climate", 1));  // put away: it waited
+        t.pane.middle("", {}), t.pane.close(), t.pane.close();
+        t.asks("navigation");
+        opens();
+        CHECK(t.shows("navigation", 1) && put() == Pane::Where::Middle && t.shows("navigation", 1));
+        std::puts("PASS PH-15 moved to the left by hand: it has the free pane, and takes it from none with a priority");
+    }
     {   // (a) a card in the middle, and the clock.
         Table t(argv[1]);
         t.pane.ask("navigation"), t.pane.step(1);

@@ -273,6 +273,12 @@ void Pane::tick() {
 Pane::Where Pane::ask(const std::string& feature) { return open("ask_pane(", feature); }
 Pane::Where Pane::claim(const std::string& feature) { return open("claim_pane(", feature); }
 
+Pane::Where Pane::put(const std::string& feature) {
+    const auto where = ask(feature);
+    if (where == Where::Middle && s_->full.erase(feature)) s_->stepped = s_->clock(), look(true);
+    return where;
+}
+
 Pane::Where Pane::open(const char* request, const std::string& feature) {
     const auto k = s_->apps.find(feature);
     if (k == s_->apps.end()) return Where::Denied;

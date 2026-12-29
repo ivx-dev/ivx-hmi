@@ -54,6 +54,18 @@ int main() {
         CHECK(std::tuple(s.left.width, s.middle.width, s.nina.x, s.nina.width) == std::tuple(720, 720, 1440, 480));
     }
 
+    for (int left = 0; left <= 2; ++left) for (const bool nina : {true, false}) for (const bool takes : {true, false}) {
+        // What is up in the middle goes to the left window: by a step left on it, where Nina is open and nothing is at the left.
+        Borders borders;
+        const Step step{Window::Middle, Way::Left};
+        const bool goes = left == 0 && nina && takes;
+        here = "left " + std::to_string(left) + (nina ? ", Nina open" : ", Nina small") + (takes ? ", it can stand there" : "");
+        CHECK((borders.would(step, {left, nina}, {false, false, takes}) == Move::LeftTakes) == goes);
+        CHECK((borders.step(step, {left, nina}, {false, false, takes}) == Move::LeftTakes) == goes);
+        CHECK(borders.would({Window::Middle, Way::Right}, {left, nina}, {false, false, takes}) != Move::LeftTakes);
+        CHECK(borders.would({Window::Nina, Way::Left}, {left, nina}, {false, false, takes}) != Move::LeftTakes);
+    }
+
     const std::vector<Step> steps{{Window::Left, Way::Left}, {Window::Left, Way::Right}, {Window::Middle, Way::Left}, {Window::Middle, Way::Right}, {Window::Nina, Way::Left}, {Window::Nina, Way::Right}};
     size_t states = 0, taken = 0;
     for (const bool returns : {false, true}) for (const bool wide : {true, false}) {

@@ -34,12 +34,12 @@ PresentationHost::PresentationHost(Registry& registry, FeatureModel& features, L
         if (const auto* app = features_.snapshot().find(id))
             if (const auto* full = app->first("full")) select(full->id, "system", app->hasView(views_.value(id)) ? views_.value(id) : QString());
     });
-    // A page asks for a node of its own menu (HostModel::askView): only the one whose full page is up, or the settings' while they are; only a node of its tree;
+    // A page asks for a node of its own menu (HostModel::askView): only one whose page is up, in the middle or at the left, or the settings' while they are; only a node of its tree;
     // the menu and the page's `view` then move together, as by the node's button.
     connect(&registry_, &Registry::viewAsked, this, [this](const QString& id, const QString& view) {
         const auto* app = features_.snapshot().find(id);
         const bool ofSettings = app && app == features_.snapshot().settings();
-        if (ofSettings ? mode() != "settings" : id != shownFeature_ || !fullItem_ || mode() != "full") return;
+        if (ofSettings ? mode() != "settings" : !(id == shownFeature_ && fullItem_ && mode() == "full") && !(id == paneFeature_ && paneItem_ && paneSize_ != PaneSize::Folded)) return;
         if (!app || view.isEmpty() || !app->hasView(view)) return;
         choose(id, app->opening(view));
     });
@@ -132,8 +132,9 @@ void PresentationHost::select(const QString& presentation, const QString& origin
             const auto card = std::find_if(projection_.stack.begin(), projection_.stack.end(), [&](const auto& c) { return c.feature == app.id.toStdString(); });
             const auto* pane = app.first("pane");
             if (pane && pane->parkedOnly && projection_.car != exp::Car::Parked) return;  // it is not brought up by its card or tab either
-            if (pane && (pane->returns || card == projection_.stack.end())) return emit paneAsked(app.id);
-            if (!pane && !(card != projection_.stack.end() && card->up)) emit viewOpened(app.id);
+            const bool wide = pane && pane->full && app.id != paneFeature_;  // it has the left window by a swipe alone, and keeps it then
+            if (pane && !wide && (pane->returns || card == projection_.stack.end())) return emit paneAsked(app.id);
+            if ((!pane || wide) && !(card != projection_.stack.end() && card->up)) emit viewOpened(app.id);
             break;
         }
     submit({0, origin.toStdString(), exp::IntentKind::Select, presentation.toStdString(), true, 0});
@@ -863,7 +864,10 @@ exp::LeftCan PresentationHost::leftCan() const {
     const auto* app = features_.snapshot().find(paneFeature_);
     const auto* pane = app ? app->first("pane") : nullptr;
     const int left = stand().left;
-    return {left == 1 && !projection_.call, left == 2 || (left == 1 && !(pane && pane->priority == 1))};
+    const auto* up = mode() == "full" && fullItem_ ? features_.snapshot().find(shownFeature_) : nullptr;
+    const auto* its = up ? up->first("pane") : nullptr;
+    const bool takes = !left && ruled() && its && its->full && !(pane && pane->returns);  // "not now" is no way to free it
+    return {left == 1 && !projection_.call, left == 2 || (left == 1 && !(pane && pane->priority == 1)), takes};
 }
 
 QVariantMap PresentationHost::sizes() const {
@@ -922,13 +926,24 @@ bool PresentationHost::move(exp::Borders::Move move) {
     using Move = exp::Borders::Move;
     switch (move) {
     case Move::None: return false;
-    case Move::LeftLarger: emit paneStep(1); break;
+    case Move::LeftLarger:
+        if (const auto* app = features_.snapshot().find(paneFeature_); app && app->first("pane") && app->first("pane")->full) toMiddle();
+        else emit paneStep(1);
+        break;
+    case Move::LeftTakes: emit viewPut(shownFeature_); break;
     case Move::LeftSmaller: emit paneStep(-1); break;
     case Move::NinaSmall: persona(false, "persona"); break;
     case Move::NinaOpen: persona(true, "orb"); break;
     }
     emit sizesChanged();
     return true;
+}
+
+void PresentationHost::toMiddle() {
+    const auto who = paneFeature_;
+    emit paneClosed();
+    emit viewOpened(who);
+    open(who, views_.value(who));
 }
 
 void PresentationHost::setPane(const QString& feature, PaneSize size, bool now, bool under, const QString& middle, const QString& away) {

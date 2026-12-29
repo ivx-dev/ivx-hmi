@@ -20,6 +20,7 @@ struct PresentationDescriptor {
     bool parkedOnly = false;  // of a pane: its picture is shown only while the car is known to be parked
     int priority = 0;         // of a pane: who keeps the left window (ivx-docs HMI 20.11d): 1 the first, 2 the second, 0 none
     bool edge = false;        // drawn from edge to edge
+    bool full = false;        // of a pane: it opens in the middle with all that is free, and has the left window by a swipe (reach: full)
 };
 
 // A node of a plugin's menu tree (ivx-docs IVX-HMI-VIEW §3), below its root: a button in its launcher's ellipse. It selects

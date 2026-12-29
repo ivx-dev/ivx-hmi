@@ -474,6 +474,10 @@
           "enum": [1, 2],
           "description": "Of a pane: an opening takes the left window from none of the same priority or a higher one."
         },
+        "reach": {
+          "const": "full",
+          "description": "Of a pane that stays folded: the plugin opens with all that is free, and has the left window by the person's swipe."
+        },
         "page": {
           "type": "string",
           "pattern": "^([a-z0-9_-]+/)*[a-z0-9_-]+\\.html(\\?[a-z0-9_=&-]+)?$",
@@ -489,6 +493,7 @@
         "edge": {"required": ["head"], "properties": {"head": {"const": false}}},
         "parked": {"properties": {"kind": {"enum": ["pane"]}}},
         "priority": {"properties": {"kind": {"enum": ["pane"]}}},
+        "reach": {"properties": {"kind": {"const": "pane"}, "folded": {"const": "stays"}}},
         "on_full": {"properties": {"kind": {"const": "pane"}, "folded": {"const": "stays"}, "parked": false}},
         "web": {"properties": {"kind": {"enum": ["card", "full", "pane"]}}},
         "page": {"properties": {"kind": {"enum": ["settings"]}}}

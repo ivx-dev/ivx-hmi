@@ -9,7 +9,7 @@ VIEWS = ["libtest-view.so", "libbroken-view.so", "libfuture-view.so"]
 
 SETTINGS = ["libsettings-view.so"]  # whose page the settings are, in the menus' test
 
-BESIDE = ["libmusic-view.so", "libnavigation-view.so", "libplain-view.so"]  # beside the first in the left pane's test
+BESIDE = ["libmusic-view.so", "libnavigation-view.so", "libplain-view.so", "libwide-view.so"]  # beside the first in the left pane's test
 
 UI = [
     "//system-ui:plugin_ui_check",

@@ -48,14 +48,15 @@ constexpr Space space(Stand s, int whole, int hers) {
     return {{0, a}, {a, b - a}, {b, whole - b}};
 }
 
-// What the left window can do now, as its own rules have it (Pane.h).
+// What the left window can do now, as its own rules have it (Pane.h). `takes`: it is not on the screen, and what is up in the
+// middle can stand in it.
 struct LeftCan {
-    bool larger = false, smaller = false;
+    bool larger = false, smaller = false, takes = false;
 };
 
 class Borders {
 public:
-    enum class Move { None, LeftLarger, LeftSmaller, NinaSmall, NinaOpen };
+    enum class Move { None, LeftLarger, LeftSmaller, LeftTakes, NinaSmall, NinaOpen };
 
     // What a step does in this state. Nothing changes by asking.
     Move would(Step step, Stand at, LeftCan can) const {
@@ -68,6 +69,7 @@ public:
             return right ? can.larger ? Move::LeftLarger : Move::None : can.smaller ? Move::LeftSmaller : Move::None;
         case Window::Middle:
             if (at.left == 2) return Move::None;  // nor of the middle
+            if (!right && at.nina && !at.left && can.takes) return Move::LeftTakes;  // B is where it can be: A comes in
             [[fallthrough]];
         case Window::Nina:
             return right == at.nina ? right ? Move::NinaSmall : Move::NinaOpen : Move::None;
@@ -78,6 +80,7 @@ public:
     // The person's step. The caller does what it says.
     Move step(Step step, Stand at, LeftCan can) {
         const auto move = would(step, at, can);
+        if (move == Move::LeftTakes) return move;  // another's it will be
         if (move == Move::NinaSmall && step.window != Window::Left) pushers_.clear();  // by the person: nobody is left to push
         if (move != Move::None) push(pushed_ = move == Move::NinaSmall && step.window == Window::Left);
         return move;

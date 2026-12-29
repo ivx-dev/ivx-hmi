@@ -154,6 +154,7 @@ signals:
     void paneAsked(const QString& feature);
     // A plugin that would like all that is free (its tip is `full`) is opened in the middle.
     void viewOpened(const QString& feature);
+    void viewPut(const QString& feature);  // two fingers move it from the middle to the left window
     void paneUrgent(const QString& feature);  // it has something that cannot wait (navigation: a turn)
     void homeAgain();  // Home was asked for and is there already
     void viewAgain();  // what is up in the middle was asked for, by the person or by Nina's tool for them
@@ -245,6 +246,7 @@ private:
     void wish(bool small);  // how the person wants Nina, kept over a start
     exp::Stand stand() const;
     exp::LeftCan leftCan() const;
+    void toMiddle();  // what has the left window and opens with all that is free has that again
     bool move(exp::Borders::Move move);
     int windowAt(QPointF point) const;  // whose is a point: an exp::Window
     QList<QPointer<QQuickItem>> signs_;  // hers, while she is small

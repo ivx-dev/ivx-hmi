@@ -46,7 +46,7 @@ void FeatureModel::refresh() {
         app.generation = registry_.generation(id);
         for (const auto& value : ui["presentations"].toArray()) {
             const auto p = value.toObject();
-            app.presentations.append({p["id"].toString(), p["kind"].toString(), p["on_full"] == "fold", p["folded"] == "returns", p["parked"].toBool(), p["priority"].toInt(), p["edge"].toBool()});
+            app.presentations.append({p["id"].toString(), p["kind"].toString(), p["on_full"] == "fold", p["folded"] == "returns", p["parked"].toBool(), p["priority"].toInt(), p["edge"].toBool(), p["reach"] == "full"});
         }
         // Its tree, depth first (IVX-HMI-VIEW §3); without a page of its own, a press opens its first node with one.
         if (const auto* full = app.menuOf(); full && ui.contains("menu")) {

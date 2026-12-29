@@ -17,6 +17,8 @@ Rectangle {
     readonly property string shown: host.pending !== "" ? host.pending : host.active
     // Whose menu is open: the other launchers show their icons alone (IVX-HMI-VIEW §4).
     property string menuOpen
+    // Whether what is up in the middle has a menu: then it is that one's, and else the left window's.
+    readonly property bool middleMenu: settings.menuOfMiddle || Array.from(tabs.children).some(tab => tab.menuOfMiddle === true)
 
     color: Theme.background
 
@@ -26,6 +28,7 @@ Rectangle {
         property string icon
         property bool current
         property bool open      // it has the left pane, seen or folded away
+        property bool aside     // the left window shows it, and nothing in the middle has a menu
         property bool compact   // another's menu is open: its icon alone (IVX-HMI-VIEW §4)
         // Its menu, a tree (IVX-HMI-VIEW): pressed, it widens to the right into a long ellipse with the nodes of one level, the
         // levels passed before them as breadcrumbs. Each node is {id, name, icon, presentation, view, parent, card, items}, depth
@@ -51,9 +54,11 @@ Rectangle {
             const below = views.find(v => keyOf(v).startsWith(key + "/") && v.card)
             return below ? keyOf(below) : defaultView
         }
-        // The key of what is shown, if it is of this tree; else null.
-        readonly property var showing: shown === fullPresentation ? seen
+        // The key of what is shown, if it is of this tree; else null. In the left window it is its own page.
+        readonly property var middle: shown === fullPresentation ? seen
             : (views.find(v => v.view === "" && v.presentation === shown) ? keyOf(views.find(v => v.view === "" && v.presentation === shown)) : null)
+        readonly property bool menuOfMiddle: !plain && middle !== null
+        readonly property var showing: middle !== null ? middle : aside ? seen : null
         // What is shown from elsewhere (Nina's word, a card) moves the place in the tree to it, and opens the menu.
         onShowingChanged: {
             if (showing === null) return
@@ -294,6 +299,7 @@ Rectangle {
                             // Highlight only what L8 confirms as applied; a pending selection is dimmed.
                             current: bar.host.active === fullPresentation
                             open: bar.host.pane === featureId
+                            aside: open && bar.layout.paneShown && !bar.middleMenu
                             opacity: bar.host.pending === fullPresentation ? 0.5 : 1
                             onCurrentChanged: if (current) row.show(this)
                             shown: bar.shown
@@ -307,6 +313,7 @@ Rectangle {
                         }
                     }
                     Tab {
+                        id: settings
                         objectName: "launcher.settings"
                         anchors.verticalCenter: parent.verticalCenter
                         // Its menu is of the plugin whose page the settings are: Nina, Plugins, System.

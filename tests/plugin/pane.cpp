@@ -24,7 +24,7 @@ struct Said : Nodes {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    CHECK(argc == 9);
+    CHECK(argc == 10);
     qputenv("IVX_POINTER", "1");  // a bench with a mouse: Ctrl and a drag are its swipe
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins", run = qEnvironmentVariable("RUN");
     const auto out = qEnvironmentVariable("OUT");
@@ -40,6 +40,11 @@ int main(int argc, char** argv) {
     };
     CHECK(beside("test-music", "TestMusic.View", argv[6], "stays, on_full: fold, priority: 2") && beside("test-navigation", "TestNavigation.View", argv[7], "returns, priority: 1") &&
           beside("test-plain", "TestPlain.View", argv[8], "returns"));  // it says no priority
+
+    // It opens with all that is free, and has the left window by a swipe (reach: full); with a menu, as Cabin.
+    CHECK(install(root, "test-wide", argv[9], manifest("test-wide", "TestWide.View").replace("order: 20", "order: 60").replace("Test radio", "Wide")
+        .replace("  presentations:", "  menu:\n    card: false\n    items:\n      - {id: seats, name: Seats, icon: seats, items: [{id: driver, name: Driver}]}\n      - {id: doors, name: Doors, icon: doors}\n  presentations:")
+        .replace("{id: full, kind: full}, {id: card, kind: card}", "{id: full, kind: full, head: false, edge: true}, {id: card, kind: card}, {id: pane, kind: pane, folded: stays, reach: full, head: false, edge: true}")));
 
     {   // Rules that are not there: the shell is as without them.
         ivx::ui::Shell none;
@@ -455,6 +460,80 @@ int main(int argc, char** argv) {
         CHECK(lines == before && left().isEmpty() && middle() == "radio");
         QTest::touchEvent(shell.window, screen.get()).release(0, {700, 250});
         CHECK(stands("test-navigation", "radio", true) && wait([&] { return lines == before + 1; }) && said["left"].toObject()["app"] == "test-navigation" && !said.contains("folded") && clear());
+        // One that opens with all that is free, and has the left window by two fingers on it.
+        {
+            const char* wide = "test-wide";
+            const auto pane = [&] { return shell.item("pane")->childItems().last(); };
+            const auto view = [&](const char* v) { return wait([&] { auto* m = pane()->property("model").value<QObject*>(); return shell.host.view(wide) == v && m && m->property("view") == v; }); };
+            const auto menu = [&] { return shell.item("launcher.test-wide")->property("expanded").toBool(); };
+            const auto may = [&](const char* w, const char* way) { return shell.host.sizes()[w].toMap()[way].toBool(); };
+            shell.host.restore();
+            open(wide);
+            CHECK(stands("", wide, true) && may("middle", "left") && menu());
+            swipe(-1, 600);
+            CHECK(stands(wide, "home", true) && wait([&] { return shell.host.stack().isEmpty() && said["left"].toObject()["app"] == wide && !shell.host.card(wide); }));
+            shot("reach-left");
+            swipe(1);  // the opposite leads back, with the top bar and its menu
+            CHECK(stands("", wide, true) && shell.host.pane().isEmpty());
+            swipe(1, 600);
+            CHECK(stands("", wide, false));
+            swipe(-1, 600);
+            CHECK(stands("", wide, true));
+            const QPoint from(700, 200), to(560, 205);  // Ctrl and a drag of the mouse
+            QTest::mousePress(shell.window, Qt::LeftButton, Qt::ControlModifier, from);
+            QTest::mouseRelease(shell.window, Qt::LeftButton, Qt::ControlModifier, to);
+            CHECK(stands(wide, "home", true));
+            // Its page asks for a node of its menu, its button is pressed, and a deed of Nina's follows: at the left, and no second one.
+            CHECK(wait(menu) && QMetaObject::invokeMethod(pane()->property("model").value<QObject*>(), "askView", Q_ARG(QString, "doors")) && view("doors"));
+            QTest::qWait(500);  // its ellipse opens, and is brought into sight
+            shot("reach-menu");
+            CHECK(tap("launcher.test-wide.seats") && view("seats") && stands(wide, "home", true));
+            std::optional<ivx::Screen::Outcome> came;
+            const auto deed = [&](const char* node) {
+                came.reset();
+                ivx::Screen::Wish wish{ivx::Screen::Wish::Attend, wide};
+                wish.view = node, wish.cause = "door_open";
+                vehicle->asked(wish, [&](ivx::Screen::Outcome o, const ivx::Screen&) { came = o; });
+                return wait([&] { return came.has_value(); }, 2500) && *came == ivx::Screen::Outcome::Done;
+            };
+            CHECK(deed("doors") && view("doors") && stands(wide, "home", true) && shell.host.stack().isEmpty());
+            open("radio");  // beside another view: the menu is still there, for that one has none
+            CHECK(stands(wide, "radio", true) && menu() && deed("") && view("doors"));
+            swipe(1);  // whole again it is over that one, which stays open under it
+            CHECK(stands("", wide, true) && shell.host.stack().size() == 2);
+            swipe(-1, 600);
+            // Folded away: its tab and a deed bring it back where it was, the page as it stood.
+            CHECK(stands(wide, "home", true));
+            swipe(-1);
+            CHECK(stands("", "home", true) && shell.host.pane() == wide && !menu() && stays(Size::Folded, 1500));
+            CHECK(deed("") && stands(wide, "home", true) && view("doors"));
+            swipe(-1);
+            CHECK(stands("", "home", true) && tap("launcher.test-wide.self") && stands(wide, "home", true));
+            emit shell.host.paneClosed();
+            CHECK(stands("", "home", true));
+            open(wide);  // ended there, it opens anew with all that is free
+            CHECK(stands("", wide, true) && clear());
+            // Beside those that have a priority: it takes the left from none, and gives it to each.
+            for (const char* who : {"test-navigation", "test-radio"}) {
+                open(who);
+                CHECK(stands(who, "home", true));
+                open(wide);
+                CHECK(stands(who, wide, true) && !may("middle", "left"));
+                swipe(-1, 700);
+                CHECK(stays(Size::Container, 300) && stands(who, wide, true) && clear());
+            }
+            open("test-music");
+            CHECK(stands("test-music", "home", true));
+            open(wide);
+            CHECK(stands("", wide, true) && shell.host.pane() == "test-music");
+            swipe(-1, 600);  // the radio had made room: it is there again beside it
+            CHECK(stands("test-music", wide, true));
+            swipe(-1);  // and put away it leaves the place to it
+            CHECK(stands(wide, "home", true));
+            open("test-navigation");
+            CHECK(stands("test-navigation", wide, true) && clear());
+            std::puts("PASS UI-PR-16 one that opens with all that is free goes to the left window by two fingers and back; its menu, its page's wish and a deed of Nina's find it there");
+        }
         // A film while the car drives: nowhere, and not later by itself.
         parked(Car::Driving);
         CHECK(wait([&] { return !shell.host.textAllowed(); }));

@@ -186,6 +186,12 @@ and of the same priority the one that was there first (20.11d); the other is in 
 (closed, put away, or a film while the car drives), and what gave it up has it again (20.11e). The other in the middle, one that has to go there goes on
 without beginning anew if its page `moves` (`middle` of `setPane`). While a finger is down nothing opens and nothing moves, but for a picture that
 may not be shown and a call.
+One with `reach: full` (Climate, Cabin) opens in the middle as one without a pane, and folds a radio away as they do. Two fingers to the left on
+it there, with Nina open and nothing seen at the left, move it to the left window (`viewPut`), Home beside it; to the right
+it is in the middle again, whole and under the top bar, so that a swipe and its opposite lead back and it is never `Over`. The left window it
+has only if the rules give it: beside a radio that had made room for it, it stays in the middle, and the radio is there again. Folded away, its
+tab or a deed of Nina's brings it back at the left; after its cross it opens anew in the middle. While the left window shows a plugin with a menu
+and nothing in the middle has one, that menu is open in the top bar, and its page may ask for a node of it there too (`askView`).
 One finger never asks for a size, but at the largest one, where the
 top bar is hidden, two signs stand in the upper corners: Home, which asks for one size smaller, and Nina's orb while she is small.
 

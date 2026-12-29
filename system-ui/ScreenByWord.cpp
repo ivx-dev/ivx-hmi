@@ -53,7 +53,7 @@ void ScreenByWord::ask(const Screen::Wish& wish, Screen::Answer answer) {
         const bool larger = wish.what == Screen::Wish::Larger;
         if (!layout_.paneShown()) return end(Screen::Outcome::NothingThere);
         if (larger && layout_.paneOver() && !layout_.personaExpanded()) return end(Screen::Outcome::AtItsLargest);
-        so_ = [this, was, wide, wish, larger] { return wish.what == Screen::Wish::Fold ? !layout_.paneShown() : larger ? layout_.paneWidth() > wide : layout_.paneWidth() < wide || layout_.pane() < was; };
+        so_ = [this, was, wide, wish, larger, who = host_.pane()] { return wish.what == Screen::Wish::Fold ? !layout_.paneShown() : larger ? layout_.paneWidth() > wide || (host_.pane() != who && host_.mode() == "full") : layout_.paneWidth() < wide || layout_.pane() < was; };
         late_.start(Within);
         if (wish.what == Screen::Wish::Fold) emit host_.paneHidden();
         else if (!host_.step({exp::Window::Left, larger ? exp::Way::Right : exp::Way::Left})) return end(Screen::Outcome::NotSeen);
@@ -132,7 +132,7 @@ void ScreenByWord::attend(const Screen::Wish& wish) {
     follows_ = who + ", after " + wish.cause;
     so_ = there;
     late_.start(Within);
-    host_.select(full->id, "nina", view.isEmpty() && host_.active() == full->id ? host_.view(wish.app) : view);
+    host_.select(full->id, "nina", view.isEmpty() && (host_.active() == full->id || host_.pane() == wish.app) ? host_.view(wish.app) : view);
     look();
 }
 

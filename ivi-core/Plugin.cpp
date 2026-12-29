@@ -94,7 +94,7 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
     QJsonArray presentations;
     QSet<QString> ids, kinds;
     for (const auto& value : array(view["presentations"], "view.presentations")) {
-        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded", "on_full", "parked", "priority", "page", "before"});
+        const auto p = object(value, "view.presentations[]", {"id", "kind", "size", "compact", "head", "edge", "web", "folded", "on_full", "parked", "priority", "reach", "page", "before"});
         const auto id = string(p, "id", "view.presentations[].", "[a-z][a-z0-9_]*");
         const auto kind = string(p, "kind", "view.presentations[].", "card|full|pane|settings");
         if (ids.contains(id)) throw Refusal("view.presentations: twice: " + id);
@@ -133,6 +133,10 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         if (p.contains("priority")) {
             if (kind != "pane" || (p["priority"] != 1 && p["priority"] != 2)) throw Refusal("view.presentations: priority is 1 or 2, of a pane, or not there");
             out["priority"] = p["priority"];
+        }
+        if (p.contains("reach")) {
+            if (kind != "pane" || p["reach"] != "full" || p["folded"] != "stays") throw Refusal("view.presentations: reach is full, of a pane that stays folded, or not there");
+            out["reach"] = "full";
         }
         if (p.contains("web")) {
             if (p["web"] != true || view.contains("web")) throw Refusal("view.presentations: web is true, of a view that has qml, or not there");
