@@ -1,7 +1,24 @@
 // The news with publishers of the test's own: what the general check (../plugin_check.cpp) does not know of it.
 #include "Press.h"
 #include "Rig.h"
+#include <QColor>
 #include <QJsonArray>
+#include <cmath>
+
+// WCAG 2's contrast.
+static double contrast(const QColor& a, const QColor& b) {
+    const auto light = [](const QColor& c) {
+        const auto part = [](double v) { return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+        return .2126 * part(c.redF()) + .7152 * part(c.greenF()) + .0722 * part(c.blueF());
+    };
+    const auto [low, high] = std::minmax({light(a), light(b)});
+    return (high + .05) / (low + .05);
+}
+
+static QColor over(const QColor& top, const QColor& under) {
+    const auto mix = [&](double t, double u) { return float(top.alphaF() * t + (1 - top.alphaF()) * u); };
+    return QColor::fromRgbF(mix(top.redF(), under.redF()), mix(top.greenF(), under.greenF()), mix(top.blueF(), under.blueF()));
+}
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
@@ -46,6 +63,53 @@ int main(int argc, char** argv) {
     CHECK(rig.show(feeds, "card") && core->says("feeds", "feeds.line", "BBC News: Bridge opens") && rig.show(feeds, "full"));
     std::puts("PASS FE-05 a story is opened and closed by touch, not by a drag, and says what its publisher wrote and whose it is");
 
+    // Its words on its picture (the owner, 29 December 2026: "It should be white in both dark and light scheme"): each has the light ink
+    // and the dark edge, and reads against that edge on the lightest place of the picture under it. What has a fill of its own (the
+    // button), and the card on Home, which has no picture, keep the mode's ink. `min` is how many texts are there at least.
+    const auto inks = [&](const char* kind, const QString& mode, const QStringList& filled, int min) {
+        const QColor light("#fdf6e3"), dark("#a6002b36"), own(mode == "day" ? "#073642" : "#93a1a1");
+        const auto all = QJsonDocument::fromJson(core->ask("inks feeds").toUtf8()).array();
+        int on = 0;
+        double worst = 99;
+        QStringList wrong;
+        for (const auto& one : all) {
+            const auto t = one.toObject();
+            const QColor ink(t["ink"].toString()), edge(t["edge"].toString()), ground(t["ground"].toString()), brightest(t["brightest"].toString());
+            const bool fill = filled.contains("*") || filled.contains(t["item"].toString());
+            const double reads = fill ? contrast(ink, ground) : contrast(ink, over(edge, brightest));
+            on += !fill;
+            worst = std::min(worst, reads);
+            const bool right = fill ? ink != light && !t["outlined"].toBool() && reads >= 4.5 : ink == light && edge == dark && t["outlined"].toBool() && reads >= 4.5;
+            if (!right) wrong << QString("%1 \"%2\": %3, edge %4, on %5 (%6 at its lightest): %7").arg(t["item"].toString(), t["words"].toString(), t["ink"].toString(),
+                                         t["edge"].toString(), t["ground"].toString(), t["brightest"].toString()).arg(reads, 0, 'f', 2);
+            if (fill && t["item"] == "feeds.back" && ink != own) wrong << "the button has not the mode's ink";
+        }
+        qInfo().noquote() << "its words," << kind << mode << all.size() << "texts," << on << "on the picture, the least" << QString::number(worst, 'f', 2);
+        for (const auto& w : wrong) qCritical().noquote() << "  " << w;
+        return wrong.isEmpty() && all.size() >= min;
+    };
+    const auto pictured = [&](const char* kind, const QString& mode) {
+        wait([] { return false; }, 300);
+        return core->ask(QString("grab feeds feeds-%1-%2").arg(kind, mode)) == "ok";
+    };
+    bool well = true;
+    for (const QString mode : {"night", "day"}) {
+        CHECK(core->ask("mode " + mode) == "ok" && rig.show(feeds, "full"));
+        if (core->ask("text feeds feeds.title") != "") CHECK(core->press("feeds", "feeds.back"));
+        CHECK(pictured("page", mode));
+        well &= inks("page", mode, {}, 18);     // its name and line, five stories with a time, a title and a publisher, those not read
+        CHECK(core->press("feeds", key("Trains run again")) && core->says("feeds", "feeds.title", "Trains run again") && pictured("story", mode));
+        well &= inks("story", mode, {"feeds.back"}, 6);
+        CHECK(core->press("feeds", "feeds.back") && rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
+        CHECK(pictured("settings", mode));
+        well &= inks("settings", mode, {}, 6);
+        CHECK(rig.show(feeds, "card") && core->ask("home 640") != "" && pictured("card", mode));
+        well &= inks("card", mode, {"*"}, 2);
+    }
+    CHECK(well);
+    CHECK(core->ask("mode night") == "ok" && rig.show(feeds, "full"));
+    std::puts("PASS FE-09 its words are light with a dark edge on its picture by day and by night, and read; on a fill and on Home's card they have the mode's ink");
+
     CHECK(rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings() == read && titles().size() == 5; }) && rig.show(feeds, "full"));
@@ -76,6 +140,7 @@ int main(int argc, char** argv) {
     CHECK(rig.kill(feeds) && rig.core->says("feeds", "feeds.line", "No publisher can be reached", 10000));
     CHECK(titles().isEmpty() && state()["phase"] == "offline" && link("unreachable"));
     CHECK(core->says("feeds", "feeds.empty", "The news comes back by itself when a publisher can be reached."));
+    for (const QString mode : {"day", "night"}) CHECK(core->ask("mode " + mode) == "ok" && pictured("empty", mode) && inks("empty", mode, {}, 3));
     std::puts("PASS FE-02 no publisher can be reached: it says so, and shows nothing");
 
     press.silent = true;

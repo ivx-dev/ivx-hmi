@@ -8,6 +8,7 @@ Q.Rectangle {
     property string icon
     property bool ghost: false
     property bool busy: false
+    readonly property bool _pictured: false     // a fill of its own (Words.qml)
     signal pressed()
     function use() { pressed() }    // the settings page's dial, as a finger
 
@@ -32,7 +33,7 @@ Q.Rectangle {
             visible: button.text !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
-            color: !button.ghost || touch.pressed ? Look.accentText : Look.text    // on the accent its own colour
+            _ink: !button.ghost || touch.pressed ? Look.accentText : Look.text    // on the accent its own colour
             font.pixelSize: Look.px(16)
         }
     }

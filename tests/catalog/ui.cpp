@@ -130,6 +130,37 @@ int main(int argc, char** argv) {
         CHECK(frame->property("color").value<QColor>() == QColor("#002b36"));
         std::puts("PASS CA-11 the catalog in both palettes: its Look's mode, day or night, and no fade under a card's picture");
     }
+    {   // Words on the picture are light with a dark edge in both modes; on a fill, and with no picture, they have the mode's ink.
+        auto* look = engine.singletonInstance<QObject*>("IVX.Catalog", "Look");
+        const auto inks = [&](const QString& name) {     // of every text seen in it
+            QStringList all;
+            const std::function<void(QQuickItem*)> read = [&](QQuickItem* at) {
+                if (at->property("styleColor").isValid() && at->isVisible())
+                    all << at->property("color").value<QColor>().name() + (at->property("style").toInt() == 1 ? " " + at->property("styleColor").value<QColor>().name(QColor::HexArgb) : "");
+                for (auto* child : at->childItems()) read(child);
+            };
+            if (auto* at = visual(name)) read(at);
+            all.removeDuplicates();
+            return all.join('|');
+        };
+        const QString light = "#fdf6e3 #a6002b36";
+        const auto pictures = frame->property("drawn");
+        for (const auto& [mode, text, second] : {std::tuple("day", "#073642", "#586e75"), {"night", "#93a1a1", "#839496"}}) {
+            look->setProperty("mode", mode);
+            for (const char* on : {"x.name", "x.line", "heading", "slider", "choice.low"}) CHECK(inks(on) == light);
+            CHECK(inks("list.b") == light + "|#b58900 #a6002b36");      // its words are a warning
+            CHECK(inks("ghost") == text && inks("button") == "#fdf6e3" && inks("trouble") == "#fdf6e3" && inks("list.a").contains("#fdf6e3") && !inks("list.a").contains(' '));
+            CHECK(inks("tiles.One") == QString("%1|%2").arg(text, second));
+            content->setProperty("standIn", true);
+            CHECK(inks("x.line") == second && inks("x.name") == light);     // marked: on its own ground
+            content->setProperty("standIn", false);
+            frame->setProperty("drawn", QStringList());
+            CHECK(inks("heading") == text && inks("x.name") == text && inks("x.line") == second);
+            frame->setProperty("drawn", pictures);
+            CHECK(inks("heading") == light);
+        }
+        std::puts("PASS CA-12 words on a picture are light with a dark edge by day and night; on a fill, and without a picture, they have the mode's ink");
+    }
     {   // A phone's picture, at the sheet's end
         auto* projection = item("projection");
         CHECK(QTest::qWaitFor([&] { return frames.view >= 0; }, 2000) && frames.picture(1));

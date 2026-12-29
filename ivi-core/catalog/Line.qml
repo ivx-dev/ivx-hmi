@@ -7,6 +7,7 @@ Q.Item {
     property string name
     property string text
     property bool marked: false
+    readonly property var _pictured: marked ? false : undefined     // on its ground; else what is around it says (Words.qml)
     implicitHeight: both.height
     // The name is a text of its own and the first line begins behind it: `<b>` would be 700, which Qt draws of a font with all its
     // weights in one file by thickening the bold once more.

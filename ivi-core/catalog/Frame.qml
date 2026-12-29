@@ -37,6 +37,7 @@ Q.Rectangle {
     // readonly property list<string> drawn: scene
     property list<string> drawn: small ? [] : scene
     readonly property bool framed: small
+    readonly property bool _pictured: drawn.length > 0 && !bare      // its words are on a picture (Words.qml)
     readonly property bool here: model.available
     readonly property bool halted: !here && (model.link === "stopped" || model.link === "failed")
     readonly property string said: here ? content.line : model.link === "failed" ? qsTr("Stopped: it kept failing") : halted ? qsTr("Stopped")
@@ -98,7 +99,7 @@ Q.Rectangle {
         onTriggered: ++pictures.shown
     }
     // Nothing of ours is put over it, and it does not fade into the ground (the owner, 28 December 2026: "defacing, just hiding
-    // stuff, it doesn't help"): a head's words have their own backing (Ground.qml), and what is read all over brings its own.
+    // stuff, it doesn't help"): the words on it are light with a dark edge (Words.qml).
 
     Q.Item {
         id: head
@@ -142,7 +143,8 @@ Q.Rectangle {
                 width: parent.width
                 visible: text !== ""
                 text: frame.said
-                color: Look.second
+                _ink: Look.second
+                _pictured: frame._pictured && !frame.marked
                 font.pixelSize: Look.px(13.6)
                 elide: Q.Text.ElideRight
                 Ground { objectName: frame.compact ? "" : frame.plugin + ".ground"; words: under; visible: frame.marked }

@@ -13,7 +13,7 @@ Q.Item {
         visible: row.label !== ""
         width: Math.min(Look.px(110), row.width * 0.35)
         text: row.label
-        color: Look.second
+        _ink: Look.second
         anchors.verticalCenter: parent.verticalCenter
     }
     Q.Row {

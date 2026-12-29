@@ -28,7 +28,7 @@ Q.Flow {
                 height: width
                 radius: width / 2
                 color: Look.clear
-                border { width: Look.px(1.6); color: one.on ? Look.accent : Look.note }
+                border { width: Look.px(1.6); color: one.on ? Look.accent : words._pictured ? words._light : Look.note }
                 Q.Rectangle {
                     visible: one.on
                     anchors.centerIn: parent

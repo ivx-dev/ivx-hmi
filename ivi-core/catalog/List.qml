@@ -19,6 +19,7 @@ Q.Flow {
             id: thing
             required property var modelData
             readonly property bool on: modelData.on ?? false
+            readonly property var _pictured: list.tiles || on || touch.pressed ? false : undefined      // a fill of its own; else what is around it says (Words.qml)
             objectName: list.objectName + "." + modelData.key
             enabled: list.choosable && list.enabled && !on
             opacity: list.enabled ? 1 : Look.off
@@ -40,7 +41,7 @@ Q.Flow {
                 width: visible ? Look.px(56) : 0
                 visible: !list.tiles && text !== ""
                 text: thing.modelData.time ?? ""
-                color: Look.note
+                _ink: Look.note
                 font.pixelSize: Look.px(13.1)
                 elide: Q.Text.ElideRight
             }
@@ -52,13 +53,13 @@ Q.Flow {
                     width: parent.width
                     visible: list.tiles && text !== ""
                     text: thing.modelData.time ?? ""
-                    color: thing.on ? Look.accentText : Look.second
+                    _ink: thing.on ? Look.accentText : Look.second
                     font.pixelSize: Look.px(11.3)
                 }
                 Words {
                     width: parent.width
                     text: thing.modelData.name
-                    color: thing.on ? Look.accentText : Look.text
+                    _ink: thing.on ? Look.accentText : Look.text
                     font.pixelSize: Look.px(list.tiles ? 13.8 : 16)
                     font.weight: Q.Font.DemiBold
                     wrapMode: list.tiles ? Q.Text.Wrap : Q.Text.NoWrap
@@ -69,7 +70,8 @@ Q.Flow {
                     width: parent.width
                     visible: text !== ""
                     text: thing.modelData.words ?? ""
-                    color: thing.on ? Look.accentText : thing.modelData.warn ? Look.warn : Look.second
+                    _ink: thing.on ? Look.accentText : thing.modelData.warn ? Look.warn : Look.second
+                    _light: thing.modelData.warn ? Look.night.warn : Look.accentText
                     font.pixelSize: Look.px(list.tiles ? 11.3 : 14.1)
                     elide: Q.Text.ElideRight
                 }

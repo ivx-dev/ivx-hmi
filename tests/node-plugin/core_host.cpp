@@ -28,6 +28,8 @@
 //   tall NAME ITEM       how high it is
 //   place NAME ITEM      where it is in its frame, and how large: X,Y,W,H
 //   font NAME ITEM       the family that its words are really drawn in, and the weight; with | where there are more
+//   inks NAME            each text that is seen in it, as JSON: [{item, words, ink, edge, outlined, ground, brightest}], ground the
+//                        mean colour of what is drawn under it without any words, brightest its lightest place
 //   sign NAME ITEM       the sign on a button
 //   wished               what Nina asked last of the screen (plugins/screen), which a stand-in for the shell answered:
 //                        web-radio can be shown, videos only while the car is parked, and only the radio can be folded or sized
@@ -42,6 +44,8 @@
 #include <QFile>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMouseEvent>
 #include <QQmlEngine>
@@ -327,6 +331,43 @@ int main(int argc, char** argv) {
             };
             if (const auto* at = item(name, part)) look(at);
             return all.isEmpty() ? "nothing" : all.join('|');
+        }
+        if (w[0] == "inks") {
+            if (!views[name]) return "not shown";
+            std::vector<QQuickItem*> texts;
+            const std::function<void(QQuickItem*)> look = [&](QQuickItem* at) {
+                if (!at->isVisible()) return;
+                if (at->property("styleColor").isValid() && !at->property("text").toString().isEmpty()) texts.push_back(at);
+                for (auto* child : at->childItems()) look(child);
+            };
+            look(views[name]);
+            for (auto* text : texts) text->setProperty("opacity", 0);
+            const auto under = window.grabWindow().convertToFormat(QImage::Format_RGB32);
+            for (auto* text : texts) text->setProperty("opacity", 1);
+            QJsonArray all;
+            for (auto* text : texts) {
+                QString named;
+                for (auto* at = text; at && named.isEmpty(); at = at->parentItem()) named = at->objectName();
+                QRectF seen({}, QSizeF(text->property("contentWidth").toReal(), text->height()));
+                seen = text->mapRectToScene(seen);
+                for (auto* at = text->parentItem(); at; at = at->parentItem())     // a list that scrolls cuts it off
+                    if (at->clip()) seen &= at->mapRectToScene(QRectF({}, at->size()));
+                const auto place = seen.toRect() & under.rect();
+                if (place.isEmpty()) continue;
+                double r = 0, g = 0, b = 0;
+                QColor brightest(Qt::black);
+                for (int y = place.top(); y <= place.bottom(); ++y)
+                    for (int x = place.left(); x <= place.right(); ++x) {
+                        const QColor one(under.pixel(x, y));
+                        r += one.red(), g += one.green(), b += one.blue();
+                        if (qGray(one.rgb()) > qGray(brightest.rgb())) brightest = one;
+                    }
+                const double n = double(place.width()) * place.height();
+                all << QJsonObject{{"item", named}, {"words", text->property("text").toString()}, {"ink", text->property("color").value<QColor>().name()},
+                                   {"edge", text->property("styleColor").value<QColor>().name(QColor::HexArgb)}, {"outlined", text->property("style").toInt() == 1},   // Text.Outline
+                                   {"ground", QColor(qRound(r / n), qRound(g / n), qRound(b / n)).name()}, {"brightest", brightest.name()}};
+            }
+            return QJsonDocument(all).toJson(QJsonDocument::Compact);
         }
         if (w[0] == "sign") return item(name, part) ? item(name, part)->property("icon").toString() : "nothing";
         if (w[0] == "page") return onPage(name, w.mid(2).join(' '));

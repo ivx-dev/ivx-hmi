@@ -9,6 +9,7 @@ Q.Rectangle {
     property string kind: "text"    // text, number, url, secret
     property string hint
     property bool allowed: true
+    readonly property bool _pictured: false     // a fill of its own (Words.qml)
     signal changed(string value)
     implicitWidth: Math.min(Look.px(300), parent?.room ?? Look.px(300))
     implicitHeight: Look.px(35)
@@ -40,7 +41,7 @@ Q.Rectangle {
         verticalAlignment: Q.Text.AlignVCenter
         visible: input.text === "" && !input.activeFocus
         text: field.hint
-        color: Look.note
+        _ink: Look.note
         font.pixelSize: Look.px(16)
         elide: Q.Text.ElideRight
     }

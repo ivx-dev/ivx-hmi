@@ -6,6 +6,7 @@ Q.Row {
     id: numbers
     property var values: []
     property bool marked: false
+    readonly property var _pictured: marked ? false : undefined     // on their grounds; else what is around them says (Words.qml)
     width: parent?.width ?? 0
     Q.Repeater {
         model: numbers.values

@@ -142,6 +142,23 @@ class Catalog(unittest.TestCase):
         self.assertNotRegex(one("Look.qml"), r"veil|form(Top|Middle|Bottom)")
         self.assertNotRegex(one("Frame.qml"), r"Look\.(veil|form)|Q\.Gradient")
 
+    def test_words_on_a_picture(self):
+        """Light with a dark edge in both modes (the owner, 28 and 29 December 2026): roles that do not change with the mode, and they
+        read on the edge even where the picture is white. Every element's words take their ink as `_ink`, or it would hold on a picture too."""
+        words = one("Words.qml")
+        for said in ("property color _light: Look.accentText", "color: _pictured ? _light : _ink", "style: _pictured ? Q.Text.Outline : Q.Text.Raised",
+                     "styleColor: _pictured ? Look.night.shadow : Look.shadow"):
+            self.assertIn(said, words)
+        self.assertEqual(self.night["accentText"], self.day["accentText"])
+        edge = over(self.night["shadow"], "#ffffff")
+        self.assertGreaterEqual(contrast(self.night["accentText"], edge), 4.5)
+        self.assertRegex(one("Frame.qml"), r"readonly property bool _pictured: drawn\.length > 0 && !bare")
+        elements = [f for f in FILES if f.suffix == ".qml" and f.parent.name == "catalog"]
+        self.assertGreaterEqual(len(elements), 30)
+        for f in elements:
+            for block in re.findall(r"^( *)(?:Words|Text|Note|Warn) \{(.*?)\n\1\}", "\n" + f.read_text(), re.M | re.S):
+                self.assertNotRegex(re.sub(r"(Q\.)?Rectangle \{.*?\}", "", block[1], flags=re.S), r"(?m)^\s*color:", f"{f.name}: words with a `color`, not an `_ink`")
+
     def test_no_colour_in_elements(self):
         for f in (f for f in FILES if f.suffix == ".qml" and f.parent.name == "catalog" and f.name != "Look.qml"):
             for n, line in enumerate(f.read_text().splitlines(), 1):
