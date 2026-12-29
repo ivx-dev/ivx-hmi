@@ -15,6 +15,9 @@ She is answered when it is so on the screen, or after 1.2 s that it did not come
 while the car is not known to be parked (`SCREEN_ONLY_PARKED`), and it does not come up later by itself. Nothing is started: to
 play a film stays the button on it.
 
+An application that shows what is connected to the car, and only while it is (Android Auto: `visit`, `../../ivi-core/README.md`), is among
+hers all the time. Asked for while nobody is there it answers `SCREEN_NOTHING_THERE`, and no empty page is opened.
+
 The screen turns to what she attends to (ivx-docs IVX-HMI-BAR §2) without a word of hers: a deed of hers that its plugin took
 brings that plugin's page, at the node of its menu that the plugin names. Nina's core says it (`ScreenAttend`, which is no tool:
 nina-car `core/carcore/port/attention.go`, where `attention:` of a `plugin.yaml` is described); a read, a deed that was refused
