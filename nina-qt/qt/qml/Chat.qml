@@ -43,8 +43,8 @@ Flickable {
     // The fade: Live's mask over its .chat (transparent at its top, whole 35% down), pixel by pixel; in a low area, where
     // 35% would take half of the few lines there are, a shorter part of it, so that they are read most of their way (the
     // owner, 29 December 2026: in the car "it completely disappears on the half of the Nina screen"). By the area's height,
-    // not by whose it is: from 490 px up (the desktop's 734) it is Live's
-    readonly property real fade: height * Math.min(0.35, height / 1400)
+    // not by whose it is: from 578 px up (the desktop's 734) it is Live's
+    readonly property real fade: height * Math.min(0.35, height / 1650)
     // seen: how much is seen at this height of her chat's part. An open card is seen whole wherever it is: it is still asked
     // (chat.frag draws it). Not in a straight line but as her words have looked on the desk since their halo: letter and halo
     // drawn faint one over the other are seen twice, 1 - (1 - a)²; the owner holds that up as right (29 December 2026)
@@ -281,6 +281,20 @@ Flickable {
                 radius: 20 * chat.s
                 // the person's in Live's blue; hers and her notes with no background, her words on her face
                 color: line.mine ? Qt.rgba(59 / 255, 110 / 255, 165 / 255, 0.62) : "transparent"
+                Text { // her words' shadow: the same letters, black, a pixel lower and a pixel wider all round
+                    objectName: "shadow"
+                    visible: !line.mine
+                    x: words.x; y: words.y + chat.s
+                    width: words.width
+                    font: words.font
+                    lineHeight: words.lineHeight
+                    textFormat: words.textFormat
+                    text: visible ? words.text : ""
+                    wrapMode: words.wrapMode
+                    color: styleColor
+                    style: Text.Outline
+                    styleColor: Qt.rgba(0, 0, 0, 0.6)
+                }
                 Label {
                     id: words
                     objectName: "text"
@@ -294,10 +308,11 @@ Flickable {
                     text: parts.length ? chat.styled(parts) : line.modelData.text
                     color: line.note ? Theme.note : Theme.text
                     wrapMode: Text.Wrap
-                    // on her face, whatever is there: a dark halo, as words on a picture have in the plugins' pages (live-look.js,
-                    // black at .65; ivx-hmi 7bc6db9); the person's have their bubble. Drawn with the words: no layer, no veil
+                    // on her face, whatever is there: a dark outline and the shadow under it, more than words on a picture have in
+                    // the plugins' pages (black at .65; ivx-hmi 7bc6db9): on her light hair and face that was read poorly (the car's
+                    // guest, 29 December 2026). No box; the person's have their bubble
                     style: line.mine ? Text.Normal : Text.Outline
-                    styleColor: Qt.rgba(0, 0, 0, 0.65)
+                    styleColor: Qt.rgba(0, 0, 0, 0.85)
                 }
             }
         }

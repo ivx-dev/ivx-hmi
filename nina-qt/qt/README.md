@@ -73,7 +73,8 @@ is added in Nina Live alone, drawn to the same frame. `tests/tst_fit.qml` holds 
   comes up, else the next words fill it. What she says after words of the person's is under them, in a line of its own,
   though it is the same reply.
 - **Fade** (`Chat.seen`, `shaders/chat.frag`): nothing at the top of its part, whole from Live's 35% of it down, in a low
-  area from less; its part begins at about 92% of her height or under her bar, whichever is higher. An open card is not
+  area from less; its part begins at about 92% of her height, but never higher than her
+  bar's lower edge (the car's 320×400: about 86%): no word is seen behind her name and her buttons. An open card is not
   faded. The software renderer has no shader: each line is then as faint as its middle.
 
 `tests/tst_chat.qml` holds both, at 320×400 and at 450×800, frame by frame.

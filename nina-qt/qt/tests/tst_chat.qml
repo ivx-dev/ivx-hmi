@@ -180,7 +180,7 @@ TestCase {
         const img = grabImage(panel), points = [], x0 = chat.mapToItem(panel, 0, 0).x; // the panel lies at the window's corner
         for (let k = 0; k < chat.count; k++) {
             const it = chat.itemAtIndex(k), y = it ? it.mapToItem(panel, 0, 0).y : -1;
-            if (!it || it.mapToItem(chat, 0, 0).y < 0 || it.mapToItem(chat, 0, it.height).y > chat.height + 1) continue;
+            if (!it || it.mapToItem(chat, 0, it.height / 2).y <= 0 || it.mapToItem(chat, 0, it.height).y > chat.height + 1) continue;
             let most = 0;
             for (let py = Math.ceil(y); py < y + it.height; py++) for (let px = x0; px < x0 + 70; px++) most = Math.max(most, img.red(px, py));
             // its height on her screen: 0 her bottom, 1 her top
@@ -200,7 +200,8 @@ TestCase {
         for (let k = 1; k < points.length; k++) verify(points[k].seen >= points[k - 1].seen - 0.05, "fainter the higher: " + say);
         // the profile itself, whatever renderer draws it, on her screen's heights
         const at = (up) => chat.seen(chat.mapFromItem(panel, 0, panel.height * (1 - up)).y);
-        verify(at(0.90) > 0 && at(0.90) <= 0.2, "at 90%: " + at(0.90));
+        verify(at(0.84) > 0, "at 84%, just under the car's bar: " + at(0.84));
+        verify(at(0.90) <= 0.2, "at 90%: " + at(0.90));
         verify(at(0.80) >= 0.5, "at 80%: " + at(0.80));
         compare(at(0.60), 1, "at 60%"); compare(at(0.3), 1);
     }
@@ -214,12 +215,49 @@ TestCase {
         findChild(panel, d.c === carC ? "car-bar" : "top").opacity = 0;
         createTemporaryObject(blackC, chat.parent, { width: chat.parent.width, height: chat.parent.height });
         wait(100);
-        const img = grabImage(panel), o = chat.mapToItem(panel, 0, 0);
-        const band = (y) => { let m = 0; for (let py = Math.round(o.y) + y; py < Math.round(o.y) + y + 27; py++) for (let px = o.x; px < o.x + 150; px++) m = Math.max(m, img.red(px, py)); return m / 255; };
-        const f = chat.fade;
-        verify(band(0) < 0.6, "at its top: " + band(0));
-        const mid = band(Math.round(f / 2) - 13);
-        verify(mid > 0.6 && mid < 0.9, "half way in the fade: " + mid);
-        verify(band(Math.round(f) + 5) > 0.9, "under it whole: " + band(Math.round(f) + 5));
+        const img = grabImage(panel), o = chat.mapToItem(panel, 0, 0), f = chat.fade;
+        for (const y of [0, Math.round(f / 2) - 13, Math.round(f) + 5]) { // a row of hers and its gap: as faint as its place says
+            let m = 0;
+            for (let py = Math.round(o.y) + y; py < Math.round(o.y) + y + 27; py++) for (let px = o.x; px < o.x + 150; px++) m = Math.max(m, img.red(px, py) / 255);
+            verify(m <= chat.seen(y + 27) + 0.06 && m >= 0.8 * chat.seen(y), "at " + y + " of her chat's part: " + m + ", its fade " + chat.seen(y) + " to " + chat.seen(y + 27));
+        }
+    }
+    // Nothing of her words behind her name, her state and her buttons (the car's guest, 29 December 2026: a fading row ran
+    // through "here"), and whole again as far up as before (69% of the height in the car). Her bar out of sight, black behind her
+    // words from her screen's top: a pixel that is lit above her bar's lower edge is a word's. CONTROL: her chat's part from
+    // 0.0825 of the height alone, 22 px over that edge
+    function test_5_nothingBehindHerNameAndButtons_data() { return sizes(); }
+    function test_5_nothingBehindHerNameAndButtons(d) {
+        fresh(d);
+        const bar = findChild(panel, d.c === carC ? "car-bar" : "top"), edge = bar.mapToItem(panel, 0, bar.implicitHeight).y;
+        verify(edge > 40 && edge < panel.height * 0.15, "her bar's lower edge: " + edge);
+        bar.opacity = 0;
+        const o = chat.parent.mapToItem(panel, 0, 0);
+        createTemporaryObject(blackC, chat.parent, { x: -o.x, y: -o.y, width: panel.width, height: panel.height });
+        const name = findChild(panel, "credit");
+        if (name) name.opacity = 0;
+        const lit = (img, from, to) => { let m = 0; for (let y = from; y < to; y++) for (let x = Math.ceil(o.x); x < o.x + 150; x++) m = Math.max(m, img.red(x, y)); return m; };
+        let under = 0;
+        for (let k = 0; k < 4; k++) { // her words higher by some rows each time: other parts of a row at the edge
+            fake.push({ replyDone: { said: words("Mountain", 80 + 3 * k).join(" ") } });
+            tryVerify(() => chat.count === k + 1 && !chat.gliding, 3000);
+            chat.follow = false;
+            chat.contentY -= 6 * k;
+            wait(60);
+            const img = grabImage(panel);
+            compare(lit(img, 0, Math.floor(edge)), 0, "above her bar's lower edge, " + edge);
+            under = Math.max(under, lit(img, Math.ceil(edge), Math.round(edge) + 40));
+        }
+        // a new, short exchange stands clear of them, the person's bubble whole and read whole
+        fresh(d);
+        fake.push({ turn: { text: "Show me the doors." } });
+        fake.push({ replyDone: { said: "All four doors are closed and unlocked." } });
+        tryVerify(() => chat.count === 2 && !chat.gliding, 3000);
+        const his = chat.itemAtIndex(0), top = his.mapToItem(chat, 0, 0).y;
+        verify(top > chat.fade, "his bubble under the fade: " + top);
+        verify(his.mapToItem(panel, 0, 0).y > edge + 20, "clear of the buttons");
+        verify(under > 60, "CONTROL: her words are there, just under it: " + under);
+        const at = (up) => chat.seen(chat.mapFromItem(panel, 0, panel.height * (1 - up)).y);
+        verify(at(d.c === carC ? 0.69 : 0.59) > 0.99, "read whole as far up as before: " + at(0.69));
     }
 }

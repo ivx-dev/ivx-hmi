@@ -376,7 +376,7 @@ Item {
 
     ColumnLayout { // the car: Live's ha-card padding 14 16, the hint 18 above the bottom; from her top bar down, its gap 10 under it
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; margins: face.car ? 16 * face.s : 12
-                  topMargin: cardBox.visible ? face.underBar : Math.min(face.underBar, face.height * 0.0825)
+                  topMargin: cardBox.visible ? face.underBar : Math.max(face.topInset, Math.min(face.underBar, face.height * 0.0825))
                   bottomMargin: face.car ? Math.max(14 * face.s, face.bottomInset) : 12 }
         spacing: 8
         Item { visible: cardBox.visible; Layout.fillHeight: true } // a card open over her: it and her chat in her lower part, as before
@@ -404,9 +404,9 @@ Item {
             // part below her gradient's 55%). Kept when empty, so her line and her hint stay at her bottom. Her chat fills it
             // and slides its lines up within it as they come (its glide), a short conversation at its bottom (its margin).
             // A card open over her (the desktop's): less of it, under the card, as before
-            // Its top: under her top bar, but in a low area (the car's 320×400), where her bar is more of the height than on a
-            // desk, by the height: her words go on up to about 90% of it, faint there, beside and under her bar (the owner, 29
-            // December 2026, in place of that morning's part under her lips). By the area, not by whose panel it is
+            // Its top: Live's gap under her top bar, less of a gap where the area is low, and never above her bar's lower edge:
+            // her words go on up to almost 90% of the height, and none is seen behind her name and her buttons (the owner, 29
+            // December 2026, in place of that morning's part under her lips). By the area and her bar, not by whose panel it is
             id: said
             Layout.fillWidth: true
             Layout.fillHeight: !cardBox.visible

@@ -633,7 +633,7 @@ TestCase {
     // place of 24 December's, below 55% of her height): the newest at the bottom, the older fading out over the top 35%
     // of it, no hard cut; at Live's sizes
     // a tall panel: her chat from just under her bar; a low one (the car's 320×400), where her bar is more of the height: from
-    // about 90% of it, partly under her bar (the owner, 29 December 2026: "it completely disappears on the half of the Nina
+    // her bar's lower edge, about 86% of it (the owner, 29 December 2026: "it completely disappears on the half of the Nina
     // screen. In the PC version, the dialog scrolled up until probably 90%"). How it fades: tst_chat
     function test_20_herTurnsFromUnderHerBarDown_data() {
         return [{ tag: "low, 320x400", w: 320, h: 400, low: true }, { tag: "tall, 480x720", w: 480, h: 720, low: false }];
@@ -648,8 +648,8 @@ TestCase {
         const chat = findChild(car, "chat"), bar = findChild(car, "car-bar");
         tryVerify(() => chat.count >= 12 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
         wait(200);
-        const top = chat.mapToItem(car, 0, 0).y, under = d.low ? car.height * 0.08 : bar.mapToItem(car, 0, 0).y;
-        verify(top >= under - 0.5 && top <= car.height * 0.1, "her turns from: " + top + ", " + under);
+        const top = chat.mapToItem(car, 0, 0).y, under = bar.mapToItem(car, 0, bar.implicitHeight).y;
+        verify(top >= under - 0.5 && top <= under + 16 * Theme.carScale, "her turns from: " + top + ", " + under);
         verify(inside(chat));
         verify(chat.mapToItem(car, 0, chat.height).y >= car.height - 40 * Theme.carScale, "down to her bottom: " + chat.mapToItem(car, 0, chat.height).y);
         const b = chat.itemAtIndex(chat.count - 1);
@@ -1129,11 +1129,11 @@ TestCase {
     // blue at 62%; her chat's part from just under her top bar (Live's gap 10 under her top row), a short conversation at
     // its bottom. CONTROL: origin/main drew hers in a grey box (rgba(60,60,60,.66) in the car), its part in her lower half
     function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar_data() {
-        const high = () => 0.0825 * car.height - 10 * Theme.carScale; // in a low area by its height: to about 90% of it
-        return [{ tag: "car", c: carC, w: 320, h: 400, s: Theme.carScale, from: high },
-                { tag: "a taller car's", c: carC, w: 480, h: 720, s: Theme.carScale, from: high },
+        const bar = () => findChild(car, "car-bar").implicitHeight; // from her bar's lower edge to Live's gap under it, by the area's height
+        return [{ tag: "car", c: carC, w: 320, h: 400, s: Theme.carScale, from: bar },
+                { tag: "a taller car's", c: carC, w: 480, h: 720, s: Theme.carScale, from: bar },
                 { tag: "desk", c: deskFaceC, w: 450, h: 800, s: 1, from: () => car.topInset },
-                { tag: "a low desk", c: deskFaceC, w: 320, h: 400, s: 1, from: () => 0.0825 * 400 - 10 }]; // by the area, not by whose
+                { tag: "a low desk", c: deskFaceC, w: 320, h: 400, s: 1, from: () => car.topInset }]; // by the area, not by whose
     }
     function test_36_herWordsOnHerFaceHisInLivesBlueFromUnderHerBar(d) {
         const was = clearRecord(); // no card open over her (on a desk her chat is less under one)
@@ -1165,7 +1165,8 @@ TestCase {
         verify(Math.abs(hisBubble.mapToItem(chat, hisBubble.width, 0).x - chat.width) <= 0.5, "his on the right");
         // her words lie on her picture: a dark halo, as in the plugins' pages; his have their bubble
         const halo = findChild(hers, "text"), plain = findChild(his, "text");
-        compare(halo.style, Text.Outline); compare(String(halo.styleColor), "#a6000000", "black at .65");
+        compare(halo.style, Text.Outline); compare(String(halo.styleColor), "#d9000000", "black at .85");
+        verify(findChild(hers, "shadow").visible && !findChild(his, "shadow").visible, "a shadow under hers, none under his");
         compare(plain.style, Text.Normal);
         compare(hisBubble.radius, 20, "Live's corners"); compare(findChild(hers, "text").font.pixelSize, 16, "Live's size");
         const top = chat.mapToItem(car, 0, 0).y, under = d.from();
