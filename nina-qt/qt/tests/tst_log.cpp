@@ -28,6 +28,16 @@ private slots:
     QCOMPARE(got[2], std::make_pair(int(ivx::log::Warn), std::string("[#nina_view] a warning word")));
     QCOMPARE(got[3], std::make_pair(int(ivx::log::Error), std::string("[#nina_view] a critical word")));
   }
+  // Qt's font lookup saying a font has no shaping tables for a script is no line of the log; a warning of the same
+  // words, or any other info, still is (CONTROL)
+  void qtsFontLookupNoiseIsNotWritten() {
+    qInfo("OpenType support missing for \"Roboto Flex\", script 11");
+    qInfo("OpenType support missing for \"\", script 11");
+    QCOMPARE(got.size(), size_t(0));
+    qWarning("OpenType support missing for \"Roboto Flex\", script 11");
+    qInfo("a font was loaded");
+    QCOMPARE(got.size(), size_t(2));
+  }
   void qmlConsoleGoesTooWithWhereItWasWritten() {
     QJSEngine js;
     js.installExtensions(QJSEngine::ConsoleExtension);

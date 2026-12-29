@@ -55,7 +55,14 @@ inline Level of(QtMsgType t) {
     default: return Error;   // critical, fatal
     }
 }
+// noise: a line of Qt's own that tells nothing to mend: its font lookup saying, at info, that a font has no shaping
+// tables for a script (Qt draws the words with another font all the same). Nina's view wrote 124 of them for one
+// transcript in Devanagari letters (the car, 2026-12-29), one per font of the system.
+inline bool noise(QtMsgType t, const QString& m) {
+    return t == QtInfoMsg && m.startsWith(QLatin1String("OpenType support missing for "));
+}
 inline void qt(QtMsgType t, const QMessageLogContext& c, const QString& m) {
+    if (noise(t, m)) return;
     // QML's console.* come with the file and line they were written at: kept, as Qt's own handler shows them
     std::string text = m.toStdString();
     if (c.file && *c.file && c.category && std::string(c.category) == "js")
