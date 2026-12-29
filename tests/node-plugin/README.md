@@ -103,3 +103,13 @@ same commit as `ivx_hmi` (`strip_prefix = "plugins/screen"`, MODULE.bazel). What
 `:rig_core`, `CMakeLists.txt`, the theme's and the schema's checks) is `testonly`: no package and no plugin can link it.
 `protocol/` and `plugins/INTERFACE` say nothing of it. By hand with Nina, from a checkout of ivx-hmi:
 `scripts/with-nina example /path/to/its/repository` runs its `//tests:example_with_nina` (and its own, as here) there.
+
+A plugin whose process systemd starts (plugin.cmake's `UNITS`) also checks its units against its `plugin.yaml`, as an image's
+build of it does, with `//plugins:units.bzl`:
+
+```python
+load("@ivx_hmi//plugins:units.bzl", "plugin_units_test")
+
+plugin_units_test(name = "units_test", plugin = "example", manifest = "//:plugin.yaml",
+                  units = ["//:ivx-example.service"], families = ["netlink"])
+```

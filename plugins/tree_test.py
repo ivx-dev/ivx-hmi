@@ -198,13 +198,6 @@ class Tree(unittest.TestCase):
         (TMP / "plugin.yaml").write_text(GOOD)
         self.assertIn("a drop-in", checked(TMP / "plugin.yaml", [dropin / "more.conf"]))
 
-    def test_googles_units(self):
-        """The Google plugin's units (it starts by systemd, not by the supervisor) and its plugin.yaml agree."""
-        manifest, *its = (os.path.abspath(f) for f in os.environ["GOOGLE"].split())
-        self.assertEqual(len(its), 3)
-        self.assertEqual(checked(manifest, its, name="google"), "")
-        self.assertIn("netlink", pathlib.Path(manifest).read_text())
-
 
 if __name__ == "__main__":
     unittest.main()

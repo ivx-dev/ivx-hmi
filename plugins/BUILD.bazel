@@ -1,4 +1,5 @@
 load("@rules_python//python:defs.bzl", "py_test")
+load(":units.bzl", "plugin_units_test")
 
 # Of plugins/generate, which runs by hand.
 py_test(
@@ -34,17 +35,25 @@ py_test(
         "@videos//:plugin.yaml",
         "@weather//:plugin.yaml",
         "@web_radio//:plugin.yaml",
-        "@google//:plugin.yaml",
-        "@google//:ivx-google.service",
-        "@google//:ivx-google-again@.service",
-        "@google//:ivx-google.path",
         "unit_cases.json",
     ],
     env = {
-        "GOOGLE": "$(rootpath @google//:plugin.yaml) $(rootpath @google//:ivx-google.service) $(rootpath @google//:ivx-google-again@.service) $(rootpath @google//:ivx-google.path)",
         "UNIT_CASES": "$(rootpath unit_cases.json)",
     },
 )
+
+# A plugin whose process systemd starts: its units and plugin.yaml as an image's build finds them (units.bzl). A plugin of a
+# repository of its own runs the same, from its pin of ivx-hmi.
+plugin_units_test(
+    name = "google_units_test",
+    families = ["netlink"],  # a watch of the network (common/net/NetWatch.h)
+    manifest = "@google//:plugin.yaml",
+    plugin = "google",
+    units = ["@google//:ivx-google.service", "@google//:ivx-google-again@.service", "@google//:ivx-google.path"],
+)
+
+# For tests only: what plugin_units_test runs, from outside.
+exports_files(["tree.cmake", "units_check.py"], visibility = ["//visibility:public"])
 
 # Nina's screen tool and prompt name every view a manifest declares (IVX-HMI-BAR: she opens what she attends to).
 py_test(
