@@ -79,7 +79,7 @@ Rectangle {
         signal clicked
         signal chosen(var view)
         // Its own button: closed, it opens the menu at the root; deeper, back to the root; there it is where it leads, and nothing
-        // changes: while its page is up its button is lit and its menu open (the owner, 30 December 2026).
+        // changes: while its page is up its button is lit and its menu open.
         function press() {
             if (plain) return clicked()
             if (expanded && at === "") return
