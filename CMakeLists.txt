@@ -83,6 +83,10 @@ if(IVX_THEIA)
     add_subdirectory(plugins/timers)
     add_subdirectory(plugins/settings)
     add_subdirectory(plugins/videos)
+    # For the emulator's image. A plugin that asks the observer brings what it needs of vehicle/ itself.
+    if(IVX_VEHICLE_STANDIN)
+        add_subdirectory(vehicle)
+    endif()
 endif()
 # Plugins whose panels are pages (ivi-core/web), where the target has Qt WebEngine.
 find_package(Qt6 6.12 QUIET OPTIONAL_COMPONENTS WebEngineQuick)
