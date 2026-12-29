@@ -40,6 +40,8 @@ M = [
  (SYSTEM, "the software: UCM's silence is not said", "sentence(at.error || \"the update service does not answer\")", "\"\""),
  (HERS, "the settings: a control is there though she does not take its action", "data.can(\"greet\") ? toggle", "true ? toggle"),
  (HERS, "the settings: a quiet time begins when it ends or has no day", "if (!days.length) return", "if (false) return"),
+ (HERS, "the settings: who is waited for is not said", "(waits ? `<div", "(false ? `<div"),
+ (HERS, "the settings: a person's picture is not shown", "${picture(large(one))}", ""),
  (OWN, "the settings: a plugin is removed at the first press", "ui.sure === one.name ? button", "true ? button"),
  (OWN, "the settings: a switched off plugin is asked for as on", "one.name, one.off)} ${off(!!busy", "one.name, !one.off)} ${off(!!busy"),
  (PAGE, "the settings: the Marketplace does not ask for its list by itself", "listed !== one.id) freshen()", "listed !== one.id) {}"),

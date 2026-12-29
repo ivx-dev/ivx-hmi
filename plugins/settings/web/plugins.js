@@ -15,6 +15,9 @@ const signOf = one => (([branch, group]) => Group[group] ?? Branch[branch] ?? Ki
 const Hues = ["--ivx-blue", "--ivx-cyan", "--ivx-green", "--ivx-yellow", "--ivx-orange", "--ivx-magenta", "--ivx-violet", "--ivx-red"]
 const hue = name => Hues[[...name].reduce((sum, at) => (sum * 31 + at.codePointAt(0)) % 9973, 7) % Hues.length]
 const avatar = one => `<span class="ava" style="--hue: var(${hue(one.name)})" aria-hidden="true">${sign(signOf(one))}${picture(one.avatar)}</span>`
+// Its name for a person is its view's title; without one, and in an older listing, the name it has for the machine: "android-auto" is Android Auto.
+// This page's own plugin has Nina for a title, whose settings they are.
+const named = one => one.name === "settings" ? "Settings" : one.title || called(one.name).replace(/ ./g, at => at.toUpperCase())
 const find = name => plugins().find(one => one.name === name)
 const mine = () => plugins().find(one => one.here && Hers.includes(one.name))
 // Where a plugin's settings are: the group and the subject.
@@ -39,7 +42,7 @@ function tile(one, ui) {
     const main = busy(one) ? button(["open", one.name], busy(one), "", "disabled") : canHave(one) ? have(one, one.here ? "Update" : "Install") : down(one) && one.process ? button(["restart", one.name], "Restart", "go")
         : button(["open", one.name], settable(one) ? "Settings" : "Details")
     const words = told(one, ui)
-    return `<div class="tile snap" data-tile="${esc(one.name)}"><button class="open" ${does("open", one.name)}><span class="t">${avatar(one)}<span>${esc(busy(one) || (one.here ? state(one) : Kinds[kindOf(one)][0]))}</span></span><b>${esc(called(one.name))}</b>${words || `<span>${esc(begun(one.about))}</span>`}</button>${main}</div>`
+    return `<div class="tile snap" data-tile="${esc(one.name)}"><button class="open" ${does("open", one.name)}><span class="t">${avatar(one)}<span>${esc(busy(one) || (one.here ? state(one) : Kinds[kindOf(one)][0]))}</span></span><b>${esc(named(one))}</b>${words || `<span>${esc(begun(one.about))}</span>`}</button>${main}</div>`
 }
 
 // ---- one plugin: what it is, what a person can set of it, and what can be done with it
@@ -63,23 +66,23 @@ function detail(one, ui) {
     const its = data.sets[one.name], choice = its && ui.pick && its.settings[ui.pick]?.kind === "choice" ? its.settings[ui.pick] : null
     if (choice) {
         const words = its.declared.find(at => at.key === ui.pick)
-        return {head: back(["pick", ""], `${esc(called(one.name))}: ${label(words)}`), body: `<div class="grid options">${choice.options.map(at => chip(["set", one.name, ui.pick, at], at === choice.value, esc(at))).join("")}</div>${told(one, ui)}`}
+        return {head: back(["pick", ""], `${esc(named(one))}: ${label(words)}`), body: `<div class="grid options">${choice.options.map(at => chip(["set", one.name, ui.pick, at], at === choice.value, esc(at))).join("")}</div>${told(one, ui)}`}
     }
     // Every plugin has the same in the same place. What comes with the car is always on and stays.
     const acts = !one.here ? canHave(one) ? have(one, "Install") : "" : one.car ? (down(one) ? one.process ? button(["restart", one.name], "Restart", "go") : "" : one.off ? "" : button(["test", one.name], "Test")) +
-        (!one.own && one.off !== undefined ? `<button class="onoff" role="switch" aria-checked="${!one.off}" aria-label="${esc(called(one.name))}" ${does("on", one.name, one.off)} ${off(!!busy(one))}><span>${one.off ? "Off" : "On"}</span><i></i></button>` : "") +
+        (!one.own && one.off !== undefined ? `<button class="onoff" role="switch" aria-checked="${!one.off}" aria-label="${esc(named(one))}" ${does("on", one.name, one.off)} ${off(!!busy(one))}><span>${one.off ? "Off" : "On"}</span><i></i></button>` : "") +
         (canHave(one) ? have(one, "Update") : "") +
         (!one.own && data.shop.there ? ui.sure === one.name ? button(["change", "remove", one.name], "Sure?", "sure") : button(["sure", one.name], busy(one) || "Uninstall", "", off(!!busy(one))) : "") : ""
     const fields = one.off ? "" : its?.declared.filter(at => its.settings[at.key]).map(at => control(one.name, at, its.settings[at.key])).join("") ?? ""
-    const person = one.here && !one.off && personOf(one.name)
-    const more = Hers.includes(one.name) && one.here ? `<div>${button(["go", "nina", "google"], "Google account", "go")}</div>` : its?.panel && !one.off ? `<div>${button(["panel", one.name], `${esc(its.panel.name)}${sign("next")}`, "go")}</div>`
-        : person && data.can("persona") ? `<div>${button(["person", person.name], isHere(person) ? `${esc(called(one.name))} is here` : `Let ${esc(called(one.name))} stand in`, "go", off(isHere(person)))}</div>` : ""
+    const person = one.here && !one.off && personOf(one.name), panel = its?.panel && !one.off ? button(["panel", one.name], `${esc(its.panel.name)}${sign("next")}`, "go") : ""     // among its fields, where it has any
+    const more = Hers.includes(one.name) && one.here ? `<div>${button(["go", "nina", "google"], "Google account", "go")}</div>` : panel && !fields ? `<div>${panel}</div>`
+        : person && data.can("persona") ? `<div>${button(["person", person.name], isHere(person) ? `${esc(named(one))} is here` : `Let ${esc(named(one))} stand in`, "go", off(isHere(person)))}</div>` : ""
     const last = told(one, ui) || (words => words ? note(words) : "")(one.off ? "Off: its page is closed and Nina does not use it. It stays installed." : (one.next ? `Version ${esc(one.next)} is ready. ` : "") + (one.own ? "It comes with the car: always on, updated, never uninstalled."
         : !one.here ? "From this car’s marketplace." : person ? "Voice, mood and outfit are set in the group Nina." : fields || more ? "" : "Nothing to set here."))
     const about = `<p class="said">${esc(sentence(one.about))}</p>`
-    return {head: `${back(["open", ""], esc(called(one.name)), avatar(one))}<span class="sub">${esc(one.version)}</span>`, acts,
-        body: (down(one) && one.why ? warning(esc(sentence(one.why))) : "") + (kindOf(one) === "persons" ? `<div class="pers"><span class="face" aria-hidden="true">${esc(called(one.name).charAt(0))}${picture(personOf(one.name)?.picture || one.avatar)}</span><div>${about}${more}${last}</div></div>`
-            : `${fields ? "" : about}${more}${fields ? `<div class="grid pair fields">${fields}</div>` : ""}${last}`)}
+    return {head: `${back(["open", ""], esc(named(one)), avatar(one))}<span class="sub">${esc(one.version)}</span>`, acts,
+        body: (down(one) && one.why ? warning(esc(sentence(one.why))) : "") + (kindOf(one) === "persons" ? `<div class="pers"><span class="face" aria-hidden="true">${esc(named(one).charAt(0))}${picture(personOf(one.name)?.picture || one.avatar)}</span><div>${about}${more}${last}</div></div>`
+            : `${fields ? "" : about}${more}${fields ? `<div class="grid pair fields">${panel}${fields}</div>` : ""}${last}`)}
 }
 
 const kind = key => ({id: key, icon: Kinds[key][1], name: Kinds[key][0], there: () => data.seen, view(ui) {
@@ -101,14 +104,14 @@ const market = {id: "market", icon: "shop", name: "Marketplace", there: () => da
     if (open) return detail(open, ui)
     const all = plugins().filter(one => !one.here && canHave(one)), last = data.shop.last
     const nothing = !data.shop.there ? "No marketplace can be reached from this car." : !data.shop.valid ? "The marketplace’s list is not there or out of date." : ""
-    const news = last?.what === "install" && last.done && find(last.name)?.here ? `${called(last.name)} is installed.` : all.length ? `${all.length} you can install` : "", age = checked()
+    const news = last?.what === "install" && last.done && find(last.name)?.here ? `${named(find(last.name))} is installed.` : all.length ? `${all.length} you can install` : "", age = checked()
     return {sub: [news, age].filter(Boolean).map(esc).join(news.endsWith(".") ? " " : " · "), age: true, acts: (data.shop.there ? button(["sources", true], "Sources") : "") + again(),
         body: nothing ? warning(esc(nothing)) : all.length ? row("market", all.map(one => tile(one, ui)).join("")) : `<p class="said">Everything the marketplace has is installed.</p>`}
 }}
 const updates = {id: "updates", icon: "down", name: "Updates", there: () => data.seen, view(ui) {
     const all = plugins().filter(one => one.here && one.next || one.here && doing(one.name) === "install")
     return {sub: esc(checked()), age: true, acts: again(),
-        body: all.length ? row("updates", all.map(one => `<div class="field ro snap">${avatar(one)}<span><b>${esc(called(one.name))}</b>${busy(one) ? "" : ui.said?.of === one.name && ui.said.bad ? esc(sentence(ui.said.text))
+        body: all.length ? row("updates", all.map(one => `<div class="field ro snap">${avatar(one)}<span><b>${esc(named(one))}</b>${busy(one) ? "" : ui.said?.of === one.name && ui.said.bad ? esc(sentence(ui.said.text))
             : came(one.name)?.done === false ? esc(sentence(came(one.name).said)) : `${esc(one.version)} to ${esc(one.next)}`}</span>${have(one, "Update")}</div>`).join(""), "ups")
             : data.shop.there && data.shop.valid ? `<p class="said">Every plugin is up to date.</p>` : warning(data.shop.there ? "The marketplace’s list is not there or out of date: check again." : "No marketplace can be reached from this car.")}
 }}
@@ -155,7 +158,7 @@ export const actions = {
     on: async (ui, name, on) => { const why = await turnOn(name, on); say(ui, name, why || (on ? "On again" : ""), !!why) },
     "google again": async (ui, name) => say(ui, name, await call(name, "again")),
     restart: async (ui, name) => { const why = await restart(name); say(ui, name, why || "it starts again", !!why) },
-    test: async (ui, name) => { await look(); const one = find(name); say(ui, name, one && ready(one) ? `${called(name)} is ready` : one?.why || one?.state || "it is not there", !(one && ready(one))) },
+    test: async (ui, name) => { await look(); const one = find(name); say(ui, name, one && ready(one) ? `${named(one)} is ready` : one?.why || one?.state || "it is not there", !(one && ready(one))) },
     panel: async (ui, name) => say(ui, name, await openPanel(name)),
     set: async (ui, name, key, value) => { const why = await set(name, key, value); if (!why && ui.pick === key) ui.pick = ""; say(ui, name, why) },
     // As typed; nothing is what it comes with.

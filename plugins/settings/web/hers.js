@@ -42,9 +42,11 @@ const who = {id: "who", icon: "person", name: "Person", there: () => list().leng
     if (open) return {head: back(["pick", ""], `${said()}: ${open.title.toLowerCase()}`),
         body: `<div class="grid options">${open.options.map(([value, words]) => chip(["choose", ui.pick, value], value === open.now, words)).join("")}</div>`}
     const choices = Object.entries(Choices).map(([key, of]) => [key, of()]).filter(([, of]) => of)
-    // Each is a plugin of its own, and there only while installed. The picture is the car's to serve; on a desktop it is not there, and a letter stands for it.
+    // Each is a plugin of its own, and there only while installed. The picture is the car's to serve, Nina's own too, in the look that was chosen
+    // for her; on a desktop it is not there, and a letter stands for it.
+    const look = settings().persona, large = one => one.picture || (one.stands_in ? "" : `/-/face/nina/${look && look !== "auto" ? look : "graphite"}`)
     const tiles = list().map(one => `<button class="who snap" ${does("person", one.name)} aria-pressed="${one.name === here().name}" aria-label="${esc(one.said || called(one.name))}" ${off(!data.can("persona"))}>` +
-        `<span class="face" aria-hidden="true">${esc((one.said || called(one.name)).charAt(0))}${picture(one.picture)}</span>${esc(one.said || called(one.name))}</button>`)
+        `<span class="face" aria-hidden="true">${esc((one.said || called(one.name)).charAt(0))}${picture(large(one))}</span>${esc(one.said || called(one.name))}</button>`)
     // Who was chosen and is not installed is waited for.
     const waits = people().waits_for
     return {body: row("who", tiles.join(""), "people") + (waits ? `<div class="waits"><p>${word(waits)} is not installed. Nina is here until then.</p>${button(["go", "plugins", "market"], "Marketplace")}</div>` : "") + (choices.length ? `<div class="picks">${choices.map(([key, of]) =>

@@ -116,7 +116,9 @@ static const char* const Tools = R"js((() => {
         write: (key, text) => (i => (i.focus(), i.value = text, i.dispatchEvent(new Event('input', {bubbles: true})), 'ok'))(document.querySelector(`[data-text="${key}"]`)),
         ask: (path, body) => (globalThis.answer = null, __ninaTransport.call('', path, body).then(r => answer = r, e => answer = {gone: e.message}), 1),
     }
-    const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() }
+    // Where the words are seen: of a text that ends in dots after some lines, those lines.
+    const box = e => { const r = document.createRange(); r.selectNodeContents(e); const at = r.getBoundingClientRect(), most = e.getBoundingClientRect()
+        return getComputedStyle(e).webkitLineClamp === 'none' || at.bottom <= most.bottom ? at : new DOMRect(at.x, at.y, at.width, most.bottom - at.y) }
     const words = () => all('body *').filter(e => seen(e) && !e.closest('svg, .hint') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))
     const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently: true})
     const colour = css => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = css; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data] }
@@ -163,6 +165,8 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     Market shop;
     Rig rig(argc, argv);
+    // Nina's own picture is of her view's frames, in this car a picture of another's.
+    Rig::need(QDir().mkpath(rig.root + "/her/graphite") && QFile::copy(rig.root + "/plugins/google/avatar.webp", rig.root + "/her/graphite/neutral.webp"));
     auto& mine = rig.plugin("settings");
     rig.plugin("google").env["IVX_GOOGLE_SIGN_IN"] = rig.root + "/no-sign-in.json";
     CHECK(rig.start() && rig.show(mine, "settings"));
@@ -334,7 +338,7 @@ int main(int argc, char** argv) {
         " const declared = [['unit', 'Distances'], ['home', 'Start from'], ['feed', 'Address'], ['far', 'How far', 'km'], ['tell', 'Say each turn']].map(([key, label, unit]) => ({key, label, unit, note: key === 'tell' ? 'She says it early enough' : ''}));"
         " const one = (name, category, more) => ({name, version: '1.0.0', category, about: 'What it is for, in a few words of its maker', state: 'ready', why: '', process: true, settings: false, removable: true, off: false, ...more});"
         " const more = [one('navigation', 'navigation', {settings: true}), one('android-auto', 'phone', {off: undefined}), one('phone', 'phone', {state: 'stopped', why: 'its process ended three times'}), one('diagnostics', 'management/devices'),"
-        "   ...['weather', 'feeds', 'web-radio', 'videos', 'tides'].map(name => one(name, 'services/information', name === 'feeds' ? {avatar: '/nowhere.png'} : {})),"
+        "   ...['weather', 'feeds', 'web-radio', 'videos', 'tides'].map(name => one(name, 'services/information', name === 'feeds' ? {avatar: '/nowhere.png', title: 'News'} : {})),"
         "   ...[['mira', '#5b3a29', '#e8b998', '#2aa198', '#d9c7a8'], ['teo', '#2b2b2b', '#c98f68', '#6c71c4', '#b8c9c4'], ['ada', '#b8532a', '#f0cbb0', '#859900', '#e2d6c2']].map(([name, ...of]) => one('persona-' + name, 'persons', {process: false, avatar: face(...of), about: 'Stands in for Nina'}))];"
         " ivx.call = async (what, given) => { if (what === 'plugins') { const all = await own.call(ivx, what, given); return {plugins: [...all.plugins, ...more]} }"
         "   if (what === 'plugin_switch') { sent.push(what + ' ' + JSON.stringify(given)); const at = more.find(m => m.name === given.name); if (at.name === 'videos') return {done: false, said: 'only while the car is parked'}; at.off = !given.on; at.state = given.on ? 'ready' : 'off'; return {done: true, said: ''} }"
@@ -372,7 +376,7 @@ int main(int argc, char** argv) {
     CHECK(press("Weather") && says("T.switched()", "false") && js("sent.filter(s => s.startsWith('plugin_switch')).at(-1)") == "plugin_switch {\"name\":\"weather\",\"on\":false}" && says("T.body().endsWith('Off: its page is closed and Nina does not use it. It stays installed.')", "true") && js("T.buttons()") == "Back|Weather");
     CHECK(press("Back") && says("T.told('weather')", "Off|What it is for, in a few words of its maker|Details") && js("(T.tile('weather').querySelector('.open').click(), 1)") == "1" && press("Weather") && says("T.switched()", "true") && js("sent.filter(s => s.startsWith('plugin_switch')).at(-1)") == "plugin_switch {\"name\":\"weather\",\"on\":true}");
     CHECK(press("Back") && js("(T.tile('videos').querySelector('.open').click(), 1)") == "1" && press("Videos") && says("T.body().endsWith('Only while the car is parked.')", "true") && js("T.switched()") == "true");
-    CHECK(js("T.go('Car')") == "ok" && js("(T.tile('android-auto').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test") && js("T.switched()") == "none");
+    CHECK(js("T.go('Car')") == "ok" && js("(T.tile('android-auto').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test") && js("T.switched()") == "none" && js("T.head()") == "Android Auto 1.0.0 Test");
     std::puts("PASS NS-35 a plugin is switched off and on by the car's plugin_switch; refused, it says why and stays; no switch where the car has none");
 
     // A picture of its own on its tile and beside its name; without one, or with one that does not load, the sign of its kind on a ground.
@@ -381,10 +385,10 @@ int main(int argc, char** argv) {
     CHECK(js("(T.tile('persona-mira').querySelector('.open').click(), 1)") == "1" && says("T.head()", "Mira 1.0.0 Test On") && js("!!document.querySelector('.head .ava img') && !!document.querySelector('.pers .face img')") == "true");
     asked();
     CHECK(press("Let Mira stand in") && says("T.find('Mira is here')?.disabled", "true") && asked() == "persona Mira");
-    CHECK(js("T.go('Services')") == "ok" && says("!!T.tile('feeds').querySelector('.ava svg') && !T.tile('feeds').querySelector('img')", "true"));
-    CHECK(view("nina", "Person") && js("T.lit()") == "Mira" && js("document.querySelectorAll('.who').length + ' ' + document.querySelectorAll('.who img').length") == "6 3" && press("Nina") && says("T.lit()", "Nina"));
+    CHECK(js("T.go('Services')") == "ok" && js("['feeds', 'web-radio'].map(n => T.tile(n).querySelector('b').innerText).join()") == "News,Web Radio" && says("!!T.tile('feeds').querySelector('.ava svg') && !T.tile('feeds').querySelector('img')", "true"));
+    CHECK(view("nina", "Person") && js("T.lit()") == "Mira" && js("document.querySelectorAll('.who').length + ' ' + document.querySelectorAll('.who img').length") == "6 4" && says("(i => i.complete && i.naturalWidth)(document.querySelector('.who img'))", "128") && press("Nina") && says("T.lit()", "Nina"));
     // One who was chosen and is not installed is waited for: that is said, with the way to the Marketplace.
-    js("(T.ask('/api/state').then(() => 1), 1)");
+    js("T.ask('/api/state')");
     CHECK(says("!!answer?.facts?.personas?.list", "true"));
     js("(globalThis.tell = more => __ninaTransport.stream().dispatchEvent(new MessageEvent('ev', {data: JSON.stringify({ev: 'personas', ...answer.facts.personas, ...more})})), tell({waits_for: 'elio'}), 1)");
     CHECK(says("T.body().includes('Elio is not installed. Nina is here until then. Marketplace')", "true") && js("(T.whole = true, T.faults())") == "none" && grab("person-waits"));
@@ -392,6 +396,12 @@ int main(int argc, char** argv) {
     CHECK(says("T.body().includes('is not installed')", "false"));
     js("(tell({waits_for: 'elio'}), 1)");
     CHECK(press("Marketplace") && says("ivx.view + ' ' + T.open()", "plugins Marketplace"));
+    // It is in the look that was chosen for her; where that is not served, as nothing of hers is on a desktop, her letter stands there.
+    const auto her = "(w => w.textContent + !!w.querySelector('img'))(document.querySelector('.who'))";
+    js("T.ask('/api/do', {action: 'look', arg: 'studio'})");
+    CHECK(view("nina", "Person") && says(her, "NNinafalse"));
+    js("T.ask('/api/do', {action: 'look', arg: 'auto'})");
+    CHECK(says(her, "NNinatrue"));
     std::puts("PASS NS-34 a plugin has its own picture on its tile and beside its name, else the sign of its kind; Person shows the persons who are there, with their pictures, and who is waited for");
 
     // Google among Nina's is the person's account, as the plugin says it; among the Services it is a plugin like any other that comes with the car.
@@ -456,12 +466,16 @@ int main(int argc, char** argv) {
                     const auto wrong = js("T.faults()");
                     if (wrong != "none") qCritical() << w << h << mode << subject << wrong;
                     CHECK(wrong == "none");
+                    // Upright, a list stands in two columns with nothing beside; else it is one row.
+                    if (subject == "Services" || subject == "Persons" || subject == "Person")
+                        CHECK(js("(all => new Set(all.map(a => Math.round(a.getBoundingClientRect().left))).size + ' ' + (new Set(all.map(a => Math.round(a.getBoundingClientRect().top))).size > 1) + ' ' + [...document.querySelectorAll('#card .hint.more')].length)([...document.querySelectorAll('.tile, .who')])").startsWith("2 true 0") == (h == 800));
                     if (subject == "Person" || subject == "Speaking up" || subject == "Sound bubble" || subject == "Marketplace" || subject == "Car" || subject == "Services" || subject == "Persons") {     // and what opens in it
                         CHECK(subject == "Person" ? press("Voice") : subject == "Speaking up" ? js("(document.querySelector('.span').click(), 1)") == "1" : subject == "Sound bubble" ? press("Fit to seat") : subject == "Marketplace" ? press("Sources")
                             : js(QString("(T.tile('%1').querySelector('.open').click(), 1)").arg(subject == "Car" ? "navigation" : subject == "Services" ? "weather" : "persona-mira")) == "1");
                         js(QString("(T.whole = %1, 1)").arg(whole && subject != "Car" ? "true" : "false"));   // as many fields as a plugin has: those scroll
                         CHECK(grab(QString("%1-open%2-%3").arg(QString(subject).toLower().replace(' ', '-'), name, mode)));
                         const auto open = js("T.faults()");
+                        if (subject == "Car") CHECK(js("(top => top(T.find('Maps')) === top(document.querySelector('.fields .field')))(a => Math.round(a.getBoundingClientRect().top))") == (whole ? "true" : "false"));
                         if (open != "none") qCritical() << w << h << mode << subject << "open" << open;
                         CHECK(open == "none");
                     }

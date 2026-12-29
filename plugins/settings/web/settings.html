@@ -111,6 +111,8 @@ button:disabled { opacity: .45; cursor: default; }
 .write { flex-direction: column; gap: .4rem; padding: .8rem 1rem .8rem 1.4rem; grid-column: 1 / -1; }
 .write > div, .second > div { display: flex; gap: 1rem; align-items: center; }
 .text { flex: 1; height: 4.8rem; border-radius: 1.2rem; border: .15rem solid var(--ivx-muted); background: var(--ivx-surface); padding: 0 1.4rem; user-select: text; -webkit-user-select: text; }
+.fields { grid-auto-flow: row dense; }
+.fields > .btn { height: auto; min-height: 4.8rem; border-radius: 1.4rem; }
 .text::placeholder { color: var(--ivx-text); opacity: .75; }
 /* the sound bubble */
 .bub { flex: 1 0 auto !important; display: flex; gap: 1.8rem; align-items: stretch; min-height: 22rem; }
@@ -196,6 +198,16 @@ button:disabled { opacity: .45; cursor: default; }
     .days { gap: .2rem; }
     .ups { grid-auto-columns: min(34.1rem, 100cqw - 9.4rem); }
     .steps span { font-size: 1.8rem; }
+}
+/* Upright there is room below, and not beside: what flowed sideways stands in two columns, and the page is what scrolls. */
+@media (max-aspect-ratio: 1) {
+    .body > .flow, .spans { flex: none !important; max-height: none; min-height: 0; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; touch-action: auto; }
+    .tile, .who, .span { width: auto; max-width: none; }
+    .tile .open { flex: 1 0 auto; }
+    .who .face { flex: none; aspect-ratio: 1; }
+    .span { min-height: 10rem; }
+    .row.ups { grid: auto / 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style></head>
