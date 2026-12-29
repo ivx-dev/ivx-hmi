@@ -743,6 +743,19 @@ Reason Policy::reportIntent(const ClientId& client, StreamId stream, Intent inte
     return Reason::None;
 }
 
+int Policy::endMedia() {
+    Scope scope(*this);
+    int ended = 0;
+    for (auto& [id, l] : leases_) {
+        if (l.role != "media" || !live(l.state)) continue;
+        if (const auto s = streams_.find(l.stream); s != streams_.end()) s->second.intent = Intent::Stopped;
+        end(l, LeaseState::Revoked, Reason::UserIntent);
+        ++ended;
+    }
+    dirty_ = true;
+    return ended;
+}
+
 void Policy::unbind(Stream& s) {
     if (const auto n = nodes_.find(s.node); n != nodes_.end()) n->second.stream = 0;
     s.node = 0;

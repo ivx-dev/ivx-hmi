@@ -32,7 +32,7 @@ in place of `unit:`.
 | The process | is | may |
 |---|---|---|
 | `ivx-system-ui.service` | the System UI | read the whole state, move the master volume and mute, report the activity |
-| `nina-car-core.service`, or the user `nina` | Nina herself, `"client": "Nina"` | ask for the system part whose role is `Assistant` |
+| `nina-car-core.service`, or the user `nina` | Nina herself, `"client": "Nina"` | ask for the system part whose role is `Assistant`; end what the media role plays, `{"op": "EndMedia"}` (her `sound_stop`): each holder is told `Revoked`, `Loss`, `UserIntent` and is not resumed; a call, guidance and her own voice are untouched; answered `{"reason": "None", "ended": N}` |
 | `nina-plugin@NAME.service`, or the user `ivx-NAME` | the installed plugin NAME | ask for the system parts its `plugin.yaml` names |
 | anything else | nobody | nothing: `Refused`, and the connection is closed |
 

@@ -234,6 +234,12 @@ QJsonObject Port::answer(Connection& c, const QJsonObject& request) {
         return reply;
     }
 
+    // Nina's sound_stop (Policy::endMedia): what the media role plays ends for good. Only she may ask it; how many ended.
+    if (op == "EndMedia") {
+        if (c.caller.name != Nina) return refused(Reason::Denied);
+        return {{"reason", "None"}, {"ended", policy.endMedia()}};
+    }
+
     if (op == "RenewFocus" || op == "ReleaseFocus") {
         const auto lease = c.leases.find(number(request["lease"], 1e15).value_or(0));
         if (lease == c.leases.end()) return refused(Reason::UnknownLease);

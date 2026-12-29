@@ -195,6 +195,25 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS Nina speaks over the radio, which goes down and comes back; no plugin has her voice");
 
+    // ---- Nina stops what plays (her sound_stop), and only she may: the radio is told LOSS for the person's intent.
+    {
+        radio = std::make_unique<Client>(service.socket, "web-radio");
+        CHECK(radio->next()["event"] == "Hello" && radio->ask({{"op", "RegisterStream"}, {"stream", "mpd"}})["role"] == "Music");
+        Client nina(service.socket, "Nina"), jukebox(service.socket, "jukebox");
+        CHECK(nina.next()["client"] == "Nina" && jukebox.next()["event"] == "Hello");
+        const QJsonObject end{{"op", "EndMedia"}};
+        CHECK(nina.ask(end)["ended"] == 0);  // nothing plays
+        CHECK(radio->ask(gain)["state"] == "Pending" && radio->told("Pending", "None", "None") && radio->told("Active", "Granted", "None"));
+        CHECK(service.heard("mpd.service", 1));
+        CHECK(jukebox.reason(end) == "Denied" && radio->reason(end) == "Denied" && service.heard("mpd.service", 1));
+        const auto stop = nina.ask(end);
+        CHECK(stop["reason"] == "None" && stop["ended"] == 1);
+        CHECK(radio->told("Revoked", "Loss", "UserIntent") && service.heard("mpd.service", 0));
+        CHECK(nina.ask(end)["ended"] == 0);
+        radio->close();
+    }
+    std::puts("PASS Nina stops what plays and the radio is told so for good; a plugin may not ask it");
+
     // ---- A client that starts again takes over from its own old connection.
     {
         Client old(service.socket, "web-radio");

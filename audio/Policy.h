@@ -68,6 +68,10 @@ public:
     Reason release(const ClientId& client, LeaseId lease, const std::string& token, uint64_t epoch);
     Reason reportIntent(const ClientId& client, StreamId stream, Intent intent);
     void clientGone(uint64_t pid);  // owner death: its leases are revoked, its streams unbound
+    // Nina, asked by the person to stop what plays (her sound_stop): every live lease of the media role ends for good,
+    // its holder told LOSS (UserIntent): the radio stops, a film pauses until a person plays it again. A call, guidance,
+    // a system tone and her own voice are not touched. How many ended: 0, nothing of the media role played.
+    int endMedia();
 
     // ---- The System UI's master control (AudioControlIntent, L7 -> AUD).
     // Admitted only under the binding trusted policy last installed (at start the

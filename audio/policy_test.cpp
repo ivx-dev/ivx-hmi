@@ -1156,13 +1156,52 @@ int callRole() {
 
 }  // namespace
 
+// Nina's sound_stop (the person: "stop the video", 2026-12-29): every lease of the media role ends for good, its holder
+// told LOSS for the person's intent, and is not resumed; a call, guidance and her own voice stay as they were. With
+// nothing of the media role, nothing ends. CONTROL: what does not play is not counted.
+int endMediaByNina() {
+    Rig r(withCall());
+    App radio = r.app(100, "radio"), nav = r.app(200, "navigation"), nina = r.app(500, "nina"), phone = r.app(400, "phone");
+    CHECK(r.aud.endMedia() == 0);  // nothing plays
+    const Response m = r.ask(radio, FocusMode::Gain);
+    r.settle();
+    const Response g = r.ask(nav, FocusMode::GainTransientMayDuck, 5000);
+    const Response c = r.ask(phone, FocusMode::GainTransient);
+    const Response n = r.ask(nina, FocusMode::GainTransientMayDuck, 5000);
+    r.sim.setRunning(radio.node, false);
+    r.settle();
+    const LeaseState before[] = {r.state(g.lease), r.state(c.lease), r.state(n.lease)};
+    CHECK(r.state(m.lease) == LeaseState::Suspended || r.state(m.lease) == LeaseState::Active);
+    CHECK(r.state(c.lease) != LeaseState::Revoked && r.state(n.lease) != LeaseState::Revoked);
+    CHECK(r.aud.endMedia() == 1);
+    r.settle();
+    CHECK(r.state(m.lease) == LeaseState::Revoked);
+    CHECK(r.last(m.lease)->notice == Notice::Loss && r.last(m.lease)->reason == Reason::UserIntent);
+    CHECK(r.state(g.lease) == before[0] && r.state(c.lease) == before[1] && r.state(n.lease) == before[2]);
+    r.drop(phone, c);
+    r.settle();
+    CHECK(r.state(m.lease) == LeaseState::Revoked && r.count(m.lease, Notice::Restored) == 0);  // not resumed after the call
+    CHECK(r.aud.endMedia() == 0);
+    {   // an Active one too, alone
+        Rig q;
+        App radio2 = q.app(100, "radio");
+        const Response a = q.ask(radio2, FocusMode::Gain);
+        q.settle();
+        CHECK(q.state(a.lease) == LeaseState::Active && q.aud.endMedia() == 1);
+        q.settle();
+        CHECK(q.state(a.lease) == LeaseState::Revoked && q.muted(radio2));
+    }
+    std::puts("PASS Nina's sound_stop: the media role's leases end for good; a call, guidance and her voice untouched");
+    return 0;
+}
+
 int main() {
     int failed = 0;
     for (auto test : {configuration, t01MediaStarts, grantAfterConfirmation, t02NinaTts, section7Example,
                       t04TwoDucks, t05VolumeWhileDucked, t03NavigationOverHerVoice, t06PauseDuringCall, t14ClaimedRole, t07SourceChange, t12OwnerDies, t13ExpiryAndRelease,
                       t15StaleAfterRestart, t33RapidRequests, failureAndTimeout, pauseBound, secondWriter,
                       backendRestart, bindingAndUnbound, controlAndContext, tokens,
-                      units, systemPart, severalRoles, callRole})
+                      units, systemPart, severalRoles, callRole, endMediaByNina})
         failed += test();
     if (failed) {
         std::fprintf(stderr, "%d test group(s) failed\n", failed);
