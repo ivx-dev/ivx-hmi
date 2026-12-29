@@ -34,8 +34,19 @@ const say = what => { said = Date.now(); ivx.call(what).catch(() => {}) }   // "
 // The film is as large as its shape allows: over one row with its buttons, or on a wide place in the middle, and they stand at its
 // right. Nothing lies on it; the Frame's cross is in the corner of the row, or beside the film.
 const Row = 40, Aside = 64
+// Live's buttons have letters for signs, and the car's fonts draw those as coloured little pictures. So each is drawn here, in the button's own
+// ink, by the letter it has at the moment (signs()); the letter stays, unseen.
+const Speaker = "M3 9v6h4l5 5V4L7 9z", Signs = {
+    "⏮": "M19 5l-9 7 9 7zM5 5h3v14H5z", "⏭": "M5 5l9 7-9 7zM16 5h3v14h-3z", "⏸": "M6 5h4v14H6zM14 5h4v14h-4z", "▶": "M8 5l11 7-11 7z",
+    "🔊": Speaker + "M14 8.2a4.2 4.2 0 0 1 0 7.6zM16 4.6a8 8 0 0 1 0 14.8v-2a6 6 0 0 0 0-10.8z",
+    "🔇": Speaker + "M14.4 10l1.3-1.3 2.3 2.3 2.3-2.3 1.3 1.3-2.3 2.3 2.3 2.3-1.3 1.3-2.3-2.3-2.3 2.3-1.3-1.3 2.3-2.3z",
+}
+const signs = of => { for (const b of of.querySelectorAll(".ctl button")) if (b.dataset.sign !== b.textContent) b.dataset.sign = b.textContent }
 const ours = new CSSStyleSheet()
-ours.replaceSync(`ha-card { background: var(--ivx-bg) !important; border: 0 !important; border-radius: 0 !important }
+ours.replaceSync(`.ctl button { background: var(--ivx-surface) !important; color: var(--ivx-text) !important } .ctl button.main { background: var(--ivx-accent) !important; color: var(--ivx-accent-text) !important }
+    ${Object.entries(Signs).map(([letter, path]) => `.ctl button[data-sign="${letter}"] { font-size: 0 !important }
+    .ctl button[data-sign="${letter}"]::before { content: ""; display: inline-block; width: 24px; height: 24px; vertical-align: middle; background: currentColor; clip-path: path("${path}") }`).join("\n    ")}
+    ha-card { background: var(--ivx-bg) !important; border: 0 !important; border-radius: 0 !important }
     iframe { inset: auto !important; left: var(--x) !important; top: var(--y) !important; width: var(--w) !important; height: var(--t) !important }
     .ctl { top: auto; height: ${Row}px !important; background: none !important } .ctl button { height: ${Row - 4}px !important; line-height: ${Row - 4}px !important }
     :host([small]) .ctl { display: none }
@@ -63,6 +74,8 @@ function open() {
     card = document.createElement("nina-video-card")
     card.setConfig({...chosen, autoplay: false, mute: false, height: "100%"})
     card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, ours]
+    signs(card.shadowRoot)
+    new MutationObserver(() => signs(its.shadowRoot)).observe(card.shadowRoot.querySelector(".ctl"), {childList: true, characterData: true, subtree: true})
     fit()
     const its = card
     card.shadowRoot.querySelector("[data-f=play]").addEventListener("click", () => {    // the card's own button, which tells the player itself
