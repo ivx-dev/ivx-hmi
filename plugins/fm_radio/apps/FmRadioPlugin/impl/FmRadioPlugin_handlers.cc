@@ -280,7 +280,8 @@ void FmRadioPlugin::handle_info(const char* info, FmRadioPluginState& s) {
 }
 
 void FmRadioPlugin::handle_cast(const FocusDecision& m, FmRadioPluginState& s) {
-    s.fm->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume});
+    s.fm->decided({m.revision, m.lease, lease(m.state), notice(m.notice), m.reason == FOCUS(Reason, EXPIRED), m.resume,
+                   m.reason == FOCUS(Reason, AUDIO_FAILED), m.reason == FOCUS(Reason, USER)});
 }
 
 FmState FmRadioPlugin::handle_call(const FmNow&, FmRadioPluginState& s) {

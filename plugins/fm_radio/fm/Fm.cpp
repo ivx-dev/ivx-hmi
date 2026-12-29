@@ -243,7 +243,8 @@ void Fm::decided(const Decision& d) {
         lease_ = 0;
         shut();
         state_.wanted = false;
-        state_.problem = d.expired ? Problem::TurnRanOut : Problem::OtherSource;
+        // Another source is named only when one took the turn. The person's stop is no problem, as in stop().
+        if (!d.person) state_.problem = d.expired ? Problem::TurnRanOut : d.failed ? Problem::AudioGone : Problem::OtherSource;
         changed();
         return;
     case Lease::Pending:

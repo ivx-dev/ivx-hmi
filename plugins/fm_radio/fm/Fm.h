@@ -76,6 +76,8 @@ struct Decision {
     Notice notice = Notice::None;
     bool expired = false;
     bool resume = false;
+    bool failed = false;  // the sound itself did not do it: nobody's no
+    bool person = false;  // the person had it ended ("Stop.", said to Nina): as stop()
 };
 
 struct Audio {

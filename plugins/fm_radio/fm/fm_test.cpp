@@ -295,6 +295,18 @@ int main() {
         CHECK(!r.s().audible && r.s().problem == Problem::AudioGone);
         r.audio.answers = false;
         CHECK(r.fm->play().reason == Reason::Refused && r.s().problem == Problem::AudioNoAnswer && r.tuner->muted());
+        // "Stop.", said to Nina: the service ends the turn for the person. As stop(): no other source is named.
+        r.audio.answers = true;
+        const auto lost = [&](bool failed, bool person) {
+            r.fm->play();
+            CHECK(r.s().wanted && r.s().problem == Problem::None);
+            r.fm->decided({++d.revision, r.audio.lease, Lease::Revoked, Notice::Loss, false, false, failed, person});
+            CHECK(!r.s().audible && !r.s().wanted && r.tuner->muted());
+            return r.s().problem;
+        };
+        CHECK(lost(false, true) == Problem::None);
+        CHECK(lost(true, false) == Problem::AudioGone);
+        CHECK(lost(false, false) == Problem::OtherSource);
         std::puts("PASS FM-02 sound only in its turn and once heard: granted, ducked, suspended, restored, retuned, revoked, forgotten");
     }
     return 0;
