@@ -23,6 +23,9 @@ int main(int argc, char** argv) {
     const QString inner = "document.querySelector('nina-domain-card')?.shadowRoot?.querySelector('.inner')", rows = inner + "?.querySelectorAll('li')";
     const auto cell = [&](int row, const char* part) { return rows + QString("?.[%1]?.querySelector('.%2')?.textContent").arg(row).arg(part); };
     CHECK(says(inner + "?.textContent", "Ask Nina for one: “a timer for ten minutes”.") && core.says("timers", "timers.line", "none running"));
+    const QString words = "(e => { const s = getComputedStyle(e); return s.color + '|' + /rgba?\\(0, 0, 0/.test(s.textShadow) })(" + inner + ".querySelector('.vl'))";
+    for (const char* mode : {"day", "night"})      // light with a dark shadow, on the picture, in both
+        CHECK(core.ask(QString("mode ") + mode) == "ok" && says(words, "rgb(253, 246, 227)|true") && core.ask(QString("grab timers timers-none-") + mode) == "ok");
     std::puts("PASS TI-01 none: it says so, and how to have one");
 
     CHECK(write(file, timer(3, 245, "Tea") + timer(1, 5400, "Bread <b>out</b>") + timer(4, 90000, "Medicine", "every day") + timer(2, 0, "Milk", "when I am home")));

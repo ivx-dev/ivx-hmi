@@ -32,6 +32,11 @@ int main(int argc, char** argv) {
     const QString account = "document.querySelector('p')?.textContent";
     CHECK(says(inner + "?.textContent", "Nothing coming in the next two days.") && line("no calendar signed in"));
     CHECK(js(account) == "Without a calendar, only timers and routines are listed." && core.ask("grab agenda agenda-none") == "ok");
+    // The words that stand on the picture are light with a dark shadow, by day and by night, as the title over them.
+    const QString light = "(e => { const s = getComputedStyle(e); return s.color + '|' + /rgba?\\(0, 0, 0/.test(s.textShadow) })(%1)", Light = "rgb(253, 246, 227)|true";
+    for (const char* mode : {"day", "night"})
+        CHECK(core.ask(QString("mode ") + mode) == "ok" && says(light.arg(inner + "?.querySelector('.vl')"), Light) && says(light.arg("document.querySelector('p')"), Light) &&
+              core.ask(QString("grab agenda agenda-none-") + mode) == "ok");
     std::puts("PASS AG-01 nobody is signed in: it says so, on its line and on the page");
 
     CHECK(write(file, nobody + one(Timer, QDateTime::currentSecsSinceEpoch() + 245, "Tea")) && says(cell(0, "what"), "Tea") && line("1 coming · no calendar signed in"));
@@ -104,17 +109,34 @@ int main(int argc, char** argv) {
     CHECK(view("calendar") && says(count("calendar", ".gc-ev"), "1") && js(of("calendar", ".gc-tt") + ".textContent") == "Dentist <i>Dr</i>" && js(of("calendar", ".gc-chip") + ".textContent") == "Holiday");
     CHECK(js(count("calendar", ".gc-dh")) == "7" && js(seen("calendar", "a.open")) == "false" && core.ask("grab agenda agenda-calendar") == "ok");
     CHECK(js(of("calendar", ".gc") + ".getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth") == "true");
+    const auto styled = [&](const char* panel, const char* what, const char* how) { return "getComputedStyle(" + of(panel, what) + ")." + how; };
+    for (const char* mode : {"day", "night"}) {
+        CHECK(core.ask(QString("mode ") + mode) == "ok" && says(styled("calendar", ".gc-sheet", "backgroundColor") + " === ground()", "true"));
+        for (const char* words : {".gc-dn", ".gc-h", ".gc-period", ".gc-nav", ".gc-today"}) CHECK(js("ratio(" + styled("calendar", words, "color") + ", ground())").toDouble() >= 4.5);
+        CHECK(js(styled("calendar", "select", "backgroundRepeat")).startsWith("no-repeat") && core.ask(QString("grab agenda agenda-calendar-") + mode) == "ok");
+    }
     CHECK(press(of("calendar", ".gc-chip")) && says(of("calendar", ".gc-dtitle") + "?.textContent", "Holiday") && press(of("calendar", ".gc-x")) && says(count("calendar", ".gc-detail"), "0"));
     CHECK(press(of("calendar", "select")) && press("document.querySelector('ivx-choice').shadowRoot.querySelectorAll('button')[2]") && says(count("calendar", ".gc-month .gc-chip"), "1") && core.ask("grab agenda agenda-month") == "ok");
     CHECK(js(seen("calendar", ".gc-add")) == "false" && core.ask("parked yes") == "ok" && says(seen("calendar", ".gc-add"), "true") && press(of("calendar", ".gc-add")) && says(seen("calendar", ".gc-form"), "true"));
     CHECK(core.ask("parked no") == "ok" && says(count("calendar", ".gc-form"), "0") && js(seen("calendar", ".gc-add")) == "false" && list());
+    std::puts("PASS AG-10 the calendar is in the palette of the mode, and the arrow of its choice is one arrow");
     std::puts("PASS AG-07 her calendar: a week, a month chosen from the list, an event opened; + only while the car is parked");
 
     CHECK(view("todo") && says(of("tasks", ".what") + "?.textContent", "Call the bank") && js(of("tasks", ".title") + ".textContent") == "Home" && js(seen("tasks", "input")) == "false");
+    // One picture, the page's: the panel brings none, nor a ground under it; the list it stands for is away, and each row has its own ground.
+    const auto bare = [&](const char* panel) {
+        const QString none = "rgba(0, 0, 0, 0)";
+        return says(styled(panel, ".bg", "display"), "none") && says(styled(panel, "ha-card", "backgroundColor"), none) && says("getComputedStyle(document.querySelector('main')).visibility", "hidden") &&
+               says("['#nina-expand', '#nina-expand .box'].map(e => getComputedStyle(document.querySelector(e)).backgroundColor).join('|')", none + "|" + none) &&
+               js(styled(panel, ".item", "backgroundColor")) != none;
+    };
+    CHECK(bare("tasks") && core.ask("mode day") == "ok" && core.ask("grab agenda agenda-tasks-day") == "ok" && core.ask("mode night") == "ok");
     CHECK(core.ask("grab agenda agenda-tasks") == "ok" && press(of("tasks", ".tick")) && says(of("tasks", ".empty") + "?.textContent", "Nothing to do."));
     QFile asked(file + ".asked");
     CHECK(asked.open(QIODevice::ReadOnly) && asked.readAll().contains("task_done") && list());
-    CHECK(view("notes") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && core.ask("grab agenda agenda-notes") == "ok");
+    CHECK(view("notes") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && bare("keep") && core.ask("grab agenda agenda-notes") == "ok");
+    CHECK(core.ask("mode day") == "ok" && core.ask("grab agenda agenda-notes-day") == "ok" && core.ask("mode night") == "ok");
+    std::puts("PASS AG-11 the to-do list and the notes stand on the page's one picture, each row on its own ground");
     CHECK(rig.kill(mine) && says("ivx.available", "true") && says(of("keep", ".what") + "?.textContent", "The spare key is with Ann") && list());
     // Not ticked in this car: said, and the list is there again by itself; asked anew, not remembered.
     const auto no = [&](const QByteArray& tick) {

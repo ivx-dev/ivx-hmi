@@ -71,15 +71,37 @@ inPalette(herSheet)     // Live's cards in the car's palettes, day and night
 if (full) {
     await import("./live/nina-icons.js")
     await import("./live/nina-panels.js")
+    const {HOUR} = await import("./live/nina-calendar.js")     // the height of one, whose lines are drawn anew
     // For a finger; no way out of the car, and none back to the list: that is the top bar's; and what is typed into, only while it is parked.
     const ours = sheet(`a.open { display: none !important } .head button.close { display: none !important }
         .item .tick, .item .remove { width: 40px; height: 40px } .item { min-height: 48px }
+        /* One picture, the page's (IVI Core's Frame): the panel brings none and has no ground of its own. Its rows are the list's: on one each. */
+        .bg { display: none !important } :host(:not(nina-calendar-card)) ha-card { padding: 4px 0 0 !important } ha-card { background: transparent !important } .empty, .note { text-shadow: 0 1px 3px var(--ivx-shadow), 0 0 8px var(--ivx-shadow) !important }
+        .list { display: grid; gap: 4px } .notes { gap: 8px }
+        .item { box-sizing: border-box; align-items: center; padding: 4px 14px; border: 0 !important; border-radius: 10px; background: color-mix(in srgb, var(--ivx-bg) 70%, transparent) !important;
+                --ivx-text: var(--live-text); --ivx-muted: var(--live-muted); --ivx-shadow: var(--live-shadow); color: var(--ivx-text) !important }
+        .notes .item { align-items: stretch; padding: 10px 14px } .note { margin-bottom: 8px } .item .tick { border-color: var(--ivx-text) } .item .remove { background: var(--ivx-surface); color: var(--ivx-text) }
         :host(:not([parked])) :is(.gc-foot, .gc-form, input) { display: none !important }
         ha-card { min-height: 100vh; box-sizing: border-box }
         /* the calendar is wide and the screen low: no head of its own */
         :host(nina-calendar-card) ha-card { padding: 0 } :host(nina-calendar-card) .content { margin: 0 } .gc { height: 100vh } .gc * { text-shadow: none !important }
         :host(nina-calendar-card) .head { display: none !important }
-        .gc-box .gc-num { height: 18px } .gc-dd { width: 30px; height: 30px; font-size: 18px } .gc-dh { padding-top: 4px } .gc-nav { width: 44px; height: 44px } .gc-today, .gc-mode select { height: 44px }`)
+        .gc-box .gc-num { height: 18px } .gc-dd { width: 30px; height: 30px; font-size: 18px } .gc-dh { padding-top: 4px } .gc-nav { width: 44px; height: 44px } .gc-today, .gc-mode select { height: 44px }
+        /* The calendar is a sheet of paper on the picture, in the palette of the mode: by night a dark one. What is an event, and the
+           line of now, keep Live's colours: they carry their own words, or none. */
+        .gc { --ivx-text: var(--live-text); --ivx-muted: var(--live-muted); background: var(--ivx-surface); color: var(--ivx-text); border-radius: 14px }
+        .gc-sheet, .gc-grid > .gc-gut { background: var(--ivx-bg) } .gc-sheet { border-radius: 10px }
+        .gc-nav, .gc-dd, .gc-num, .gc-more, .gc-dh.today .gc-dn, .gc-sd.today .gc-sl { color: var(--ivx-text) }
+        .gc-dn, .gc-h, .gc-sl, .gc-empty, .gc-until { color: var(--ivx-muted) }
+        .gc-dh.today .gc-dd, .gc-num.today, .gc-sd.today .gc-num { background: var(--ivx-accent); color: var(--ivx-accent-text) }
+        .gc-alls, .gc-ad, .gc-scroll, .gc-col, .gc-box, .gc-sd { border-color: var(--ivx-line) }
+        .gc-grid { background: repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--ivx-line) ${HOUR - 1}px ${HOUR}px) }
+        .gc-ev { box-shadow: 0 0 0 1px var(--ivx-bg) }
+        .gc-today, .gc-mode select { border-color: var(--ivx-muted); background-color: var(--ivx-bg); color: var(--ivx-text) }
+        .gc-mode select { appearance: none; padding-right: 32px; background-repeat: no-repeat !important }     /* the arrow of live-look.js, once */
+        .gc-add, .gc-save { background: var(--ivx-accent); color: var(--ivx-accent-text) }
+        .gc-form, .gc-detail { background: var(--ivx-bg); border: 1px solid var(--ivx-muted); color: var(--ivx-text) } .gc-x, .gc-cancel, .gc-link { background: none; color: var(--ivx-text) }
+        .gc-dwhen, .gc-dwhere { color: var(--ivx-text) }`)
     for (const {card: [name]} of Panels) {
         const made = customElements.get(name).prototype, setConfig = made.setConfig
         made.setConfig = function (config) {
@@ -101,9 +123,14 @@ await import("./live/nina-domain-card.js")
 const card = document.createElement("nina-domain-card")
 card.setConfig({bare: true, scene: "agenda", view: "^coming\\.nina$", empty: full ? "Nothing coming in the next two days." : ""})
 // Its head is the Frame's; and rows for a car's screen.
-dress(card, sheet(`.head { display: none !important } .content { margin: 0 } .vl.coming { font-size: 1.15em } .vl.coming li { padding: 10px 14px }`))
-const account = document.createElement("p")    // whose calendar it is not
-document.querySelector("main").append(card, account)
+dress(card, sheet(`.head { display: none !important } .content { margin: 0 } .vl.coming { font-size: 1.15em } .vl.coming li { padding: 10px 14px }
+    .vl { text-shadow: 0 1px 3px var(--ivx-shadow), 0 0 8px var(--ivx-shadow) !important }`))
+const account = document.createElement("p")    // whose calendar it is not; in the card, where the words are those on a picture
+card.append(account)
+card.shadowRoot.querySelector("ha-card").append(document.createElement("slot"))
+// Opened, the words stand on the picture that IVI Core's Frame shows behind the page. Live's sheets know that by the card's own picture: an empty one, never seen.
+if (full) card.shadowRoot.querySelector(".bg").append(document.createElement("img"))
+document.querySelector("main").append(card)
 
 function show() {
     const s = ivx.state, count = (s.coming?.length ?? 0) + (s.more ?? 0)
