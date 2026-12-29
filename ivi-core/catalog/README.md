@@ -61,7 +61,8 @@ focus: 92% 55%                  # where a card cuts that picture; the open panel
 presentations:
   - {id: card, kind: card, compact: true}   # Live's smallest: no head, its icon and then the title and `line`, in two
                                             # lines at most; elements under them, with `beside: true` at the end of
-                                            # the line, without a `line` in its place (Numbers: read at a glance)
+                                            # the line, without a `line` in its place (Numbers: read at a glance);
+                                            # with neither it has nothing to say, and is not on Home meanwhile
 ```
 
 `{id: full, kind: full, head: false}`: an open panel without the head, with only the cross over it at the top right; while it has a `line`

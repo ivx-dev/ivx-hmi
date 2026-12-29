@@ -177,6 +177,19 @@ int main(int argc, char** argv) {
     CHECK(click("slider", 0.02) == "slider 0" && click("slider", 0.5) == "slider 6");
     CHECK(click("choice.high") == "choice high" && click("choice.low") == "");
     CHECK(click("list.b") == "list b" && click("list.a") == "" && click("tiles.Three") == "tiles Three");
+    {   // The box of the thing that is on has round corners, and its words keep off its edge; those of the others stand under them.
+        const auto first = [&](const char* name) {      // where the first word of a thing begins in it
+            qreal left = 1e6;
+            auto* thing = visual(name);
+            const std::function<void(QQuickItem*)> look = [&](QQuickItem* in) {
+                if (in->isVisible() && !in->property("text").toString().isEmpty()) left = qMin(left, in->mapToItem(thing, QPointF()).x());
+                for (auto* child : in->childItems()) look(child);
+            };
+            look(thing);
+            return left;
+        };
+        CHECK(visual("list.a")->property("radius").toReal() >= 10 && first("list.a") >= 10 && first("list.a") == first("list.b") && first("tiles.One") >= 10);
+    }
     std::puts("PASS CA-01 each element says what the person did, and nothing when it is off, busy or already so");
 
     auto* field = item("field");
@@ -334,6 +347,46 @@ int main(int argc, char** argv) {
     auto* inside = least->property("content").value<QQuickItem*>();
     const auto painted = [&](qreal high) { inside->setProperty("contentHeight", high); return inside->parentItem()->opacity(); };
     CHECK(painted(8) == 0 && painted(1) == 0 && inside->isVisible() && painted(40) == 1);
+    {   // One small card like the other: the title and the words behind it on one baseline, in one ink, a stand-in's too, day and night.
+        look->setProperty("scale", scale);
+        QStringList seen;
+        for (const char* mode : {"night", "day"})
+            for (const char* body : {"line: 'Hooo'", "standIn: true; line: 'Hooo'"}) {
+                look->setProperty("mode", mode);
+                at = 700;
+                auto* one = card("Weather", "weather", body, "50% 50%", 440);
+                one->setProperty("title", "Hooo");
+                one->setProperty("compact", true);
+                QTest::qWait(100);
+                const auto picture = window.grabWindow().convertToFormat(QImage::Format_RGB32);
+                auto* line = visual("Weather.line", one);
+                const auto from = line->mapToScene(QPointF()).toPoint();
+                const int name = qRound(line->childItems().last()->property("indent").toReal()), end = qRound(line->width());
+                const QColor ground = look->property("ground").value<QColor>(), ink = look->property("text").value<QColor>();
+                const auto away = [&](QRgb p) { return qAbs(qRed(p) - ground.red()) + qAbs(qGreen(p) - ground.green()) + qAbs(qBlue(p) - ground.blue()); };
+                const auto part = [&](int x0, int x1) {     // its lowest row of ink, and how much of the ink's own distance from the ground it has
+                    int low = 0, most = 0;
+                    for (int y = 0; y < line->height(); ++y)
+                        for (int x = x0; x < x1; ++x)
+                            if (const int d = away(picture.pixel(from.x() + x, from.y() + y)); d * 2 > away(ink.rgb())) low = y, most = qMax(most, d);
+                    return std::pair(low, most * 100 / away(ink.rgb()));
+                };
+                const auto [low, dark] = part(0, name - 12);    // without its colon and what follows
+                const auto [low2, dark2] = part(name, end);
+                seen << QString("%1 %2: name %3 at %4 %, words %5 at %6 %").arg(mode, body).arg(low).arg(dark).arg(low2).arg(dark2);
+                if (low != low2 || !low || dark < 90 || dark2 < 90) qFatal("%s", qPrintable(seen.last()));
+                shot((QByteArray("line-") + mode + (body[0] == 's' ? "-standin" : "")).constData());
+                keep.pop_back();
+            }
+        look->setProperty("mode", "night");
+        auto* silent = card("Weather", "weather", "line: ''", "50% 50%", 440);
+        CHECK(silent->property("nothing").toBool());
+        silent->property("content").value<QQuickItem*>()->setProperty("line", "Hooo");
+        CHECK(!silent->property("nothing").toBool());
+        auto* figures = card("Weather", "weather", "Text { text: '21 °C'; height: 40 }", "50% 50%", 440);
+        CHECK(!figures->property("nothing").toBool());
+        std::printf("%s\nPASS CA-13 a small card's title and words stand on one baseline in one ink, a stand-in's too; one without a word has nothing to say\n", qPrintable(seen.join('\n')));
+    }
     keep.clear();
     look->setProperty("scale", scale);
     CHECK(warnings.isEmpty());

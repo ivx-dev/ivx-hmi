@@ -45,6 +45,8 @@ Q.Rectangle {
     readonly property bool marked: here && content.standIn
     readonly property bool bare: page && here && said === ""
     readonly property bool wordless: compact && !content.beside && content.line === "" && here
+    // A small card of which nothing is to be seen but its sign: Home leaves it out meanwhile. A page says its line when it is there: it is waited for.
+    readonly property bool nothing: small && wordless && !needed && content.address === undefined
     readonly property bool inLine: compact && (content.beside || wordless)
     readonly property bool noHead: bare || headless && here && said === ""
     readonly property bool whole: bare || edge && noHead

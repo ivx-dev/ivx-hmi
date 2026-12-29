@@ -9,6 +9,7 @@ Q.Item {
     property bool marked: false
     readonly property var _pictured: marked ? false : undefined     // on its ground; else what is around it says (Words.qml)
     implicitHeight: both.height
+    Ground { objectName: line.objectName && line.objectName.replace(/line$/, "ground"); words: both; visible: line.marked }     // under the name too
     // The name is a text of its own and the first line begins behind it: `<b>` would be 700, which Qt draws of a font with all its
     // weights in one file by thickening the bold once more.
     Words {
@@ -18,6 +19,9 @@ Q.Item {
         font.weight: Q.Font.DemiBold
         lineHeightMode: Q.Text.FixedHeight
         lineHeight: Look.px(19.9)
+        // Lines that a handler lays out Qt puts at the top of their height, others in its middle: so this one has a handler as the one
+        // behind it, and both stand on one baseline.
+        onLineLaidOut: at => {}
     }
     Words {
         id: both
@@ -36,6 +40,5 @@ Q.Item {
             at.x = indent
             at.width = Math.max(1, width - indent)
         }
-        Ground { objectName: line.objectName && line.objectName.replace(/line$/, "ground"); words: both; visible: line.marked }
     }
 }
