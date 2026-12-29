@@ -99,16 +99,19 @@ int main(int argc, char** argv) {
     const QString again = "(globalThis.told = name => (t => t && t.innerText.replace(/\\s+/g, ' ').trim())(document.querySelector(`[data-tile=\"${name}\"]`)),"
        " globalThis.go = name => (b => b ? (b.click(), 'there') : 'none')([...document.querySelectorAll('#subjects button')].find(b => b.ariaLabel === name)),"
        " globalThis.press = words => (b => b ? (b.click(), 'pressed') : 'none')([...document.querySelectorAll('#card button')].find(b => b.innerText.trim() === words)), !!document.querySelector('#subjects button'))";
-    CHECK(rig.wait([&] { return js(again) == "true" && js("go('Services')") == "there" && js("told('feeds')") != "undefined"; }, 20000));
-    CHECK(says("told('feeds')", "Not installed Feeds the news, as they publish it Install"));
+    // Opened, the Marketplace asks for its list by itself, once in a while: told, it is there.
+    const auto asks = [&] { return shop.all().count("refresh "); };
+    CHECK(rig.wait([&] { return js(again) == "true" && js("go('Marketplace')") == "there" && js("told('feeds')") != "undefined"; }, 20000));
+    CHECK(says("told('feeds')", "Services Feeds The news, as they publish it Install") && rig.wait([&] { return asks() == 1; }));
+    shop.did(true, "the marketplace is up to date");
+    CHECK(says("document.querySelector('.head').innerText.includes('Checked just now')", "true"));
     pause(500);
 
     // A: "Check again", and the listing has another number and another version: it is there at once, on the page and in its picture.
-    CHECK(says("go('Sources')", "there") && grab("a-before"));
-    CHECK(says("press('Check again')", "pressed") && rig.wait([&] { return shop.all().endsWith("refresh "); }));
+    CHECK(grab("a-before") && says("press('Check again')", "pressed") && rig.wait([&] { return asks() == 2; }));
     shop.tell({{"number", 2}, {"plugins", QJsonArray{offer("feeds", "0.2.0"), offer("tides", "1.0.0")}}});
     shop.did(true, "the marketplace is up to date");
-    CHECK(says("document.querySelector('.head').innerText.includes('The marketplace is up to date.')", "true") && says("go('Services')", "there") && says("told('tides')", "Not installed Tides the news, as they publish it Install"));
+    CHECK(says("told('tides')", "Services Tides The news, as they publish it Install") && says("document.querySelector('.head').innerText.includes('2 you can install · Checked just now')", "true"));
     CHECK(grab("a-after"));
     std::puts("PASS SM-01 after Check again what the marketplace has now is there, and it says so");
 
@@ -117,7 +120,7 @@ int main(int argc, char** argv) {
     // So it is loaded again when it is seen, and not before: no renderer while it is hidden; shown, it is there and drawn.
     const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt() / 1024; };
     const auto small = uses();
-    js("(setTimeout(() => globalThis.eaten = Array.from({length: 10}, () => new Float64Array(1 << 20).fill(1)), 50), 1)");
+    js("(setTimeout(() => globalThis.eaten = Array.from({length: 14}, () => new Float64Array(1 << 20).fill(1)), 50), 1)");
     CHECK(rig.wait([&] { return uses() > 105; }, 10000));
     std::printf("SEE B the pages' process: %d MiB of its own, then %d\n", small, uses());
     const auto large = Rig::renderers();
@@ -132,7 +135,9 @@ int main(int argc, char** argv) {
         pause(at == 1 ? 1000 : at == 3 ? 2000 : 5000);
         CHECK(grab(QString("b-shown-%1s").arg(at).toUtf8()));
     }
-    CHECK(says(again, "true") && says("go('Services')", "there") && says("told('feeds') !== undefined", "true") && says("typeof eaten", "undefined"));
+    CHECK(says(again, "true") && says("go('Marketplace')", "there") && says("told('feeds') !== undefined", "true") && says("typeof eaten", "undefined"));
+    CHECK(rig.wait([&] { return asks() == 3; }));  // it is another page, and asks for itself
+    shop.did(true, "the marketplace is up to date");
     const QImage seen(qEnvironmentVariable("OUT") + "/b-shown-8s.png");
     int colours = 0;
     {
@@ -145,7 +150,7 @@ int main(int argc, char** argv) {
     CHECK(colours > 50);
     std::puts("PASS SM-03 renewed while nobody looked, the page is loaded again when it is seen, not before; then it is drawn, with its rows");
     // C: Install, and the plugin's own tile says what goes on, then what came of it.
-    CHECK(says("press('Install')", "pressed") && rig.wait([&] { return shop.all().endsWith("install feeds"); }));
+    CHECK(says("[...document.querySelectorAll('.tile .btn')].some(b => b.disabled)", "false") && says("press('Install')", "pressed") && rig.wait([&] { return shop.all().endsWith("install feeds"); }));
     CHECK(says("told('feeds').startsWith('Installing…')", "true", 8000));
     CHECK(grab("c-installing"));
     shop.did(false, "refused: it is not signed by this fleet's release key");
