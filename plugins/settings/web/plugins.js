@@ -76,7 +76,10 @@ function detail(one, ui) {
         (!one.own && data.shop.there ? ui.sure === one.name ? button(["change", "remove", one.name], "Sure?", "sure") : button(["sure", one.name], busy(one) || "Uninstall", "", off(!!busy(one))) : "") : ""
     const fields = one.off ? "" : its?.declared.filter(at => its.settings[at.key]).map(at => control(one.name, at, its.settings[at.key])).join("") ?? ""
     const person = one.here && !one.off && personOf(one.name), panel = its?.panel && !one.off ? button(["panel", one.name], `${esc(its.panel.name)}${sign("next")}`, "go") : ""     // among its fields, where it has any
+    // One without a button in the bar and without settings: how it is, in its own words, and what it offers a person to press.
+    const is = !one.off && !down(one) && typeof its?.state?.headline === "string" && its.state.headline ? its.state : null, offer = is?.offer?.call && is.offer.name ? is.offer : null
     const more = Hers.includes(one.name) && one.here ? `<div>${button(["go", "nina", "google"], "Google account", "go")}</div>` : panel && !fields ? `<div>${panel}</div>`
+        : is ? `<div><p class="said">${esc(sentence(is.headline))}</p>${is.advice ? note(esc(is.advice)) : ""}${offer ? button(["offer", one.name, offer.call], esc(offer.name), "go") : ""}</div>`
         : person && data.can("persona") ? `<div>${button(["person", person.name], isHere(person) ? `${esc(named(one))} is here` : `Let ${esc(named(one))} stand in`, "go", off(isHere(person)))}</div>` : ""
     const last = told(one, ui) || (words => words ? note(words) : "")(one.off ? "Off: its page is closed and Nina does not use it. It stays installed." : (one.next ? `Version ${esc(one.next)} is ready. ` : "") + (one.own ? "It comes with the car: always on, updated, never uninstalled."
         : !one.here ? "From this car’s marketplace." : person ? "Voice, mood and outfit are set in the group Nina." : fields || more ? "" : "Nothing to set here."))
@@ -160,6 +163,7 @@ export const actions = {
     "google again": async (ui, name) => say(ui, name, await call(name, "again")),
     restart: async (ui, name) => { const why = await restart(name); say(ui, name, why || "it starts again", !!why) },
     test: async (ui, name) => { await look(); const one = find(name); say(ui, name, one && ready(one) ? `${named(one)} is ready` : one?.why || one?.state || "it is not there", !(one && ready(one))) },
+    offer: async (ui, name, operation) => say(ui, name, await call(name, operation)),
     panel: async (ui, name) => say(ui, name, await openPanel(name)),
     set: async (ui, name, key, value) => { const why = await set(name, key, value); if (!why && ui.pick === key) ui.pick = ""; say(ui, name, why) },
     // As typed; nothing is what it comes with.

@@ -336,18 +336,19 @@ int main(int argc, char** argv) {
     // Every kind of field, and the plugin whose settings are a node of its own menu: IVI Core's answers are the test's here, as
     // no plugin of this rig has them all (tests/plugin:menus_ui_test, MB-15, has the real way to such a node and back).
     const QString fake = "(() => { const own = ivx.call; globalThis.sent = [];"
-        " globalThis.account = {phase: 'no sign-in', calendar: {phase: 'no sign-in', count: 0}, tasks: {phase: 'no sign-in', count: 0}};"
+        " globalThis.projects = {headline: 'Plug in your phone', advice: 'Android Auto starts when your phone is connected by its cable.'}; globalThis.account = {phase: 'no sign-in', calendar: {phase: 'no sign-in', count: 0}, tasks: {phase: 'no sign-in', count: 0}};"
         " const face = (hair, skin, dress, ground) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 80 100\"><path fill=\"${ground}\" d=\"M0 0h80v100H0z\"/><path fill=\"${hair}\" d=\"M18 74V34a22 24 0 0 1 44 0v40z\"/><path fill=\"${dress}\" d=\"M6 100c2-20 16-28 34-28s32 8 34 28z\"/><path fill=\"${skin}\" d=\"M33 54h14v18q-7 7-14 0z\"/><ellipse fill=\"${skin}\" cx=\"40\" cy=\"40\" rx=\"15\" ry=\"19\"/><path fill=\"${hair}\" d=\"M24 36q4-18 16-18t16 18q-8-10-16-10t-16 10z\"/></svg>`);"
         " const is = {unit: {kind: 'choice', options: ['km', 'miles', 'nautical'], value: 'km', default: 'km'}, home: {kind: 'text', value: '12 Elm Street', default: ''}, feed: {kind: 'url', value: '', default: 'https://news.example/feed'},"
         "   far: {kind: 'number', min: 0, max: 500, value: 120, default: 100}, tell: {kind: 'toggle', value: true, default: true}};"
         " const declared = [['unit', 'Distances'], ['home', 'Start from'], ['feed', 'Address'], ['far', 'How far', 'km'], ['tell', 'Say each turn']].map(([key, label, unit]) => ({key, label, unit, note: key === 'tell' ? 'She says it early enough' : ''}));"
         " const one = (name, category, more) => ({name, version: '1.0.0', category, about: 'What it is for, in a few words of its maker', state: 'ready', why: '', process: true, settings: false, removable: true, off: false, ...more});"
-        " const more = [one('navigation', 'navigation', {settings: true}), one('android-auto', 'phone', {off: undefined}), one('phone', 'phone', {state: 'stopped', why: 'its process ended three times'}), one('diagnostics', 'management/devices'),"
+        " const more = [one('navigation', 'navigation', {settings: true}), one('android-auto', 'phone', {settings: true, off: undefined}), one('phone', 'phone', {state: 'stopped', why: 'its process ended three times'}), one('diagnostics', 'management/devices'),"
         "   ...['weather', 'feeds', 'web-radio', 'videos', 'tides'].map(name => one(name, 'services/information', name === 'feeds' ? {avatar: '/nowhere.png', title: 'News'} : {})),"
         "   ...[['mira', '#5b3a29', '#e8b998', '#2aa198', '#d9c7a8'], ['teo', '#2b2b2b', '#c98f68', '#6c71c4', '#b8c9c4'], ['ada', '#b8532a', '#f0cbb0', '#859900', '#e2d6c2']].map(([name, ...of]) => one('persona-' + name, 'persons', {process: false, avatar: face(...of), about: 'Stands in for Nina'}))];"
         " ivx.call = async (what, given) => { if (what === 'plugins') { const all = await own.call(ivx, what, given); return {plugins: [...all.plugins, ...more]} }"
         "   if (what === 'plugin_switch') { sent.push(what + ' ' + JSON.stringify(given)); const at = more.find(m => m.name === given.name); if (at.name === 'videos') return {done: false, said: 'only while the car is parked'}; at.off = !given.on; at.state = given.on ? 'ready' : 'off'; return {done: true, said: ''} }"
         "   if (what === 'settings_of' && given.name === 'google') { if (given.call) { sent.push('google ' + given.call); return {done: true} } return {declared: [], settings: {}, state: structuredClone(account)} }"
+        "   if (what === 'settings_of' && given.name === 'android-auto') { if (given.call) { sent.push('android-auto ' + given.call); projects = {headline: 'Starting Android Auto', advice: 'Your phone may ask you to allow it.'}; return {done: true} } return {declared: [], settings: {}, state: structuredClone(projects)} }"
         "   if (what === 'settings_of' && given.name === 'navigation') { sent.push(JSON.stringify(given)); if (given.set) for (const [k, v] of Object.entries(given.set)) { if (v === 'wrong') return {done: false, wrong: k}; is[k].value = v }"
         "     if (given.set || given.open) return {done: true}; return {declared, settings: structuredClone(is), panel: {name: 'Maps'}} }"
         "   return own.call(ivx, what, given) };"
@@ -383,6 +384,13 @@ int main(int argc, char** argv) {
     CHECK(press("Back") && js("(T.tile('videos').querySelector('.open').click(), 1)") == "1" && press("Videos") && says("T.body().endsWith('Only while the car is parked.')", "true") && js("T.switched()") == "true");
     CHECK(js("T.go('Car')") == "ok" && js("(T.tile('android-auto').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test") && js("T.switched()") == "none" && js("T.head()") == "Android Auto 1.0.0 Test");
     std::puts("PASS NS-35 a plugin is switched off and on by the car's plugin_switch; refused, it says why and stays; no switch where the car has none");
+
+    // One without a button in the bar and without settings says here how it is, in its own words, with what it offers a person to press.
+    CHECK(says("T.body()", "What it is for, in a few words of its maker. Plug in your phone. Android Auto starts when your phone is connected by its cable."));
+    js("(projects = {headline: 'Disconnected', advice: 'Your phone is <still> plugged in.', offer: {call: 'connect', name: 'Connect'}}, ivx.dispatchEvent(new CustomEvent('others')), 1)");
+    CHECK(says("T.buttons()", "Back|Test|Connect") && js("T.body()").contains("Disconnected. Your phone is <still> plugged in.") && grab("projection") && press("Connect"));
+    CHECK(says("T.body()", "What it is for, in a few words of its maker. Starting Android Auto. Your phone may ask you to allow it.") && js("sent.includes('android-auto connect')") == "true");
+    std::puts("PASS NS-37 a plugin without a button in the bar says in the settings how it is, and a person presses there what it offers");
 
     // A picture of its own on its tile and beside its name; without one, or with one that does not load, the sign of its kind on a ground.
     CHECK(js("T.go('Persons')") == "ok" && says("T.told('persona-mira')", "Installed|Stands in for Nina|Details") && js("T.head()") == "3 installed Add plugins");
@@ -499,7 +507,7 @@ int main(int argc, char** argv) {
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
     CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && says("T.head()", "1 you can install · Checked just now Sources Check again"));
     CHECK(js("T.go('Services')") == "ok" && js("T.told('tides')") == "none" && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update||Update") && says("T.told('settings')", "Update|Nina's own settings|Update") && js("T.told('recipes')") == "Installed|What to cook|Details");
-    CHECK(js("T.go('Updates')") == "ok" && says("T.body()", "Counter 0.1.0 to 0.10.0 Update Settings 0.2.0 to 0.3.0 Update"));
+    CHECK(js("T.go('Updates')") == "ok" && says("T.body()", "Counter 0.1.0 to 0.10.0 Update Settings 0.2.1 to 0.3.0 Update"));
     CHECK(js("T.go('Skills')") == "ok" && js("(T.tile('settings').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test|Update") && js("T.body()").endsWith("never uninstalled.") && press("Back"));
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(says("T.buttons().startsWith('Back|Test|Counter|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
