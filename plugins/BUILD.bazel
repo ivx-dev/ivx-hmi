@@ -24,7 +24,6 @@ py_test(
         "$(rootpath tree.cmake)",
         "$(rootpath @feeds//:plugin.yaml)",
         "$(rootpath @videos//:plugin.yaml)",
-        "$(rootpath @weather//:plugin.yaml)",
         "$(rootpath @web_radio//:plugin.yaml)",
     ],
     data = [
@@ -33,7 +32,6 @@ py_test(
         "@cmake//:bin/cmake",
         "@feeds//:plugin.yaml",
         "@videos//:plugin.yaml",
-        "@weather//:plugin.yaml",
         "@web_radio//:plugin.yaml",
         "unit_cases.json",
     ],

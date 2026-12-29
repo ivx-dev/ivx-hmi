@@ -139,12 +139,6 @@ python.toolchain(
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 use_repo(pip, "ivx_pip")
 
-bazel_dep(name = "weather", version = "0.1.0", dev_dependency = True)
-local_path_override(
-    module_name = "weather",
-    path = "plugins/weather",
-)
-
 bazel_dep(name = "feeds", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "feeds",

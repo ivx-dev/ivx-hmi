@@ -55,7 +55,6 @@ exports_files(["CMakeLists.txt"], visibility = ["//visibility:public"])
 FAKES = [
     "//plugins/common:net/Server.h",
     "@feeds//news:Press.h",
-    "@weather//standin:FakeMet.h",
     "@web_radio//radio:FakeMpd.h",
 ]
 
@@ -70,8 +69,6 @@ own_checks(
 node_plugin("counter", "Counter", beside = {"test_air": "TestAir"})
 
 node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})
-
-node_plugin("weather", "Weather", nina = True, vehicle = True)
 
 node_plugin("feeds", "Feeds", nina = True)
 
@@ -147,13 +144,12 @@ sh_binary(
 )
 
 # Their cards together, as Home has them.
-home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "videos": "", "weather": "", "web_radio": ""}, {
+home_test({"agenda": "nina_agenda", "timers": "nina_timers", "narration": "nina_narration", "feeds": "", "videos": "", "web_radio": ""}, {
     "agenda": "Agenda",
     "feeds": "Feeds",
     "narration": "Narration",
     "timers": "Timers",
     "videos": "Videos",
-    "weather": "Weather",
     "web_radio": "WebRadio",
 })
 

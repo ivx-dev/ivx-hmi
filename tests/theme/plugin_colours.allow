@@ -30,9 +30,6 @@ plugins/timers/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js r
 plugins/videos/web/live/nina-cards.js 73 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/videos/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/videos/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
-plugins/weather/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
-plugins/weather/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
-plugins/weather/web/live/nina-weather.js 31 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/web_radio/web/live/nina-domain-card.js 35 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/web_radio/web/live/nina-expand.js 5 Live's card as Live has it; live-look.js recolours it for day and night
 plugins/web_radio/web/live/nina-ui.js 37 Live's card as Live has it; live-look.js recolours it for day and night
@@ -42,5 +39,4 @@ plugins/web_radio/web/live/nina-ui.js 37 Live's card as Live has it; live-look.j
 plugins/agenda/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
 plugins/timers/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
 plugins/videos/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
-plugins/weather/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards
 plugins/web_radio/web/live-look.js 1 the dark halo behind words on a picture, as Live's own cards

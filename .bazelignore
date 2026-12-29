@@ -1,6 +1,5 @@
 plugins/web_radio
 tests/plugins/counter
-plugins/weather
 plugins/feeds
 tests/plugins/test_air
 plugins/narration

@@ -154,7 +154,7 @@ class Tree(unittest.TestCase):
 
     def test_ours(self):
         """Every plugin of the image with a process: Theia refuses two of one address, and a group called like a child."""
-        self.assertEqual(len(MANIFESTS), 4)
+        self.assertEqual(len(MANIFESTS), 3)
         addresses, names = set(), set()
         for manifest in MANIFESTS:
             text = pathlib.Path(manifest).read_text()
@@ -163,10 +163,10 @@ class Tree(unittest.TestCase):
             self.assertIsNotNone(tree, said)
             child = tree["children"][0]
             addresses.add(child["nodes"][0]["tipc_instance"])
-            watch = name in ("feeds", "weather")  # they ask again at once when the network changes
+            watch = name == "feeds"  # it asks again at once when the network changes
             self.assertEqual(child["address_families"][4:], ["netlink"] if watch else [], name)
             names |= {tree["name"], child["name"]}
-        self.assertEqual((len(addresses), len(names)), (4, 8))
+        self.assertEqual((len(addresses), len(names)), (3, 6))
 
 
     def test_its_units(self):

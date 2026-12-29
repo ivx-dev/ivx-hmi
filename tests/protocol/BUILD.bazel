@@ -16,7 +16,6 @@ MANIFESTS = ["@%s//:plugin.yaml" % p for p in [
     "test_air",
     "timers",
     "videos",
-    "weather",
     "web_radio",
 ]] + ["//plugins:template/plugin.yaml"]
 
