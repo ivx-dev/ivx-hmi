@@ -317,11 +317,13 @@ Rectangle {
                         shown: bar.shown
                         seen: bar.host.views[menu.feature] ?? ""
                         still: bar.reducedMotion
-                        compact: bar.menuOpen !== "" && bar.menuOpen !== "settings"
+                        // A plugin's page that was opened from its settings: this is the way back to them, and says so.
+                        readonly property bool back: bar.host.settingsOf !== ""
+                        compact: bar.menuOpen !== "" && bar.menuOpen !== "settings" && !back
                         onExpandedChanged: if (expanded) bar.menuOpen = "settings"; else if (bar.menuOpen === "settings") bar.menuOpen = ""
                         onWidthChanged: if (expanded) row.show(this)
                         onChosen: view => bar.host.settingsView(view.view)
-                        icon: "settings"
+                        icon: back ? "back" : "settings"
                         text: qsTr("Settings")
                         current: bar.host.mode === "settings"
                         onCurrentChanged: if (current) row.show(this)

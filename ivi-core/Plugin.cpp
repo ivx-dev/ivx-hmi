@@ -236,6 +236,24 @@ QJsonObject descriptor(const QString& name, const QJsonObject& view) {
         each(*menu);
         out["menu"] = *menu;
     }
+    // Where the plugin's own settings are, a node of its menu: the settings page has a button that opens it (Registry::settingsOf).
+    // Given on as the node's path, as every other word for a node.
+    if (view.contains("configure")) {
+        const auto id = string(view, "configure", "view.", Id);
+        if (!view.contains("menu")) throw Refusal("view.configure needs view.menu");
+        const std::function<QString(const QJsonObject&, const QString&)> path = [&](const QJsonObject& n, const QString& under) -> QString {
+            for (const auto& value : n["items"].toArray()) {
+                const auto item = value.toObject();
+                const auto at = under + item["id"].toString();
+                if (item["id"] == id) return at;
+                if (const auto below = path(item, at + "/"); !below.isEmpty()) return below;
+            }
+            return {};
+        };
+        const auto at = path(*menu, {});
+        if (at.isEmpty()) throw Refusal("view.configure is not a node of view.menu");
+        out["configure"] = at;
+    }
     if (view.contains("menu_of") || view.contains("view_of")) {
         const bool old = view.contains("view_of");
         const QString key = old ? "view_of" : "menu_of";
@@ -387,7 +405,7 @@ PluginRead readPlugin(const QString& directory, const QString& machine) {
         m.needs = strings(root["needs"], "needs", "[a-z][a-z0-9-]*/[0-9]+");
         if (!root.contains("view")) return {PluginRead::Skipped, "no view", m};
         const auto view = object(root["view"], "view",
-                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face", "views", "default_view", "view_of", "menu", "menu_of", "restart"});
+                                 {"title", "library", "qml", "presentations", "icon", "scene", "focus", "order", "launcher", "ui", "web", "moves", "look", "one_face", "views", "default_view", "view_of", "menu", "menu_of", "configure", "restart"});
         m.ui = descriptor(m.name, view);
         if (view.contains("restart") && view["restart"] != true) throw Refusal("view.restart is true, or not there");
         m.restart = view.contains("restart");

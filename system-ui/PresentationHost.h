@@ -47,6 +47,7 @@ class PresentationHost : public QObject {
     Q_PROPERTY(bool textAllowed READ textAllowed NOTIFY changed FINAL)  // the car is known to be parked
     // Which of its views (IVX-HMI-BAR) each plugin's full page is told to show, by plugin: a view's id, or empty for its own page.
     Q_PROPERTY(QVariantMap views READ views NOTIFY changed FINAL)
+    Q_PROPERTY(QString settingsOf READ settingsOf NOTIFY changed FINAL)  // whose page was opened from its settings, while it is up; empty: none
 
 public:
     // Supplies the host-side binding (dependencies, projection) of a fixture feature.
@@ -76,7 +77,11 @@ public:
     // holds it under the size that the person wants, and it will have it again.
     // `middle`: who had it until now and goes on in the middle, opened there without a break.
     void setPane(const QString& feature, PaneSize size, bool now = false, bool under = false, const QString& middle = {}, const QString& away = {});
-    void open(const QString& feature);  // in the middle, whatever its manifest would like
+    void open(const QString& feature, const QString& view = {});  // in the middle, whatever its manifest would like; at a node of its menu
+    // From its settings to the node of its own menu that they are on (view.configure). While that page is up the bar's Settings, and the
+    // page's own cross, lead back to this plugin's settings.
+    void configure(const QString& feature, const QString& view);
+    QString settingsOf() const { return settingsOf_; }
     bool pointer() const { return pointer_; }
     QVariantMap sizes() const;  // of each window: is it there, and what would a step left or right do now
     bool textAllowed() const { return projection_.text; }
@@ -248,6 +253,7 @@ private:
     QPointer<QObject> window_;
     QHash<QString, QPointer<QQuickItem>> cards_;     // feature -> card item
     QHash<QString, QPointer<QQuickItem>> settings_;  // plugin -> its settings, while their page is seen
+    QString settingsOf_;             // see configure()
     QHash<QString, QString> views_;  // plugin -> the view its full page is told to show
     void choose(const QString& feature, const QString& view);
 };

@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
                  "      - {id: calendar, name: Calendar, icon: calendar, items: [{id: day, name: Day}, {id: week, name: Week}, {id: month, name: Month}]}\n"
                  "      - {id: todo, name: To-do, icon: todo}\n      - {id: notes, name: Notes, icon: notes}\n", true));
     CHECK(plugin("test-navigation", "TestNavigation.View", argv[3], "Cabin", 40,
-                 "  menu:\n    card: false\n    items:\n"
+                 "  configure: schedule\n  menu:\n    card: false\n    items:\n"
                  "      - {id: seats, name: Seats, icon: seats, items: [{id: driver, name: Driver}, {id: passenger, name: Passenger}]}\n"
                  "      - {id: doors, name: Doors, icon: doors}\n"
                  "      - {id: charging, name: Charging, icon: charging, card: false, items: [{id: limit, name: Limit}, {id: schedule, name: Schedule}]}\n", false));
@@ -330,6 +330,30 @@ int main(int argc, char** argv) {
     CHECK(click("launcher.settings") && group("nina"));
     std::puts("PASS MB-11 the bar's Settings opens as a menu, Nina first; a group's button, the page and Nina's word lead to each");
 
+    // A plugin whose own settings are a node of its menu (view.configure): the settings page is told the node's name, and asks for it to be
+    // opened. The way back is the bar's Settings, which says so, and leads to the group that was left; so does closing the page.
+    const auto asks = [&](const QVariantMap& what) {
+        std::optional<QVariantMap> got;
+        shell.core.settingsOf(what, [&](bool came, const QVariantMap& reply) { if (came) got = reply; });
+        return got.value_or(QVariantMap());
+    };
+    auto* bar = tab("settings");
+    CHECK(asks({{"name", "test-navigation"}})["panel"].toMap()["name"] == "Schedule" && asks({{"name", "test-navigation"}})["settings"].toMap().isEmpty());
+    const auto car = shell.core.carPlugins();
+    CHECK(std::any_of(car.begin(), car.end(), [](const auto& p) { return p.name == "test-navigation" && p.settings; }));
+    CHECK(asks({{"name", "test-music"}}).isEmpty() && asks({{"name", "test-music"}, {"open", true}})["done"] == false);
+    for (const bool closed : {false, true}) {
+        CHECK(click("launcher.settings.plugins") && group("plugins") && bar->property("icon") == "settings");
+        CHECK(asks({{"name", "test-navigation"}, {"open", true}})["done"] == true && opens("test-navigation.full", "charging/schedule"));
+        CHECK(wait([&] { return bar->property("icon") == "back" && named("settings") && lit("test-navigation.schedule"); }));
+        if (!closed) shot("menus-settings-back");
+        if (closed) host.close({}, "card"); else CHECK(click("launcher.settings"));
+        CHECK(group("plugins") && wait([&] { return bar->property("icon") == "settings"; }));
+    }
+    // Elsewhere meanwhile, the bar's Settings is as ever: its first group.
+    CHECK(asks({{"name", "test-navigation"}, {"open", true}})["done"] == true && opens("test-navigation.full", "charging/schedule"));
+    CHECK(click("launcher.home") && wait([&] { return host.mode() == "home" && bar->property("icon") == "settings"; }) && click("launcher.settings") && group("nina"));
+    std::puts("PASS MB-15 a plugin's settings that are a node of its menu: opened from the settings, and the bar's Settings or its cross lead back to where they were");
     // What follows a deed of hers: her core says whose it was, and the page comes up at the node that fits, whatever was there.
     // One line of the log for each, also for one that is held back. The words were said `spoken` ms ago.
     const auto deed = [&](const char* app, const char* view, quint32 spoken, Outcome want, const char* line) {

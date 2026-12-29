@@ -97,6 +97,11 @@ void PresentationHost::attach(QQuickItem* root) {
 void PresentationHost::project(const exp::Projection& p) {
     if (!p.status.empty() && p.status != projection_.status) qInfo("ivx-system-ui: %s", p.status.c_str());
     projection_ = p;
+    // Its page was opened from its settings and is another now: the bar's Settings is as ever. While it is on its way it holds.
+    if (!settingsOf_.isEmpty() && p.pendingTarget.empty() && p.appliedValid) {
+        const auto* of = features_.snapshot().owner(QString::fromStdString(p.applied));
+        if (!of || of->id != settingsOf_) settingsOf_.clear();
+    }
     registry_.allowTyping(p.text);
     emit changed();
 }
@@ -134,10 +139,18 @@ void PresentationHost::select(const QString& presentation, const QString& origin
     submit({0, origin.toStdString(), exp::IntentKind::Select, presentation.toStdString(), true, 0});
 }
 
-void PresentationHost::open(const QString& feature) {
+void PresentationHost::open(const QString& feature, const QString& view) {
     const auto* app = features_.snapshot().find(feature);
-    if (app) choose(feature, app->defaultView);
+    if (app) choose(feature, app->opening(view));
     if (const auto* full = app ? app->first("full") : nullptr) submit({0, "launcher", exp::IntentKind::Select, full->id.toStdString(), true, 0});
+}
+
+void PresentationHost::configure(const QString& feature, const QString& view) {
+    const auto* app = features_.snapshot().find(feature);
+    if (!app || !app->first("full") || !app->hasView(view)) return;
+    open(feature, view);
+    settingsOf_ = feature;
+    emit changed();
 }
 
 void PresentationHost::choose(const QString& feature, const QString& view) {
@@ -172,10 +185,14 @@ void PresentationHost::dock(const QString& origin) {
 }
 
 void PresentationHost::close(const QString& presentation, const QString& origin) {
+    const auto* of = features_.snapshot().owner(presentation.isEmpty() ? active() : presentation);
+    if (!settingsOf_.isEmpty() && of && of->id == settingsOf_ && mode() == "full")
+        return settings(settingsOf_, "settings");  // where it was opened from
     submit({0, origin.toStdString(), exp::IntentKind::Close, presentation.toStdString(), true, 0});
 }
 
 void PresentationHost::settings(const QString& feature, const QString& origin) {
+    if (feature.isEmpty() && origin == "launcher" && !settingsOf_.isEmpty()) return settings(settingsOf_, "settings");  // back to where the page was opened from
     // The bar's button opens the menu's first node, as of any launcher; whoever else asks finds them as they were left.
     if (const auto* app = features_.snapshot().settings(); app && feature.isEmpty() && origin == "launcher") choose(app->id, app->defaultView);
     submit({0, origin.toStdString(), exp::IntentKind::Settings, feature.toStdString(), true, 0});

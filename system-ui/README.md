@@ -27,7 +27,8 @@ A feature joins the System UI through the `ui` block of its manifest. See the
   root, and at the root folds the menu, the page staying. One menu is open at a time; while it is, the other launchers show their
   icons alone. A button selects the full presentation with the node's path, which the page is told as `model.view` (`ivx.view`), as
   the room. Nina's word for the screen (`ScreenByWord`) finds a node by its own name too ("the week", "seats") and opens it as
-  presses would, the menu along its path.
+  presses would, the menu along its path. `configure` names the node that the plugin's own settings are on: the settings page has a
+  button for it, and while that page is up the bar's Settings is an arrow back to the plugin's settings.
 
 Core embeds this block in the plugin metadata, so discovery checks it along
 with the rest of the feature's identity.

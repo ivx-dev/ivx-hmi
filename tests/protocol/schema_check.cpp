@@ -38,7 +38,7 @@ static const char* const unsaid[] = {
     "name .* is not the directory's",
     "view\\.library: no view/.*", "view\\.library is outside the plugin", "view\\.web: no web/.*",
     "view\\.presentations: twice: .*", "view\\.menu: twice: .*", "settings: twice: .*", "system\\.services: twice: .*",
-    "view\\.default_view is not one of view\\.views", "view\\.(menu|view)_of names another plugin",
+    "view\\.default_view is not one of view\\.views", "view\\.configure is not a node of view\\.menu", "view\\.(menu|view)_of names another plugin",
     "system\\.units: .* is not a unit of .*'s own .*", "a persona's name is persona- and provides\\.persona",
 };
 static bool among(const QString& reason) {

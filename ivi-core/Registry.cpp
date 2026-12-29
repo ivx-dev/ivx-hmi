@@ -618,7 +618,7 @@ std::vector<CarPlugin> Registry::carPlugins() const {
             p.state = "Nina does not take it";
             p.why = why;
         }
-        p.settings = shown && !entry->plugin->settings.isEmpty();  // Core draws the card of these
+        p.settings = shown && (!entry->plugin->settings.isEmpty() || entry->plugin->ui.contains("configure"));  // Core draws the card of the first
         for (const auto& one : entry->plugin->ui["presentations"].toArray()) p.settings |= shown && one.toObject()["kind"] == "settings";
     }
     std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
@@ -721,13 +721,39 @@ QByteArray Registry::picture(const QString& plugin, const QString& face) const {
     return !path.isEmpty() && !QFileInfo(path).isSymLink() && file.size() < 1 << 20 && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+// What a person can set of a plugin: its model's settings with their words in `declared`, and in `panel` the node of its own menu that it
+// says its settings are on (view.configure), by the node's name, for a button. `open`: that node is to be opened, which the shell does.
 bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
     for (const auto& [id, entry] : entries_) {
-        if (!entry->plugin || entry->plugin->name != given["name"].toString() || entry->plugin->settings.isEmpty()) continue;
+        if (!entry->plugin || entry->plugin->name != given["name"].toString()) continue;
+        const auto node = entry->plugin->ui["configure"].toString();
+        if (given.contains("open")) {
+            const bool can = !node.isEmpty() && (entry->state == State::Ready || entry->state == State::Active);
+            if (can) QMetaObject::invokeMethod(this, [this, id, node] { emit configureAt(id, node); }, Qt::QueuedConnection);
+            answer(true, {{"done", can}});
+            return true;
+        }
+        QVariantMap panel;
+        if (!node.isEmpty()) {
+            auto items = entry->plugin->ui["menu"].toObject()["items"].toArray();
+            for (const auto& step : node.split('/'))
+                for (const auto& item : std::exchange(items, {}))
+                    if (item.toObject()["id"] == step) {
+                        panel = {{"name", item.toObject()["name"].toString()}};
+                        items = item.toObject()["items"].toArray();
+                        break;
+                    }
+        }
+        if (entry->plugin->settings.isEmpty()) {
+            if (panel.isEmpty()) return false;
+            answer(true, {{"declared", QVariantList()}, {"settings", QVariantMap()}, {"panel", panel}});
+            return true;
+        }
         auto* model = qobject_cast<NodeModel*>(entry->model.get());
         const bool set = given.contains("set");
-        return model && model->ask(set ? "settings_set" : "settings", given["set"].toMap(), [answer = std::move(answer), declared = entry->plugin->settings.toVariantList()](bool came, QVariantMap reply) {
+        return model && model->ask(set ? "settings_set" : "settings", given["set"].toMap(), [answer = std::move(answer), declared = entry->plugin->settings.toVariantList(), panel](bool came, QVariantMap reply) {
             reply["declared"] = declared;
+            if (!panel.isEmpty()) reply["panel"] = panel;
             answer(came, reply);
         });
     }

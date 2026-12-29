@@ -34,7 +34,7 @@ most are Nina's (`skill`, `brings`). In `system`, `view` and what is below them,
 **What it cannot say, and IVI Core refuses:**
 
 - `name` is the folder's, and a persona's is `persona-` and its `provides.persona`;
-- no two `presentations`, menu nodes, `settings` or `services` have one id, key or name, and `default_view` is one of `views`;
+- no two `presentations`, menu nodes, `settings` or `services` have one id, key or name, `default_view` is one of `views`, and `configure` a node of `menu`;
 - `system.units` names the plugin's own units, and `menu_of` another plugin;
 - the files are there: `view/MACHINE/VERSION/LIBRARY`, `web/index.html`, `page` and `before`, and no link leads out of the folder;
 - the YAML itself: one document of at most 64 KiB and 32 levels, no key twice, no anchor, alias or tag; `yes`, `no`, `on` and `off` are text.

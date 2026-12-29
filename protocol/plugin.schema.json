@@ -266,6 +266,11 @@
           "$ref": "#/$defs/menu",
           "description": "Its menu, a tree: the root is the plugin, each node a page of its full presentation, to three levels below the root. The page hears the path, as seats/driver."
         },
+        "configure": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "description": "The node of its menu, by its id, that its own settings are on: the settings page has a button in this plugin's settings that opens it. Younger than the interface number: an IVI Core that does not know it refuses the plugin."
+        },
         "menu_of": {
           "type": "object",
           "additionalProperties": false,
@@ -336,7 +341,7 @@
           ]
         }
       },
-      "dependentRequired": {"focus": ["scene"], "moves": ["web"], "default_view": ["views"]},
+      "dependentRequired": {"focus": ["scene"], "configure": ["menu"], "moves": ["web"], "default_view": ["views"]},
       "allOf": [
         {
           "if": {"required": ["web"]},

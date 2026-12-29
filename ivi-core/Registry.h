@@ -131,6 +131,7 @@ signals:
     void dictated(const QString& text, bool final);
     void dictation(bool on, const QString& why);
     void configure(const QString& id);  // asked on the Plugins card: to the plugin's card of settings
+    void configureAt(const QString& id, const QString& view);  // asked in its settings: to the node of its own menu that they are on (view.configure)
     void viewAsked(const QString& id, const QString& view);  // a page asks for a node of its menu (HostModel::askView)
 
 private:
