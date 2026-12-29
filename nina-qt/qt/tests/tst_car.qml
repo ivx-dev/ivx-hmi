@@ -1063,36 +1063,64 @@ TestCase {
     // its lengths do not follow?): what it measures moves it, so at either the slide is the same, its limits times s
     function test_35_herWordsAsSheSpeaksThemSlideAndDoNotJump_data() { return [{ tag: "car's scale", s: Theme.carScale }, { tag: "desktop's", s: 1 }]; }
     function test_35_herWordsAsSheSpeaksThemSlideAndDoNotJump(d) {
+        // The bounds hold when the test gets its frames (late: more than 32 ms after the one before). A machine that gives them late (a busy CI) is tried again, three
+        // times in all, and then skipped with its count; but only when a still scene of the same chat is late too: smooth
+        // when still and late when it slides is the slide's own fault, and fails. CONTROL: a slow binding in the slide fails.
+        const starved = (n, of) => n > 0.1 * of;
+        let tries = [];
+        for (let t = 0; t < 3; t++) {
+            const r = herWordsSlide(d);
+            tries.push(r);
+            if (starved(r.lateSliding, r.sliding))
+                verify(starved(r.lateStill, r.still), "smooth when still (" + r.lateStill + " of " + r.still + " late) and late when it slides ("
+                       + r.lateSliding + " of " + r.sliding + "): the slide itself is slow");
+            const holds = r.up <= 20 * d.s && r.below <= 60 * d.s && r.settled && Math.abs(r.bottom - r.height) <= 1;
+            if (holds || !starved(r.lateSliding, r.sliding)) {
+                verify(r.up <= 20 * d.s, "the newest line moves up in steps of at most 20 px times s in 16 ms, not jumps: " + r.up);
+                verify(r.below <= 60 * d.s, "never more than a new line below her chat's part: " + r.below);
+                verify(r.settled, "settled soon after her last word");
+                verify(Math.abs(r.bottom - r.height) <= 1, "at the bottom of her chat's part: " + r.bottom + " of " + r.height);
+                return;
+            }
+        }
+        skip("this machine gave its frames late, still and sliding alike, three times: " + tries.map(r => r.lateStill + "/" + r.still
+             + " still, " + r.lateSliding + "/" + r.sliding + " sliding").join("; "));
+    }
+    function herWordsSlide(d) {
         fresh();
         const chat = findChild(car, "chat");
         chat.s = d.s;
         try {
             for (let k = 0; k < 4; k++) fake.push({ replyDone: { said: "Line " + k + " of hers, long enough to take a line or two of her chat." } });
             tryVerify(() => chat.count >= 4 && !chat.gliding && chat.atYEnd, 3000, "settled at the newest");
+            const frames = (n, each) => { let lateOnes = 0, then = Date.now(); for (let f = 0; f < n; f++) { wait(16); const at = Date.now(); if (at - then > 32) lateOnes++; then = at; each && each(); } return lateOnes; };
+            const r = { still: 60, sliding: 0, lateSliding: 0 };
+            r.lateStill = frames(r.still);          // the same chat, nothing moving
             fake.push({ heard: { seq: 90, heard: "tell me the news" } });
             wait(100);
             const words = ("Here are the headlines for today. From a paper of the town, a long headline about the day's events and what"
                            + " it means for the town, read out slowly, one word after another as she speaks it.").split(" ");
             const bottom = () => { const it = chat.itemAtIndex(chat.count - 1); return it ? it.y + it.height - chat.contentY : NaN; };
-            let last = bottom(), up = 0, below = 0;
+            let last = bottom();
+            r.up = 0, r.below = 0;
             for (const w of words) {
                 fake.push({ said: { text: w + " " } });
-                for (let f = 0; f < 6; f++) {
-                    wait(16);
+                r.sliding += 6;
+                r.lateSliding += frames(6, () => {
                     const now = bottom();
-                    if (!isNaN(now) && !isNaN(last)) up = Math.max(up, last - now);
-                    if (!isNaN(now)) below = Math.max(below, now - chat.height);
+                    if (!isNaN(now) && !isNaN(last)) r.up = Math.max(r.up, last - now);
+                    if (!isNaN(now)) r.below = Math.max(r.below, now - chat.height);
                     last = now;
-                }
+                });
             }
-            verify(up <= 20 * d.s, "the newest line moves up in steps of at most 20 px times s in 16 ms, not jumps: " + up);
-            verify(below <= 60 * d.s, "never more than a new line below her chat's part: " + below);
-            tryVerify(() => !chat.gliding, 400, "settled soon after her last word");
-            verify(Math.abs(bottom() - chat.height) <= 1, "at the bottom of her chat's part: " + bottom() + " of " + chat.height);
+            r.settled = tryVerifyNoFail(() => !chat.gliding, 400);
+            r.bottom = bottom(), r.height = chat.height;
+            return r;
         } finally {
             chat.s = 1;
         }
     }
+    function tryVerifyNoFail(condition, ms) { const until = Date.now() + ms; while (!condition() && Date.now() < until) wait(10); return condition(); }
 
     // her chat as Live's own screen draws it (nina-card.js on shell.html; the owner, 28 December 2026: "her dialog doesn't
     // have frame at all, it's just running from down up, and my responses have blue background"), in the car and on a
