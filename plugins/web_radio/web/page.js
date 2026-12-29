@@ -149,7 +149,14 @@ card.setConfig({scene: "music", title: "Radio", subtitle: "a station, or one fou
 // large one.
 const car = new CSSStyleSheet()
 car.replaceSync(`.mbtns button:is([aria-label="Mute"], [aria-label="Sound on"], [aria-label="Quieter"], [aria-label="Louder"]) { display: none }
-    .fold, .bg { display: none } ha-card { background: transparent }`)
+    .fold, .bg { display: none } ha-card { background: transparent }
+    .title, .sub, .empty, .vl:not(.stations) { text-shadow: 0 1px 3px var(--ivx-shadow), 0 0 8px var(--ivx-shadow) !important }
+    /* A station's whole name, on two lines if it must, and its star beside it: two to a row in the left window. */
+    .vl.stations { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px }
+    .vl.stations .st { padding: 9px 12px; justify-content: center } .vl.stations .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+        box-sizing: border-box; padding-right: 26px; white-space: normal; line-height: 1.25 } .vl.stations .fav { top: 5px; right: 6px; font-size: 1.25em }`)
+// The words stand on that picture. Live's sheets know it by the card's own: an empty one, never seen.
+card.shadowRoot.querySelector(".bg").append(document.createElement("img"))
 card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, car]
 document.querySelector("main").addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()

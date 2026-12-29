@@ -238,6 +238,16 @@ int main(int argc, char** argv) {
     // As with more stations than there is room for.
     core->ask("page web-radio (document.body.style.paddingBottom = '600px', 1)");
     CHECK(page("document.scrollingElement.scrollTop", "0") && core->ask("drag web-radio page 0 -150") == "ok" && page("document.scrollingElement.scrollTop > 50", "true"));
+    // As it stands beside Home in the car: two stations to a row, a name whole on two lines at most, its star beside it; the words on the picture light.
+    core->ask("page web-radio (document.body.style.paddingBottom = 0, 1)");
+    CHECK(core->ask("size web-radio 455 400") == "ok" && page("(document.scrollingElement.scrollTop = 0, document.scrollingElement.scrollTop)", "0"));
+    const QString tiles = "[...document.querySelector('nina-domain-card').shadowRoot.querySelectorAll('.st')]";
+    CHECK(page(tiles + ".filter(s => s.offsetTop === " + tiles + "[0].offsetTop).length", "2"));
+    CHECK(page(tiles + ".every(s => { const n = s.querySelector('.n'), r = document.createRange(); r.selectNodeContents(n); const w = r.getBoundingClientRect(), f = s.querySelector('.fav').getBoundingClientRect();"
+                       " return n.scrollHeight <= n.clientHeight + 1 && w.right <= f.left })", "true"));
+    for (const char* mode : {"day", "night"})
+        CHECK(core->ask(QString("mode ") + mode) == "ok" && page("['.title', '.sub'].map(w => getComputedStyle(document.querySelector('nina-domain-card').shadowRoot.querySelector(w)).color).join()",
+                                                                 "rgb(253, 246, 227),color(srgb 0.992157 0.964706 0.890196 / 0.82)") && core->ask(QString("grab web-radio radio-pane-455-") + mode) == "ok");
     std::puts("PASS NP-13 in the left pane it is whole in every size, and a finger scrolls it");
 
     const auto closed = core->ask("close web-radio");
