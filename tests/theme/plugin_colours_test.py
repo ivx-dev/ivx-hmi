@@ -172,7 +172,7 @@ class Plugins(unittest.TestCase):
 
     def test_every_plugin_is_given(self):
         want = modules(self.module)
-        self.assertGreaterEqual(len(want), 12)
+        self.assertGreaterEqual(len(want), 11)
         self.assertEqual(sorted(want - self.listed), [], "plugin modules not in PLUGINS of tests/theme/BUILD.bazel")
         self.assertEqual(sorted(want - self.yamls), [], "plugins whose view_files did not come (their plugin.yaml is in it)")
         self.assertGreaterEqual(len(self.files), 73)

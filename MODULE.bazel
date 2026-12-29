@@ -163,6 +163,15 @@ local_path_override(
     path = "plugins/settings",
 )
 
+# In a repository of its own; here for the settings' own test, which runs beside the real plugin (tests/node-plugin). It is built with
+# this tree, not with the ivx-hmi that it names.
+bazel_dep(name = "google", version = "0.1.0", dev_dependency = True)
+git_override(
+    module_name = "google",
+    commit = "8126529999f2fd1a6d9c1af8f530fbd68028bb46",
+    remote = "https://github.com/ivx-dev/ivx-plugin-google.git",
+)
+
 bazel_dep(name = "timers", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "timers",

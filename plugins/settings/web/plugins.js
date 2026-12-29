@@ -127,7 +127,7 @@ function sources(ui) {
 export const listed = id => id === "market" || id === "updates"
 export const subjects = [market, updates, ...Object.keys(Kinds).map(kind)]
 
-// ---- the person's Google account: what its plugin says of it (plugins/google, its page's state). It reads the calendar and the tasks; a sign-in is made
+// ---- the person's Google account: what its plugin says of it (ivx-plugin-google: its page's state). It reads the calendar and the tasks; a sign-in is made
 // elsewhere, so there is no button for one.
 const Account = {
     "no sign-in": ["Nobody is signed in to Google in this car.", "The calendar and the tasks stay empty."], ended: ["The Google sign-in has ended.", "The calendar and the tasks went with it."],
