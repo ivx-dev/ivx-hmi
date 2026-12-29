@@ -45,6 +45,9 @@ Canvas {
         microphone: [microphone, ""],
         microphone_off: [microphone + "M4 4l16 16", ""],
         keypad: ["", [4, 9, 14].map(y => [6.5, 12, 17.5].map(x => round(x, y, 0.6)).join("")).join("") + round(12, 19, 0.6)],
+        navigation: ["M20.5 3.5L13 20.5l-2-7.5-7.5-2z", ""],
+        car: ["M5 11.5L7 5h10l2 6.5" + box(3, 11.5, 18, 6.5, 1.5) + "M6 18v2.5M18 18v2.5", round(7.5, 14.8, 0.4) + round(16.5, 14.8, 0.4)],
+        mirrored: ["M12 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2" + box(15, 11, 6.5, 10, 1.5), ""],    // a phone and the car's screen
         app: [round(12, 12, 1.6), ""]
     })
     onPaint: {
