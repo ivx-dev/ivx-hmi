@@ -187,7 +187,14 @@ int main(int argc, char** argv) {
     const int found = Rig::pid(radio), calls = server.calls;
     mpd.forget();
     CHECK(::kill(found, SIGKILL) == 0 && anew(found) && wait([&] { return state()["name"] == "Blue Wave 2" && state()["state"] == "playing"; }, 15000));
-    CHECK(state()["liked"].toArray().contains(wave) && mpd.heard().find("http://wave.example/2") != std::string::npos && server.calls == calls);
+    // Each on its own: once in a while one of them is not so after the restart (seen 1 run of 8 under load), and which is not known yet.
+    CHECK(state()["liked"].toArray().contains(wave));
+    CHECK(mpd.heard().find("http://wave.example/2") != std::string::npos);
+    if (server.calls != calls) {
+        const std::lock_guard held(lock);
+        qCritical() << "the directory was asked anew:" << QString::fromStdString(asked.substr(0, asked.find("\r\n")));
+    }
+    CHECK(server.calls == calls);
     directory = false;
     // What is being typed stays, also when the radio changes meanwhile.
     CHECK(page(card + "querySelector('form button').textContent", "Find") && finger("Find a station by its name"));
