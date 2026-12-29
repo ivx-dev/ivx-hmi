@@ -36,6 +36,12 @@ int main(int argc, char** argv) {
     CHECK(right && said.contains("SCREEN_NOT_SEEN"));
     std::puts("PASS NS-03 not while the car drives, no such application, and a shell that hangs: each is told as it is");
 
+    // Switched off, while its process runs on, so that nothing but IVI Core's own node can tell her.
+    CHECK(write(rig.root + "/switched-off", "counter\n") && core.ask("replace counter") == "ok");
+    CHECK(Rig::wait([&] { return rig.log("plugin_switched").join("").contains("counter"); }, 5000));
+    CHECK(QFile::remove(rig.root + "/switched-off") && core.ask("replace counter") == "ok" && Rig::wait([&] { return rig.log("plugin_switched").size() == 2; }, 5000));
+    std::puts("PASS NS-05 a plugin is switched off and on: she is told, and asks which are off");
+
     rig.core.reset();
     CHECK(Rig::wait([&] { return !rig.log("plugin_unloaded").isEmpty(); }));
     CHECK(rig.startCore() && rig.attached(2));

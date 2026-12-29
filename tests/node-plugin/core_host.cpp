@@ -12,6 +12,7 @@
 //   fold NAME yes|no     its pane is folded away, or back
 //   home WIDTH           every plugin's card as Home places them: "NAME Y HEIGHT|..."
 //   process NAME         {stopped, failures, overMemory} as the supervisor has it; "unknown"
+//   replace NAME         ok: read anew, as the installer has it done (ivx-plugins), or why not
 //   nina NAME            why Nina does not take it, or nothing
 //   restart NAME         asks the supervisor to start it again
 //   see NAME             {available, link, start, revision, state} of what its view is given
@@ -40,6 +41,7 @@
 #include "Registry.h"
 #include "Fonts.h"
 #include "HomeColumn.h"
+#include <memory>
 #include <QDateTime>
 #include <QFile>
 #include <QFontInfo>
@@ -260,6 +262,11 @@ int main(int argc, char** argv) {
             const auto* p = core.process(name);
             if (!p) return "unknown";
             return QJsonDocument(QJsonObject{{"stopped", p->stopped}, {"failures", int(p->failures)}, {"overMemory", p->overMemory}}).toJson(QJsonDocument::Compact);
+        }
+        if (w[0] == "replace") {
+            const auto why = std::make_shared<QString>("no answer");
+            core.replace(name, [why](const QString& is) { *why = is.isEmpty() ? "ok" : is; });
+            return QTest::qWaitFor([&] { return *why != "no answer"; }, 15000), *why;
         }
         if (w[0] == "nina") return core.ninaRefuses(name);
         if (w[0] == "parked") return core.allowTyping(standing = name == "yes"), "ok";
