@@ -41,7 +41,7 @@ Install; "Add plugins" leads there. Every plugin opened has the same at its head
 stays installed); Update; Uninstall, which is asked twice. What comes with the car (`removable: false`) has neither the switch nor Uninstall. What is pressed goes to IVI Core with the plugin's name, and from
 there to `ivx-plugind`; what came of it is said at the plugin.
 
-Marketplace and Updates, opened, ask for the list anew (`market_refresh`), once in three minutes at the most, and show the old one meanwhile. Their head says how old it is, or why no
+Marketplace and Updates, opened, ask for the list anew (`market_refresh`), once in three minutes at the most, and show the old one meanwhile; within them they show what the car has by now, and another address is asked at once. Their head says how old it is, or why no
 newer one came. The marketplace does not tell when it was last asked, so the age is as this page saw it.
 
 Google has a subject among Nina's: the person's account, as the plugin says it (`settings_of` has its `state` and may `call` what its page may, ivi-core/README.md).

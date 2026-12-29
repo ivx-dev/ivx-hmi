@@ -582,6 +582,28 @@ int main(int argc, char** argv) {
     CHECK(core.ask("parked no") == "ok" && says("document.querySelector('input').disabled", "true"));
     std::puts("PASS NS-27 the development door: an http(s) address sets a second marketplace, which stands there with Remove; refused, it says why; without the door there is no field for one");
 
+    // Opened again within three minutes: what the car has by now is shown without asking the marketplace; another address, set elsewhere, is asked at once.
+    {
+        QJsonValue before;
+        {
+            const std::lock_guard lock(shop.mutex);
+            before = shop.now["plugins"];
+        }
+        const int since = shop.refreshed;
+        CHECK(js("T.go('Marketplace')") == "ok" && js("T.go('Car')") == "ok" && js("!!T.tile('lately')") == "false");
+        const int now = shop.refreshed;
+        CHECK(now <= since + 1);
+        shop.tell({{"valid", true}, {"plugins", QJsonArray{offer("lately", "1.0.0")}}});
+        CHECK(js("T.go('Marketplace')") == "ok" && says("!!T.tile('lately')", "true") && shop.refreshed == now && js("T.go('Car')") == "ok");
+        shop.tell({{"source", QJsonObject{{"server", "https://lab.example/other"}, {"number", 0}, {"valid", false}}}});
+        CHECK(js("T.go('Updates')") == "ok" && rig.wait([&] { return shop.refreshed == now + 1; }));
+        CHECK(says("T.head()", "Checked just now Check again") && js("T.go('Car')") == "ok" && js("T.go('Updates')") == "ok");
+        pause(500);
+        CHECK(shop.refreshed == now + 1);   // asked once, not at each opening
+        shop.tell({{"source", QJsonObject{{"server", ""}, {"number", 0}, {"valid", false}}}, {"valid", false}, {"plugins", before}});
+    }
+    std::puts("PASS NS-39 opened again within three minutes, the Marketplace and Updates show what the car has by now, and ask another address at once");
+
     // On the screen and touched by nobody it draws nothing, asks for the plugins only when one of them changed, and needs no more memory: a full
     // collection once it has asked or drawn, every 30 s at the most (WebPages.cpp, bugs.md #16).
     const auto uses = [&] { return Rig::run("/bin/sh", {"-c", "grep RssAnon /proc/" + Rig::renderers().value(0) + "/status | tr -dc 0-9"}).second.toInt(); };

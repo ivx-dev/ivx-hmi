@@ -15,7 +15,7 @@ KEPT = "plugins/common/Kept.cc"
 FEEDS = "plugins/feeds/apps/FeedsPlugin/impl/FeedsPlugin_handlers.cc"
 WATCH = "ivi-core/node/SupervisorWatch.cc"
 SETTINGS, SETTINGS_VIEW = "plugins/common/Settings.h", "plugins/common/SettingsView.h"
-SYSTEM, HERS, OWN, PAGE, PAGE_LOOK = (f"plugins/settings/web/{name}" for name in ("system.js", "hers.js", "plugins.js", "page.js", "settings.html"))
+SYSTEM, HERS, OWN, PAGE, DATA, PAGE_LOOK = (f"plugins/settings/web/{name}" for name in ("system.js", "hers.js", "plugins.js", "page.js", "data.js", "settings.html"))
 COUNTER = "tests/plugins/counter/apps/CounterPlugin/impl/CounterPlugin_handlers.cc"
 M = [
  (COUNTER, "a plugin that never attaches", "    s.attach = ", "    if (false) s.attach = "),
@@ -45,6 +45,8 @@ M = [
  (OWN, "the settings: a plugin is removed at the first press", "ui.sure === one.name ? button", "true ? button"),
  (OWN, "the settings: a switched off plugin is asked for as on", "one.name, one.off)} ${off(", "one.name, !one.off)} ${off("),
  (PAGE, "the settings: the Marketplace does not ask for its list by itself", "listed !== one.id) freshen()", "listed !== one.id) {}"),
+ (DATA, "the settings: opened again soon, the Marketplace shows an older answer", "        await look(true)\n", ""),
+ (DATA, "the settings: another address waits its three minutes", "address() === of || ", "true || "),
  (PAGE, "the settings: the dial stays at the end of a subject", "    if (next) open(next.id)\n", ""),
  (PAGE, "the settings: what is typed is taken by what comes meanwhile", "if (held || field()) return", "if (held) return"),
  (PAGE, "the settings: the field stays under the keys", "    card.dataset.typing = \"\"\n", ""),

@@ -157,11 +157,18 @@ export async function change(what, name = "") {
     if (what === "refresh" && end?.what === what) { asked(end); changed() }
     return end?.what === what && (end.name ?? "") === name && !end.done ? end.said : ""
 }
-// The marketplace's list is looked at, so it is asked for anew, once in three minutes at the most: the old one is shown meanwhile.
-let fresh = -Infinity
-export function freshen() {
-    if (!data.shop.there || data.shop.doing?.what || performance.now() - fresh < 180000) return
+// The marketplace's list is looked at, so it is asked for anew, once in three minutes at the most: the old one is shown meanwhile. Within them the car is
+// asked what it has by now, for its timer or somebody else may have changed that; and another address is asked at once.
+const address = () => data.shop.source?.server ?? ""
+let fresh = -Infinity, of = ""
+export async function freshen() {
+    if (!data.shop.there || data.shop.doing?.what) return
+    if (performance.now() - fresh < 180000) {
+        await look(true)
+        if (address() === of || data.shop.doing?.what) return
+    }
     fresh = performance.now()
+    of = address()
     change("refresh")
 }
 export async function restart(name) {
