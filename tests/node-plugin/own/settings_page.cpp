@@ -514,11 +514,15 @@ int main(int argc, char** argv) {
     CHECK(says("swsaid()", "ivx-1.5.0 is ready to install|Update||") && js("reads").toInt() > first);
     tap();
     CHECK(says("swsaid()", "Downloading ivx-1.5.0\u2026|Update off||"));
-    js("ucm({step: 'installing'})");
+    js("ucm({step: 'installing', reason: 'waiting for the call to end'})");
+    CHECK(says("swsaid()", "Waits for the call to end|Update off||"));
+    js("ucm({reason: 'waiting for the car to be parked'})");
+    CHECK(says("swsaid()", "Waits for the car to be parked|Update off||"));
+    js("ucm({reason: ''})");
     CHECK(says("swsaid()", "Installing ivx-1.5.0. Do not switch the car off.|Update off||"));
     js("ucm({step: 'done', runs: 'ivx-1.5.0', offered: ''})");
     CHECK(says("swsaid()", "Updated to ivx-1.5.0|Check for update||") && still());
-    std::puts("PASS NS-18 Check, then Update of what is offered: while a step is under way the button is off and the card asks every 2 s, then no more");
+    std::puts("PASS NS-18 Check, then Update of what is offered: while a step is under way the button is off and the card asks every 2 s, then no more; while the car waits before it lays, it says for what");
 
     js("ucm({step: 'offered', offered: 'ivx-1.6.0', parked: 'false'})");
     js("reread()");

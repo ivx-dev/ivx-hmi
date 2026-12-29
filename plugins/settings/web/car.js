@@ -386,7 +386,8 @@ const Said = {
     checking: () => "Asking for an update…",
     offered: s => `${s.offered} is ready to install`,
     downloading: s => `Downloading ${s.offered}…`,
-    installing: s => `Installing ${s.offered}. Do not switch the car off.`,
+    // Before it lays anything the car waits, and UCM's reason says for what (ivx-bundle's parked: "waiting for the call to end")
+    installing: s => /^waiting for ./.test(s.reason || "") ? `Waits ${s.reason.slice("waiting ".length)}` : `Installing ${s.offered}. Do not switch the car off.`,
     done: s => `Updated to ${s.runs}`,
     failed: s => `The update did not go in: ${s.reason}. The car runs ${s.runs}.`,
     no_server: s => `The update server cannot be reached: ${s.reason}`,
