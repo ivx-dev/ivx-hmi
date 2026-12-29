@@ -187,7 +187,10 @@ local_path_override(
     path = "plugins/videos",
 )
 
-bazel_dep(name = "screen", version = "0.1.0", dev_dependency = True)
+# Not a dev dependency: IVI Core links its node (ivi-core/node), and a plugin of its own repository builds IVI Core for its tests
+# (tests/node-plugin/README.md). A module that depends on ivx_hmi overrides it from the same commit as ivx_hmi:
+#     git_override(module_name = "screen", commit = <ivx_hmi's>, remote = <ivx-hmi>, strip_prefix = "plugins/screen")
+bazel_dep(name = "screen", version = "0.1.0")
 local_path_override(
     module_name = "screen",
     path = "plugins/screen",

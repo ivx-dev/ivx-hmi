@@ -71,3 +71,35 @@ address in the entry (`nodes`) is what IVI Core finds it by.
 A stand-in for a system part goes into `FAKES` in `BUILD.bazel`; `beside` names plugins that run next to it.
 
 `mutate.py` puts faults in, one at a time, that these tests must see. `tdb_check.py` reads the radio with Theia's `tdb`.
+
+## A plugin outside
+
+A plugin in a repository of its own runs the same rig, from its pin of ivx-hmi: the general check and the host of IVI Core
+(`:rig`) as they are built here, and its own checks built as this tree's are (`own_checks`). Its views are held to the car's
+palettes as this tree's are (`//tests/theme:plugin_look.bzl`), and its `plugin.yaml` to the schema (`//tests/protocol:native`).
+In its `tests/BUILD.bazel`, for a plugin `example` whose process is `ExamplePlugin`:
+
+```python
+load("@ivx_hmi//tests/node-plugin:plugins.bzl", "node_plugin", "own_checks")
+load("@ivx_hmi//tests/theme:plugin_look.bzl", "plugin_look_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+own_checks(name = "own", srcs = glob(["own/*.cpp"]), fakes = ["//standin:FakeService.h"])
+
+node_plugin("example", "Example", nina = True)
+
+plugin_look_test(name = "look_test", plugin = "example", views = "//:view_files", allow = "look.allow")
+
+sh_test(
+    name = "schema_test",
+    srcs = ["@ivx_hmi//tests/plugin:run.sh"],
+    args = ["$(rootpath @ivx_hmi//tests/protocol:native)", "$(rootpath @ivx_hmi//protocol:plugin.schema.json)", "$(rootpath //:plugin.yaml)"],
+    data = ["//:plugin.yaml", "@ivx_hmi//protocol:plugin.schema.json", "@ivx_hmi//tests/protocol:native"],
+)
+```
+
+`@example` is the plugin's own module there; IVI Core links the screen's node, so that module also overrides `screen` from the
+same commit as `ivx_hmi` (`strip_prefix = "plugins/screen"`, MODULE.bazel). What the rig offers outside (`:rig`, `:rig_headers`,
+`:rig_core`, `CMakeLists.txt`, the theme's and the schema's checks) is `testonly`: no package and no plugin can link it.
+`protocol/` and `plugins/INTERFACE` say nothing of it. By hand with Nina, from a checkout of ivx-hmi:
+`scripts/with-nina example /path/to/its/repository` runs its `//tests:example_with_nina` (and its own, as here) there.

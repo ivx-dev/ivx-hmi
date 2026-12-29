@@ -10,12 +10,16 @@
   4.5:1, words on the accent (and on the catalog's red and green) 4.27:1, a caution's words 4.27:1, a link 3:1 (it is underlined
   or otherwise marked: never colour alone).
 - Theme.qml, Look.qml and ivx.js have Solarized's values, the same for the same role.
-- live-look.js, Live's cards in the car's palettes, is the same in every plugin that has it.
+- live-look.js, Live's cards in the car's palettes, is the same in every plugin that has it, and as tests/theme/live-look.js
+  (pages.py: a plugin of a repository of its own is held to the same, by plugin_look.bzl).
 """
 import pathlib
 import re
 import sys
 import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pages  # noqa: E402
 
 SOLARIZED = {"base03": "#002b36", "base02": "#073642", "base01": "#586e75", "base00": "#657b83", "base0": "#839496", "base1": "#93a1a1",
              "base2": "#eee8d5", "base3": "#fdf6e3", "yellow": "#b58900", "orange": "#cb4b16", "red": "#dc322f", "magenta": "#d33682",
@@ -179,28 +183,17 @@ class Pages(unittest.TestCase):
             self.assertEqual(set(given), set(want) | {"shadow", "clear"})
 
     def test_own_pages(self):
-        own = [f for f in FILES if f.suffix in (".js", ".html") and f.parent.name in ("web", "template-web") and "live" not in f.parts and f.name != "ivx.js"]  # ivx.js: the palettes
+        own = pages.own(FILES)
         self.assertGreaterEqual(len(own), 14)
-        for f in own:
-            for n, line in enumerate(f.read_text().splitlines(), 1):
-                code = re.sub(r"//.*|/\*.*?\*/", "", line) if f.suffix == ".js" else line
-                if f.name == "live-look.js":    # its one colour, the halo behind words on a picture (plugin_colours.allow)
-                    code = code.replace("--ivx-shadow: rgba(0, 0, 0, .65);", "")
-                self.assertIsNone(WEB_COLOUR.search(code), f"{f.parent.parent.name}/{f.name}:{n}: a colour of its own: {line.strip()}")
+        faults = pages.colours(own)
+        self.assertEqual(faults, [], "\n" + "\n".join(faults))
 
     def test_live_look_the_same(self):
+        """And the same as tests/theme/live-look.js, which a plugin of a repository of its own is held to (pages.py)."""
         copies = [f for f in FILES if f.name == "live-look.js"]
         self.assertEqual(len(copies), 6)    # settings, agenda, timers, web_radio, weather, videos
-        self.assertEqual(len({f.read_text() for f in copies}), 1, "live-look.js differs between plugins: copy settings' to the others")
-        self.assertNotIn("#", re.sub(r"//.*", "", copies[0].read_text()))
-
-    def test_words_on_a_picture(self):
-        """Words on a picture: accent-text with a dark halo, by day and night alike, and nothing of ours over the picture."""
-        text = next(f for f in FILES if f.name == "live-look.js").read_text()
-        self.assertIn(".bg::after { background: none !important; }", text)
-        self.assertRegex(text, r"ha-card:has\(> \.bg > img\) \{ --ivx-text: var\(--ivx-accent-text\);")
-        self.assertRegex(text, r"--ivx-shadow: rgba\(0, 0, 0, \.65\); \}")
-        self.assertNotRegex(text, r"\.bg::after \{[^}]*(gradient|veil)")
+        faults = pages.looks(copies)
+        self.assertEqual(faults, [], "\n" + "\n".join(faults))
 
 
 if __name__ == "__main__":

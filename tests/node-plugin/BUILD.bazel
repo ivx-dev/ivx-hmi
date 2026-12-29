@@ -1,20 +1,15 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
-load(":plugins.bzl", "home_test", "node_plugin")
+load(":plugins.bzl", "home_test", "node_plugin", "own_checks")
 
-# What the plugins' own checks need of their plugins: stand-ins for system parts.
-FAKES = [
-    "//plugins/common:net/Server.h",
-    "@feeds//news:Press.h",
-    "@weather//standin:FakeMet.h",
-    "@web_radio//radio:FakeMpd.h",
-]
-
+# The rig, for this tree's plugins and for a plugin of its own repository alike (README.md, "A plugin outside"): the general
+# check and the host of IVI Core, and what a plugin's own check is built with. For tests only: testonly, so that no package
+# or plugin links any of it.
 qt_build(
-    name = "native",
+    name = "rig",
     testonly = True,
-    srcs = glob(["*.cpp", "*.h", "own/*.cpp"]) + FAKES + [
+    srcs = glob(["*.cpp", "*.h"]) + [
         "//ivi-core:headers",
         "//ivi-core:ivi-core",
         "//ivi-core/node:libcore_node",
@@ -25,14 +20,49 @@ qt_build(
         "//tests/plugin:Support.h",
         "@noble_yaml//:ROOT",
     ],
-    outs = ["core_host", "plugin_check"] + [f[len("own/"):-len(".cpp")] + "_check" for f in glob(["own/*.cpp"])],
+    outs = ["core_host", "plugin_check"],
     args = " ".join([
+        "-DRIG=ON",
         "-DCORE_NODE=$$top/$(execpath //ivi-core/node:libcore_node)",
         "-DCORE_WEB=$$top/$(execpath //ivi-core/web)",
-        "\"-DFAKES=" + ";".join(["$$top/$$(dirname $(execpath %s))" % f for f in FAKES]) + "\"",
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
     ]),
+    visibility = ["//visibility:public"],
+)
+
+# What a plugin's own check (own/NAME.cpp) includes of the rig: Rig.h and what it needs.
+filegroup(
+    name = "rig_headers",
+    testonly = True,
+    srcs = glob(["*.h"]) + ["//ivi-core:headers", "//tests/audiod:Fixture.h", "//tests/plugin:Support.h"],
+    visibility = ["//visibility:public"],
+)
+
+# IVI Core's library, which an own check links, as the rig's.
+filegroup(
+    name = "rig_core",
+    testonly = True,
+    srcs = ["//ivi-core:ivi-core"],
+    visibility = ["//visibility:public"],
+)
+
+# The project the rig and the own checks are built by.
+exports_files(["CMakeLists.txt"], visibility = ["//visibility:public"])
+
+# What the plugins' own checks need of their plugins: stand-ins for system parts.
+FAKES = [
+    "//plugins/common:net/Server.h",
+    "@feeds//news:Press.h",
+    "@weather//standin:FakeMet.h",
+    "@web_radio//radio:FakeMpd.h",
+]
+
+# This tree's plugins' own checks, own/NAME.cpp as :NAME_check, built as a plugin outside builds its own.
+own_checks(
+    name = "own",
+    srcs = glob(["own/*.cpp"]),
+    fakes = FAKES,
 )
 
 # A plugin's line here is all it needs for the general check (README.md).

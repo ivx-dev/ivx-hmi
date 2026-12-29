@@ -22,10 +22,13 @@ FILES = [
 py_test(
     name = "theme_test",
     size = "small",
-    srcs = ["theme_test.py"],
+    srcs = ["pages.py", "theme_test.py"],
     args = ["$(rootpaths %s)" % f for f in FILES],
-    data = FILES,
+    data = FILES + ["live-look.js"],
 )
+
+# The same rules for a plugin of a repository of its own (plugin_look.bzl): for tests only, as theirs load them.
+exports_files(["live-look.js", "pages.py", "plugin_colours_test.py", "plugin_look_test.py"], visibility = ["//visibility:public"])
 
 # No colour written in a plugin (ivx-docs IVX_Invariants INV-3): every plugin module of MODULE.bazel, and the templates. Exceptions
 # only in plugin_colours.allow, each with its count and its reason.

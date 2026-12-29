@@ -32,6 +32,8 @@ qt_build(
         "@noble_yaml//:ROOT",
     ],
     outs = ["schema_check"],
+    # For tests only: a plugin of a repository of its own checks its plugin.yaml with it (tests/node-plugin/README.md).
+    visibility = ["//visibility:public"],
     args = " ".join([
         "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
         "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
