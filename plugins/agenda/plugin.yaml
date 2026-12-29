@@ -1,6 +1,6 @@
 name: agenda
 id: 13                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.1             # Nina says the same
+version: 0.1.2             # Nina says the same
 category: services/google
 description: what is in your calendar for the next two days
 avatar: avatar.webp
@@ -19,4 +19,4 @@ view:
     - {id: calendar, name: Calendar, icon: calendar}
     - {id: todo, name: To-do, icon: todo}
     - {id: notes, name: Notes, icon: notes}
-  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: stays, reach: full}]      # opens with all that is free; two fingers to the left: at the left

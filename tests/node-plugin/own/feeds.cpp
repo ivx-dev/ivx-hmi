@@ -99,6 +99,12 @@ int main(int argc, char** argv) {
     CHECK(core->ask("mode night") == "ok" && rig.show(feeds, "full"));
     std::puts("PASS FE-09 it has no picture behind it; its words are in the mode's ink by day and by night, without an edge, and read");
 
+    // In the left window, where two fingers bring it (system-ui, UI-PR-16): the same page, as wide as that window.
+    CHECK(rig.show(feeds, "pane") && core->ask("size feeds 455 400") == "ok");
+    for (const QString mode : {"day", "night"}) CHECK(core->ask("mode " + mode) == "ok" && pictured("pane", mode) && inks("pane", mode, 12));
+    CHECK(core->press("feeds", key("Trains run again")) && core->says("feeds", "feeds.title", "Trains run again") && core->press("feeds", "feeds.back"));
+    std::puts("PASS FE-10 in the left window it is the same page, and a story opens there");
+
     CHECK(rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings() == read && titles().size() == 5; }) && rig.show(feeds, "full"));

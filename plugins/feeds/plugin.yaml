@@ -1,6 +1,6 @@
 name: feeds
 id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.1
+version: 0.2.2
 category: services/information
 description: the news of four publishers, as they publish it
 avatar: avatar.webp
@@ -25,3 +25,4 @@ view:
   presentations:
     - {id: full, kind: full}
     - {id: card, kind: card, compact: true}
+    - {id: pane, kind: pane, folded: stays, reach: full}      # opens with all that is free; two fingers to the left: at the left

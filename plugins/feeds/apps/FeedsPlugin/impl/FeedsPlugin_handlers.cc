@@ -166,7 +166,7 @@ void FeedsPlugin::init(FeedsPluginState& s) {
     s.news->choose(chosen(s));
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<FeedsPage>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.2.1", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.2.2", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     if (!s.net.watching()) rt::process_logger().warn(s.net.why());  // once a start: it asks again by time only

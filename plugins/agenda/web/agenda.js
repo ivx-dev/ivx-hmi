@@ -2,7 +2,7 @@
 // that is made of her node's state. Opened, it has three views too: her calendar, her to-do list and her notes, Live's own panels,
 // over her node in the car (/-/nina.js). Which one is shown the top bar says, as ivx.view (IVX-HMI-BAR); the page has no buttons
 // for them, and none to close them.
-const full = ivx.kind === "full"
+const full = ivx.kind !== "card"      // in the middle, or in the left window
 const OnHome = 3    // so many on Home; the line in the Frame's head has how many there are
 const Panels = [   // as Live's page has them (nina-pages.js)
     {name: "calendar", title: "Calendar: her calendar, a week", icon: "mdi:calendar-month", card: ["nina-calendar-card", {}]},

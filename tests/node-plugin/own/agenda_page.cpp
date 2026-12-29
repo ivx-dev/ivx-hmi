@@ -171,6 +171,15 @@ int main(int argc, char** argv) {
     CHECK(process.size() == 1 && rig.wait([&] { const auto now = Rig::renderers(); return now.size() == 1 && now != process; }, 15000));
     CHECK(says("ivx.available", "true") && !words.isEmpty() && rig.wait([&] { return core.ask("text agenda agenda.line") == words; }));
     std::puts("PASS AG-09 a small card on Home counts as nobody looking: its process is a new one, its line the same");
+    // In the left window, where two fingers bring it (system-ui, UI-PR-16): the same page, not cut at the side.
+    CHECK(write(file, many) && rig.show(mine, "pane") && core.ask("size agenda 455 400") == "ok" && says(rows + "?.length", "12") && says("innerWidth < 455", "true"));
+    CHECK(says("document.documentElement.scrollWidth <= innerWidth", "true"));
+    for (const char* mode : {"day", "night"}) {
+        CHECK(core.ask(QString("mode ") + mode) == "ok");
+        QTest::qWait(500);
+        CHECK(core.ask(QString("grab agenda agenda-pane-") + mode) == "ok");
+    }
+    std::puts("PASS AG-12 in the left window it is the same page, as wide as that window");
     CHECK(rig.supervisor->end());
     return 0;
 }
