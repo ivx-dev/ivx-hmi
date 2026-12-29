@@ -57,7 +57,7 @@ struct Plugin {
         });
         process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         process.start(Program, QStringList{QString::number(id), start} + more);
-        if (!QTest::qWaitFor([this] { return ready; }, 5000)) qFatal("no plugin %d %s", id, qPrintable(start));
+        if (!comesUp(process, "plugin", [this] { return ready; }, [this] { return answers.join('\n'); })) qFatal("no plugin %d %s", id, qPrintable(start));
     }
     ~Plugin() { kill(); }
     void kill() {
@@ -117,7 +117,7 @@ struct PagePlugin {
         });
         process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         process.start(program, {"4"});
-        if (!next("ready")) qFatal("no page plugin");
+        if (!comesUp(process, "page plugin", [this] { return !lines.isEmpty(); }, [] { return QByteArray(); }) || !next("ready")) qFatal("no page plugin");
     }
     ~PagePlugin() {
         process.kill();
@@ -207,15 +207,15 @@ int main(int argc, char** argv) {
     {
         Service real(argv[2], root);
         real.launch();
-        CHECK(QTest::qWaitFor([&] { return QFile::exists(real.socket); }, 10000));
+        CHECK(real.comes([&] { return QFile::exists(real.socket); }));
         Plugin radio(1, "a"), stranger(9, "a");
-        CHECK(QTest::qWaitFor([&] { return radio.reason("renew 1") == UnknownLease; }, 3000));
+        CHECK(real.comes([&] { return radio.reason("renew 1") == UnknownLease; }));
         CHECK(stranger.request("mpd", Gain).reason == UnknownPlugin);
         CHECK(radio.seat("3000 500", false) == NotDetermined);  // no microphone here knows, and no stand-in was asked for
         CHECK(installAudio(root + "/second"));
         Service second(argv[2], root + "/second");
         second.launch();
-        CHECK(QTest::qWaitFor([&] { return second.errors.contains("another audio service has the plugins' address"); }, 5000));
+        CHECK(second.comes([&] { return second.errors.contains("another audio service has the plugins' address"); }));
         CHECK(QFile::exists(second.socket));  // its socket is there all the same
         for (auto* s : {&second, &real}) {
             s->process->terminate();

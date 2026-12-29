@@ -37,6 +37,18 @@ def wait(true, seconds, what):
         time.sleep(0.1)
 
 
+def up(process, name, says, what):  # its start is no measurement: the limit is only for what never comes
+    end = time.time() + 60
+    while says not in text(name):
+        ended = process.poll()
+        if says in text(name):
+            return
+        if ended is not None or time.time() > end:
+            how = "not up after 60 s, still running" if ended is None else f"it ended with {ended}"
+            sys.exit(f"FAIL no {what}: {how}; its last output:\n{text(name)[-2000:]}\nlogs in {tmp}")
+        time.sleep(0.1)
+
+
 def worker(name, program, nodes, **env):
     return dict(name=name, type="worker", restart="permanent", shutdown=1000, start_cmd=[program], env=env,
                 nodes=[dict(name=n, reporting=True, tipc_type=t, tipc_instance=i) for n, t, i in nodes])
@@ -51,8 +63,8 @@ try:
             worker("web_radio", radio, [("web_radio_plugin", "0xd0495301", "1")], IVX_MPD_SOCKET=str(tmp / "mpd"))]
     (tmp / "executor.json").write_text(json.dumps(dict(name="root", machine="m", strategy="one_for_one", max_restarts=5, max_seconds=5, children=[
         dict(name="app", strategy="one_for_one", max_restarts=5, max_seconds=5, children=tree)])))
-    start([supervisor], "supervisor", env=dict(env, THEIA_SUPERVISOR_MANIFEST=str(tmp / "executor.json"), THEIA_INSTALL_DIR=str(tmp), THEIA_ROOT_DIR=str(tmp)))
-    wait(lambda: "[#web_radio_plugin] up" in text("supervisor"), 10, "no radio")
+    root = start([supervisor], "supervisor", env=dict(env, THEIA_SUPERVISOR_MANIFEST=str(tmp / "executor.json"), THEIA_INSTALL_DIR=str(tmp), THEIA_ROOT_DIR=str(tmp)))
+    up(root, "supervisor", "[#web_radio_plugin] up", "radio")
     version = next(line.split()[1] for line in (here / "plugins/web_radio/plugin.yaml").read_text().splitlines() if line.startswith("version:"))
     place = tmp / "plugins/web-radio/view/x86_64" / version
     place.mkdir(parents=True)
@@ -61,7 +73,7 @@ try:
     (tmp / "plugins/web-radio/plugin.yaml").write_text((here / "plugins/web_radio/plugin.yaml").read_text().replace(", audio-focus/1", "").split("system:")[0]
                                                        + "view:" + (here / "plugins/web_radio/plugin.yaml").read_text().split("view:")[-1])
     core = start([core_host, str(tmp / "plugins"), str(tmp / "services")], "core", stdin=subprocess.PIPE, env=dict(env, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", THEIA_TRACE="1"))
-    wait(lambda: "listening" in text("core"), 10, "no IVI Core")
+    up(core, "core", "listening", "IVI Core")
     start(tdb("tracecat"), "records", env=env)
     for kind in ("CAST_IN", "CALL_OUT"):  # what comes in, with its content, and the answers
         said = subprocess.run(tdb("trace", "web_radio_plugin", kind), env=env, capture_output=True, text=True, timeout=40)

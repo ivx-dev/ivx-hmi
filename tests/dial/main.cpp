@@ -97,14 +97,18 @@ public:
         });
         connect(from, &QProcess::finished, this, [this] { offer.lost(); paint(); });
         from->start(program_, {session});
-        return from->waitForStarted(3000);
+        return from->waitForStarted(StartLimit);
     }
     void tell(const QByteArray& what) { process_->write(what + "\n"); }
-    bool says(const QByteArray& what) {  // and it has been heard
+    bool says(const QByteArray& what, int ms = 3000) {  // and it has been heard
         const auto before = came.size();
         tell(what);
-        return QTest::qWaitFor([&] { return came.size() == before + 1; }, 3000);
+        if (QTest::qWaitFor([&] { return came.size() != before || ended(); }, ms) && came.size() == before + 1) return true;
+        qCritical() << "the Presenter does not say" << what << (ended() ? "it has ended:" : "it runs;") << process_->exitStatus() << process_->exitCode();
+        return false;
     }
+    // Its first word: until then it may still be starting, which is no measurement. Below run.sh's 30 s.
+    static constexpr int StartLimit = 20000;
     qint64 pid() const { return process_->processId(); }
     bool ended() const { return process_->state() == QProcess::NotRunning; }
     // L8 decides about a view: its choice is open from then on.
@@ -298,7 +302,7 @@ public:
         const auto pressed = [&] { const int n = nina.presses; return QTest::qWaitFor([&] { return nina.presses == n + 1; }, 2000); };
 
         // The view first, then the decision.
-        CHECK(nina.start("one") && nina.says("show") && nina.shown().isEmpty());
+        CHECK(nina.start("one") && nina.says("show", Presented::StartLimit) && nina.shown().isEmpty());
         touch({50, 150});
         CHECK(stays("101.1 MHz") && nina.presses == 0);
         CHECK(nina.tellDecision(nina.decide(nina.of(1), {"home", "lake"})) && nina.shown() == "home lake");
@@ -345,7 +349,7 @@ public:
         std::puts("PASS PLT-COM-T03 native survival: with the Presenter hung and with it dead a turn of the dial tunes the radio, once, and is shown");
 
         // There again.
-        CHECK(nina.start("two") && nina.says("show") && nina.shown().isEmpty());
+        CHECK(nina.start("two") && nina.says("show", Presented::StartLimit) && nina.shown().isEmpty());
         CHECK(!nina.tellDecision(before) && nina.shown().isEmpty());
         CHECK(nina.tellDecision(nina.decide(nina.of(1, "one"), {"home", "lake"})) && nina.shown().isEmpty());  // about the dead one's
         CHECK(nina.tellDecision(nina.decide(nina.of(1, "two"), {"home", "lake"})) && nina.shown() == "home lake");

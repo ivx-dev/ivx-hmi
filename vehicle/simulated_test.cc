@@ -61,6 +61,7 @@ int main(int, char** argv) {
     start();
     CHECK(seated(nobody, nullptr, [] {}));  // before there is a Databroker, and not what the file says
     itself.start();
+    CHECK(itself.up());
     test::Provider provider(itself);
     uint64_t first = 0, second = 0, third = 0;
     const std::string driver_in = "simulated|driver_seat taken|front_seat empty|rear_seat ?";

@@ -61,6 +61,7 @@ int main(int, char** argv) {
     };
 
     databroker->start();
+    CHECK(databroker->up());
     test::Provider provider(*databroker);
     CHECK(provider.number(Cabin, 21.5f));  // before anybody listens
     auto broker = listener(databroker->data + "/reader.token");
@@ -88,6 +89,7 @@ int main(int, char** argv) {
         databroker->end(signal);
         CHECK(within(1000, [&] { return !broker->now()[0] && !broker->now()[1]; }) && within(2500, [&] { return says("lost"); }));
         databroker->start();
+        CHECK(databroker->up());
         CHECK(within(8000, [&] { return says("reading 6 of 8"); }) && !broker->now()[0]);
         CHECK(within(5000, [&] { return provider.number(Cabin, 23.f) && (std::this_thread::sleep_for(100ms), broker->now()[0] == 23.f); }));
     }
@@ -136,6 +138,7 @@ int main(int, char** argv) {
         databroker->end(SIGKILL);
         databroker->open = true;
         databroker->start();
+        CHECK(databroker->up());
         const std::vector<ivx::vehicle::Row> rows{
             {"Vehicle.Cabin.HVAC.IsAirConditioningActive", Kind::Switch, 0, 1, true},
             {"Vehicle.Cabin.HVAC.Station.Row1.Driver.AirDistribution", Kind::Word, 0, 1, true, {"UP", "DOWN"}},  // this one knows no MIDDLE

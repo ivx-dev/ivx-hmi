@@ -58,7 +58,7 @@ cc_binary(
 # The port for plugins that are Theia nodes, with processes that are killed and frozen.
 sh_test(
     name = "audio_node_test",
-    size = "small",
+    size = "medium",  # three quarters of a minute when nothing else runs
     srcs = ["//tests/plugin:run.sh"],
     args = [
         "$(rootpath :node_check)",

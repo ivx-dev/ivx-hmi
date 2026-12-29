@@ -132,6 +132,18 @@ bool waitFor(PipeWireBackend& b, const std::function<bool()>& done, int ms = 300
     return done();
 }
 
+// The daemon's start is no measurement: only its end, or a limit below the minute this test has, stops the wait for it.
+// What it says is in this test's log.
+bool daemonUp(PipeWireBackend& b, const std::function<bool()>& done) {
+    const auto ended = [] {
+        siginfo_t how{};
+        return waitid(P_PID, id_t(daemonPid), &how, WEXITED | WNOHANG | WNOWAIT) != 0 || how.si_pid == daemonPid;
+    };
+    if (waitFor(b, [&] { return done() || ended(); }, 40000) && done()) return true;
+    std::fprintf(stderr, "no PipeWire daemon: %s\n", ended() ? "it has ended" : "not up after 40 s, still running");
+    return false;
+}
+
 double valueIn(const BackendSnapshot& s, Property p) {
     for (const auto& v : s.values)
         if (v.node == MasterNode && v.property == p) return v.value;
@@ -346,7 +358,7 @@ int main() {
         CHECK(pw.pump() == 0 && !pw.connected() && pw.epoch() == 0 && !pw.error().empty());
         CHECK(pw.present() == CallMute::Presence::Unknown);  // no graph known: a kept mute is not ended for it
         startDaemon();
-        CHECK(waitFor(pw, [&] { return rec.restarts.size() == 1; }));
+        CHECK(daemonUp(pw, [&] { return rec.restarts.size() == 1; }));
         const auto& [epoch, snap] = rec.restarts[0];
         CHECK(epoch == 1 && pw.connected() && snap.streams.empty());
         CHECK(valueIn(snap, Property::MasterGain) == 1.0 && valueIn(snap, Property::MasterMute) == 0.0);
@@ -693,7 +705,7 @@ int main() {
             setenv("PW_CONF", path.c_str(), 1);
         }
         startDaemon();
-        CHECK(waitFor(pw, [&] { return rec.restarts.size() == 2; }, 5000));
+        CHECK(daemonUp(pw, [&] { return rec.restarts.size() == 2; }));
         CHECK(rec.restarts[1].first == 2 && pw.epoch() == 2);
         CHECK(valueIn(rec.restarts[1].second, Property::MasterGain) == 1.0);  // a fresh daemon's sink
         const uint64_t quiet = command(MasterNode, Property::MasterMute, 1);

@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     {
         Service real(argv[2], root);
         real.launch();
-        CHECK(QTest::qWaitFor([&] { return QFile::exists(real.socket); }, 10000));
+        CHECK(real.comes([&] { return QFile::exists(real.socket); }));
         for (const char* claim : {"web-radio", ""}) {
             Client c(real.socket, claim);
             const auto first = c.next();
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     {
         QProcess p;
         p.start(argv[1], {"--socket", "/run/ivx/audio.sock"});
-        CHECK(p.waitForFinished(5000) && p.exitCode() == 2);
+        CHECK(p.waitForFinished(StartLimit) && p.exitCode() == 2);
     }
 
     Service service(argv[1], root);

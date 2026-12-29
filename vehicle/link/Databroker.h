@@ -48,6 +48,20 @@ struct Databroker {
               open ? "--disable-authorization" : nullptr, nullptr);
         std::_Exit(127);
     }
+    // It takes connections. Its start is no measurement: only its end, or a limit below the minute that a small test has, stops
+    // the wait. What it says is in the test's log.
+    bool up() const {
+        const auto channel = grpc::CreateChannel(address(), grpc::InsecureChannelCredentials());
+        const auto until = std::chrono::steady_clock::now() + 45s;
+        for (;;) {
+            if (channel->WaitForConnected(std::chrono::system_clock::now() + 100ms)) return true;
+            siginfo_t how{};
+            const bool ended = ::waitid(P_PID, id_t(pid), &how, WEXITED | WNOHANG | WNOWAIT) != 0 || how.si_pid == pid;
+            if (!ended && std::chrono::steady_clock::now() < until) continue;
+            std::fprintf(stderr, "no Databroker: %s\n", ended ? "it has ended" : "not up after 45 s, still running");
+            return false;
+        }
+    }
     void end(int signal) {
         if (pid <= 0) return;
         ::kill(pid, signal);

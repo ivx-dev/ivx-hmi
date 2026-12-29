@@ -69,9 +69,10 @@ struct Service {
                          [this] { errors += process->readAllStandardError(); });
         process->start(program, QStringList{"--socket", socket, "--plugins", root + "/plugins", "--services", root + "/services"} + more);
     }
+    bool comes(auto there) { return comesUp(*process, "audio service", there, [this] { return errors + seen; }); }
     bool start() {
         launch();
-        return QTest::qWaitFor([this] { return seen.contains("listening"); }, 10000);
+        return comes([this] { return seen.contains("listening"); });
     }
     QByteArray tell(const QByteArray& command) {  // what it printed, once carried out
         const auto from = seen.size();

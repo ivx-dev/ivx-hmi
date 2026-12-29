@@ -54,6 +54,20 @@ static bool becomes(int wanted, int ms) {
     return false;
 }
 
+// State Management is there. Its start is no measurement: only its end, or a limit for what never comes, stops the wait.
+static bool up(int pid) {
+    const auto ended = [&] {
+        siginfo_t how{};
+        return waitid(P_PID, id_t(pid), &how, WEXITED | WNOHANG | WNOWAIT) != 0 || how.si_pid == pid;
+    };
+    for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(60); state() < 0;)
+        if (const bool over = ended(); over || std::chrono::steady_clock::now() > until) {
+            std::fprintf(stderr, "no State Management: %s\n", over ? "it has ended" : "not up after 60 s, still running");
+            return false;
+        }
+    return true;
+}
+
 static std::atomic<ivx::CarState> core{ivx::CarState::Unknown};
 static bool coreHas(ivx::CarState wanted) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -93,7 +107,7 @@ int main(int, char** argv) {
     std::this_thread::sleep_for(std::chrono::seconds(1));
     CHECK(!watch.heard() && core == CarState::Unknown && toldHeard == 0);
     const int sm = start(argv[1]);
-    CHECK(becomes(0, 10000));
+    CHECK(up(sm) && becomes(0, 10000));
     const rt::TipcAddr gate{0x8001001Du, 0u};
     rt::cast(test, system_services_sm_SystemBoot{}, gate);
     rt::cast(test, system_services_sm_StartupComplete{}, gate);

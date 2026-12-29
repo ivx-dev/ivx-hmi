@@ -146,12 +146,10 @@ int main(int argc, char** argv) {
     CHECK(rig.startCore() && rig.core->ask("show " + p.name + " " + Rig::kinds(p).first()) == "ok");
     QTest::qWait(5000);
     CHECK(!here());
-    rig.startSupervisor();
-    CHECK(rig.available(p));
+    CHECK(rig.startSupervisor() && rig.available(p));
     std::puts("PASS PL-08 the supervisor comes 5 s after the shell: the view hears its plugin");
     CHECK(rig.supervisor->end() && Rig::wait([&] { return !here(); }));
-    rig.startSupervisor();
-    CHECK(rig.available(p) && rig.supervisor->end());
+    CHECK(rig.startSupervisor() && rig.available(p) && rig.supervisor->end());
     std::puts("PASS PL-09 the supervisor is started anew while the shell stays: the view hears it again");
     return 0;
 }

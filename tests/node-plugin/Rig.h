@@ -110,14 +110,16 @@ struct Rig {
         bus_.setProcessEnvironment(plain);
         bus_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         bus_.start("/usr/bin/dbus-daemon", {"--nofork", "--nopidfile", "--config-file=" + conf});
-        return wait([&] { return QFileInfo::exists(root + "/system_bus"); });
+        return comesUp(bus_, "system bus", [&] { return QFileInfo::exists(root + "/system_bus"); }, [] { return QByteArray(); });  // its errors are in the test's log
     }
     // The supervisor with every process, as the image's manifest has them; then IVI Core.
     bool start() {
         if (!audio && !startAudio()) return false;
         if (!startSystemBus()) return false;
-        if (!simulator_.isEmpty() && !simulated_)
+        if (!simulator_.isEmpty() && !simulated_) {
             simulated_ = std::make_unique<Child>(simulator_[0], QStringList{simulator_[1], simulator_[2], car_ + "/s", root + "/vehicle", car_ + "/actuate"});
+            if (!comesUp(simulated_->process, "simulated vehicle", [&] { return QFileInfo::exists(car_ + "/s"); }, [&] { return simulated_->seen; })) return false;
+        }
         QJsonArray children;
         const auto node = [](const QString& name, const char* type, uint32_t instance) {
             return QJsonArray{QJsonObject{{"name", name}, {"reporting", true}, {"tipc_type", type}, {"tipc_instance", QString::number(instance)}}};
@@ -147,10 +149,15 @@ struct Rig {
         auto manifest = tree("root", children);
         manifest["machine"] = "m";
         if (!write(root + "/executor.json", QJsonDocument(manifest).toJson())) return false;
-        startSupervisor();
-        return wait([&] { return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return hers(p) || pid(p); }); }) && startCore();
+        return startSupervisor() && startCore();
     }
-    void startSupervisor() { supervisor = std::make_unique<Supervisor>(args_[0], root); }
+    // With every plugin's process.
+    bool startSupervisor() {
+        supervisor = std::make_unique<Supervisor>(args_[0], root);
+        return comesUp(supervisor->process, "plugins' processes from the supervisor", [&] {
+            return std::all_of(plugins.begin(), plugins.end(), [&](const auto& p) { return hers(p) || pid(p); });
+        }, [&] { return supervisor->logged + supervisor->seen; });
+    }
     bool startCore() {
         core.reset();
         core = std::make_unique<Core>(args_[2], root);

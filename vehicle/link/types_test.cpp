@@ -127,6 +127,7 @@ int main(int argc, char** argv) {
         file << "}}}}}}}";
     }
     databroker->start();
+    CHECK(databroker->up());
     test::Provider provider(*databroker);
 
     kuksa_v2::ListMetadataResponse catalogue;
