@@ -204,10 +204,12 @@ card may have one button of Core's at the end of its line, and then stands over 
   `tests/node-plugin/own/counter_probe.cpp` tries all ways out; `scripts/probe-pages` runs it with a network interface, without which WebRTC does not begin, and as the resolver.
 - `<script src="/-/ivx.js"></script>` first: `ivx.state`, `available`, `link`, `typing`, `folded`, `room`, `view`, `mode`, `kind`, `seen`, `named`, the event `state`,
   `ivx.call(operation, arguments)`, `ivx.look({line, standIn})` for the line in the Frame's head; all of it at the top of `web/ivx.js`. A `<select>` opens its list in the page: the engine's own is not in the window's picture. A card is as high as its `body`; a full one has the room there is and scrolls by itself.
-- `{kind: settings, page: "live/side.html?page=settings", before: car.js}`: a finished page that knows nothing of the car. It has all the room of the Settings page,
-  the only one there, and nothing in it is changed: `ivx.js`, `nina.js` (of a card that Nina serves) and `web/car.js` run before it begins. It alone
+- `{kind: settings, page: settings.html}`: the car's settings page, a whole one. It has all the room of the Settings page, the only one there, and
+  `ivx.js` and `nina.js` (of a card that Nina serves) run before it begins, with `before: FILE` a file of the plugin's own too: so a finished page that
+  knows nothing of the car can be shown and nothing in it be changed. It alone
   may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and, where one's settings are a node of its own
-  menu (`view.configure`), has that node's name (`panel: {name}`) and has it opened (`{name, open: true}`: `{done}`); and it hears `point` when Configure is pressed elsewhere.
+  menu (`view.configure`), has that node's name (`panel: {name}`) and has it opened (`{name, open: true}`: `{done}`). Of a plugin whose own page is opened from Settings alone (`view.launcher: false`) it has the
+  `state` too, and may call what that page may, without arguments (`{name, call: OPERATION}`): so Settings says how the Google account is. And it hears `point` when Configure is pressed elsewhere.
   Its plugin may have a `menu` with `launcher: false`: the top bar's Settings has it. `ivx.view` says which node is shown, and `ivx.look({view})` asks for one.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.

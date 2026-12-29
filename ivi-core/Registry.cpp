@@ -723,6 +723,8 @@ QByteArray Registry::picture(const QString& plugin, const QString& face) const {
 
 // What a person can set of a plugin: its model's settings with their words in `declared`, and in `panel` the node of its own menu that it
 // says its settings are on (view.configure), by the node's name, for a button. `open`: that node is to be opened, which the shell does.
+// One whose page is opened from Settings alone (view.launcher: false) has its `state` there too, as its own page has it, and `call`: an
+// operation of that page, without arguments.
 bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin || entry->plugin->name != given["name"].toString()) continue;
@@ -744,12 +746,19 @@ bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
                         break;
                     }
         }
+        auto* model = qobject_cast<NodeModel*>(entry->model.get());
+        bool full = false;
+        for (const auto& one : entry->plugin->ui["presentations"].toArray()) full |= one.toObject()["kind"] == "full";
+        const bool inner = model && full && entry->plugin->ui["launcher"] == false && (entry->state == State::Ready || entry->state == State::Active);
+        if (given.contains("call")) return inner && model->ask(given["call"].toString(), {}, std::move(answer));
         if (entry->plugin->settings.isEmpty()) {
-            if (panel.isEmpty()) return false;
-            answer(true, {{"declared", QVariantList()}, {"settings", QVariantMap()}, {"panel", panel}});
+            if (panel.isEmpty() && !inner) return false;
+            QVariantMap all{{"declared", QVariantList()}, {"settings", QVariantMap()}};
+            if (!panel.isEmpty()) all["panel"] = panel;
+            if (inner && model->available()) all["state"] = model->state();
+            answer(true, all);
             return true;
         }
-        auto* model = qobject_cast<NodeModel*>(entry->model.get());
         const bool set = given.contains("set");
         return model && model->ask(set ? "settings_set" : "settings", given["set"].toMap(), [answer = std::move(answer), declared = entry->plugin->settings.toVariantList(), panel](bool came, QVariantMap reply) {
             reply["declared"] = declared;
