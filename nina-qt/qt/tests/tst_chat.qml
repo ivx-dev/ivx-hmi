@@ -167,6 +167,38 @@ TestCase {
         compare(texts().slice(-1)[0], "nina:Echo Foxtrot");
     }
 
+    // A bare "Stop." that cut her is done (her core's stop_done, typed as the person's turn; the car, 30 December 2026):
+    // their line, once, closed, and no line of hers waits for it; the next words are a line of their own. Both ways: the
+    // transcript's barge-in drew it first, or the device's word alone. CONTROL: without that turn the next words join it.
+    function test_6_aStopThatCutHerIsALineOfItsOwn_data() { return sizes(); }
+    function test_6_aStopThatCutHerIsALineOfItsOwn(d) {
+        const texts = () => Presenter.conversation.map(l => l.who + ":" + l.text);
+        const story = (stopTurn, barge) => {
+            fresh(d);
+            fake.push({ turn: { text: "Alpha" } });
+            for (const w of ["Bravo ", "is a word", " for the let"]) fake.push({ said: { text: w } });
+            if (barge) {
+                fake.push({ bargePause: { seq: 2 } });
+                fake.push({ interim: { seq: 2, text: "Stop" } });
+                fake.push({ bargeIn: { seq: 2, heard: "Stop." } });
+            }
+            if (stopTurn) fake.push({ turn: { text: "Stop." } }); // stop_done
+            fake.push({ vadStart: { seq: 3 } });
+            fake.push({ interim: { seq: 3, text: "Go on" } });
+            fake.push({ heard: { seq: 3, text: "Go on." } });
+        };
+        story(true, true);
+        compare(texts(), ["you:Alpha", "nina:Bravo is a word for the let", "you:Stop.", "you:Go on."], "the transcript's way");
+        fake.push({ turn: { text: "Go on." } });
+        fake.push({ said: { text: "Charlie" } });
+        compare(texts(), ["you:Alpha", "nina:Bravo is a word for the let", "you:Stop.", "you:Go on.", "nina:Charlie"]);
+        story(true, false);
+        compare(texts(), ["you:Alpha", "nina:Bravo is a word for the let", "you:Stop.", "you:Go on."], "the device's way");
+        story(false, true);
+        verify(texts().length === 3 && texts()[2].indexOf("Stop") === 4 && texts()[2].indexOf("Go on") > 0,
+               "CONTROL: without the stop's turn the next words join its line: " + texts());
+    }
+
     // ---- how much is seen at each height. In white rows on black, one line each: the brightest of each line's band
     function test_3_herWordsRiseToNinetyPercent_data() { return sizes(); }
     function test_3_herWordsRiseToNinetyPercent(d) {
