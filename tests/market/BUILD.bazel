@@ -19,8 +19,8 @@ qt_build(
     ]),
 )
 
-# The marketplace's program: who may ask, the listing, every refusal, install, update, remove; schema 3 and the one redirect; the
-# change-over to the ground station's depot, a load that breaks off, what is withdrawn, a hostile answer, and the maps' own way.
+# The marketplace's program: who may ask, a car without a depot, every refusal, install, update, remove; a load from the ground
+# station's depot that breaks off, what is withdrawn, a hostile answer, and the maps' own way.
 sh_test(
     name = "market_test",
     size = "medium",
@@ -29,7 +29,7 @@ sh_test(
     data = [":market_check", "//market:ivx-plugind"],
 )
 
-# The listing that release.py writes: schema 2 as it was, schema 3 with each package's address and the hosts.
+# The artifact that release.py makes of a plugin's packages, and what it refuses.
 py_test(
     name = "release_test",
     size = "small",

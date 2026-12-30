@@ -1,13 +1,10 @@
-"""market/release.py listing: schema 2 as it was; schema 3 with each package's address and the hosts it may be sent on to.
-And a plugin's artifact: the same bytes from two runs, and packages whose file names mender-artifact would refuse.
+"""market/release.py: a plugin's artifact, the same bytes from two runs, and packages whose file names mender-artifact would refuse.
 
-mender-artifact, rpm and PyYAML stand aside: what an artifact says of itself is this test's, and only the listing is looked at.
+mender-artifact, rpm and PyYAML stand aside.
 """
-import base64
 import gzip
 import importlib.util
 import io
-import json
 import os
 import pathlib
 import shutil
@@ -18,151 +15,11 @@ import unittest
 
 RELEASE = pathlib.Path(__file__).resolve().parents[2] / "market/release.py"
 TMP = pathlib.Path(os.environ.get("TEST_TMPDIR", "/tmp")) / "release"
-GITHUB = "https://github.com/example/radio/releases/download/v1.0.0"
 
 sys.modules.setdefault("yaml", types.ModuleType("yaml"))
 spec = importlib.util.spec_from_file_location("release", RELEASE)
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
-
-
-def artifact(name, version, machine="x86_64", system=None, **more):
-    """A stand-in for a plugin's signed artifact: its bytes, and what it says of itself."""
-    file = TMP / f"ivx-plugin-{name}-{version}.{machine}.mender"
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes(f"{name} {version} {machine}".encode())
-    said[file.name] = ({"name": name, "version": version, **({"system": system} if system else {}), **more},
-                       {"machine": machine} if machine == "any" else {"machine": machine, "qt": "6.12.0", "interface": "0123456789abcdef"})
-    return file
-
-
-said = {}
-
-
-def dump(*what, **more):
-    """mender-artifact dump --files F --meta-data M FILE: an rpm whose manifest is the file's, and its meta data."""
-    words = [str(w) for w in what]
-    file, files, meta = pathlib.Path(words[-1]), pathlib.Path(words[words.index("--files") + 1]), pathlib.Path(words[words.index("--meta-data") + 1])
-    files.mkdir(parents=True)
-    meta.mkdir(parents=True)
-    (files / f"{file.name}.rpm").write_text(file.name)
-    (meta / "0000").write_text(json.dumps(said[file.name][1]))
-    return b""
-
-
-release.run = dump
-release.manifest = lambda rpms: said[rpms[0].read_text()][0]
-release.write = lambda out, name, kind, files, meta=None: None
-
-
-def listing(*args):
-    out = TMP / "out"
-    sys.argv = ["release.py", "listing", "-o", str(out), *map(str, args)]
-    release.main()
-    return json.loads((out / "marketplace.json").read_text())
-
-
-def packages(made):
-    return [p for e in made["plugins"] for v in e["versions"] for p in v["packages"]]
-
-
-class Listing(unittest.TestCase):
-    def refused(self, *args):
-        with self.assertRaises(SystemExit) as no:
-            listing(*args)
-        return str(no.exception.code)
-
-    def test_schema_2_as_it_was(self):
-        made = listing("--number", 1, artifact("radio", "1.0.0"))
-        self.assertEqual(made["schema"], 2)
-        self.assertNotIn("hosts", made)
-        self.assertEqual(sorted(packages(made)[0]), ["file", "machine", "sha256", "size"])
-
-    def test_schema_3_by_a_base(self):
-        made = listing("--number", 1, "--url-base", GITHUB + "/", "--host", "objects.githubusercontent.com", artifact("radio", "1.0.0"), artifact("radio", "1.0.0", "aarch64"))
-        self.assertEqual((made["schema"], made["hosts"]), (3, ["objects.githubusercontent.com"]))
-        self.assertEqual({p["url"] for p in packages(made)}, {f"{GITHUB}/ivx-plugin-radio-1.0.0.x86_64.mender", f"{GITHUB}/ivx-plugin-radio-1.0.0.aarch64.mender"})
-        self.assertEqual({p["file"] for p in packages(made)}, {"ivx-plugin-radio-1.0.0.x86_64.mender", "ivx-plugin-radio-1.0.0.aarch64.mender"})
-
-    def test_schema_3_by_file(self):
-        one = artifact("radio", "1.0.0")
-        made = listing("--number", 1, "--url", f"{one.name}={GITHUB}/{one.name}", one, artifact("chess", "1.0.0"))
-        self.assertEqual(made["schema"], 3)
-        self.assertEqual(made["hosts"], [])
-        self.assertEqual({p["file"]: p.get("url") for p in packages(made)}, {one.name: f"{GITHUB}/{one.name}", "ivx-plugin-chess-1.0.0.x86_64.mender": None})
-
-    def test_had_kept_and_schema_2_has_no_addresses(self):
-        listing("--number", 1, "--url-base", GITHUB, "--host", "objects.githubusercontent.com", artifact("radio", "1.0.0"))
-        had = TMP / "had.json"
-        (TMP / "out/marketplace.json").rename(had)
-        made = listing("--number", 2, "--had", had, "--host", "store.example", artifact("chess", "1.0.0"))
-        self.assertEqual(made["hosts"], ["objects.githubusercontent.com", "store.example"])
-        self.assertIn("url", next(p for p in packages(made) if "radio" in p["file"]))
-        made = listing("--number", 2, "--had", had, "--schema", "2", artifact("chess", "1.0.0"))
-        self.assertEqual(made["schema"], 2)
-        self.assertNotIn("hosts", made)
-        self.assertFalse(any("url" in p for p in packages(made)))
-
-    def test_keys_younger_than_the_interface(self):
-        made = listing("--number", 1, artifact("radio", "1.0.0", system={"services": [{"name": "mpd"}], "memory_mb": 64}),
-                       artifact("phone", "1.0.0", system={"units": {}, "address_families": ["bluetooth"], "folders": []}))
-        versions = {e["name"]: e["versions"][0] for e in made["plugins"]}
-        self.assertNotIn("keys", versions["radio"])  # as old as the number: as it was
-        self.assertEqual(versions["phone"]["keys"], ["system.address_families", "system.units"])
-        had = TMP / "had.json"
-        (TMP / "out/marketplace.json").rename(had)
-        self.assertIn("is another", self.refused("--number", 2, "--had", had, artifact("phone", "1.0.0", "aarch64")))
-        made = listing("--number", 2, "--had", had, artifact("phone", "1.0.0", "aarch64", system={"address_families": ["bluetooth"], "units": {}}))
-        self.assertEqual(len(next(e for e in made["plugins"] if e["name"] == "phone")["versions"][0]["packages"]), 2)
-
-    def test_a_person_is_one_package_for_every_car(self):
-        elio = {"kind": "persona", "category": "persons", "description": "Elio stands in for Nina."}
-        entry = listing("--number", 1, artifact("persona-elio", "1.0.0", "any", **elio))["plugins"][0]
-        self.assertEqual((entry["category"], entry["description"]), ("persons", "Elio stands in for Nina."))
-        version = entry["versions"][0]
-        self.assertFalse({"interface", "qt"} & set(version))
-        self.assertEqual([p["machine"] for p in version["packages"]], ["any"])
-        had = TMP / "had.json"
-        (TMP / "out/marketplace.json").rename(had)
-        self.assertIn("is another", self.refused("--number", 2, "--had", had, artifact("persona-elio", "1.0.0", **elio)))
-
-    def test_a_name_for_a_person_stands_in_the_listing(self):
-        entries = {e["name"]: e for e in listing("--number", 1, artifact("android-auto", "1.0.0", view={"title": "Android Auto"}), artifact("chess", "1.0.0"))["plugins"]}
-        self.assertEqual(entries["android-auto"]["title"], "Android Auto")
-        self.assertNotIn("title", entries["chess"])
-
-    def test_a_small_picture_stands_in_the_listing(self):
-        def webp(width, more=b""):
-            return b"RIFF....WEBPVP8X....\0\0\0\0" + (width - 1).to_bytes(3, "little") + (127).to_bytes(3, "little") + more
-        had, inside = release.run, {}
-
-        def run(*what, **more):
-            if what[0] == "rpm":
-                return "".join(f"{release.PLUGINS}radio/{name}\n" for name in inside)
-            return inside["avatar.webp"] if what[0] == "cpio" else b"" if what[0] == "rpm2cpio" else dump(*what, **more)
-        release.run = run
-        try:
-            inside["avatar.webp"] = webp(128)
-            made = listing("--number", 1, artifact("radio", "1.0.0", avatar="avatar.webp"), artifact("chess", "1.0.0"))
-            entries = {e["name"]: e for e in made["plugins"]}
-            self.assertEqual(base64.b64decode(entries["radio"]["avatar"]), webp(128))
-            self.assertNotIn("avatar", entries["chess"])
-            shutil.move(TMP / "out/marketplace.json", TMP / "had.json")
-            self.assertNotIn("avatar", listing("--number", 2, "--had", TMP / "had.json", artifact("radio", "1.0.1"))["plugins"][0])  # it has none any more
-            for wrong in ({"avatar.webp": webp(129)}, {"avatar.webp": webp(128, b"x" * (16 << 10))}, {"avatar.webp": b"GIF89a"}, {}):
-                inside = wrong
-                self.assertIn("a WebP of 128 x 128", self.refused("--number", 1, artifact("radio", "1.0.0", avatar="avatar.webp")))
-        finally:
-            release.run = had
-
-    def test_refused(self):
-        one = artifact("radio", "1.0.0")
-        self.assertIn("no https:// address", self.refused("--number", 1, "--url-base", "http://github.com/x", one))
-        self.assertIn("no https:// address", self.refused("--number", 1, "--url", f"{one.name}=https://a@github.com/x", one))
-        self.assertIn("no such file", self.refused("--number", 1, "--url", f"other.mender={GITHUB}/other.mender", one))
-        self.assertIn("FILE=URL", self.refused("--number", 1, "--url", one.name, one))
-        self.assertIn("not a host's name", self.refused("--number", 1, "--host", "objects.githubusercontent.com/x", one))
-        self.assertIn("--schema 3", self.refused("--number", 1, "--schema", "2", "--host", "objects.githubusercontent.com", one))
 
 
 def tar(members, gz=False):
@@ -201,6 +58,24 @@ class Artifact(unittest.TestCase):
         self.assertEqual(inner["bundle"][2], b"plugin chess 1.2.0\n")
         self.assertEqual(outer["header.tar.gz"][2], b"header of the same bytes at any hour")
         self.assertEqual(outer["manifest"][2], b"sums of version, header.tar.gz, bundle, rpm")
+
+    def test_a_small_picture_is_one(self):
+        def webp(width, more=b""):
+            return b"RIFF....WEBPVP8X....\0\0\0\0" + (width - 1).to_bytes(3, "little") + (127).to_bytes(3, "little") + more
+        had, inside = release.run, {}
+        release.run = lambda *what, **more: "".join(f"{release.PLUGINS}radio/{name}\n" for name in inside) if what[0] == "rpm" else inside["avatar.webp"] if what[0] == "cpio" else b""
+        radio = {"name": "radio", "avatar": "avatar.webp"}
+        try:
+            release.look_at_avatar(["a.rpm"], {"name": "radio"})  # it names none
+            inside = {"avatar.webp": webp(128)}
+            release.look_at_avatar(["a.rpm"], radio)
+            for wrong in ({"avatar.webp": webp(129)}, {"avatar.webp": webp(128, b"x" * (16 << 10))}, {"avatar.webp": b"GIF89a"}, {}):
+                inside = wrong
+                with self.assertRaises(SystemExit) as no:
+                    release.look_at_avatar(["a.rpm"], radio)
+                self.assertIn("a WebP of 128 x 128", str(no.exception.code))
+        finally:
+            release.run = had
 
     def test_a_package_of_another_version_than_its_plugin_is_not_packed(self):
         args = types.SimpleNamespace(files=[pathlib.Path("a.rpm")], o=TMP, machine="x86_64", qt="6.12.0")
