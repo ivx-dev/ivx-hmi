@@ -71,7 +71,9 @@ against the release key, as below: the address and the redirect change where it 
 ## What decides
 
 - **Whose a file is says `ivx-bundle`** (meta-ivx-emu, the update module): the listing and each package are Mender artifacts signed by the release key, checked by
-  Mender's own tool against the keys of the car's security zone. No code here looks at a signature. It also refuses a version below the highest that the car ever had.
+  Mender's own tool against the keys of the car's security zone. No code here looks at a signature.
+  It is told which plugin and version was asked for, and refuses another one's package. It also refuses a version below the highest that the car ever ran; `ivx-bundle highest` says these
+  (`NAME VERSION`, a line for each plugin), and what is older is not offered: "this car had a newer version of it already, and takes no older one". The same version again is. Where that word fails, all is offered.
 - A version fits when it names this shell's interface (`plugins/INTERFACE`), this Qt and this machine, and needs nothing that the car lacks. Never an older one than is there.
 - A person who can stand in for Nina (`kind: persona`, `persona-NAME`) is files alone: its version has no `interface` and no `qt`, and one package whose machine is `any`.
   A car that does not know them says of it "it is made for another version of the car's software". `release.py plugin --machine any` makes it; how a person is made: nina-car `core/carcore/personapack/PACKAGE.md`.
@@ -82,7 +84,7 @@ against the release key, as below: the address and the redirect change where it 
 - Only while the car is parked (`theia-state --is PARKED`). No answer is no yes.
 - `removable: false` in the plugin's own `plugin.yaml`: updated, never removed and never switched off.
 
-`ivx-bundle listing FILE | plugin FILE | remove NAME | mine` does the work, with the rights on the vehicle, the trial run and the way back. When it
+`ivx-bundle listing FILE | plugin FILE NAME VERSION | remove NAME | mine | highest` does the work, with the rights on the vehicle, the trial run and the way back. When it
 refuses, its last line is what the person reads.
 
 ## What is laid

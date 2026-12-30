@@ -8,3 +8,5 @@ After=network-online.target
 Type=oneshot
 Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/theia/bin LC_ALL=C.UTF-8
 ExecStart=/usr/libexec/ivx/ivx-plugind --refresh
+# the station's helper runs under it with the car's token, and it has links to files itself: neither goes into a core dump
+LimitCORE=0

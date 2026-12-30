@@ -10,3 +10,5 @@ ExecStart=/usr/libexec/ivx/ivx-plugind
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
+# the station's helper runs under it with the car's token, and it has links to files itself: neither goes into a core dump
+LimitCORE=0

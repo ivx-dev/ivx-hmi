@@ -109,13 +109,19 @@ QList<QJsonObject> Market::assets() const {
 }
 
 // Of each plugin the newest version that is for this car: its shell's interface, its Qt, its machine, and the parts that it has. Where none is,
-// the newest, and why not. The package itself is asked all of it again (ivx-bundle): this only spares a person what would be refused.
+// the newest, and why not. The package itself is asked all of it again (ivx-bundle): this only spares a person what would be refused. So does the
+// highest version that this car ever ran, of which the updater alone knows: without its word every version is offered.
 std::map<QString, Market::Offer> Market::offers() const {
     const auto device = readDevice(places_.platform);
     const auto services = readPlatform(places_.services, device.facilities).services;
     const auto interface = QString::fromUtf8(read(places_.interface).trimmed());
+    const auto all = assets();
+    std::map<QString, QVersionNumber> highest;
+    if (QByteArray said; !all.isEmpty() && bundle({"highest"}, &said).isEmpty())
+        for (const auto& line : QString::fromUtf8(said).split('\n'))
+            if (const auto words = line.split(' '); words.size() == 2 && is(words[1], Number)) highest[words[0]] = QVersionNumber::fromString(words[1]);
     std::map<QString, Offer> out;
-    for (const auto& asset : assets()) {
+    for (const auto& asset : all) {
         const auto name = asset["name"].toString();
         const auto about = asset["about"].toObject(), its = asset["signed"].toObject();
         if (!is(name, Name) || !is(asset["version"].toString(), Number)) continue;
@@ -133,6 +139,7 @@ std::map<QString, Market::Offer> Market::offers() const {
         const auto size = its["size"].toInteger();
         no(asset["machine"] != (files ? QStringLiteral("any") : device.machine) || !is(its["file"].toString(), "\\A[A-Za-z0-9][A-Za-z0-9._+-]*\\.mender\\z") || size < 1 || size > MaxPackage ||
                !is(its["sha256"].toString(), "\\A[0-9a-f]{64}\\z"), "it has no package for this car");
+        no(one.version < highest[name], "this car had a newer version of it already, and takes no older one");
         auto& best = out[name];
         const bool fits = one.why.isEmpty(), had = !best.version.isNull() && best.why.isEmpty();
         if (best.version.isNull() || fits > had || (fits == had && one.version > best.version)) best = one;
@@ -245,10 +252,10 @@ QString Market::install(const QString& name) {
         if (at == all.end()) throw Refused(name + " is not in the marketplace");
         if (!depot() && !listing().valid()) throw Refused("the marketplace's listing is out of date: check again");
         const auto& best = at->second;
-        if (!best.why.isEmpty()) throw Refused(name + " is not for this car: " + best.why);
         const auto version = best.version.toString();
         const auto had = installed(name);
         if (!had.name.isEmpty() && best.version <= QVersionNumber::fromString(had.version)) throw Refused(name + " " + had.version + " is the newest there is");
+        if (!best.why.isEmpty()) throw Refused(name + " is not for this car: " + best.why);
         if (!parked()) throw Refused("only while the car is parked");
         const auto its = best.asset["signed"].toObject();
         const auto size = its["size"].toInteger();
@@ -262,7 +269,8 @@ QString Market::install(const QString& name) {
             throw Refused(name + " " + version + " came broken: check again");
         package.close();
         if (!parked()) throw Refused("only while the car is parked");
-        if (const auto why = bundle({"plugin", package.fileName()}); !why.isEmpty()) throw Refused(why);
+        // Signed is each package of the fleet: that it is the one asked for, the module sees by the name and the version inside it.
+        if (const auto why = bundle({"plugin", package.fileName(), name, version}); !why.isEmpty()) throw Refused(why);
         if (installed(name).version != version) throw Refused(name + " " + version + " was laid and is not there");
         return name + " " + version + " installed";
     });

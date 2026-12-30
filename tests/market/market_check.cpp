@@ -265,10 +265,13 @@ int main(int argc, char** argv) {
         "[ ! -e $R/slow ] || [ $1 != plugin ] || { : > $R/begun; while [ -e $R/slow ]; do sleep 0.05; done; }\n"
         "case $1 in\n"
         "listing) tail -n +2 \"$2\" ;;\n"
-        "plugin) set -- $(sed -n 2p \"$2\") \"$2\"; mkdir -p $R/plugins/$1; tail -n +3 \"$3\" > $R/plugins/$1/plugin.yaml\n"
+        "plugin) asked=\"$3 $4\"; set -- $(sed -n 2p \"$2\") \"$2\"\n"
+        "  [ \"$asked\" = ' ' ] || [ \"$asked\" = \"$1 $2\" ] || bad \"refused: it is $1 $2, and another was asked for\"\n"
+        "  mkdir -p $R/plugins/$1; tail -n +3 \"$3\" > $R/plugins/$1/plugin.yaml\n"
         "  sed -i \"/ $1 /d\" $R/mine; echo \"added $1 $2\" >> $R/mine ;;\n"
         "remove) rm -r $R/plugins/$2; sed -i \"/ $2 /d\" $R/mine ;;\n"
         "mine) cat $R/mine ;;\n"
+        "highest) cat $R/highest ;;\n"  // no such file: the word fails, as in an updater that does not know it
         "on | off) echo \"$2\" > $R/turned-$1 ;;\n"
         "esac\n";
     CHECK(script("bundle", bundle) && script("parked", "echo it stands\n"));
@@ -587,8 +590,31 @@ int main(int argc, char** argv) {
     CHECK(write(root + "/store", "http://localhost:" + port) && refused(ask("install", "harbor"), Silent, disk()) && write(root + "/store", here));
     CHECK(write(root + "/refuses", "404\n") && refused(ask("install", "harbor"), "the ground station does not offer it any more: check again", disk()));
     CHECK(write(root + "/refuses", "401\n") && refused(ask("install", "harbor"), NotSignedIn, disk()) && QFile::remove(root + "/refuses"));
-    CHECK(done(ask("install", "harbor"), "harbor 1.10.1 installed"));
+    // The whole file that the catalogue says, and signed; but another plugin's, or another version's.
+    for (const QByteArray& is : {QByteArray("ferry 1.10.1"), QByteArray("harbor 1.10.0"), QByteArray("harbor 1.10.2")}) {
+        const QByteArray name = is.split(' ')[0], version = is.split(' ')[1], bytes = "SIGNED\n" + is + "\nname: " + name + "\nversion: " + version + "\ntargets: [ivx]\n";
+        auto its = Depot::asset("harbor", "1.10.1")["signed"].toObject();
+        its["size"] = bytes.size();
+        its["sha256"] = QString::fromLatin1(sum(bytes));
+        CHECK(look({Depot::asset("harbor", "1.10.1", {{"signed", its}})}) && write(at, bytes) && refused(ask("install", "harbor"), "refused: it is " + is + ", and another was asked for", disk()));
+    }
+    CHECK(look({Depot::asset("harbor", "1.10.1")}) && done(ask("install", "harbor"), "harbor 1.10.1 installed"));
     std::puts("PASS MK-10 of the depot the newest that fits; a load goes on where it broke off, by a new link; another file, a longer one or none is not laid");
+
+    // MK-15: an older one than this car ever ran is not offered, and the updater knows which that was; the same again is.
+    const auto Older = "this car had a newer version of it already, and takes no older one";
+    const auto offers = [&](const char* version, const char* why) { return offered("harbor")["version"] == version && offered("harbor")["why"] == why; };
+    CHECK(write(root + "/highest", "ferry 0.1.0\nharbor 1.10.1\n") && look({Depot::asset("harbor", "1.9.0"), Depot::asset("ferry", "1.0.0")}));
+    CHECK(offers("", Older) && offered("ferry")["version"] == "1.0.0" && refused(ask("install", "harbor"), "1.10.1 is the newest", disk()));
+    CHECK(done(ask("remove", "harbor"), "removed") && offers("", Older) && refused(ask("install", "harbor"), QString("harbor is not for this car: ") + Older, disk()));
+    CHECK(look({Depot::asset("harbor", "1.10.2"), Depot::asset("harbor", "1.9.0")}) && offers("1.10.2", "") && look({Depot::asset("harbor", "2.0.0", {}, needs("qt", "6.13.0")), Depot::asset("harbor", "1.9.0")}) &&
+          offers("", "it is made for another version of the car's software (Qt)"));
+    // Without the word, or with one that says nothing of it, it is offered: the updater refuses it itself.
+    CHECK(look({Depot::asset("harbor", "1.9.0")}) && offers("", Older));
+    for (const char* says : {"", "\n", "harbor\n", "harbor 9\n", "harbor 9.0.0 9.0.0\n", "harbor-2 9.0.0\n"}) CHECK(write(root + "/highest", says) && offers("1.9.0", ""));
+    CHECK(QFile::remove(root + "/highest") && offers("1.9.0", ""));
+    CHECK(write(root + "/highest", "harbor 1.10.1\n") && look({Depot::asset("harbor", "1.10.1")}) && offers("1.10.1", "") && done(ask("install", "harbor"), "harbor 1.10.1 installed") && QFile::remove(root + "/highest"));
+    std::puts("PASS MK-15 what is older than this car ever ran is not offered, with the reason; the same again is, and without the updater's word everything");
 
     // MK-12: withdrawn, with the word that it goes: just that version, that a person added, that may go, while the car stands.
     CHECK(look({Depot::asset("jetty", "1.0.0"), Depot::asset("keeper", "1.0.0", {}, {}, "preinstalled: true\nremovable: false\n"), Depot::asset("lagoon", "1.0.0")}));
