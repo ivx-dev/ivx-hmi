@@ -19,14 +19,14 @@ qt_build(
     ]),
 )
 
-# The marketplace's program: who may ask, the listing, every refusal, install, update, remove, and what vanishes; schema 3 and the
-# one redirect; the development door, and the program built without it.
+# The marketplace's program: who may ask, the listing, every refusal, install, update, remove; schema 3 and the one redirect; the
+# change-over to the ground station's depot, a load that breaks off, what is withdrawn, a hostile answer, and the maps' own way.
 sh_test(
     name = "market_test",
     size = "medium",
     srcs = ["//tests/plugin:run.sh"],
-    args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)", "$(rootpath //market:closed/ivx-plugind)"],
-    data = [":market_check", "//market:closed/ivx-plugind", "//market:ivx-plugind"],
+    args = ["$(rootpath :market_check)", "$(rootpath //market:ivx-plugind)"],
+    data = [":market_check", "//market:ivx-plugind"],
 )
 
 # The reminder that the public listing ends.

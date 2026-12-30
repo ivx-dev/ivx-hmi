@@ -5,33 +5,16 @@ package(default_visibility = ["//visibility:public"])
 # A file from the network, which the installer of development images has too.
 filegroup(name = "fetch", srcs = ["Fetch.cpp", "Fetch.h"])
 
-SRCS = glob(["*.cpp", "*.h"]) + [
-    "//ivi-core:headers",
-    "//ivi-core:ivi-core",
-    "//plugins:INTERFACE",
-    "@noble_yaml//:ROOT",
-]
-
-ARGS = [
-    "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core)",
-    "-DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
-]
-
-# With the development door (README.md), which CMake leaves out unless asked: the tests' and the lab's.
 qt_build(
     name = "market",
-    srcs = SRCS,
+    srcs = glob(["*.cpp", "*.h"]) + [
+        "//ivi-core:headers",
+        "//ivi-core:ivi-core",
+        "//plugins:INTERFACE",
+        "@noble_yaml//:ROOT",
+    ],
     outs = ["ivx-plugind"],
-    args = " ".join(ARGS + ["-DIVX_MARKET_DEV_SOURCE=ON"]),
-)
-
-# Without it, as every car will be: //tests/market sees that it refuses a second marketplace.
-qt_build(
-    name = "closed",
-    testonly = True,
-    srcs = SRCS,
-    outs = ["closed/ivx-plugind"],
-    args = " ".join(ARGS + ["-DIVX_MARKET_DEV_SOURCE=OFF"]),
+    args = "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core) -DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
 )
 
 exports_files(["ends.py", "release.py"])

@@ -1,8 +1,9 @@
 // ivx-plugind: one request of the System UI's about the car's plugins, and its answer (README.md). systemd starts one for each
-// connection; the connection is its standard input and output. With --refresh it looks at the listing, and answers nobody.
+// connection; the connection is its standard input and output. With --refresh it looks what is offered, and answers nobody.
 #include "Market.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <csignal>
 #include <cstdio>
@@ -22,20 +23,10 @@ static void known(const QString& user) {
     if (peer.uid != 0 && (!one || peer.uid != one->pw_uid)) throw Refused("not for this user");
 }
 
-// {"do": "now" | "refresh"} or {"do": "install" | "remove" | "on" | "off", "name": NAME}, a line, and nothing else in it; and, behind the switch,
-// {"do": "source", "server": URL}.
+// {"do": "now" | "refresh"} or {"do": "install" | "remove" | "on" | "off", "name": NAME}, a line, and nothing else in it.
 static QJsonObject answer(const Market& asked, const QJsonObject& request) {
     auto market = asked;
     const auto what = request["do"].toString(), name = request["name"].toString();
-#ifdef IVX_MARKET_DEV_SOURCE
-    // DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
-    // points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
-    // Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
-    if (what == "source") {
-        if (request.size() != 2 || !request["server"].isString()) throw Refused("that is no request");
-        return {{"done", true}, {"said", market.source(request["server"].toString())}};
-    }
-#endif
     const bool named = what == "install" || what == "remove" || what == "on" || what == "off";
     if (request.size() != (named ? 2 : 1) || (named && name.isEmpty())) throw Refused("that is no request");
     if (what == "now") return market.now();
@@ -46,6 +37,29 @@ static QJsonObject answer(const Market& asked, const QJsonObject& request) {
     throw Refused("that is no request");
 }
 
+// With --assets, for a part of the car that loads such assets itself (Navigation its maps) and has no token: {"do": "catalog"} or {"do": "link", "name",
+// "version", "file"}, and nothing of the plugins. What was asked and answered is written nowhere: a map's name says where the car is driven.
+static QJsonObject assets(const Station& station, const QString& kind, const QJsonObject& request) {
+    const auto no = [](const char* why, const Refused& refused) { return QJsonObject{{"done", false}, {"why", why}, {"said", refused.what()}}; };
+    try {
+        if (request == QJsonObject{{"do", "catalog"}}) {
+            QJsonArray all;
+            for (const auto& one : station.assets(kind))
+                if (Station::offered(one)) all.append(one);
+            return {{"done", true}, {"assets", all}};
+        }
+        if (request["do"] != "link" || request.size() != 4) throw Refused("that is no request");
+        const auto link = station.link(kind, request["name"].toString(), request["version"].toString(), "any", request["file"].toString());
+        return {{"done", true}, {"url", link.url.toString(QUrl::FullyEncoded)}, {"ca", QString::fromLatin1(link.ca)}};
+    } catch (const NoDepot& refused) {
+        return no("no_depot", refused);
+    } catch (const NotOffered& refused) {
+        return no("not_offered", refused);
+    } catch (const Refused& refused) {
+        return no("refused", refused);
+    }
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     ::umask(022);
@@ -53,10 +67,11 @@ int main(int argc, char** argv) {
     MarketPlaces places;
     QCommandLineParser options;
     options.addHelpOption();
-    options.addOption({"refresh", "Look at the listing once, for the timer."});
+    options.addOption({"refresh", "Look once what is offered, for the timer."});
+    options.addOption({"assets", "Answer for the depot's assets of this kind, and for no plugin.", "kind"});
     options.addOption({"user", "Who may ask, beside root.", "name", "agl-driver"});
     const std::pair<const char*, QString*> all[] = {{"config", &places.config}, {"state", &places.state}, {"plugins", &places.plugins}, {"platform", &places.platform},
-        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}, {"scheme", &places.scheme}};
+        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}, {"station", &places.station}, {"scheme", &places.scheme}};
     for (const auto& [name, into] : all) options.addOption({name, "Where it is, for a test.", "path", *into});
     options.process(app);
     for (const auto& [name, into] : all) *into = options.value(name);
@@ -64,7 +79,7 @@ int main(int argc, char** argv) {
     if (options.isSet("refresh")) {
         try {
             Market(places).refresh();
-        } catch (const Refused& refused) {  // no network, or no marketplace: the next day
+        } catch (const Refused& refused) {  // no way to the station, or no marketplace: the next day
             std::fprintf(stderr, "ivx-plugind: %s\n", refused.what());
         }
         return 0;
@@ -75,10 +90,11 @@ int main(int argc, char** argv) {
         ::alarm(5);  // for the request, not for what it asks
         QByteArray line;
         char c = 0;
-        while (line.size() < 256 && ::read(STDIN_FILENO, &c, 1) == 1 && c != '\n') line += c;
+        while (line.size() < 512 && ::read(STDIN_FILENO, &c, 1) == 1 && c != '\n') line += c;
         ::alarm(0);
         if (c != '\n') throw Refused("that is no request");
-        out = answer(Market(places), QJsonDocument::fromJson(line).object());
+        const auto request = QJsonDocument::fromJson(line).object();
+        out = options.isSet("assets") ? assets(Station(places.station), options.value("assets"), request) : answer(Market(places), request);
     } catch (const Refused& refused) {
         out = {{"done", false}, {"said", refused.what()}};
     }

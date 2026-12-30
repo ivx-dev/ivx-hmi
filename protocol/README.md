@@ -39,7 +39,7 @@ most are Nina's (`skill`, `brings`). In `system`, `view` and what is below them,
 - the files are there: `view/MACHINE/VERSION/LIBRARY`, `web/index.html`, `page` and `before`, and no link leads out of the folder;
 - the YAML itself: one document of at most 64 KiB and 32 levels, no key twice, no anchor, alias or tag; `yes`, `no`, `on` and `off` are text.
 
-`avatar: avatar.webp` is the plugin's small picture, in Settings and, from the signed listing, in the marketplace before it is installed. It is a file at
+`avatar: avatar.webp` is the plugin's small picture, in Settings and, from what the ground station says of it, in the marketplace before it is installed. It is a file at
 the top of the folder: a still WebP of 128 x 128 pixels, square to its edges, of at most 16 KiB, one for day and night. It is optional; the car leaves out one that is
 missing, too large or of another measure, and takes the plugin all the same. An IVI Core from before the line lets it be.
 
