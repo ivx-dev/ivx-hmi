@@ -1,6 +1,6 @@
 # A template, as ivx-plugind@: ivx-bundle starts the plain units of a bundle anew and wants them to stay, and this one ends.
 [Unit]
-Description=IVX: a look at the marketplace's listing
+Description=IVX: a look at what plugins the ground station offers
 Wants=network-online.target
 After=network-online.target
 

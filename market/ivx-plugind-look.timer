@@ -1,10 +1,12 @@
 [Unit]
-Description=IVX: a look at the marketplace's listing, once a day
+Description=IVX: a look at what plugins the ground station offers, once a day
 
 [Timer]
 Unit=ivx-plugind-look@daily.service
-OnBootSec=10min
+OnBootSec=2min
 OnUnitActiveSec=1d
+# Not all cars of a fleet at once: the day's look and the first after a start each come up to this much later.
+RandomizedDelaySec=15min
 
 [Install]
 WantedBy=timers.target
