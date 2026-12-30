@@ -507,7 +507,8 @@ int main(int argc, char** argv) {
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
     CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && says("T.head()", "1 you can install · Checked just now Sources Check again"));
     CHECK(js("T.go('Services')") == "ok" && js("T.told('tides')") == "none" && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update||Update") && says("T.told('settings')", "Update|Nina's own settings|Update") && js("T.told('recipes')") == "Installed|What to cook|Details");
-    CHECK(js("T.go('Updates')") == "ok" && says("T.body()", "Counter 0.1.0 to 0.10.0 Update Settings 0.2.1 to 0.3.0 Update"));
+    // Its own version is whatever this build has: a release must not make the test wrong.
+    CHECK(js("T.go('Updates')") == "ok" && says("T.body().replace(/Settings [0-9.]+ to/, 'Settings NOW to')", "Counter 0.1.0 to 0.10.0 Update Settings NOW to 0.3.0 Update"));
     CHECK(js("T.go('Skills')") == "ok" && js("(T.tile('settings').querySelector('.open').click(), 1)") == "1" && says("T.buttons()", "Back|Test|Update") && js("T.body()").endsWith("never uninstalled.") && press("Back"));
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(says("T.buttons().startsWith('Back|Test|Counter|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
