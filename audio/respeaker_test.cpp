@@ -1,0 +1,290 @@
+// The ReSpeaker array's parameters (Respeaker.h): set when it appears, read back at every look, held after two good
+// looks, tried again while they do not hold, set again when lost or replugged; nothing where there is none. Against a fake device that keeps what it is sent as the
+// XVF-3000 does (the maker's encoding), forgets it at a replug, and can be made to keep its own.
+#include "Respeaker.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); std::exit(1); } } while (0)
+
+using namespace ivx::audio::respeaker;
+
+// The array's defaults, as pi4-nuc-5's read on 30 December 2026: its gain on, and grown.
+const std::map<std::string, double> Defaults = {{"AGCONOFF", 1}, {"AGCGAIN", 23.72}, {"ECHOONOFF", 1}};
+
+struct Fake final : Usb {
+    std::string at = "/dev/bus/usb/001/005";
+    bool stubborn = false;  // writes taken, nothing kept (a firmware that refuses)
+    int writes = 0, reads = 0;
+    std::map<std::pair<uint16_t, uint8_t>, std::vector<uint8_t>> kept;  // (id, offset) → the 8 bytes a read gives
+
+    void forget() {
+        kept.clear();
+        for (const auto& [name, v] : Defaults) keep(*param(name), v);
+    }
+    void keep(const Param& p, double v) {
+        std::vector<uint8_t> b(8);
+        int32_t m, e = 0;
+        if (p.integer) m = int32_t(std::lround(v));
+        else {  // as the device answers a float: mantissa and exponent
+            int x;
+            const double f = std::frexp(v, &x);
+            m = int32_t(std::lround(f * (1 << 30)));
+            e = x - 30;
+        }
+        std::memcpy(b.data(), &m, 4);
+        std::memcpy(b.data() + 4, &e, 4);
+        kept[{p.id, p.offset}] = b;
+    }
+    Fake() { forget(); }
+    std::string present() override { return at; }
+    bool write(uint16_t index, const std::vector<uint8_t>& b) override {
+        if (at.empty() || b.size() != 12) return false;
+        writes++;
+        uint32_t off, raw, type;
+        std::memcpy(&off, b.data(), 4);
+        std::memcpy(&raw, b.data() + 4, 4);
+        std::memcpy(&type, b.data() + 8, 4);
+        for (const auto& p : params())
+            if (p.id == index && p.offset == off) {
+                CHECK(type == (p.integer ? 1u : 0u));
+                float f;
+                std::memcpy(&f, &raw, 4);
+                if (!stubborn) keep(p, p.integer ? double(int32_t(raw)) : double(f));
+                return true;
+            }
+        return false;
+    }
+    bool read(uint16_t value, uint16_t index, uint8_t reply[8]) override {
+        if (at.empty()) return false;
+        reads++;
+        const uint8_t off = value & 0x3f;
+        CHECK(value & 0x80);
+        const auto it = kept.find({index, off});
+        if (it == kept.end()) {
+            std::memset(reply, 0, 8);
+            return true;
+        }
+        std::memcpy(reply, it->second.data(), 8);
+        return true;
+    }
+};
+
+struct Lines {
+    std::vector<std::pair<Array::Level, std::string>> said;
+    Array::Say say() {
+        return [this](Array::Level l, const std::string& s) { said.emplace_back(l, s); };
+    }
+    bool last(Array::Level l, const char* has) const {
+        return !said.empty() && said.back().first == l && said.back().second.find(has) != std::string::npos;
+    }
+};
+
+Values board() { return readConfig("# the Pi's\nAGCONOFF=0\nAGCGAIN=1\n").values; }
+
+// The encoding is the maker's: bytes as respeaker's tuning.py packs them, as the array on pi4-nuc-5 took them.
+void encoding() {
+    const Param& agc = *param("AGCONOFF");
+    const Param& gain = *param("AGCGAIN");
+    CHECK(agc.id == 19 && agc.offset == 0 && gain.id == 19 && gain.offset == 3);
+    const std::vector<uint8_t> off = {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+    CHECK(writePayload(agc, 0) == off);
+    const std::vector<uint8_t> one = {3, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f, 0, 0, 0, 0};  // 1.0f
+    CHECK(writePayload(gain, 1) == one);
+    CHECK(readValue(agc) == 0xC0 && readValue(gain) == 0x83);
+    const uint8_t reply[8] = {0x00, 0x00, 0x00, 0x40, 0xe2, 0xff, 0xff, 0xff};  // 2^30 * 2^-30
+    CHECK(decode(gain, reply) == 1.0);
+    std::puts("PASS the transfers are the maker's: {offset, value, type}, wValue 0x80|offset(|0x40), mantissa*2^exponent");
+}
+
+void config() {
+    const auto c = readConfig("AGCONOFF=0\nAGCGAIN = 1 # fixed\n\nBASS=3\nAGCONOFF=2\nAGCGAIN=loud\nAGCTIME\nAGCONOFF=0.5\n");
+    CHECK(c.values.size() == 2 && c.values[0].first == param("AGCONOFF") && c.values[1].second == 1);
+    CHECK(c.problems.size() == 5);
+    CHECK(c.problems[0].find("line 4") != std::string::npos && c.problems[0].find("BASS") != std::string::npos);
+    CHECK(c.problems[1].find("outside") != std::string::npos);
+    std::puts("PASS the board's file: the table's names only, in range; every other line says why it was not taken");
+}
+
+// Found: set and read back; held only at the next good look (two in a row); then read back at every look, nothing
+// written again, nothing more said.
+void setOnce() {
+    Fake usb;
+    Lines l;
+    Array a(usb, board(), l.say());
+    CHECK(!a.tick(0) && !a.holds());
+    CHECK(l.said.size() == 1 && l.last(Array::Level::Info, "values set AGCONOFF=0 AGCGAIN=1; read back AGCONOFF=0 AGCGAIN=1"));
+    CHECK(a.stateJson() == R"({"array":"not held","at":"/dev/bus/usb/001/005","values":{"AGCONOFF":0,"AGCGAIN":1}})");
+    CHECK(a.tick(2000) && a.holds() && l.said.size() == 2 && l.last(Array::Level::Info, "values hold (AGCONOFF=0 AGCGAIN=1)"));
+    CHECK(a.stateJson() == R"({"array":"held","at":"/dev/bus/usb/001/005","values":{"AGCONOFF":0,"AGCGAIN":1}})");
+    const int w = usb.writes, r = usb.reads;
+    for (long t = 4000; t < 20000; t += Array::TickMs) CHECK(a.tick(t));
+    CHECK(usb.writes == w && usb.reads == r + 8 * 2 && l.said.size() == 2);
+    std::puts("PASS found: set, read back, held at the second good look; then only read back, silent");
+}
+
+// Lost in place (a USB reset, the firmware's own restart: the same place on the bus, back at its defaults): not held
+// at the very look that reads it, an Error, set again, held again after two good looks.
+void lostInPlace() {
+    Fake usb;
+    Lines l;
+    Array a(usb, board(), l.say());
+    a.tick(0);
+    CHECK(a.tick(2000));
+    usb.forget();
+    CHECK(!a.tick(4000) && !a.holds());
+    CHECK(l.said[2].first == Array::Level::Error && l.said[2].second.find("values were lost (AGCONOFF, AGCGAIN") != std::string::npos);
+    CHECK(l.last(Array::Level::Info, "values set") && a.stateJson().find(R"("array":"not held")") != std::string::npos);
+    CHECK(a.tick(6000) && l.last(Array::Level::Info, "values hold"));
+    std::puts("PASS lost at the same place: not held at once, an Error, set again, held after two good looks");
+}
+
+// A value that does not hold: an Error that names it and what it means, and tries again later, waiting longer each
+// time; once it holds, Info lines.
+void notHeld() {
+    Fake usb;
+    usb.stubborn = true;
+    Lines l;
+    Array a(usb, board(), l.say());
+    CHECK(!a.tick(0));
+    CHECK(l.last(Array::Level::Error, "do not hold (AGCONOFF, AGCGAIN)") && l.last(Array::Level::Error, "read back AGCONOFF=1"));
+    CHECK(l.last(Array::Level::Error, "echo canceller then takes away nothing") && l.last(Array::Level::Error, "shipped levels"));
+    CHECK(a.stateJson() == R"({"array":"not held","at":"/dev/bus/usb/001/005","values":{"AGCONOFF":1,"AGCGAIN":23.72}})");
+    const int w = usb.writes;
+    CHECK(!a.tick(1000) && usb.writes == w);  // not before its wait
+    CHECK(!a.tick(2000) && usb.writes > w);
+    const int w2 = usb.writes;
+    CHECK(!a.tick(5000) && usb.writes == w2);  // the second wait is 4 s
+    usb.stubborn = false;
+    CHECK(!a.tick(6000) && l.last(Array::Level::Info, "values set"));
+    CHECK(a.tick(8000) && l.last(Array::Level::Info, "values hold"));
+    std::puts("PASS not held: an Error naming it and its meaning, tried again after 2 s, 4 s, ...; then held");
+}
+
+// Failing again and again, or lost and set again and again: the first Error at once, then at most one a minute.
+void errorsOnceAMinute() {
+    Fake usb;
+    usb.stubborn = true;
+    Lines l;
+    Array a(usb, board(), l.say());
+    for (long t = 0; t < 600000; t += Array::TickMs) a.tick(t);
+    int errors = 0;
+    for (const auto& [lvl, line] : l.said) errors += lvl == Array::Level::Error;
+    CHECK(errors >= 9 && errors <= 11);  // ten minutes
+    usb.stubborn = false;
+    l.said.clear();
+    long t = 600000;
+    while (!a.holds()) a.tick(t += Array::TickMs);
+    for (int i = 0; i < 30; i++) CHECK(a.tick(t += Array::TickMs));  // a quiet minute
+    // flapping: lost, set, lost, set... in under a minute: one Error
+    l.said.clear();
+    for (int i = 0; i < 10; i++) {
+        usb.forget();
+        a.tick(t += Array::TickMs);
+        a.tick(t += Array::TickMs);
+    }
+    errors = 0;
+    for (const auto& [lvl, line] : l.said) errors += lvl == Array::Level::Error;
+    CHECK(errors == 1);
+    std::puts("PASS a run of failures or losses: one Error at its start, then at most one a minute");
+}
+
+// No array: nothing sent, nothing said (the VM, a PC). It appears: set. Replugged (another place on the bus, back at
+// its defaults): set again. Gone: one line.
+void absentAndReplug() {
+    Fake usb;
+    usb.at = "";
+    Lines l;
+    Array a(usb, board(), l.say());
+    for (long t = 0; t < 10000; t += Array::TickMs) CHECK(!a.tick(t));
+    CHECK(l.said.empty() && usb.writes == 0 && usb.reads == 0 && a.stateJson() == R"({"array":"gone"})");
+    usb.at = "/dev/bus/usb/001/005";
+    CHECK(!a.tick(10000) && a.tick(12000) && l.said.size() == 2);
+    usb.at = "";
+    CHECK(!a.tick(14000) && l.last(Array::Level::Info, "is gone") && a.stateJson() == R"({"array":"gone"})");
+    usb.forget();
+    usb.at = "/dev/bus/usb/001/006";
+    CHECK(!a.tick(16000) && l.last(Array::Level::Info, "at /dev/bus/usb/001/006: values set"));
+    CHECK(a.tick(18000));
+    // a replug between two looks: another place: not held at once, set again
+    usb.forget();
+    usb.at = "/dev/bus/usb/001/007";
+    CHECK(!a.tick(20000) && l.last(Array::Level::Info, "at /dev/bus/usb/001/007: values set") && a.tick(22000));
+    std::puts("PASS no array: silent, gone; found, gone, replugged: set again each time, held after two good looks");
+}
+
+// No values (a board's file with none): nothing is sent to the array.
+void nothingToSet() {
+    Fake usb;
+    Lines l;
+    Array a(usb, {}, l.say());
+    CHECK(!a.tick(0) && usb.writes == 0 && l.said.empty());
+    std::puts("PASS no values: nothing sent");
+}
+
+// The state file: whole, 0644 whatever the umask, replaced in one step; NotHeld is what is there before the first look.
+void stateFile() {
+    char dir[] = "/tmp/respeaker-test-XXXXXX";
+    CHECK(::mkdtemp(dir));
+    const std::string path = std::string(dir) + "/respeaker.json";
+    ::umask(077);
+    CHECK(writeState(path, NotHeld));
+    struct stat st {};
+    CHECK(::stat(path.c_str(), &st) == 0 && (st.st_mode & 0777) == 0644);
+    const ino_t first = st.st_ino;
+    CHECK(writeState(path, R"({"array":"held"})"));
+    CHECK(::stat(path.c_str(), &st) == 0 && st.st_ino != first);  // renamed over, never written in place
+    char text[64] = {};
+    FILE* f = std::fopen(path.c_str(), "r");
+    CHECK(f && std::fread(text, 1, sizeof text - 1, f) > 0);
+    std::fclose(f);
+    CHECK(std::string(text) == "{\"array\":\"held\"}\n");
+    CHECK(::access((path + ".next").c_str(), F_OK) != 0);
+    CHECK(!writeState(std::string(dir) + "/no-such-folder/respeaker.json", NotHeld));
+    ::unlink(path.c_str());
+    ::rmdir(dir);
+    std::puts("PASS the state file: whole, 0644, renamed over; NotHeld first");
+}
+
+// The array found as the kernel lists it: sysfs's files end in a newline (pi4-nuc-5's 1-1.2: "2886\n", "0018\n", busnum
+// "1\n", devnum "3\n"); a hub and another device beside it are not it. CONTROL: none there, nothing found.
+void foundInSysfs() {
+    char dir[] = "/tmp/respeaker-sys-XXXXXX";
+    CHECK(::mkdtemp(dir));
+    const auto device = [&](const char* name, const char* vendor, const char* product, const char* bus, const char* dev) {
+        const std::string d = std::string(dir) + "/" + name;
+        CHECK(::mkdir(d.c_str(), 0755) == 0);
+        for (const auto& [f, v] : std::map<std::string, std::string>{{"idVendor", vendor}, {"idProduct", product}, {"busnum", bus}, {"devnum", dev}}) {
+            FILE* o = std::fopen((d + "/" + f).c_str(), "w");
+            CHECK(o);
+            std::fprintf(o, "%s\n", v.c_str());
+            std::fclose(o);
+        }
+    };
+    device("1-1", "2109", "3431", "1", "2");
+    device("1-1.3", "046a", "b103", "1", "4");
+    CHECK(linuxUsb(dir)->present().empty());
+    device("1-1.2", "2886", "0018", "1", "3");
+    CHECK(linuxUsb(dir)->present() == "/dev/bus/usb/001/003");
+    CHECK(std::system((std::string("rm -r ") + dir).c_str()) == 0);
+    std::puts("PASS found as sysfs lists it (each value with its newline): /dev/bus/usb/001/003; others not it");
+}
+
+int main() {
+    encoding();
+    config();
+    setOnce();
+    lostInPlace();
+    notHeld();
+    errorsOnceAMinute();
+    absentAndReplug();
+    nothingToSet();
+    stateFile();
+    foundInSysfs();
+}

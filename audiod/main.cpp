@@ -2,18 +2,25 @@
 // port its clients speak (README.md).
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
-//              [--audio-capture [--capture-state FILE]] [--call-state DIR]
+//              [--audio-capture [--capture-state FILE]] [--call-state DIR] [--array FILE [--array-state FILE]]
 #ifdef IVX_AUDIO_NODE
 #include "IvxLog.h"
 #include "NodePort.h"
 #endif
 #include "Port.h"
+#include "Respeaker.h"
 #include "Unit.h"
 #include "Wire.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QTimer>
+#include <cerrno>
 #include <csignal>
 #include <cstdio>
+#include <cstring>
+#include <memory>
 #include <poll.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
@@ -57,7 +64,11 @@ int main(int argc, char** argv) {
                         {"audio-capture", "Decide who may hear the microphone. Off in every image."},
                         {"capture-state", "Where the microphone's mute outlives this process.", "file", "/var/lib/ivx/audio-capture.json"},
                         {"call-state", "Where a call's mute outlives this process: the port's folder, kept over a restart.", "dir", "/run/ivx"},
-                        {"heard-from-standin", "In the emulator: the file that says which seat a turn is heard from.", "file"}});
+                        {"heard-from-standin", "In the emulator: the file that says which seat a turn is heard from.", "file"},
+                        {"array", "The ReSpeaker array's values, set each time it appears (Respeaker.h); no file: none.", "file",
+                         "/etc/ivx/target.d/respeaker.env"},
+                        {"array-state", "Where the array's state is written for her core: held, not held, gone.", "file",
+                         "/run/ivx/respeaker.json"}});
     options.process(app);
 
     // Before any thread starts, so that none of them takes the signal.
@@ -76,6 +87,38 @@ int main(int argc, char** argv) {
     if (options.isSet("audio-capture"))
         capture = std::make_unique<ivx::audio::CaptureService>(installed.config, options.value("capture-state"),
                                                               [&](const QString& line) { service.note(line); });
+    // The ReSpeaker array forgets its values at every power-up and replug: they are set each time it appears. Where the
+    // board's file is not there (the VM, a PC) nothing is looked for and nothing said.
+    std::unique_ptr<ivx::audio::respeaker::Usb> usb;
+    std::unique_ptr<ivx::audio::respeaker::Array> array;
+    QTimer arrayTick;
+    QElapsedTimer clock;
+    if (QFile file(options.value("array")); file.open(QIODevice::ReadOnly)) {
+        const auto values = ivx::audio::respeaker::readConfig(file.readAll().toStdString());
+        for (const auto& problem : values.problems)
+            ivx::log::say(ivx::log::Warn, "not used: %s: %s", qPrintable(options.value("array")), problem.c_str());
+        usb = ivx::audio::respeaker::linuxUsb();
+        array = std::make_unique<ivx::audio::respeaker::Array>(*usb, values.values, [](auto level, const std::string& line) {
+            ivx::log::say(level == ivx::audio::respeaker::Array::Level::Error ? ivx::log::Error : ivx::log::Info, "%s", line.c_str());
+        });
+        // Her core takes the board's levels only while this says "held" (nina-car -array-state): "not held" first, before
+        // the first look, so an earlier audiod's "held" is never believed; then the state after each look that changes it.
+        const std::string state = options.value("array-state").toStdString();
+        auto written = std::make_shared<std::string>(ivx::audio::respeaker::NotHeld);
+        if (!ivx::audio::respeaker::writeState(state, *written))
+            ivx::log::say(ivx::log::Error, "the ReSpeaker array's state not written to %s: %s", state.c_str(), std::strerror(errno));
+        const auto look = [&, state, written] {
+            array->tick(long(clock.elapsed()));
+            const std::string now = array->stateJson();
+            if (now != *written && ivx::audio::respeaker::writeState(state, now)) *written = now;
+        };
+        clock.start();
+        QObject::connect(&arrayTick, &QTimer::timeout, &app, look);
+        arrayTick.start(int(ivx::audio::respeaker::Array::TickMs));
+        QTimer::singleShot(0, &app, look);
+    } else {
+        ::unlink(options.value("array-state").toLocal8Bit().constData());  // no board's file: no state, the shipped levels
+    }
     ivx::audio::Port port(service, [&](int fd) { return ivx::audio::callerOf(peerUnit(fd), installed.plugins); }, capture.get());
 
     QSocketNotifier stopped(::signalfd(-1, &stop, SFD_CLOEXEC | SFD_NONBLOCK), QSocketNotifier::Read);

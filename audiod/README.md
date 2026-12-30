@@ -12,7 +12,7 @@ stays muted until its client has registered and asked again.
 | `Wire` | the names and values on the socket |
 | `heard/` | the model's files of the node that says which seat a turn was heard from; `heard/generate` makes them from ivx's `manifests/heard_from.art` |
 | `NodePort`, `node/` | the port for plugins that are Theia nodes: its model, its node, and its way to the policy |
-| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE] [--audio-capture [--capture-state FILE]]`, on PipeWire |
+| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE] [--audio-capture [--capture-state FILE]] [--array FILE [--array-state FILE]]`, on PipeWire |
 | `CaptureService`, `wireplumber/` | who may hear the microphone; the session manager's hook and its check |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
 | `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
@@ -208,6 +208,32 @@ Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 `backend`, `error`) and `AudioStateChanged` brings it after each change;
 `AudioControlIntent` has the `binding` and one of `gain`, `steps`, `mute`;
 `ActivityContextChanged` has `activity`, `presentation`, `revision`.
+
+## The ReSpeaker array's values (`--array`, `/etc/ivx/target.d/respeaker.env`; `--array-state`, `/run/ivx/respeaker.json`)
+
+The array (USB 2886:0018) forgets its processing parameters at every power-up and replug, and its defaults have its
+automatic gain on: with it its echo canceller takes away nothing of Nina's voice, and her dialogue hears her own words
+as the person's (pi4-nuc-5, 30 December 2026: 0 dB removed with it, 26-27 dB without; her voice paused 3.2 s three
+times in one reply). Where the board's file is there, ivx-audiod looks at the array every 2 s:
+
+- not set at its place on the bus (at the start, after a replug): it writes the file's values and reads them back;
+- set: it reads them back at every look (two control transfers), for a USB reset or the firmware's own restart keeps
+  the array's place on the bus. One look that differs and they do not hold, at once; they are set again;
+- they hold only after two good looks in a row (the set's read-back the first);
+- values that cannot be set are tried again after 2 s, 4 s, ... up to a minute.
+
+Lines: the set with its read-back, and the values holding (Info); a failure or a loss (Error, naming the values and
+what it means for Nina), at once after a quiet minute and else not, so a run of failures is not a line every 2 s; the
+array gone (Info). No array: nothing more is said.
+
+Her core takes the board's levels (its floor and barge-in margin, set for the array's values) only while the state
+file says `held`: `{"array":"held"|"not held","at":"/dev/bus/usb/BBB/DDD","values":{… as read back}}`, or
+`{"array":"gone"}`. It is written whole (renamed over), 0644, by ivx-audiod alone, and only when it changes;
+`{"array":"not held"}` first, before the first look, so that an earlier ivx-audiod's `held` is never believed. No
+board's file: the state file is removed, and she keeps the shipped levels.
+
+The file is the board's configuration package's; the right to the device is its udev rule's (group audio, ivx-audiod's
+own). `audio/Respeaker.h` has the parameters and their encoding, the maker's.
 
 ## Who may hear the microphone (`--audio-capture`, off in every image)
 

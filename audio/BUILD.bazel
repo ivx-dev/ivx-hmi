@@ -29,6 +29,22 @@ cc_test(
     deps = [":capture"],
 )
 
+# The ReSpeaker array's parameters (Respeaker.h): ivx-audiod sets the board's values each time the array appears.
+cc_library(
+    name = "respeaker",
+    srcs = ["Respeaker.cpp"],
+    hdrs = ["Respeaker.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "respeaker_test",
+    size = "small",
+    srcs = ["respeaker_test.cpp"],
+    deps = [":respeaker"],
+)
+
 # The simulated backend: the graph AUD drives in tests and in host runs.
 cc_library(
     name = "simulated",
@@ -148,12 +164,12 @@ sh_test(
 # linked by CMake (-DPIPEWIRE_ROOT).
 cc_static_library(
     name = "libaudio",
-    deps = [":audio", ":capture", ":capture_graph", ":pipewire", ":simulated"],
+    deps = [":audio", ":capture", ":capture_graph", ":pipewire", ":respeaker", ":simulated"],
     visibility = ["//visibility:public"],
 )
 
 filegroup(
     name = "headers",
-    srcs = ["Audio.h", "Backend.h", "Backoff.h", "CallCard.h", "CallMute.h", "Capture.h", "CaptureGraph.h", "PipeWire.h", "Policy.h", "Random.h", "Simulated.h", "Unit.h"],
+    srcs = ["Audio.h", "Backend.h", "Backoff.h", "CallCard.h", "CallMute.h", "Capture.h", "CaptureGraph.h", "PipeWire.h", "Policy.h", "Random.h", "Respeaker.h", "Simulated.h", "Unit.h"],
     visibility = ["//visibility:public"],
 )
