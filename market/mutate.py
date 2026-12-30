@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-M, C, F, S, L = "market/Market.cpp", "market/main.cpp", "market/Fetch.cpp", "market/Station.cpp", "market/SignedListing.cpp"
+M, C, F, S = "market/Market.cpp", "market/main.cpp", "market/Fetch.cpp", "market/Station.cpp"
 ALL = [
     (C, "any user asks", "(!one || peer.uid != one->pw_uid)", "false"),
     (C, "a request with more in it", "request.size() != (named ? 2 : 1)", "false"),
@@ -44,10 +44,10 @@ ALL = [
     (M, "what the module says is lost", ".section('\\n', -1)", ".section('\\n', 0, 0)"),
     (M, "the module's name before its reason", "said.startsWith(name)", "false"),
     (M, "what was laid is not looked at", 'if (installed(name).version != version) throw', 'if (true) throw'),
-    # The depot, and the change-over to it.
-    (M, "the listing counts though the depot has answered", "if (depot()) throw;", ""),
+    # The depot.
+    (M, "a depot that is away is none", "if (depot()) throw;", ""),
+    (M, "a car without a depot is told of a station", 'throw Refused("this car has no marketplace");', "throw;"),
     (M, "what the depot says is not kept", 'return QFile::exists(file("depot.json"));', "return false;"),
-    (M, "the listing stays when the depot has answered", 'for (const char* old : {"listing.json", "source.json", "source-listing.json"}) QFile::remove(file(old));', ""),
     (M, "what is not offered is", "if (Station::offered(one)) offered.append(one);", "offered.append(one);"),
     (S, "a trial is not offered", '|| asset["state"] == "trial"', ""),
     (S, "any other end means that there is no depot", "default: throw Refused(Silent);", "default: throw NoDepot(Silent);"),
@@ -67,6 +67,7 @@ ALL = [
     (S, "a file that never comes is asked for again and again", "idle == 3 || ", ""),
     (F, "a load begins anew", 'if (out.size()) request.setRawHeader("Range"', 'if (false) request.setRawHeader("Range"'),
     (F, "more bytes than there should be", "if (size > limit)", "if (false)"),
+    (F, "another answer's own bytes are kept", "else if (kept() && out.write(part)", "else if (out.write(part)"),
     (M, "the module is not told what was asked for", "package.fileName(), name, version}", "package.fileName()}"),
     (M, "an older one than the car ever ran", "no(one.version < highest[name],", "no(false,"),
     (M, "not the same again", "one.version < highest[name]", "one.version <= highest[name]"),
@@ -90,27 +91,6 @@ ALL = [
     (C, "a catalogue with more in the request", 'request == QJsonObject{{"do", "catalog"}}', 'request["do"] == "catalog"'),
     (C, "the certificate is not told", 'QString::fromLatin1(link.ca)', "QString()"),
     (C, "what is withdrawn is told to the maps' user", "if (Station::offered(one)) all.append(one);", "all.append(one);"),
-    # The signed listing, schema 3 and the one redirect: until every station has a depot.
-    (L, "a listing of nobody's", 'if (const auto why = bundle({"listing", artifact.fileName()}, &bytes); !why.isEmpty())',
-     'if (const auto why = bundle({"listing", artifact.fileName()}, &bytes); (bytes = bytes.isEmpty() && artifact.open(QIODevice::ReadOnly) ? artifact.readAll().mid(7) : bytes).isEmpty())'),
-    (L, "an older listing", "if (now < number()) throw", "if (false) throw"),
-    (L, "two of one number", "if (now == number() && next != listing_) throw", "if (false) throw"),
-    (L, "no look at what a listing is", 'if (const auto why = problem(next); !why.isEmpty()) throw', 'if (const auto why = problem(next); false) throw'),
-    (M, "installed from one out of date", 'if (!depot() && !listing().valid()) throw', 'if (false) throw'),
-    (L, "a listing from anywhere", 'if (QUrl(server_).scheme() != scheme_) throw', 'if (false) throw'),
-    (L, "a package from anywhere", 'if (from.scheme() != scheme_) throw', 'if (false) throw'),
-    (L, "schema 3 is no listing", 'if (listing["schema"] != 2 && listing["schema"] != 3)', 'if (listing["schema"] != 2)'),
-    (L, "a url of schema 3 is not read", '(listing_["schema"] == 3 && package.contains("url") ? package["url"]', '(false ? package["url"]'),
-    (L, "a url of schema 2 is read", '(listing_["schema"] == 3 && package.contains("url") ? package["url"]', '(package.contains("url") ? package["url"]'),
-    (L, "a url by another scheme", "|| url.scheme() != scheme_ ", ""),
-    (L, "a listing's hosts are not looked at", 'if (listing["schema"] == 3 && listing.contains("hosts") &&', 'if (false &&'),
-    (L, "the listing's hosts are not read", 'listing_["schema"] == 3 ? hosts_ + hosts(listing_["hosts"]) : hosts_', "hosts_"),
-    (L, "the car's hosts are not read", 'hosts_ = hosts(says["hosts"]);', ""),
-    (F, "a redirect without hosts", 'if (hosts.isEmpty()) throw', 'if (false) throw'),
-    (F, "a redirect by any scheme", 'if (to.scheme() != "https") throw', 'if (false) throw'),
-    (F, "a redirect to any host", "if (to.host().isEmpty() || !hosts.contains(to.host(), Qt::CaseInsensitive))", "if (to.host().isEmpty())"),
-    (F, "a second redirect", 'if (!answer.moved.isEmpty()) throw Refused(name + " is sent on a second time");', ""),
-    (F, "a redirect's own bytes are kept", "else if (kept() && out.write(part)", "else if (out.write(part)"),
     # A person: files alone, for every car.
     (M, "a person is of an interface", 'const bool files = !about.contains("interface") && !about.contains("qt");', 'const bool files = false;'),
     (M, "any plugin may be without an interface", 'const bool files = !about.contains("interface") && !about.contains("qt");', 'const bool files = !about.contains("interface");'),

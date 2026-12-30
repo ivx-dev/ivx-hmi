@@ -2,7 +2,6 @@
 
 // The car's marketplace (README.md): what the ground station's depot offers this car, and what a person has done with a plugin of it. As root.
 #include "Plugin.h"
-#include "SignedListing.h"
 #include "Station.h"
 #include <QVersionNumber>
 #include <map>
@@ -10,9 +9,9 @@
 namespace ivx {
 
 struct MarketPlaces {
-    QString config = "/etc/ivx/marketplace.json", state = "/var/lib/ivx/market", plugins = ImagePlugins, platform = DeviceFile,
+    QString state = "/var/lib/ivx/market", plugins = ImagePlugins, platform = DeviceFile,
             services = "/etc/ivx/services.d", interface = "/usr/share/ivx/INTERFACE", kept = "/var/lib/ivx-plugin-state",
-            bundle = "/usr/share/mender/modules/v3/ivx-bundle", parked = "theia-state", station = Station::Helper, scheme = "https";
+            bundle = "/usr/share/mender/modules/v3/ivx-bundle", parked = "theia-state", station = Station::Helper;
 };
 
 class Market {
@@ -35,9 +34,7 @@ private:
     };
     class Work;  // one request: alone, and written down
 
-    bool depot() const;  // the station's depot has answered this car once; until then the signed listing counts
-    SignedListing listing() const { return {places_.config, file("listing.json"), places_.scheme}; }
-    QList<QJsonObject> assets() const;
+    bool depot() const;  // the station's depot has answered this car once; until then it has no marketplace
     std::map<QString, Offer> offers() const;
     void takeOut(const QList<QJsonObject>& assets) const;
     PluginManifest installed(const QString& name) const;  // no name: it is not

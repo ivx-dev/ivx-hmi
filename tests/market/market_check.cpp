@@ -1,12 +1,10 @@
 // ivx-plugind (market/README.md), asked as the System UI asks it, over a socket. A shell script stands in for ivx-bundle: it takes for
-// signed what begins with the line SIGNED, and lays a plugin's folder. Another stands in for the helper that asks the ground station; without
-// it the car goes on with the signed listing. The server is a folder, and from MK-08 an https server of this test's, which serves that folder, sends on
-// what it is told to, and breaks off as a road does.
+// signed what begins with the line SIGNED, and lays a plugin's folder. Another stands in for the helper that asks the ground station. The
+// station's store is a folder, served by an https server of this test's, which breaks off when it is told to, as a road does.
 #include "../plugin/Support.h"
 #include "Plugin.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QDateTime>
 #include <QDirIterator>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,7 +16,6 @@
 #include <QSslServer>
 #include <QSslSocket>
 #include <QThread>
-#include <QTimeZone>
 #include <atomic>
 #include <map>
 #include <csignal>
@@ -29,7 +26,6 @@
 #include <unistd.h>
 
 static QString root, tool, user;
-static QByteArray scheme = "file";  // the product's is https, and only it
 static QByteArrayList kind;         // --assets KIND, as the socket of a part that loads such assets itself
 
 static QByteArray read(const QString& path) {
@@ -46,8 +42,8 @@ struct Asked {
         int ends[2];
         if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, ends) != 0) return;
         QList<QByteArray> words{tool.toUtf8(), "--user", who.toUtf8()};
-        for (const char* at : {"config", "state", "plugins", "platform", "services", "interface", "kept", "bundle", "parked", "station"}) words << QByteArray("--") + at << (root + "/" + at).toUtf8();
-        words << "--scheme" << scheme << kind;
+        for (const char* at : {"state", "plugins", "platform", "services", "interface", "kept", "bundle", "parked", "station"}) words << QByteArray("--") + at << (root + "/" + at).toUtf8();
+        words << kind;
         std::vector<char*> args;
         for (auto& w : words) args.push_back(w.data());
         args.push_back(nullptr);
@@ -101,22 +97,16 @@ static bool refused(const QJsonObject& got, const QString& why, const QStringLis
     return right;
 }
 
-// The server is a folder: what a server answers wrong is tests/plugin-tool's, with the same Fetch.cpp.
+// Into the station's store. What a server answers wrong is also tests/plugin-tool's, with the same Fetch.cpp.
 static bool serve(const QString& file, const QByteArray& bytes) { return write(root + "/server/" + file, bytes); }
 
-// The folder by https, in a thread of its own: the test waits for the program in a read. A path in `moves` is sent on to its address, with
-// a few bytes of its own that are no part of the file.
+// The folder by https, in a thread of its own: the test waits for the program in a read.
 struct Web : QThread {
     QSslConfiguration tls;
     QMutex mutex;
-    std::map<QByteArray, QByteArray> moves;
-    std::map<QByteArray, int> breaks;  // a whole path: how many bytes come before it breaks off; -1: 403, as a link that has run out
+    std::map<QByteArray, int> breaks;  // a whole path: how many bytes come before it breaks off; -1: 403, as a link that has run out, with bytes that are none of the file
     QByteArrayList asked;  // HOST PATH, and of a part its RANGE
     std::atomic<int> port{0};
-    void move(const QByteArray& path, const QByteArray& to) {
-        const QMutexLocker lock(&mutex);
-        moves[path] = to;
-    }
     void cut(const QByteArray& path, int after) {
         const QMutexLocker lock(&mutex);
         breaks[path] = after;
@@ -139,14 +129,12 @@ struct Web : QThread {
                     const auto range = in.indexOf("\r\nRange: bytes=");
                     const auto from = range < 0 ? 0 : in.mid(range + 15, in.indexOf('-', range) - range - 15).toInt();
                     asked << host.left(host.indexOf(':')) + " " + path + (from ? " " + QByteArray::number(from) : "");
-                    const auto to = moves.find(path);
                     QFile file(root + "/server" + path.split('?')[0]);
-                    if (to != moves.end()) one->write("HTTP/1.1 302 Found\r\nLocation: " + to->second + "\r\nContent-Length: 5\r\nConnection: close\r\n\r\nmoved");
-                    else if (path.contains("..") || !file.open(QIODevice::ReadOnly)) one->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    if (path.contains("..") || !file.open(QIODevice::ReadOnly)) one->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                     else {
                         const auto body = file.readAll().mid(from);
                         const auto end = breaks.find(path);
-                        if (end != breaks.end() && end->second < 0) one->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                        if (end != breaks.end() && end->second < 0) one->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 5\r\nConnection: close\r\n\r\nended");
                         else one->write((from ? "HTTP/1.1 206 Partial Content\r\nContent-Length: " : "HTTP/1.1 200 OK\r\nContent-Length: ") + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + (end != breaks.end() ? body.left(end->second) : body));
                     }
                     one->disconnectFromHost();
@@ -168,52 +156,6 @@ static const char* const Here =
     "x86_64";
 #endif
 
-struct Shop {
-    QJsonArray plugins;
-    int number = 0, schema = 2;
-    QJsonValue hosts;  // schema 3: none, when it is not an array
-    QString until = QDateTime::currentDateTimeUtc().date().addDays(365).toString(Qt::ISODate);
-    QByteArray mark = "SIGNED\n";  // of the listing
-    QJsonObject version(const QByteArray& name, const QByteArray& v, const QByteArray& flags = {}, const QJsonObject& edit = {}) {
-        const QByteArray bytes = "SIGNED\n" + name + " " + v + "\nname: " + name + "\nversion: " + v + "\ntargets: [ivx]\n" + flags;
-        const auto file = QString::fromUtf8(name + "-" + v + ".mender");
-        if (!serve(file, bytes)) qFatal("no server");
-        QJsonObject out{{"version", QString::fromUtf8(v)}, {"interface", "0123456789abcdef"}, {"qt", "6.12.0"},
-                        {"packages", QJsonArray{QJsonObject{{"machine", Here}, {"file", file}, {"size", bytes.size()}, {"sha256", QString::fromLatin1(sum(bytes))}}}}};
-        for (const auto& key : edit.keys()) out[key] = edit[key];
-        return out;
-    }
-    void put(const QByteArray& name, const QJsonArray& versions, const QJsonObject& edit = {}) {
-        take(name);
-        QJsonObject entry{{"name", QString::fromUtf8(name)}, {"category", "services"}, {"description", "what it is"}, {"versions", versions}};
-        for (const auto& key : edit.keys()) entry[key] = edit[key];
-        plugins.append(entry);
-    }
-    void take(const QByteArray& name) {
-        plugins = [&] {
-            QJsonArray out;
-            for (const auto& one : plugins)
-                if (one.toObject()["name"] != QString::fromUtf8(name)) out.append(one);
-            return out;
-        }();
-    }
-    bool publish(int to = 0) {
-        number = to ? to : number + 1;
-        QJsonObject listing{{"schema", schema}, {"number", number}, {"valid_until", until}, {"plugins", plugins}};
-        if (hosts.isArray()) listing["hosts"] = hosts;
-        return serve("marketplace.mender", mark + QJsonDocument(listing).toJson(QJsonDocument::Compact));
-    }
-};
-// One version whose package is at `url` (schema 3), with the bytes that were served beside the listing, and these nowhere else.
-static QJsonObject addressed(Shop& shop, const QByteArray& name, const QByteArray& url, const QJsonObject& edit = {}) {
-    auto v = shop.version(name, "1.0.0", {}, edit);
-    auto packages = v["packages"].toArray();
-    auto p = packages[0].toObject();
-    p["url"] = QString::fromUtf8(url);
-    packages[0] = p;
-    v["packages"] = packages;
-    return v;
-}
 // What the depot offers this car (theia-depot, docs/depot.md), with the bytes in the store.
 struct Depot {
     QJsonArray assets;
@@ -258,13 +200,10 @@ int main(int argc, char** argv) {
     const QByteArray R = root.toUtf8();
     const QByteArray bundle = "unset LD_LIBRARY_PATH\nR=" + R + "\necho \"$1 $(basename \"$2\")\" >> $R/calls\n"
         "bad() { echo 'ivx-bundle: looks at it' >&2; echo \"bundle: $1\" >&2; exit 1; }\n"
-        "[ ! -e $R/fails ] || [ \"$1\" = mine ] || [ \"$1\" = listing ] || bad \"$(cat $R/fails)\"\n"
-        "case $1 in\n"
-        "listing | plugin) [ \"$(head -n 1 \"$2\")\" = SIGNED ] || bad 'not signed by this fleet' ;;\n"
-        "esac\n"
+        "[ ! -e $R/fails ] || [ \"$1\" = mine ] || bad \"$(cat $R/fails)\"\n"
+        "[ $1 != plugin ] || [ \"$(head -n 1 \"$2\")\" = SIGNED ] || bad 'not signed by this fleet'\n"
         "[ ! -e $R/slow ] || [ $1 != plugin ] || { : > $R/begun; while [ -e $R/slow ]; do sleep 0.05; done; }\n"
         "case $1 in\n"
-        "listing) tail -n +2 \"$2\" ;;\n"
         "plugin) asked=\"$3 $4\"; set -- $(sed -n 2p \"$2\") \"$2\"\n"
         "  [ \"$asked\" = ' ' ] || [ \"$asked\" = \"$1 $2\" ] || bad \"refused: it is $1 $2, and another was asked for\"\n"
         "  mkdir -p $R/plugins/$1; tail -n +3 \"$3\" > $R/plugins/$1/plugin.yaml\n"
@@ -277,7 +216,6 @@ int main(int argc, char** argv) {
     CHECK(script("bundle", bundle) && script("parked", "echo it stands\n"));
     const auto calls = [] { return read(root + "/calls"); };
     const auto quiet = [] { return QFile::remove(root + "/calls") || true; };
-    Shop shop;
     const auto start = disk();
 
     // MK-01: who may ask, and what.
@@ -295,38 +233,63 @@ int main(int argc, char** argv) {
     CHECK(calls().isEmpty());
     std::puts("PASS MK-01 only the shell's user is answered, and only a request with a plugin's name and nothing else");
 
-    // MK-02: the listing: the module says whose it is, it never gets older, and nothing is taken of one that is not taken.
+    // MK-02: only the station's depot is a marketplace. Without one the car has none; once it has answered, what it offered last stays, whatever comes.
     CHECK(refused(ask("refresh"), "this car has no marketplace", start) && refused(ask("install", "radio"), "radio is not in the marketplace", start));
-    CHECK(write(root + "/config", ("{\"server\": \"file://" + root + "/server\"}").toUtf8()));
-    CHECK(refused(ask("refresh"), "did not arrive", start));
-    shop.put("radio", {shop.version("radio", "1.0.0", {}, {{"needs", QJsonArray{"ivx-view/2"}}, {"services", QJsonArray{"mpd"}}})});
-    shop.mark = "FORGED\n";
-    CHECK(shop.publish(5) && refused(ask("refresh"), "is not taken: not signed by this fleet", start) && ask("now")["plugins"].toArray().isEmpty());
-    shop.mark = "SIGNED\n";
-    CHECK(shop.publish(5) && done(ask("refresh"), "up to date"));
+    const auto key = root + "/key.pem", cert = root + "/cert.pem";
+    QProcess openssl;
+    openssl.start("/usr/bin/openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext",
+                                       "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert});
+    CHECK(openssl.waitForFinished(30000) && openssl.exitStatus() == QProcess::NormalExit && openssl.exitCode() == 0);
+    Web web;
+    QFile keys(key);
+    CHECK(keys.open(QIODevice::ReadOnly));
+    web.tls = QSslConfiguration::defaultConfiguration();
+    web.tls.setPrivateKey(QSslKey(&keys, QSsl::Rsa));
+    web.tls.setLocalCertificateChain(QSslCertificate::fromPath(cert));
+    web.start();
+    CHECK(QTest::qWaitFor([&] { return web.port != 0; }, 10000) && web.port > 0);
+    const QByteArray port = QByteArray::number(web.port.load()), here = "https://localhost:" + port;
+    Depot depot;
+    CHECK(script("station", "R=" + R + "\nread -r line; echo \"$line\" >> $R/requests; [ ! -e $R/exit ] || exit $(cat $R/exit)\n"
+        "case $line in\n"
+        "'GET /depot/v1/catalog?kind='*) cat $R/catalog ;;\n"
+        "'GET /depot/v1/file/'*) [ ! -e $R/refuses ] || { cat $R/refuses; exit 0; }\n"
+        "  n=$(($(cat $R/links 2> $R/null || echo 0) + 1)); echo $n > $R/links; printf '302\\n%s/blob/%s?link=%s\\n' \"$(cat $R/store)\" \"${line##*/}\" $n; [ ! -e $R/pinned ] || echo \"ca $R/cert.pem\" ;;\n"
+        "*) exit 6 ;;\nesac\n") && write(root + "/store", here) && write(root + "/pinned", ""));
+    const auto asks = [](const QByteArray& line) { return read(root + "/requests").split('\n').contains(line); };
+    const auto exits = [](const QByteArray& code) { return code.isEmpty() ? QFile::remove(root + "/exit") : write(root + "/exit", code); };
+    const auto Silent = "the ground station doesn't answer", NotSignedIn = "this car is not signed in to its ground station", Unreadable = "the ground station's answer cannot be read";
+    const auto nothing = [] { const auto now = ask("now"); return now["there"] == true && now["valid"] == false && now["plugins"].toArray().isEmpty() && !QFile::exists(root + "/state/depot.json"); };
+    CHECK(depot.says("404\n") && refused(ask("refresh"), "this car has no marketplace", start) && exits("6") && refused(ask("refresh"), "this car has no marketplace", start) && nothing());
+    // Any other end is no word about a depot: it is told.
+    const auto fails = [&](const QStringList& before) {
+        const std::pair<const char*, const char*> ends[] = {{"3", NotSignedIn}, {"4", Silent}, {"5", "the ground station's certificate is not trusted"}, {"1", Silent}};
+        for (const auto& [code, why] : ends)
+            if (!exits(code) || !refused(ask("refresh"), why, before)) return false;
+        const std::pair<const char*, const char*> says[] = {{"401\n", NotSignedIn}, {"403\n", "the ground station does not serve this car"}, {"503\n", Silent}, {"302\nhttps://192.0.2.7/\n", Silent}, {"", Silent},
+            {"200\n", Unreadable}, {"200\n{}", Unreadable}, {"200\n[]", Unreadable}, {"200\n{\"schema\": 2, \"kind\": \"plugin\", \"assets\": []}", Unreadable}, {"200\n{\"schema\": 1, \"kind\": \"map\", \"assets\": []}", Unreadable},
+            {"200\n{\"schema\": 1, \"kind\": \"plugin\", \"assets\": {}}", Unreadable}};
+        if (!exits({})) return false;
+        for (const auto& [text, why] : says)
+            if (!depot.says(text) || !refused(ask("refresh"), why, before)) return false;
+        return depot.says("200\n" + QByteArray(18 << 20, ' ')) && refused(ask("refresh"), Unreadable, before);
+    };
+    CHECK(fails(start) && nothing());
+    CHECK(depot.puts({Depot::asset("radio", "1.0.0", {}, {{"needs", QJsonArray{"ivx-view/2"}}, {"services", QJsonArray{"mpd"}}})}) && done(ask("refresh"), "the marketplace is up to date") && asks("GET /depot/v1/catalog?kind=plugin"));
     auto now = ask("now");
-    CHECK(now["there"] == true && now["valid"] == true && now["number"] == 5 && now["last"].toObject()["what"] == "refresh" && !now.contains("doing"));
-    CHECK(offered("radio")["version"] == "1.0.0" && offered("radio")["why"] == "" && offered("radio")["removable"] == true && offered("radio")["category"] == "services");
-    const auto had = read(root + "/state/listing.json");
-    CHECK(shop.publish(4) && refused(ask("refresh"), "older than the one", start) && read(root + "/state/listing.json") == had);
-    const auto plugins = shop.plugins;
-    shop.take("radio");
-    CHECK(shop.publish(5) && refused(ask("refresh"), "two listings of one number", start) && read(root + "/state/listing.json") == had);
-    for (const char* text : {"", "{}", "{\"schema\": 1, \"number\": 9, \"valid_until\": \"2099-01-01\", \"plugins\": []}", "{\"schema\": 2, \"valid_until\": \"2099-01-01\", \"plugins\": []}",
-                             "{\"schema\": 2, \"number\": 9, \"plugins\": []}", "{\"schema\": 2, \"number\": 9, \"valid_until\": \"2099-01-01\"}",
-                             "{\"schema\": 2, \"number\": 9, \"valid_until\": \"2099-01-01\", \"plugins\": [{\"name\": \"../x\"}]}",
-                             "{\"schema\": 2, \"number\": 9, \"valid_until\": \"2099-01-01\", \"plugins\": [{\"name\": \"x\"}, {\"name\": \"x\"}]}"})
-        CHECK(serve("marketplace.mender", QByteArray("SIGNED\n") + text) && refused(ask("refresh"), "listing is not taken", start) && read(root + "/state/listing.json") == had);
-    shop.plugins = plugins;
+    CHECK(now["there"] == true && now["valid"] == true && now["plugins"].toArray().size() == 1 && now["last"].toObject()["what"] == "refresh" && !now.contains("doing"));
+    const auto radio = [] { return offered("radio")["version"] == "1.0.0" && offered("radio")["why"] == "" && offered("radio")["removable"] == true && offered("radio")["category"] == "services"; };
+    CHECK(radio() && depot.says("404\n") && refused(ask("refresh"), Silent, start) && exits("6") && refused(ask("refresh"), Silent, start) && exits({}));
+    CHECK(QFile::rename(root + "/station", root + "/station.away") && refused(ask("refresh"), Silent, start) && ask("now")["there"] == true && QFile::rename(root + "/station.away", root + "/station"));
+    CHECK(fails(start) && radio() && ask("now")["valid"] == true);
     CHECK(::system(("touch -d '3 minutes ago' " + root + "/state/last.json").toUtf8().constData()) == 0 && ask("now")["last"].toObject().isEmpty());
-    std::puts("PASS MK-02 a listing that is not signed, older, of the same number or none is not taken; the car keeps the one it has");
+    const auto look = [&](const QJsonArray& all) { return depot.puts(all) && done(ask("refresh"), "up to date"); };
+    std::puts("PASS MK-02 without a depot there is no marketplace; once it has answered, what it offered last stays; what goes wrong is told in one sentence and changes nothing");
 
     // MK-03: what is refused before the module lays anything.
     quiet();
-    const auto no = [&](const QByteArray& name, const QJsonObject& edit, const QString& why) {
-        shop.put(name, {shop.version(name, "1.0.0", {}, edit)});
-        return shop.publish() && done(ask("refresh"), "up to date") && refused(ask("install", name), why, start) && offered(name)["version"] == "" &&
-               why.contains(offered(name)["why"].toString().left(20));
+    const auto no = [&](const QByteArray& name, const QJsonObject& about, const QString& why, const QJsonObject& edit = {}) {
+        return look({Depot::asset(name, "1.0.0", edit, about)}) && refused(ask("install", name), why, start) && offered(name)["version"] == "" && why.contains(offered(name)["why"].toString().left(20));
     };
     CHECK(refused(ask("install", "nobody"), "nobody is not in the marketplace", start) && refused(ask("remove", "nobody"), "not installed", start));
     CHECK(no("newer", {{"interface", "fedcba9876543210"}}, "it is made for another version of the car's software"));
@@ -335,68 +298,54 @@ int main(int argc, char** argv) {
     CHECK(no("tuner", {{"services", QJsonArray{"tunerd"}}}, "it needs tunerd, which this car does not have"));
     CHECK(no("younger", {{"keys", QJsonArray{"system.address_families", "system.lanes"}}}, "it needs a newer version of the car's software (system.lanes)"));
     CHECK(no("unsystem", {{"keys", QJsonArray{"view.lanes"}}}, "it needs a newer version of the car's software (view.lanes)"));
-    CHECK(no("foreign", {{"packages", QJsonArray{QJsonObject{{"machine", "riscv64"}, {"file", "a.mender"}, {"size", 1}, {"sha256", QString(64, '0')}}}}}, "it has no package for this car"));
-    CHECK(no("escape", {{"packages", QJsonArray{QJsonObject{{"machine", Here}, {"file", "../a.mender"}, {"size", 1}, {"sha256", QString(64, '0')}}}}}, "it has no package for this car"));
-    shop.put("unversioned", {shop.version("unversioned", "1.0.0", {}, {{"version", "1.0"}})});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("unversioned").isEmpty() && refused(ask("install", "unversioned"), "is not in the marketplace", start));
-    CHECK(serve("radio-1.0.0.mender", "SIGNED\nradio 1.0.0\nanother") && refused(ask("install", "radio"), "came broken: check again", start));
-    CHECK(serve("radio-1.0.0.mender", read(root + "/server/needy-1.0.0.mender").replace("needy", "radio").replace("SIGNED", "FORGED")) && refused(ask("install", "radio"), "came broken: check again", start));
-    shop.version("radio", "1.0.0");
+    CHECK(no("foreign", {}, "it has no package for this car", {{"machine", "riscv64"}}));
+    CHECK(no("strange", {}, "it has no package for this car", {{"signed", QJsonObject{{"file", "strange.rpm"}, {"size", 1}, {"sha256", QString(64, '0')}}}}));
+    CHECK(look({Depot::asset("radio", "1.0.0")}));
     CHECK(script("parked", "exit 1\n") && refused(ask("install", "radio"), "only while the car is parked", start) && refused(ask("remove", "climate"), "only while the car is parked", start));
     CHECK(QFile::remove(root + "/parked") && refused(ask("install", "radio"), "only while the car is parked", start));
-    scheme = "https";
-    CHECK(script("parked", "echo it stands\n") && refused(ask("refresh"), "address is not https://", start) && refused(ask("install", "radio"), "address is not https://", start));
-    scheme = "file";
+    CHECK(script("parked", "echo it stands\n"));
     CHECK(!calls().contains("plugin ") && !calls().contains("remove "));
-    shop.put("known", {shop.version("known", "1.0.0", {}, {{"keys", QJsonArray{"system.address_families", "system.units"}}})});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("known")["version"] == "1.0.0" && offered("known")["why"] == "");
-    shop.take("known");
+    CHECK(look({Depot::asset("known", "1.0.0", {}, {{"keys", QJsonArray{"system.address_families", "system.units"}}})}) && offered("known")["version"] == "1.0.0" && offered("known")["why"] == "");
     // A person is files alone: one package for every car, whatever its interface, Qt and machine. Another plugin is never offered so.
     const auto files = [&](const QByteArray& name, const char* machine, const QStringList& without) {
-        auto v = shop.version(name, "1.0.0", "id: 7\nkind: persona\nprovides: {persona: elio}\n");
-        auto package = v["packages"].toArray()[0].toObject();
-        package["machine"] = machine;
-        v["packages"] = QJsonArray{package};
-        for (const auto& key : without) v.remove(key);
-        shop.put(name, {v});
-        return shop.publish() && done(ask("refresh"), "up to date");
+        auto v = Depot::asset(name, "1.0.0", {{"machine", machine}}, {}, "id: 7\nkind: persona\nprovides: {persona: elio}\n");
+        auto about = v["about"].toObject();
+        for (const auto& key : without) about.remove(key);
+        v["about"] = about;
+        return look({v});
     };
     CHECK(files("persona-elio", "any", {"interface", "qt"}) && done(ask("install", "persona-elio"), "persona-elio 1.0.0 installed") && done(ask("remove", "persona-elio"), "removed"));
     CHECK(files("persona-elio", "any", {}) && offered("persona-elio")["why"] == "it has no package for this car");
     CHECK(files("persona-elio", "any", {"qt"}) && offered("persona-elio")["version"] == "");
     CHECK(files("persona-elio", "any", {"interface"}) && offered("persona-elio")["version"] == "");
     CHECK(files("persona-elio", Here, {"interface", "qt"}) && offered("persona-elio")["why"] == "it has no package for this car");
-    // A small picture in the listing is told before anything is installed; what is none is left out, and stops nothing.
+    // A small picture is told before anything is installed; what is none is left out, and stops nothing.
     QByteArray picture = "RIFF....WEBPVP8X....";
     for (int one : {0, 0, 0, 0, 127, 0, 0, 127, 0, 0}) picture += char(one);
     const auto pictured = [&](const QByteArray& bytes) {
-        shop.put("persona-elio", {shop.version("persona-elio", "1.0.0")}, {{"avatar", QString::fromLatin1(bytes.toBase64())}});
-        return shop.publish() && done(ask("refresh"), "up to date") && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio") : QJsonObject{{"avatar", "not offered"}};
+        return look({Depot::asset("persona-elio", "1.0.0", {}, {{"avatar", QString::fromLatin1(bytes.toBase64())}})}) && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio") : QJsonObject{{"avatar", "not offered"}};
     };
     CHECK(QByteArray::fromBase64(pictured(picture)["avatar"].toString().toLatin1()) == picture && !pictured("no picture").contains("avatar"));
     const auto titled = [&](const QJsonValue& title) {
-        shop.put("persona-elio", {shop.version("persona-elio", "1.0.0")}, {{"title", title}});
-        return shop.publish() && done(ask("refresh"), "up to date") && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio")["title"].toString("none") : "not offered";
+        return look({Depot::asset("persona-elio", "1.0.0", {}, {{"title", title}})}) && offered("persona-elio")["version"] == "1.0.0" ? offered("persona-elio")["title"].toString("none") : "not offered";
     };
     CHECK(titled("Elio") == "Elio" && titled(7) == "none" && titled(QString(13, 'a')) == "none");
-    shop.take("persona-elio");
-    std::puts("PASS MK-03 what does not fit, is not listed, is another file or comes while the car is not parked is refused before anything is laid");
+    std::puts("PASS MK-03 what does not fit, is not offered or comes while the car is not parked is refused before anything is laid");
 
     // MK-04: install, update, remove.
-    CHECK(write(root + "/kept/radio/liked", "x") && done(ask("install", "radio"), "radio 1.0.0 installed") && ivx::readPlugin(root + "/plugins/radio").manifest.version == "1.0.0");
-    CHECK(calls().count("plugin radio-1.0.0.mender\n") == 1 && !QFile::exists(root + "/state/get"));
+    CHECK(look({Depot::asset("radio", "1.0.0")}) && write(root + "/kept/radio/liked", "x") && done(ask("install", "radio"), "radio 1.0.0 installed") && ivx::readPlugin(root + "/plugins/radio").manifest.version == "1.0.0");
+    CHECK(calls().count("plugin ivx-plugin-radio-1.0.0." + QByteArray(Here) + ".mender\n") == 1 && !QFile::exists(root + "/state/get"));
     CHECK(ask("now")["last"].toObject()["said"] == "radio 1.0.0 installed");
     CHECK(refused(ask("install", "radio"), "radio 1.0.0 is the newest there is", disk()));
     // The newest that fits, wherever it stands; 1.10.0 is later than 1.9.0.
-    shop.put("radio", {shop.version("radio", "1.9.0"), shop.version("radio", "1.10.0"), shop.version("radio", "2.0.0", {}, {{"interface", "fedcba9876543210"}}), shop.version("radio", "1.2.0")});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("radio")["version"] == "1.10.0" && done(ask("install", "radio"), "radio 1.10.0 installed"));
+    CHECK(look({Depot::asset("radio", "1.9.0"), Depot::asset("radio", "1.10.0"), Depot::asset("radio", "2.0.0", {}, {{"interface", "fedcba9876543210"}}), Depot::asset("radio", "1.2.0")}));
+    CHECK(offered("radio")["version"] == "1.10.0" && done(ask("install", "radio"), "radio 1.10.0 installed"));
     CHECK(read(root + "/kept/radio/liked") == "x");
-    shop.put("radio", {shop.version("radio", "1.9.0")});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && refused(ask("install", "radio"), "1.10.0 is the newest", disk()));
+    CHECK(look({Depot::asset("radio", "1.9.0")}) && refused(ask("install", "radio"), "1.10.0 is the newest", disk()));
     CHECK(done(ask("remove", "radio"), "radio removed") && disk() == start && !QFile::exists(root + "/kept/radio"));
     CHECK(refused(ask("remove", "settings"), "settings belongs to the car and cannot be removed", start));
-    shop.put("settings", {shop.version("settings", "0.2.0", "preinstalled: true\nremovable: false\n")}, {{"removable", false}});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && done(ask("install", "settings"), "settings 0.2.0 installed") && refused(ask("remove", "settings"), "belongs to the car", disk()));
+    CHECK(look({Depot::asset("radio", "1.9.0"), Depot::asset("settings", "0.2.0", {}, {{"removable", false}}, "preinstalled: true\nremovable: false\n")}));
+    CHECK(done(ask("install", "settings"), "settings 0.2.0 installed") && refused(ask("remove", "settings"), "belongs to the car", disk()));
     CHECK(offered("settings")["removable"] == false);
     std::puts("PASS MK-04 installed, updated to the newest that fits, never to an older one, removed with what it kept; what belongs to the car is only updated");
 
@@ -442,128 +391,7 @@ int main(int argc, char** argv) {
     CHECK(!ask("now").contains("doing") && done(ask("remove", "radio"), "removed") && !QFile::exists(root + "/state/get"));
     std::puts("PASS MK-06 one at a time; it ends without who asked, and one that was killed holds nobody up");
 
-    // MK-07: what is missing in a listing stays; and one that is out of date installs nothing.
-    shop.put("news", {shop.version("news", "1.0.0")});
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && done(ask("install", "news"), "installed"));
-    const auto with = disk();
-    CHECK(QDir().rename(root + "/server", root + "/away") && refused(ask("refresh"), "did not arrive", with) && QDir().rename(root + "/away", root + "/server"));
-    shop.take("news");
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && offered("news").isEmpty() && disk() == with);
-    const auto until = shop.until;
-    shop.until = QDateTime::currentDateTimeUtc().date().addDays(-1).toString(Qt::ISODate);
-    CHECK(shop.publish() && done(ask("refresh"), "out of date") && ask("now")["valid"] == false && refused(ask("install", "radio"), "out of date", with));
-    shop.until = QDateTime::currentDateTimeUtc().date().toString(Qt::ISODate);  // its last day
-    CHECK(shop.publish() && done(ask("refresh"), "up to date") && ask("now")["valid"] == true && disk() == with);
-    shop.until = until;
-    std::puts("PASS MK-07 what is missing in a listing stays in the car; one that is out of date installs nothing");
-
-    // MK-08: schema 3, a package by its full address; and the one redirect, to https://, to a host named, and no second. The server is
-    // localhost, GitHub's object store 127.0.0.1, both this test's.
-    const auto key = root + "/key.pem", cert = root + "/cert.pem";
-    QProcess openssl;
-    openssl.start("/usr/bin/openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext",
-                                       "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert});
-    CHECK(openssl.waitForFinished(30000) && openssl.exitStatus() == QProcess::NormalExit && openssl.exitCode() == 0);
-    Web web;
-    QFile keys(key);
-    CHECK(keys.open(QIODevice::ReadOnly));
-    web.tls = QSslConfiguration::defaultConfiguration();
-    web.tls.setPrivateKey(QSslKey(&keys, QSsl::Rsa));
-    web.tls.setLocalCertificateChain(QSslCertificate::fromPath(cert));
-    web.start();
-    CHECK(QTest::qWaitFor([&] { return web.port != 0; }, 10000) && web.port > 0);
-    const QByteArray port = QByteArray::number(web.port.load()), here = "https://localhost:" + port, store = "https://127.0.0.1:" + port;
-    const auto configure = [&](const QByteArray& more = {}) { return write(root + "/config", "{\"server\": \"" + here + "\", \"ca\": \"" + cert.toUtf8() + "\"" + more + "}"); };
-    const auto fresh = [&] { return shop.publish() && done(ask("refresh"), "up to date"); };
-    scheme = "https";
-    CHECK(configure() && fresh());
-    // Schema 2 as it was: a package beside the listing, whatever address it has besides.
-    shop.put("atlas", {addressed(shop, "atlas", store + "/elsewhere/atlas-1.0.0.mender")});
-    CHECK(fresh() && done(ask("install", "atlas"), "atlas 1.0.0 installed") && web.was("localhost /atlas-1.0.0.mender") && !web.was("127.0.0.1 /elsewhere/atlas-1.0.0.mender"));
-    // Schema 3: from its address, and not from beside the listing; and only by https://.
-    shop.schema = 3;
-    shop.put("comet", {addressed(shop, "comet", store + "/assets/comet-1.0.0.mender")});
-    CHECK(serve("assets/comet-1.0.0.mender", read(root + "/server/comet-1.0.0.mender")) && QFile::remove(root + "/server/comet-1.0.0.mender"));
-    CHECK(fresh() && done(ask("install", "comet"), "comet 1.0.0 installed") && web.was("127.0.0.1 /assets/comet-1.0.0.mender"));
-    shop.put("drift", {addressed(shop, "drift", "http://127.0.0.1:" + port + "/drift-1.0.0.mender")});
-    CHECK(fresh() && refused(ask("install", "drift"), "it has no package for this car", disk()) && offered("drift")["version"] == "");
-    // A release's address on localhost, which sends the car on to `to`; and the bytes in the store.
-    const auto moved = [&](const QByteArray& name, const QByteArray& to) {
-        shop.put(name, {addressed(shop, name, here + "/releases/" + name + "-1.0.0.mender")});
-        web.move("/releases/" + name + "-1.0.0.mender", to);
-        return fresh();
-    };
-    const auto stored = [&](const QByteArray& name, const QByteArray& bytes = {}) {
-        return serve("store/" + name, bytes.isEmpty() ? read(root + "/server/" + name + "-1.0.0.mender") : bytes);
-    };
-    shop.hosts = QJsonArray{"127.0.0.1"};
-    CHECK(moved("dune", store + "/store/dune?signature=x") && stored("dune") && done(ask("install", "dune"), "dune 1.0.0 installed"));
-    CHECK(web.was("localhost /releases/dune-1.0.0.mender") && web.was("127.0.0.1 /store/dune?signature=x"));
-    // The hosts of the car's own file count as the listing's; with none, no redirect is followed.
-    shop.hosts = QJsonValue();
-    CHECK(moved("ember", store + "/store/ember") && stored("ember") && refused(ask("install", "ember"), "ember-1.0.0.mender did not arrive: HTTP 302", disk()));
-    CHECK(configure(", \"hosts\": [\"127.0.0.1\"]") && done(ask("install", "ember"), "ember 1.0.0 installed") && configure());
-    shop.hosts = QJsonArray{"127.0.0.1"};
-    CHECK(moved("fjord", here + "/store/fjord") && stored("fjord") && refused(ask("install", "fjord"), "fjord-1.0.0.mender is sent to localhost, which the marketplace does not name", disk()));
-    web.move("/releases/fjord-1.0.0.mender", "https://unlisted.example/fjord");
-    CHECK(refused(ask("install", "fjord"), "is sent to unlisted.example, which the marketplace does not name", disk()));
-    web.move("/releases/fjord-1.0.0.mender", "http://127.0.0.1:" + port + "/store/fjord");
-    CHECK(refused(ask("install", "fjord"), "is sent elsewhere, and not by https://", disk()));
-    web.move("/releases/fjord-1.0.0.mender", store + "/hop/fjord");
-    web.move("/hop/fjord", store + "/store/fjord");
-    CHECK(refused(ask("install", "fjord"), "is sent on a second time", disk()));
-    web.move("/releases/fjord-1.0.0.mender", store + "/store/fjord");
-    const auto bytes = read(root + "/server/fjord-1.0.0.mender");
-    CHECK(stored("fjord", QByteArray(bytes).replace("fjord 1.0.0", "fjord 1.0.1")) && refused(ask("install", "fjord"), "came broken: check again", disk()));
-    CHECK(stored("fjord", bytes + "x") && refused(ask("install", "fjord"), "is larger than it should be", disk()));
-    CHECK(stored("fjord") && done(ask("install", "fjord"), "fjord 1.0.0 installed"));
-    // What is no host's name is no listing.
-    const auto taken = read(root + "/state/listing.json");
-    shop.hosts = QJsonArray{"objects.githubusercontent.com/x"};
-    CHECK(shop.publish() && refused(ask("refresh"), "a host that it names is not a host's name", disk()) && read(root + "/state/listing.json") == taken);
-    shop.hosts = QJsonArray{"127.0.0.1"};
-    CHECK(fresh());
-    std::puts("PASS MK-08 schema 3 takes a package from its address; one redirect to https:// and a host named; another scheme, host, a second, more bytes or another file are refused");
-
-    // MK-09: the change-over. Without a depot the signed listing goes on; when the station has a depot, that alone counts.
-    Depot depot;
-    CHECK(script("station", "R=" + R + "\nread -r line; echo \"$line\" >> $R/requests; [ ! -e $R/exit ] || exit $(cat $R/exit)\n"
-        "case $line in\n"
-        "'GET /depot/v1/catalog?kind='*) cat $R/catalog ;;\n"
-        "'GET /depot/v1/file/'*) [ ! -e $R/refuses ] || { cat $R/refuses; exit 0; }\n"
-        "  n=$(($(cat $R/links 2> $R/null || echo 0) + 1)); echo $n > $R/links; printf '302\\n%s/blob/%s?link=%s\\n' \"$(cat $R/store)\" \"${line##*/}\" $n; [ ! -e $R/pinned ] || echo \"ca $R/cert.pem\" ;;\n"
-        "*) exit 6 ;;\nesac\n") && write(root + "/store", here) && write(root + "/pinned", ""));
-    const auto asks = [](const QByteArray& line) { return read(root + "/requests").split('\n').contains(line); };
-    const auto exits = [](const QByteArray& code) { return code.isEmpty() ? QFile::remove(root + "/exit") : write(root + "/exit", code); };
-    const auto Silent = "the ground station doesn't answer", NotSignedIn = "this car is not signed in to its ground station", Unreadable = "the ground station's answer cannot be read";
-    CHECK(depot.says("404\n") && fresh() && ask("now")["number"] == shop.number && exits("6") && fresh() && ask("now")["number"] == shop.number && asks("GET /depot/v1/catalog?kind=plugin"));
-    // Any other end is no word about a depot: it is told, and the listing that the car has stays what it was.
-    const auto fails = [&](const QStringList& before) {
-        const std::pair<const char*, const char*> ends[] = {{"3", NotSignedIn}, {"4", Silent}, {"5", "the ground station's certificate is not trusted"}, {"1", Silent}};
-        for (const auto& [code, why] : ends)
-            if (!exits(code) || !refused(ask("refresh"), why, before)) return false;
-        const std::pair<const char*, const char*> says[] = {{"401\n", NotSignedIn}, {"403\n", "the ground station does not serve this car"}, {"503\n", Silent}, {"302\nhttps://192.0.2.7/\n", Silent}, {"", Silent},
-            {"200\n", Unreadable}, {"200\n{}", Unreadable}, {"200\n[]", Unreadable}, {"200\n{\"schema\": 2, \"kind\": \"plugin\", \"assets\": []}", Unreadable}, {"200\n{\"schema\": 1, \"kind\": \"map\", \"assets\": []}", Unreadable},
-            {"200\n{\"schema\": 1, \"kind\": \"plugin\", \"assets\": {}}", Unreadable}};
-        if (!exits({})) return false;
-        for (const auto& [text, why] : says)
-            if (!depot.says(text) || !refused(ask("refresh"), why, before)) return false;
-        return depot.says("200\n" + QByteArray(18 << 20, ' ')) && refused(ask("refresh"), Unreadable, before);
-    };
-    const auto stood = read(root + "/state/listing.json");
-    CHECK(shop.publish() && fails(disk()) && read(root + "/state/listing.json") == stood && ask("now")["number"] == shop.number - 1 && offered("dune")["version"] == "1.0.0");
-    CHECK(write(root + "/state/source.json", "{}") && depot.puts({Depot::asset("harbor", "1.0.0")}) && done(ask("refresh"), "the marketplace is up to date"));
-    CHECK(!QFile::exists(root + "/state/listing.json") && !QFile::exists(root + "/state/source.json") && offered("harbor")["version"] == "1.0.0" && offered("dune").isEmpty());
-    now = ask("now");
-    CHECK(now["there"] == true && now["valid"] == true && now["number"] == 0 && now["plugins"].toArray().size() == 1);
-    // From now on the listing counts for nothing, whatever the station says; and what it offered last stays.
-    CHECK(depot.says("404\n") && refused(ask("refresh"), Silent, disk()) && exits("6") && refused(ask("refresh"), Silent, disk()) && exits({}));
-    CHECK(QFile::rename(root + "/station", root + "/station.away") && refused(ask("refresh"), Silent, disk()) && QFile::rename(root + "/station.away", root + "/station"));
-    CHECK(fails(disk()) && !QFile::exists(root + "/state/listing.json") && offered("harbor")["version"] == "1.0.0");
-    std::puts("PASS MK-09 without a depot the signed listing goes on; once the depot has answered only that counts; what goes wrong is told in one sentence and changes nothing");
-
-    // MK-10: from the depot: the newest that fits, a load that goes on where it broke off, with a new link each time.
-    const auto look = [&](const QJsonArray& all) { return depot.puts(all) && done(ask("refresh"), "up to date"); };
+    // MK-10: the newest that fits, a load that goes on where it broke off, with a new link each time.
     const auto needs = [](const char* what, const QJsonValue& value) { return QJsonObject{{what, value}}; };
     // One that does not fit stands first, and others after those that do.
     CHECK(look({Depot::asset("harbor", "3.0.0", {}, needs("qt", "6.13.0")), Depot::asset("harbor", "1.9.0"), Depot::asset("harbor", "1.10.0", {{"state", "trial"}}), Depot::asset("harbor", "1.11.0", {{"state", "stored"}}), Depot::asset("harbor", "1.12.0", {{"state", "withdrawn"}}),
@@ -573,6 +401,7 @@ int main(int argc, char** argv) {
     CHECK(offered("harbor")["version"] == "1.10.0" && offered("island")["version"] == "" && offered("island")["why"] == "it needs flight/1, which this car does not have");
     const QByteArray file = QByteArray("ivx-plugin-harbor-1.10.0.") + Here + ".mender", blob = "/blob/" + file;
     const auto links = [] { return read(root + "/links").trimmed().toInt(); };
+    CHECK(QFile::remove(root + "/links"));
     web.cut(blob + "?link=1", 20);
     web.cut(blob + "?link=2", -1);
     CHECK(done(ask("install", "harbor"), "harbor 1.10.0 installed") && links() == 3 && asks("GET /depot/v1/file/plugin/harbor/1.10.0/" + QByteArray(Here) + "/" + file));
@@ -590,16 +419,17 @@ int main(int argc, char** argv) {
     CHECK(write(root + "/store", "http://localhost:" + port) && refused(ask("install", "harbor"), Silent, disk()) && write(root + "/store", here));
     CHECK(write(root + "/refuses", "404\n") && refused(ask("install", "harbor"), "the ground station does not offer it any more: check again", disk()));
     CHECK(write(root + "/refuses", "401\n") && refused(ask("install", "harbor"), NotSignedIn, disk()) && QFile::remove(root + "/refuses"));
-    // The whole file that the catalogue says, and signed; but another plugin's, or another version's.
-    for (const QByteArray& is : {QByteArray("ferry 1.10.1"), QByteArray("harbor 1.10.0"), QByteArray("harbor 1.10.2")}) {
-        const QByteArray name = is.split(' ')[0], version = is.split(' ')[1], bytes = "SIGNED\n" + is + "\nname: " + name + "\nversion: " + version + "\ntargets: [ivx]\n";
+    // The whole file that the catalogue says: signed, but another plugin's, or another version's; or the one asked for, and signed by nobody of the fleet's.
+    for (const QByteArray& is : {QByteArray("ferry 1.10.1"), QByteArray("harbor 1.10.0"), QByteArray("harbor 1.10.2"), QByteArray("harbor 1.10.1")}) {
+        const bool forged = is == "harbor 1.10.1";
+        const QByteArray name = is.split(' ')[0], version = is.split(' ')[1], bytes = (forged ? "FORGED\n" : "SIGNED\n") + is + "\nname: " + name + "\nversion: " + version + "\ntargets: [ivx]\n";
         auto its = Depot::asset("harbor", "1.10.1")["signed"].toObject();
         its["size"] = bytes.size();
         its["sha256"] = QString::fromLatin1(sum(bytes));
-        CHECK(look({Depot::asset("harbor", "1.10.1", {{"signed", its}})}) && write(at, bytes) && refused(ask("install", "harbor"), "refused: it is " + is + ", and another was asked for", disk()));
+        CHECK(look({Depot::asset("harbor", "1.10.1", {{"signed", its}})}) && write(at, bytes) && refused(ask("install", "harbor"), forged ? "not signed by this fleet" : "refused: it is " + is + ", and another was asked for", disk()));
     }
     CHECK(look({Depot::asset("harbor", "1.10.1")}) && done(ask("install", "harbor"), "harbor 1.10.1 installed"));
-    std::puts("PASS MK-10 of the depot the newest that fits; a load goes on where it broke off, by a new link; another file, a longer one or none is not laid");
+    std::puts("PASS MK-10 the newest that fits; a load goes on where it broke off, by a new link; another file, a longer one, one that nobody of the fleet signed or none is not laid");
 
     // MK-15: an older one than this car ever ran is not offered, and the updater knows which that was; the same again is.
     const auto Older = "this car had a newer version of it already, and takes no older one";

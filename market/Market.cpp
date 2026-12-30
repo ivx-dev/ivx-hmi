@@ -30,10 +30,9 @@ QByteArray read(const QString& path) {
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 
-}  // namespace
-
 QJsonObject object(const QString& path) { return QJsonDocument::fromJson(read(path)).object(); }
 
+// Whole or not at all, and on the disk.
 void write(const QString& path, const QByteArray& text) {
     QFile f(path + ".new");
     if (!f.open(QIODevice::WriteOnly) || f.write(text) != text.size() || !f.flush() || ::fsync(f.handle()) != 0) throw Refused(path + " cannot be written: " + f.errorString());
@@ -41,11 +40,13 @@ void write(const QString& path, const QByteArray& text) {
     if (::rename(QFile::encodeName(f.fileName()).constData(), QFile::encodeName(path).constData()) != 0) throw Refused(path + " cannot be written: " + std::strerror(errno));
 }
 
-static QStringList list(const QJsonValue& value) {
+QStringList list(const QJsonValue& value) {
     QStringList out;
     for (const auto one : value.toArray()) out.append(one.toString());
     return out;
 }
+
+}  // namespace
 
 // Alone at it, with nothing left of an earlier one; what came of it is kept, for the System UI may start anew before it is asked.
 class Market::Work {
@@ -98,15 +99,7 @@ PluginManifest Market::installed(const QString& name) const {
     return read.manifest;
 }
 
-// THE CHANGE-OVER (README.md), in this one place: once the station's depot has answered, the signed listing counts for nothing.
 bool Market::depot() const { return QFile::exists(file("depot.json")); }
-
-QList<QJsonObject> Market::assets() const {
-    if (!depot()) return listing().assets();
-    QList<QJsonObject> out;
-    for (const auto one : object(file("depot.json"))["assets"].toArray()) out.append(one.toObject());
-    return out;
-}
 
 // Of each plugin the newest version that is for this car: its shell's interface, its Qt, its machine, and the parts that it has. Where none is,
 // the newest, and why not. The package itself is asked all of it again (ivx-bundle): this only spares a person what would be refused. So does the
@@ -115,13 +108,14 @@ std::map<QString, Market::Offer> Market::offers() const {
     const auto device = readDevice(places_.platform);
     const auto services = readPlatform(places_.services, device.facilities).services;
     const auto interface = QString::fromUtf8(read(places_.interface).trimmed());
-    const auto all = assets();
+    const auto all = object(file("depot.json"))["assets"].toArray();
     std::map<QString, QVersionNumber> highest;
     if (QByteArray said; !all.isEmpty() && bundle({"highest"}, &said).isEmpty())
         for (const auto& line : QString::fromUtf8(said).split('\n'))
             if (const auto words = line.split(' '); words.size() == 2 && is(words[1], Number)) highest[words[0]] = QVersionNumber::fromString(words[1]);
     std::map<QString, Offer> out;
-    for (const auto& asset : all) {
+    for (const auto value : all) {
+        const auto asset = value.toObject();
         const auto name = asset["name"].toString();
         const auto about = asset["about"].toObject(), its = asset["signed"].toObject();
         if (!is(name, Name) || !is(asset["version"].toString(), Number)) continue;
@@ -150,9 +144,7 @@ std::map<QString, Market::Offer> Market::offers() const {
 QJsonObject Market::now() const {
     const QFileInfo last(file("last.json"));
     const auto ago = last.lastModified().secsTo(QDateTime::currentDateTime());
-    const auto old = listing();
-    QJsonObject out{{"there", depot() || station_.there() || old.there()}, {"valid", depot() || old.valid()}, {"number", depot() ? 0 : old.number()},
-                    {"last", ago < 120 ? object(last.filePath()) : QJsonObject()}};
+    QJsonObject out{{"there", depot() || station_.there()}, {"valid", depot()}, {"last", ago < 120 ? object(last.filePath()) : QJsonObject()}};
     const int lock = ::open(QFile::encodeName(file(".lock")).constData(), O_RDONLY | O_CLOEXEC);
     if (lock >= 0) {
         if (::flock(lock, LOCK_SH | LOCK_NB) != 0) out["doing"] = object(file("doing.json"));
@@ -231,13 +223,12 @@ QString Market::refresh() {
             all = station_.assets("plugin");
         } catch (const NoDepot&) {
             if (depot()) throw;
-            return listing().take(file("get"), [this](const QStringList& words, QByteArray* out) { return bundle(words, out); });
+            throw Refused("this car has no marketplace");
         }
         QJsonArray offered;
         for (const auto& one : all)
             if (Station::offered(one)) offered.append(one);
         write(file("depot.json"), QJsonDocument(QJsonObject{{"assets", offered}}).toJson(QJsonDocument::Compact));
-        for (const char* old : {"listing.json", "source.json", "source-listing.json"}) QFile::remove(file(old));
         takeOut(all);
         return "the marketplace is up to date";
     });
@@ -250,7 +241,6 @@ QString Market::install(const QString& name) {
         const auto all = offers();
         const auto at = all.find(name);
         if (at == all.end()) throw Refused(name + " is not in the marketplace");
-        if (!depot() && !listing().valid()) throw Refused("the marketplace's listing is out of date: check again");
         const auto& best = at->second;
         const auto version = best.version.toString();
         const auto had = installed(name);
@@ -263,7 +253,7 @@ QString Market::install(const QString& name) {
             throw Refused(QString("there is not enough room: %1 MB are left").arg(left >> 20));
         QFile package(file("get/") + its["file"].toString());
         if (!package.open(QIODevice::ReadWrite)) throw Refused(package.fileName() + " cannot be written: " + package.errorString());
-        depot() ? station_.load(best.asset, package) : listing().load(best.asset, package);
+        station_.load(best.asset, package);
         QCryptographicHash hash(QCryptographicHash::Sha256);
         if (!package.seek(0) || !hash.addData(&package) || package.size() != size || hash.result().toHex() != its["sha256"].toString().toLatin1())
             throw Refused(name + " " + version + " came broken: check again");

@@ -9,14 +9,7 @@
 namespace ivx {
 namespace {
 
-bool moving(int status) { return status == 301 || status == 302 || status == 303 || status == 307 || status == 308; }
-
 struct Broke : Refused { using Refused::Refused; };  // it did not arrive
-
-struct Answer {
-    int status = 0;  // none: a file
-    QUrl moved;      // where a redirect sends it; empty: it does not
-};
 
 QNetworkRequest asks(const QUrl& url, const QSslConfiguration& ssl) {
     QNetworkRequest request(url);
@@ -28,7 +21,7 @@ QNetworkRequest asks(const QUrl& url, const QSslConfiguration& ssl) {
 
 // One request, which follows nothing. What a 200 (of a part: 206; or a file) brings goes into `out` and is hashed on its way; what another
 // answer brings goes nowhere, and counts towards `limit` all the same. `name` is the file's, for a person.
-Answer once(const QNetworkRequest& request, qint64 limit, QIODevice& out, QCryptographicHash& hash, const QString& name) {
+void once(const QNetworkRequest& request, qint64 limit, QIODevice& out, QCryptographicHash& hash, const QString& name) {
     QNetworkAccessManager network;
     const int good = request.hasRawHeader("Range") ? 206 : 200;
     const std::unique_ptr<QNetworkReply> reply(network.get(request));
@@ -55,31 +48,14 @@ Answer once(const QNetworkRequest& request, qint64 limit, QIODevice& out, QCrypt
     if (reply->isOpen()) take();
     if (!problem.isEmpty()) throw Refused(name + " " + problem);
     if (reply->error() != QNetworkReply::NoError) throw Broke(name + " did not arrive: " + reply->errorString());
-    if (moving(status.toInt()) && reply->hasRawHeader("Location"))
-        return {status.toInt(), request.url().resolved(QUrl::fromEncoded(reply->rawHeader("Location")))};
     if (status.isValid() && status.toInt() != good) throw Broke(name + " did not arrive: HTTP " + status.toString());
-    return {status.toInt(), {}};
 }
 
 }  // namespace
 
-// GitHub answers a release asset's address with a redirect to its own store, whose name has changed before: so the hosts are
-// given, by the signed listing or the car's own file, and never written here.
-QByteArray fetch(const QUrl& url, qint64 limit, QIODevice& out, const QString& ca, const QStringList& hosts) {
+QByteArray fetch(const QUrl& url, qint64 limit, QIODevice& out) {
     QCryptographicHash hash(QCryptographicHash::Sha256);
-    const auto name = url.fileName();
-    auto ssl = QSslConfiguration::defaultConfiguration();
-    if (!ca.isEmpty() && !ssl.addCaCertificates(ca)) throw Refused(ca + " has no certificate");
-    auto answer = once(asks(url, ssl), limit, out, hash, name);
-    if (!answer.moved.isEmpty()) {
-        const auto to = answer.moved;
-        if (hosts.isEmpty()) throw Refused(name + " did not arrive: HTTP " + QString::number(answer.status));
-        if (to.scheme() != "https") throw Refused(name + " is sent elsewhere, and not by https://");
-        if (to.host().isEmpty() || !hosts.contains(to.host(), Qt::CaseInsensitive))
-            throw Refused(name + " is sent to " + to.host() + ", which the marketplace does not name");
-        answer = once(asks(to, ssl), limit, out, hash, name);
-        if (!answer.moved.isEmpty()) throw Refused(name + " is sent on a second time");
-    }
+    once(asks(url, QSslConfiguration::defaultConfiguration()), limit, out, hash, url.fileName());
     return hash.result().toHex();
 }
 

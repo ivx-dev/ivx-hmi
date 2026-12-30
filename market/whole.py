@@ -13,7 +13,6 @@ import importlib
 import json
 import pathlib
 import re
-import shutil
 import ssl
 import subprocess
 import sys
@@ -60,7 +59,7 @@ class Car(host.Car):
         request = json.dumps({"do": do} | ({"name": name} if name else {}))
         # By its own loader: the programs that it starts are the played car's, with theirs.
         start = self.at / "bin/plugind"
-        start.write_text(f"#!/bin/sh\nLC_ALL=C.UTF-8 QT_PLUGIN_PATH={':'.join(beside)} exec {loader} --library-path {':'.join(libs)} {binary} --scheme file --user root --bundle /car/ivx-bundle --platform /etc/ivx/platform.yaml\n")
+        start.write_text(f"#!/bin/sh\nLC_ALL=C.UTF-8 QT_PLUGIN_PATH={':'.join(beside)} exec {loader} --library-path {':'.join(libs)} {binary} --user root --bundle /car/ivx-bundle --platform /etc/ivx/platform.yaml\n")
         start.chmod(0o755)
         r = self.sh(f"rm -f /tmp/s; socat -t 60 UNIX-LISTEN:/tmp/s EXEC:/car/plugind & while [ ! -S /tmp/s ]; do /usr/bin/sleep 0.05; done; echo '{request}' | socat -t 60 - UNIX:/tmp/s; wait")
         if r.returncode or not r.stdout.strip():
@@ -187,7 +186,7 @@ def main():
             return file
 
         car = Car(shop, host.MODULE, t / "car")
-        for f, text in {"marketplace.json": '{"server": "file:///var/server"}', "platform.yaml": f"build: x\nmachine: x86_64\nqt: {QT}\nfacilities: []\n", "station.token": station.token,
+        for f, text in {"platform.yaml": f"build: x\nmachine: x86_64\nqt: {QT}\nfacilities: []\n", "station.token": station.token,
                         "station.pem": (t / "cert.pem").read_text()}.items():
             (car.at / "etc").joinpath(f).write_text(text)
         (car.at / "share-ivx/INTERFACE").write_text(D + "\n")
@@ -203,22 +202,17 @@ def main():
             if not good:
                 sys.exit(car.said[-6000:])
 
-        # A station without a depot: the signed listing, as before.
-        release("listing", "--number", 1, "-o", car.at / "var/server", chess["1.1.0"])
-        subprocess.run([host.ARTIFACT, "sign", car.at / "var/server/marketplace.mender", "-k", out / "release.key"], check=True, capture_output=True)
-        shutil.copy(chess["1.1.0"], car.at / "var/server")
         got, now = car.ask("refresh"), car.ask("now")
-        check(f"no depot yet, the listing is taken: {got}", got["done"] and now["number"] == 1 and {p["name"]: p["version"] for p in now["plugins"]} == {"chess": "1.1.0"})
-        got = car.ask("install", "chess")
-        check(f"install from the listing: {got}", got == {"done": True, "said": "chess 1.1.0 installed"} and car.has()["chess"] == "1.1.0")
+        check(f"a station without a depot: {got}", got == {"done": False, "said": "this car has no marketplace"} and now["there"] and not now["valid"] and now["plugins"] == [])
 
         # The depot answers.
         station.front.depot = station.address
         station.put(chess["1.1.0"], about)
         station.put(chess["1.2.0"], about, "trial", units=["car-2"])
         got, now = car.ask("refresh"), car.ask("now")
-        check(f"the depot's catalogue: {got}", got["done"] and now["valid"] and now["number"] == 0 and [(p["name"], p["version"], p["about"], p["category"]) for p in now["plugins"]] == [("chess", "1.1.0", "A game for two", "games")]
-              and not (car.at / "var/lib/ivx/market/listing.json").exists())
+        check(f"the depot's catalogue: {got}", got["done"] and now["valid"] and [(p["name"], p["version"], p["about"], p["category"]) for p in now["plugins"]] == [("chess", "1.1.0", "A game for two", "games")])
+        got = car.ask("install", "chess")
+        check(f"install: {got}", got == {"done": True, "said": "chess 1.1.0 installed"} and car.has()["chess"] == "1.1.0")
         station.put(chess["1.2.0"], about, "trial", units=["car-1"])
         size = chess["1.2.0"].stat().st_size
         station.front.breaks[:] = [size // 3, size // 3]
@@ -240,7 +234,7 @@ def main():
         (car.at / "etc/station.token").write_text(station.token)
         station.front.depot = ""
         got = car.ask("refresh")
-        check(f"the depot is away again, and the listing counts for nothing: {got}", got == {"done": False, "said": "the ground station doesn't answer"} and car.ask("now")["number"] == 0)
+        check(f"the depot is away again: {got}", got == {"done": False, "said": "the ground station doesn't answer"} and car.ask("now")["valid"])
 
 
 main()

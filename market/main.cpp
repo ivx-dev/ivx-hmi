@@ -70,8 +70,8 @@ int main(int argc, char** argv) {
     options.addOption({"refresh", "Look once what is offered, for the timer."});
     options.addOption({"assets", "Answer for the depot's assets of this kind, and for no plugin.", "kind"});
     options.addOption({"user", "Who may ask, beside root.", "name", "agl-driver"});
-    const std::pair<const char*, QString*> all[] = {{"config", &places.config}, {"state", &places.state}, {"plugins", &places.plugins}, {"platform", &places.platform},
-        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}, {"station", &places.station}, {"scheme", &places.scheme}};
+    const std::pair<const char*, QString*> all[] = {{"state", &places.state}, {"plugins", &places.plugins}, {"platform", &places.platform},
+        {"services", &places.services}, {"interface", &places.interface}, {"kept", &places.kept}, {"bundle", &places.bundle}, {"parked", &places.parked}, {"station", &places.station}};
     for (const auto& [name, into] : all) options.addOption({name, "Where it is, for a test.", "path", *into});
     options.process(app);
     for (const auto& [name, into] : all) *into = options.value(name);
