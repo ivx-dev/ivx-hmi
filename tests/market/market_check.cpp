@@ -562,7 +562,8 @@ int main(int argc, char** argv) {
     // MK-10: from the depot: the newest that fits, a load that goes on where it broke off, with a new link each time.
     const auto look = [&](const QJsonArray& all) { return depot.puts(all) && done(ask("refresh"), "up to date"); };
     const auto needs = [](const char* what, const QJsonValue& value) { return QJsonObject{{what, value}}; };
-    CHECK(look({Depot::asset("harbor", "1.9.0"), Depot::asset("harbor", "1.10.0", {{"state", "trial"}}), Depot::asset("harbor", "1.11.0", {{"state", "stored"}}), Depot::asset("harbor", "1.12.0", {{"state", "withdrawn"}}),
+    // One that does not fit stands first, and others after those that do.
+    CHECK(look({Depot::asset("harbor", "3.0.0", {}, needs("qt", "6.13.0")), Depot::asset("harbor", "1.9.0"), Depot::asset("harbor", "1.10.0", {{"state", "trial"}}), Depot::asset("harbor", "1.11.0", {{"state", "stored"}}), Depot::asset("harbor", "1.12.0", {{"state", "withdrawn"}}),
                 Depot::asset("harbor", "2.0.0", {}, needs("interface", "fedcba9876543210")), Depot::asset("harbor", "2.1.0", {}, needs("qt", "6.13.0")), Depot::asset("harbor", "2.2.0", {{"machine", "riscv64"}}),
                 Depot::asset("harbor", "2.3.0", {}, needs("needs", QJsonArray{"flight/1"})), Depot::asset("harbor", "2.4.0", {}, needs("services", QJsonArray{"tunerd"})), Depot::asset("harbor", "2.5.0", {}, needs("keys", QJsonArray{"system.lanes"})),
                 Depot::asset("island", "1.0.0", {}, needs("needs", QJsonArray{"flight/1"}))}));
