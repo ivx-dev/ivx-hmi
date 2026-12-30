@@ -8,7 +8,7 @@
     market/release.py listing --number N [--days N] [--had marketplace.json] [--drop NAME]... [--schema 2|3]
                               [--url-base URL | --url FILE=URL...] [--host HOST]... -o OUT [PLUGIN.mender...]
         the signed ones -> OUT/marketplace.json and OUT/marketplace.mender. --had: the listing until now, whose versions stay in it.
-        --days: when it ends, a year if not said. A new one is signed before that: market/ends.py says when.
+        --days: when it ends, a year if not said. A new one is signed before that.
         --drop: a plugin of that one which goes. It is offered no more; a car that has it keeps it.
         --url-base, --url: schema 3, where each package given is: BASE/FILE, or the URL named for that file (a GitHub release's
         asset). --host: schema 3, a host that a package's address may send the car on to, once (GitHub's object host).

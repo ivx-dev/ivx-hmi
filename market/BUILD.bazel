@@ -17,4 +17,4 @@ qt_build(
     args = "-DIVI_CORE=$$top/$(execpath //ivi-core:ivi-core) -DYAML_ROOT=$$(cut -d' ' -f2 $(execpath @noble_yaml//:ROOT))",
 )
 
-exports_files(["ends.py", "release.py"])
+exports_files(["release.py"])

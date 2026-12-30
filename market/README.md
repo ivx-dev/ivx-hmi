@@ -34,7 +34,7 @@ file a link for ten minutes, and `ca FILE` where the station's certificate is pi
 
 **The change-over: the signed listing**, for a car whose station has no depot yet. While the depot has never answered, and the station says 404, the helper does not know the request, or there is none, the car
 takes the listing as before (below). Once the depot has answered, its `depot.json` is there and the listing counts for nothing, whatever the station says later. That is `Market::depot()`; when every station has a depot it goes, with
-`SignedListing.*`, `Fetch.*`'s hosts, `release.py listing`, `ends.py` and its workflow, and the next section.
+`SignedListing.*`, `Fetch.*`'s hosts, `release.py listing`, and the next section. The public listing (`ivx-dev/ivx-plugins`) ended on 30 December 2026.
 
 **Maps, and whatever else a part of the car loads itself**: `ivx-plugind --assets KIND --user USER`, behind a socket of that part's own, answers `{"do": "catalog"}` with `{done, assets}` (as the depot says them) and
 `{"do": "link", "name", "version", "file"}` with `{done, url, ca}` (`ca`: the certificates in PEM, or empty), and nothing of the plugins. Refused: `{done: false, why, said}`, `why` one of `no_depot`, `not_offered`, `refused`.
@@ -46,13 +46,12 @@ Navigation's socket comes with Navigation, for its user alone. Nothing of it is 
   and `hosts`, beside the listing's (below).
 - The listing (schema 2 or 3, below) has a `number`, which never goes down, and `valid_until`, a year after it was signed. Past that
   day nothing is installed from it. So a new one is signed before: `release.py listing --number N+1 --had marketplace.json`,
-  signed and pushed. `market/ends.py` says how long there is; a daily workflow goes red and opens an issue from 30 days before.
+  and signed.
   The day is that of the car's own clock. A board without a clock that runs on (the Pi) may be behind until it has the time, so an old listing is kept out only as well as that clock is right.
 
 ### Schema 3: a package by its full address
 
-The owner, 27 December 2026: a plugin's packages are released as GitHub Release assets of its own repository, and the marketplace
-holds only the signed listing, which names each package by its full URL (ivx-docs `design/IVX-PLT/IVX_Plugin_Release_v0.1.md`).
+How a plugin is released now: ivx-docs `design/IVX-PLT/IVX_Plugin_Release_v0.1.md`. A listing of this schema names each package by its full address.
 
 Schema 2: `{schema: 2, number, valid_until, categories, plugins: [{name, category, description, removable, versions: [{version,
 interface, qt, needs, services, keys (only when it has some), packages: [{machine, file, size, sha256}]}]}]}`; a package lies on the server beside the listing,

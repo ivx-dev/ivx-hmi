@@ -29,14 +29,6 @@ sh_test(
     data = [":market_check", "//market:ivx-plugind"],
 )
 
-# The reminder that the public listing ends.
-py_test(
-    name = "ends_test",
-    size = "small",
-    srcs = ["ends_test.py"],
-    data = ["//market:ends.py"],
-)
-
 # The listing that release.py writes: schema 2 as it was, schema 3 with each package's address and the hosts.
 py_test(
     name = "release_test",
