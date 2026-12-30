@@ -21,10 +21,11 @@ LEFT_CARDS = {
 }
 # What the car's plugins have in place of hers: IVI Core's operations (ivx.call).
 INSTEAD = {
-    "plugin_install": "plugin_install", "plugin_uninstall": "plugin_remove", "plugin_market_update": "market_refresh", "plugin_market_add": "market_source",
-    "plugin_market_remove": "market_source", "plugin_config": "settings_of", "plugin_test": "plugins",
+    "plugin_install": "plugin_install", "plugin_uninstall": "plugin_remove", "plugin_market_update": "market_refresh", "plugin_config": "settings_of", "plugin_test": "plugins",
 }
 LEFT = {
+    "plugin_market_add": "the car's plugins come from its ground station alone",
+    "plugin_market_remove": "the car's plugins come from its ground station alone",
     "plugin_switch": "the car has no switch for a plugin yet (the owner, 29 December 2026: left out)",
 }
 

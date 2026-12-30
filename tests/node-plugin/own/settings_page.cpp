@@ -46,12 +46,7 @@ struct Market {
                     ::close(one);
                     continue;
                 }
-                if (!reads) asked << what["do"].toString() + " " + what[what.contains("server") ? "server" : "name"].toString();
-                // The development door, as ivx-plugind keeps it: where it has the door, what it took is told from now on.
-                if (what["do"] == "source" && now.contains("source") && refuse["done"] == true) {
-                    now["source"] = QJsonObject{{"server", what["server"]}, {"number", 0}, {"valid", false}};
-                    now["last"] = QJsonObject{{"what", "source"}, {"name", ""}, {"done", true}, {"said", refuse["said"]}};
-                }
+                if (!reads) asked << what["do"].toString() + " " + what["name"].toString();
                 if (!reads && refuse.isEmpty()) {
                     open.push_back(one);  // it is at it
                     now["doing"] = QJsonObject{{"what", what["do"]}, {"name", what["name"]}};
@@ -73,10 +68,6 @@ struct Market {
     void tell(const QJsonObject& more) {
         const std::lock_guard lock(mutex);
         for (const auto& key : more.keys()) now[key] = more[key];
-    }
-    void without(const char* key) {
-        const std::lock_guard lock(mutex);
-        now.remove(key);
     }
     void did(bool done, const char* said) {  // it is at it no more
         const std::lock_guard lock(mutex);
@@ -455,7 +446,7 @@ int main(int argc, char** argv) {
 
     // Every subject, in every place that the page can have, by day and by night: letters of 18 and targets of 48 at least at 1280x400, nothing cut
     // off, nothing over another, each text to be read on its ground; and at the car's two sizes the whole subject is in the card.
-    shop.tell({{"there", true}, {"valid", true}, {"source", QJsonObject{{"server", ""}, {"number", 0}, {"valid", false}}}, {"plugins", QJsonArray{
+    shop.tell({{"there", true}, {"valid", true}, {"plugins", QJsonArray{
         QJsonObject{{"name", "counter"}, {"category", "skills"}, {"about", "What it is"}, {"version", "0.10.0"}}, QJsonObject{{"name", "navigation"}, {"category", "navigation"}, {"about", "What it is"}, {"version", "1.1.0"}},
         QJsonObject{{"name", "parking"}, {"category", "navigation"}, {"about", "Where there is a place, and what it costs"}, {"version", "1.0.0"}},
         QJsonObject{{"name", "podcasts"}, {"category", "services/information"}, {"about", "Shows you follow, for the road"}, {"version", "0.1.4"}}, QJsonObject{{"name", "phrasebook"}, {"category", "words"}, {"about", "Short phrases for a trip abroad"}, {"version", "0.1.1"}},
@@ -463,6 +454,12 @@ int main(int argc, char** argv) {
     js("T.ask('/api/do', {action: 'dnd_spans', arg: JSON.stringify([{from: '22:00', to: '07:00'}, {from: '13:00', to: '14:30', days: [1, 2, 3, 4, 5]}, {from: '09:00', to: '11:00', days: [0, 6], off: true}])})");
     CHECK(anew() && js(fake) == "1");
     js("(Object.assign(account, {phase: 'well', calendar: {phase: 'well', count: 12, minutes_ago: 3}, tasks: {phase: 'well', count: 5, minutes_ago: 3}}), ivx.dispatchEvent(new CustomEvent('others')), 1)");
+    js("((own, all) => { ivx.call = async (what, given) => { const got = await own.call(ivx, what, given); if (what === 'plugins') got.plugins.push({...all, name: 'sudoku', category: 'games/board'}); return got }; ivx.dispatchEvent(new CustomEvent('others')); return 1 })"
+       "(ivx.call, {version: '1.0.0', about: 'What it is for', state: 'ready', why: '', process: true, settings: false, removable: true, off: false})");
+    // A kind that the car has no word for comes after its own, under the kind's own word: what is installed, and in the marketplace.
+    CHECK(view("plugins", "Marketplace") && says("T.subjects()", "Marketplace,Updates,Car,Services,Skills,Persons,Games") && says("[...document.querySelectorAll('[data-tile]')].map(one => one.dataset.tile).at(-1)", "phrasebook") &&
+          js("T.told('phrasebook').split('|')[0]") == "Words" && js("T.go('Games')") == "ok" && says("T.told('sudoku').split('|')[0]", "Installed") && js("T.open()") == "Games");
+    std::puts("PASS NS-41 a kind that the car has no word for is shown last, under its own word");
     CHECK(view("plugins", "Services") && says("!!T.tile('weather')", "true") && js("(T.tile('weather').querySelector('.open').click(), 1)") == "1" && press("Weather") && says("T.switched()", "false"));
     struct Place { int w, h; const char* name; bool whole; };
     for (const auto& [w, h, name, whole] : {Place{960, 338, "", true}, Place{1440, 627, "-1920", true}, Place{455, 338, "-455", false}, Place{682, 627, "-682", false}, Place{450, 800, "-450x800", false}}) {
@@ -482,8 +479,8 @@ int main(int argc, char** argv) {
                     // Upright, a list stands in two columns with nothing beside; else it is one row.
                     if (subject == "Services" || subject == "Persons" || subject == "Person")
                         CHECK(js("(all => new Set(all.map(a => Math.round(a.getBoundingClientRect().left))).size + ' ' + (new Set(all.map(a => Math.round(a.getBoundingClientRect().top))).size > 1) + ' ' + [...document.querySelectorAll('#card .hint.more')].length)([...document.querySelectorAll('.tile, .who')])").startsWith("2 true 0") == (h == 800));
-                    if (subject == "Person" || subject == "Speaking up" || subject == "Sound bubble" || subject == "Marketplace" || subject == "Car" || subject == "Services" || subject == "Persons") {     // and what opens in it
-                        CHECK(subject == "Person" ? press("Voice") : subject == "Speaking up" ? js("(document.querySelector('.span').click(), 1)") == "1" : subject == "Sound bubble" ? press("Fit to seat") : subject == "Marketplace" ? press("Sources")
+                    if (subject == "Person" || subject == "Speaking up" || subject == "Sound bubble" || subject == "Car" || subject == "Services" || subject == "Persons") {     // and what opens in it
+                        CHECK(subject == "Person" ? press("Voice") : subject == "Speaking up" ? js("(document.querySelector('.span').click(), 1)") == "1" : subject == "Sound bubble" ? press("Fit to seat")
                             : js(QString("(T.tile('%1').querySelector('.open').click(), 1)").arg(subject == "Car" ? "navigation" : subject == "Services" ? "weather" : "persona-mira")) == "1");
                         js(QString("(T.whole = %1, 1)").arg(whole && subject != "Car" ? "true" : "false"));   // as many fields as a plugin has: those scroll
                         CHECK(grab(QString("%1-open%2-%3").arg(QString(subject).toLower().replace(' ', '-'), name, mode)));
@@ -503,9 +500,8 @@ int main(int argc, char** argv) {
 
     // The marketplace: updates by themselves, and what can be had among its own kind.
     const auto offer = [](const char* name, const char* version) { return QJsonObject{{"name", name}, {"category", "services/information"}, {"about", "What it is"}, {"version", version}}; };
-    shop.without("source");
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
-    CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && says("T.head()", "1 you can install · Checked just now Sources Check again"));
+    CHECK(anew() && view("plugins", "Marketplace") && says("T.told('tides')", "Services|What it is|Install") && js("T.told('elsewhere')") == "none" && js("T.told('counter')") == "none" && says("T.head()", "1 you can install · Checked just now Check again"));
     CHECK(js("T.go('Services')") == "ok" && js("T.told('tides')") == "none" && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update||Update") && says("T.told('settings')", "Update|Nina's own settings|Update") && js("T.told('recipes')") == "Installed|What to cook|Details");
     // Its own version is whatever this build has: a release must not make the test wrong.
     CHECK(js("T.go('Updates')") == "ok" && says("T.body().replace(/Settings [0-9.]+ to/, 'Settings NOW to')", "Counter 0.1.0 to 0.10.0 Update Settings NOW to 0.3.0 Update"));
@@ -513,21 +509,20 @@ int main(int argc, char** argv) {
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(says("T.buttons().startsWith('Back|Test|Counter|Update|Uninstall')", "true") && press("Back"));   // it runs well: no Restart
     CHECK(js("T.go('Marketplace')") == "ok" && js("(T.tile('tides').querySelector('.open').click(), 1)") == "1" && says("T.head() + ' ' + T.body()", "Tides 1.2.0 Install What it is. From this car’s marketplace.") && press("Back"));
-    CHECK(press("Sources") && says("T.body()", "This car’s marketplace Official; every package is signed") && js("T.buttons()") == "Back" && press("Back") && says("T.head()", "1 you can install · Checked just now Sources Check again"));
-    std::puts("PASS NS-14 the Marketplace has what can be installed and is not yet, and Sources; Update and Uninstall are at the plugin; what comes with the car has no Uninstall, what does not fit is not there");
+    std::puts("PASS NS-14 the Marketplace has what can be installed and is not yet; Update and Uninstall are at the plugin; what comes with the car has no Uninstall, what does not fit is not there");
 
     // Opened, the Marketplace asks for its list anew, and shows the old one meanwhile; not again within three minutes. Its head says how old the list is.
     shop.quick = false;
     const int asks = shop.refreshed;
-    CHECK(anew() && view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checking… Sources Check again") && js("!!T.tile('tides')") == "true" && shop.refreshed == asks + 1);
+    CHECK(anew() && view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checking… Check again") && js("!!T.tile('tides')") == "true" && shop.refreshed == asks + 1);
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("lately", "1.0.0"), offer("elsewhere", "")}}});
     shop.did(true, "the marketplace is up to date");
-    CHECK(says("T.head()", "2 you can install · Checked just now Sources Check again") && js("!!T.tile('lately')") == "true");
+    CHECK(says("T.head()", "2 you can install · Checked just now Check again") && js("!!T.tile('lately')") == "true");
     js("(globalThis.real = Date.now, Date.now = () => real() + 4 * 60000, 1)");
-    CHECK(js("T.go('Car')") == "ok" && js("T.go('Marketplace')") == "ok" && says("T.head()", "2 you can install · Checked 4 min ago Sources Check again") && shop.refreshed == asks + 1);
-    CHECK(press("Check again") && says("T.head()", "2 you can install · Checking… Sources Check again"));
-    shop.did(false, "the marketplace cannot be reached: no network");
-    CHECK(says("T.head()", "2 you can install · The marketplace cannot be reached: no network. Sources Check again") && js("!!T.tile('tides')") == "true" && js("T.go('Updates')") == "ok" && says("T.head()", "The marketplace cannot be reached: no network. Check again"));
+    CHECK(js("T.go('Car')") == "ok" && js("T.go('Marketplace')") == "ok" && says("T.head()", "2 you can install · Checked 4 min ago Check again") && shop.refreshed == asks + 1);
+    CHECK(press("Check again") && says("T.head()", "2 you can install · Checking… Check again"));
+    shop.did(false, "the ground station doesn't answer");
+    CHECK(says("T.head()", "2 you can install · The ground station doesn't answer. Check again") && js("!!T.tile('tides')") == "true" && js("T.go('Updates')") == "ok" && says("T.head()", "The ground station doesn't answer. Check again"));
     shop.quick = true;
     shop.tell({{"plugins", QJsonArray{offer("tides", "1.2.0"), offer("counter", "0.10.0"), offer("settings", "0.3.0"), offer("elsewhere", "")}}});
     CHECK(anew());
@@ -538,7 +533,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NS-37 the Marketplace, opened, asks for its list anew and shows the old one meanwhile; its head says how old it is, or why no newer one came");
 
     shop.refuse = {{"done", false}, {"said", "only while the car is parked"}};
-    CHECK(view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checked just now Sources Check again") && press("Install", "T.tile('tides')") && says("T.told('tides')", "Services|Only while the car is parked.|Install") && shop.all() == "install tides");
+    CHECK(view("plugins", "Marketplace") && says("T.head()", "1 you can install · Checked just now Check again") && press("Install", "T.tile('tides')") && says("T.told('tides')", "Services|Only while the car is parked.|Install") && shop.all() == "install tides");
     CHECK(press("Install", "T.tile('tides')") && says("T.told('tides')", "Installing…|What it is|Installing… off") && rig.wait([&] { return shop.all() == "install tides|install tides"; }));
     pause(2500);
     CHECK(js("T.told('tides')") == "Installing…|What it is|Installing… off");
@@ -548,7 +543,7 @@ int main(int argc, char** argv) {
     CHECK(js("T.told('tides')") == "Services|Refused: rights on the vehicle that are not its own.|Install");
     CHECK(js("T.go('Updates')") == "ok" && says("T.body().startsWith('Counter')", "true") && press("Update") && says("T.body().startsWith('Counter Installing…')", "true") && rig.wait([&] { return shop.all().endsWith("|install counter"); }));
     shop.did(true, "counter 0.10.0 installed");
-    CHECK(js("T.go('Marketplace')") == "ok" && says("T.head()", "Counter is installed. Checked just now Sources Check again") && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update|Installed.|Update"));   // the test's marketplace lays nothing
+    CHECK(js("T.go('Marketplace')") == "ok" && says("T.head()", "Counter is installed. Checked just now Check again") && js("T.go('Skills')") == "ok" && says("T.told('counter')", "Update|Installed.|Update"));   // the test's marketplace lays nothing
     js("(T.tile('counter').querySelector('.open').click(), 1)");
     CHECK(press("Uninstall") && says("T.buttons().includes('Sure?')", "true") && !shop.all().contains("remove") && press("Sure?") && rig.wait([&] { return shop.all().endsWith("|remove counter"); }));
     shop.did(true, "counter removed");
@@ -574,24 +569,7 @@ int main(int argc, char** argv) {
     CHECK(rig.anew(rig.plugin("counter"), old));
     std::puts("PASS NS-16 Test says whether the plugin is ready, and Restart is the car's");
 
-    // The development door (market/README.md): a second marketplace by its address, where the car's marketplace has the door.
-    const auto add = [&](const QString& from) { return js("T.write('address', '" + from + "')") == "ok" && js("(document.activeElement.parentElement.querySelector('.go').click(), 1)") == "1"; };
-    const auto had = shop.all();
-    CHECK(js("T.go('Marketplace')") == "ok" && press("Sources") && js("document.querySelectorAll('input').length") == "0");
-    shop.tell({{"source", QJsonObject{{"server", ""}, {"number", 0}, {"valid", false}}}});
-    CHECK(core.ask("parked yes") == "ok" && anew() && view("plugins", "Marketplace") && press("Sources") && says("ivx.typing", "true") && says("T.body().startsWith('This car’s marketplace Official; every package is signed A second one, for testing Add')", "true"));
-    CHECK(add("someone/else") && says("T.body().endsWith('An address begins with https://.')", "true") && shop.all() == had);  // no http(s) address: nothing is asked
-    shop.refuse = {{"done", false}, {"said", "a second marketplace's address is https://, or http:// to an address of a private network"}};
-    CHECK(add("http://203.0.113.7/market") && says("T.body().endsWith(`A second marketplace's address is https://, or http:// to an address of a private network.`)", "true") && shop.all() == had + "|source http://203.0.113.7/market");
-    shop.refuse = {{"done", true}, {"said", "the second marketplace is https://lab.example/market: it is asked at the next refresh"}};
-    CHECK(add(" https://lab.example/market ") && rig.wait([&] { return shop.all().endsWith("|source https://lab.example/market"); }));
-    CHECK(says("T.body().includes('A second one, for testing https://lab.example/market Remove')", "true") && says("T.body().endsWith('it is asked at the next refresh.')", "true") && grab("sources-second"));
-    shop.refuse = {{"done", true}, {"said", "the second marketplace is gone"}};
-    CHECK(press("Remove") && rig.wait([&] { return shop.all().endsWith("|source https://lab.example/market|source "); }) && says("document.querySelectorAll('input').length", "1"));
-    CHECK(core.ask("parked no") == "ok" && says("document.querySelector('input').disabled", "true"));
-    std::puts("PASS NS-27 the development door: an http(s) address sets a second marketplace, which stands there with Remove; refused, it says why; without the door there is no field for one");
-
-    // Opened again within three minutes: what the car has by now is shown without asking the marketplace; another address, set elsewhere, is asked at once.
+    // Opened again within three minutes: what the car has by now is shown without asking the marketplace.
     {
         QJsonValue before;
         {
@@ -604,14 +582,12 @@ int main(int argc, char** argv) {
         CHECK(now <= since + 1);
         shop.tell({{"valid", true}, {"plugins", QJsonArray{offer("lately", "1.0.0")}}});
         CHECK(js("T.go('Marketplace')") == "ok" && says("!!T.tile('lately')", "true") && shop.refreshed == now && js("T.go('Car')") == "ok");
-        shop.tell({{"source", QJsonObject{{"server", "https://lab.example/other"}, {"number", 0}, {"valid", false}}}});
-        CHECK(js("T.go('Updates')") == "ok" && rig.wait([&] { return shop.refreshed == now + 1; }));
-        CHECK(says("T.head()", "Checked just now Check again") && js("T.go('Car')") == "ok" && js("T.go('Updates')") == "ok");
+        CHECK(js("T.go('Updates')") == "ok" && says("T.head()", "Checked just now Check again") && js("T.go('Car')") == "ok" && js("T.go('Updates')") == "ok");
         pause(500);
-        CHECK(shop.refreshed == now + 1);   // asked once, not at each opening
-        shop.tell({{"source", QJsonObject{{"server", ""}, {"number", 0}, {"valid", false}}}, {"valid", false}, {"plugins", before}});
+        CHECK(shop.refreshed == now);
+        shop.tell({{"valid", false}, {"plugins", before}});
     }
-    std::puts("PASS NS-39 opened again within three minutes, the Marketplace and Updates show what the car has by now, and ask another address at once");
+    std::puts("PASS NS-39 opened again within three minutes, the Marketplace and Updates show what the car has by now");
 
     // On the screen and touched by nobody it draws nothing, asks for the plugins only when one of them changed, and needs no more memory: a full
     // collection once it has asked or drawn, every 30 s at the most (WebPages.cpp, bugs.md #16).

@@ -17,7 +17,5 @@ struct CorePortState {
     std::function<system_ivi_core_CarPluginAnswer(const char* what, const char* name)> live;
     std::function<system_ivi_core_CarMarket()> market;
     std::function<system_ivi_core_CarPluginAnswer(const char* what, const char* name)> change;
-    // The development door's (market/README.md): a second marketplace's address; empty: none. Set only with IVX_MARKET_DEV_SOURCE.
-    std::function<system_ivi_core_CarPluginAnswer(const char* server)> source;
 };
 }  // namespace system_ivi_core

@@ -88,7 +88,6 @@ out  op       CarMarketNow                                  1  d. the marketplac
 out  op       CarPluginInstall                              1  d. the marketplace: to move behind Nina's settings presenter
 out  op       CarPluginRemove                               1  d. the marketplace: to move behind Nina's settings presenter
 out  op       CarMarketRefresh                              1  d. the marketplace: to move behind Nina's settings presenter
-out  op       CarMarketSource                               1  d. the development door: goes with it, before any car goes to a person
 out  op       CarPluginRestart                              1  d. a plugin restarted: to move behind Nina's settings presenter
 out  op       CarPluginConfigure                            1  d. a plugin's settings card: to move behind Nina's settings presenter
 # e. Registry starts a feature's backend (features/radio's radio-backend). Removed by: the plugin's process in the supervision

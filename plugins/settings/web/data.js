@@ -158,17 +158,12 @@ export async function change(what, name = "") {
     return end?.what === what && (end.name ?? "") === name && !end.done ? end.said : ""
 }
 // The marketplace's list is looked at, so it is asked for anew, once in three minutes at the most: the old one is shown meanwhile. Within them the car is
-// asked what it has by now, for its timer or somebody else may have changed that; and another address is asked at once.
-const address = () => data.shop.source?.server ?? ""
-let fresh = -Infinity, of = ""
+// asked what it has by now, for its timer or somebody else may have changed that.
+let fresh = -Infinity
 export async function freshen() {
     if (!data.shop.there || data.shop.doing?.what) return
-    if (performance.now() - fresh < 180000) {
-        await look(true)
-        if (address() === of || data.shop.doing?.what) return
-    }
+    if (performance.now() - fresh < 180000) return look(true)
     fresh = performance.now()
-    of = address()
     change("refresh")
 }
 export async function restart(name) {
@@ -193,21 +188,5 @@ export async function set(name, key, value) {
     await look()
     return ""
 }
-// DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
-// points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
-// Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
-// Only where the car's marketplace has the door (`source` in what it tells, market/README.md): an http(s) address sets it, "" takes it away.
-export const door = () => data.shop.there && data.shop.source ? {server: data.shop.source.server ?? ""} : null
-export const isAddress = text => /^https?:\/\/\S+$/i.test(text)
-export async function source(server) {
-    if (!door() || server && !isAddress(server)) return {error: "an address begins with https://"}
-    const answer = await ivx.call("market_source", {server}).catch(() => null)
-    if (!answer) return {error: "no answer: nobody knows whether it is done"}
-    if (!answer.done) return {error: answer.said || "it was not taken"}
-    await visit()
-    changed()
-    return {said: data.shop.last?.what === "source" ? data.shop.last.said : "it is done"}     // IVI Core's own answer has words for a refusal only
-}
-
 read()
 turn()

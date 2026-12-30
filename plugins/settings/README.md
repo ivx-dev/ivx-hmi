@@ -35,13 +35,13 @@ or down what is longer than the card, and past the end to the next subject.
 **Typing** is for a parked car. The keys take the lower half of the screen, so the field that is typed in stands alone at the top with its button meanwhile.
 
 The plugins of this car, asked of IVI Core over its port (`plugins/common/CarPluginsCard.h`, ivx `manifests/ivi_core.art`), are tiles of their kind: the first word of a
-plugin's `category` when it is `services`, `skills` or `persons`, the car's for its own (`navigation`, `phone`, `cabin`, `climate`, `management`), and a skill for any other, so that none is
-left out. Each has its picture (`avatar`), or the sign of its kind on a ground of its own. What the marketplaces (`market/README.md`) have and the car has not is in **Marketplace**, of every kind, with
+plugin's `category` when it is `services`, `skills` or `persons`, the car's for its own (`navigation`, `phone`, `cabin`, `climate`, `management`), and an own subject after these, under its own word, for any other, so that none is
+left out. These words and their order are the page's own (`Kinds`). Each has its picture (`avatar`), or the sign of its kind on a ground of its own. What the marketplace (`market/README.md`) has and the car has not is in **Marketplace**, of every kind, with
 Install; "Add plugins" leads there. Every plugin opened has the same at its head: Test, or Restart when it has stopped, does not answer or is not taken by Nina; On and Off (`plugin_switch`: off it
 stays installed); Update; Uninstall, which is asked twice. What comes with the car (`removable: false`) has neither the switch nor Uninstall. What is pressed goes to IVI Core with the plugin's name, and from
 there to `ivx-plugind`; what came of it is said at the plugin.
 
-Marketplace and Updates, opened, ask for the list anew (`market_refresh`), once in three minutes at the most, and show the old one meanwhile; within them they show what the car has by now, and another address is asked at once. Their head says how old it is, or why no
+Marketplace and Updates, opened, ask for the list anew (`market_refresh`), once in three minutes at the most, and show the old one meanwhile; within them they show what the car has by now. Their head says how old it is, or why no
 newer one came. The marketplace does not tell when it was last asked, so the age is as this page saw it.
 
 Google has a subject among Nina's: the person's account, as the plugin says it (`settings_of` has its `state` and may `call` what its page may, ivi-core/README.md).
@@ -50,12 +50,6 @@ button that opens that node, and the top bar's Settings leads back.
 
 The software is the car's own (IVX-PLT-UPD v0.1, §6): the page asks Nina `/api/software`, and she asks Theia's UCM. IVI Core is not on the path. The stand-in
 answers it as she does, and the test moves its steps.
-
-DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
-points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
-Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026). Where the car's
-marketplace has it (`market/README.md`, built with `-DIVX_MARKET_DEV_SOURCE`, here too), Sources (a button of the Marketplace) has a field for an `http(s)://` address, which goes
-through IVI Core's `Source` (`market_source`), and then stands there with Remove. Elsewhere there is no such field.
 
 To take a later page of Live's: copy the files, write `live.sha256` anew (`cd web/live && find . -type f | LC_ALL=C sort | xargs sha256sum`) and the commit in NOTICE, and do what `drift.py` names.
 

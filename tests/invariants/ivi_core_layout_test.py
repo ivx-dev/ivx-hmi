@@ -105,6 +105,10 @@ def calls(path, text):
     return out
 
 
+# In the model still, and no code of ours has it: a second marketplace's address. It goes from ivx's ivi_core.art with the next plugin interface.
+UNUSED = {"CarMarketSource"}
+
+
 def handled(core_node):
     """The requests CorePort handles, in CoreNode.cc."""
     return set(re.findall(r"\bCorePort::handle_(?:call|cast)\(\s*const\s+(\w+)\s*&", core_node))
@@ -296,7 +300,7 @@ class IVICore(unittest.TestCase):
         self.assertEqual(self.allow_faults, [])
 
     def test_operations_as_declared(self):
-        self.assertEqual(set(self.found["op"]), declared(self.header), "CoreNode.cc's CorePort and lib/CorePort.hh differ")
+        self.assertEqual(set(self.found["op"]), declared(self.header) - UNUSED, "CoreNode.cc's CorePort and lib/CorePort.hh differ")
         if self.art is not None:
             self.assertEqual(declared(self.header), modelled(self.art), "lib/CorePort.hh and the model differ: generate it again")
 

@@ -8,13 +8,13 @@ import * as hers from "./hers.js"
 import * as plugins from "./plugins.js"
 import * as system from "./system.js"
 
-const Groups = {nina: [...hers.subjects, plugins.google], plugins: plugins.subjects, system: system.subjects}
+const Groups = {nina: [...hers.subjects, plugins.google], get plugins() { return plugins.subjects() }, system: system.subjects}
 const Actions = {...hers.actions, ...plugins.actions, ...system.actions}
 const at = id => document.getElementById(id)
 const side = at("subjects"), card = at("card")
 
 // What is open. `closed` is all of it but the subject; `typed` is what stands in the fields for text, by their names.
-const closed = () => ({open: "", sources: false, pick: "", span: -1, fit: 0, sure: "", said: null, tuned: null, bubble: null, why: ""})
+const closed = () => ({open: "", pick: "", span: -1, fit: 0, sure: "", said: null, tuned: null, bubble: null, why: ""})
 const ui = {...closed(), subject: {}, typed: {}, draw: () => draw()}
 const group = () => Groups[ivx.view] ? ivx.view : ""
 const subjects = () => (group() ? Groups[group()] : Object.values(Groups).flat()).filter(one => one.there())
@@ -52,7 +52,7 @@ function draw() {
     const html = (head || it.acts ? `<div class="head">${head}<span class="acts">${it.acts ?? ""}</span></div>` : "") + `<div class="body">${it.body}${ui.why ? warning(esc(ui.why)) : ""}</div>` +
         `<span class="hint u" aria-hidden="true"></span>`
     if (html !== was.card) {
-        const place = [group(), one?.id, ui.open, ui.sources, ui.pick, ui.span, !!ui.fit].join(), rows = {}, body = card.querySelector(".body")?.scrollTop ?? 0
+        const place = [group(), one?.id, ui.open, ui.pick, ui.span, !!ui.fit].join(), rows = {}, body = card.querySelector(".body")?.scrollTop ?? 0
         for (const row of card.querySelectorAll("[data-row]")) rows[row.dataset.row] = row.scrollLeft
         put(card, was.card = html)
         for (const row of card.querySelectorAll("[data-row]")) if (rows[row.dataset.row]) row.scrollTo({left: rows[row.dataset.row], behavior: "instant"})

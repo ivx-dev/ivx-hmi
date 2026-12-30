@@ -59,12 +59,6 @@ CarMarket CorePort::handle_call(const CarMarketNow&, CorePortState& s) { return 
 CarPluginAnswer CorePort::handle_call(const CarPluginInstall& m, CorePortState& s) { return s.change("install", m.name); }
 CarPluginAnswer CorePort::handle_call(const CarPluginRemove& m, CorePortState& s) { return s.change("remove", m.name); }
 CarPluginAnswer CorePort::handle_call(const CarMarketRefresh&, CorePortState& s) { return s.change("refresh", ""); }
-#ifdef IVX_MARKET_DEV_SOURCE
-// DEVELOPMENT DOOR. A second marketplace typed in Settings is a tool for an attacker who reaches the screen or the shell's socket: it
-// points the car at a server of their choosing. It is safe only while every package must still be signed by the fleet's release key.
-// Remove the request, the stored file and the Settings path before any car goes to a person (owner, 27 Dec 2026).
-CarPluginAnswer CorePort::handle_call(const CarMarketSource& m, CorePortState& s) { return s.source(m.server); }
-#endif
 
 }  // namespace system_ivi_core
 
@@ -180,15 +174,6 @@ public:
             system_ivi_core_CarMarket m{};
             m.has_doing = m.has_last = true;
             const auto now = askMarket({{"do", "now"}}, 2000);
-#ifdef IVX_MARKET_DEV_SOURCE  // the development door's, as ivx-plugind tells it: there only where it has the door
-            if (now && now->contains("source")) {
-                const auto second = (*now)["source"].toObject();
-                m.has_source = true;
-                put(m.source.server, second["server"].toString());
-                m.source.number = uint64_t(second["number"].toInteger());
-                m.source.valid = second["valid"].toBool();
-            }
-#endif
             m.there = now && (*now)["there"].toBool();
             if (!m.there) return m;
             m.valid = (*now)["valid"].toBool();
@@ -230,9 +215,6 @@ public:
             if (*name) request["name"] = QString::fromUtf8(name);
             return answered(askMarket(request, 500));
         };
-#ifdef IVX_MARKET_DEV_SOURCE
-        node_.state().source = [](const char* server) { return answered(askMarket({{"do", "source"}, {"server", QString::fromUtf8(server)}}, 500)); };
-#endif
         dials_.state().moved = [this](system_dials_DialMove move) {
             using namespace system_dials;
             switch (move) {
@@ -311,9 +293,6 @@ public:
         mux_.register_call<system_ivi_core_CarPluginInstall, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginRemove, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarMarketRefresh, system_ivi_core_CarPluginAnswer>(bound, node_);
-#ifdef IVX_MARKET_DEV_SOURCE
-        mux_.register_call<system_ivi_core_CarMarketSource, system_ivi_core_CarPluginAnswer>(bound, node_);
-#endif
         auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
         if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
         else if (dial) ivx::log::say(ivx::log::Warn, "TIPC gives the dials no address: they do nothing\n");

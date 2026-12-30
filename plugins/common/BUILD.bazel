@@ -144,9 +144,6 @@ cc_library(
 cc_library(
     name = "car_plugins_card",
     hdrs = ["CarPluginsCard.h"],
-    # The development door's (market/README.md): Bazel's builds are the tests' and the lab's; the image's CMake leaves it out
-    # unless asked (plugins/settings/CMakeLists.txt).
-    defines = ["IVX_MARKET_DEV_SOURCE"],
     includes = ["."],
     deps = [":core_messages", ":page_view"],
 )

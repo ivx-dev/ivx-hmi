@@ -124,21 +124,6 @@ M += [
  (SYSTEM, "day: Appearance does not read Nina's choice", "draw = drawn; readLook(); readSoftware()", "draw = drawn; readSoftware()", PAGE),
  (STYLE, "day: words that are not to be read on their ground", "color: var(--ivx-text); font:", "color: var(--ivx-muted); font:", PAGE),
 ]
-# The marketplace's development door (market/README.md): IVI Core's forward, the Settings plugin's and its page's, by the page's test.
-CORE, CARD = "ivi-core/node/CoreNode.cc", "plugins/common/CarPluginsCard.h"
-M += [
- (CORE, "door: Source not forwarded", "return s.source(m.server); }", "return {}; }", PAGE),
- (CORE, "door: Source not registered", "        mux_.register_call<system_ivi_core_CarMarketSource, system_ivi_core_CarPluginAnswer>(bound, node_);\n", "", PAGE),
- (CORE, "door: the second marketplace not told", "m.has_source = true;", "m.has_source = false;", PAGE),
- (CORE, "door: its address not told", 'put(m.source.server, second["server"].toString());', "", PAGE),
- (CORE, "door: the address not sent", '{"server", QString::fromUtf8(server)}', '{"server", QString()}', PAGE),
- (CARD, "door: market_source not asked", 'if (call.operation == QLatin1String("market_source")) {', "if (false) {", PAGE),
- (CARD, "door: source not given to the page", "if (r.reply.has_source)", "if (false)", PAGE),
- (DATA, "door: opened without the door", "data.shop.there && data.shop.source ? {", "data.shop.there ? {", PAGE),
- (SHOP, "door: any text is an address", "return isAddress(server) ? actions", "return true ? actions", PAGE),
- (SHOP, "door: the second not shown", "second.server ? `<span>", "false ? `<span>", PAGE),
- (DATA, "door: a refusal not told", 'if (!answer.done) return {error: answer.said || "it was not taken"}\n    await visit()', "await visit()", PAGE),
-]
 
 
 def label(test):
