@@ -65,8 +65,8 @@ double decode(const Param& p, const uint8_t reply[8]);
 
 // The device, behind what a test can stand in for. present: the array's place on the bus now ("" none), which changes
 // at a replug. write and read: the vendor transfers above; false when the device refused or was gone.
-// TransferMs: one control transfer's longest wait. They run on ivx-audiod's own thread, which answers its clients:
-// a healthy one takes about a millisecond, and the first that fails ends the look.
+// TransferMs: one control transfer's longest wait. They run on Watch's thread, not on the one that answers
+// ivx-audiod's clients: a healthy one takes about 16 ms on pi4-nuc-5, and the first that fails ends the look.
 constexpr unsigned TransferMs = 100;
 
 class Usb {

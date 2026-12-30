@@ -238,8 +238,10 @@ file says `held`: `{"array":"held"|"not held","at":"/dev/bus/usb/BBB/DDD","value
 that cannot be written: the file there is removed (a stale `held` is worse than none), with one Error line. No board's
 file: the state file is removed, and she keeps the shipped levels.
 
-The file is the board's configuration package's; the right to the device is its udev rule's (group audio, ivx-audiod's
-own). `audio/Respeaker.h` has the parameters and their encoding, the maker's.
+The file is the board's configuration package's, and so is the right to the device: its udev rule, which runs
+nothing and gives write access to the array (USB 2886:0018) to ivx-audiod's user alone, not to a group that other
+services hold (the security model's list of rights). `audio/Respeaker.h` has the parameters and their encoding, the
+maker's.
 
 ## Who may hear the microphone (`--audio-capture`, off in every image)
 
