@@ -3,8 +3,8 @@
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
 //              [--audio-capture [--capture-state FILE]] [--call-state DIR] [--array FILE [--array-state FILE]]
-#ifdef IVX_AUDIO_NODE
 #include "IvxLog.h"
+#ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
 #endif
 #include "Port.h"
@@ -13,13 +13,10 @@
 #include "Wire.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
-#include <QElapsedTimer>
 #include <QFile>
-#include <QTimer>
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
-#include <cstring>
 #include <memory>
 #include <poll.h>
 #include <sys/signalfd.h>
@@ -89,33 +86,32 @@ int main(int argc, char** argv) {
                                                               [&](const QString& line) { service.note(line); });
     // The ReSpeaker array forgets its values at every power-up and replug: they are set each time it appears. Where the
     // board's file is not there (the VM, a PC) nothing is looked for and nothing said.
+    // The looks are on a thread of their own (Watch: a transfer takes ~16 ms on the Pi), their lines handed to this one.
     std::unique_ptr<ivx::audio::respeaker::Usb> usb;
     std::unique_ptr<ivx::audio::respeaker::Array> array;
-    QTimer arrayTick;
-    QElapsedTimer clock;
+    std::unique_ptr<ivx::audio::respeaker::StateFile> stateFile;
+    std::unique_ptr<ivx::audio::respeaker::Watch> watch;  // after what it uses: it is stopped before they go
+    const auto sayHere = [&app](ivx::log::Level level, const std::string& line) {
+        QMetaObject::invokeMethod(&app, [level, line] { ivx::log::say(level, "%s", line.c_str()); }, Qt::QueuedConnection);
+    };
     if (QFile file(options.value("array")); file.open(QIODevice::ReadOnly)) {
         const auto values = ivx::audio::respeaker::readConfig(file.readAll().toStdString());
         for (const auto& problem : values.problems)
             ivx::log::say(ivx::log::Warn, "not used: %s: %s", qPrintable(options.value("array")), problem.c_str());
         usb = ivx::audio::respeaker::linuxUsb();
-        array = std::make_unique<ivx::audio::respeaker::Array>(*usb, values.values, [](auto level, const std::string& line) {
-            ivx::log::say(level == ivx::audio::respeaker::Array::Level::Error ? ivx::log::Error : ivx::log::Info, "%s", line.c_str());
-        });
+        array = std::make_unique<ivx::audio::respeaker::Array>(
+            *usb, values.values,
+            [sayHere](auto level, const std::string& line) {
+                sayHere(level == ivx::audio::respeaker::Array::Level::Error ? ivx::log::Error : ivx::log::Info, line);
+            },
+            values.problems);
         // Her core takes the board's levels only while this says "held" (nina-car -array-state): "not held" first, before
         // the first look, so an earlier audiod's "held" is never believed; then the state after each look that changes it.
-        const std::string state = options.value("array-state").toStdString();
-        auto written = std::make_shared<std::string>(ivx::audio::respeaker::NotHeld);
-        if (!ivx::audio::respeaker::writeState(state, *written))
-            ivx::log::say(ivx::log::Error, "the ReSpeaker array's state not written to %s: %s", state.c_str(), std::strerror(errno));
-        const auto look = [&, state, written] {
-            array->tick(long(clock.elapsed()));
-            const std::string now = array->stateJson();
-            if (now != *written && ivx::audio::respeaker::writeState(state, now)) *written = now;
-        };
-        clock.start();
-        QObject::connect(&arrayTick, &QTimer::timeout, &app, look);
-        arrayTick.start(int(ivx::audio::respeaker::Array::TickMs));
-        QTimer::singleShot(0, &app, look);
+        stateFile = std::make_unique<ivx::audio::respeaker::StateFile>(
+            options.value("array-state").toStdString(), [sayHere](const std::string& line) { sayHere(ivx::log::Error, line); });
+        stateFile->put(ivx::audio::respeaker::NotHeld);
+        watch = std::make_unique<ivx::audio::respeaker::Watch>(*array, *stateFile);
+        watch->start();
     } else {
         ::unlink(options.value("array-state").toLocal8Bit().constData());  // no board's file: no state, the shipped levels
     }

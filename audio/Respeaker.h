@@ -14,12 +14,15 @@
 // asks wValue 0x80 | offset (| 0x40 for an int) and gets {mantissa, exponent}: an int is the mantissa, a float
 // mantissa * 2^exponent.
 
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace ivx::audio::respeaker {
@@ -62,6 +65,10 @@ double decode(const Param& p, const uint8_t reply[8]);
 
 // The device, behind what a test can stand in for. present: the array's place on the bus now ("" none), which changes
 // at a replug. write and read: the vendor transfers above; false when the device refused or was gone.
+// TransferMs: one control transfer's longest wait. They run on ivx-audiod's own thread, which answers its clients:
+// a healthy one takes about a millisecond, and the first that fails ends the look.
+constexpr unsigned TransferMs = 100;
+
 class Usb {
 public:
     virtual ~Usb() = default;
@@ -93,24 +100,29 @@ Config readConfig(const std::string& text);
 class Array {
 public:
     static constexpr long TickMs = 2000, RetryFirstMs = 2000, RetryMostMs = 60000, ErrorEveryMs = 60000;
+    // Problems: the board's file's lines not taken (readConfig): the values that were taken are set, but never said to
+    // hold, so a refused AGCONOFF=2 does not leave the array's gain on under the board's levels.
     static constexpr int Good = 2;  // good looks in a row (the set's read-back the first) before the values are said to hold
     enum class Level { Info, Error };
     using Say = std::function<void(Level, const std::string&)>;
 
-    Array(Usb& usb, Values values, Say say) : usb_(usb), values_(std::move(values)), say_(std::move(say)) {}
+    Array(Usb& usb, Values values, Say say, std::vector<std::string> problems = {})
+        : usb_(usb), values_(std::move(values)), say_(std::move(say)), problems_(std::move(problems)) {}
     // nowMs: a monotonic clock. Returns holds().
     bool tick(long nowMs);
-    bool holds() const { return !at_.empty() && good_ >= Good; }
+    bool holds() const { return !at_.empty() && good_ >= Good && problems_.empty(); }
     // The array's state, for her core (ivx-audiod writes it to /run/ivx/respeaker.json): {"array":"held"|"not held",
     // "at":…,"values":{… as last read back}} or {"array":"gone"}.
     std::string stateJson() const;
 
 private:
-    void readBack(std::string& read, std::string& wrong);
+    bool readBack(std::string& read, std::string& wrong);  // false: a transfer had no answer (the look ends there)
     void error(long nowMs, const std::string& line);  // at most one Error line each ErrorEveryMs
     Usb& usb_;
     Values values_;
     Say say_;
+    std::vector<std::string> problems_;
+    bool told_ = false;
     std::string at_, json_;  // where the array is; what was last read back
     int good_ = 0;           // good looks in a row since the values were set at at_; 0: not set there
     long retryAt_ = 0, wait_ = RetryFirstMs, errorAt_ = 0;
@@ -119,6 +131,40 @@ private:
 // The array's state for her core, at path: written whole (a file beside it, renamed over it), mode 0644, so a reader
 // never sees half of it. Returns false, with errno, when it could not be.
 bool writeState(const std::string& path, const std::string& json);
+
+// StateFile: the state written when it changes; one that cannot be written is removed (a stale "held" is worse than
+// none), with one line until a write succeeds again.
+class StateFile {
+public:
+    StateFile(std::string path, std::function<void(const std::string&)> say) : path_(std::move(path)), say_(std::move(say)) {}
+    void put(const std::string& json);
+
+private:
+    std::string path_, written_;
+    std::function<void(const std::string&)> say_;
+    bool failed_ = false;
+};
+// Watch: the looks on a thread of their own, every periodMs (Array::TickMs), the state put after each: a transfer takes
+// about 16 ms on pi4-nuc-5 (30 December 2026; up to 100 ms when the array hangs), which ivx-audiod's own thread, the
+// one that answers its clients, must not wait for. Lines go wherever the Array's and the StateFile's Say send them;
+// they are called on this thread. stop (or the destructor) ends it within one transfer.
+class Watch {
+public:
+    Watch(Array& array, StateFile& state, long periodMs = Array::TickMs) : array_(array), state_(state), period_(periodMs) {}
+    ~Watch() { stop(); }
+    void start();
+    void stop();
+
+private:
+    Array& array_;
+    StateFile& state_;
+    long period_;
+    std::thread thread_;
+    std::mutex m_;
+    std::condition_variable cv_;
+    bool stop_ = false;
+};
+
 // NotHeld: what is written before the first look, so that the "held" of an earlier ivx-audiod is never believed.
 inline const char* NotHeld = "{\"array\":\"not held\"}";
 

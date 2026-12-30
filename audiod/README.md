@@ -214,13 +214,18 @@ Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 The array (USB 2886:0018) forgets its processing parameters at every power-up and replug, and its defaults have its
 automatic gain on: with it its echo canceller takes away nothing of Nina's voice, and her dialogue hears her own words
 as the person's (pi4-nuc-5, 30 December 2026: 0 dB removed with it, 26-27 dB without; her voice paused 3.2 s three
-times in one reply). Where the board's file is there, ivx-audiod looks at the array every 2 s:
+times in one reply). Where the board's file is there, ivx-audiod looks at the array every 2 s, on a thread of its own
+(a control transfer takes about 16 ms on pi4-nuc-5; each waits at most 100 ms, and the first that gets no answer ends
+the look), so that its clients are never kept waiting:
 
 - not set at its place on the bus (at the start, after a replug): it writes the file's values and reads them back;
 - set: it reads them back at every look (two control transfers), for a USB reset or the firmware's own restart keeps
   the array's place on the bus. One look that differs and they do not hold, at once; they are set again;
 - they hold only after two good looks in a row (the set's read-back the first);
-- values that cannot be set are tried again after 2 s, 4 s, ... up to a minute.
+- values that cannot be set are tried again after 2 s, 4 s, ... up to a minute;
+- a line of the board's file that is not taken (a name not in the table, a value out of range): the others are set,
+  but the values are never said to hold, and one Error names the line. A refused `AGCONOFF=2` must not leave the
+  array's own gain on under the board's levels.
 
 Lines: the set with its read-back, and the values holding (Info); a failure or a loss (Error, naming the values and
 what it means for Nina), at once after a quiet minute and else not, so a run of failures is not a line every 2 s; the
@@ -229,8 +234,9 @@ array gone (Info). No array: nothing more is said.
 Her core takes the board's levels (its floor and barge-in margin, set for the array's values) only while the state
 file says `held`: `{"array":"held"|"not held","at":"/dev/bus/usb/BBB/DDD","values":{… as read back}}`, or
 `{"array":"gone"}`. It is written whole (renamed over), 0644, by ivx-audiod alone, and only when it changes;
-`{"array":"not held"}` first, before the first look, so that an earlier ivx-audiod's `held` is never believed. No
-board's file: the state file is removed, and she keeps the shipped levels.
+`{"array":"not held"}` first, before the first look, so that an earlier ivx-audiod's `held` is never believed. A state
+that cannot be written: the file there is removed (a stale `held` is worse than none), with one Error line. No board's
+file: the state file is removed, and she keeps the shipped levels.
 
 The file is the board's configuration package's; the right to the device is its udev rule's (group audio, ivx-audiod's
 own). `audio/Respeaker.h` has the parameters and their encoding, the maker's.

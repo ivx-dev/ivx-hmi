@@ -7,7 +7,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <chrono>
 #include <map>
+#include <mutex>
+#include <thread>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -21,7 +24,8 @@ const std::map<std::string, double> Defaults = {{"AGCONOFF", 1}, {"AGCGAIN", 23.
 struct Fake final : Usb {
     std::string at = "/dev/bus/usb/001/005";
     bool stubborn = false;  // writes taken, nothing kept (a firmware that refuses)
-    int writes = 0, reads = 0;
+    bool dead = false;      // there, but no transfer is answered (a hung array): each would wait its timeout
+    int writes = 0, reads = 0, tries = 0;
     std::map<std::pair<uint16_t, uint8_t>, std::vector<uint8_t>> kept;  // (id, offset) → the 8 bytes a read gives
 
     void forget() {
@@ -46,6 +50,8 @@ struct Fake final : Usb {
     std::string present() override { return at; }
     bool write(uint16_t index, const std::vector<uint8_t>& b) override {
         if (at.empty() || b.size() != 12) return false;
+        tries++;
+        if (dead) return false;
         writes++;
         uint32_t off, raw, type;
         std::memcpy(&off, b.data(), 4);
@@ -63,6 +69,8 @@ struct Fake final : Usb {
     }
     bool read(uint16_t value, uint16_t index, uint8_t reply[8]) override {
         if (at.empty()) return false;
+        tries++;
+        if (dead) return false;
         reads++;
         const uint8_t off = value & 0x3f;
         CHECK(value & 0x80);
@@ -104,9 +112,9 @@ void encoding() {
 }
 
 void config() {
-    const auto c = readConfig("AGCONOFF=0\nAGCGAIN = 1 # fixed\n\nBASS=3\nAGCONOFF=2\nAGCGAIN=loud\nAGCTIME\nAGCONOFF=0.5\n");
+    const auto c = readConfig("AGCONOFF=0\nAGCGAIN = 1 # fixed\n\nBASS=3\nAGCONOFF=2\nAGCGAIN=loud\nAGCTIME\nAGCONOFF=0.5\nAGCGAIN=nan\n");
     CHECK(c.values.size() == 2 && c.values[0].first == param("AGCONOFF") && c.values[1].second == 1);
-    CHECK(c.problems.size() == 5);
+    CHECK(c.problems.size() == 6 && c.problems[5].find("line 9") != std::string::npos);
     CHECK(c.problems[0].find("line 4") != std::string::npos && c.problems[0].find("BASS") != std::string::npos);
     CHECK(c.problems[1].find("outside") != std::string::npos);
     std::puts("PASS the board's file: the table's names only, in range; every other line says why it was not taken");
@@ -276,6 +284,114 @@ void foundInSysfs() {
     std::puts("PASS found as sysfs lists it (each value with its newline): /dev/bus/usb/001/003; others not it");
 }
 
+// A line of the board's file not taken (AGCONOFF=2): the rest is set, but the values never hold, so her core keeps the
+// shipped levels while the array's own gain may be on; one Error names the line.
+void badLineNeverHolds() {
+    Fake usb;
+    Lines l;
+    const auto c = readConfig("AGCONOFF=2\nAGCGAIN=4\n");
+    CHECK(c.values.size() == 1 && c.problems.size() == 1);
+    Array a(usb, c.values, l.say(), c.problems);
+    for (long t = 0; t < 20000; t += Array::TickMs) CHECK(!a.tick(t));
+    const std::vector<uint8_t> gainKept = usb.kept[std::make_pair(uint16_t(19), uint8_t(3))];
+    usb.forget();
+    CHECK(gainKept != usb.kept[std::make_pair(uint16_t(19), uint8_t(3))] && a.stateJson().find(R"("array":"not held")") != std::string::npos);
+    int errors = 0;
+    for (const auto& [lvl, line] : l.said)
+        if (lvl == Array::Level::Error) {
+            errors++;
+            CHECK(line.find("line 1") != std::string::npos && line.find("shipped levels") != std::string::npos);
+        }
+    CHECK(errors == 1);
+    std::puts("PASS a line not taken: the rest set, never held, one Error naming it");
+}
+
+// A hung array (each transfer would wait its 100 ms): the look ends at the first that fails, held or not; nothing set
+// before an answer comes; when answers come back, set and held again.
+void hungArray() {
+    CHECK(TransferMs <= 100);
+    Fake usb;
+    Lines l;
+    Array a(usb, board(), l.say());
+    usb.dead = true;
+    for (long t = 0; t < 10000; t += Array::TickMs) {
+        const int before = usb.tries;
+        CHECK(!a.tick(t) && usb.tries - before <= 1);
+    }
+    usb.dead = false;
+    long t = 70000;
+    while (!a.holds()) {
+        CHECK((t += Array::TickMs) < 80000);
+        a.tick(t);
+    }
+    usb.dead = true;
+    const int before = usb.tries;
+    CHECK(!a.tick(t += Array::TickMs) && usb.tries - before == 1 && !a.holds());
+    CHECK(a.stateJson().find(R"("array":"not held")") != std::string::npos);
+    std::puts("PASS a hung array: one transfer a look at most, not held at once, held again when it answers");
+}
+
+// A state that cannot be written: the old file is removed (a stale "held" is worse than none), one line said.
+void staleStateRemoved() {
+    char dir[] = "/tmp/respeaker-state-XXXXXX";
+    CHECK(::mkdtemp(dir));
+    const std::string path = std::string(dir) + "/respeaker.json";
+    std::vector<std::string> said;
+    StateFile f(path, [&](const std::string& s) { said.push_back(s); });
+    f.put(R"({"array":"held"})");
+    CHECK(::access(path.c_str(), F_OK) == 0 && said.empty());
+    CHECK(::mkdir((path + ".next").c_str(), 0755) == 0);  // nothing can be written beside it now
+    f.put(NotHeld);
+    CHECK(::access(path.c_str(), F_OK) != 0 && said.size() == 1 && said[0].find("removed") != std::string::npos);
+    f.put(R"({"array":"gone"})");
+    CHECK(said.size() == 1);
+    CHECK(::rmdir((path + ".next").c_str()) == 0);
+    f.put(NotHeld);
+    CHECK(::access(path.c_str(), F_OK) == 0);
+    ::unlink(path.c_str());
+    ::rmdir(dir);
+    std::puts("PASS a state not written: the old one removed, one line; written again when it can be");
+}
+
+// The looks on their own thread: the state reaches held, and stop ends it at once (not after its period).
+void watchOnItsThread() {
+    char dir[] = "/tmp/respeaker-watch-XXXXXX";
+    CHECK(::mkdtemp(dir));
+    const std::string path = std::string(dir) + "/respeaker.json";
+    Fake usb;
+    std::vector<std::string> said;
+    std::mutex m;
+    Array a(usb, board(), [&](Array::Level, const std::string& s) { std::lock_guard<std::mutex> l(m); said.push_back(s); });
+    StateFile state(path, [](const std::string&) {});
+    state.put(NotHeld);
+    Watch w(a, state, 10);
+    w.start();
+    std::string text;
+    for (int i = 0; i < 300 && text.find(R"("array":"held")") == std::string::npos; i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if (FILE* f = std::fopen(path.c_str(), "r")) {
+            char b[256] = {};
+            text.assign(b, std::fread(b, 1, sizeof b - 1, f));
+            std::fclose(f);
+        }
+    }
+    CHECK(text.find(R"("array":"held")") != std::string::npos);
+    w.stop();
+    Fake usb2;
+    Array a2(usb2, board(), [](Array::Level, const std::string&) {});
+    StateFile state2(path + ".2", [](const std::string&) {});
+    Watch slow(a2, state2, 60000);
+    slow.start();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const auto t = std::chrono::steady_clock::now();
+    slow.stop();
+    ::unlink((path + ".2").c_str());
+    CHECK(std::chrono::steady_clock::now() - t < std::chrono::milliseconds(500));
+    ::unlink(path.c_str());
+    ::rmdir(dir);
+    std::puts("PASS the looks on their own thread: held in the state file; stopped at once");
+}
+
 int main() {
     encoding();
     config();
@@ -287,4 +403,8 @@ int main() {
     nothingToSet();
     stateFile();
     foundInSysfs();
+    badLineNeverHolds();
+    hungArray();
+    staleStateRemoved();
+    watchOnItsThread();
 }

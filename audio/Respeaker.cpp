@@ -2,6 +2,8 @@
 #include "Respeaker.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -91,7 +93,7 @@ private:
         c.wValue = value;
         c.wIndex = index;
         c.wLength = length;
-        c.timeout = 1000;
+        c.timeout = TransferMs;
         c.data = data;
         if (::ioctl(fd_, USBDEVFS_CONTROL, &c) < 0) {
             close();  // a replug, or a device that went away: opened again at the next look
@@ -150,7 +152,7 @@ Config readConfig(const std::string& text) {
         if (eq == std::string::npos) why = "no NAME=VALUE";
         else if (!p) why = "no such parameter of the array: " + name;
         else if (raw.empty() || *end != '\0') why = name + ": not a number: " + raw;
-        else if (v < p->min || v > p->max) why = name + ": " + raw + " is outside " + number(p->min) + ".." + number(p->max);
+        else if (!(v >= p->min && v <= p->max)) why = name + ": " + raw + " is outside " + number(p->min) + ".." + number(p->max);
         else if (p->integer && v != std::floor(v)) why = name + ": a whole number is wanted: " + raw;
         if (!why.empty()) {
             c.problems.push_back("line " + std::to_string(n) + ": " + why);
@@ -161,23 +163,24 @@ Config readConfig(const std::string& text) {
     return c;
 }
 
-void Array::readBack(std::string& read, std::string& wrong) {
+bool Array::readBack(std::string& read, std::string& wrong) {
     read.clear();
     wrong.clear();
     json_.clear();
     for (const auto& [p, v] : values_) {
         uint8_t reply[8] = {};
-        std::string got = "?";
-        if (usb_.read(readValue(*p), p->id, reply)) {
-            const double d = decode(*p, reply);
-            got = number(d);
-            if (!same(*p, v, d)) wrong += std::string(wrong.empty() ? "" : ", ") + p->name;
-        } else {
-            wrong += std::string(wrong.empty() ? "" : ", ") + p->name;
+        if (!usb_.read(readValue(*p), p->id, reply)) {  // the first that fails ends the look: nothing more is tried
+            wrong += std::string(wrong.empty() ? "" : ", ") + p->name + " (no answer)";
+            json_.clear();
+            return false;
         }
+        const double d = decode(*p, reply);
+        const std::string got = number(d);
+        if (!same(*p, v, d)) wrong += std::string(wrong.empty() ? "" : ", ") + p->name;
         read += std::string(read.empty() ? "" : " ") + p->name + "=" + got;
-        json_ += std::string(json_.empty() ? "" : ",") + "\"" + p->name + "\":" + (got == "?" ? "null" : got);
+        json_ += std::string(json_.empty() ? "" : ",") + "\"" + p->name + "\":" + got;
     }
+    return true;
 }
 
 std::string Array::stateJson() const {
@@ -208,10 +211,17 @@ bool Array::tick(long nowMs) {
         wait_ = RetryFirstMs;
     }
     if (values_.empty()) return false;
+    if (!problems_.empty() && !told_) {  // a line not taken: what is good is set, but the board's levels never hold
+        told_ = true;
+        std::string lines;
+        for (const auto& p : problems_) lines += std::string(lines.empty() ? "" : "; ") + p;
+        say_(Level::Error, "the ReSpeaker array's values are not all taken (" + lines +
+                               "): the rest is set, but they are not said to hold, and Nina keeps the shipped levels");
+    }
     std::string read, wrong;
     if (good_ > 0) {  // set: read back at every look, for a USB reset or the firmware's restart keeps its place on the bus
-        readBack(read, wrong);
-        if (wrong.empty()) {
+        const bool answered = readBack(read, wrong);
+        if (answered && wrong.empty()) {
             if (++good_ == Good) say_(Level::Info, "the ReSpeaker array at " + at_ + ": values hold (" + read + ")");
             return holds();
         }
@@ -219,26 +229,69 @@ bool Array::tick(long nowMs) {
         retryAt_ = 0;
         wait_ = RetryFirstMs;
         error(nowMs, "the ReSpeaker array at " + at_ + ": its values were lost (" + wrong + "; read back " + read + "): set again");
+        if (!answered) return false;  // no answer: set at the next look, not now
     }
     if (nowMs < retryAt_) return false;
     std::string set;
+    bool answered = true;
     for (const auto& [p, v] : values_) {
-        const bool ok = usb_.write(p->id, writePayload(*p, v));
-        set += std::string(set.empty() ? "" : " ") + p->name + "=" + number(v) + (ok ? "" : " (refused)");
+        answered = usb_.write(p->id, writePayload(*p, v));
+        set += std::string(set.empty() ? "" : " ") + p->name + "=" + number(v) + (answered ? "" : " (no answer)");
+        if (!answered) break;  // the first that fails ends the look
     }
-    readBack(read, wrong);
-    if (wrong.empty()) {
+    if (answered) answered = readBack(read, wrong);
+    if (answered && wrong.empty()) {
         good_ = 1;
         say_(Level::Info, "the ReSpeaker array at " + at_ + ": values set " + set + "; read back " + read);
         return false;  // held at the next good look
     }
     retryAt_ = nowMs + wait_;
+    if (!answered && wrong.empty()) wrong = "no answer";
     error(nowMs, "the ReSpeaker array at " + at_ + ": its values do not hold (" + wrong + "): set " + set + "; read back " + read +
                      "; tried again in " + std::to_string(wait_ / 1000) +
                      " s. Until they hold its own gain may be on: its echo canceller then takes away nothing, and Nina hears "
                      "her own voice as the person's; she keeps the shipped levels");
     wait_ = std::min(wait_ * 2, RetryMostMs);
     return false;
+}
+
+void StateFile::put(const std::string& json) {
+    if (json == written_) return;
+    if (writeState(path_, json)) {
+        written_ = json;
+        failed_ = false;
+        return;
+    }
+    const int why = errno;
+    ::unlink(path_.c_str());  // a stale "held" is worse than none: she keeps the shipped levels without it
+    written_.clear();
+    if (!failed_) say_(std::string("the ReSpeaker array's state not written to ") + path_ + " (" + std::strerror(why) + "): removed");
+    failed_ = true;
+}
+
+void Watch::start() {
+    if (thread_.joinable()) return;
+    stop_ = false;
+    thread_ = std::thread([this] {
+        const auto t0 = std::chrono::steady_clock::now();
+        std::unique_lock<std::mutex> lock(m_);
+        while (!stop_) {
+            lock.unlock();
+            array_.tick(long(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()));
+            state_.put(array_.stateJson());
+            lock.lock();
+            cv_.wait_for(lock, std::chrono::milliseconds(period_), [this] { return stop_; });
+        }
+    });
+}
+
+void Watch::stop() {
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        stop_ = true;
+    }
+    cv_.notify_all();
+    if (thread_.joinable()) thread_.join();
 }
 
 bool writeState(const std::string& path, const std::string& json) {
