@@ -556,7 +556,9 @@ Item {
             horizontalAlignment: face.car ? Text.AlignHCenter : Text.AlignLeft
             lineHeight: face.car ? 1.6 : 1
             font.pixelSize: face.car ? 16 * face.s : Theme.font
-            style: face.car && !face.day ? Text.Raised : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.7)
+            // at night raised on a dark shadow; by day the dark text with a soft light edge (on her hair and clothes too)
+            style: !face.car ? Text.Normal : face.day ? Text.Outline : Text.Raised
+            styleColor: face.day ? Qt.rgba(Theme.carDay.r, Theme.carDay.g, Theme.carDay.b, 0.9) : Qt.rgba(0, 0, 0, 0.7)
             objectName: "nothing-open"
             visible: !face.openGuest && !face.stageOpen && Presenter.said === "" && Presenter.heard === ""
             wrapMode: Text.WordWrap
@@ -596,7 +598,8 @@ Item {
         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
         // a stand-in's own, as its package says it (its terms ask for it); as Live's where it says none
         text: !face.standInDir ? "Claudia by anabology · AI-generated" : Presenter.standIn.credit || face.herName + " · AI-generated"
-        color: Qt.rgba(face.ink.r, face.ink.g, face.ink.b, 0.55)
+        color: Qt.rgba(face.ink.r, face.ink.g, face.ink.b, face.day ? 0.75 : 0.55)
+        style: face.day ? Text.Outline : Text.Normal; styleColor: Qt.rgba(Theme.carDay.r, Theme.carDay.g, Theme.carDay.b, 0.8)
         font.pixelSize: 10 * face.s; font.letterSpacing: 0.2
     }
     Component { id: guestC; GuestCard { guest: face.openGuest } }

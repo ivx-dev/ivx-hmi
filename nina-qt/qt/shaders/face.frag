@@ -60,7 +60,12 @@ void main() {
                + w3 * (texture(t3, tc) - c) + w4 * (texture(t4, tc) - c);
     if (lit < 0.5) { fragColor = vec4(clamp(o.rgb, 0.0, 1.0), 1.0) * qt_Opacity; return; }
 
-    float her = herAt(tc, fv);
+    // no rectangle: her picture's sides soften into the ground where her shoulders meet them, and her glow and shadow
+    // fade out before the quad's outer edge (revisor, 31 Dec: "the edge of her picture as a rectangle on the right")
+    float sides = smoothstep(0.0, 0.04, fv.x) * smoothstep(0.0, 0.04, 1.0 - fv.x);
+    vec2 toEdge = min(fv + pad, 1.0 + pad - fv);                 // to the quad's edge, in film fractions
+    float reach = smoothstep(0.0, max(pad.x, 0.001), toEdge.x);  // the sides only: her top is the panel's, her bottom fades
+    float her = herAt(tc, fv) * sides;
     vec2 e = texel * 2.0;
     float dx = dep(tc + vec2(e.x, 0.0)) - dep(tc - vec2(e.x, 0.0));
     float dy = dep(tc + vec2(0.0, e.y)) - dep(tc - vec2(0.0, e.y));
@@ -84,7 +89,7 @@ void main() {
     float halo = ring(tc, fv, 28.0) * 0.6 + ring(tc, fv, 60.0) * 0.4;           // her shape, spread wide
     vec2 drop = vec2(-light.x, -light.y) * texel * 26.0;                        // her shadow away from her light
     float shade = ring(tc - drop, fv - drop / vis * zoom, 10.0);
-    vec3 ground = bg.rgb * (1.0 - shadowOpacity * shade) + glowColor.rgb * glowAmount * halo * (1.0 - shade * 0.5);
+    vec3 ground = bg.rgb * (1.0 - shadowOpacity * shade * reach) + glowColor.rgb * glowAmount * halo * reach * (1.0 - shade * 0.5);
 
     vec3 col = mix(ground, portrait, her);
     col = mix(col, bg.rgb, smoothstep(1.0 - bottomFade, 1.0, fv.y));            // her lower part into the ground

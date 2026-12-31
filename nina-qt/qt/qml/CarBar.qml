@@ -15,7 +15,10 @@ Item {
     id: bar
     objectName: "car-bar"
     // her name and state on her picture: Solarized's dark text by day in her face's scheme (FaceView ink), else white
-    readonly property color ink: Presenter.screenMode === "day" && !(typeof NinaLookOff !== "undefined" && NinaLookOff) ? Theme.carDayInk : "white"
+    readonly property bool day: Presenter.screenMode === "day" && !(typeof NinaLookOff !== "undefined" && NinaLookOff)
+    readonly property color ink: day ? Theme.carDayInk : "white"
+    // by day her words on her picture keep a soft light edge: they read on her dark hair as on the light ground
+    readonly property color halo: Qt.rgba(Theme.carDay.r, Theme.carDay.g, Theme.carDay.b, 0.9)
     readonly property real s: Theme.carTopScale
     // On a panel under 360 wide (the car's 320) her row is closer, its words and its height the same, so that a name as
     // long as Juliette's has her buttons beside it and not across her brow. Ours, not Live's, which wraps there
@@ -116,7 +119,7 @@ Item {
                     color: bar.ink
                     font.pixelSize: 16 * 1.25 * bar.s; font.weight: Font.Medium
                     elide: Text.ElideRight
-                    style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
+                    style: bar.day ? Text.Outline : Text.Raised; styleColor: bar.day ? bar.halo : Qt.rgba(0, 0, 0, 0.6)
                 }
                 // Live's .flag (nina-card.js): what surprised her, not yet told. Shown while she is up and has any: "⚑ N" in
                 // her accent for the new ones, a quiet "⚑" for those only open; a tap asks her, as if typed
@@ -149,7 +152,7 @@ Item {
                     font.pixelSize: 16 * 0.9 * bar.s
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
+                    style: bar.day ? Text.Outline : Text.Raised; styleColor: bar.day ? bar.halo : Qt.rgba(0, 0, 0, 0.6)
                     Accessible.description: bar.cloud ? "listening for her name through Google" : ""
                 }
                 Canvas { // .state.cloud::after: 1.05em by .75em, her text's colour at .8
@@ -190,7 +193,8 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: lb.down ? Theme.press : lb.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.14)
+                // by day an off button a dark glass, its light word and glyph read on the light ground (its "–" was lost)
+                color: lb.down ? Theme.press : lb.on ? Theme.accent : bar.day ? Qt.rgba(7 / 255, 54 / 255, 66 / 255, 0.55) : Qt.rgba(1, 1, 1, 0.14)
                 FocusRing { r: lb.height / 2 }
             }
         }
