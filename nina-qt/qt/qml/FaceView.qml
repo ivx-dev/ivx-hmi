@@ -170,6 +170,14 @@ Item {
     property real tTalkA: 0; property real tTalkB: 0; property real tBlink: 0; property real tSmile: 0
     property real wTalkA: 0; property real wTalkB: 0; property real wBlink: 0; property real wSmile: 0
     property real ox: 0; property real oy: 0; property real zoom: 1.05
+    // her head toward the person speaking (nina-live's nina-card lean, 31 Dec): the turn leads (a spring, about half a
+    // second), the lean follows it and settles softly about a second after; a small angle is mostly turn. -1..1 and speeds.
+    property real mvX: 0; property real mvVX: 0; property real mvT: 0; property real mvVT: 0
+    property real tilt: 0
+    // a look to show it (--look-sweep): left, right, half right, back to the middle, again
+    readonly property bool sweep: typeof NinaLookSweep !== "undefined" && NinaLookSweep
+    property double sweepFrom: Date.now()
+    function sweepAt(t) { const p = (t % 13000) / 1000; return p < 1.5 ? 0 : p < 4.5 ? -1 : p < 7.5 ? 1 : p < 10 ? 0.5 : 0; }
     property real turnGain: 2.2 // her head's turn per unit of drift (face.vert): her nose ~2.5% of the window at most
     property bool wasSpeaking: false
     function talking() { return !!st.speaking || Date.now() < talkUntil; }
@@ -239,7 +247,7 @@ Item {
         property double last: Date.now()
         property int still: 0
         function wake() { still = 0; face.rests = false; }
-        interval: (face.st.speaking || face.st.hearing || face.talking()) ? 33 : 66
+        interval: (face.st.speaking || face.st.hearing || face.talking() || face.sweep || Math.abs(face.mvVX) + Math.abs(face.mvVT) > 0.01) ? 33 : 66
         repeat: true
         running: face.visible && base.status === Image.Ready && !face.rests
         onRunningChanged: if (running) last = Date.now()
@@ -253,11 +261,18 @@ Item {
             if (face.asleep && settled) { if (++still > 8) { face.rests = true; return; } } else still = 0;
             const s = now / 1000, slow = face.asleep, fast = !!face.st.speaking;
             const amp = slow ? 0.012 : fast ? 0.03 : 0.025, sp = slow ? 0.6 : fast ? 1.4 : 1;
-            // toward the person who spoke: while they speak and 8 s after, then back to her own drift
-            const toward = now - face.gazeAt < 8000 ? face.gaze * 0.05 : 0;
-            const tx = amp * Math.sin(s * sp * 2 * Math.PI / 9) * (toward ? 0.4 : 1) + toward + (face.lean && !toward ? 0.02 : 0);
-            const ty = amp * 0.5 * Math.sin(s * sp * 2 * Math.PI / 13 + 1);
-            face.ox += (tx - face.ox) * Math.min(1, dt / 600); face.oy += (ty - face.oy) * Math.min(1, dt / 600);
+            // toward the person who spoke (-1 left .. 1 right as one faces her), while they speak and 10 s after: the turn
+            // leads and the lean follows it, settling a little past; she dips slightly as she goes (nina-card's lean)
+            const there = face.sweep || (now - face.gazeAt < 10000 && !slow), calm = there ? 0.3 : 1;
+            const x = face.sweep ? face.sweepAt(now - face.sweepFrom) : Math.max(-1, Math.min(1, face.gaze));
+            const k = there ? Math.tanh(1.3 * x) / Math.tanh(1.3) : 0;
+            for (let n = Math.ceil(dt / 8), h = dt / 1000 / n; n-- > 0;) {
+                face.mvVX += (30 * (k - face.mvX) - 9 * face.mvVX) * h; face.mvX += face.mvVX * h;
+                face.mvVT += (13 * (face.mvX * Math.pow(Math.abs(face.mvX), 0.4) - face.mvT) - 5 * face.mvVT) * h; face.mvT += face.mvVT * h;
+            }
+            face.ox = 0.035 * face.mvX + amp * 0.4 * calm * Math.sin(s * sp * 0.7) + (face.lean && !there ? 0.02 : 0);
+            face.oy += (amp * 0.4 * calm * Math.sin(s * sp * 0.48 + 1) - 0.01 * Math.min(1, Math.abs(face.mvVX) / 2) - face.oy) * Math.min(1, dt / 120);
+            face.tilt = 0.087 * face.mvT + 0.01 * calm * Math.sin(s * sp * 0.55); // .087: five degrees
             face.zoom = 1.05 + 0.004 * Math.sin(s * 2 * Math.PI / 4.5);
         }
     }
@@ -350,6 +365,7 @@ Item {
         property real shadowOpacity: face.themeLight.shadow
         property real exposure: face.themeLight.exposure * face.stateLight.exposure
         property real bottomFade: 0.18
+        property real tilt: face.tilt
         mesh: GridMesh { resolution: Qt.size(48, 80) }
         vertexShader: "qrc:/qt/qml/Nina/shaders/face.vert.qsb"
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"

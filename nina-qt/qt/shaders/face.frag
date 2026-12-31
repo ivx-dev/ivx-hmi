@@ -26,6 +26,7 @@ layout(std140, binding = 0) uniform buf {
     float exposure;
     float bottomFade;
     float lit;  // 1: the scheme's passes; 0: her portrait as before (no scheme)
+    float tilt; // her head's lean, radians, about the base of her neck (face.vert)
 };
 layout(binding = 1) uniform sampler2D t0;
 layout(binding = 2) uniform sampler2D t1;

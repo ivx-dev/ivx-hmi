@@ -123,6 +123,9 @@ int main(int argc, char **argv) {
   cl.addOption({"look", "her face in the screen's scheme: day (Solarized light) or night (dark); a prototype", "mode"});
   cl.addOption({"shot", "with --fake: draw the window into FILE.png and end", "file"});
   cl.addOption({"after", "milliseconds before --shot", "ms", "6000"});
+  cl.addOption({"look-sweep", "her head looks left, right, half right and back, again (to see her turn and lean)"});
+  cl.addOption({"frames", "with --shot FILE: N pictures, FILE-NNN.png, every --every ms after --after", "n"});
+  cl.addOption({"every", "milliseconds between --frames", "ms", "100"});
   cl.process(app);
   quitOnSignal(&app);
 
@@ -258,10 +261,22 @@ int main(int argc, char **argv) {
     f->setState(fixture(d, "state.protojson.json"));
     f->setCard("host", fixture(d, "host-card.protojson.json").value("uiCard").toObject().value("card").toObject());
     f->write(fixture(d, "ascreen.protojson.json"));
+    engine.rootContext()->setContextProperty("NinaLookSweep", cl.isSet("look-sweep"));
     if (!view(f, "", false)) return 1;
     if (cl.isSet("look")) p->setScreenMode(cl.value("look"));   // its Presenter is view()'s
     p->start();
-    if (cl.isSet("shot")) {
+    if (cl.isSet("shot") && cl.isSet("frames")) {
+      const QString file = cl.value("shot").chopped(4);   // FILE.png: FILE-000.png ...
+      const int n = cl.value("frames").toInt(), every = cl.value("every").toInt();
+      auto *t = new QTimer(&app);
+      auto *i = new int(0);
+      QObject::connect(t, &QTimer::timeout, &app, [&engine, &app, file, n, t, i] {
+        auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().last());
+        if (!w || !w->grabWindow().save(QString("%1-%2.png").arg(file).arg(*i, 3, 10, QChar('0')))) { app.exit(1); return; }
+        if (++*i >= n) { t->stop(); app.exit(0); }
+      });
+      QTimer::singleShot(cl.value("after").toInt(), &app, [t, every] { t->start(every); });
+    } else if (cl.isSet("shot")) {
       const QString file = cl.value("shot");
       QTimer::singleShot(cl.value("after").toInt(), &app, [&engine, &app, file] {
         auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().last());

@@ -28,9 +28,11 @@ layout(std140, binding = 0) uniform buf {
     float exposure;
     float bottomFade;
     float lit;  // 1: the scheme's passes; 0: her portrait as before (no scheme)
+    float tilt; // her head's lean, radians, about the base of her neck (face.vert)
 };
 layout(binding = 6) uniform sampler2D td;
 
+const vec2 PIVOT = vec2(0.52, 0.715); // the base of her neck, in the frame's fractions (nina-card's; the frames are 4:5)
 const float AXIS = 0.45;  // her head's axis, in the map's depth: what is nearer turns with her, what is behind against
 void main() {
     vec2 q = qt_MultiTexCoord0;                         // over the quad: her film and its border
@@ -41,7 +43,18 @@ void main() {
     float head = 1.0 - smoothstep(0.56, 0.7, uv.y);          // above her chin: her shoulders stay
     float edge = smoothstep(0.0, 0.08, min(min(v.x, 1.0 - v.x), min(v.y, 1.0 - v.y)));   // the border: none (below 0)
     vec2 shift = turn * (d - AXIS) * her * head * max(edge, 0.0);
+    // her lean toward the person (nina-live's nina-card lean, 31 Dec): her head tilts as one piece about the base of her
+    // neck and only her neck bends. How much a point leans is the depth map's green where it has one (its foot: red .45,
+    // green 0); a grey map (red = green) gets it from her mask and height: none at her shoulders, rising along her neck,
+    // whole from her chin up. The texture stays on the grid: the points move.
+    vec4 foot = textureLod(td, vec2(0.5, 0.995), 0.0);
+    float leans = step(0.235, foot.r - foot.g);
+    float made = her * (1.0 - smoothstep(0.60, 0.74, uv.y));
+    float a = tilt * mix(made, textureLod(td, uv, 0.0).g, leans) * max(edge, 0.0);
+    vec2 px = size / (1.0 + 2.0 * pad) * zoom / vis;                      // her film's pixels per unit of the frame
+    vec2 nk = (uv - PIVOT) * px;                                          // from the base of her neck, in pixels
+    vec2 lean = vec2(nk.x * cos(a) - nk.y * sin(a), nk.x * sin(a) + nk.y * cos(a)) - nk;
     tc = uv;
     fv = v;
-    gl_Position = qt_Matrix * vec4(qt_Vertex.xy + shift * size, qt_Vertex.zw);
+    gl_Position = qt_Matrix * vec4(qt_Vertex.xy + shift * size + lean, qt_Vertex.zw);
 }
