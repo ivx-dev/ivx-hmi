@@ -16,6 +16,12 @@ QtObject {
         offline: qsTr("No publisher can be reached"),
         "none on": qsTr("Every publisher is switched off")
     })[phase] ?? ""
+    // What Nina can be asked here (protocol/INTENTS.md); while she cannot be reached, nothing.
+    readonly property var asks: now.asks ?? []
+    readonly property string doing: now.doing ?? ""
+    readonly property string doingWith: now.with ?? ""
+    readonly property string refused: now.refused ?? ""
+
     // In one line; the publisher first, since the end of a long line is cut.
     readonly property string newest: phase === "ready" && stories.length ? qsTr("%1: %2").arg(stories[0].publisher).arg(stories[0].title) : ""
     // In place of a list that has nothing.

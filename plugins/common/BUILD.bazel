@@ -24,6 +24,16 @@ node_messages(
     deps = [":messages"],
 )
 
+# What a plugin asks of Nina for the person (Intents.h).
+node_messages(
+    name = "intents_messages",
+    imports = ["proto/system/ivx_plugin/ivx_plugin.proto"],
+    options = "proto/system/nina_intents/nina_intents.options",
+    package = "nina_intents",
+    proto = "proto/system/nina_intents/nina_intents.proto",
+    deps = [":messages"],
+)
+
 # The short names of its enums: system_ivx_plugin::PLUGIN_OK.
 cc_library(
     name = "words",
@@ -67,6 +77,16 @@ cc_library(
     copts = ["-Wall", "-Wextra"],
     includes = ["."],
     deps = [":messages", ":settings_fields", ":words", "@pero_theia//platform/runtime"],
+)
+
+# For the process of a plugin that asks Nina something for the person.
+cc_library(
+    name = "intents",
+    srcs = ["Intents.cc"],
+    hdrs = ["Intents.h", "lib/nina_intents_codecs.hh"],
+    copts = ["-Wall", "-Wextra"],
+    includes = ["."],
+    deps = [":intents_messages", ":plugin", "@pero_theia//platform/runtime"],
 )
 
 # For the process of a plugin whose page plays.

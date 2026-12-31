@@ -67,6 +67,7 @@
           "items": {"$ref": "#/$defs/setting"},
           "description": "The words for what a person can set, in the order to show them. What each may be is in the plugin's model. Kept in the folder state."
         },
+        "intents": {"$ref": "#/$defs/intents"},
         "served_by": {
           "enum": ["nina", "ivi-core"],
           "description": "Its node is in another's process, and it has none: nina, a card that she serves; ivi-core, files for Nina alone."
@@ -128,6 +129,55 @@
           "then": {"required": ["needs"], "properties": {"needs": {"contains": {"const": "web-view/1"}}}}
         }
       ]
+    },
+    "intents": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjects", "actions"],
+      "description": "What a press on its card or page can ask of Nina: actions on subjects (INTENTS.md). An IVI Core from before it lets it be; one that finds a fault here shows the plugin without such buttons.",
+      "properties": {
+        "page": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "The subject of its page while that shows nothing finer: one without read and typed."},
+        "subjects": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["class", "words"],
+            "properties": {
+              "class": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "A class of her ontology: what her rules know it as."},
+              "words": {"type": "string", "maxLength": 60, "pattern": "^\\S([^\\x00-\\x1f]*\\S)?$", "description": "What it is, in a few words: a news story."},
+              "read": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "The tool of this plugin's, one that only reads, that gives one of them by its id. None: there is one, without an id."},
+              "by": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "The field of that tool's request that takes the id."},
+              "address": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,3}$", "description": "The field of its reply that another plugin's deed names it by: an entry's place. None: its id."},
+              "typed": {"type": "integer", "minimum": 1, "maximum": 200, "description": "It is what the person typed in the plugin's own field, of at most so many characters."}
+            },
+            "dependentRequired": {"read": ["by"], "by": ["read"], "address": ["read"]},
+            "dependentSchemas": {"typed": {"properties": {"read": false}}}
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "of", "label", "deed", "say"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+              "of": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"}, "description": "The subjects it is an action of."},
+              "label": {"type": "string", "maxLength": 24, "pattern": "^\\S([^\\x00-\\x1f]*\\S)?$", "description": "Its button's words."},
+              "deed": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "A deed of her ontology that fits the subject's class: tell, begin, end."},
+              "say": {"type": "string", "maxLength": 120, "pattern": "^[^\\s/]([^\\x00-\\x1f]*\\S)?$", "description": "The sentence she is given as the person's. Never with a word of the subject's in it."},
+              "may": {"type": "array", "maxItems": 8, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"}, "description": "The tools this press is the person's word for, beside what only reads. Any other deed she asks about first."},
+              "needs": {"type": "array", "maxItems": 8, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"}, "description": "Tools without which it is nothing: while one is not there, neither is its button."}
+            }
+          }
+        }
+      }
     },
     "setting": {
       "type": "object",

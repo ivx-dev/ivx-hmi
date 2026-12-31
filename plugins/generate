@@ -73,7 +73,7 @@ def fetched(file):  # from ivx's main; GitHub is sometimes busy for a moment (50
 
 
 # What all plugins share is ivx's, on its main; a build has the files made from it.
-for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "vehicle_observer", "profile"):
+for package in ("ivx_plugin", "ivi_core", "nina_port", "nina_page", "nina_intents", "vehicle_observer", "profile"):
     art = top / "plugins/common/system" / package / "package.art"
     art.parent.mkdir(parents=True, exist_ok=True)
     art.write_bytes(fetched(f"{package}.art"))
@@ -95,11 +95,15 @@ if name == "common":
         # The messages of a card that Nina serves as a page, for each such card to import.
         subprocess.run(["artheia", "gen-fc-lib", "system/nina_page/package.art", "--out", "page", "--proto-out", "page/proto"],
                        cwd=out, check=True)
+        # An intent's, for each plugin that asks Nina something for the person (Intents.h).
+        subprocess.run(["artheia", "gen-fc-lib", "system/nina_intents/package.art", "--out", "intents", "--proto-out", "intents/proto"],
+                       cwd=out, check=True)
+        shutil.copyfile(out / "intents/lib/nina_intents_codecs.hh", here / "lib/nina_intents_codecs.hh")
         # The active profile's, for each plugin that follows it (plugins/profile).
         subprocess.run(["artheia", "gen-fc-lib", "system/profile/package.art", "--out", "profile", "--proto-out", "profile/proto"],
                        cwd=out, check=True)
         for f in [*out.glob("apps/IviCore/lib/*.hh"), *out.glob("proto/system/*/*"), *out.glob("words/proto/system/ivx_plugin/*"),
-                  *out.glob("page/proto/system/nina_page/*"), *out.glob("profile/proto/system/profile/*")]:
+                  *out.glob("page/proto/system/nina_page/*"), *out.glob("intents/proto/system/nina_intents/*"), *out.glob("profile/proto/system/profile/*")]:
             to = here / ("lib" if f.suffix == ".hh" else pathlib.Path("proto/system", f.parent.name)) / f.name
             if f.name not in ("CorePort_netgraph.hh", "BUILD.bazel"):  # it calls nobody; ours are in BUILD.bazel here
                 to.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,19 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+cc_library(
+    name = "node",
+    hdrs = glob(["lib/*.hh", "impl/*.hh"]),
+    includes = ["."],
+    deps = ["//plugins/common:intents_messages", "@pero_theia//platform/runtime"],
+)
+
+# For tests, never for a car.
+cc_binary(
+    name = "intents-standin",
+    testonly = True,
+    srcs = ["lib/main.cc", "standin.cc"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    linkopts = ["-lpthread"],
+    visibility = ["//visibility:public"],
+    deps = [":node", "@pero_theia//platform/proto:platform_protos", "@pero_theia//platform/supervisor/tombstone"],
+)

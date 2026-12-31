@@ -138,6 +138,21 @@ int64_t News::minutes(const Story& s) const {
     return std::max<int64_t>(0, now - s.published) / 60;
 }
 
+std::string keyOf(const std::string& publisher, const std::string& title) {
+    uint64_t hash = 14695981039346656037u;  // FNV-1a
+    for (const unsigned char c : publisher + '\n' + title) hash = (hash ^ c) * 1099511628211u;
+    char out[17];
+    std::snprintf(out, sizeof out, "%016llx", static_cast<unsigned long long>(hash));
+    return out;
+}
+
+std::optional<Item> News::story(const std::string& key) const {
+    for (size_t i = 0; i < feeds_.size(); ++i)
+        for (const Story& s : feeds_[i].stories)
+            if (minutes(s) * 60 <= Kept && keyOf(list_[i].name, s.title) == key) return Item{s, i};
+    return std::nullopt;
+}
+
 std::optional<std::vector<Item>> News::stories(const Asked& asked) const {
     const std::string wanted = folded(asked.publisher), words = folded(asked.words);
     std::vector<Item> all;

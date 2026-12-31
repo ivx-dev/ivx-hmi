@@ -70,7 +70,7 @@ node_plugin("counter", "Counter", beside = {"test_air": "TestAir"})
 
 node_plugin("web_radio", "WebRadio", nina = True, beside = {"counter": "Counter"})
 
-node_plugin("feeds", "Feeds", nina = True)
+node_plugin("feeds", "Feeds", intents = True, nina = True)
 
 node_plugin("test_air", "TestAir", nina = True)
 

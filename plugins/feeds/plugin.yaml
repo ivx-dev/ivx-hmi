@@ -1,6 +1,6 @@
 name: feeds
 id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.2
+version: 0.3.0
 category: services/information
 description: the news of four publishers, as they publish it
 avatar: avatar.webp
@@ -16,6 +16,15 @@ settings:                  # which are read; all are the demonstration's own cho
   - {key: dw, label: "Deutsche Welle"}
   - {key: guardian, label: "The Guardian"}
   - {key: npr, label: "NPR"}
+intents:                   # what a press can ask of Nina here (protocol/INTENTS.md)
+  page: news
+  subjects:
+    news: {class: feed, words: "the news of the car's publishers"}
+    story: {class: statement, words: "a news story", read: feeds_news, by: story}
+  actions:
+    - {id: read, of: [news], label: "Read aloud", deed: tell, say: "Read me the news."}
+    - {id: read_story, of: [story], label: "Read aloud", deed: tell, say: "Read this story to me."}
+    - {id: more, of: [story], label: "Tell me more", deed: tell, say: "Tell me more about this story.", may: [web_search]}
 view:
   title: News
   library: libFeedsView.so

@@ -3,3 +3,4 @@ Card 1.0 Card.qml
 Pane 1.0 Pane.qml
 Panel 1.0 Panel.qml
 News 1.0 News.qml
+internal Ask Ask.qml

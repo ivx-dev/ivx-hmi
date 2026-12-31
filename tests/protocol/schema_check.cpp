@@ -143,6 +143,30 @@ int main(int argc, char** argv) {
     CHECK(shipped > 150 && taken > 30 && refused > 100);
     std::printf("PASS %d manifests taken by both, %d refused by both; %d not YAML, %d refused for what a schema cannot say\n", taken, refused, notYaml, notSaid);
 
+    // The intents (protocol/INTENTS.md): three forms are right, and each fault is found. Their reader is Nina's (nina-car, port/intents.go).
+    const QByteArray intents = "page: list\nsubjects:\n  list: {class: feed, words: the news}\n  story: {class: statement, words: a story, read: a_b, by: c, address: d.e}\n"
+                               "actions:\n  - {id: read, of: [list, story], label: Read, deed: tell, say: Read it., may: [x], needs: [y]}\n";
+    const struct { QByteArray from, to; } faults[] = {
+        {"", ""}, {"page: list\n", ""}, {"page: list\n", "page: List\n"}, {"page: list\n", "page: list\nmore: a\n"}, {"class: feed", "class: Feed"}, {"class: feed, ", ""},
+        {", words: the news", ""}, {"words: the news", "words: \"\""}, {"words: the news", "words: \"a \""}, {"words: the news", "words: \"a\\nb\""}, {"words: the news", "words: " + QByteArray(61, 'a')},
+        {"words: the news", "words: the news, typed: 201"}, {"words: the news", "words: the news, typed: 0"}, {", by: c", ""}, {"read: a_b, by: c, address: d.e", "address: d.e"},
+        {"address: d.e", "address: d..e"}, {"address: d.e", "typed: 5"}, {"address: d.e", "other: 5"}, {"id: read", "id: Read"}, {"of: [list, story]", "of: []"}, {", of: [list, story]", ""},
+        {"label: Read", "label: " + QByteArray(25, 'a')}, {"deed: tell", "deed: 7"}, {"say: Read it.", "say: /note a"}, {"say: Read it.", "say: " + QByteArray(121, 'a')}, {"say: Read it.", "say: \" a\""},
+        {"may: [x]", "may: [x y]"}, {"may: [x]", "may: x"}, {"needs: [y]", "needs: [a, b, c, d, e, f, g, h, i]"}, {"needs: [y]", "why: [a]"}, {"needs: [y]", "needs: [y]}\n  - {id: more, of: [list], label: M, deed: tell, say: M"},
+    };
+    QJsonObject part = schema;  // the schema of that part alone
+    for (const auto* key : {"if", "then", "properties", "required", "type"}) part.remove(key);
+    part["$ref"] = "#/$defs/intents";
+    int both[2] = {};
+    for (const auto& f : faults) {
+        CHECK(f.from.isEmpty() || intents.count(f.from) == 1);
+        const auto its = ivx::parseYaml(f.from.isEmpty() ? intents : QByteArray(intents).replace(f.from, f.to), nullptr);
+        CHECK(its);
+        ++both[Schema(part).problem(*its).isEmpty()];
+    }
+    CHECK(both[1] == 3 && both[0] == int(std::size(faults)) - 3);
+    std::printf("PASS the intents: %d forms are right, %d faults are found\n", both[1], both[0]);
+
     // Where the schema asks more than the reader, which takes these and loses what they say. One that the reader refuses by now goes
     // from here and from protocol/README.md.
     const struct { QByteArray text; const char* why; } stricter[] = {

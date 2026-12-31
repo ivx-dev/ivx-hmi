@@ -61,6 +61,7 @@ struct Rig {
         }
         for (const char* closed : {"/run", "/state"}) need(::chmod(qPrintable(root + closed), 0555) == 0);
         if (i < args_.size() && args_[i].endsWith("/vehicle-standin")) vehicle_ = QFileInfo(args_[i++]).canonicalFilePath();
+        if (i < args_.size() && args_[i].endsWith("/intents-standin")) intents_ = QFileInfo(args_[i++]).canonicalFilePath();
         if (i + 2 < args_.size() && args_[i].endsWith("/vehicle-simulator")) {
             // Its socket's name has to be short, and the folder of a test may not be.
             char name[] = "/tmp/ivx-car-XXXXXX";
@@ -138,6 +139,8 @@ struct Rig {
         }
         if (!vehicle_.isEmpty())
             children << worker("vehicle_observer", {vehicle_}, {{"IVX_VEHICLE_STANDIN", root + "/vehicle"}}, {{"nodes", node("vehicle_observer", "0xD0495201", 0)}});
+        if (!intents_.isEmpty())
+            children << worker("nina_intents", {intents_}, {{"NINA_INTENTS_STANDIN", root + "/intents"}}, {{"nodes", node("intents", "0xD049530B", 0)}});
         if (withNina()) {
             if (!setUp_ && run(her_[1], {"-setup", "-home", home}).first != 0) return false;
             setUp_ = true;
@@ -162,6 +165,13 @@ struct Rig {
         core.reset();
         core = std::make_unique<Core>(args_[2], root);
         return true;
+    }
+
+    // What Nina's stand-in for the intents says from now on, and what she was asked since the test began: nina/standin.cc.
+    bool nina(const QByteArray& lines) const { return write(root + "/intents", lines); }
+    QStringList asked() const {
+        QFile f(root + "/intents.asked");
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts) : QStringList();
     }
 
     // What the vehicle's stand-in and the simulated one say from now on: vehicle/README.md.
@@ -305,6 +315,6 @@ private:
     QString car_;  // the simulated vehicle's folder
     std::unique_ptr<Child> simulated_;
     QProcess bus_;  // the system bus of the test's own
-    QString nina_, vehicle_;
+    QString nina_, vehicle_, intents_;
     bool setUp_ = false;  // her home, once
 };

@@ -59,8 +59,8 @@ int main(int argc, char** argv) {
     std::puts("PASS FE-05 a story is opened and closed by touch, not by a drag, and says what its publisher wrote and whose it is");
 
     // It stands on the page's own ground, the palette's, with no picture behind it (the owner, 29 December 2026): each word has the mode's ink,
-    // no edge, and reads. `min` is how many texts are there at least.
-    const auto inks = [&](const char* kind, const QString& mode, int min) {
+    // no edge, and reads. `min` is how many texts are there at least. A button and a card have a ground of their own.
+    const auto inks = [&](const char* kind, const QString& mode, int min, bool card = false) {
         const QColor light("#fdf6e3"), under(mode == "day" ? "#fdf6e3" : "#002b36");
         const auto all = QJsonDocument::fromJson(core->ask("inks feeds").toUtf8()).array();
         double worst = 99;
@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
             const QColor ink(t["ink"].toString()), ground(t["ground"].toString());
             const double reads = contrast(ink, ground);
             worst = std::min(worst, reads);
-            if (ink == light || t["outlined"].toBool() || reads < 4.5 || (t["item"] != "feeds.back" && ground != under))
+            if (ink == light || t["outlined"].toBool() || reads < 4.5 || (!card && t["item"] != "feeds.back" && !t["item"].toString().startsWith("feeds.ask.") && ground != under))
                 wrong << QString("%1 \"%2\": %3 on %4: %5").arg(t["item"].toString(), t["words"].toString(), t["ink"].toString(), t["ground"].toString()).arg(reads, 0, 'f', 2);
         }
         qInfo().noquote() << "its words," << kind << mode << all.size() << "texts, the least" << QString::number(worst, 'f', 2);
@@ -104,6 +104,41 @@ int main(int argc, char** argv) {
     for (const QString mode : {"day", "night"}) CHECK(core->ask("mode " + mode) == "ok" && pictured("pane", mode) && inks("pane", mode, 12));
     CHECK(core->press("feeds", key("Trains run again")) && core->says("feeds", "feeds.title", "Trains run again") && core->press("feeds", "feeds.back"));
     std::puts("PASS FE-10 in the left window it is the same page, and a story opens there");
+
+    // Its buttons that ask Nina. A press is the plugin's process's, which sends her an intent: the action, and the story by its key.
+    const auto sign = [&](const char* at, const char* is, const char* words) {
+        return wait([&] { return core->ask(QString("sign feeds ") + at) == is && core->ask(QString("text feeds ") + at) == words; });
+    };
+    const auto gone = [&](const char* at) { return wait([&] { return core->ask(QString("sign feeds ") + at).startsWith("not"); }); };
+    const auto asked = [&](const QString& last) { return wait([&] { return !rig.asked().isEmpty() && rig.asked().last().trimmed() == last; }); };
+    CHECK(gone("feeds.ask.read") && core->press("feeds", key("Bridge opens")) && core->says("feeds", "feeds.title", "Bridge opens") && gone("feeds.ask.more"));
+    const auto open = key("Bridge opens").section('.', 2);
+    CHECK(asked("show feeds story " + open));  // "read it to me" is about this one
+    CHECK(rig.nina("able\n") && sign("feeds.ask.read_story", "nina", "Read aloud") && sign("feeds.ask.more", "nina", "Tell me more"));
+    CHECK(core->press("feeds", "feeds.ask.read_story") && asked("do feeds read_story story " + open));
+    for (const QString mode : {"night", "day"}) {
+        CHECK(core->ask("mode " + mode) == "ok" && pictured("intents-story", mode));
+        well &= inks("story with its buttons", mode, 5);
+    }
+    CHECK(rig.nina(("able\ndoing feeds read_story story " + open + "\n").toUtf8()) && sign("feeds.ask.read_story", "stop", "Stop") && sign("feeds.ask.more", "nina", "Tell me more"));
+    CHECK(rig.nina("able\nlacks feeds.more\n") && gone("feeds.ask.more") && sign("feeds.ask.read_story", "nina", "Read aloud"));
+    CHECK(rig.nina("able\nno She is busy.\n") && sign("feeds.ask.more", "nina", "Tell me more"));
+    CHECK(rig.asked().filter("do ").size() == 1 && core->press("feeds", "feeds.ask.more") && asked("do feeds more story " + open) && core->says("feeds", "feeds.line", "She is busy.") && core->says("feeds", "feeds.title", "Bridge opens"));
+    CHECK(core->says("feeds", "feeds.line", "The newest stories", 10000));  // for a moment only
+    CHECK(rig.nina("able\n") && core->press("feeds", "feeds.back") && gone("feeds.ask.more") && sign("feeds.ask.read", "nina", "Read aloud") && asked("show feeds news"));
+    for (const QString mode : {"night", "day"}) {
+        CHECK(core->ask("mode " + mode) == "ok" && rig.show(feeds, "card") && core->ask("home 640") != "" && sign("feeds.ask.read", "nina", "Read aloud"));
+        CHECK(pictured("intents-card", mode));
+        well &= inks("card with its button", mode, 3, true);
+    }
+    // As the System UI does it: the page's slot is hidden, and Home has its card. The page is no more before them.
+    CHECK(rig.show(feeds, "full") && core->ask("move feeds card") == "ok" && asked("left feeds") && rig.show(feeds, "card"));
+    const auto tall = core->ask("tall feeds feeds.edge").toDouble();
+    CHECK(core->press("feeds", "feeds.ask.read") && asked("do feeds read news"));
+    CHECK(rig.nina("able\ndoing feeds read news\n") && sign("feeds.ask.read", "stop", "Stop") && rig.nina("") && gone("feeds.ask.read"));
+    qInfo() << "its card on Home," << tall << "with the button," << core->ask("tall feeds feeds.edge") << "without";
+    CHECK(well && core->ask("mode night") == "ok");
+    std::puts("PASS FE-11 its buttons are there while Nina is; each sends her an intent, and says Stop while she does it; her no is said for a moment");
 
     CHECK(rig.show(feeds, "settings") && core->says("feeds", "feeds.set.bbc.note", "These four publishers are the demonstration's choice."));
     CHECK(core->press("feeds", "feeds.set.dw") && wait([&] { return readings()[1] == "Deutsche Welle: switched off"; }));

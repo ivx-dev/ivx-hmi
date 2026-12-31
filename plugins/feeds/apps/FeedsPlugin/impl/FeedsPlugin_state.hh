@@ -3,6 +3,7 @@
 
 #include "Attach.h"
 #include "Fetch.h"
+#include "Intents.h"
 #include "News.h"
 #include "net/NetWatch.h"
 #include "Settings.h"
@@ -24,6 +25,8 @@ struct FeedsPluginState {
     std::unique_ptr<ivx::plugin::Settings<FeedsSettings>> settings;
     std::unique_ptr<ivx::feeds::News> news;
     std::unique_ptr<ivx::plugin::Attach> core, nina;  // one each: neither waits for the other
+    std::unique_ptr<ivx::plugin::Intents> intents;    // what the person asks of Nina here
+    uint64_t asks = 0;                                // its changes: the page's revision has them too
 
     // What was read, from the thread that reads to the node's.
     std::mutex mutex;

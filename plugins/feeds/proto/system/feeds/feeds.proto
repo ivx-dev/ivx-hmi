@@ -23,6 +23,13 @@ enum FeedsReading {
     FeedsReading_FEEDS_SWITCHED_OFF = 5;
 }
 
+enum FeedsWish {
+    FeedsWish_FEEDS_WISH_NONE = 0;
+    FeedsWish_FEEDS_READ_NEWS = 1;
+    FeedsWish_FEEDS_READ_STORY = 2;
+    FeedsWish_FEEDS_TELL_MORE = 3;
+}
+
 message FeedsPublisher {
     string name = 1;
     FeedsReading reading = 2;
@@ -34,6 +41,14 @@ message FeedsStory {
     string title = 2;
     string summary = 3;
     repeated uint32 minutes_ago = 4;
+    string key = 5;
+}
+
+message FeedsNina {
+    repeated FeedsWish offered = 1;
+    FeedsWish doing = 2;
+    string story = 3;
+    string refused = 4;
 }
 
 message FeedsState {
@@ -48,6 +63,7 @@ message FeedsPage {
     FeedsPhase phase = 2;
     repeated FeedsStory stories = 3;
     repeated FeedsPublisher publishers = 4;
+    FeedsNina nina = 5;
 }
 
 message FeedsStories {
@@ -69,6 +85,21 @@ message FeedsNews {
     string publisher = 1;
     string words = 2;
     uint32 top = 3;
+    string story = 4;
+}
+
+message FeedsAsk {
+    FeedsWish wish = 1;
+    string story = 2;
+}
+
+message FeedsLook {
+    bool open = 1;
+    string story = 2;
+}
+
+message FeedsAsked {
+    system_ivx_plugin.PluginReason reason = 1;
 }
 
 message FeedsSettings {

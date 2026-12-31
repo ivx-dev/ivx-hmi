@@ -1,6 +1,8 @@
 // The news with Nina, all real but the publishers and her language model (scripts/with-nina feeds).
 #include "Press.h"
 #include "Rig.h"
+#include <QJsonArray>
+#include <algorithm>
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
@@ -28,6 +30,21 @@ int main(int argc, char** argv) {
     std::tie(right, said) = rig.ask("whose news do you have", "feeds_publishers", "{}", "ok");
     CHECK(right && said.contains("The Guardian") && said.contains("FEEDS_REFUSED") && said.contains("FEEDS_NOT_UNDERSTOOD"));
     std::puts("PASS NF-02 a publisher that the car does not have: she is told so; and she can name those it has, and how each one is");
+
+    // Its buttons: the plugin's process sends her what is meant, an action and the story by its key; she reads the story again
+    // herself, and asks her model in the words of plugin.yaml. Her log has each intent and what became of it.
+    auto& core = *rig.core;
+    const auto stories = core.see("feeds")["state"].toObject()["stories"].toArray();
+    const auto story = std::find_if(stories.begin(), stories.end(), [](const auto& s) { return s.toObject()["title"] == "Trains run again"; });
+    CHECK(story != stories.end());
+    const auto key = story->toObject()["key"].toString();
+    CHECK(Rig::wait([&] { return core.ask("sign feeds feeds.ask.read") == "nina"; }) && core.press("feeds", "feeds.story." + key));
+    CHECK(Rig::wait([&] { return core.ask("sign feeds feeds.ask.read_story") == "nina"; }) && core.press("feeds", "feeds.ask.read_story"));
+    const auto last = [&](const char* kind) { const auto all = rig.log(kind); return all.isEmpty() ? QString() : all.last(); };
+    CHECK(Rig::wait([&] { return last("intent").contains(key) && last("intent").contains("read_story"); }));
+    std::printf("--- the press: %s\n", qPrintable(last("intent")));
+    CHECK(core.ask("text feeds feeds.line") != "Nina does not answer.");
+    std::puts("PASS NF-06 a story's button: her log has the intent with that story's key, sent by the plugin's process");
 
     const QString all = R"(call feeds settings_set {"bbc":%1,"dw":%1,"guardian":%1,"npr":%1})";
     CHECK(rig.core->ask(all.arg("false")).contains("true"));

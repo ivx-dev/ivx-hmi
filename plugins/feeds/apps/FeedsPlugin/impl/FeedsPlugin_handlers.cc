@@ -76,10 +76,12 @@ system_ivx_plugin::PluginLink serviceOf(Phase p) {
     return PLUGIN_LINK_UNKNOWN;
 }
 
+uint64_t revision(const FeedsPluginState& s) { return s.news->revision() + s.asks; }
+
 template <class M> void stamp(M& m, const FeedsPluginState& s) {
     m.has_stamp = true;
     put(m.stamp.start, s.start);
-    m.stamp.revision = s.news->revision();
+    m.stamp.revision = revision(s);
     m.stamp.link = serviceOf(s.news->phase());  // `active` never: nothing of the news goes on
 }
 
@@ -119,6 +121,7 @@ template <class M> void stories(M& m, const std::vector<Item>& from, const News&
         put(to.publisher, news.list()[i.publisher].name);
         put(to.title, i.story.title);
         put(to.summary, i.story.summary);
+        put(to.key, keyOf(news.list()[i.publisher].name, i.story.title));
         ago(to, news.minutes(i.story));
     }
 }
@@ -130,9 +133,26 @@ Asked asked(size_t top, size_t each) {
     return a;
 }
 
+// The buttons that ask Nina, as intents (plugin.yaml, `intents:`): each an action on the news, or on one story.
+struct Wish {
+    FeedsWish wish;
+    const char* action;
+    bool story;
+};
+constexpr Wish Wishes[] = {{FEEDS_READ_NEWS, "read", false}, {FEEDS_READ_STORY, "read_story", true}, {FEEDS_TELL_MORE, "more", true}};
+
 FeedsPage page(const FeedsPluginState& s) {
     FeedsPage m{};
     head(m, s);
+    if (s.intents) {
+        const auto her = s.intents->now();
+        m.has_nina = true;
+        for (const auto& w : Wishes) {
+            if (her.offers(w.action)) m.nina.offered[m.nina.offered_count++] = w.wish;
+            if (her.action == w.action) m.nina.doing = w.wish, put(m.nina.story, w.story ? her.id : "");
+        }
+        put(m.nina.refused, her.refused);
+    }
     stories(m, *s.news->stories(asked(std::size(m.stories), PageOfOne)), *s.news);
     return m;
 }
@@ -151,7 +171,7 @@ void FeedsPlugin::init(FeedsPluginState& s) {
     s.news = std::make_unique<News>(
         steady, wall, [&s](size_t i, bool anew) { s.fetch->get(i, anew); }, [this, &s] {
             broadcast_events_feeds_page(page(s));
-            if (s.nina) s.nina->changed(s.news->revision());
+            if (s.nina) s.nina->changed(revision(s));
         }, list);
     s.fetch = std::make_unique<Fetch>(
         list,
@@ -166,10 +186,12 @@ void FeedsPlugin::init(FeedsPluginState& s) {
     s.news->choose(chosen(s));
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<FeedsPage>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.2.2", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "feeds", s.start, "0.3.0", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
+    s.intents = std::make_unique<ivx::plugin::Intents>(me, [this] { rt::post_info(*this, "asks"); });
     if (!s.net.watching()) rt::process_logger().warn(s.net.why());  // once a start: it asks again by time only
+    rt::post_info(*this, "groups");
     rt::post_info(*this, "tick");
 }
 
@@ -198,6 +220,12 @@ void FeedsPlugin::handle_info(const char* info, FeedsPluginState& s) {
             was = one.second.problem;
         }
         s.news->got(one.first, std::move(one.second));
+    } else if (what == "groups") {
+        if (pg_join<IntentsState>().ok) s.intents->joined();
+        else rt::process_timers().send_after(4000, *this, "groups");
+    } else if (what == "asks") {  // what Nina can be asked, or what she does of it, is another
+        ++s.asks;
+        broadcast_events_feeds_page(page(s));
     } else if (what == "listeners") {
         broadcast_events_feeds_page(page(s));
     }
@@ -218,7 +246,11 @@ FeedsStories FeedsPlugin::handle_call(const FeedsNews& m, FeedsPluginState& s) {
     a.publisher = m.publisher;
     a.words = m.words;
     out.phase = wire(s.news->phase());
-    const auto found = s.news->stories(a);
+    auto found = s.news->stories(a);
+    if (m.story[0]) {
+        const auto one = s.news->story(m.story);
+        found = one ? std::optional(std::vector{*one}) : std::nullopt;
+    }
     out.reason = found ? system_ivx_plugin::PLUGIN_OK : system_ivx_plugin::PLUGIN_NO_SUCH;
     if (found) stories(out, *found, *s.news);
     // Read well the last time, or its stories are still here: whom she may offer.
@@ -230,6 +262,30 @@ FeedsStories FeedsPlugin::handle_call(const FeedsNews& m, FeedsPluginState& s) {
         if (wire(s.news->source(i)) == FEEDS_READ || (held && !held->empty())) put(out.can_be_read[out.can_be_read_count++], name);
     }
     return out;
+}
+
+// What a press means is said here, and it is the intent that goes to Nina: an action on a story, or on the news, by plugin.yaml's names.
+FeedsAsked FeedsPlugin::handle_call(const FeedsAsk& m, FeedsPluginState& s) {
+    FeedsAsked out{system_ivx_plugin::PLUGIN_OK};
+    const auto* wish = std::find_if(std::begin(Wishes), std::end(Wishes), [&](const Wish& w) { return w.wish == m.wish; });
+    if (wish == std::end(Wishes)) out.reason = system_ivx_plugin::PLUGIN_INVALID;
+    else if (wish->story != bool(m.story[0])) out.reason = system_ivx_plugin::PLUGIN_INVALID;
+    else if (wish->story && !s.news->story(m.story)) out.reason = system_ivx_plugin::PLUGIN_NO_SUCH;
+    else s.intents->send(wish->action, wish->story ? "story" : "news", m.story);
+    return out;
+}
+
+FeedsAsked FeedsPlugin::handle_call(const FeedsLook& m, FeedsPluginState& s) {
+    FeedsAsked out{system_ivx_plugin::PLUGIN_OK};
+    if (!m.open) s.intents->left();
+    else if (!m.story[0]) s.intents->showing("news");
+    else if (s.news->story(m.story)) s.intents->showing("story", m.story);
+    else out.reason = system_ivx_plugin::PLUGIN_NO_SUCH;
+    return out;
+}
+
+void FeedsPlugin::handle_cast(const system_nina_intents_IntentsState& m, FeedsPluginState& s) {
+    if (s.intents) s.intents->told(m);
 }
 
 FeedsSettingsNow FeedsPlugin::handle_call(const FeedsSettingsGet&, FeedsPluginState& s) { return set(s); }

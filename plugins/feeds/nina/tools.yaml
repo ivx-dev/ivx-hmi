@@ -14,6 +14,7 @@ tools:
       publisher: {description: "only this one's stories, by its name; leave it out for all of them"}
       words: {description: "only stories that have all of these words; the stories are in English, so give English words, one or two"}
       top: {description: "how many, 1 to 10; leave it out for five"}
+      story: {description: "one story alone, by its key; \"it\" for the one that is before you both"}
     deadline_ms: 1000
   - name: feeds_publishers
     request: FeedsNow

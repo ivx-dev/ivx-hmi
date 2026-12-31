@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
             }
             return QJsonDocument(all).toJson(QJsonDocument::Compact);
         }
-        if (w[0] == "sign") return item(name, part) ? item(name, part)->property("icon").toString() : "nothing";
+        if (w[0] == "sign") return !item(name, part) ? "nothing" : !item(name, part)->isVisible() ? "not seen" : item(name, part)->property("icon").toString();
         if (w[0] == "page") return onPage(name, w.mid(2).join(' '));
         if (w[0] == "grab") return window.grabWindow().save(qEnvironmentVariable("OUT") + "/" + part + ".png") ? "ok" : "no picture";
         if (w[0] == "press") {

@@ -15,6 +15,7 @@ _RIG = [
 _RUN = Label("//tests/plugin:run.sh")
 _DATA = [Label("@noble_pipewire//:ROOT"), Label("@noble_pipewire//:runtime"), Label("@roboto_flex//file")]
 _VEHICLE = Label("//vehicle:vehicle-standin")
+_INTENTS = Label("//tests/node-plugin/nina:intents-standin")
 _GENERAL = Label("//tests/node-plugin:plugin_check")
 
 def _parts(package, node, model = None):
@@ -54,7 +55,7 @@ def own_checks(name, srcs, fakes = []):
         ]),
     )
 
-def node_plugin(package, node, nina = False, beside = {}, vehicle = False, databroker = False, served = False, slow = False):
+def node_plugin(package, node, nina = False, beside = {}, vehicle = False, databroker = False, served = False, slow = False, intents = False):
     """<package>_test, the general check; and what else there is:
 
     own/<package>.cpp makes <package>_own_test, and own/<package>_page.cpp <package>_page_test, and own/<package>_probe.cpp <package>_probe_test. With `nina`, <package>_with_nina is the general check
@@ -73,6 +74,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, datab
         general check kills; so with her there is only own/<package>_nina.cpp.
       vehicle: it asks the Vehicle Observer, so its stand-in runs too (//vehicle).
       databroker: it reads and sets signals of the vehicle itself, so a simulated one with a Databroker runs too.
+      intents: its own test has Nina's stand-in for what its buttons ask of her (nina/standin.cc).
       slow: its page's test takes minutes (settings: every subject in five places, and two minutes of standing still).
     """
     own = native.glob(["own/*.cpp"], allow_empty = True)
@@ -80,7 +82,7 @@ def node_plugin(package, node, nina = False, beside = {}, vehicle = False, datab
     more = alone + [part for p, n in beside.items() for part in _parts(p, n)]
     checks = [(sh_test, package + "_test", _GENERAL, alone)]
     if "own/%s.cpp" % package in own:
-        checks.append((sh_test, package + "_own_test", ":%s_check" % package, more))
+        checks.append((sh_test, package + "_own_test", ":%s_check" % package, more + ([_INTENTS] if intents else [])))
     if "own/%s_page.cpp" % package in own:
         checks.append((sh_test, package + "_page_test", ":%s_page_check" % package, more))
     if "own/%s_probe.cpp" % package in own:

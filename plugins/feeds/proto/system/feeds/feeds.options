@@ -13,6 +13,10 @@ system_feeds.FeedsStory.publisher   max_size:48
 system_feeds.FeedsStory.title   max_size:204
 system_feeds.FeedsStory.summary   max_size:404
 system_feeds.FeedsStory.minutes_ago   max_count:1
+system_feeds.FeedsStory.key   max_size:20
+system_feeds.FeedsNina.offered   max_count:4
+system_feeds.FeedsNina.story   max_size:20
+system_feeds.FeedsNina.refused   max_size:124
 system_feeds.FeedsState.publishers   max_count:8
 system_feeds.FeedsPage.stories   max_count:12
 system_feeds.FeedsPage.publishers   max_count:8
@@ -20,5 +24,8 @@ system_feeds.FeedsStories.stories   max_count:10
 system_feeds.FeedsStories.can_be_read   max_size:48 max_count:8
 system_feeds.FeedsNews.publisher   max_size:48
 system_feeds.FeedsNews.words   max_size:96
+system_feeds.FeedsNews.story   max_size:20
+system_feeds.FeedsAsk.story   max_size:20
+system_feeds.FeedsLook.story   max_size:20
 system_feeds.FeedsSettingsNow.set_back   max_size:32 max_count:16
 system_feeds.FeedsSettingsAnswer.wrong   max_size:32

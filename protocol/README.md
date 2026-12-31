@@ -10,6 +10,7 @@ messages on the ports, the view's library, and what a page or a view's QML finds
 | the view's library | [`ViewLink.h`](../plugins/common/ViewLink.h) | the interface's number |
 | a panel's elements | [`ivi-core/catalog`](../ivi-core/catalog/README.md), as `import IVX.Catalog` | the interface's number |
 | a panel's `model` | [`HostModel.h`](../ivi-core/HostModel.h) (its properties and `askView`), [`NodeModel.h`](../ivi-core/NodeModel.h) | review alone |
+| a button that asks Nina | [INTENTS.md](INTENTS.md): `plugin.yaml`'s `intents`, and [`Intents.h`](../plugins/common/Intents.h) in the plugin's process | the schema; review alone |
 | a page's `ivx` | the top of [`ivx.js`](../ivi-core/web/ivx.js), as `/-/ivx.js` | the interface's number: its names |
 | a page's way to Nina's panel | [`nina.js`](../ivi-core/web/nina.js), as `/-/nina.js` | review alone |
 
@@ -46,6 +47,9 @@ missing, too large or of another measure, and takes the plugin all the same. An 
 **Where it asks more than IVI Core**, which takes these and loses what they say: `avatar` is that name and no other; `version`, `description`, `category` and `menu_of.under` are
 text (`version: 0.10` is a number to YAML: write three, `0.10.0`); the name of a plugin that is no persona has at most 31 characters, for `PluginAttach.name` holds no more and its process
 would never be known.
+
+So it is with `intents` ([INTENTS.md](INTENTS.md)): a fault there costs the plugin its buttons to Nina, and nothing else. There the schema does not say that `page` and
+`of` name subjects of the plugin, `page` one without an id, and that no two actions have one id.
 
 **Lines that the build reads without a reader of YAML** (`plugins/plugin.cmake`, `plugins/tree.cmake`), so in this form alone:
 `id`, `version` and `memory_mb` each on a line of its own, digits and dots without quotes; `  folders: [run, state]`; `  address_families: [netlink]`; `  restart: true`; and

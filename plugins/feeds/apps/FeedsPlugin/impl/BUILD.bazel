@@ -24,6 +24,7 @@ cc_library(
     deps = [
         "//news",
         "//:settings",
+        "@ivx_hmi//plugins/common:intents",
         "@ivx_hmi//plugins/common:plugin",
         "@pero_theia//platform/runtime:runtime",
     ],

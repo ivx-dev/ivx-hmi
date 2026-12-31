@@ -2,6 +2,7 @@
 package system.feeds
 
 import system.ivx_plugin.*
+import system.nina_intents.*
 
 enum FeedsPhase {
     FEEDS_PHASE_UNKNOWN = 0
@@ -29,6 +30,21 @@ message FeedsStory {
     string title [max_size:204]
     string summary [max_size:404]   // the publisher's first words on it; may be empty
     repeated uint32 minutes_ago [max_count:1]   // since it was published; empty: the publisher does not say
+    string key [max_size:20]        // of this story, the same wherever it stands and after a new start
+}
+
+// What the person can ask of Nina here, by a button. What it is as an intent is the process's to say (ivx-hmi protocol/INTENTS.md).
+enum FeedsWish {
+    FEEDS_WISH_NONE = 0
+    FEEDS_READ_NEWS = 1
+    FEEDS_READ_STORY = 2
+    FEEDS_TELL_MORE = 3
+}
+message FeedsNina {
+    repeated FeedsWish offered [max_count:4]    // what she can be asked now; none: she is not there
+    FeedsWish doing                             // what she does of it now
+    string story [max_size:20]                  // and with which story
+    string refused [max_size:124]               // why the last one was not taken, for the person; for a few seconds
 }
 
 // What Nina is told of: small, for it stands in what she knows all the time.
@@ -44,6 +60,7 @@ message FeedsPage {
     FeedsPhase phase
     repeated FeedsStory stories [max_count:12]
     repeated FeedsPublisher publishers [max_count:8]
+    FeedsNina nina
 }
 message FeedsStories {
     PluginReason reason             // PLUGIN_NO_SUCH: that publisher is not on the list, or switched off
@@ -57,7 +74,20 @@ message FeedsNews {
     string publisher [max_size:48]  // one of them; empty: all, at most two stories of each
     string words [max_size:96]      // only stories that mention all of these
     uint32 top                      // how many, 10 at most; 0: five
+    string story [max_size:20]      // the one with this key, and nothing else of this request counts; PLUGIN_NO_SUCH: it is no more
 }
+
+// A button was pressed: this, of this story (by its key; for the news none). Again while she does it: she stops.
+message FeedsAsk {
+    FeedsWish wish
+    string story [max_size:20]
+}
+// What the page has before the person: a story, or the news.
+message FeedsLook {
+    bool open                       // false: the page is left
+    string story [max_size:20]
+}
+message FeedsAsked { PluginReason reason }      // PLUGIN_NO_SUCH: that story is no more
 
 // Which publishers are read: the person's, on the screen. The list itself is news/News.cpp, with their hosts in plugin.yaml.
 message FeedsSettings {
@@ -84,6 +114,8 @@ interface clientServer FeedsControl {
     operation Now(in request: FeedsNow) returns FeedsState   // reads
     operation Show(in request: FeedsShow) returns FeedsPage   // reads
     operation News(in request: FeedsNews) returns FeedsStories   // reads
+    operation Ask(in request: FeedsAsk) returns FeedsAsked
+    operation Look(in request: FeedsLook) returns FeedsAsked
     operation SettingsGet(in request: FeedsSettingsGet) returns FeedsSettingsNow   // reads
     operation SettingsSet(in request: FeedsSettingsSet) returns FeedsSettingsAnswer
 }
@@ -96,6 +128,7 @@ node atomic FeedsPlugin {
     ports {
         server control provides FeedsControl
         sender events  provides FeedsEvents
+        receiver intents requires IntentsEvents    // what Nina does for an intent (a supervisor's broadcast)
     }
 }
 

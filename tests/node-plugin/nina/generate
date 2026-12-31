@@ -1,0 +1,14 @@
+#!/bin/sh
+# The node's class and main, made anew from ivx's manifests/nina_intents.art as plugins/generate brought it. THEIA_ROOT and
+# `artheia` on PATH as for that. The files are committed.
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+mkdir "$tmp/system"
+cp -rL ../../../plugins/common/system/nina_intents ../../../plugins/common/system/ivx_plugin "$tmp/system/"
+printf 'package system.nina_intents\n\nimport system.ivx_plugin.*\n\ncomposition IntentsStandin { prototype NinaIntents intents }\n' > "$tmp/system/nina_intents/component.art"
+(cd "$tmp" && artheia gen-fc system/nina_intents/component.art --composition IntentsStandin --out apps --proto-out proto)
+rm -rf lib
+mkdir lib
+cp "$tmp"/apps/IntentsStandin/lib/*.hh "$tmp/apps/IntentsStandin/main/main.cc" lib/

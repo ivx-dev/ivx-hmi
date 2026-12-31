@@ -8,8 +8,21 @@ Content {
     property string chosen
     // By its key: when the publisher takes it back or is switched off, it is gone here too.
     readonly property var story: news.stories.find(s => s.key === chosen) ?? null
-    line: news.line
+    line: news.refused || news.line
     onChosenChanged: contentY = 0
+    // What is before the person, for the plugin's process, which says it to Nina: "read it to me" is about this story.
+    readonly property string before: !visible ? "" : story ? "story/" + story.key : "news"
+    onBeforeChanged: look()
+    Component.onCompleted: look()
+    Component.onDestruction: if (before) model.call("look", {open: false})
+    function look() { model.call("look", {open: before !== "", story: story && before ? story.key : ""}) }
+
+    Ask {
+        objectName: "feeds.ask.read"
+        news: panel.news
+        wish: "read"
+        visible: panel.story === null && there && panel.news.stories.length > 0
+    }
 
     Button {
         objectName: "feeds.back"
@@ -32,6 +45,21 @@ Content {
         objectName: "feeds.summary"
         visible: panel.story !== null
         text: panel.story ? panel.story.summary || qsTr("The publisher gives no more than the title.") : ""
+    }
+    Row {
+        visible: panel.story !== null && (panel.news.asks.includes("read_story") || panel.news.asks.includes("more"))
+        Ask {
+            objectName: "feeds.ask.read_story"
+            news: panel.news
+            wish: "read_story"
+            story: panel.story?.key ?? ""
+        }
+        Ask {
+            objectName: "feeds.ask.more"
+            news: panel.news
+            wish: "more"
+            story: panel.story?.key ?? ""
+        }
     }
 
     Empty {

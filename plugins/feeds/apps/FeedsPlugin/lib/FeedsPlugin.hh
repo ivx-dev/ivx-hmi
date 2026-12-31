@@ -48,10 +48,14 @@ using FeedsShow = system_feeds_FeedsShow;
 using FeedsPage = system_feeds_FeedsPage;
 using FeedsNews = system_feeds_FeedsNews;
 using FeedsStories = system_feeds_FeedsStories;
+using FeedsAsk = system_feeds_FeedsAsk;
+using FeedsAsked = system_feeds_FeedsAsked;
+using FeedsLook = system_feeds_FeedsLook;
 using FeedsSettingsGet = system_feeds_FeedsSettingsGet;
 using FeedsSettingsNow = system_feeds_FeedsSettingsNow;
 using FeedsSettingsSet = system_feeds_FeedsSettingsSet;
 using FeedsSettingsAnswer = system_feeds_FeedsSettingsAnswer;
+using IntentsState = system_nina_intents_IntentsState;
 
 
 
@@ -180,6 +184,8 @@ public:
     // gets emitted once. handle_call/handle_cast dispatch by
     // request type, not by port.
 
+    void handle_cast(const IntentsState& msg, FeedsPluginState& s);
+
 
     FeedsState handle_call(const FeedsNow& req,
                                             FeedsPluginState& s);
@@ -188,6 +194,12 @@ public:
                                             FeedsPluginState& s);
 
     FeedsStories handle_call(const FeedsNews& req,
+                                            FeedsPluginState& s);
+
+    FeedsAsked handle_call(const FeedsAsk& req,
+                                            FeedsPluginState& s);
+
+    FeedsAsked handle_call(const FeedsLook& req,
                                             FeedsPluginState& s);
 
     FeedsSettingsNow handle_call(const FeedsSettingsGet& req,

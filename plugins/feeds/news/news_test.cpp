@@ -148,6 +148,21 @@ void chosen() {
     CHECK(c.titles({}) == "z;" && c.news.phase() == Phase::Ready);
 }
 
+void oneStory() {
+    Case c;
+    c.both({c.story("x", 1), c.story("y", 2)}, {c.story("x", 3)});
+    const auto its = [&](size_t of, const char* title) { return keyOf(c.news.list()[of].name, title); };
+    const auto at = [&](const std::string& key) {
+        const auto one = c.news.story(key);
+        return one ? int(one->publisher) : -1;
+    };
+    CHECK(its(0, "x").size() == 16 && its(0, "x") != its(0, "y") && its(0, "x") != its(1, "x"));
+    CHECK(at(its(0, "x")) == 0 && at(its(1, "x")) == 1 && c.news.story(its(0, "y"))->story.title == "y");
+    CHECK(at("") == -1 && at("x") == -1 && at(its(0, "z")) == -1);
+    c.news.choose({false, true});
+    CHECK(at(its(0, "x")) == -1 && at(its(1, "x")) == 1);
+}
+
 void list() {
     for (const auto& p : publishers()) {
         CHECK(p.url.rfind("https://", 0) == 0);
@@ -159,7 +174,7 @@ void list() {
 
 int main() {
     ivx::net::retryJitter = [] { return 1.0; };
-    phases(), again(), aChangeOfTheNetwork(), choice(), chosen(), list();
+    phases(), again(), aChangeOfTheNetwork(), choice(), chosen(), oneStory(), list();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
 }

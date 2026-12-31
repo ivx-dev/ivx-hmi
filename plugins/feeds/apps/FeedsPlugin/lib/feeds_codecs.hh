@@ -26,6 +26,7 @@
 #include "RemoteCodec.hh"   // THEIA_DECLARE_REMOTE_CODEC
 #include "system/feeds/feeds.pb.h"
 
+#include "system/nina_intents/nina_intents.pb.h"
 
 
 
@@ -53,6 +54,18 @@ THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsNews)
 #define THEIA_CODEC_system_feeds_FeedsStories
 THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsStories)
 #endif
+#ifndef THEIA_CODEC_system_feeds_FeedsAsk
+#define THEIA_CODEC_system_feeds_FeedsAsk
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsAsk)
+#endif
+#ifndef THEIA_CODEC_system_feeds_FeedsAsked
+#define THEIA_CODEC_system_feeds_FeedsAsked
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsAsked)
+#endif
+#ifndef THEIA_CODEC_system_feeds_FeedsLook
+#define THEIA_CODEC_system_feeds_FeedsLook
+THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsLook)
+#endif
 #ifndef THEIA_CODEC_system_feeds_FeedsSettingsGet
 #define THEIA_CODEC_system_feeds_FeedsSettingsGet
 THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsGet)
@@ -68,6 +81,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsSet)
 #ifndef THEIA_CODEC_system_feeds_FeedsSettingsAnswer
 #define THEIA_CODEC_system_feeds_FeedsSettingsAnswer
 THEIA_DECLARE_REMOTE_CODEC(system_feeds_FeedsSettingsAnswer)
+#endif
+#ifndef THEIA_CODEC_system_nina_intents_IntentsState
+#define THEIA_CODEC_system_nina_intents_IntentsState
+THEIA_DECLARE_REMOTE_CODEC(system_nina_intents_IntentsState)
 #endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
@@ -90,4 +107,9 @@ inline constexpr FeedsReading FEEDS_NOT_REACHED = system_feeds_FeedsReading_Feed
 inline constexpr FeedsReading FEEDS_REFUSED = system_feeds_FeedsReading_FeedsReading_FEEDS_REFUSED;
 inline constexpr FeedsReading FEEDS_NOT_UNDERSTOOD = system_feeds_FeedsReading_FeedsReading_FEEDS_NOT_UNDERSTOOD;
 inline constexpr FeedsReading FEEDS_SWITCHED_OFF = system_feeds_FeedsReading_FeedsReading_FEEDS_SWITCHED_OFF;
+using FeedsWish = system_feeds_FeedsWish;
+inline constexpr FeedsWish FEEDS_WISH_NONE = system_feeds_FeedsWish_FeedsWish_FEEDS_WISH_NONE;
+inline constexpr FeedsWish FEEDS_READ_NEWS = system_feeds_FeedsWish_FeedsWish_FEEDS_READ_NEWS;
+inline constexpr FeedsWish FEEDS_READ_STORY = system_feeds_FeedsWish_FeedsWish_FEEDS_READ_STORY;
+inline constexpr FeedsWish FEEDS_TELL_MORE = system_feeds_FeedsWish_FeedsWish_FEEDS_TELL_MORE;
 }  // namespace system_feeds

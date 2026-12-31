@@ -48,6 +48,8 @@ struct Asked {
     std::string publisher = {};  // an id or a name in the person's words; empty: all
     std::string words = {};      // only stories that mention all of them
 };
+// Of a story: the same wherever it stands and after a new start. No secret, and never two alike among the few hundred that are kept.
+std::string keyOf(const std::string& publisher, const std::string& title);
 
 class News {
 public:
@@ -78,6 +80,7 @@ public:
 
     // Newest first. Nothing when the publisher asked for is not on the list, or switched off.
     std::optional<std::vector<Item>> stories(const Asked& asked) const;
+    std::optional<Item> story(const std::string& key) const;  // nothing: it is no more, or its publisher is switched off
     int64_t minutes(const Story& s) const;  // since it was published; -1: not known
 
 private:
