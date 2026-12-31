@@ -38,6 +38,11 @@
 #include <QQmlExtensionPlugin>
 #include <QQuickStyle>
 #include <QQuickView>
+#include <algorithm>
+#include <numeric>
+#include <atomic>
+#include <QQmlContext>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <chrono>
 #include <cstdio>
@@ -91,6 +96,9 @@ int main(int argc, char **argv) {
   cl.addOption({"size", "the panel's size", "WxH", "320x400"});
   cl.addOption({"shot", "draw the view into FILE.png and end", "file"});
   cl.addOption({"after", "the shot after MS", "ms", "1500"});
+  cl.addOption({"look", "her look: none (as before the scheme, to compare), day or night (else the System UI's)", "mode"});
+  cl.addOption({"look-sweep", "her head looks right, left and back without end (to see it, or to measure drawing)"});
+  cl.addOption({"fps", "measure drawing for S seconds after --after: frames, their intervals, render time; then end", "s"});
   cl.addOption({"ivx-control", "the IVX System UI's persona component (ivx.persona/1 on stdin/stdout)"});
   cl.addOption({"ivx-attach", "the same, connected to the System UI at PATH (her supervisor starts her)", "path"});
   cl.addOption({"app-id", "with --ivx-control: her window's app id (Wayland app_id)", "id", "ivx-nina"});
@@ -139,6 +147,8 @@ int main(int argc, char **argv) {
 
   const QStringList wh = cl.value("size").split('x');
   QQuickView view;
+  view.rootContext()->setContextProperty("NinaLookOff", cl.value("look") == "none");
+  view.rootContext()->setContextProperty("NinaLookSweep", cl.isSet("look-sweep"));
   view.setResizeMode(QQuickView::SizeRootObjectToView);
   view.setColor(Qt::black);
   view.resize(wh.value(0).toInt(), wh.value(1).toInt());
@@ -187,10 +197,37 @@ int main(int argc, char **argv) {
     control->ready(cl.value("app-id"));
     return app.exec();
   }
+  if (const QString l = cl.value("look"); l == "day" || l == "night") p->setScreenMode(l);   // as the System UI says it
   view.show();
 #ifdef NINA_QT_PROBE
   Probe::start(&view, &app); // the test probe (desktop build; on only with NINA_QT_PROBE=127.0.0.1:PORT)
 #endif
+  if (cl.isSet("fps")) { // frames swapped, their intervals and the render thread's time per frame, over S seconds
+    struct Fps { QElapsedTimer t, r; QList<double> gaps; std::atomic<qint64> renderNs{0}; std::atomic<int> rendered{0}; qint64 last = -1; bool on = false; };
+    auto *m = new Fps;
+    QObject::connect(&view, &QQuickWindow::beforeRendering, &view, [m] { if (m->on) m->r.start(); }, Qt::DirectConnection);
+    QObject::connect(&view, &QQuickWindow::afterRendering, &view, [m] {
+      if (m->on && m->r.isValid()) { m->renderNs += m->r.nsecsElapsed(); ++m->rendered; } }, Qt::DirectConnection);
+    QObject::connect(&view, &QQuickWindow::frameSwapped, &view, [m] {
+      if (!m->on) return;
+      const qint64 now = m->t.nsecsElapsed();
+      if (m->last >= 0) m->gaps << (now - m->last) / 1e6;
+      m->last = now; }, Qt::DirectConnection);
+    const int secs = cl.value("fps").toInt();
+    QTimer::singleShot(cl.value("after").toInt(), &app, [m] { m->t.start(); m->on = true; });
+    QTimer::singleShot(cl.value("after").toInt() + secs * 1000, &app, [m, secs, &app, &cl] {
+      m->on = false;
+      QList<double> g = m->gaps; std::sort(g.begin(), g.end());
+      const double mean = g.isEmpty() ? 0 : std::accumulate(g.begin(), g.end(), 0.0) / g.size();
+      const double p95 = g.isEmpty() ? 0 : g.at(qMin<qsizetype>(g.size() - 1, g.size() * 95 / 100));
+      const int n = m->rendered;
+      std::printf("nina-car fps: look %s, %.1f frames/s over %d s, interval mean %.1f ms p95 %.1f ms max %.1f ms, render %.2f ms/frame\n",
+                  qPrintable(cl.value("look").isEmpty() ? QStringLiteral("scheme") : cl.value("look")), (g.size() + 1) / double(secs), secs,
+                  mean, p95, g.isEmpty() ? 0 : g.last(), n ? m->renderNs / 1e6 / n : 0);
+      std::fflush(stdout);
+      app.exit(0);
+    });
+  }
   if (cl.isSet("shot")) {
     const QString file = cl.value("shot");
     QTimer::singleShot(cl.value("after").toInt(), &app, [&view, &app, file] {

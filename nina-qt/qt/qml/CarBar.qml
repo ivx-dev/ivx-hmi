@@ -14,6 +14,8 @@ import QtQuick.Controls.Basic
 Item {
     id: bar
     objectName: "car-bar"
+    // her name and state on her picture: Solarized's dark text by day in her face's scheme (FaceView ink), else white
+    readonly property color ink: Presenter.screenMode === "day" && !(typeof NinaLookOff !== "undefined" && NinaLookOff) ? Theme.carDayInk : "white"
     readonly property real s: Theme.carTopScale
     // On a panel under 360 wide (the car's 320) her row is closer, its words and its height the same, so that a name as
     // long as Juliette's has her buttons beside it and not across her brow. Ours, not Live's, which wraps there
@@ -111,7 +113,7 @@ Item {
                     objectName: "car-name"
                     width: Math.min(implicitWidth, parent.width - (flag.visible ? flag.width + parent.spacing : 0))
                     text: Presenter.standIn.said || "Nina"
-                    color: "white"
+                    color: bar.ink
                     font.pixelSize: 16 * 1.25 * bar.s; font.weight: Font.Medium
                     elide: Text.ElideRight
                     style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
@@ -143,7 +145,7 @@ Item {
                     objectName: "car-state"
                     width: Math.min(implicitWidth, parent.width - (bar.cloud ? cloudMark.width + parent.spacing : 0))
                     text: bar.herState
-                    color: "white"
+                    color: bar.ink
                     font.pixelSize: 16 * 0.9 * bar.s
                     elide: Text.ElideRight
                     maximumLineCount: 1

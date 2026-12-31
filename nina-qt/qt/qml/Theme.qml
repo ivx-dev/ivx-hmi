@@ -45,6 +45,7 @@ QtObject {
     // picture's edge goes into (FaceView, the owner, 28 December 2026)
     readonly property color carNight: "#002b36"
     readonly property color carDay: "#fdf6e3"
+    readonly property color carDayInk: "#073642"         // Solarized base02: text on carDay (her face's scheme by day)
     readonly property color liveText: "#e9ddd3"           // shell.html's text
     readonly property color liveText2: "#c9b8aa"          // its second text
 }

@@ -34,7 +34,11 @@ TestCase {
         verify(!shown("setup-open")); verify(!shown("aside"));
         verify(shown("face"), "her face");
         const f = findChild(car, "face");
-        compare(f.width, car.width); compare(f.height, car.height); // her picture over the whole of it
+        // her picture over the whole of it but the scheme's border (the owner, 31 December 2026: "add the extra border")
+        const b = findChild(car, "view-nina").border;
+        verify(b > 0 && b <= 12, "a border, small: " + b);
+        verify(f.width <= car.width - 2 * b && f.height <= car.height - b, "inside the border: " + f.width + "x" + f.height);
+        verify(f.width === car.width - 2 * b || f.height === car.height - b, "and filling it one way: " + f.width + "x" + f.height);
         compare(f.fillMode, Image.PreserveAspectCrop); // covered: not stretched, not banded
     }
     // her bar on her picture, inside the panel: her microphone and voice switch her prefs as Live's card does; Home and
@@ -422,27 +426,32 @@ TestCase {
     // Asleep she is a still picture, dimmed: no timer runs and not one frame is drawn, though her mind's link is open to hear
     // her name, and though the room is heard. CONTROL: awake she moves. Back within a moment.
     SignalSpy { id: swaps; signalName: "frameSwapped" }
+    // dimmed: the veil over her, or in the screen's scheme (the car) her picture's own exposure lowered (face.frag)
+    function dimmed(view) {
+        const veil = findChild(view, "asleep-veil"), gl = findChild(view, "face-gl");
+        return veil.visible || (gl.lit > 0.5 && gl.exposure < view.themeLight.exposure * 0.9);
+    }
     function test_11b_asleepNothingMoves() {
         car = createTemporaryObject(carC, tc);
         tryVerify(() => Presenter.up);
         const view = findChild(car, "view-nina"), veil = findChild(car, "asleep-veil");
         const here = asleepWith({ awake: true, mind: true });
         liveStatus(here);
-        tryVerify(() => view.moves && !veil.visible && findChild(car, "face").status === Image.Ready, 5000, "CONTROL: awake");
+        tryVerify(() => view.moves && !dimmed(view) && findChild(car, "face").status === Image.Ready, 5000, "CONTROL: awake");
         swaps.target = tc.Window.window;
         swaps.clear(); wait(500); verify(swaps.count > 2, "CONTROL: awake, frames are drawn: " + swaps.count);
         liveStatus(asleepWith({ mind: true }));
         tryVerify(() => view.rests && !view.moves, 4000, "she rests");
-        verify(veil.visible); compare(view.tBlink, 1);
+        verify(dimmed(view), "dimmed asleep"); verify(!veil.visible, "the car: her exposure, not the veil"); compare(view.tBlink, 1);
         wait(600); swaps.clear(); // the orb's ring is still
         liveStatus(asleepWith({ mind: true, hearing: true })); wait(300);
         liveStatus(asleepWith({ mind: true })); wait(1500);
         verify(!view.moves); verify(swaps.count <= 1, "nothing is drawn: " + swaps.count);
         const at = Date.now();
         liveStatus(here);
-        tryVerify(() => view.moves && !veil.visible && view.wBlink < 0.5, 1000, "awake within a moment");
+        tryVerify(() => view.moves && !dimmed(view) && view.wBlink < 0.5, 1000, "awake within a moment");
         liveStatus(asleepWith({ mind: true, speaking: true })); // a note told asleep: her mouth moves
-        wait(300); verify(view.moves && !veil.visible);
+        wait(300); verify(view.moves && !dimmed(view));
         liveStatus(liveAsleep);
         tryVerify(() => !view.moves, 4000);
         swaps.target = null;
@@ -1256,20 +1265,24 @@ TestCase {
         compare(JSON.parse(fake.calls().find(x => x.action === "choice_answer").arg), { card: "confirm-q-3", generation: "q-3", option: "no" });
     }
 
-    // her picture's left edge, where her window meets the System UI's screen, flows from its ground (Solarized dark by
-    // night, light by day: Presenter.screenMode, as the System UI shows it) into her picture; a desk's face has none
+    // her picture in the screen's scheme (the owner, 31 December 2026): her ground, and her glow's and shadow's, is the
+    // System UI's (Solarized dark by night, light by day: Presenter.screenMode, as the System UI shows it), a border of it
+    // round her picture that the shader reaches into, so her window meets the System UI's screen with no line; the old
+    // edge fade gives way to it. A desk's face has no such edge.
     function test_40_herPictureFlowsFromTheSystemUisGround() {
         const was = Presenter.screenMode;
         Presenter.screenMode = "night";
         car = createTemporaryObject(carC, tc);
-        const e = findChild(car, "edge-fade");
-        verify(e, "her picture's edge");
-        tryVerify(() => e.visible, 3000, "over her picture in the car");
-        compare(e.mapToItem(car, 0, 0).x, 0); compare(e.height, car.height);
-        verify(e.width > 0 && e.width <= 40, "a bit: " + e.width);
-        verify(Qt.colorEqual(e.ground, "#002b36"), "night: Solarized dark, " + e.ground);
+        const view = findChild(car, "view-nina"), gl = findChild(car, "face-gl"), e = findChild(car, "edge-fade");
+        verify(e && gl, "her picture's edge and her shader");
+        tryVerify(() => findChild(car, "face").status === Image.Ready, 3000);
+        compare(gl.lit, 1, "the scheme, in the car");
+        verify(!e.visible, "the edge fade gives way to the scheme");
+        verify(view.border > 0, "a border of the scheme: " + view.border);
+        verify(gl.mapToItem(view, 0, 0).x < view.border, "her shader reaches into the border");
+        tryVerify(() => Qt.colorEqual(gl.bg, "#002b36"), 2000, "night: Solarized dark, " + gl.bg);
         Presenter.screenMode = "day";
-        tryVerify(() => Qt.colorEqual(e.ground, "#fdf6e3"), 2000, "day: Solarized light, " + e.ground);
+        tryVerify(() => Qt.colorEqual(gl.bg, "#fdf6e3"), 2000, "day: Solarized light, " + gl.bg);
         const desk = createTemporaryObject(deskFaceC, tc);
         wait(300);
         const d = findChild(desk, "edge-fade");

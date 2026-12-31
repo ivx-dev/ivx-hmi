@@ -104,7 +104,11 @@ Item {
         return Presenter.assets.toString().replace(/\/?$/, "/") + "personas/" + persona + "/" + name + ".webp";
     }
 
-    Rectangle { anchors.fill: parent; color: face.scheme ? face.schemeGround : Theme.ground }
+    Rectangle {
+        anchors.fill: parent
+        color: face.scheme ? face.schemeGround : Theme.ground
+        Behavior on color { ColorAnimation { duration: 600 } } // as the System UI's own day and night (Theme.qml's fade)
+    }
     Rectangle { // her orb, large, while her face loads or where it can't be read
         visible: base.status !== Image.Ready && !face.swapping
         anchors.centerIn: parent
@@ -132,13 +136,19 @@ Item {
 
     // The scheme (a prototype, 31 December 2026, the owner: "first we see how it works in Nina Qt"): her face lit into
     // the screen's own colours, Solarized light by day and dark by night as the car's System UI has them, in place of
-    // her dark ground and veil. Desktop only for now (--look day|night): the car keeps its look until it is ported.
+    // her dark ground and veil. In the car always (the System UI's day or night; dark until one is heard), on a desk with
+    // --look day|night; --look none draws her as before (to compare).
     // Her light follows her state as FSTTM tells it (asleep, awake, listening, thinking, speaking), at once, as the
     // veil did: rim and glow lower and her picture darker asleep.
-    readonly property string scheme: !car && (Presenter.screenMode === "day" || Presenter.screenMode === "night") ? Presenter.screenMode : ""
+    readonly property bool lookOff: typeof NinaLookOff !== "undefined" && NinaLookOff
+    readonly property string scheme: lookOff ? ""
+        : Presenter.screenMode === "day" || Presenter.screenMode === "night" ? Presenter.screenMode
+        : car ? "night" : ""
     readonly property bool day: scheme === "day"
     readonly property color schemeGround: day ? Theme.carDay : Theme.carNight
-    readonly property real border: scheme ? 18 : 0                      // the scheme's margin round her picture
+    // the text straight on her picture by day: Solarized's dark text on its light ground; else white as before
+    readonly property color ink: day ? Theme.carDayInk : "white"
+    readonly property real border: !scheme ? 0 : car ? 8 * s : 18         // the scheme's margin round her picture
     readonly property var themeLight: day
         ? { rim: "#ffd6a0", glow: "#ffbd80", rimIntensity: 0.35, shadow: 0.22, exposure: 1.00 }
         : { rim: "#85e8e3", glow: "#167c83", rimIntensity: 0.45, shadow: 0.12, exposure: 0.78 }
@@ -398,6 +408,7 @@ Item {
         property vector2d light: Qt.vector2d(-0.8 - face.ox * 1.5, -0.4 - face.oy * 1.5)   // against her head's turn
         property vector2d texel: Qt.vector2d(1 / Math.max(1, depth.implicitWidth), 1 / Math.max(1, depth.implicitHeight))
         property color bg: face.schemeGround
+        Behavior on bg { ColorAnimation { duration: 600 } }
         property color rimColor: face.themeLight.rim
         property color glowColor: face.themeLight.glow
         property real rimIntensity: face.themeLight.rimIntensity * face.stateLight.rim / 0.45
@@ -454,7 +465,7 @@ Item {
         objectName: "edge-fade"
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         width: 32
-        visible: face.car && base.there
+        visible: face.car && base.there && !face.scheme   // the scheme: her ground is the System UI's already
         property color ground: Presenter.screenMode === "day" ? Theme.carDay : Theme.carNight
         Behavior on ground { ColorAnimation { duration: 600 } } // as the System UI's own change (Theme.qml's fade)
         gradient: Gradient {
@@ -533,12 +544,12 @@ Item {
             horizontalAlignment: face.car ? Text.AlignHCenter : Text.AlignLeft
             lineHeight: face.car ? 1.6 : 1
             font.pixelSize: face.car ? 16 * face.s : Theme.font
-            style: face.car ? Text.Raised : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.7)
+            style: face.car && !face.day ? Text.Raised : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.7)
             objectName: "nothing-open"
             visible: !face.openGuest && !face.stageOpen && Presenter.said === "" && Presenter.heard === ""
             wrapMode: Text.WordWrap
             text: face.unreachable !== "" ? face.unreachable : face.car ? "Say “" + face.herName + "”, or tap the mic." : "Say “" + face.herName + "”, or write to " + (Presenter.standIn.said ? "them" : "her") + "."
-            color: face.car ? "white" : Theme.empty
+            color: face.car ? face.ink : Theme.empty
         }
         RowLayout {
             Layout.fillWidth: true
@@ -573,7 +584,7 @@ Item {
         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
         // a stand-in's own, as its package says it (its terms ask for it); as Live's where it says none
         text: !face.standInDir ? "Claudia by anabology · AI-generated" : Presenter.standIn.credit || face.herName + " · AI-generated"
-        color: Qt.rgba(1, 1, 1, 0.55)
+        color: Qt.rgba(face.ink.r, face.ink.g, face.ink.b, 0.55)
         font.pixelSize: 10 * face.s; font.letterSpacing: 0.2
     }
     Component { id: guestC; GuestCard { guest: face.openGuest } }
