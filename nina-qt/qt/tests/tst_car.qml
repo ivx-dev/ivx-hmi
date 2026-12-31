@@ -1327,6 +1327,35 @@ TestCase {
         Presenter.screenMode = was;
     }
 
+    // her head never moves in one step (the owner, 31 December 2026, on the VM: "she's jerking the head ... like she's
+    // skipping some steps"): as she wakes, listens, speaks, stops and falls asleep, her head never moves faster than 0.4%
+    // of her panel in 33 ms, however long a frame took (her drift's phase once jumped when its speed changed, her
+    // listening lean came at once: a jump counts whole in any frame)
+    function test_42_herHeadNeverMovesInOneStep() {
+        car = createTemporaryObject(carC, tc);
+        tryVerify(() => Presenter.up);
+        const view = findChild(car, "view-nina");
+        tryCompare(findChild(car, "face"), "status", Image.Ready);
+        let last = view.ox, at = Date.now(), most = 0, steps = 0;
+        const watch = () => {
+            const now = Date.now();
+            most = Math.max(most, Math.abs(view.ox - last) * 33 / Math.max(33, now - at));
+            last = view.ox; at = now; steps++;
+        };
+        view.oxChanged.connect(watch);
+        const awake = asleepWith({ awake: true, mind: true });
+        for (const st of [awake, asleepWith({ awake: true, mind: true, hearing: true }), awake,
+                          asleepWith({ awake: true, mind: true, speaking: true }), awake,
+                          asleepWith({ awake: true, mind: true, hearing: true }), asleepWith({ awake: true, mind: true, speaking: true }),
+                          asleepWith({ mind: true }), awake]) {
+            liveStatus(st);
+            wait(700);
+        }
+        view.oxChanged.disconnect(watch);
+        verify(steps > 30, "her head moved: " + steps + " frames");
+        verify(most <= 0.004, "never faster than 0.4% of her panel in 33 ms: " + most.toFixed(4));
+    }
+
     // A tap on her orb, the bubble that pulses beside her name, wakes her (the owner, 28 December 2026, on the car: "clicking
     // on ... the pulsing bubble, doesn't wake her up. It should. It's like it was on the Nina live"): pressed where it is
     // drawn, at the car's scale, her host is told once that a hand turned to her, her microphone is switched on when it is

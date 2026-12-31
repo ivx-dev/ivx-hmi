@@ -38,6 +38,8 @@
 #include <QQmlExtensionPlugin>
 #include <QQuickStyle>
 #include <QQuickView>
+#include <QOpenGLFunctions>
+#include <QOpenGLContext>
 #include <algorithm>
 #include <numeric>
 #include <atomic>
@@ -207,7 +209,10 @@ int main(int argc, char **argv) {
     auto *m = new Fps;
     QObject::connect(&view, &QQuickWindow::beforeRendering, &view, [m] { if (m->on) m->r.start(); }, Qt::DirectConnection);
     QObject::connect(&view, &QQuickWindow::afterRendering, &view, [m] {
-      if (m->on && m->r.isValid()) { m->renderNs += m->r.nsecsElapsed(); ++m->rendered; } }, Qt::DirectConnection);
+      if (!m->on || !m->r.isValid()) return;
+      // the frame truly drawn, not only handed over: OpenGL's queue finished before the time is read
+      if (QOpenGLContext *gl = QOpenGLContext::currentContext()) gl->functions()->glFinish();
+      m->renderNs += m->r.nsecsElapsed(); ++m->rendered; }, Qt::DirectConnection);
     QObject::connect(&view, &QQuickWindow::frameSwapped, &view, [m] {
       if (!m->on) return;
       const qint64 now = m->t.nsecsElapsed();

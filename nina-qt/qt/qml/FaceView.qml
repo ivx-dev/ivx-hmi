@@ -185,6 +185,10 @@ Item {
     // second), the lean follows it and settles softly about a second after; a small angle is mostly turn. -1..1 and speeds.
     property real mvX: 0; property real mvVX: 0; property real mvT: 0; property real mvVT: 0
     property real tilt: 0
+    // her drift's own clock and its eased parts: its phase advances by its speed, never jumps when the speed changes, and
+    // its strength and her listening lean ease, so no change of her state moves her head in one step (the owner, 31 Dec,
+    // on the VM: "she's jerking the head ... like she's skipping some steps")
+    property real phase: 0; property real driftAmp: 0.025; property real leanX: 0
     // Where she looks, by the floor (FSTTM) and the side (the owner, 31 Dec: "If I say something to somebody, I turn head
     // toward the person and then a bit half turn waiting for the reply. But if I listen to the person, I just half
     // turn."): she speaks (SYSTEM): full toward the person; she has spoken (FREEs): half, waiting for the reply; she
@@ -324,9 +328,13 @@ Item {
                 face.mvVX += (30 * (k - face.mvX) - 9 * face.mvVX) * h; face.mvX += face.mvVX * h;
                 face.mvVT += (13 * (face.mvX * Math.pow(Math.abs(face.mvX), 0.4) - face.mvT) - 5 * face.mvVT) * h; face.mvT += face.mvVT * h;
             }
-            face.ox = 0.035 * face.mvX + amp * 0.4 * calm * Math.sin(s * sp * 0.7) + (face.lean && !there ? 0.02 : 0);
-            face.oy += (amp * 0.4 * calm * Math.sin(s * sp * 0.48 + 1) - 0.01 * Math.min(1, Math.abs(face.mvVX) / 2) - face.oy) * Math.min(1, dt / 120);
-            face.tilt = 0.087 * face.mvT + 0.01 * calm * Math.sin(s * sp * 0.55); // .087: five degrees
+            face.phase = (face.phase + dt / 1000 * sp) % 3600;
+            face.driftAmp += (amp * calm - face.driftAmp) * Math.min(1, dt / 500);
+            face.leanX += ((face.lean && !there ? 0.02 : 0) - face.leanX) * Math.min(1, dt / 600);
+            const p = face.phase, a = face.driftAmp;
+            face.ox = 0.035 * face.mvX + a * 0.4 * Math.sin(p * 0.7) + face.leanX;
+            face.oy += (a * 0.4 * Math.sin(p * 0.48 + 1) - 0.01 * Math.min(1, Math.abs(face.mvVX) / 2) - face.oy) * Math.min(1, dt / 120);
+            face.tilt = 0.087 * face.mvT + 0.01 * (a / Math.max(amp, 0.001)) * calm * Math.sin(p * 0.55); // .087: five degrees
             face.zoom = 1.05 + 0.004 * Math.sin(s * 2 * Math.PI / 4.5);
         }
     }
