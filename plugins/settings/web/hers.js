@@ -119,11 +119,12 @@ const knob = "<div id=\"knob\" role=\"slider\" tabindex=\"0\" aria-label=\"Sound
 const bubble = {id: "bubble", icon: "bubble", name: "Sound bubble", there: () => data.can("bubble"), view(ui) {
     const points = Bubble.points().length
     if (ui.fit) return {head: back(["fit", 0], "Fit it to your seat"), acts: points && data.can("bubble_reset") ? button(["forget points"], `Forget ${points} point${points > 1 ? "s" : ""}`) : "",
-        body: `<p class="inf">Sit where you sit. Turn the knob until she is comfortable there, then keep the distance.</p><div class="bub fit">${knob}<div class="grid keep">
-            ${steps("Comfortable at", `${ui.fit.toFixed(1)} m`, ["fit", Math.max(.5, ui.fit - .1)], ["fit", Math.min(12, ui.fit + .1)], ["Nearer", "Farther"])}${button(["keep point"], "Keep this distance", "go")}</div></div>`}
+        body: `<p class="inf">Set how far you sit, then make her louder or quieter: she asks each time.</p><div class="bub fit">${knob}<div class="grid keep">
+            ${steps("You sit at", `${ui.fit.toFixed(1)} m`, ["fit", Math.max(.5, ui.fit - .1)], ["fit", Math.min(12, ui.fit + .1)], ["Nearer", "Farther"])}<div class="two words">
+            ${data.can("quieter") ? button(["bubble by", "quieter"], "Quieter") : ""}${data.can("louder") ? button(["bubble by", "louder"], "Louder") : ""}</div>${button(["keep point"], "It is comfortable, keep it", "go")}</div></div>`}
     return {sub: "How far her voice and the music carry", body: `<div class="bub"><div class="plan"><svg id="plan" role="img" aria-label="The room, with the bubble about her"></svg><span id="gain"></span></div>${knob}<div class="side"><div class="two">
         ${data.can("quieter") ? button(["bubble by", "quieter"], "−", "", 'aria-label="Quieter"') : ""}${data.can("louder") ? button(["bubble by", "louder"], "+", "", 'aria-label="Louder"') : ""}</div>
-        ${data.can("sample") ? button(["act", "sample", ""], `${sign("play")}Hear her`) : ""}${data.can("bubble_here") ? button(["fit", Bubble.points().at(-1) ?? 1.2], "Fit to seat") : ""}</div></div>`}
+        ${data.can("sample") ? button(["act", "sample", "ask"], `${sign("play")}Hear her`) : ""}${data.can("bubble_here") ? button(["fit", Bubble.points().at(-1) ?? 1.2], "Fit to seat") : ""}</div></div>`}
 }}
 
 // A person who is a plugin of the car, by its name; and whether that one is here now.
@@ -163,10 +164,11 @@ export const actions = {
         return why
     },
     "her own tuning": async ui => { const why = await act("temperament", "{}"); if (!why) { ui.tuned = null; await read() } return why },
-    // Let go, she keeps it, and says something as loud as that.
-    bubble: async (ui, at) => { const why = await prefer({bubble: Math.round(at * 100) / 100}); ui.bubble = null; if (!why && data.can("sample")) act("sample"); return why },
-    "bubble by": async (ui, way) => { const why = await act(way); await read(); return why },
-    fit: (ui, at) => { ui.fit = Math.round(at * 10) / 10 },
+    // Let go, she keeps it, and asks as loud as that whether it is comfortable ("ask": her question, and not her last words again).
+    bubble: async (ui, at) => { const why = await prefer({bubble: Math.round(at * 100) / 100}); ui.bubble = null; if (!why && data.can("sample")) act("sample", "ask"); return why },
+    "bubble by": async (ui, way) => { const why = await act(way, "ask"); await read(); return why },
+    // Opened, she asks at once: what is heard then is what is to be made louder or quieter.
+    fit: (ui, at) => { const opened = !ui.fit && at; ui.fit = Math.round(at * 10) / 10; if (opened && data.can("sample")) act("sample", "ask") },
     "keep point": async ui => { const why = await act("bubble_here", ui.fit.toFixed(1)); if (!why) ui.fit = 0; await read(); return why },
     "forget points": async () => { const why = await act("bubble_reset"); await read(); return why },
 }

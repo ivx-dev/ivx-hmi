@@ -282,7 +282,7 @@ int main(int argc, char** argv) {
     CHECK(says("T.subjects()", "Person,Hearing you,Speaking up,Temperament,Sound bubble,Google"));
     std::puts("PASS NS-06 a control is there when she takes its action, and only then; a subject with none is not there");
 
-    // The bubble: a finger turns the knob, and what she is sent is larger; let go, she says something as loud as that.
+    // The bubble: a finger turns the knob, and what she is sent is larger; let go, she asks as loud as that whether it is comfortable.
     asked();
     CHECK(view("nina", "Sound bubble") && says("T.body().includes('1.5 m carries')", "true"));
     const QString knob = "(r => [r.x + r.width / 2, r.y + r.height * .12].join(' '))(document.getElementById('knob').getBoundingClientRect())";
@@ -290,12 +290,14 @@ int main(int argc, char** argv) {
     CHECK(rig.wait([&] { return js("parseFloat(document.querySelector('#knob strong').textContent) > 1.8") == "true"; }));
     const auto turned = asked();
     qInfo() << "the knob, turned to the right by a finger:" << turned << js("T.body()");
-    CHECK(turned.startsWith("prefs {\"bubble\":") && turned.endsWith("}|sample") && turned.count('|') == 1);
+    CHECK(turned.startsWith("prefs {\"bubble\":") && turned.endsWith("}|sample ask") && turned.count('|') == 1);
     CHECK(says("document.getElementById('gain').textContent.endsWith('dB above least')", "true") && js("document.querySelectorAll('#plan circle').length") == "3");
     CHECK(press("Louder") && says("T.body().includes('2.0 m carries')", "true") && js("document.getElementById('gain').textContent") == "+6.0 dB above least" && press("Hear her"));
-    CHECK(press("Fit to seat") && says("T.head()", "Fit it to your seat") && press("Farther") && says("T.body().includes('1.3 m')", "true") && press("Keep this distance"));
+    CHECK(press("Fit to seat") && says("T.head()", "Fit it to your seat") && press("Farther") && says("T.body().includes('1.3 m')", "true"));
+    // Fitted as in Live (the owner, 31 December 2026): the distance is given, she is made louder until it is comfortable, and asks each time.
+    CHECK(press("Quieter") && says("T.body().includes('1.0 m carries')", "true") && press("Louder") && says("T.body().includes('2.0 m carries')", "true") && js("T.body().includes('1.3 m')") == "true" && press("It is comfortable, keep it"));
     CHECK(rig.wait([&] { return js("document.querySelectorAll('#plan circle').length") == "4"; }) && press("Fit to seat") && press("Forget 1 point") && says("T.buttons().includes('Forget')", "false") && press("Back"));
-    CHECK(asked() == "louder|sample|bubble_here 1.3|bubble_reset");
+    CHECK(asked() == "louder ask|sample ask|sample ask|quieter ask|louder ask|bubble_here 1.3|sample ask|bubble_reset");
     std::puts("PASS NS-28 the sound bubble at a size to be seen: its knob is turned by a finger, its distance and gain are hers, and it is fitted to a seat");
 
     // The plugins of a car without a marketplace.
