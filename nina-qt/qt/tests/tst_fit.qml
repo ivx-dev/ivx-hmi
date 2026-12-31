@@ -47,6 +47,28 @@ TestCase {
     // The mock that the owner chose the car's proportion on (28 December 2026) places the film so: as high as the area or as
     // wide, in the middle, from its top, and no larger than leaves the head's 0.68 in the area. The same numbers here, for
     // every area not narrower than the head (the mock has none).
+    // where she looks (the owner, 31 Dec): full while she speaks, half while she listens and while she waits for the
+    // reply, the middle asleep; a side only from a clear direction over the utterance
+    function test_turnByTheFloor() {
+        const v = createTemporaryObject(faceC, tc);
+        compare(v.turnBy("SYSTEM", false, 0), 1);
+        for (const f of ["USER", "BOTHs", "BOTHu"]) compare(v.turnBy(f, false, 60000), 0.5, f);
+        for (const f of ["FREEs", "FREEu"]) {
+            compare(v.turnBy(f, false, 1000), 0.5, f);              // waiting for the reply
+            compare(v.turnBy(f, false, v.waitMs + 1), 0, f);        // then forward
+        }
+        compare(v.turnBy("SYSTEM", true, 0), 0);                    // asleep: the middle
+        compare(v.turnBy("", false, 0), 0);
+    }
+    function test_sideOnlyWhenClear() {
+        const v = createTemporaryObject(faceC, tc);
+        compare(v.sideOf(8, 4.8, 0, 8), 1);      // the right, clearly
+        compare(v.sideOf(8, -4.0, 8, 0), -1);    // the left, clearly
+        compare(v.sideOf(3, 2.4, 0, 3), 0);      // too few readings
+        compare(v.sideOf(10, 1.0, 2, 8), 0);     // its mean near the middle
+        compare(v.sideOf(10, 3.5, 4, 6), 0);     // the readings split between both sides
+    }
+
     function test_asTheMockPlacesIt() {
         const v = createTemporaryObject(faceC, tc), gl = findChild(v, "face-gl");
         tryCompare(findChild(v, "face"), "status", Image.Ready);

@@ -142,12 +142,9 @@ Item {
     readonly property var themeLight: day
         ? { rim: "#ffd6a0", glow: "#ffbd80", rimIntensity: 0.35, shadow: 0.22, exposure: 1.00 }
         : { rim: "#85e8e3", glow: "#167c83", rimIntensity: 0.45, shadow: 0.12, exposure: 0.78 }
-    // her state's light: rim, glow, exposure (a multiplier of the scheme's)
-    readonly property var stateLight: asleep ? { rim: 0.15, glow: 0.10, exposure: 0.75 }
-        : speaks ? { rim: 0.40 + 0.15 * Math.min(1, voice), glow: 0.35 + 0.10 * Math.min(1, voice), exposure: 1.00 }
-        : st.replying ? { rim: 0.42, glow: 0.35, exposure: 0.95 }
-        : hears ? { rim: 0.45, glow: 0.35, exposure: 1.00 }
-        : { rim: 0.45, glow: 0.35, exposure: 1.00 }
+    // her light (the owner, 31 Dec): the same all through a dialogue; asleep a little dimmer, as the veil made her
+    // (rim, glow, exposure: multipliers of the scheme's)
+    readonly property var stateLight: asleep ? { rim: 0.15, glow: 0.10, exposure: 0.65 } : { rim: 0.45, glow: 0.35, exposure: 1.00 }
     // Asleep and her eyes closed: a still picture. No timer runs and nothing is drawn until she wakes.
     property bool rests: false
     readonly property bool moves: motion.running || blinker.running || mouther.running || blinkOff.running || blinkAgain.running || smileOff.running
@@ -174,10 +171,42 @@ Item {
     // second), the lean follows it and settles softly about a second after; a small angle is mostly turn. -1..1 and speeds.
     property real mvX: 0; property real mvVX: 0; property real mvT: 0; property real mvVT: 0
     property real tilt: 0
-    // a look to show it (--look-sweep): left, right, half right, back to the middle, again
+    // Where she looks, by the floor (FSTTM) and the side (the owner, 31 Dec: "If I say something to somebody, I turn head
+    // toward the person and then a bit half turn waiting for the reply. But if I listen to the person, I just half
+    // turn."): she speaks (SYSTEM): full toward the person; she has spoken (FREEs): half, waiting for the reply; she
+    // listens (USER, FREEu, BOTHs, BOTHu): half; asleep: the middle. The side is where the person who spoke is, taken
+    // only from a clear direction over their utterance, else the last one kept. Her look is her view's alone: it tells
+    // her rules nothing, and a turn to the passenger never makes the passenger the driver.
+    // held: ms in this floor. The dialogue finished (FREEs, FREEu) she waits half turned a few seconds, then looks
+    // forward; asleep (her attention's timeout) her sleep posture, the middle
+    readonly property int waitMs: 4000
+    function turnBy(floor, asleep, held) {
+        if (asleep) return 0;
+        if (floor === "SYSTEM") return 1;
+        if (floor === "USER" || floor === "BOTHs" || floor === "BOTHu") return 0.5;
+        if (floor === "FREEs" || floor === "FREEu") return held < waitMs ? 0.5 : 0;
+        return 0;
+    }
+    // the utterance's readings (-1 left .. 1 right as one faces her): n of them, their sum, how many on each side; a side
+    // only when enough of them, their mean well off the middle and most of them on its side; else 0: keep the last
+    function sideOf(n, sum, left, right) {
+        if (n < 6) return 0;
+        const mean = sum / n, most = Math.max(left, right) / Math.max(1, left + right);
+        return Math.abs(mean) >= 0.3 && most >= 0.75 ? (mean > 0 ? 1 : -1) : 0;
+    }
+    property int side: 0                       // -1 left, 1 right, 0 none yet: the middle
+    property int dirN: 0; property real dirSum: 0; property int dirLeft: 0; property int dirRight: 0
+    readonly property string floor: st.floor || ""
+    property double floorAt: Date.now()
+    onFloorChanged: floorAt = Date.now()
+    // a look to show it (--look-sweep): the driver's turn on the right (she listens half, speaks full, waits half),
+    // the middle, the passenger's on the left, again
     readonly property bool sweep: typeof NinaLookSweep !== "undefined" && NinaLookSweep
     property double sweepFrom: Date.now()
-    function sweepAt(t) { const p = (t % 13000) / 1000; return p < 1.5 ? 0 : p < 4.5 ? -1 : p < 7.5 ? 1 : p < 10 ? 0.5 : 0; }
+    function sweepAt(t) {
+        const p = (t % 20500) / 1000;
+        return p < 1.5 ? 0 : p < 4 ? 0.5 : p < 7 ? 1 : p < 9.5 ? 0.5 : p < 11 ? 0 : p < 13.5 ? -0.5 : p < 16.5 ? -1 : p < 19 ? -0.5 : 0;
+    }
     property real turnGain: 2.2 // her head's turn per unit of drift (face.vert): her nose ~2.5% of the window at most
     property bool wasSpeaking: false
     function talking() { return !!st.speaking || Date.now() < talkUntil; }
@@ -191,12 +220,22 @@ Item {
     readonly property bool speaks: !!st.speaking && Presenter.prefs.voice !== false && !st.aside
     onSpeaksChanged: if (senses) senses.speaking(speaks)
     readonly property bool hears: !!st.hearing && !st.speaking
-    onHearsChanged: if (senses) senses.listening(hears)
+    onHearsChanged: {
+        if (senses) senses.listening(hears);
+        if (hears) { dirN = 0; dirSum = 0; dirLeft = 0; dirRight = 0; }   // a new utterance: its own side
+    }
     Connections {
         target: face.senses
         ignoreUnknownSignals: true
         function onVoice(l) { face.voice = l; face.voiceAt = Date.now(); }
-        function onHeard(x) { face.gaze += (x - face.gaze) * 0.4; face.gazeAt = Date.now(); if (!face.asleep) motion.wake(); }
+        function onHeard(x) {
+            face.gaze += (x - face.gaze) * 0.4; face.gazeAt = Date.now();
+            if (!face.hears) return;   // only the person's utterance chooses her side
+            face.dirN++; face.dirSum += x; if (x <= -0.1) face.dirLeft++; else if (x >= 0.1) face.dirRight++;
+            const s = face.sideOf(face.dirN, face.dirSum, face.dirLeft, face.dirRight);
+            if (s) face.side = s;
+            if (!face.asleep) motion.wake();
+        }
     }
     onAsleepChanged: {
         tBlink = asleep ? 1 : 0;
@@ -258,14 +297,15 @@ Item {
             face.wBlink = ease(face.wBlink, face.tBlink, 110); face.wSmile = ease(face.wSmile, face.tSmile, 400);
             const settled = Math.abs(face.tTalkA - face.wTalkA) + Math.abs(face.tTalkB - face.wTalkB)
                           + Math.abs(face.tBlink - face.wBlink) + Math.abs(face.tSmile - face.wSmile) < 0.02;
-            if (face.asleep && settled) { if (++still > 8) { face.rests = true; return; } } else still = 0;
+            // asleep she rests only with her head back in the middle
+            if (face.asleep && settled && Math.abs(face.mvX) + Math.abs(face.mvT) < 0.01) { if (++still > 8) { face.rests = true; return; } } else still = 0;
             const s = now / 1000, slow = face.asleep, fast = !!face.st.speaking;
             const amp = slow ? 0.012 : fast ? 0.03 : 0.025, sp = slow ? 0.6 : fast ? 1.4 : 1;
             // toward the person who spoke (-1 left .. 1 right as one faces her), while they speak and 10 s after: the turn
             // leads and the lean follows it, settling a little past; she dips slightly as she goes (nina-card's lean)
-            const there = face.sweep || (now - face.gazeAt < 10000 && !slow), calm = there ? 0.3 : 1;
-            const x = face.sweep ? face.sweepAt(now - face.sweepFrom) : Math.max(-1, Math.min(1, face.gaze));
-            const k = there ? Math.tanh(1.3 * x) / Math.tanh(1.3) : 0;
+            const x = face.sweep ? face.sweepAt(now - face.sweepFrom) : face.side * face.turnBy(face.floor, slow, now - face.floorAt);
+            const there = x !== 0, calm = there ? 0.3 : 1;
+            const k = Math.tanh(1.3 * x) / Math.tanh(1.3);
             for (let n = Math.ceil(dt / 8), h = dt / 1000 / n; n-- > 0;) {
                 face.mvVX += (30 * (k - face.mvX) - 9 * face.mvVX) * h; face.mvX += face.mvVX * h;
                 face.mvVT += (13 * (face.mvX * Math.pow(Math.abs(face.mvX), 0.4) - face.mvT) - 5 * face.mvVT) * h; face.mvT += face.mvVT * h;
