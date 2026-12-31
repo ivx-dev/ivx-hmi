@@ -38,7 +38,9 @@ Item {
     // its invitation): nobody can speak with her, so her line says it and her microphone and voice show off, whatever
     // the preferences are (the owner, 24 December 2026, in a guest with no key: "what is broken?")
     readonly property bool unreachable: !st.mind && !!st.unreachable
-    readonly property string herState: unreachable ? "can't answer yet" : !st.mind && !st.awake ? "asleep" : st.speaking ? "speaking" : st.replying ? "thinking"
+    // why (her status's unreachable_why; revisor, 31 December 2026): "network" says "no internet"; "key", "" and a word
+    // this view does not know say "can't answer yet"
+    readonly property string herState: unreachable ? (st.unreachable_why === "network" ? "no internet" : "can't answer yet") : !st.mind && !st.awake ? "asleep" : st.speaking ? "speaking" : st.replying ? "thinking"
         : st.hearing && (st.awake || st.heeding) ? "listening" : st.awake ? "here" : "asleep"
     readonly property bool cloud: herState === "asleep" && st.ears === "cloud"
 

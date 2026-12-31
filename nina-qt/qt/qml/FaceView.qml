@@ -470,14 +470,25 @@ Item {
         }
     }
     Rectangle { // her lower part darker, her words read on it
+        id: foot
         // by day in the car only her foot, a short soft shade under her white invitation (the owner, 31 Dec); on a desk
         // by day none (her lower part dissolves into the light ground, face.frag)
+        // by day deeper where her words are: a white or pale shirt under them kept them faint (ivx-image, 31 Dec)
+        objectName: "foot-shade"
         visible: !face.day || face.car
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * (face.day ? 0.2 : 0.55)
+        height: parent.height * (face.day ? 0.25 : 0.55)
+        readonly property real midAt: face.day ? 0.4 : 0.5
+        readonly property real midShade: face.day ? 0.3 : (face.car ? 0.3 : 0.46)
+        readonly property real footShade: face.day ? 0.72 : (face.car ? 0.6 : 0.92) // the car by night: Live's .face::after
+        function shadeAt(y) { // how dark it is at its own y
+            const t = y / height;
+            return t <= 0 ? 0 : t < midAt ? midShade * t / midAt : midShade + (footShade - midShade) * Math.min(1, (t - midAt) / (1 - midAt));
+        }
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 1; color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, face.car ? 0.6 : 0.92) } // the car: Live's .face::after
+            GradientStop { position: foot.midAt; color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, foot.midShade) }
+            GradientStop { position: 1; color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, foot.footShade) }
         }
     }
 
@@ -562,8 +573,9 @@ Item {
         }
         Label { // the car: Live's .hint on her face: white, shadowed, centred, 18 above the bottom
             Layout.fillWidth: face.car || face.unreachable !== ""
-            // the car: one line lower than its place, into her picture's shaded foot (the owner, 31 Dec)
-            Layout.bottomMargin: face.car ? -12 * face.s : 0
+            // the car: one line lower than its place, into her picture's shaded foot (the owner, 31 Dec); a sentence of
+            // more lines keeps its place, clear of her credit (ivx-image, 31 Dec: a three-line one touched it)
+            Layout.bottomMargin: !face.car ? 0 : lineCount > 1 ? 4 * face.s : -12 * face.s
             horizontalAlignment: face.car ? Text.AlignHCenter : Text.AlignLeft
             lineHeight: face.car ? 1.6 : 1
             font.pixelSize: face.car ? 16 * face.s : Theme.font

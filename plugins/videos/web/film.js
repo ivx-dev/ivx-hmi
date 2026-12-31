@@ -9,6 +9,7 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
 const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
+const {Deaf, unanswered} = await import("./ask.js")
 dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
@@ -118,7 +119,7 @@ function revive() {
     wish = 0
     if (anew) {
         start = back = false
-        trouble = "YouTube does not answer"
+        trouble = Deaf
         card.cmd("pauseVideo")      // no black picture that seems to play: on Home it is put away
         card.show(false)
         if (playing) say("paused")
@@ -202,6 +203,7 @@ addEventListener("message", event => setTimeout(() => {     // after the card's 
     let told
     try { told = JSON.parse(event.data) } catch { return }
     answered = true
+    if (trouble === Deaf) { trouble = ""; show() }      // it answers again: what was said is over
     name = told.info?.videoData?.title || name
     if (start && !held) {
         start = false
@@ -247,7 +249,9 @@ document.addEventListener("visibilitychange", show)
 setInterval(() => {
     if (!card) return
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
-    if (!answered && !trouble && Date.now() - begun > 15000) { trouble = "YouTube does not answer"; show() }
+    const deaf = answered ? "" : unanswered(Date.now(), begun, trouble)
+    if (deaf === "say") { trouble = Deaf; show() }
+    else if (deaf === "reload" && !held) { open(); trouble = Deaf; show() }    // asked again, and still said until it answers
     revive()
     if (asked && Date.now() - asked > 10000) { asked = 0; show() }
     if (held && playing && Date.now() - since > 2000) return close()       // it does not pause: then there is none

@@ -514,6 +514,18 @@ TestCase {
         compare(line.text, "asleep");
         const invitation = hint.text;
         verify(/^Say “.+”, or tap the mic\.$/.test(invitation), "CONTROL, her invitation: " + invitation);
+        // WHITE ON A WHITE SHIRT (ivx-image, 31 December 2026: her invitation faint over a pale shirt by day): by day the
+        // shade behind her invitation's middle is at least half dark; by night as before. CONTROL: 31 December's, 0.44 there.
+        const foot = findChild(car, "foot-shade"), mode = Presenter.screenMode;
+        tryVerify(() => hint.mapToItem(car, 0, 0).y > car.height / 2, 3000, "her invitation at her foot: " + hint.mapToItem(car, 0, 0).y);
+        for (const m of ["day", "night"]) {
+            Presenter.screenMode = m;
+            tryVerify(() => foot.visible, 2000, m + ": her foot's shade");
+            const dark = foot.shadeAt(hint.mapToItem(foot, 0, hint.height / 2).y);
+            if (dark < (m === "day" ? 0.5 : 0.4)) Presenter.screenMode = mode;
+            verify(dark >= (m === "day" ? 0.5 : 0.4), m + ": the shade behind her invitation's middle is " + dark.toFixed(2));
+        }
+        Presenter.screenMode = mode;
         const words = "I have no key yet, so I can't hear or answer you. It is placed when the car is set up.";
         fake.push({ status: { unreachable: words } });
         tryCompare(hint, "text", words);
@@ -521,6 +533,17 @@ TestCase {
         tryVerify(() => hint.width <= car.width && hint.lineCount > 1, 3000, "her words do not fit her panel: " + hint.width + " of " + car.width + ", lines " + hint.lineCount);
         verify(hint.mapToItem(car, 0, 0).y >= 0 && hint.mapToItem(car, 0, hint.height).y <= car.height, "her words leave her panel: " + hint.mapToItem(car, 0, 0).y + " + " + hint.height + " of " + car.height);
         compare(line.text, "can't answer yet");
+        const credit = findChild(car, "credit");
+        const clear = () => hint.mapToItem(car, 0, hint.height).y - (hint.lineHeight - 1) * hint.font.pixelSize - credit.mapToItem(car, 0, 0).y;
+        tryVerify(() => clear() <= 0, 2000, "her sentence of " + hint.lineCount + " lines clear of her credit: " + clear() + " px over it");
+        // why (revisor, 31 December 2026): no internet says so; a key missing, nothing said and a word not known: as before
+        fake.push({ status: { unreachable: "I can't reach the internet right now, so I can't answer you.", unreachable_why: "network" } });
+        tryCompare(line, "text", "no internet");
+        fake.push({ status: { unreachable: words, unreachable_why: "key" } });
+        tryCompare(line, "text", "can't answer yet");
+        fake.push({ status: { unreachable: words, unreachable_why: "elsewhere" } });
+        tryCompare(line, "text", "can't answer yet");
+        fake.push({ status: { unreachable: words, unreachable_why: "" } });
         compare(mic.on, false); compare(voice.on, false);
         fake.clearCalls();
         mouseClick(mic); mouseClick(voice);
@@ -531,6 +554,10 @@ TestCase {
         tryCompare(hint, "text", invitation);
         tryCompare(mic, "on", true); tryCompare(voice, "on", true);
         verify(line.text !== "can't answer yet", "her line still says she cannot answer: " + line.text);
+        fake.push({ status: { mind: false, unreachable: "I can't reach the internet right now, so I can't answer you.", unreachable_why: "network" } });
+        tryCompare(line, "text", "no internet");
+        fake.push({ status: { mind: true, unreachable: "", unreachable_why: "" } }); // reached again: over by itself
+        tryVerify(() => line.text !== "no internet", 2000, "reached again, her line still says no internet");
         fake.push({ status: { mind: false, unreachable: "" } }); // asleep, her session closed, nothing failed
         tryCompare(line, "text", "asleep");
         compare(hint.text, invitation);

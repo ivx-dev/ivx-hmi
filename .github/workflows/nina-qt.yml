@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:  # of whose panel.proto nina-qt/qt/proto has a copy: a test holds them equal, so the two change together
           repository: nina-ai-dev/fsttm-live
-          ref: df4484f0456560fdd6a88bb73953765eb160d8e6
+          ref: 3aaaa242f1c5893e8016758963f87519cea69712
           path: deps/fsttm-live
           persist-credentials: false
       - name: What the build and its tests need
