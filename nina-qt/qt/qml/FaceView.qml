@@ -149,12 +149,16 @@ Item {
     // the text straight on her picture by day: Solarized's dark text on its light ground; else white as before
     readonly property color ink: day ? Theme.carDayInk : "white"
     readonly property real border: !scheme ? 0 : car ? 8 * s : 18         // the scheme's margin round her picture
-    readonly property var themeLight: day
-        ? { rim: "#ffd6a0", glow: "#ffbd80", rimIntensity: 0.35, shadow: 0.22, exposure: 1.00 }
-        : { rim: "#85e8e3", glow: "#167c83", rimIntensity: 0.45, shadow: 0.12, exposure: 0.78 }
-    // her light (the owner, 31 Dec): the same all through a dialogue; asleep a little dimmer, as the veil made her
-    // (rim, glow, exposure: multipliers of the scheme's)
-    readonly property var stateLight: asleep ? { rim: 0.15, glow: 0.10, exposure: 0.65 } : { rim: 0.45, glow: 0.35, exposure: 1.00 }
+    // her light, each value one plain choice of day or night, asleep or awake: never a script object, which a car's Qt
+    // read before it was made, and her face stayed black (ivx-image and revisor, 31 Dec, on the owner's VM). Through a
+    // dialogue the same; asleep a little dimmer, as the veil made her.
+    readonly property color rimColor: day ? "#ffd6a0" : "#85e8e3"
+    readonly property color glowColor: day ? "#ffbd80" : "#167c83"
+    readonly property real rimIntensity: (day ? 0.35 : 0.45) * (asleep ? 0.15 : 0.45) / 0.45
+    readonly property real glowAmount: asleep ? 0.10 : 0.35
+    readonly property real shadowOpacity: day ? 0.22 : 0.12
+    readonly property real awakeExposure: day ? 1.00 : 0.78
+    readonly property real exposure: awakeExposure * (asleep ? 0.65 : 1.00)
     // Asleep and her eyes closed: a still picture. No timer runs and nothing is drawn until she wakes.
     property bool rests: false
     readonly property bool moves: motion.running || blinker.running || mouther.running || blinkOff.running || blinkAgain.running || smileOff.running
@@ -409,14 +413,22 @@ Item {
         property vector2d texel: Qt.vector2d(1 / Math.max(1, depth.implicitWidth), 1 / Math.max(1, depth.implicitHeight))
         property color bg: face.schemeGround
         Behavior on bg { ColorAnimation { duration: 600 } }
-        property color rimColor: face.themeLight.rim
-        property color glowColor: face.themeLight.glow
-        property real rimIntensity: face.themeLight.rimIntensity * face.stateLight.rim / 0.45
-        property real glowAmount: face.stateLight.glow
-        property real shadowOpacity: face.themeLight.shadow
-        property real exposure: face.themeLight.exposure * face.stateLight.exposure
+        property color rimColor: face.rimColor
+        property color glowColor: face.glowColor
+        property real rimIntensity: face.rimIntensity
+        property real glowAmount: face.glowAmount
+        property real shadowOpacity: face.shadowOpacity
+        property real exposure: face.exposure
         property real bottomFade: 0.18
         property real tilt: face.tilt
+        // once, her light as the shader gets it, in her log: a face drawn black shows why (31 Dec, the owner's VM)
+        Timer {
+            running: base.status === Image.Ready
+            interval: 3000
+            onTriggered: console.info("nina-face: light: scheme " + (face.scheme || "none") + ", lit " + gl.lit
+                + ", exposure " + gl.exposure.toFixed(2) + ", rim " + gl.rimIntensity.toFixed(2) + ", glow " + gl.glowAmount.toFixed(2)
+                + ", border " + face.border.toFixed(0))
+        }
         mesh: GridMesh { resolution: Qt.size(48, 80) }
         vertexShader: "qrc:/qt/qml/Nina/shaders/face.vert.qsb"
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"

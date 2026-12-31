@@ -429,7 +429,7 @@ TestCase {
     // dimmed: the veil over her, or in the screen's scheme (the car) her picture's own exposure lowered (face.frag)
     function dimmed(view) {
         const veil = findChild(view, "asleep-veil"), gl = findChild(view, "face-gl");
-        return veil.visible || (gl.lit > 0.5 && gl.exposure < view.themeLight.exposure * 0.9);
+        return veil.visible || (gl.lit > 0.5 && gl.exposure < view.awakeExposure * 0.9);
     }
     function test_11b_asleepNothingMoves() {
         car = createTemporaryObject(carC, tc);
@@ -1287,6 +1287,43 @@ TestCase {
         wait(300);
         const d = findChild(desk, "edge-fade");
         verify(d && !d.visible, "a desk's face has no such edge");
+        Presenter.screenMode = was;
+    }
+
+    // her light always has a value (ivx-image and revisor, 31 December 2026: on the owner's VM her face was black inside
+    // her outline: "Cannot read property 'exposure' of undefined", the shader's exposure left 0): started with no panel,
+    // then a stand-in with its own face folder, by day and by night, asleep and awake: no warning of anything undefined,
+    // the shader's exposure, rim and glow above 0, and the middle of her face not black
+    function test_41_herLightAlwaysHasAValue() {
+        failOnWarning(/undefined|TypeError/);
+        const was = Presenter.screenMode;
+        Presenter.screenMode = "day";
+        fake.drop();
+        car = createTemporaryObject(carC, tc);
+        wait(1500);                                                  // no panel yet
+        fake.up();
+        tryVerify(() => Presenter.up, 5000);
+        const dir = String(Presenter.assets).replace(/^file:\/\//, "").replace(/\/?$/, "/") + "personas/contact";
+        fake.push({ personas: { personas: [{ name: "nina", said: "Nina" },
+            { name: "elio", said: "Elio", standsIn: true, here: true, voice: "Enceladus", face: dir, credit: "Elio · invented · AI-generated" }] } });
+        tryCompare(Presenter.standIn, "said", "Elio");
+        tryCompare(findChild(car, "face"), "status", Image.Ready);
+        const view = findChild(car, "view-nina"), gl = findChild(car, "face-gl");
+        for (const mode of ["day", "night"]) {
+            Presenter.screenMode = mode;
+            for (const st of [asleepWith({ awake: true, mind: true }), asleepWith({ mind: true })]) {
+                liveStatus(st);
+                wait(800);                                           // the ground's fade, her eyes
+                const what = mode + (st.awake ? " awake" : " asleep");
+                compare(gl.lit, 1, what + ": the scheme");
+                verify(gl.exposure > 0.3, what + ": exposure " + gl.exposure);
+                verify(gl.rimIntensity > 0 && gl.glowAmount > 0, what + ": rim " + gl.rimIntensity + ", glow " + gl.glowAmount);
+                const img = grabImage(car), c = img.pixel(Math.round(car.width / 2), Math.round(car.height * 0.42));
+                verify(c.r + c.g + c.b > 0.25, what + ": the middle of her face is not black: " + c);
+            }
+        }
+        fake.push({ personas: { personas: [{ name: "nina", said: "Nina", here: true }] } });
+        tryVerify(() => !Presenter.standIn.said, 2000, "nobody stands in");
         Presenter.screenMode = was;
     }
 

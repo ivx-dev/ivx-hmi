@@ -67,8 +67,11 @@ void main() {
     vec3 N = normalize(vec3(-dx * 8.0, -dy * 8.0, 1.0));       // screen y down: a nearer part below faces down
     vec3 L = normalize(vec3(light, 0.3));
     float near = ring(tc, fv, 6.0);                             // under 1 near her contour
-    float silhouette = her * smoothstep(0.98, 0.6, near);       // her outer contour alone
-    float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 3.0);
+    float silhouette = her * (1.0 - smoothstep(0.6, 0.98, near));       // her outer contour alone
+    // k*k*k, no power function: where her depth is flat k is 0, and a GLES driver may compute a power as
+    // exp2(3*log2(0)), not-a-number, drawn black (revisor, 31 Dec)
+    float k = 1.0 - clamp(N.z, 0.0, 1.0);
+    float fresnel = k * k * k;
     // the contour's own side: from her inside to her outside (her mask's slope), turned toward her light or away
     vec2 out2 = vec2(herAt(tc - vec2(texel.x * 4.0, 0.0), fv) - herAt(tc + vec2(texel.x * 4.0, 0.0), fv),
                      herAt(tc - vec2(0.0, texel.y * 4.0), fv) - herAt(tc + vec2(0.0, texel.y * 4.0), fv));
