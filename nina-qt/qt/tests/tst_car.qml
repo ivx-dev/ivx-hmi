@@ -536,6 +536,13 @@ TestCase {
         const credit = findChild(car, "credit");
         const clear = () => hint.mapToItem(car, 0, hint.height).y - (hint.lineHeight - 1) * hint.font.pixelSize - credit.mapToItem(car, 0, 0).y;
         tryVerify(() => clear() <= 0, 2000, "her sentence of " + hint.lineCount + " lines clear of her credit: " + clear() + " px over it");
+        // by day the shade reaches its first line too (guest-depot, 1 January 2027: it was on her cream ground). CONTROL: a
+        // shade of one line's height, 0 there
+        Presenter.screenMode = "day";
+        tryVerify(() => foot.visible, 2000, "day: her foot's shade");
+        const first = hint.mapToItem(foot, 0, hint.height / hint.lineCount / 2).y, top = foot.shadeAt(first);
+        Presenter.screenMode = mode;
+        verify(top >= 0.3, "day: the shade behind the first of her sentence's " + hint.lineCount + " lines is " + top.toFixed(2));
         // why (revisor, 31 December 2026): no internet says so; a key missing, nothing said and a word not known: as before
         fake.push({ status: { unreachable: "I can't reach the internet right now, so I can't answer you.", unreachable_why: "network" } });
         tryCompare(line, "text", "no internet");

@@ -477,8 +477,10 @@ Item {
         objectName: "foot-shade"
         visible: !face.day || face.car
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * (face.day ? 0.25 : 0.55)
-        readonly property real midAt: face.day ? 0.4 : 0.5
+        // by day it reaches up as her sentence has lines (guest-depot, 1 Jan: the first of three was on her cream ground)
+        readonly property int lines: invitation.visible ? Math.max(1, invitation.lineCount) : 1
+        height: parent.height * (face.day ? Math.min(0.55, 0.25 + 0.1 * (lines - 1)) : 0.55)
+        readonly property real midAt: face.day ? (lines > 1 ? 0.2 : 0.4) : 0.5
         readonly property real midShade: face.day ? 0.3 : (face.car ? 0.3 : 0.46)
         readonly property real footShade: face.day ? 0.72 : (face.car ? 0.6 : 0.92) // the car by night: Live's .face::after
         function shadeAt(y) { // how dark it is at its own y
@@ -582,6 +584,7 @@ Item {
             // plain white by day as by night, raised on a dark shadow (the owner, 31 Dec)
             style: face.car ? Text.Raised : Text.Normal
             styleColor: Qt.rgba(0, 0, 0, 0.7)
+            id: invitation
             objectName: "nothing-open"
             visible: !face.openGuest && !face.stageOpen && Presenter.said === "" && Presenter.heard === ""
             wrapMode: Text.WordWrap
