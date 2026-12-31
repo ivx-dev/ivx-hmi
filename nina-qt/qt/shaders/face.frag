@@ -39,7 +39,9 @@ layout(binding = 6) uniform sampler2D td;
 // face's volume from her depth map, and a rim light on her outer contour only (hair, shoulders; never her nose, lips or
 // eyes); her lower part dissolves into the ground. Normals come from the depth map; the light moves against her turn.
 bool inFilm(vec2 p) { return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0; }
-float dep(vec2 uv) { return textureLod(td, uv, 0.0).r; }
+// texture(), never textureLod, in a fragment shader: GLSL ES 100 (the car's GLES) has it only by an extension the car
+// does not offer (ivx-image, 31 Dec: no face drawn); her depth map has no mipmaps, so it is the same level 0
+float dep(vec2 uv) { return texture(td, uv).r; }
 float herAt(vec2 uv, vec2 f) { return inFilm(f) ? smoothstep(0.16, 0.4, dep(uv)) : 0.0; }
 // her mask averaged on a ring of radius r texels (8 taps): near her contour from inside it falls under 1
 float ring(vec2 uv, vec2 f, float r) {

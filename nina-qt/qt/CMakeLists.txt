@@ -313,6 +313,9 @@ target_link_libraries(tst_qml PRIVATE ${NINA_LINK} Qt6::QuickTest)
 target_compile_definitions(tst_qml PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
   FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME qml COMMAND tst_qml)
+# her shaders as a plain GLES 2 (the car's) takes them: no GLSL text that requires an extension (cmake/shaders-plain.cmake)
+add_test(NAME shaders_plain COMMAND ${CMAKE_COMMAND} -DQSB=$<TARGET_FILE:Qt6::qsb> -DDIR=${CMAKE_CURRENT_BINARY_DIR}/.qsb
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders-plain.cmake)
 set_tests_properties(qml PROPERTIES ENVIRONMENT "${TEST_ENV}")
 
 # the typed messages read and written as protojson by the gRPC port: fsttm-live's fixtures, typed and back, the same
