@@ -46,6 +46,7 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
+#include <QTimer>
 #include <QQmlContext>
 #include <QQmlExtensionPlugin>
 #include <QQuickStyle>
@@ -119,6 +120,9 @@ int main(int argc, char **argv) {
   cl.addOption({"house", "another Nina on this machine (her panel's URL, e.g. http://127.0.0.1:8770): aside while a profile's "
                          "window is in front, and the microphone the window's only while it is", "url", qEnvironmentVariable("NINA_QT_HOUSE")});
   cl.addOption({"fake", "a panel faked in the process, from DIR's *.protojson.json (development only)", "dir"});
+  cl.addOption({"look", "her face in the screen's scheme: day (Solarized light) or night (dark); a prototype", "mode"});
+  cl.addOption({"shot", "with --fake: draw the window into FILE.png and end", "file"});
+  cl.addOption({"after", "milliseconds before --shot", "ms", "6000"});
   cl.process(app);
   quitOnSignal(&app);
 
@@ -255,7 +259,17 @@ int main(int argc, char **argv) {
     f->setCard("host", fixture(d, "host-card.protojson.json").value("uiCard").toObject().value("card").toObject());
     f->write(fixture(d, "ascreen.protojson.json"));
     if (!view(f, "", false)) return 1;
+    if (cl.isSet("look")) p->setScreenMode(cl.value("look"));   // its Presenter is view()'s
     p->start();
+    if (cl.isSet("shot")) {
+      const QString file = cl.value("shot");
+      QTimer::singleShot(cl.value("after").toInt(), &app, [&engine, &app, file] {
+        auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().last());
+        const bool ok = w && w->grabWindow().save(file);
+        if (!ok) qCritical("nina-qt: %s not written", qPrintable(file));
+        app.exit(ok ? 0 : 1);
+      });
+    }
     return app.exec();
   }
 #ifdef NINA_QT_GRPC

@@ -104,7 +104,7 @@ Item {
         return Presenter.assets.toString().replace(/\/?$/, "/") + "personas/" + persona + "/" + name + ".webp";
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.ground }
+    Rectangle { anchors.fill: parent; color: face.scheme ? face.schemeGround : Theme.ground }
     Rectangle { // her orb, large, while her face loads or where it can't be read
         visible: base.status !== Image.Ready && !face.swapping
         anchors.centerIn: parent
@@ -129,6 +129,25 @@ Item {
     // hear her name, unless she speaks or replies (a note told asleep). On a desk as in the car: one code, the car's
     // stillness in Nina Qt too (the user, 27 December 2026; before it a desk rested only with her mind away).
     readonly property bool asleep: !st.awake && !st.speaking && !st.replying
+
+    // The scheme (a prototype, 31 December 2026, the owner: "first we see how it works in Nina Qt"): her face lit into
+    // the screen's own colours, Solarized light by day and dark by night as the car's System UI has them, in place of
+    // her dark ground and veil. Desktop only for now (--look day|night): the car keeps its look until it is ported.
+    // Her light follows her state as FSTTM tells it (asleep, awake, listening, thinking, speaking), at once, as the
+    // veil did: rim and glow lower and her picture darker asleep.
+    readonly property string scheme: !car && (Presenter.screenMode === "day" || Presenter.screenMode === "night") ? Presenter.screenMode : ""
+    readonly property bool day: scheme === "day"
+    readonly property color schemeGround: day ? Theme.carDay : Theme.carNight
+    readonly property real border: scheme ? 18 : 0                      // the scheme's margin round her picture
+    readonly property var themeLight: day
+        ? { rim: "#ffd6a0", glow: "#ffbd80", rimIntensity: 0.35, shadow: 0.22, exposure: 1.00 }
+        : { rim: "#85e8e3", glow: "#167c83", rimIntensity: 0.45, shadow: 0.12, exposure: 0.78 }
+    // her state's light: rim, glow, exposure (a multiplier of the scheme's)
+    readonly property var stateLight: asleep ? { rim: 0.15, glow: 0.10, exposure: 0.75 }
+        : speaks ? { rim: 0.40 + 0.15 * Math.min(1, voice), glow: 0.35 + 0.10 * Math.min(1, voice), exposure: 1.00 }
+        : st.replying ? { rim: 0.42, glow: 0.35, exposure: 0.95 }
+        : hears ? { rim: 0.45, glow: 0.35, exposure: 1.00 }
+        : { rim: 0.45, glow: 0.35, exposure: 1.00 }
     // Asleep and her eyes closed: a still picture. No timer runs and nothing is drawn until she wakes.
     property bool rests: false
     readonly property bool moves: motion.running || blinker.running || mouther.running || blinkOff.running || blinkAgain.running || smileOff.running
@@ -256,8 +275,9 @@ Item {
         readonly property point org: Qt.point((1 - vis.width) * (face.head.width < 1 ? face.head.x / (1 - face.head.width) : 0.5),
                                               (1 - vis.height) * (face.head.height < 1 ? face.head.y / (1 - face.head.height) : 0))
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width, parent.height * ratio / face.head.height)
-        height: Math.min(parent.height, parent.width / (ratio * face.head.width))
+        y: face.border
+        width: Math.min(parent.width - 2 * face.border, (parent.height - face.border) * ratio / face.head.height)
+        height: Math.min(parent.height - face.border, (parent.width - 2 * face.border) / (ratio * face.head.width))
     }
 
     Item { // the frames: the shader's textures (an Image hidden gives none: they stay shown, under it), and themselves the
@@ -294,6 +314,7 @@ Item {
         id: gl
         objectName: "face-gl"
         anchors.fill: film
+        anchors.margins: -face.border                 // the scheme: her glow and shadow reach into the border
         // Qt's software renderer (a machine without a GPU; the tests' offscreen) runs no shader: the frames themselves
         readonly property bool on: base.there && depth.there && status !== ShaderEffect.Error
                                    && GraphicsInfo.api !== GraphicsInfo.Software
@@ -316,13 +337,26 @@ Item {
         property vector2d size: Qt.vector2d(width, height)
         property vector2d vis: Qt.vector2d(film.vis.width, film.vis.height)
         property vector2d org: Qt.vector2d(film.org.x, film.org.y)
+        // the scheme (face.frag): none without one
+        property real lit: face.scheme ? 1 : 0
+        property vector2d pad: Qt.vector2d(film.width > 0 ? face.border / film.width : 0, film.height > 0 ? face.border / film.height : 0)
+        property vector2d light: Qt.vector2d(-0.8 - face.ox * 1.5, -0.4 - face.oy * 1.5)   // against her head's turn
+        property vector2d texel: Qt.vector2d(1 / Math.max(1, depth.implicitWidth), 1 / Math.max(1, depth.implicitHeight))
+        property color bg: face.schemeGround
+        property color rimColor: face.themeLight.rim
+        property color glowColor: face.themeLight.glow
+        property real rimIntensity: face.themeLight.rimIntensity * face.stateLight.rim / 0.45
+        property real glowAmount: face.stateLight.glow
+        property real shadowOpacity: face.themeLight.shadow
+        property real exposure: face.themeLight.exposure * face.stateLight.exposure
+        property real bottomFade: 0.18
         mesh: GridMesh { resolution: Qt.size(48, 80) }
         vertexShader: "qrc:/qt/qml/Nina/shaders/face.vert.qsb"
         fragmentShader: "qrc:/qt/qml/Nina/shaders/face.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("nina-qt: her face's shader:", log)
     }
     component Side: Rectangle { // an area too wide for the film: its sides go into her ground, no hard line
-        visible: base.there && film.width < face.width
+        visible: base.there && film.width < face.width && !face.scheme   // the scheme: the shader's border instead
         y: film.y; width: 32; height: film.height
         property bool last: false
         gradient: Gradient {
@@ -336,12 +370,12 @@ Item {
     Rectangle { // she sleeps, and her picture is as dark as her orb (the car's, on a desk too)
         objectName: "asleep-veil"
         anchors.fill: parent
-        visible: face.asleep && base.there
+        visible: face.asleep && base.there && !face.scheme   // the scheme: her own exposure instead (face.frag)
         color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.45)
     }
     Rectangle { // darker at the top (her bar) and at the bottom (nina-card.js .face::after)
         anchors.fill: parent
-        visible: base.there
+        visible: base.there && !face.day
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, 0.55) }
             GradientStop { position: 0.18; color: "transparent" }
@@ -349,6 +383,7 @@ Item {
         }
     }
     Rectangle { // her lower part darker, her words read on it
+        visible: !face.day   // the scheme by day: her lower part dissolves into the light ground (face.frag)
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: parent.height * 0.55
         gradient: Gradient {
