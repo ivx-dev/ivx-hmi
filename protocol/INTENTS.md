@@ -36,7 +36,8 @@ changes something she asks about first. `needs`: tools of other plugins without 
 
 The model says `receiver intents requires IntentsEvents` of `system.nina_intents` (`import system.nina_intents.*`); the node joins that
 group, says `joined()`, and gives each `IntentsState` to `told()`. Nina does not read these messages out of the plugin, so
-`nina_intents.proto` is not among the `protos` of its `plugin_folder`.
+`nina_intents.proto` is not among the `protos` of its `plugin_folder` (Bazel), and `nina_intents` stands under `USES`, not `IMPORTS`
+(CMake, the build for the car). Otherwise she refuses the plugin; both builds stop on it.
 
 **In QML.** A button calls the plugin like any other: `model.call("ask", {wish: "read_story", story: key})`, and the page says what is
 open with `model.call("look", …)`. News is the example, whole: [`Ask.qml`](../plugins/feeds/qml/Ask.qml),

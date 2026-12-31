@@ -1,6 +1,6 @@
 name: feeds
 id: 6                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.3.0
+version: 0.3.1
 category: services/information
 description: the news of four publishers, as they publish it
 avatar: avatar.webp

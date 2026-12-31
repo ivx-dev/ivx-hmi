@@ -58,6 +58,8 @@ function(ivx_plugin_messages P_PACKAGE)
     add_custom_command(OUTPUT ${out}/messages.binpb ${out}/bounds.options ${out}/model/model.h
         COMMAND ${THEIA_PROTOC} ${include} --include_imports --descriptor_set_out=${out}/messages.binpb ${message}.proto operations.proto
         COMMAND sh -euc "cat \"$@\" | sed '/^#/d;/^ *$/d' | LC_ALL=C sort > '${out}/bounds.options'" sh ${options}
+        # A package that is not in messages.binpb: she would refuse the whole plugin for it. Where she reads nothing, nobody would.
+        COMMAND sh -euc "[ -d '${here}/nina' ] || exit 0; sed -n 's/^\\([a-z0-9_.]*\\)[.][A-Z].*/\\1/p' '${out}/bounds.options' | sort -u | while read -r p; do grep -aqF \"$p\" '${out}/messages.binpb' || { echo \"${P_PACKAGE}: no message has $p in it, so it belongs under USES and not under IMPORTS\" >&2; exit 1; }; done"
         COMMAND sh -euc "mkdir -p '${out}/model'; printf '#pragma once\\nnamespace ivx::plugin {\\ninline constexpr const char* Model = \"%s\";\\n}\\n' $(cat '${out}/messages.binpb' '${out}/bounds.options' | sha256sum | cut -c1-16) > '${out}/model/model.h'"
         DEPENDS ${protos} ${options} ${here}/config/operations.proto ${libraries} VERBATIM)
 endfunction()

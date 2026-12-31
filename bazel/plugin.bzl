@@ -40,11 +40,15 @@ def plugin_folder(name, plugin, package, protos, view = None, nina = [], web = [
             for f in {protos}; do include="$$include -I $$(dirname $$f)/../.."; done
             $(execpath {protoc}) $$include -I $$(dirname $(execpath config/operations.proto)) --include_imports --descriptor_set_out=$(execpath messages.binpb) system/{package}/{package}.proto operations.proto
             cat {options} | sed '/^#/d;/^ *$$/d' | LC_ALL=C sort > $(execpath bounds.options)
+            [ -z "{hers}" ] || sed -n 's/^\\([a-z0-9_.]*\\)[.][A-Z].*/\\1/p' $(execpath bounds.options) | sort -u | while read -r p; do
+                grep -aqF "$$p" $(execpath messages.binpb) || {{ echo "{package}: no message has $$p in it: its .proto does not belong in protos" >&2; exit 1; }}
+            done
             printf '#pragma once\\nnamespace ivx::plugin {{\\ninline constexpr const char* Model = "%s";\\n}}\\n' \\
                 $$(cat $(execpath messages.binpb) $(execpath bounds.options) | sha256sum | cut -c1-16) > $(execpath model.h)
         """.format(
             protoc = protoc,
             package = package,
+            hers = "yes" if nina else "",
             protos = " ".join(["$(execpath %s)" % p for p in protos]),
             options = " ".join(["$(execpath %s)" % p for p in options]),
         ),
