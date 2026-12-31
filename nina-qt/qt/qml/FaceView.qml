@@ -462,9 +462,11 @@ Item {
         }
     }
     Rectangle { // her lower part darker, her words read on it
-        visible: !face.day   // the scheme by day: her lower part dissolves into the light ground (face.frag)
+        // by day in the car only her foot, a short soft shade under her white invitation (the owner, 31 Dec); on a desk
+        // by day none (her lower part dissolves into the light ground, face.frag)
+        visible: !face.day || face.car
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * 0.55
+        height: parent.height * (face.day ? 0.2 : 0.55)
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
             GradientStop { position: 1; color: Qt.rgba(20 / 255, 16 / 255, 14 / 255, face.car ? 0.6 : 0.92) } // the car: Live's .face::after
@@ -552,18 +554,19 @@ Item {
         }
         Label { // the car: Live's .hint on her face: white, shadowed, centred, 18 above the bottom
             Layout.fillWidth: face.car || face.unreachable !== ""
-            Layout.bottomMargin: face.car ? 4 * face.s : 0
+            // the car: one line lower than its place, into her picture's shaded foot (the owner, 31 Dec)
+            Layout.bottomMargin: face.car ? -12 * face.s : 0
             horizontalAlignment: face.car ? Text.AlignHCenter : Text.AlignLeft
             lineHeight: face.car ? 1.6 : 1
             font.pixelSize: face.car ? 16 * face.s : Theme.font
-            // at night raised on a dark shadow; by day the dark text with a soft light edge (on her hair and clothes too)
-            style: !face.car ? Text.Normal : face.day ? Text.Outline : Text.Raised
-            styleColor: face.day ? Qt.rgba(Theme.carDay.r, Theme.carDay.g, Theme.carDay.b, 0.9) : Qt.rgba(0, 0, 0, 0.7)
+            // plain white by day as by night, raised on a dark shadow (the owner, 31 Dec)
+            style: face.car ? Text.Raised : Text.Normal
+            styleColor: Qt.rgba(0, 0, 0, 0.7)
             objectName: "nothing-open"
             visible: !face.openGuest && !face.stageOpen && Presenter.said === "" && Presenter.heard === ""
             wrapMode: Text.WordWrap
             text: face.unreachable !== "" ? face.unreachable : face.car ? "Say “" + face.herName + "”, or tap the mic." : "Say “" + face.herName + "”, or write to " + (Presenter.standIn.said ? "them" : "her") + "."
-            color: face.car ? face.ink : Theme.empty
+            color: face.car ? "white" : Theme.empty
         }
         RowLayout {
             Layout.fillWidth: true
@@ -598,8 +601,7 @@ Item {
         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
         // a stand-in's own, as its package says it (its terms ask for it); as Live's where it says none
         text: !face.standInDir ? "Claudia by anabology · AI-generated" : Presenter.standIn.credit || face.herName + " · AI-generated"
-        color: Qt.rgba(face.ink.r, face.ink.g, face.ink.b, face.day ? 0.75 : 0.55)
-        style: face.day ? Text.Outline : Text.Normal; styleColor: Qt.rgba(Theme.carDay.r, Theme.carDay.g, Theme.carDay.b, 0.8)
+        color: Qt.rgba(1, 1, 1, face.day ? 0.75 : 0.55)   // in her foot's shade, by day as by night
         font.pixelSize: 10 * face.s; font.letterSpacing: 0.2
     }
     Component { id: guestC; GuestCard { guest: face.openGuest } }
