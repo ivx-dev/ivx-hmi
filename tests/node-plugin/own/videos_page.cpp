@@ -91,12 +91,24 @@ int main(int argc, char** argv) {
     QFile script(page);
     CHECK(script.open(QIODevice::ReadOnly));
     auto code = QString::fromUtf8(script.readAll());
-    for (const auto& [wait, times] : {std::pair{"Date.now() - wish > 8000", 1}, {"Date.now() - begun > 15000", 2}, {"Date.now() - asked > 10000", 1}, {"Date.now() - said > 10000", 1}}) {
+    for (const auto& [wait, times] : {std::pair{"Date.now() - wish > 8000", 1}, {"Date.now() - begun > 15000", 1}, {"Date.now() - asked > 10000", 1}, {"Date.now() - said > 10000", 1}}) {
         CHECK(code.count(wait) == times);
         const auto ms = QString(wait).section(' ', -1);
         code.replace(wait, QString(wait).replace(ms, QString::number(ms.toInt() / 4)));
     }
     CHECK(QFile::remove(page) && write(page, code.toUtf8()));
+    // and a player that does not answer: said after First, asked again after Again more (ask.js, 1 January 2027)
+    const auto deaf = rig.root + "/plugins/videos/web/ask.js";
+    QFile asks(deaf);
+    CHECK(asks.open(QIODevice::ReadOnly));
+    auto again = QString::fromUtf8(asks.readAll());
+    asks.close();
+    for (const auto& [wait, ms] : {std::pair{"export const First = ", 15000}, {"export const Again = ", 30000}}) {
+        const auto was = QString(wait) + QString::number(ms);
+        CHECK(again.count(was) == 1);
+        again.replace(was, QString(wait) + QString::number(ms / 4));
+    }
+    CHECK(QFile::remove(deaf) && write(deaf, again.toUtf8()));
     // The counter becomes a page too.
     const auto other = rig.root + "/plugins/counter/";
     QFile yaml(other + "plugin.yaml");
