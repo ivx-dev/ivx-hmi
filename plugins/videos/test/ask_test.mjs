@@ -1,7 +1,7 @@
 // node --test plugins/videos/test/ask_test.mjs: a player that does not answer is said, and asked again until it answers.
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {Deaf, First, Again, unanswered} from "../web/ask.js"
+import {Deaf, Retry, First, Again, unanswered, saying} from "../web/ask.js"
 
 test("a player that does not answer is said after a while, then loaded again while it is said", () => {
     assert.equal(unanswered(First, 0, ""), "", "not yet")
@@ -22,4 +22,11 @@ test("loaded again, it is asked again and again while nothing answers", () => {
 
 test("another trouble is not hidden by asking again", () => {
     assert.equal(unanswered(First + Again + 1, 0, "YouTube stopped the film"), "")
+})
+
+test("with no player that asks again, the line says what helps; else as it is", () => {
+    assert.equal(saying(Deaf, false), Retry)   // on Home, folded: nothing asks again
+    assert.equal(saying(Deaf, true), Deaf)     // a player asks again
+    assert.equal(saying("YouTube stopped the film", false), "YouTube stopped the film")
+    assert.equal(saying("", false), "")
 })

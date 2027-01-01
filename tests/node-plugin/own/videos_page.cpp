@@ -383,10 +383,11 @@ int main(int argc, char** argv) {
     stuck = "-1";
     const auto first = loads();
     CHECK(Rig::wait([&] { return rig.core->ask("press videos videos.act") == "ok"; }) && Rig::wait([&] { return loads() == first + 2; }, 20000));
-    CHECK(Rig::wait([&] { return rig.core->ask("text videos videos.line") == "YouTube does not answer"; }, 20000));
+    // put away, nothing asks again: the line says what helps (revisor, 1 January 2027: it stood after YouTube was back)
+    CHECK(Rig::wait([&] { return rig.core->ask("text videos videos.line") == "YouTube did not answer: press play to try again"; }, 20000));
     CHECK(rig.core->ask("sign videos videos.act") == "play" && Rig::wait([&] { return tall() < 2; }));
     Rig::wait([] { return false; }, 4000);
-    CHECK(loads() == first + 2);
+    CHECK(loads() == first + 2 && rig.core->ask("text videos videos.line") == "YouTube did not answer: press play to try again");
     stuck.clear();
     CHECK(rig.core->ask("press videos videos.act") == "ok" && Rig::wait([&] { return loads() == first + 3; }, 20000) && says(card + ".playing", "true"));
     std::puts("PASS VI-12 a player that stays black is loaded once more; if that does not help it is said, and the next press tries again");

@@ -9,7 +9,7 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
 const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
-const {Deaf, unanswered} = await import("./ask.js")
+const {Deaf, unanswered, saying} = await import("./ask.js")
 dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
@@ -173,12 +173,13 @@ function show() {
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
         ivx.look({act: !chosen ? "" : goes() && !waits() ? "pause" : "play", on: goes(), off: !ivx.available || !ivx.typing,
-                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : loads() ? "loading…" : trouble || name || "Nina's own films"})
+                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : loads() ? "loading…" : told() || name || "Nina's own films"})
     } else {
-        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : trouble})     // while it loads the player says so itself
+        ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : told()})     // while it loads the player says so itself
     }
 }
 const loads = () => !held && (start || wish > 0)
+const told = () => saying(trouble, card !== null && !held)   // no player that asks again: what helps is said
 const goes = () => on && (playing || start || back || asked > 0)
 const waits = () => small && held !== "" && unseen && !document.hidden      // scrolled away: pressed it is brought into view, and goes on
 // The one button. What the person paused in the player itself stays in its place.
