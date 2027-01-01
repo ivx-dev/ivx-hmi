@@ -9,7 +9,7 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
 const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
-const {Deaf, unanswered, saying} = await import("./ask.js")
+const {Deaf, unanswered, saying, kept} = await import("./ask.js")
 dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
@@ -128,7 +128,9 @@ function revive() {
         if (small) on = false
     } else {
         if (playing) say("paused")
+        const was = trouble
         open()
+        trouble = kept(was)         // still said while the new one has not answered
         start = anew = true
     }
     show()
@@ -254,7 +256,7 @@ setInterval(() => {
     if (!answered) frame().contentWindow?.postMessage(JSON.stringify({event: "listening", id: 1}), "*")     // it is deaf until it is ready
     const deaf = answered ? "" : unanswered(Date.now(), begun, trouble)
     if (deaf === "say") { trouble = Deaf; show() }
-    else if (deaf === "reload" && !held) { open(); trouble = Deaf; show() }    // asked again, and still said until it answers
+    else if (deaf === "reload" && !held) { const was = trouble; open(); trouble = kept(was); show() }    // asked again, still said until it answers
     revive()
     if (asked && Date.now() - asked > 10000) { asked = 0; show() }
     if (held && playing && Date.now() - since > 2000) return close()       // it does not pause: then there is none

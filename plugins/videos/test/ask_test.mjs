@@ -1,7 +1,7 @@
 // node --test plugins/videos/test/ask_test.mjs: a player that does not answer is said, and asked again until it answers.
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {Deaf, Retry, First, Again, unanswered, saying} from "../web/ask.js"
+import {Deaf, Retry, First, Again, unanswered, saying, kept} from "../web/ask.js"
 
 test("a player that does not answer is said after a while, then loaded again while it is said", () => {
     assert.equal(unanswered(First, 0, ""), "", "not yet")
@@ -29,4 +29,24 @@ test("with no player that asks again, the line says what helps; else as it is", 
     assert.equal(saying(Deaf, true), Deaf)     // a player asks again
     assert.equal(saying("YouTube stopped the film", false), "YouTube stopped the film")
     assert.equal(saying("", false), "")
+})
+
+test("a player loaded once more keeps 'does not answer' said, whoever loads it", () => {
+    assert.equal(kept(Deaf), Deaf)                       // the beat, or a press that found it stuck (offline, 2 January)
+    assert.equal(kept("YouTube stopped the film"), "")   // about the player that goes
+    assert.equal(kept(""), "")
+})
+
+test("offline: after a press, the page is never without its line", () => {
+    // the page's beat as film.js runs it: a press at 60 s finds the player stuck after 8 s and loads it once more
+    let begun = 0, trouble = "", silent = 0, wish = 0, answered = false
+    for (let now = 0; now <= 120000; now += 400) {
+        if (now === 60000) wish = now                                            // the person presses play
+        const d = answered ? "" : unanswered(now, begun, trouble)
+        if (d === "say") trouble = Deaf
+        else if (d === "reload") { const was = trouble; begun = now; trouble = kept(was) }
+        if (wish && now - wish > 8000) { wish = 0; const was = trouble; begun = now; trouble = kept(was) }   // revive()
+        if (now > First && !trouble) silent += 400
+    }
+    assert.equal(silent, 0, "silent for " + silent + " ms after it was first said")
 })

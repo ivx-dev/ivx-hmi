@@ -14,6 +14,13 @@ export function unanswered(now, begun, trouble) {
     return trouble === Deaf && now - begun > First + Again ? "reload" : ""
 }
 
+// kept: what stays said when the player is loaded once more. "Does not answer" stays until a player answers, whoever
+// loads it again: the beat, or a press that found it stuck (2 January 2027, offline: a press cleared it, and the page
+// stood black with a pause button and no word for 15 s). Any other trouble was about the player that goes.
+export function kept(trouble) {
+    return trouble === Deaf ? Deaf : ""
+}
+
 // saying: the line for `trouble`, while a player asks again (asking) or none can.
 export function saying(trouble, asking) {
     return trouble === Deaf && !asking ? Retry : trouble

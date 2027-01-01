@@ -34,7 +34,7 @@ void VideosPlugin::init(VideosPluginState& s) {
     });
     pg_watch<VideosState>([this] { rt::post_info(*this, "listeners"); });
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core,
-                                                     ivx::plugin::Identity{tipc_instance(), "videos", s.start, "0.2.4", ivx::plugin::Model});
+                                                     ivx::plugin::Identity{tipc_instance(), "videos", s.start, "0.2.5", ivx::plugin::Model});
     rt::post_info(*this, "tick");
 }
 
