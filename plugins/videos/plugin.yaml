@@ -1,6 +1,6 @@
 name: videos
 id: 17                     # ivx manifests/addresses.yaml
-version: 0.2.2
+version: 0.2.3
 category: services
 description: films from YouTube, while the car is parked
 avatar: avatar.webp

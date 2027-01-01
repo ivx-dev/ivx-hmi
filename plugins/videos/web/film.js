@@ -202,8 +202,10 @@ addEventListener("message", event => setTimeout(() => {     // after the card's 
     if (!card || event.source !== frame().contentWindow) return
     let told
     try { told = JSON.parse(event.data) } catch { return }
+    const first = !answered
     answered = true
-    if (trouble === Deaf) { trouble = ""; show() }      // it answers again: what was said is over
+    // a player that never answered answers now: what was said is over. One that answers and stays black (revive) keeps it
+    if (first && trouble === Deaf) { trouble = ""; show() }
     name = told.info?.videoData?.title || name
     if (start && !held) {
         start = false
