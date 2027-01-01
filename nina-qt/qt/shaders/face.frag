@@ -34,6 +34,7 @@ layout(binding = 3) uniform sampler2D t2;
 layout(binding = 4) uniform sampler2D t3;
 layout(binding = 5) uniform sampler2D t4;
 layout(binding = 6) uniform sampler2D td;
+layout(binding = 7) uniform sampler2D tm;  // her rings, drawn once (rings.frag): red near, green her glow, blue for her shadow
 
 // The scheme (lit 1): her room gives way to the scheme's ground; behind her a warm or cool glow and a soft shadow; her
 // face's volume from her depth map, and a rim light on her outer contour only (hair, shoulders; never her nose, lips or
@@ -49,17 +50,6 @@ float herAt(vec2 uv, vec2 f) {
     float lo = 0.16 + 0.12 * corner;
     return inFilm(f) ? smoothstep(lo, lo + 0.24, dep(uv)) : 0.0;
 }
-// her mask averaged on a ring of radius r texels (8 taps): near her contour from inside it falls under 1
-float ring(vec2 uv, vec2 f, float r) {
-    float s = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float a = 6.2831853 * float(i) / 8.0;
-        vec2 o = vec2(cos(a), sin(a)) * texel * r;
-        s += herAt(uv + o, f + o / vis * zoom);
-    }
-    return s / 8.0;
-}
-
 void main() {
     vec4 c = texture(t0, tc);
     vec4 o = c + w1 * (texture(t1, tc) - c) + w2 * (texture(t2, tc) - c)
@@ -77,7 +67,12 @@ void main() {
     float dy = dep(tc + vec2(0.0, e.y)) - dep(tc - vec2(0.0, e.y));
     vec3 N = normalize(vec3(-dx * 8.0, -dy * 8.0, 1.0));       // screen y down: a nearer part below faces down
     vec3 L = normalize(vec3(light, 0.3));
-    float near = ring(tc, fv, 6.0);                             // under 1 near her contour
+    vec2 q = (fv + pad) / (1.0 + 2.0 * pad);                    // over the quad: where her rings are
+    vec4 rings = texture(tm, q);
+    // rings.frag writes alpha 1: none (not drawn yet in a first frame, or lost with the graphics) is her without her
+    // rim, glow and shadow, as a ring of 0 would put her rim over all of her
+    float ready = rings.a;
+    float near = mix(1.0, rings.r, ready);                      // under 1 near her contour
     float silhouette = her * (1.0 - smoothstep(0.6, 0.98, near));       // her outer contour alone
     // k*k*k, no power function: where her depth is flat k is 0, and a GLES driver may compute a power as
     // exp2(3*log2(0)), not-a-number, drawn black (revisor, 31 Dec)
@@ -92,9 +87,9 @@ void main() {
     float volume = 1.0 + 0.10 * (dot(N, L) - 0.2) * her * (1.0 - silhouette);   // her skin's own colour kept
     vec3 portrait = clamp(o.rgb, 0.0, 1.0) * exposure * volume + rim;
 
-    float halo = ring(tc, fv, 28.0) * 0.6 + ring(tc, fv, 60.0) * 0.4;           // her shape, spread wide
+    float halo = rings.g * ready;                                               // her shape, spread wide
     vec2 drop = vec2(-light.x, -light.y) * texel * 26.0;                        // her shadow away from her light
-    float shade = ring(tc - drop, fv - drop / vis * zoom, 10.0);
+    float shade = texture(tm, q - drop / vis * zoom / (1.0 + 2.0 * pad)).b * ready;
     vec3 ground = bg.rgb * (1.0 - shadowOpacity * shade * reach) + glowColor.rgb * glowAmount * halo * reach * (1.0 - shade * 0.5);
 
     vec3 col = mix(ground, portrait, her);

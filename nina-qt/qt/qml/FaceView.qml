@@ -387,6 +387,27 @@ Item {
         Frame { id: blink; source: face.frame("blink"); opacity: face.wBlink }
         Frame { id: depth; source: face.frame("depth"); visible: false }
     }
+    // her rings (rings.frag), drawn again only when her persona or her film's layout changes: at rest, not each frame
+    ShaderEffect {
+        id: rings
+        anchors.fill: film
+        anchors.margins: -face.border
+        property var td: depth
+        property real zoom: 1.05                          // her zoom at rest (her breathing moves face.zoom each frame)
+        property vector2d vis: Qt.vector2d(film.vis.width, film.vis.height)
+        property vector2d org: Qt.vector2d(film.org.x, film.org.y)
+        property vector2d pad: Qt.vector2d(film.width > 0 ? face.border / film.width : 0, film.height > 0 ? face.border / film.height : 0)
+        property vector2d texel: Qt.vector2d(1 / Math.max(1, depth.implicitWidth), 1 / Math.max(1, depth.implicitHeight))
+        fragmentShader: "qrc:/qt/qml/Nina/shaders/rings.frag.qsb"
+    }
+    ShaderEffectSource {
+        id: ringsMap
+        objectName: "face-rings"
+        sourceItem: rings
+        hideSource: true
+        visible: false
+        smooth: true
+    }
     ShaderEffect {
         id: gl
         objectName: "face-gl"
@@ -404,6 +425,7 @@ Item {
         property var t3: blink.there ? blink : base
         property var t4: smile.there ? smile : base
         property var td: depth
+        property var tm: ringsMap
         property real w1: talkA.there ? face.wTalkA : 0
         property real w2: talkB.there ? face.wTalkB : 0
         property real w3: blink.there ? face.wBlink : 0

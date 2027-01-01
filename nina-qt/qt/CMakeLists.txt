@@ -138,7 +138,7 @@ qt_add_qml_module(ninaview
     qml/OnYourPhone.qml
 )
 # her face's shaders (FaceView: a grid her depth map turns, her frames on it) and her chat's fade (Chat), compiled to .qsb at build
-qt_add_shaders(ninaview "ninaview_shaders" PREFIX "/qt/qml/Nina" FILES shaders/face.vert shaders/face.frag shaders/chat.frag)
+qt_add_shaders(ninaview "ninaview_shaders" PREFIX "/qt/qml/Nina" FILES shaders/face.vert shaders/face.frag shaders/rings.frag shaders/chat.frag)
 target_include_directories(ninaview PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(ninaview PUBLIC NINA_ASSETS_DIR="${NINA_ASSETS_DIR}"
   NINA_PROTO="${CMAKE_CURRENT_SOURCE_DIR}/proto/panel.proto")
@@ -317,6 +317,15 @@ add_test(NAME qml COMMAND tst_qml)
 add_test(NAME shaders_plain COMMAND ${CMAKE_COMMAND} -DQSB=$<TARGET_FILE:Qt6::qsb> -DDIR=${CMAKE_CURRENT_BINARY_DIR}/.qsb
          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders-plain.cmake)
 set_tests_properties(qml PROPERTIES ENVIRONMENT "${TEST_ENV}")
+# her rings (tests-gpu/tst_rings.cpp) on a GPU: the software renderer above runs no shader; a machine without one skips
+option(NINA_QT_GPU_TESTS "tests that draw on a GPU (offscreen, Qt's RHI)" OFF)
+if(NINA_QT_GPU_TESTS)
+  qt_add_executable(tst_rings tests-gpu/tst_rings.cpp)
+  target_link_libraries(tst_rings PRIVATE ${NINA_LINK} Qt6::Test Qt6::Quick)
+  target_compile_definitions(tst_rings PRIVATE FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  add_test(NAME rings COMMAND tst_rings)
+  set_tests_properties(rings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=rhi")
+endif()
 
 # the typed messages read and written as protojson by the gRPC port: fsttm-live's fixtures, typed and back, the same
 if(NINA_QT_GRPC)
