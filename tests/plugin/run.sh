@@ -22,13 +22,18 @@ mkdir -p "$run/share/fonts/truetype"
 for font in "${libs##*:}"/../../share/fonts/truetype/dejavu/* "$PWD"/../*roboto_flex/file/RobotoFlex.ttf; do
     [ ! -f "$font" ] || ln -s "$font" "$run/share/fonts/truetype/"
 done
+# Fontconfig reads the host's /etc/fonts unless told otherwise, and there a missing family falls back to whatever the host has:
+# the pinned sysroot's rules (hinting and the rest, as on Ubuntu), only the fonts named here, and its cache in the test's folder.
+fc="$TEST_TMPDIR/fontconfig"
+mkdir -p "$fc"
+printf '<fontconfig><include>%s</include><dir>%s</dir><cachedir>%s</cachedir></fontconfig>\n' "${libs##*:}/../../../etc/fonts/conf.d" "$run/share/fonts/truetype" "$fc/cache" >"$fc/fonts.conf"
 shift
 for file; do
     shift
     case $file in /*) ;; *) file=$PWD/$file ;; esac
     set -- "$@" "$file"
 done
-timeout "${DRIVE_SECONDS:-270}" env -i TZ=UTC HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
+timeout "${DRIVE_SECONDS:-270}" env -i FONTCONFIG_FILE="$fc/fonts.conf" TZ=UTC HOME="$TEST_TMPDIR" XDG_CACHE_HOME="$TEST_TMPDIR" LC_ALL=C.UTF-8 LD_LIBRARY_PATH="${LIBS_BESIDE:+$LIBS_BESIDE:}$libs" \
     QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINEPROCESS_PATH="$run/web-process" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_FONTDIR="$run/share/fonts/truetype" XDG_DATA_HOME="$run/share" \
     PIPEWIRE_MODULE_DIR="$pw/pipewire-0.3" SPA_PLUGIN_DIR="$pw/spa-0.2" \
     PIPEWIRE_CONFIG_DIR="$pw/../../share/pipewire" PIPEWIRE_RUNTIME_DIR="$run" \
