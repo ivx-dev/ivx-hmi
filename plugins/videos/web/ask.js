@@ -25,3 +25,12 @@ export function kept(trouble) {
 export function saying(trouble, asking) {
     return trouble === Deaf && !asking ? Retry : trouble
 }
+
+// cardLook: Home's card, the button and the line, while it is pressed (goes) and the car lets films be shown. While
+// YouTube does not answer and nothing plays, it is neither "pause" nor "loading…": nothing loads and nothing plays (2
+// January 2027, offline: a press gave a pause button and "loading…" on Home, and the line that said why was gone). Its
+// button then asks once more. loading: the page's own reading (a press, a wish) before any answer.
+export function cardLook(goes, loading, trouble, playing, line) {
+    const deaf = trouble === Deaf && !playing
+    return {act: goes && !deaf ? "pause" : "play", line: !deaf && loading ? "loading…" : line}
+}

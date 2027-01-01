@@ -9,7 +9,7 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
 const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
-const {Deaf, unanswered, saying, kept} = await import("./ask.js")
+const {Deaf, unanswered, saying, kept, cardLook} = await import("./ask.js")
 dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
@@ -174,8 +174,9 @@ function show() {
     }
     if (small) {
         main.style.height = card && on && ivx.typing ? Math.round(Math.min(innerWidth, 356) * 200 / 356) + "px" : "0"
-        ivx.look({act: !chosen ? "" : goes() && !waits() ? "pause" : "play", on: goes(), off: !ivx.available || !ivx.typing,
-                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : loads() ? "loading…" : told() || name || "Nina's own films"})
+        const look = cardLook(goes() && !waits(), loads(), trouble, playing, told() || name || "Nina's own films")
+        ivx.look({act: !chosen ? "" : look.act, on: goes(), off: !ivx.available || !ivx.typing,
+                  line: !chosen ? "none is set up in this car" : !ivx.typing ? "while the car is parked" : look.line})
     } else {
         ivx.look({line: !chosen ? "No film is set up in this car" : !ivx.typing ? "Films are shown while the car is parked" : told()})     // while it loads the player says so itself
     }
@@ -187,6 +188,13 @@ const waits = () => small && held !== "" && unseen && !document.hidden      // s
 // The one button. What the person paused in the player itself stays in its place.
 ivx.addEventListener("act", () => {
     if (goes() && waits()) return
+    if (goes() && trouble === Deaf && !playing && card) {     // its button said play: asked once more, still said
+        const was = trouble
+        open()
+        trouble = kept(was)
+        start = anew = on = true
+        return show()
+    }
     if (goes()) {
         on = start = false
         asked = 0
