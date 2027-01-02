@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
     }
     std::puts("PASS a caller is its unit; the installed plugins and the table decide who may ask");
 
+    // ---- VAL-IT28 (wrong peer; malformed packets are "What a client can get wrong" below).
     // ---- The product: this process is no known unit, whatever it says.
     {
         Service real(argv[2], root);

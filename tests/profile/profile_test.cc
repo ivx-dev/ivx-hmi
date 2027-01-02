@@ -6,7 +6,7 @@
 // generation". The ruling (ivx s-fd30baf8): one profile, the account's; every start takes it; a switch is an
 // operation only. Here: PR-01 a switch from the epoch seen, kept before it is told; PR-02 another epoch or a name that
 // is no folder's changes nothing; PR-03 every start takes the account's, at an epoch never given before; PR-04 an
-// epoch that cannot be kept is no switch.
+// epoch that cannot be kept is no switch. VAL-IT34: PR-04, the switch whose own write fails.
 #include "NodeRef.hh"
 #include "TipcMux.hh"
 #include "lib/ProfilePlugin.hh"

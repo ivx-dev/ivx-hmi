@@ -239,6 +239,7 @@ int main(int argc, char** argv) {
     CHECK(step(-1));  // the user's master volume, L7 -> AUD
     CHECK(wait([&] { return settled() && near(aud.baseGain(), 0.45); }));
     CHECK(volumeText() == "45%" && near(radio.gain(), 0.45 * 0.25));  // the control shows the base
+    // VAL-IT04 (the volume): a level that no one has confirmed is not shown.
     // Two quick steps before any confirmation both count (AUD steps from its target).
     sim.hold(true);
     CHECK(step(-1) && step(-1));

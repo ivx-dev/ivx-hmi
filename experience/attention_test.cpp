@@ -3,6 +3,8 @@
 // EXP-T14: "Previous activity terminated while modal active": "Safe native fallback, not invalid return target".
 // EXP-T34: "Background notice flood": "Bounded, coalesced or expired queue; cancellation/call path responsive".
 // EXP-T35: "Policy with unknown priority/class": "Config rejected; reviewed fallback remains".
+// VAL-IT27 (ivx-docs IVX-VAL v0.2): "Equal-rank sources with different local counters, duplicates and session resets.
+// Permute within a cut and across cuts": seeded() below; flood() and sources() are its hand-written halves.
 // The policy alone: no plugin, no screen and no call is behind it.
 #include "Attention.h"
 
@@ -255,6 +257,118 @@ static void orders() {
     std::puts("PASS 5.1 the order in which sources are heard does not matter, and a recorded cut chooses the same");
 }
 
+// Three sources of one rank, each with its own counter, say, repeat, end and start anew in an order that a seed gives.
+// What is in front at each tick is what 5.1 says of the model of what they hold: the incumbent's activity, else the lowest
+// source, then the lowest claim. `turns` shuffles only whose turn it is between two ticks: the cuts are the same.
+static std::string run(unsigned seed, unsigned turns, int& overflows, int& ties) {
+    std::mt19937 any(seed), turn(turns);
+    const std::vector<std::string> names{"a", "b", "c"}, activities{"radio", "map", "places"};
+    auto even = reviewed();
+    for (const auto& name : names) even.sources[name] = {"playing"};
+    Rig r;
+    CHECK(r.a.policy(even).empty());
+    struct Model {
+        std::map<std::string, std::string> claims;  // id -> activity
+        bool whole = true;
+        uint64_t read = 0;                     // the last sequence that was taken up
+        std::vector<Attention::Event> said;        // in this session
+    };
+    std::map<std::string, Model> model;
+    for (const auto& name : names) r.begin(name);
+    std::string incumbent, trace;
+    for (int cut = 0; cut < 200; ++cut) {
+        // What each does until the next tick: decided first, so that the order between them is free.
+        std::vector<std::vector<unsigned>> does(names.size());
+        for (auto& one : does)
+            for (unsigned n = any() % 6; n; --n) one.push_back(unsigned(any()));
+        std::vector<size_t> order;
+        for (size_t s = 0; s < names.size(); ++s) order.insert(order.end(), does[s].size(), s);
+        std::shuffle(order.begin(), order.end(), turn);
+        std::vector<size_t> next(names.size());
+        for (const auto s : order) {
+            const auto& name = names[s];
+            auto& m = model[name];
+            const unsigned what = does[s][next[s]++];
+            const auto id = std::to_string((what >> 8) % 11);  // more ids than a source may hold
+            const auto activity = activities[(what >> 16) % activities.size()];
+            const auto kind = what % 16;
+            if (kind == 0) {  // it starts anew; what it said before comes late
+                const auto old = m.said;
+                const auto session = r.session[name];
+                r.begin(name);
+                m = {};
+                CHECK(r.session[name] > session);
+                for (const auto& e : old) CHECK(r.a.event(e) == Took::Old);
+                if (!incumbent.empty() && r.a.front().source == name) CHECK(!r.a.holds());  // no stale grant
+            } else if (kind == 1 && !m.said.empty()) {  // one of them again
+                const auto& e = m.said[(what >> 4) % m.said.size()];
+                CHECK(r.a.event(e) == (e.sequence <= m.read ? Took::Repeated : Took::Gap));
+            } else if (kind == 2 && !m.whole) {  // it says all it claims anew
+                CHECK(r.a.snapshot(name, r.session[name], r.sequence[name], {{id, activity, "playing", "", r.now + 100000}}));
+                m.claims = {{id, activity}};
+                m.whole = true;
+                m.read = r.sequence[name];
+            } else {
+                const bool ends = kind < 6;
+                const Attention::Event e{name, r.session[name], ++r.sequence[name], ends,
+                                         {id, ends ? "" : activity, ends ? "" : "playing", "", ends ? 0 : r.now + 100000}};
+                const auto took = r.a.event(e);
+                m.said.push_back(e);
+                if (m.whole) m.read = e.sequence;
+                if (!m.whole) CHECK(took == Took::Gap);
+                else if (!ends && !m.claims.count(id) && m.claims.size() >= Attention::Each) {
+                    CHECK(took == Took::Full);
+                    m.claims.clear();
+                    m.whole = false;
+                    ++overflows;
+                } else {
+                    CHECK(took == Took::Taken);
+                    if (ends) m.claims.erase(id);
+                    else m.claims[id] = activity;
+                }
+            }
+        }
+        std::string winner, by, claim;
+        size_t eligible = 0, sourcesThere = 0;
+        for (const auto& [name, m] : model) {
+            eligible += m.claims.size();
+            sourcesThere += !m.claims.empty();
+        }
+        for (const bool stays : {true, false}) {
+            for (const auto& [name, m] : model)  // both maps are in the order of bytes
+                for (const auto& [id, activity] : m.claims)
+                    if (winner.empty() && (!stays || activity == incumbent)) winner = activity, by = name, claim = id;
+        }
+        const auto front = r.a.tick();
+        CHECK(r.a.cut().claims.size() == eligible && eligible <= Attention::Sources * Attention::Each);  // bounded
+        const auto again = Attention::choose(r.a.cut());  // the recorded cut, replayed
+        CHECK(again.activity == front.activity && again.source == front.source && again.claim == front.claim && r.a.holds());
+        if (!winner.empty()) CHECK(front.activity == winner && front.source == by && front.claim == claim);
+        else CHECK(front.claim.empty());  // nobody claims it: Home, or back
+        ties += sourcesThere > 1;
+        incumbent = front.activity;
+        trace += front.activity + '|' + front.source + '|' + front.claim + ';';
+        // What is taken back after the choice is fenced at once.
+        if (!front.claim.empty() && any() % 4 == 0) {
+            CHECK(r.a.event({by, r.session[by], ++r.sequence[by], true, {claim, "", "", "", 0}}) == Took::Taken);
+            model[by].claims.erase(claim);
+            model[by].read = r.sequence[by];
+            CHECK(!r.a.holds());
+        }
+    }
+    return trace;
+}
+
+static void seeded() {
+    int overflows = 0, ties = 0;
+    for (unsigned seed = 1; seed <= 50; ++seed) {
+        const auto first = run(seed, 1, overflows, ties);
+        for (unsigned turns = 1; turns <= 4; ++turns) CHECK(run(seed, turns, overflows, ties) == first);  // also the same seed again
+    }
+    CHECK(overflows > 100 && ties > 1000);
+    std::puts("PASS VAL-IT27 equal ranks, interleaved by a seed with repeats and new sessions: the winner of 5.1, the same again, bounded, nothing stale");
+}
+
 int main() {
     interrupted();
     back();
@@ -262,4 +376,5 @@ int main() {
     policy();
     sources();
     orders();
+    seeded();
 }

@@ -238,7 +238,7 @@ int main(int, char** argv) {
     CHECK(profile("anna") == FM_REASON_REFUSED);
     std::puts("PASS SEC-T02 (half) a request that names a profile in its payload is refused, and whose presets stays");
 
-    // ---- INF-T14: an old completion after a switch, and a save that fails.
+    // ---- VAL-IT34 and INF-T14: an old completion after a switch, and a save that fails.
     const uint64_t seen = now().tuning;  // a save asked while anna's were in use ...
     const std::string annas = read(state + "/fm-radio/profiles/anna/settings");
     switchTo("ben");

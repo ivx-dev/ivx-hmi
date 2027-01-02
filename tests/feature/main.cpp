@@ -67,6 +67,7 @@ int main(int argc, char** argv) {
 
     CHECK(QTest::qWaitFor([&] { return availability == QList<bool>{true}; }, 1000));
     now = 101;
+    // VAL-IT31 (its revisions): a state of an older revision is not shown.
     auto stale = snapshot;
     stale.stream_sequence++;
     stale.frequency_hz = 99500000;

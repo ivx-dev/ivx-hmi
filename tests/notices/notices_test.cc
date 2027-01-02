@@ -132,7 +132,7 @@ int main(int, char** argv) {
 
     CHECK(ids() == "" && next() == "-" && std::string(now().profile) == "default");
 
-    // INF-T15, its first half: the presenter defers it past its expiry; asked then, nothing; and the state has it no more.
+    // VAL-IT34 (its expired notice). INF-T15, its first half: the presenter defers it past its expiry; asked then, nothing; and the state has it no more.
     CHECK(publish(notice("soon", "test", "soon", 300)) == ok && ids() == "soon" && next() == "soon");
     sleep_for(milliseconds(600));  // deferred: driving, or another is shown
     CHECK(next() == "-" && ids() == "");

@@ -257,7 +257,7 @@ public:
         CHECK(stays("100.9 MHz"));
         std::puts("PASS a repeated turn sends nothing and moves nothing");
 
-        // Unconfirmed: accepted by the radio, no effect observed.
+        // VAL-IT04. Unconfirmed: accepted by the radio, no effect observed.
         ivx_dial::withhold_effects();
         wheel(1);
         shell = ivx_dial::shell();
@@ -270,6 +270,7 @@ public:
         shell = ivx_dial::shell();
         CHECK(shell.phase == system_ivxapi_Phase_Phase_UNCONFIRMED && !shell.pending);
         CHECK(settle("Unavailable"));
+        CHECK(ivx_dial::tunes() == 3);  // and it is not sent again
         std::puts("PASS an unconfirmed request withdraws the station and never shows the requested one");
         return 0;
     }

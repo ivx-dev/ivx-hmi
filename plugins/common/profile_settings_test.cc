@@ -1,13 +1,16 @@
 // INF-T14 (IVX-INF, its table): "Fail a settings save, switch profiles and inject an old completion | Prior committed
 // value survives. Zero cross-profile changes or disclosures." Of ProfileSettings.h. A save here is made while it is asked
 // for, so the old completion is the old request: one made at a revision before the switch, arriving after it.
+// VAL-IT34, "fail a settings write during profile switch": these, and the write that stops in its middle.
 #include "ProfileSettings.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <csignal>
 #include <fstream>
 #include <iterator>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -44,6 +47,19 @@ int main() {
     CHECK(s.set(with(0, "Hey"), at) == P::Set::NotKept && s.now().heat == 3 && text(anna) == committed && s.revision() == at);
     CHECK(::rmdir((anna + ".new").c_str()) == 0);
     std::puts("PASS INF-T14 a failed save: the prior committed value survives, in the process and on its storage");
+
+    // A write that stops in its middle, as on a full storage: this process may make no file longer than a few bytes.
+    rlimit whole{};
+    CHECK(::getrlimit(RLIMIT_FSIZE, &whole) == 0 && std::signal(SIGXFSZ, SIG_IGN) != SIG_ERR);
+    const rlimit cut{committed.size() - 4, whole.rlim_max};
+    std::fflush(stdout);
+    CHECK(::setrlimit(RLIMIT_FSIZE, &cut) == 0);
+    const auto done = s.set(with(0, "Goodbye, Anna"), at);
+    CHECK(::setrlimit(RLIMIT_FSIZE, &whole) == 0);
+    CHECK(done == P::Set::NotKept && s.now().heat == 3 && !std::strcmp(s.now().greeting, "Hi Anna") && s.revision() == at);
+    CHECK(text(anna) == committed && ::access((anna + ".new").c_str(), F_OK) != 0);
+    CHECK(P("seat", "anna").now().heat == 3 && !std::strcmp(P("seat", "anna").now().greeting, "Hi Anna"));
+    std::puts("PASS VAL-IT34 a write cut in its middle: the profile stays whole, no half of the new values on storage or in the process");
 
     // A request made for Anna, and then Ben's profile chosen before it arrives.
     const auto annas = s.revision();

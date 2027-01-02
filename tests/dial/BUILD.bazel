@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:qt.bzl", "qt_build")
 
@@ -9,6 +9,14 @@ cc_library(
     testonly = True,
     srcs = ["bridge.cc"],
     hdrs = ["bridge.hh"],
+    deps = ["@ivx//sitl/native:rig"],
+)
+
+# VAL-IT28 and VAL-IT32 at the same composition's provider (gate.cc; tests/GATE.md).
+cc_test(
+    name = "gate_test",
+    size = "small",
+    srcs = ["gate.cc"],
     deps = ["@ivx//sitl/native:rig"],
 )
 
