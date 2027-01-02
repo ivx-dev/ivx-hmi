@@ -1,6 +1,6 @@
 name: narration
 id: 15                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.1             # Nina says the same (nina-car core/carcore/narrationcard.go)
+version: 0.1.2             # Nina says the same (nina-car core/carcore/narrationcard.go)
 category: skills
 description: what Nina did, and why
 avatar: avatar.webp

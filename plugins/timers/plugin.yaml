@@ -1,6 +1,6 @@
 name: timers
 id: 12                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.1             # Nina says the same (nina-car core/carcore/timerscard.go)
+version: 0.1.2             # Nina says the same (nina-car core/carcore/timerscard.go)
 category: skills
 description: timers that Nina sets and rings
 avatar: avatar.webp

@@ -1,6 +1,6 @@
 name: routines
 id: 14                     # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.1.0             # Nina says the same (nina-car core/carcore/routinescard.go)
+version: 0.1.1             # Nina says the same (nina-car core/carcore/routinescard.go)
 category: skills
 description: what Nina does by herself at a time that you say
 avatar: avatar.webp

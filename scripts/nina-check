@@ -10,18 +10,26 @@
 set -eu
 cd "$(dirname "$0")/.."
 case ${2:-} in */*) outside=$(cd "$2" && pwd); export outside; set -- "$1" ;; esac  # plugins/build-rules reads it too
+# The version that the running plugin says of itself (impl/, its Identity) is its plugin.yaml's.
+version_said() {
+    has=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' "$1/plugin.yaml" | head -1)
+    says=$(grep -hA1 -E 'Identity( me)?\{tipc_instance' "$1"/apps/*/impl/*.cc 2>/dev/null | sed -n 's/.*start, *"\([0-9.]*\)".*/\1/p' | sort -u)
+    [ -z "$says" ] || [ "$says" = "$has" ] || { echo "$1: plugin.yaml has version $has, and the running plugin says $says" >&2; return 1; }
+}
+bad=0
+[ $# -gt 0 ] || for d in plugins/*/plugin.yaml; do version_said "${d%/plugin.yaml}" || bad=1; done
 # shellcheck disable=SC2046  # package names
 [ $# -gt 0 ] || set -- $(for d in plugins/*/nina tests/plugins/*/nina; do basename "$(dirname "$d")"; done | grep -vx template)
 . scripts/nina-tools.sh
 programs nina-plugin-check
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
-bad=0
 for package; do
     at=$(folder "$package")
     unpack "$package" "$tmp"
     grep -q '^form: [0-9]' "$at/nina/tools.yaml" ||
         { echo "$at/nina/tools.yaml does not say its form (plugins/common/README.md)" >&2; bad=1; }
+    version_said "$at" || bad=1
     readable "$package" "$tmp" || { echo "Nina would not take $package" >&2; bad=1; }
     [ ! -d "$at/nina/rules" ] || plugins/build-rules --check "$package" || bad=1
 done
