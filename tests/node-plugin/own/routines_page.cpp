@@ -45,11 +45,20 @@ int main(int argc, char** argv) {
        ".reduce((t, v, i) => t + v * [.2126, .7152, .0722][i], 0); const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return ((x + .05) / (y + .05)).toFixed(2) }, 1)");
     js("(globalThis.ground = () => { const d = globalThis.probe ??= document.body.appendChild(document.createElement('i')); d.style.background = 'var(--ivx-bg)'; return getComputedStyle(d).backgroundColor }, 1)");
     const QString read = "ratio(getComputedStyle(" + what + ").color, ground())";
+    // One that is off is read too: its words as they are seen, what is above them in the page fading them counted in.
+    js("(globalThis.seen = e => { let o = 1; for (let p = e; p; p = p.parentElement) o *= getComputedStyle(p).opacity; const rgb = s => s.match(/[\\d.]+/g).slice(0, 3).map(Number), g = rgb(ground());"
+       " return ratio(`rgb(${rgb(getComputedStyle(e).color).map((v, i) => v * o + g[i] * (1 - o))})`, ground()) }, 1)");
+    const auto offRead = [&] {
+        const auto name = js("seen(" + in(1, ".n") + ")"), does = js("seen(" + in(1, ".w") + ")"), weight = js("getComputedStyle(" + in(1, ".n") + ").fontWeight");
+        const bool so = js(rows + "?.[1]?.className") == "off" && name.toDouble() >= 4.5 && does.toDouble() >= 4.5 && weight == "400";
+        if (!so) qCritical() << "the row that is off" << name << does << weight;
+        return so;
+    };
     CHECK(core.ask("room routines two_thirds") == "ok" && says("innerWidth", "908"));
-    CHECK(says(hue, "rgb(147, 161, 161) #93a1a1") && js(read).toDouble() >= 5.6 && core.ask("grab routines routines-night") == "ok");
-    CHECK(core.ask("mode day") == "ok" && says(hue, "rgb(7, 54, 66) #073642") && js(read).toDouble() >= 12 && core.ask("grab routines routines-day") == "ok");
+    CHECK(says(hue, "rgb(147, 161, 161) #93a1a1") && js(read).toDouble() >= 5.6 && offRead() && core.ask("grab routines routines-night") == "ok");
+    CHECK(core.ask("mode day") == "ok" && says(hue, "rgb(7, 54, 66) #073642") && js(read).toDouble() >= 12 && offRead() && core.ask("grab routines routines-day") == "ok");
     CHECK(core.ask("mode night") == "ok" && says(hue, "rgb(147, 161, 161) #93a1a1"));
-    std::puts("PASS RO-09 day and night: Live's list in the car's palettes, its words read on their ground");
+    std::puts("PASS RO-09 day and night: Live's list in the car's palettes, its words read on their ground, those of one that is off too");
 
     js(in(0, "button") + ".click()");
     CHECK(says(cell(0, "button"), "off") && core.says("routines", "routines.line", "1 on of 3"));
