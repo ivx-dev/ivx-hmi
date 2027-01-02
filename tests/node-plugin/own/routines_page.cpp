@@ -48,6 +48,12 @@ int main(int argc, char** argv) {
     // One that is off is read too: its words as they are seen, what is above them in the page fading them counted in.
     js("(globalThis.seen = e => { let o = 1; for (let p = e; p; p = p.parentElement) o *= getComputedStyle(p).opacity; const rgb = s => s.match(/[\\d.]+/g).slice(0, 3).map(Number), g = rgb(ground());"
        " return ratio(`rgb(${rgb(getComputedStyle(e).color).map((v, i) => v * o + g[i] * (1 - o))})`, ground()) }, 1)");
+    // The second line of one that is on, as it is seen: Live's page fades it.
+    const auto onRead = [&] {
+        const auto does = js("seen(" + in(0, ".w") + ")");
+        qInfo() << "the second line of a row that is on" << does;
+        return js(rows + "?.[0]?.className") != "off" && does.toDouble() >= 4.5;
+    };
     const auto offRead = [&] {
         const auto name = js("seen(" + in(1, ".n") + ")"), does = js("seen(" + in(1, ".w") + ")"), weight = js("getComputedStyle(" + in(1, ".n") + ").fontWeight");
         const bool so = js(rows + "?.[1]?.className") == "off" && name.toDouble() >= 4.5 && does.toDouble() >= 4.5 && weight == "400";
@@ -55,10 +61,10 @@ int main(int argc, char** argv) {
         return so;
     };
     CHECK(core.ask("room routines two_thirds") == "ok" && says("innerWidth", "908"));
-    CHECK(says(hue, "rgb(147, 161, 161) #93a1a1") && js(read).toDouble() >= 5.6 && offRead() && core.ask("grab routines routines-night") == "ok");
-    CHECK(core.ask("mode day") == "ok" && says(hue, "rgb(7, 54, 66) #073642") && js(read).toDouble() >= 12 && offRead() && core.ask("grab routines routines-day") == "ok");
+    CHECK(says(hue, "rgb(147, 161, 161) #93a1a1") && js(read).toDouble() >= 5.6 && onRead() && offRead() && core.ask("grab routines routines-night") == "ok");
+    CHECK(core.ask("mode day") == "ok" && says(hue, "rgb(7, 54, 66) #073642") && js(read).toDouble() >= 12 && onRead() && offRead() && core.ask("grab routines routines-day") == "ok");
     CHECK(core.ask("mode night") == "ok" && says(hue, "rgb(147, 161, 161) #93a1a1"));
-    std::puts("PASS RO-09 day and night: Live's list in the car's palettes, its words read on their ground, those of one that is off too");
+    std::puts("PASS RO-09 day and night: Live's list in the car's palettes, its words read on their ground, the second line of one that is on and those of one that is off too");
 
     js(in(0, "button") + ".click()");
     CHECK(says(cell(0, "button"), "off") && core.says("routines", "routines.line", "1 on of 3"));

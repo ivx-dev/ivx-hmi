@@ -49,7 +49,7 @@ export const Rules = `
   .rwarn { background: var(--ivx-red) !important; color: var(--ivx-accent-text) !important; font-weight: 600; }
   .vl.stations .st, .vl.routines li, .vl.coming li, .vl.timers li, .vl.routines button { color: var(--ivx-text) !important; }
   .vl.routines li.off .txt { color: var(--ivx-muted) !important; opacity: 1 !important; }   /* off: its switch and muted words say it, and they are read */
-  .vl.routines li.off .w { opacity: 1 !important; } .vl.routines li.off .n { font-weight: 400 !important; }
+  .vl.routines .w { opacity: 1 !important; } .vl.routines li.off .n { font-weight: 400 !important; }   /* hers fades the second line: 4.08:1 at night */
   .vl.stations .fav { color: var(--ivx-text) !important; } .vl.stations .fav.on { color: var(--ivx-yellow) !important; }
   .vl.routines button.rm.sure { background: var(--ivx-red) !important; color: var(--ivx-accent-text) !important; }
   .wx { color: var(--ivx-text) !important; background: none !important; text-shadow: none !important; }`
