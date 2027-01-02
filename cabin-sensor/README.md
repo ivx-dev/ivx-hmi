@@ -88,7 +88,8 @@ bazel-bin/cabin-sensor/cabin-sensor-read --places cabin-sensor/config/places.con
 With scenes of your own: `person:1:10 still:1:120 silent:5 broken:5 empty:90`.
 
 Tests: `scripts/bazel test //cabin-sensor:all`. The fuzz run there is without sanitizers, which the pinned GCC does not have;
-`cabin-sensor/fuzz-sanitizers.sh` runs it with them under the host's clang.
+`cabin-sensor/fuzz-sanitizers.sh` runs it with them under the host's clang, and GitHub runs that nightly and when this folder
+changes (.github/workflows/fuzz.yml).
 
 ## With the board: what can only be seen there
 

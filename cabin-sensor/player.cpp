@@ -1,13 +1,15 @@
 // cabin-sensor-player: a board that is not there. Two pseudo-terminals in DIR, `commands` and `data`; the first takes the
 // configuration as the demo does, and once the sensor is started the second sends made-up frames, five a second.
 //
-//   cabin-sensor-player --places FILE --dir DIR [--now] [SCENE ...]
+//   cabin-sensor-player --places FILE --dir DIR [--now] [--mid] [--cut] [SCENE ...]
 //
 //   empty:SECONDS  person:PLACE:SECONDS  still:PLACE:SECONDS   still: seen in three frames every four seconds
 //   silent:SECONDS no frame                broken:SECONDS        frames cut, or with a length that lies
 //
 // The scenes run in turn, then the program ends; with none, each place has a person for a while, for ever. --now: begins
 // without waiting for the configuration.
+// --mid: the first bytes are the second half of a frame, as for a reader that comes in the middle of one. --cut: the last are the
+// first half of one, as when the board is pulled out.
 #include "MadeUp.h"
 #include "Settings.h"
 
@@ -93,7 +95,7 @@ int terminal(const std::string& link) {
 }
 
 int usage() {
-    std::fputs("usage: cabin-sensor-player --places FILE --dir DIR [--now] [empty:S | silent:S | broken:S | person:PLACE:S | still:PLACE:S ...]\n", stderr);
+    std::fputs("usage: cabin-sensor-player --places FILE --dir DIR [--now] [--mid] [--cut] [empty:S | silent:S | broken:S | person:PLACE:S | still:PLACE:S ...]\n", stderr);
     return 2;
 }
 
@@ -101,13 +103,15 @@ int usage() {
 
 int main(int argc, char** argv) {
     std::string places_file, dir;
-    bool now = false;
+    bool now = false, mid = false, cut = false;
     std::vector<Scene> scenes;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--places" && i + 1 < argc) places_file = argv[++i];
         else if (a == "--dir" && i + 1 < argc) dir = argv[++i];
         else if (a == "--now") now = true;
+        else if (a == "--mid") mid = true;
+        else if (a == "--cut") cut = true;
         else {
             Scene s;
             std::istringstream in(a);
@@ -195,6 +199,10 @@ int main(int argc, char** argv) {
         if (!board.started) continue;
         if (!running) {
             running = true;
+            if (mid) {
+                const made_up::Bytes whole = made_up::frame(0, {});
+                if (write(data, whole.data() + whole.size() / 2, whole.size() - whole.size() / 2) < 0) std::perror("data");
+            }
             scene_end = Clock::now() + std::chrono::milliseconds(static_cast<long>(scenes[0].seconds * 1000));
         }
         if (Clock::now() >= scene_end) {
@@ -224,6 +232,11 @@ int main(int argc, char** argv) {
             if (n <= 0) break;
             at += static_cast<std::size_t>(n);
         }
+    }
+    if (cut) {
+        const made_up::Bytes whole = made_up::frame(++number, person(settings.places.front(), 8, 0.6));
+        if (write(data, whole.data(), whole.size() / 2) < 0) std::perror("data");
+        usleep(500000);  // read before the port goes: what is not read then is lost with it
     }
     unlink((dir + "/commands").c_str());
     unlink((dir + "/data").c_str());

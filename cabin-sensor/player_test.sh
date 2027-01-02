@@ -45,6 +45,32 @@ grep -q '^well=yes 1=somebody,sure=[0-9.]*s,moves=no' said || fail "no stillness
 ! grep -vE '^(frames=[0-9]+ broken=[0-9]+|data: .*)$' errors || fail "something else on stderr"
 wait "$p" || fail "the player ended badly"
 
+# The board is pulled out in the middle of a frame and comes back, and the reader comes to it in the middle of another: it says
+# that it does not know, opens the port and configures the board anew, and takes the first whole frame. Nothing of the half
+# frame of before is left to spoil it (broken=0).
+"$player" --places places --dir . --cut person:1:3 > player.log 2>&1 &
+p=$!; running=$p
+n=0; until [ -e data ] && [ -e commands ]; do n=$((n + 1)); [ $n -lt 100 ] || exit 1; sleep 0.1; done
+"$reader" --places places --data data --commands commands --config "$cfg" --for 18 --frames > said 2> errors &
+r=$!; running="$p $r"
+wait "$p" || fail "the player ended badly"
+sleep 3
+"$player" --places places --dir . --mid person:2:15 > player.log 2>&1 &
+p=$!; running="$p $r"
+wait "$r" || fail "the reader ended badly"
+kill "$p" 2>/dev/null || :
+wait "$p" || :
+sed 's/,[^ ]*//g' said | uniq > states
+# What else is said between these three depends on when the lines fall; these come in this order.
+awk '/^well=yes 1=somebody/ && at == 0 {at = 1}
+     /^well=no 1=not-known 2=not-known$/ && at == 1 {at = 2}
+     /^well=yes .* 2=somebody$/ && at == 2 {at = 3}
+     END {exit at != 3}' states || fail "not: somebody, not known, somebody at the other place"
+grep -q '^data: gone$' errors || fail "the gone port is not said"
+grep -q '^frames=' errors || fail "no count of the frames"
+! grep '^frames=' errors | grep -v ' broken=0$' || fail "a broken frame: what was half was not forgotten"
+echo "PASS the board goes and comes back"
+
 # A configuration that the board refuses: said, and no state but not known.
 "$player" --places places --dir . empty:9 > player.log 2>&1 &
 p=$!; running=$p
