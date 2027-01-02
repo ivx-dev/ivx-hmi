@@ -180,3 +180,28 @@ sh_test(
 )
 
 node_plugin("wifi", "Wifi")
+
+# The Wi-Fi's own test has a stand-in connman on the test's system bus, and so is not one of node_plugin's own (own/wifi_connman.cpp).
+_WIFI = [
+    ":wifi_connman_check",
+    "@pero_theia//platform/supervisor/main:supervisor",
+    "//audiod:ivx-audiod-fixture",
+    ":core_host",
+    "@wifi//:wifi.tar",
+    "@wifi//apps/WifiPlugin/main:wifi",
+    "@wifi//:config/wifi.json",
+    "wifi_standin.py",
+]
+
+sh_test(
+    name = "wifi_connman_test",
+    size = "medium",
+    srcs = ["//tests/plugin:run.sh"],
+    args = ["$(rootpath %s)" % part for part in _WIFI],
+    data = _WIFI + [
+        "@noble_pipewire//:ROOT",
+        "@noble_pipewire//:runtime",
+        "@roboto_flex//file",
+    ],
+    tags = ["block-network", "resources:tipc:1"],
+)

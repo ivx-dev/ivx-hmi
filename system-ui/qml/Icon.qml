@@ -48,6 +48,7 @@ Canvas {
         case "person": ring(11, 7, 4); c.beginPath(); c.arc(11, 21, 8, 1.12 * Math.PI, 1.88 * Math.PI); c.stroke(); break
         case "book":line(11, 6, 11, 19); line(11, 6, 8, 4, 2, 4, 2, 17, 8, 17, 11, 19, 14, 17, 20, 17, 20, 4, 14, 4, 11, 6); break
         case "wrench": line(9, 13, 3.5, 18.5); c.beginPath(); c.arc(14, 8, 5.5, -0.25 * Math.PI + 0.55, 1.75 * Math.PI - 0.55); c.stroke(); line(17.9, 7, 14, 8, 15, 4.1); break
+        case "wifi": for (const r of [12, 8, 4]) { c.beginPath(); c.arc(11, 17, r, 1.25 * Math.PI, 1.75 * Math.PI); c.stroke() } dot(11, 17, 1.6); break
         case "back": line(14, 4, 7, 11, 14, 18); break
         case "left": line(4, 4, 4, 18); line(18, 11, 9, 11); line(13, 6.5, 8.5, 11, 13, 15.5); break
         case "right": line(18, 4, 18, 18); line(4, 11, 13, 11); line(9, 6.5, 13.5, 11, 9, 15.5); break

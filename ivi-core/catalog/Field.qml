@@ -6,7 +6,7 @@ import QtQuick as Q
 Q.Rectangle {
     id: field
     property string value
-    property string kind: "text"    // text, number, url, secret
+    property string kind: "text"    // text, number, url, secret; shown: a secret that the person asked to see
     property string hint
     property bool allowed: true
     readonly property bool _pictured: false     // a fill of its own (Words.qml)
@@ -32,7 +32,9 @@ Q.Rectangle {
         selectionColor: Look.accent
         font.pixelSize: Look.px(16)
         echoMode: field.kind === "secret" ? Q.TextInput.Password : Q.TextInput.Normal
-        inputMethodHints: field.kind === "number" ? Q.Qt.ImhFormattedNumbersOnly : field.kind === "url" ? Q.Qt.ImhUrlCharactersOnly : Q.Qt.ImhNone
+        // A secret stays one when it is shown: with these hints the keyboard has no voice key, and nobody hears while it is typed
+        inputMethodHints: field.kind === "secret" || field.kind === "shown" ? Q.Qt.ImhSensitiveData | Q.Qt.ImhNoPredictiveText | Q.Qt.ImhNoAutoUppercase
+                        : field.kind === "number" ? Q.Qt.ImhFormattedNumbersOnly : field.kind === "url" ? Q.Qt.ImhUrlCharactersOnly : Q.Qt.ImhNone
         onAccepted: focus = false
         onEditingFinished: if (field.allowed && text !== field.value) field.changed(text)
     }

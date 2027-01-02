@@ -49,6 +49,15 @@ Canvas {
         navigation: ["M20.5 3.5L13 20.5l-2-7.5-7.5-2z", ""],
         car: ["M5 11.5L7 5h10l2 6.5" + box(3, 11.5, 18, 6.5, 1.5) + "M6 18v2.5M18 18v2.5", round(7.5, 14.8, 0.4) + round(16.5, 14.8, 0.4)],
         mirrored: ["M12 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2" + box(15, 11, 6.5, 10, 1.5), ""],    // a phone and the car's screen
+        // Wi-Fi: the arcs that a signal of that strength reaches, from the dot up; `wifi` is all of them
+        wifi: ["M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0", round(12, 19.5, 1.4)],
+        wifi1: ["", round(12, 19.5, 1.4)],
+        wifi2: ["M8.8 16a5 5 0 0 1 6.4 0", round(12, 19.5, 1.4)],
+        wifi3: ["M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0", round(12, 19.5, 1.4)],
+        wifi4: ["M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0", round(12, 19.5, 1.4)],
+        lock: ["M8 11V8a4 4 0 0 1 8 0v3", box(5, 11, 14, 10, 2)],
+        eye: ["M2.5 12C5 7 8.5 5.5 12 5.5S19 7 21.5 12C19 17 15.5 18.5 12 18.5S5 17 2.5 12z", round(12, 12, 3)],
+        eye_off: ["M2.5 12C5 7 8.5 5.5 12 5.5S19 7 21.5 12C19 17 15.5 18.5 12 18.5S5 17 2.5 12zM4 4l16 16", ""],
         nina: [round(12, 12, 8), round(12, 12, 3)],     // her orb with its ring: a press that asks something of her
         app: [round(12, 12, 1.6), ""]
     })

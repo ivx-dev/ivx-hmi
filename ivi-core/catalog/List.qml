@@ -1,6 +1,6 @@
 import QtQuick as Q
 
-// Things: {key, name, words, time, mark, on, warn}, all but key and name as wanted. `on`: the one
+// Things: {key, name, words, time, mark, signs, on, warn}, all but key and name as wanted. `signs`: names of Symbol's, at the row's end. `on`: the one
 // that is, now. A thing is a card across the page, as Home's are; with `tiles` a tile, as her stations: as many beside
 // each other as fit. The item of a thing has the list's objectName, a dot and its key.
 Q.Flow {
@@ -41,7 +41,7 @@ Q.Flow {
             }
             Q.Column {
                 id: what
-                anchors { left: when.right; right: mark.left; rightMargin: Look.px(9); verticalCenter: parent.verticalCenter }
+                anchors { left: when.right; right: signs.left; rightMargin: Look.px(9); verticalCenter: parent.verticalCenter }
                 spacing: Look.px(2)
                 Words {    // on a tile the time is a line of its own
                     width: parent.width
@@ -68,6 +68,22 @@ Q.Flow {
                     _light: thing.modelData.warn ? Look.night.warn : Look.accentText
                     font.pixelSize: Look.px(list.tiles ? 11.3 : 14.1)
                     elide: Q.Text.ElideRight
+                }
+            }
+            Q.Row {
+                id: signs
+                anchors { right: mark.left; rightMargin: visible ? Look.px(9) : 0; verticalCenter: parent.verticalCenter }
+                spacing: Look.px(6)
+                visible: (thing.modelData.signs ?? []).length > 0
+                width: visible ? implicitWidth : 0
+                Q.Repeater {
+                    model: thing.modelData.signs ?? []
+                    Symbol {
+                        required property string modelData
+                        objectName: thing.objectName + "." + modelData
+                        kind: modelData
+                        color: thing.on ? Look.accentText : Look.second
+                    }
                 }
             }
             Pill {

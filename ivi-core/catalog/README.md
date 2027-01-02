@@ -29,9 +29,9 @@ Content {
 | `Switch`, `Toggle` | `on`: at once, or saved with its form | `toggled(on)` |
 | `Choice` | one of a few: `options` (words or `{key, text}`), `value` | `chosen(key)` |
 | `Slider` | `value`, `from`, `to`, `step`, `unit` | `moved(value)`, once, when the finger is lifted |
-| `Field` | `value`, `kind` (text, number, url, secret), `hint`, `allowed` (a panel gives it `model.typing`) | `changed(value)`, when the typing has ended |
+| `Field` | `value`, `kind` (text, number, url, secret; shown: a secret that is shown), `hint`, `allowed` (a panel gives it `model.typing`) | `changed(value)`, when the typing has ended |
 | `Pill` | a state beside a name: `text`, `tone` | |
-| `List` | `items` of `{key, name, words, time, mark, on, warn}`, `tiles`, `choosable` | `chosen(key)` |
+| `List` | `items` of `{key, name, words, time, mark, signs, on, warn}` (`signs`: names of `Symbol.qml`, at the row's end), `tiles`, `choosable` | `chosen(key)` |
 | `Image` | `from`: the plugin's resources or `data:`, never the network | |
 | `Code` | `rows`: a code to scan, a text of 0 and 1 per row | |
 | `Projection` | a phone's own picture (Android Auto, later CarPlay): `socket`, its plugin's frame socket; `generation`, the session's (0: none). Only in a full face: in a card or a simple face it does not connect and shows nothing (AA-T01). It shows a frame's crop, the video less the margins declared to the phone, or all of it. Frames of another generation are not shown; a touch on the picture goes back stamped with the generation shown, in the item's units across the picture. Its rules: `ivi-core/ProjectionSurface.h`; its test: `tests/catalog:projection_test` | `showing`, `picture` |
