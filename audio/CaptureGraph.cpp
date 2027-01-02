@@ -132,7 +132,9 @@ struct CaptureGraph::Impl {
         for (const auto id : closed) capture->closed(id);
 
         bool there = false;
-        for (const auto& [id, n] : nodes) there |= microphone(n.mediaClass);
+        // A virtual source inside the graph (the image's echo canceller for a call, Audio/Source/Internal) is held like any
+        // other, and is no microphone that is there: it stays when the real one is unplugged.
+        for (const auto& [id, n] : nodes) there |= microphone(n.mediaClass) && n.mediaClass != "Audio/Source/Internal";
         if (there) unplugged.reset();
         if (there && !device) {
             device = true;

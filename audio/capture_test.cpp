@@ -208,7 +208,7 @@ static void shut() {
 }
 
 static void standing() {  // AUD-T17 and T22 for the one that hears for its name: "without fresh activation"
-    const auto rules = CaptureConfig{{{"nina", {Purpose::Wake}}}, {"nina"}, false, 500};
+    const auto rules = CaptureConfig{{{"nina", {Purpose::Wake, Purpose::Speech}}}, {"nina"}, false, 500};
     struct Mic : Microphone {
         int closedAll = 0;
         void open(RouteId, const std::string&) override {}
@@ -224,14 +224,16 @@ static void standing() {  // AUD-T17 and T22 for the one that hears for its name
         return c;
     };
     const auto why = [](Capture& c) { return c.request("nina", Purpose::Wake).why; };
-    const auto kept = [](const Capture& c) { return Capture::Kept{c.state().muted, c.state().activated}; };
+    const auto said = [](Capture& c) { return c.request("nina", Purpose::Speech).why; };
+    const auto kept = [](const Capture& c) { return c.kept(); };
     auto c = life({});
     CHECK(why(*c) == Refusal::None);  // a car that has just started hears her name
     c->gone("nina");
     CHECK(why(*c) == Refusal::None);  // and hers is a start like another
-    for (const bool ring : {true, false}) {
-        if (ring) { c->call(CallPhase::Ringing, "a"); CHECK(c->activated("nina") == Refusal::InCall); c->call(CallPhase::None); }
-        else { c->mute(true); CHECK(c->activated("nina") == Refusal::Muted); c->mute(false); }
+    {  // a mute: turned to, whoever restarts meanwhile
+        c->mute(true);
+        CHECK(c->activated("nina") == Refusal::Muted);
+        c->mute(false);
         CHECK(why(*c) == Refusal::NotActivated);
         c->gone("nina");
         CHECK(why(*c) == Refusal::NotActivated);  // her restart is no way round it
@@ -239,6 +241,58 @@ static void standing() {  // AUD-T17 and T22 for the one that hears for its name
         CHECK(why(*c) == Refusal::NotActivated);  // nor is the service's
         CHECK(c->activated("nobody") == Refusal::UnknownApp && c->activated("nina") == Refusal::None && why(*c) == Refusal::None);
     }
+    // A call that is over (IVX-EXP 10.1, line 5): her name again, without being turned to; what is said to her only once turned to.
+    for (const bool restart : {false, true}) {
+        c = life({});
+        c->call(CallPhase::Ringing, "a");
+        CHECK(why(*c) == Refusal::InCall && c->activated("nina") == Refusal::InCall);
+        c->call(CallPhase::None);
+        if (restart) { c->gone("nina"); c = life(kept(*c)); }
+        CHECK(why(*c) == Refusal::None && said(*c) == Refusal::NotActivated);
+        CHECK(c->activated("nina") == Refusal::None && said(*c) == Refusal::None);
+    }
+    // A mute before or during the call stays: the call's end gives back nothing that the mute took.
+    for (const bool during : {false, true}) {
+        c = life({});
+        if (!during) c->mute(true);
+        c->call(CallPhase::Ringing, "a");
+        if (during) c->mute(true);
+        c->call(CallPhase::None);
+        c->mute(false);
+        CHECK(why(*c) == Refusal::NotActivated);
+    }
+    c = life({});
+    c->call(CallPhase::Active, "a");
+    c->device(false);
+    c->device(true);
+    c->call(CallPhase::None);
+    CHECK(why(*c) == Refusal::NotActivated);  // unplugged during it: as after any unplugging
+    // The service restarted in the middle of a call: nothing says that it is over, so her ear stays shut.
+    c = life({});
+    c->call(CallPhase::Active, "a");
+    c = life(kept(*c));
+    CHECK(why(*c) == Refusal::NotActivated);
+    // The teller gone, and nobody has said the call is over.
+    c = life({});
+    c->call(CallPhase::Active, "a");
+    c->call(CallPhase::None, "", false);
+    CHECK(why(*c) == Refusal::NotActivated);
+    // She is told that it is over, and only then; never when a mute or a lost teller holds her.
+    std::vector<CaptureEvent> told;
+    Capture her(rules, mic, clock, [&](const CaptureEvent& e) { if (e.what == CaptureEvent::CallOver) told.push_back(e); });
+    her.allClosed();
+    her.device(true);
+    her.call(CallPhase::Ringing, "a");
+    her.call(CallPhase::Active, "a");
+    CHECK(told.empty());
+    her.call(CallPhase::None);
+    CHECK(told.size() == 1 && told[0].app == "nina");
+    her.call(CallPhase::Ringing, "b");
+    her.call(CallPhase::None, "", false);
+    her.call(CallPhase::Ringing, "c");
+    her.call(CallPhase::None);
+    CHECK(told.size() == 1);
+    c->activated("nina");
     c->mute(true);
     c = life(kept(*c));
     CHECK(why(*c) == Refusal::Muted);
@@ -247,7 +301,7 @@ static void standing() {  // AUD-T17 and T22 for the one that hears for its name
     CHECK(why(*c) == Refusal::NotActivated);
     c->device(false);
     CHECK(c->activated("nina") == Refusal::NoDevice);
-    std::puts("PASS her standing ear: from the start, and after a call or a mute only when turned to, whoever restarts meanwhile");
+    std::puts("PASS her standing ear: from the start, after a call her name again, after a mute only when turned to, whoever restarts meanwhile");
 
     Rig r;
     const auto route = r.speech("nina");

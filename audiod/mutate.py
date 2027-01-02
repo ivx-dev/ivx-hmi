@@ -60,7 +60,7 @@ M = [
  (N, NODE, "a call's phase from any part", 'its->second.role != "call" ||', ""),
  (N, NODE, "a late call phase counted", "if (ask.revision <= c.revision) return refused(Reason::Superseded);", ""),
  (N, NODE, "a call's phase outlives its teller", "    phases();                            // and", "    // and"),
- (N, NODE, "a call's phase not told to who decides about hearing", "    capture_->capture().call(top, id);\n", ""),
+ (N, NODE, "a call's phase not told to who decides about hearing", "    capture_->capture().call(top, id, told);\n", ""),
  (N, NODE, "leases outlive the plugin's process", 'if (it != clients_.end()) drop(plugin, "its address has gone");', ""),
  (N, NODE, "leases outlive the client", "    service_.policy().clientGone(c.id);\n", ""),
  (N, NODE, "a restarted plugin taken for the old one", "it->second.start != ask.start", "false"),

@@ -775,13 +775,13 @@ int main(int argc, char** argv) {
         CHECK(tell(*phone, Talking, 4) == Ok && call() == "Active");
         CHECK(tell(projector, Quiet, 1, "projection", "Call") == Ok && call() == "Active");  // another phone's quiet ends nothing
         CHECK(tell(*phone, Quiet, 5) == Ok && call() == "None");
-        if (decides) CHECK(asks() == "NotActivated" && listen());
+        if (decides) CHECK(asks() == "None" && QTest::qWaitFor(hears, 3000));  // told over: her name again
 
         // The teller gone during a ring, and during a call: it ends by itself.
         CHECK(tell(*phone, Ringing, 6) == Ok && call() == "Ringing");
         phone->kill();
         CHECK(QTest::qWaitFor([&] { return call() == "None"; }, 5000));
-        if (decides) CHECK(listen());
+        if (decides) CHECK(asks() == "NotActivated" && listen());  // nobody said that it is over
         phone = std::make_unique<Plugin>(6, "v2");
         CHECK(QTest::qWaitFor([&] { return tell(*phone, Talking, 1) == Ok; }, 3000) && call() == "Active");
         phone->kill();

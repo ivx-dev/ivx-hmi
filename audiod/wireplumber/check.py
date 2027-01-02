@@ -33,9 +33,12 @@ class Rig:
     def start(self, *command, socket=APPLICATION, out=None, **more):
         bind = lambda a, b: ["--ro-bind", str(a), b]
         box = ["bwrap", "--ro-bind", self.root, "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run",
-               "--bind", str(self.run), "/run/rig", *bind(self.run / "rig.conf", "/etc/pipewire/pipewire.conf.d/80-rig.conf"),
+               "--bind", str(self.run), "/run/rig", "--tmpfs", "/etc/pipewire/pipewire.conf.d",
+               *sum((bind(f, f"/etc/pipewire/pipewire.conf.d/{f.name}") for f in (pathlib.Path(self.root) / "etc/pipewire/pipewire.conf.d").iterdir()), []),
+               *bind(self.run / "rig.conf", "/etc/pipewire/pipewire.conf.d/80-rig.conf"),
                "--tmpfs", "/usr/share/wireplumber/scripts/ivx",
-               *bind(pathlib.Path(self.root) / "usr/share/wireplumber/scripts/ivx/mute-new-streams.lua", "/usr/share/wireplumber/scripts/ivx/mute-new-streams.lua"),
+               *sum((bind(f, f"/usr/share/wireplumber/scripts/ivx/{f.name}")  # every script of the image's: its settings ask for them
+                     for f in (pathlib.Path(self.root) / "usr/share/wireplumber/scripts/ivx").iterdir() if f.name != "hold-capture.lua"), []),
                *bind(HERE / "hold-capture.lua", "/usr/share/wireplumber/scripts/ivx/hold-capture.lua"),
                "--tmpfs", "/etc/wireplumber/wireplumber.conf.d",
                *sum((bind(f, f"/etc/wireplumber/wireplumber.conf.d/{f.name}") for f in (pathlib.Path(self.root) / "etc/wireplumber/wireplumber.conf.d").iterdir()), []),

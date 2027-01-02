@@ -123,9 +123,12 @@ int main(int argc, char** argv) {
     decides.tell("ring");
     CHECK(is("hearing", QJsonArray{}) && tap() && asks() == "InCall");  // a tap during a call
     decides.tell("hangup");
-    CHECK(asks() == "NotActivated" && tap() && is("activated", QJsonArray{"nina"}) && asks() == "None" && is("hearing", QJsonArray{"nina"}));
+    // Over: her name again with no tap; what is said to her still wants one, or her name.
+    const auto speech = [&] { return nina.reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Speech"}}); };
+    CHECK(speech() == "NotActivated" && asks() == "None" && is("hearing", QJsonArray{"nina"}));
+    CHECK(tap() && is("activated", QJsonArray{"nina"}));
     decides.kill();
     CHECK(QTest::qWaitFor([&] { return shell->audio.capture().isEmpty(); }, 3000) && !shell->audio.muteMicrophone(true));
-    std::puts("PASS the microphone: a tap on her orb lets her ask again after a mute and a call, nothing else does; a service that does not decide is told nothing");
+    std::puts("PASS the microphone: a tap on her orb lets her ask again after a mute, and after a call her name alone does without it; a service that does not decide is told nothing");
     return 0;
 }
