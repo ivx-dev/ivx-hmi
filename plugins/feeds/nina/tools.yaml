@@ -6,18 +6,15 @@ tools:
   - name: feeds_news
     request: FeedsNews
     reply: FeedsStories
-    description: >-
-      The newest stories of the car's publishers: whose each is, its title, the publisher's first words on it, and how
-      many minutes ago it was published. It has no whole articles, no links, and nothing older than two days. It
-      answers from what was read last and does not read anew.
+    description: "The newest stories of the car's publishers, as last read: whose each is, its title, its first words, how many minutes ago. No whole articles, no links, nothing older than two days."
     fields:
-      publisher: {description: "only this one's stories, by its name; leave it out for all of them"}
-      words: {description: "only stories that have all of these words; the stories are in English, so give English words, one or two"}
-      top: {description: "how many, 1 to 10; leave it out for five"}
-      story: {description: "one story alone, by its key; \"it\" for the one that is before you both"}
+      publisher: {description: "only this one's, by its name"}
+      words: {description: "only stories with all of these: one or two English words"}
+      top: {description: "how many, 1 to 10; without it, five"}
+      story: {description: "one alone, by its key; \"it\" for the one before you both"}
     deadline_ms: 1000
   - name: feeds_publishers
     request: FeedsNow
     reply: FeedsState
-    description: "Whose news the car has, how the last reading of each one ended, and how many minutes ago each was last read."
+    description: "Whose news the car has, and how and how many minutes ago each was last read."
     deadline_ms: 1000

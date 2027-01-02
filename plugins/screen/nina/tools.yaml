@@ -5,31 +5,24 @@ tools:
   - name: screen_now
     request: ScreenNow
     reply: ScreenState
-    description: >-
-      What stands on the car's screen now: every application by its id and its name, and where it is: at the left,
-      at the left and large, at the left but folded away, open in the middle, or nowhere.
+    description: "What is on the car's screen: every application's id and name, and where it is: at the left, large there, folded away, in the middle, or nowhere."
     deadline_ms: 1000
   - name: screen_show
     request: ScreenShow
     reply: ScreenAnswer
-    description: >-
-      Bring one application onto the screen, as a tap on its tab does: the film, the radio, the weather; or one view
-      of one, as its button in the top bar does: calendar, todo, notes, timers, routines, seats, doors, charging. The
-      car decides the place. "home" shows Home, and closes nothing. It only shows: it starts no film and no music.
+    description: "Bring an application onto the screen, or one view of one. It only shows: it starts no film and no music."
     fields:
-      app: {required: true, description: "its id or its name in screen_now, a view's word (calendar, todo, notes, timers, routines, seats, doors, charging), or home"}
+      app: {required: true, description: "its id or name in screen_now; a view: calendar, todo, notes, timers, routines, seats, doors, charging; or home, which closes nothing"}
     deadline_ms: 2500
   - name: screen_fold
     request: ScreenFold
     reply: ScreenAnswer
-    description: >-
-      Fold away what stands at the left of the screen. It goes on as it is, and screen_show brings it back.
+    description: "Fold away what stands at the left. It goes on, and screen_show brings it back."
     deadline_ms: 2500
   - name: screen_size
     request: ScreenSize
     reply: ScreenAnswer
-    description: >-
-      Make what stands at the left of the screen one size larger or smaller. Its largest is the whole screen beside you.
+    description: "Make what stands at the left a size larger or smaller; its largest is the whole screen."
     fields:
       larger: {required: true, description: "true: larger; false: smaller"}
     deadline_ms: 2500
