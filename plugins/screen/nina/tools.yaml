@@ -10,8 +10,9 @@ tools:
   - name: screen_show
     request: ScreenShow
     reply: ScreenAnswer
+    description: "Show an application on the screen. It starts no film and no music."
     fields:
-      app: {required: true}
+      app: {required: true, description: "its id or name in screen_now (the map: navigation); a view: calendar, todo, notes, timers, routines, seats, doors, charging; or home, which closes nothing"}
     deadline_ms: 2500
   - name: screen_fold
     request: ScreenFold
@@ -24,11 +25,10 @@ tools:
       larger: {required: true}
     deadline_ms: 2500
 together:   # her voice has these as one tool; each is still its own deed to her rules
-  - name: screen_put
-    description: "Show an application on the screen, or fold away or size what stands at the left. Showing starts no film and no music."
+  - name: screen_fit
+    description: "Fold away or size what stands at the left, whatever it is."
     by: what
-    of: {show: screen_show, fold: screen_fold, size: screen_size}
+    of: {fold: screen_fold, size: screen_size}
     fields:
-      what: {description: "fold: it goes on, and show brings it back; size: one size larger or smaller, the largest is the whole screen"}
-      app: {description: "for show: its id or name in screen_now; a view: calendar, todo, notes, timers, routines, seats, doors, charging; or home, which closes nothing"}
+      what: {description: "fold: it goes on, and screen_show brings it back; size: one size larger or smaller, the largest is the whole screen"}
       larger: {description: "for size: true: larger; false: smaller"}
