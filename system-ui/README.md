@@ -25,7 +25,9 @@ A feature joins the System UI through the `ui` block of its manifest. See the
   nodes under it (marked) opens its page and shows them, the levels passed before them as breadcrumbs, each a way back; a node
   without nodes keeps its level. A node without a page opens the first below it with one. The plugin's own button goes back to the
   root, and at the root changes nothing: while its page is up its button is lit and its menu open. One menu is open at a time; while it is, the other launchers show their
-  icons alone. A button selects the full presentation with the node's path, which the page is told as `model.view` (`ivx.view`), as
+  icons alone. What is open is marked, and the row keeps the mark in sight, clear of the fades at its edges, whoever opened the page and
+  however little room there is; a person who moves the row by hand is left there until the page or the layout changes. A plugin without a
+  place in the bar marks nothing of its own: its page is marked as the node that it is. A button selects the full presentation with the node's path, which the page is told as `model.view` (`ivx.view`), as
   the room. Nina's word for the screen (`ScreenByWord`) finds a node by its own name too ("the week", "seats") and opens it as
   presses would, the menu along its path. `configure` names the node that the plugin's own settings are on: the settings page has a
   button for it, and while that page is up the bar's Settings is an arrow back to the plugin's settings. A plugin without a button in

@@ -81,7 +81,7 @@ sh_test(
 )
 
 # The top bar's menus that open in place (ivx-docs IVX-HMI-BAR): a plain plugin, one with views and its own page, one with a
-# default view, and one whose page is a view of another's.
+# default view, and two whose pages are views of another's.
 MENUS = [
     "//system-ui:menus_ui_check",
     ":libtest-view.so",
@@ -89,11 +89,12 @@ MENUS = [
     ":libnavigation-view.so",
     ":libplain-view.so",
     ":libsettings-view.so",
+    ":libwide-view.so",
 ]
 
 sh_test(
     name = "menus_ui_test",
-    size = "small",
+    size = "medium",  # each layout, day and night, is waited for until it is at rest
     srcs = ["run.sh"],
     args = ["$(rootpath %s)" % t for t in MENUS],
     data = MENUS,

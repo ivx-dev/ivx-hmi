@@ -21,6 +21,7 @@ Rectangle {
     readonly property bool middleMenu: settings.menuOfMiddle || Array.from(tabs.children).some(tab => tab.menuOfMiddle === true)
 
     color: Theme.background
+    onWidthChanged: { row.kept = true; Qt.callLater(row.keep) }     // another layout: what is open is in sight in it
 
     component Tab: Rectangle {
         id: tab
@@ -30,6 +31,8 @@ Rectangle {
         property bool open      // it has the left pane, seen or folded away
         property bool aside     // the left window shows it, and nothing in the middle has a menu
         property bool compact   // another's menu is open: its icon alone (IVX-HMI-VIEW §4)
+        property bool stands: true  // it has a place in the bar; a page that is a node of another's menu has none, and is marked there
+        visible: stands
         // Its menu, a tree (IVX-HMI-VIEW): pressed, it widens to the right into a long ellipse with the nodes of one level, the
         // levels passed before them as breadcrumbs. Each node is {id, name, icon, presentation, view, parent, card, items}, depth
         // first. Without nodes it is a plain tab.
@@ -69,6 +72,11 @@ Rectangle {
         readonly property var crumbs: level === "" ? [] : level.split("/").map((_, i, all) => node(all.slice(0, i + 1).join("/"))).filter(n => n)
         // Its own page is shown: its icon and name are lit as one of the buttons.
         readonly property bool lit: expanded && defaultView === "" && showing === ""
+        // What is marked in it: its own button or the node that is lit, null for nothing; and the same by its level and key, which stay
+        // when the nodes are drawn anew ("" for nothing).
+        property Item litNode
+        readonly property Item mark: !stands ? null : (plain ? current : lit) ? own : expanded ? litNode : null
+        readonly property string marks: !stands ? "" : plain ? (current ? "/" : "") : showing !== null ? level + "/" + showing : ""
         readonly property int inner: Theme.px(26.4)     // the buttons inside the ellipse, 33 in a pill of 42
         readonly property int inset: Math.floor((implicitHeight - inner) / 2)
         property real opened: expanded ? more.implicitWidth : 0
@@ -193,6 +201,9 @@ Rectangle {
         height: button.owner.inner
         radius: height / 2
         color: lit ? Theme.accent : Theme.clear
+        function tell() { if (lit) owner.litNode = this; else if (owner.litNode === this) owner.litNode = null }
+        onLitChanged: tell()
+        Component.onCompleted: tell()
         Row {
             id: inside
             anchors.centerIn: parent
@@ -255,7 +266,7 @@ Rectangle {
             icon: "home"
             text: qsTr("Home")
             current: bar.host.mode === "home"
-            onCurrentChanged: if (current) row.contentX = 0
+            onCurrentChanged: if (current) row.home()
             onClicked: bar.host.home("launcher")
         }
         Item {
@@ -270,9 +281,39 @@ Rectangle {
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                function show(tab: Item) {
-                    contentX = Math.max(0, Math.min(tab.x, Math.max(contentX, tab.x + tab.width - width)))
+                // What is marked is kept in sight: by every change of page, whoever asked for it, and by every change of the places
+                // and the room, until the person moves the row by hand.
+                property Item newest    // the tab whose mark changed last: the middle and the left window may have one each
+                readonly property Item followed: newest?.mark ? newest : Array.from(tabs.children).find(tab => tab.mark) ?? null
+                property bool kept: true
+                // Where it is: its tab and, in that, the mark; and the room there is.
+                readonly property var place: followed ? [followed.x, followed.width, across(followed.mark), followed.mark.width, width, contentWidth] : []
+                function across(item: Item): real {
+                    let x = 0
+                    for (let i = item; i && i !== tabs; i = i.parent) x += i.x
+                    return x
                 }
+                function follow(tab: Item) {
+                    newest = tab
+                    kept = true
+                    Qt.callLater(keep)
+                }
+                function home() {
+                    contentX = 0
+                    kept = true
+                    Qt.callLater(keep)
+                }
+                // Moved as little as shows all of the tab, or its beginning if it is longer than the room; then the mark, clear of the fades.
+                function keep() {
+                    if (!kept || !followed) return
+                    const shows = (from, size, at) => Math.min(from, Math.max(at, from + size - width))
+                    const [tabX, tabWidth, markX, markWidth] = place
+                    const clear = Math.max(0, Math.min(Theme.px(40), (width - markWidth) / 2))
+                    const at = shows(markX - clear, markWidth + 2 * clear, shows(tabX, tabWidth, contentX))
+                    contentX = Math.max(0, Math.min(at, contentWidth - width))
+                }
+                onPlaceChanged: Qt.callLater(keep)
+                onMovementStarted: kept = false
                 Row {
                     id: tabs
                     height: parent.height
@@ -289,7 +330,7 @@ Rectangle {
                             required property var model  // its `state` and `icon` roles: an Item has a `state` of its own
                             objectName: "launcher." + featureId
                             anchors.verticalCenter: parent?.verticalCenter
-                            visible: launcher && fullPresentation !== ""
+                            stands: launcher && fullPresentation !== ""
                             icon: model.icon || "app"
                             // The reason is Core's, for the log; a press tries again.
                             text: model.state === "Failed" ? qsTr("%1: failed").arg(name) : name
@@ -298,13 +339,12 @@ Rectangle {
                             open: bar.host.pane === featureId
                             aside: open && bar.layout.paneShown && !bar.middleMenu
                             opacity: bar.host.pending === fullPresentation ? 0.5 : 1
-                            onCurrentChanged: if (current) row.show(this)
+                            onMarksChanged: if (marks !== "") row.follow(this)
                             shown: bar.shown
                             seen: bar.host.views[featureId] ?? ""
                             still: bar.reducedMotion
                             compact: bar.menuOpen !== "" && bar.menuOpen !== featureId
                             onExpandedChanged: if (expanded && launcher) bar.menuOpen = featureId; else if (bar.menuOpen === featureId) bar.menuOpen = ""
-                            onWidthChanged: if (expanded) row.show(this)    // as it opens, all of it is brought into view
                             onClicked: bar.host.select(fullPresentation, "launcher", "")
                             onChosen: view => bar.host.select(view.presentation, "launcher", view.view)
                         }
@@ -325,12 +365,11 @@ Rectangle {
                         readonly property bool back: bar.host.settingsOf !== ""
                         compact: bar.menuOpen !== "" && bar.menuOpen !== "settings" && !back
                         onExpandedChanged: if (expanded) bar.menuOpen = "settings"; else if (bar.menuOpen === "settings") bar.menuOpen = ""
-                        onWidthChanged: if (expanded) row.show(this)
+                        onMarksChanged: if (marks !== "") row.follow(this)
                         onChosen: view => bar.host.settingsView(view.view)
                         icon: back ? "back" : "settings"
                         text: qsTr("Settings")
                         current: bar.host.mode === "settings"
-                        onCurrentChanged: if (current) row.show(this)
                         onClicked: bar.host.settings("", "launcher")
                     }
                 }

@@ -34,7 +34,7 @@ struct Said : Nodes {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     before = qInstallMessageHandler(hears);
-    CHECK(argc == 6);
+    CHECK(argc == 7);
     const auto root = qEnvironmentVariable("TEST_TMPDIR") + "/plugins";
     const auto out = qEnvironmentVariable("OUT");
     auto wait = [](auto condition, int ms = 4000) { return QTest::qWaitFor(condition, ms); };
@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
                             const QByteArray& views, bool card) {
         auto text = manifest(name, module).replace("Test radio", title).replace("order: 20", "order: " + QByteArray::number(order));
         if (!card) text.replace(", {id: card, kind: card}", "");
+        if (name == "test-radio") text.replace("{id: card, kind: card}", "{id: card, kind: card}, {id: pane, kind: pane, folded: stays}");  // the left window's, in MB-16
         return install(root, name, library, text.replace("  presentations:", views + "  presentations:"));
     };
     CHECK(plugin("test-radio", "TestRadio.View", argv[1], "Radio", 20, "", true));
@@ -394,5 +395,68 @@ int main(int argc, char** argv) {
     CHECK(ask("doors") == Outcome::Done && deed("test-navigation", "doors", 250, Outcome::Done, "not test-navigation/doors, after a_deed: it is there already"));
     CHECK(deed("test-navigation", "seats", 5, Outcome::Done, "test-navigation/seats, after a_deed") && ask("seats") == Outcome::Done && opens("test-navigation.full", "seats"));
     std::puts("PASS MB-14 it stays as it is after a touch that came after the words, while the person types, in a call, and when she was asked to show another");
+    // Whatever is open is marked, and the mark is in sight, whole and clear of the fades at the row's edges, however little room the row
+    // has and however it came to be open. The page is of a plugin that is laid now, the last node of a menu longer than its room.
+    CHECK(plugin("test-wide", "TestWide.View", argv[6], "Routines", 60,
+                 "  launcher: false\n  menu_of: {plugin: test-music, id: routines, name: Routines, icon: routines}\n", false));
+    std::optional<QString> added;
+    shell.core.add("test-wide", [&](const QString& reason) { added = reason; });
+    CHECK(wait([&] { return added.has_value(); }) && *added == "");
+    for (const auto& v : apps.find("test-music")->views) CHECK(v.items == (v.view == "calendar"));  // the two pages are side by side under the root
+    const auto marked = [&](const QString& name) {
+        const auto there = [&] {
+            QRect room = rect("launchers");
+            if (const auto fade = rect("launchers.left"); !fade.isEmpty()) room.setLeft(fade.right());
+            if (const auto fade = rect("launchers.right"); !fade.isEmpty()) room.setRight(fade.left());
+            return lit(name) && room.contains(rect("launcher." + name));
+        };
+        const bool ok = wait(there, 2000) && (QTest::qWait(400), there());  // and it stays there, when all has come to rest
+        if (!ok) qCritical() << name << "lit" << lit(name) << "at" << rect("launcher." + name) << "of" << rect("launchers") << "fades" << rect("launchers.left") << rect("launchers.right");
+        return ok;
+    };
+    const auto third = [&](bool nina, bool pane) {  // the middle beside Nina's panel, the left window, both or neither
+        if (nina) host.restore(); else host.minimize();
+        host.setPane(pane ? "test-radio" : "", pane ? ivx::ui::PaneSize::Container : ivx::ui::PaneSize::Folded);
+        const int all = nina ? 960 : 1280;
+        return wait([&] { return host.projection().appliedPersona == nina && rect("topBar").width() == (pane ? all / 2 : all); });
+    };
+    for (const char* mode : {"day", "night"}) {
+        CHECK(shell.appearance.choose(QString(mode) == "day" ? "light" : "dark"));
+        // By her word, from Home, in each layout.
+        for (const bool nina : {false, true}) for (const bool pane : {false, true}) {
+            CHECK(click("launcher.home") && wait([&] { return host.mode() == "home"; }) && third(nina, pane));
+            CHECK(ask("routines") == Outcome::Done && opens("test-wide.full", "") && settled("test-music") && marked("test-music.routines"));
+            QTest::qWait(700);  // the colours have come (Theme)
+            shot(qPrintable(QString("menus-routines-%1-%2").arg(rect("topBar").width()).arg(mode)));
+        }
+        // The row is as wide from one page to the next: what is marked comes into sight all the same, both ways, and by a press.
+        CHECK(ask("agenda") == Outcome::Done && opens("test-music.full", "") && marked("test-music.self"));
+        CHECK(ask("timers") == Outcome::Done && opens("test-plain.full", "") && marked("test-music.timers"));
+        CHECK(ask("routines") == Outcome::Done && opens("test-wide.full", "") && marked("test-music.routines"));
+        CHECK(click("launcher.test-music.timers") && opens("test-plain.full", "") && marked("test-music.timers"));
+        CHECK(ask("the month") == Outcome::Done && opens("test-music.full", "calendar/month") && marked("test-music.month"));
+        CHECK(ask("system") == Outcome::Done && wait([&] { return host.mode() == "settings"; }) && marked("settings.system"));
+        CHECK(ask("plugins") == Outcome::Done && marked("settings.plugins"));
+        CHECK(third(true, false) && click("launcher.home") && ask("radio") == Outcome::Done && wait([&] { return host.active() == "test-radio.full"; }) && marked("test-radio"));
+        // It is open when the room becomes less: her panel comes, and the left window.
+        CHECK(third(false, false) && ask("routines") == Outcome::Done && opens("test-wide.full", "") && marked("test-music.routines"));
+        CHECK(third(true, false) && marked("test-music.routines") && third(true, true) && marked("test-music.routines"));
+    }
+    // A person who looks along the row is left there, also when the row is measured anew (the clock); the next page brings it back.
+    auto* row = shell.item("launchers");
+    const auto scrolled = [&] { return row->property("contentX").toReal(); };
+    const qreal pulled = scrolled();
+    const auto grip = rect("launchers").center();
+    QTest::mousePress(shell.window, Qt::LeftButton, {}, grip);
+    for (int i = 1; i <= 10; ++i) QTest::mouseMove(shell.window, grip + QPoint(12 * i, 0), 20);
+    QTest::qWait(200);
+    QTest::mouseRelease(shell.window, Qt::LeftButton, {}, grip + QPoint(120, 0));
+    CHECK(wait([&] { return !row->property("moving").toBool(); }) && scrolled() < pulled - 50 && host.active() == "test-wide.full");
+    const qreal there = scrolled();
+    shell.item("clock")->setProperty("text", "00:00 00");
+    QTest::qWait(300);
+    CHECK(near(qRound(scrolled()), qRound(there)) && lit("test-music.routines"));
+    CHECK(ask("timers") == Outcome::Done && opens("test-plain.full", "") && marked("test-music.timers"));
+    std::puts("PASS MB-16 what is open is marked and in sight, the last of a long menu too, by word and by press, in each layout, day and night; a person who scrolls is left alone");
     return 0;
 }
