@@ -192,6 +192,21 @@ Notice notice(system_ivxaudio_FocusNotice n) {
     }
 }
 
+// The directory's answer, on the thread of `get`.
+void askDirectory(WebRadioPluginState& s, const std::string& name, ivx::net::Get::Done done) {
+    if (!s.get) {
+        const auto host = s.directory.substr(s.directory.find("://") + 3);
+        s.get = std::make_unique<ivx::net::Get>(Agent, std::vector{host}, s.directory.substr(0, s.directory.find(':')));
+    }
+    s.get->ask(s.directory + searchPath(name), {}, std::move(done));
+}
+
+std::optional<std::vector<Station>> found(const ivx::net::Answer& a, const std::string& name, const WebRadioPluginState& s) {
+    auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name, s.mpd->plays()) : std::nullopt;
+    if (!stations) rt::process_logger().warn("the directory of stations did not answer: " + (a.problem.empty() ? std::to_string(a.status) : a.problem));
+    return stations;
+}
+
 }  // namespace
 
 // ---- The audio service. Each call is bounded, and a handler makes three at most:
@@ -270,6 +285,16 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         s.directory = other;
         rt::process_logger().warn("STAND-IN: stations are looked for at " + s.directory);
     }
+    // A station asked for by a name that is none of the radio's.
+    s.radio->asksDirectory([this, &s](uint64_t number, const std::string& words) {
+        askDirectory(s, words, [this, &s, number, words](ivx::net::Answer a) {
+            {
+                const std::lock_guard lock(s.mutex);
+                s.sought.push_back({number, words, std::move(a)});
+            }
+            rt::post_info(*this, "sought");
+        });
+    });
     // Whether the net is there at all, when a station gave no sound: the directory, a second host of its own, asked for
     // its small statistics (nothing of the person). Any answer is the net's; none within Radio::NetWait is no internet.
     s.radio->asksNet([this, &s] {
@@ -307,7 +332,7 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
     });
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.6", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.7", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     if (!s.kept->before().empty()) rt::post_info(*this, "again");
@@ -342,9 +367,16 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
             s.answers.pop_front();
         }
         const auto& [name, a] = one;
-        const auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name, s.mpd->plays()) : std::nullopt;
-        if (!stations) rt::process_logger().warn("the directory of stations did not answer: " + (a.problem.empty() ? std::to_string(a.status) : a.problem));
-        s.radio->found(name, stations);
+        s.radio->found(name, found(a, name, s));
+    } else if (what == "sought") {
+        std::optional<WebRadioPluginState::Sought> one;
+        {
+            const std::lock_guard lock(s.mutex);
+            if (s.sought.empty()) return;
+            one = std::move(s.sought.front());
+            s.sought.pop_front();
+        }
+        s.radio->sought(one->number, found(one->answer, one->words, s));
     } else if (what == "reached") {
         bool there = false;
         {
@@ -387,11 +419,7 @@ RadioStations WebRadioPlugin::handle_call(const RadioFound&, WebRadioPluginState
 RadioAnswer WebRadioPlugin::handle_call(const RadioFind& m, WebRadioPluginState& s) {
     const std::string name = m.name;
     if (s.radio->search(name)) {
-        if (!s.get) {
-            const auto host = s.directory.substr(s.directory.find("://") + 3);
-            s.get = std::make_unique<ivx::net::Get>(Agent, std::vector{host}, s.directory.substr(0, s.directory.find(':')));
-        }
-        s.get->ask(s.directory + searchPath(name), {}, [this, &s, name](ivx::net::Answer a) {
+        askDirectory(s, name, [this, &s, name](ivx::net::Answer a) {
             {
                 const std::lock_guard lock(s.mutex);
                 s.answers.emplace_back(name, std::move(a));

@@ -930,6 +930,197 @@ void afterACrash() {
 
 // With no internet a station gives no sound, and it is no fault of the station's (2 January 2027, the SITL guest with
 // its way out cut: "No sound from … · choose another", and each one tried was set aside).
+// A play by a name that is none of the radio's: looked for in the directory.
+struct Seeker : Rig {
+    std::vector<std::pair<uint64_t, std::string>> asked;
+    explicit Seeker(std::vector<std::string> kinds = {"ok", "ok"}) : Rig(std::move(kinds)) {
+        radio.asksDirectory([this](uint64_t n, const std::string& words) { asked.emplace_back(n, words); });
+    }
+    static Station one(int n) { return {"rb-" + std::to_string(n), "Blue Wave " + std::to_string(n), "wave-" + std::to_string(n), "surf"}; }
+    void answer(std::optional<std::vector<Station>> found, size_t which = 0) { radio.sought(asked.at(which ? which - 1 : asked.size() - 1).first, found); }
+    bool looks(Phase p, const char* words = "blue wave") const {
+        const auto& s = state();
+        return s.phase == p && s.station.empty() && s.name == words && s.problem == Problem::None && s.wanted;
+    }
+    bool on(const char* id, Phase p = Phase::Playing, Problem why = Problem::None, const char* about = "") const {
+        const auto& s = state();
+        return s.phase == p && s.station == id && s.problem == why && s.about == about;
+    }
+};
+
+void byName() {
+    const std::vector<Station> found = {Seeker::one(1), Seeker::one(2)};
+    {
+        Seeker r;
+        const auto a = r.radio.play("blue wave");
+        CHECK(a.reason == Reason::Ok && a.problem == Problem::None && r.looks(Phase::Waiting) && r.asked.size() == 1);
+        CHECK(r.asked[0].second == "blue wave" && r.audio.ops == "ask" && r.state().waits == Waits::Turn);
+        r.grant();
+        CHECK(r.looks(Phase::Starting) && r.audio.wish == Intent::Playing && r.player.plays == 0);
+        r.ticks(2);
+        CHECK(r.looks(Phase::Starting) && r.player.looks == 0);
+        r.answer(found);
+        CHECK(r.on("rb-1", Phase::Starting) && r.state().name == "Blue Wave 1" && r.player.plays == 1 && r.radio.list().size() == 3);
+        r.ticks(1);
+        CHECK(r.on("rb-1") && r.state().lately.front() == "rb-1" && r.state().search == Search::None && r.state().query.empty() &&
+              r.radio.results().empty());
+    }
+    std::puts("PASS a name none of the radio's has is looked for, and the first one found is played");
+    {
+        Seeker r;
+        r.radio.play("blue wave");
+        r.answer(found);  // before the turn
+        CHECK(r.on("rb-1", Phase::Waiting) && r.player.plays == 0);
+        r.grant();
+        CHECK(r.on("rb-1", Phase::Starting) && r.player.plays == 1);
+    }
+    {
+        Seeker r;  // one the list has already, by its name: not a second time
+        r.playing("a");
+        r.radio.play("blue wave");
+        r.answer(std::vector<Station>{{"rb-9", "Station b", "wave-9", ""}});
+        CHECK(r.on("b", Phase::Starting) && r.radio.list().size() == 2);
+    }
+    {
+        Seeker r;
+        CHECK(r.radio.play("the radio").problem == Problem::NoSuchStation && r.radio.play("  ").reason == Reason::Invalid);
+        CHECK(r.asked.empty() && r.audio.ops.empty());
+        CHECK(r.radio.like("blue wave", true).reason == Reason::NoSuch && r.asked.empty());
+    }
+    std::puts("PASS no telling word, no search: no such station at once");
+    {
+        Seeker r;
+        r.playing("a");
+        const int plays = r.player.plays, stops = r.player.stops;
+        r.radio.play("blue wave");
+        CHECK(r.looks(Phase::Starting) && r.player.plays == plays && r.player.stops == stops && r.player.on);
+        r.ticks(2);
+        r.answer(std::vector<Station>{});
+        CHECK(r.on("a", Phase::Playing, Problem::NoSuchStation, "blue wave") && r.state().name == "Station a" && r.player.plays == plays && r.player.on);
+        r.ticks(5);
+        CHECK(r.on("a", Phase::Playing, Problem::NoSuchStation, "blue wave") && r.player.looks > 1);  // looked at as before
+        r.radio.play("blue wave");
+        r.answer(std::nullopt);
+        CHECK(r.on("a", Phase::Playing, Problem::NoInternet, "blue wave") && r.player.plays == plays);
+        r.radio.play("blue wave");
+        CHECK(r.looks(Phase::Starting));
+        r.ticks(8);
+        CHECK(r.on("a", Phase::Playing, Problem::NoInternet, "blue wave"));  // not answered within SeekWait
+        const auto revision = r.state().revision;
+        r.answer(found);
+        CHECK(r.state().revision == revision);
+    }
+    std::puts("PASS nothing found, or no answer: what played goes on, and the problem is said with the words");
+    {
+        Seeker r;
+        r.radio.play("blue wave");
+        r.grant();
+        r.answer(std::vector<Station>{});
+        CHECK(r.stopped(Problem::NoSuchStation, "blue wave") && r.audio.ops.find("release") != std::string::npos);
+        r.radio.play("blue wave");
+        r.ticks(7);
+        CHECK(r.state().phase == Phase::Waiting);
+        r.ticks(1);
+        CHECK(r.stopped(Problem::NoInternet, "blue wave"));
+    }
+    std::puts("PASS nothing found while nothing played: stopped");
+    {
+        const auto late = [&](const char* what, auto&& act, auto&& is) {
+            Seeker r;
+            r.playing("a");
+            r.radio.play("blue wave");
+            act(r);
+            const auto revision = r.state().revision;
+            const int plays = r.player.plays;
+            r.answer(found, 1);
+            if (r.state().revision != revision || r.player.plays != plays || !is(r)) {
+                std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, what);
+                std::exit(1);
+            }
+        };
+        late("stop", [](Seeker& r) { r.radio.stop(); }, [](Seeker& r) { return r.stopped(Problem::None); });
+        late("next", [](Seeker& r) { r.radio.next(); }, [](Seeker& r) { return r.on("b", Phase::Starting); });
+        late("play", [](Seeker& r) { r.radio.play("b"); }, [](Seeker& r) { return r.on("b", Phase::Starting); });
+        late("find", [](Seeker& r) { r.radio.search("swiss"); }, [](Seeker& r) { return r.on("a") && r.state().search == Search::Searching; });
+        late("another name", [](Seeker& r) { r.radio.play("red wave"); }, [](Seeker& r) { return r.looks(Phase::Starting, "red wave"); });
+        late("the turn lost", [](Seeker& r) { r.decide(Lease::Revoked, Notice::Loss); }, [](Seeker& r) { return r.stopped(Problem::OtherSource); });
+    }
+    {
+        Seeker r;  // a second name: what sounded before the first one is what stays
+        r.playing("a");
+        r.radio.play("blue wave");
+        r.radio.play("red wave");
+        r.answer(std::vector<Station>{});
+        CHECK(r.on("a", Phase::Playing, Problem::NoSuchStation, "red wave"));
+    }
+    std::puts("PASS stop, next, another play, a search by hand: hers is over, and a late answer changes nothing");
+    {
+        Seeker r;  // a call comes while it looks
+        r.playing("a");
+        r.radio.play("blue wave");
+        r.pause();
+        CHECK(r.looks(Phase::Paused) && !r.player.on);
+        r.answer(std::vector<Station>{});
+        CHECK(r.on("a", Phase::Paused, Problem::NoSuchStation, "blue wave"));
+        r.resume(true);
+        CHECK(r.state().phase == Phase::Starting && r.player.on);
+        r.radio.play("blue wave");
+        r.pause();
+        r.resume(true);
+        CHECK(r.looks(Phase::Starting) && !r.player.on);
+        r.answer(std::vector<Station>{});  // it was stopped meanwhile: begun again
+        CHECK(r.on("a", Phase::Starting, Problem::NoSuchStation, "blue wave") && r.player.on);
+    }
+    {
+        Seeker r;
+        r.playing("a");
+        r.radio.play("blue wave");
+        r.radio.audioGone();
+        r.ticks(1);
+        r.grant();
+        r.answer(std::vector<Station>{});
+        CHECK(r.on("a", Phase::Starting, Problem::NoSuchStation, "blue wave") && r.player.on);
+    }
+    {
+        Seeker r;  // the call is over before the directory answers
+        r.playing("a");
+        r.radio.play("blue wave");
+        r.pause();
+        r.resume(true);
+        r.answer(std::vector<Station>{});
+        CHECK(r.on("a", Phase::Starting, Problem::NoSuchStation, "blue wave") && r.player.on);
+    }
+    {
+        Seeker r;  // what the player still says of the one that sounds is not taken meanwhile
+        r.playing("a");
+        r.radio.play("blue wave");
+        Reading gone;
+        gone.start = 1;
+        r.radio.heard(gone);
+        CHECK(r.looks(Phase::Starting));
+    }
+    std::puts("PASS a call, or the car's sound anew, while it looks: the station before is begun again");
+    {
+        Seeker r;  // the list is full: the one that sounds is not the one that goes
+        r.grant();
+        std::string id;
+        for (int n = 1; n <= 20; ++n) {
+            r.radio.play("blue wave " + std::to_string(n));
+            if (n == 1) r.grant();
+            r.answer(std::vector<Station>{Seeker::one(n)});
+            r.ticks(1);
+            CHECK(r.on(("rb-" + std::to_string(n)).c_str()) || r.on(("rb-" + std::to_string(n)).c_str(), Phase::Starting));
+        }
+        CHECK(r.radio.list().size() == Radio::MostStations);
+    }
+    std::puts("PASS stations found by name stay within the list's bound");
+    {
+        Seeker r;
+        CHECK(r.radio.resume("rb-gone").reason == Reason::NoSuch && r.asked.empty() && r.audio.ops.empty());
+    }
+    std::puts("PASS after a crash a station that is gone is not looked for");
+}
+
 void withoutTheNet() {
     const std::vector<std::string> web = {"http://radio.example/a", "http://radio.example/b", "http://radio.example/c"};
     {
@@ -1011,6 +1202,7 @@ void withoutTheNet() {
 
 int main() {
     ivx::net::retryJitter = [] { return 1.0; };
+    byName();
     withoutTheNet();
     afterACrash();
     theModule();

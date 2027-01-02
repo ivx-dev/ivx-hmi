@@ -85,6 +85,11 @@ looks for one. Anybody can write into that directory, so a station whose address
 own five: 16 at most, and one that is not liked and was not heard for longest goes for a new one. `IVX_RADIO_DIRECTORY` names another
 directory, for tests.
 
+**A station played by a name** that is none of the radio's (`Play`, Nina's way) is looked for in the same directory, apart
+from the view's search, and the first one found is played. Meanwhile it is starting, with the words for a name, and what
+sounded goes on. Nothing found, or no answer within 8 s: what played before plays on (or the radio stays stopped), and
+the state has the problem and the words. Stop, next, another play and the view's own `Find` end it.
+
 | Then | The next process |
 |---|---|
 | it died, was killed or replaced because it hung, while it played, waited or was paused by the car | plays that station, on a turn it asks for anew |

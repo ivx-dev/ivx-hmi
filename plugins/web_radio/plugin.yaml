@@ -1,7 +1,7 @@
 # The web radio as an installed plugin (IVX-HMI §19).
 name: web-radio
 id: 1                      # ivx manifests/addresses.yaml: the instance of its nodes
-version: 0.2.6
+version: 0.2.7
 category: services
 description: radio stations of the world, over the internet
 avatar: avatar.webp

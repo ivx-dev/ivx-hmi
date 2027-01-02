@@ -207,6 +207,16 @@ int main(int argc, char** argv) {
     CHECK(finger("Blue Wave 2") && wait([&] { return state()["name"] == "Blue Wave 2" && state()["state"] == "playing"; }) && mpd.heard().find("http://wave.example/2") != std::string::npos);
     const QString wave = state()["station"].toString();
     CHECK(finger("Keep Blue Wave 2 as a favourite") && wait([&] { return state()["liked"].toArray().contains(wave); }));
+    // Asked for by its name, as Nina does: looked for and played, and the view's search shows nothing of it.
+    const QJsonValue searched = state()["query"];
+    CHECK(core->ask(R"(call web-radio play {"station": "blue wave"})").contains("true") &&
+          wait([&] { return state()["name"] == "Blue Wave 1" && state()["state"] == "playing"; }) && mpd.heard().find("http://wave.example/1") != std::string::npos);
+    CHECK(core->ask(R"(call web-radio play {"station": "zzzz"})").contains("true") &&
+          wait([&] { return state()["problem"] == "noSuchStation"; }) && state()["state"] == "playing" && state()["about"] == "zzzz" &&
+          state()["name"] == "Blue Wave 1" && mpd.playing && state()["query"] == searched);
+    CHECK(core->ask(QString(R"(call web-radio play {"station": "%1"})").arg(wave)).contains("true") &&
+          wait([&] { return state()["station"] == wave && state()["state"] == "playing"; }));
+    std::puts("PASS NP-18 a station by its name: found and played; one not found is said, and what played goes on");
     // The next process has it, and its address, without asking anybody.
     const int found = Rig::pid(radio), calls = server.calls;
     mpd.forget();
@@ -219,6 +229,7 @@ int main(int argc, char** argv) {
         qCritical() << "the directory was asked anew:" << QString::fromStdString(asked.substr(0, asked.find("\r\n")));
     }
     CHECK(server.calls == calls);
+    // Asked for by its name, as Nina does: looked for and played, and the view's search shows nothing of it.
     directory = false;
     // What is being typed stays, also when the radio changes meanwhile.
     CHECK(page(card + "querySelector('form button').textContent", "Find") && finger("Find a station by its name"));

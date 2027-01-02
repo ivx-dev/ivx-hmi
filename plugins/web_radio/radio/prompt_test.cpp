@@ -16,6 +16,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "nina/prompt.md has\n%sand the stations are\n%s", has.c_str(), wants.c_str());
         return 1;
     }
+    // A name that is not listed is played as said (Radio::seek): she is not told that there is no search.
+    std::ifstream again(argv[1]);
+    const std::string all((std::istreambuf_iterator<char>(again)), {});
+    if (all.find("play it by that name") == all.npos || all.find("no search") != all.npos || all.find("no others") != all.npos) {
+        std::fprintf(stderr, "nina/prompt.md does not say that a station is played by its name\n");
+        return 1;
+    }
     std::string hosts, last;
     for (const auto& s : ivx::radio::stations()) {
         const auto from = s.url.find("://") + 3, to = s.url.find('/', from);

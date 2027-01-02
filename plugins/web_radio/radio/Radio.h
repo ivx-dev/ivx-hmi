@@ -32,7 +32,7 @@ enum class Problem {
     NoOtherStation,
     PlayerNotReachable, PlayerNoAnswer, PlayerRefused,
     OtherSource, AudioNoAnswer, AudioGone, TurnRanOut,
-    NoSuchStation, NothingPlays, NotKept,  // only in an answer: they change no state
+    NoSuchStation, NothingPlays, NotKept,  // in an answer; NoSuchStation in the state too, when a name was not found
     NoInternet,  // a station gave no sound, and the net does not answer either: it plays again by itself when it does
 };
 
@@ -151,6 +151,15 @@ public:
     void found(std::string_view name, const std::optional<std::vector<Station>>& directory);
     const std::vector<Station>& results() const { return results_; }
 
+    // play() with words that name no station and have a telling word: the directory is asked (`ask`, the plugin's) and
+    // the first one found is played, apart from the search above. Until then it is Starting (Waiting, Paused: as its turn
+    // is), with the words for a name and no station; what sounded goes on. Nothing found (NoSuchStation), or no answer
+    // within SeekWait (NoInternet): what played before is the radio's station again, else it is stopped; the problem is
+    // in the state, its `about` the words. A late answer, or one of a search that something else ended, changes nothing.
+    static constexpr Millis SeekWait = 8000;
+    void asksDirectory(std::function<void(uint64_t seek, const std::string& words)> ask) { askDirectory_ = std::move(ask); }
+    void sought(uint64_t seek, const std::optional<std::vector<Station>>& directory);
+
     // With no internet a station gives no sound, and it is no fault of the station's (2 January 2027, offline: "No sound
     // from … · choose another" sent the person to stations that could not play either). When a station's trouble ends it,
     // the net is asked once (`ask`, the plugin's: a second host, the directory); not answered within NetWait, or
@@ -174,6 +183,10 @@ private:
     enum class Turn { None, Asked, Mine, Suspended };
 
     const Station* known(std::string_view words);
+    const Station* add(const Station& s);
+    std::optional<Answer> askTurn();
+    Answer seek(std::string_view words);
+    void seekEnds(Problem why);
     void choose(const Station& s, Phase phase);
     Answer begin(const Station& s);
     const Station* following() const;
@@ -202,6 +215,16 @@ private:
     const size_t own_;  // so many of the list are the radio's own
     std::vector<Station> results_;
     State state_;
+
+    struct Seek {
+        uint64_t number = 0;
+        std::string words, was;  // `was`: the station before, empty when there was none
+        bool sounds = false;     // that one still sounds: the player was not told anything since
+        Millis since = 0;
+    };
+    std::optional<Seek> seek_;  // a name that play() looks for
+    uint64_t seeks_ = 0;
+    std::function<void(uint64_t, const std::string&)> askDirectory_;
 
     std::set<std::string> aside_;  // gave no sound: `next` passes them by
     std::string heard_, prior_;    // the last two that gave sound

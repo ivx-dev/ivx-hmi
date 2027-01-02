@@ -121,6 +121,28 @@ M = [
  (R, "the station is not shown while it waits", "    state_.station = resumed_;\n", ""),
  (R, "the person's own play does not end it", "    resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;\n", ""),
  (R, "another trouble taken for the station's", "    if (!stations) {", "    if (false) {"),
+ # a play by name: the directory (Radio::seek)
+ (R, "NAME not looked for", "if (askDirectory_ && !listed && !telling(words).empty()) return seek(words);", ""),
+ (R, "NAME words with no telling one looked for", "!listed && !telling(words).empty()", "!listed"),
+ (R, "NAME the old station stopped at once", "    rests_.reset();\n    asked_ = false;\n    seek_ = Seek", "    rests_.reset();\n    player_.stop();\n    asked_ = false;\n    seek_ = Seek"),
+ (R, "NAME the player asked while it is looked for", "    if (seek_) return;  // nothing new", "    // nothing new"),
+ (R, "NAME an old answer of the player taken", "rests_ || seek_ ||", "rests_ ||"),
+ (R, "NAME a late answer obeyed", "if (!seek_ || seek_->number != seek) return;", "if (!seek_) return;"),
+ (R, "NAME no answer taken for nothing found", "if (!directory) return seekEnds(Problem::NoInternet);", "if (!directory) return seekEnds(Problem::NoSuchStation);"),
+ (R, "NAME waited for ever", "now - seek_->since >= SeekWait", "false"),
+ (R, "NAME nothing found stops what plays", "if (!s) return void(end(why, about));", "return void(end(why, about));"),
+ (R, "NAME the problem not in the state", "    state_.problem = why, state_.about = about;\n", ""),
+ (R, "NAME a stopped station taken for one that sounds", "turn_ == Turn::Mine && !seek.sounds", "false"),
+ (R, "NAME a call does not silence the old one", "        if (seek_) seek_->sounds = false;\n        rests_.reset();", "        rests_.reset();"),
+ (R, "NAME the car's sound anew does not silence the old one", "    if (seek_) seek_->sounds = false;\n    state_.phase = Phase::Waiting;", "    state_.phase = Phase::Waiting;"),
+ (R, "NAME the second name forgets what sounded", "seek_ ? seek_->was : state_.station", "state_.station"),
+ (R, "NAME stop does not end it", "    seek_.reset();\n    gone_.reset();", "    gone_.reset();"),
+ (R, "NAME another play does not end it", "    seek_.reset();\n    state_.wanted = true;", "    state_.wanted = true;"),
+ (R, "NAME next does not end it", "state_.station = seek_->was, seek_.reset();", "state_.station = seek_->was;"),
+ (R, "NAME a search by hand does not end it", "if (asks && seek_) seekEnds(Problem::None);", ""),
+ (R, "NAME the turn's grant says no wish", "        audio_.intent(Intent::Playing);  // a call in between", "        // a call in between"),
+ (R, "NAME one listed added a second time", "had != list_.end() ? &*had : add(first)", "add(first)"),
+ (R, "NAME a gone station looked for after a crash", "if (!find(list_, id)) return {Reason::NoSuch, Problem::NoSuchStation};  // gone", "// gone"),
 ]
 
 

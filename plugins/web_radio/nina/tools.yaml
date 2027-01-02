@@ -10,9 +10,10 @@ tools:
       station: {required: true}
     deadline_ms: 2500                           # its handler makes four calls of the audio service at most: 1.8 s
     sent: &heard                                # the answer is not the end of it: the state is
-      while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED]}   # paused by the car: it goes on by itself
-      ok: {phase: [RadioPhase_RADIO_PLAYING]}
-      within_ms: 12000                          # a station has 8 s to be heard (Radio::Settle), and 4 s are to spare
+      # A problem in the state is a station not found or not looked for, also while the one before plays on.
+      while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED], problem: [RadioProblem_RADIO_PROBLEM_NONE]}   # paused by the car: it goes on by itself
+      ok: {phase: [RadioPhase_RADIO_PLAYING], problem: [RadioProblem_RADIO_PROBLEM_NONE]}
+      within_ms: 20000                          # a name is looked for 8 s (Radio::SeekWait), a station has 8 s to be heard (Settle), 4 s to spare
       say: problem                              # set: she says aloud, once, that it did not come about
   - name: radio_next
     request: RadioNext
@@ -41,4 +42,4 @@ together:   # her voice has these as one tool; each is still its own deed to her
     of: {play: radio_play, stop: radio_stop}
     fields:
       what: {description: "play: a station by its id, and the answer says only that it starts; stop"}
-      station: {description: "for play: its id, one you were told of or that radio_stations has"}
+      station: {description: "for play: a listed station's id, or else the name they said"}

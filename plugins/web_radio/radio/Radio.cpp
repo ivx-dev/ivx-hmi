@@ -40,6 +40,7 @@ Answer Radio::end(Problem why, std::string about) {
     turn_ = Turn::None;
     lease_ = 0;
     asked_ = false;
+    seek_.reset();
     gone_.reset();
     rests_.reset();
     state_.phase = Phase::Stopped;
@@ -116,26 +117,17 @@ void Radio::resumeEnds(Problem why) {
 }
 
 Answer Radio::resume(std::string_view id) {
+    if (!find(list_, id)) return {Reason::NoSuch, Problem::NoSuchStation};  // gone: never looked for by its id
     const auto began = resuming_.value_or(clock_());
     const int failures = resumeFailures_;
     const auto a = play(id);
-    if (a.reason != Reason::Ok || !find(list_, std::string(id))) return a;
+    if (a.reason != Reason::Ok) return a;
     resuming_ = began, resumed_ = std::string(id), resumeFailures_ = failures;
     return a;
 }
 
-Answer Radio::play(std::string_view words) {
-    resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;
-    offline_.clear(), netAt_.reset(), netAsked_.reset();
-    if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
-    const Station* s = known(words);
-    if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
-    state_.wanted = true;
-    state_.problem = Problem::None;
-    state_.about.clear();
-    pick_ = true;
-    tried_ = 0;
-    if (gone_) gone_ = clock_();  // the wait for the service goes on, for this station
+// The turn, asked for when there is none. Something: it is not to be had, and this is the end.
+std::optional<Answer> Radio::askTurn() {
     if (turn_ == Turn::None && !gone_) {
         const auto asked = audio_.request();
         if (!asked.answered) return end(Problem::AudioNoAnswer);
@@ -146,6 +138,86 @@ Answer Radio::play(std::string_view words) {
         turn_ = Turn::Asked;
         state_.waits = asked.state == Lease::Delayed ? Waits::OtherSound : Waits::Turn;
     }
+    return std::nullopt;
+}
+
+Answer Radio::seek(std::string_view words) {
+    // One that was looked for already: what sounded before it is still what sounds.
+    const std::string was = seek_ ? seek_->was : state_.station;
+    const bool sounds = seek_ ? seek_->sounds : state_.phase == Phase::Playing;
+    state_.wanted = true;
+    state_.problem = Problem::None;
+    state_.about.clear();
+    pick_ = true;
+    tried_ = 0;
+    if (gone_) gone_ = clock_();
+    if (const auto no = askTurn()) return *no;
+    rests_.reset();
+    asked_ = false;
+    seek_ = Seek{++seeks_, std::string(words), was, sounds, clock_()};
+    state_.phase = turn_ == Turn::Mine ? Phase::Starting : turn_ == Turn::Suspended ? Phase::Paused : Phase::Waiting;
+    if (state_.phase != Phase::Waiting) state_.waits = Waits::Nothing;
+    state_.station.clear();
+    state_.name = words;
+    changed();
+    askDirectory_(seek_->number, seek_->words);
+    return {};
+}
+
+void Radio::sought(uint64_t seek, const std::optional<std::vector<Station>>& directory) {
+    if (!seek_ || seek_->number != seek) return;  // ended by now, or another is looked for
+    if (!directory) return seekEnds(Problem::NoInternet);
+    if (directory->empty()) return seekEnds(Problem::NoSuchStation);
+    const Station& first = directory->front();
+    state_.station = seek_->was;  // it is not the one that goes when the list is full
+    const auto had = std::find_if(list_.begin(), list_.end(), [&](const auto& o) { return same(o, first); });
+    const Station* s = had != list_.end() ? &*had : add(first);
+    if (!s) {
+        state_.station.clear();
+        return seekEnds(Problem::NoSuchStation);
+    }
+    seek_.reset();
+    if (turn_ == Turn::Mine) return void(begin(*s));
+    choose(*s, state_.phase);
+    changed();
+}
+
+// The search is over, and nothing of it plays.
+void Radio::seekEnds(Problem why) {
+    const Seek seek = *std::exchange(seek_, std::nullopt);
+    const std::string about = why == Problem::None ? std::string() : seek.words;
+    const Station* s = find(list_, seek.was);
+    if (!s) return void(end(why, about));
+    state_.problem = why, state_.about = about;
+    if (turn_ == Turn::Mine && !seek.sounds) return void(begin(*s));  // it was stopped meanwhile, or not heard yet
+    choose(*s, turn_ == Turn::Mine ? Phase::Playing : state_.phase);
+    if (turn_ == Turn::Mine) {  // looked at from now on, as one that began just now
+        since_ = clock_();
+        asked_ = false;
+        quiet_ = 0;
+        elapsed_.reset();
+    }
+    changed();
+}
+
+Answer Radio::play(std::string_view words) {
+    resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;
+    offline_.clear(), netAt_.reset(), netAsked_.reset();
+    if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
+    const Station* s = known(words);
+    if (!s) {
+        const bool listed = std::any_of(results_.begin(), results_.end(), [&](const auto& r) { return r.id == words; });  // and no room for it
+        if (askDirectory_ && !listed && !telling(words).empty()) return seek(words);
+        return {Reason::NoSuch, Problem::NoSuchStation};
+    }
+    seek_.reset();
+    state_.wanted = true;
+    state_.problem = Problem::None;
+    state_.about.clear();
+    pick_ = true;
+    tried_ = 0;
+    if (gone_) gone_ = clock_();  // the wait for the service goes on, for this station
+    if (const auto no = askTurn()) return *no;
     if (turn_ == Turn::Mine) return begin(*s);
     // Not its turn (yet, or for the moment): this is what will play then.
     choose(*s, turn_ == Turn::Suspended ? Phase::Paused : Phase::Waiting);
@@ -157,6 +229,7 @@ Answer Radio::next() {
     resuming_.reset(), resumeAt_.reset();
     offline_.clear(), netAt_.reset(), netAsked_.reset();
     if (state_.phase == Phase::Stopped) return {Reason::Refused, Problem::NothingPlays};
+    if (seek_) state_.station = seek_->was, seek_.reset();  // on from the one before the search
     left_ = state_.station;
     const Station* s = following();
     // Nothing to change to, and nothing that plays: it waits on for what was asked.
@@ -199,12 +272,16 @@ Answer Radio::like(std::string_view words, bool on) {
 const Station* Radio::known(std::string_view words) {
     if (const Station* s = find(list_, words)) return s;
     const auto at = std::find_if(results_.begin(), results_.end(), [&](const auto& s) { return s.id == words; });
-    if (at == results_.end()) return nullptr;
+    return at == results_.end() ? nullptr : add(*at);
+}
+
+// A found station among the radio's. Null when the list is full and none can go for it.
+const Station* Radio::add(const Station& s) {
     if (list_.size() >= MostStations) {
         size_t goes = 0, longest = 0;
         for (size_t i = own_; i < list_.size(); ++i) {
             const auto& id = list_[i].id;
-            if (id == state_.station || id == heard_ || id == prior_ || std::count(state_.liked.begin(), state_.liked.end(), id)) continue;
+            if (id == state_.station || (seek_ && id == seek_->was) || id == heard_ || id == prior_ || std::count(state_.liked.begin(), state_.liked.end(), id)) continue;
             const size_t ago = size_t(std::find(state_.lately.begin(), state_.lately.end(), id) - state_.lately.begin()) + 1;
             if (ago > longest) longest = ago, goes = i;
         }
@@ -213,13 +290,14 @@ const Station* Radio::known(std::string_view words) {
         l.erase(std::remove(l.begin(), l.end(), list_[goes].id), l.end());
         list_.erase(list_.begin() + long(goes));
     }
-    list_.push_back(*at);
+    list_.push_back(s);
     return &list_.back();
 }
 
 bool Radio::search(std::string_view name) {
     state_.query = name;
     const bool asks = !telling(name).empty();
+    if (asks && seek_) seekEnds(Problem::None);  // the person looks for one by hand: hers is over
     state_.search = asks ? Search::Searching : Search::None;
     if (!asks) results_.clear();
     changed();
@@ -322,6 +400,7 @@ void Radio::tick() {
         resume(resumed_);
         return;
     }
+    if (seek_ && now - seek_->since >= SeekWait) return seekEnds(Problem::NoInternet);
     if (gone_) return comeBack();
     if (rests_ && now >= *rests_) {
         --tried_;  // the same station
@@ -336,6 +415,7 @@ void Radio::tick() {
             return;
         }
     }
+    if (seek_) return;  // nothing new was told the player: there is nothing to ask it
     if (state_.phase == Phase::Starting && !rests_) {
         if (asked_ && now - since_ >= Settle) {
             end(Problem::PlayerNoAnswer);
@@ -356,7 +436,7 @@ void Radio::tick() {
 
 void Radio::heard(const Reading& r) {
     // An answer about an earlier station, or after the end, says nothing of now.
-    if (r.start != start_ || rests_ || (state_.phase != Phase::Starting && state_.phase != Phase::Playing)) return;
+    if (r.start != start_ || rests_ || seek_ || (state_.phase != Phase::Starting && state_.phase != Phase::Playing)) return;
     if (r.what == Reading::NotReachable) return void(end(Problem::PlayerNotReachable));
     if (r.what == Reading::Refused) return void(end(Problem::PlayerRefused));
     const auto now = clock_();
@@ -424,6 +504,13 @@ void Radio::granted() {
     turn_ = Turn::Mine;
     gone_.reset();
     tried_ = 0;
+    if (seek_) {  // the turn is here before the directory's answer
+        state_.phase = Phase::Starting;
+        state_.waits = Waits::Nothing;
+        audio_.intent(Intent::Playing);  // a call in between must find a wish to go on
+        changed();
+        return;
+    }
     if (const Station* s = find(list_, state_.station)) begin(*s);
 }
 
@@ -445,6 +532,7 @@ void Radio::decided(const Decision& d) {
         turn_ = Turn::Suspended;
         player_.stop();
         asked_ = false;
+        if (seek_) seek_->sounds = false;
         rests_.reset();
         state_.phase = Phase::Paused;
         changed();
@@ -478,6 +566,7 @@ void Radio::audioGone() {
     player_.stop();
     asked_ = false;
     rests_.reset();
+    if (seek_) seek_->sounds = false;
     state_.phase = Phase::Waiting;
     state_.waits = Waits::CarsSound;
     changed();
