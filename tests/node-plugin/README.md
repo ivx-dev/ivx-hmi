@@ -49,7 +49,7 @@ CHECK(rig.start());
 CHECK(rig.show(radio, "full") && rig.core->press("web-radio", "web-radio.play"));
 CHECK(rig.kill(radio));                                 // SIGSTOP as second argument: it hangs
 rig.audio->tell("call 60000");                          // the car takes the sound (audiod/fixture.cpp)
-rig.ask("stop the radio", "radio_stop", "{}", "refused");   // Nina's tool, as her voice calls it
+rig.ask("stop the radio", "radio_work", R"({"what":"stop"})", "refused");   // Nina's tool, as her voice calls it
 ```
 
 To try sentences by the hundred, `if (rig.driven()) return 0;` after `attached(1)` hands all of it to a command of

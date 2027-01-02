@@ -17,9 +17,9 @@ int main(int argc, char** argv) {
 
     std::tie(right, said) = ask("put the radio on the left", "screen_show", R"({"app":"web-radio"})", "confirmed");
     CHECK(right && said.contains("SCREEN_DONE") && core.ask("wished") == "0 web-radio");
-    std::tie(right, said) = ask("bigger", "screen_size", R"({"larger":true})", "confirmed");
+    std::tie(right, said) = ask("bigger", "screen_fit", R"({"what":"size","larger":true})", "confirmed");
     CHECK(right && said.contains("SCREEN_DONE") && said.contains("SCREEN_LEFT_LARGE") && core.ask("wished").startsWith("2"));
-    std::tie(right, said) = ask("fold it away", "screen_fold", "{}", "confirmed");
+    std::tie(right, said) = ask("fold it away", "screen_fit", R"({"what":"fold"})", "confirmed");
     CHECK(right && said.contains("SCREEN_DONE") && said.contains("SCREEN_LEFT_FOLDED") && core.ask("wished").startsWith("1"));
     std::puts("PASS NS-02 show, larger and fold: her rules let them through, and the shell did each");
 

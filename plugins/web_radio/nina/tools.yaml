@@ -17,6 +17,7 @@ tools:
   - name: radio_next
     request: RadioNext
     reply: RadioAnswer
+    description: "The next station that gives a sound, while the radio is on; the answer says only that it starts."
     deadline_ms: 2500
     sent: *heard
   - name: radio_stop
@@ -37,7 +38,7 @@ together:   # her voice has these as one tool; each is still its own deed to her
   - name: radio_work
     description: "Work the radio."
     by: what
-    of: {play: radio_play, next: radio_next, stop: radio_stop}
+    of: {play: radio_play, stop: radio_stop}
     fields:
-      what: {description: "play: a station by its id, and the answer says only that it starts; next: the next one that gives a sound, only while it is on; stop"}
+      what: {description: "play: a station by its id, and the answer says only that it starts; stop"}
       station: {description: "for play: its id, one you were told of or that radio_stations has"}
