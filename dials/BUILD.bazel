@@ -23,7 +23,7 @@ cc_library(
 cc_binary(
     name = "dials-standin",
     testonly = True,
-    srcs = ["Drag.hh", "lib/main.cc", "standin.cc"],
+    srcs = ["Drag.hh", "Hold.hh", "lib/main.cc", "standin.cc"],
     copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
     linkopts = ["-lpthread"],
     deps = [":node", "@pero_theia//platform/supervisor/tombstone"],
@@ -33,5 +33,12 @@ cc_test(
     name = "drag_test",
     size = "small",
     srcs = ["Drag.hh", "drag_test.cc"],
+    copts = ["-Wall", "-Wextra"],
+)
+
+cc_test(
+    name = "hold_test",
+    size = "small",
+    srcs = ["Hold.hh", "hold_test.cc"],
     copts = ["-Wall", "-Wextra"],
 )

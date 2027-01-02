@@ -2,6 +2,7 @@
 // It is given every key that is typed, so nothing here says or keeps one. It opens no device by itself: which ones, the unit
 // of the emulator's image says (IVX_DIALS_STANDIN_FROM, IVX_DIALS_STANDIN_FINGERS). On a desk a touch screen made here is the desk's.
 #include "Drag.hh"
+#include "Hold.hh"
 #include "lib/DialSource.hh"
 
 #include <linux/input.h>
@@ -242,6 +243,10 @@ private:
         DialMoved m{};
         m.move = static_cast<DialMove>(move);
         m.made_ms = boottime();
+        if (!hold_.keep(m, m.made_ms, holdMs(std::getenv("IVX_DIALS_STANDIN_HOLD")))) send(m);
+    }
+
+    void send(const DialMoved& m) {
         const bool there = rt::cast(node_, m, SystemUi, nullptr, 100);
         if (there != there_) node_.log().info(there ? "the System UI takes them" : "no System UI: a turn is for nothing");
         there_ = there;
@@ -253,10 +258,13 @@ private:
         for (;;) {
             look();
             for (const auto next = std::chrono::steady_clock::now() + std::chrono::seconds(2); std::chrono::steady_clock::now() < next;) {
+                hold_.due(boottime(), [this](const DialMoved& m) { send(m); });
                 std::vector<pollfd> all{{stop_, POLLIN, 0}};
                 for (const auto& [_, one] : open_) all.push_back({one.fd, POLLIN, 0});
                 const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(next - std::chrono::steady_clock::now()).count();
-                if (::poll(all.data(), all.size(), int(std::max<long>(left, 0)) + 1) <= 0) continue;
+                int most = int(std::max<long>(left, 0)) + 1;
+                if (const int held = hold_.wait(boottime()); held >= 0) most = std::min(most, held);
+                if (::poll(all.data(), all.size(), most) <= 0) continue;
                 if (all[0].revents) return;
                 size_t i = 1;
                 for (auto at = open_.begin(); at != open_.end();) {
@@ -277,6 +285,7 @@ private:
     DialSource& node_;
     Fingers fingers_;
     Drag drag_;
+    Hold<DialMoved> hold_;
     const int stop_ = ::eventfd(0, EFD_CLOEXEC);
     std::map<std::string, One> open_;
     bool refused_ = false, there_ = false;

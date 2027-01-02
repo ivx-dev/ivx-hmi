@@ -34,6 +34,10 @@ the right to: the group `input`. It takes the keys from nobody: a window that ha
 Ctrl, Shift, Alt or Meta they are not the dials'. It sees all that is typed, and neither logs nor keeps any of it. When no
 System UI is there, a move is for nothing: none is sent later.
 
+For a test of a move that comes late (VAL-IT01), `IVX_DIALS_STANDIN_HOLD` names a file with a number of milliseconds, read at each
+move ([`Hold.hh`](Hold.hh)): the move is kept so long and then sent, still saying when it was made. No file, or 0: at once. The
+System UI drops a move older than 300 ms. The two fingers are not held.
+
 **Without the two names it opens no device, and a test never names one of this machine's.** A touch screen made on a desk is a
 touch screen of that desk: on 24 December 2026 the test below had made one there at each run.
 
