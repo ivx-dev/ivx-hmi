@@ -52,10 +52,12 @@ py_test(
         "$(rootpath @screen//:nina/prompt.md)",
         "$(rootpath @screen//:nina/tools.yaml)",
         "$(rootpath @agenda//:plugin.yaml)",
+        "$(rootpath @routines//:plugin.yaml)",
         "$(rootpath @timers//:plugin.yaml)",
     ],
     data = [
         "@agenda//:plugin.yaml",
+        "@routines//:plugin.yaml",
         "@screen//:nina/prompt.md",
         "@screen//:nina/tools.yaml",
         "@timers//:plugin.yaml",

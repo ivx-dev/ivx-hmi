@@ -1,0 +1,8 @@
+{
+  "package": "system.nina_routines",
+  "nodes": {},
+  "aliases": {
+    "process": "routines_plugin",
+    "view": "routines_view"
+  }
+}

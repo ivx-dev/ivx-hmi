@@ -15,7 +15,7 @@ view:
   library: libAgendaView.so
   web: true                # Nina Live's own list: web/
   order: 55
-  views:                   # the top bar's buttons in its ellipse (IVX-HMI-BAR); a press opens its own page, the four together
+  views:                   # the top bar's buttons in its ellipse (IVX-HMI-BAR); a press opens its own page
     - {id: calendar, name: Calendar, icon: calendar}
     - {id: todo, name: To-do, icon: todo}
     - {id: notes, name: Notes, icon: notes}

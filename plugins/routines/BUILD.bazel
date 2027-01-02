@@ -1,0 +1,30 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/nina_routines.json", "plugin.yaml"])
+
+# routines.tar: the folder as it is installed. Its process is Nina's own, so there is nothing in it for her.
+plugin_folder(
+    name = "routines",
+    package = "nina_routines",
+    plugin = "routines",
+    protos = [
+        "//proto/system/nina_routines:nina_routines.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/RoutinesView/library:RoutinesView",
+    web = glob(["web/**"]),
+)
+
+# Its own page's files, not Live's: tests/theme reads them (no colour of their own; live-look.js the same in each).
+filegroup(
+    name = "own_web",
+    srcs = glob(["web/*.js", "web/*.html"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)
+
+# Its views' QML, JS, CSS and HTML: //tests/theme:plugin_colours_test finds no colour written in them (INV-3); plugin.yaml says it was given.
+filegroup(
+    name = "view_files",
+    srcs = ["plugin.yaml"] + glob(["**/*.qml", "**/*.js", "**/*.mjs", "**/*.css", "**/*.html"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

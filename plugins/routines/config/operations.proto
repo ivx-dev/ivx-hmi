@@ -1,0 +1,10 @@
+// Made by plugins/generate from system/nina_routines/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_nina_routines;
+
+import "system/nina_routines/nina_routines.proto";
+
+service RoutinesControl {
+    rpc Now(RoutinesNow) returns (RoutinesState);
+    rpc Press(RoutinePressed) returns (RoutineAnswer);
+}

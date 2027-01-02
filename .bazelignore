@@ -5,6 +5,7 @@ tests/plugins/test_air
 plugins/narration
 plugins/settings
 plugins/timers
+plugins/routines
 plugins/videos
 plugins/agenda
 plugins/screen

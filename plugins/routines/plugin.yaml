@@ -1,0 +1,21 @@
+name: routines
+id: 14                     # ivx manifests/addresses.yaml: the instance of its nodes
+version: 0.1.0             # Nina says the same (nina-car core/carcore/routinescard.go)
+category: skills
+description: what Nina does by herself at a time that you say
+avatar: avatar.webp
+targets: [ivx]
+preinstalled: true         # one of Nina's own
+removable: false
+needs: [ivx-view/2, web-view/1]
+served_by: nina            # its node is in her process: the plugin has a view and no process
+view:
+  title: Routines
+  icon: routines
+  scene: routines
+  library: libRoutinesView.so
+  web: true                # Nina Live's own list: web/
+  order: 61
+  launcher: false          # its page is Agenda's fifth view (IVX-HMI-BAR), and it has no card on Home
+  view_of: {plugin: agenda, id: routines, name: Routines, icon: routines}
+  presentations: [{id: full, kind: full}]

@@ -208,7 +208,7 @@ class Pages(unittest.TestCase):
     def test_live_look_the_same(self):
         """And the same as tests/theme/live-look.js, which a plugin of a repository of its own is held to (pages.py)."""
         copies = [f for f in FILES if f.name == "live-look.js"]
-        self.assertEqual(len(copies), 4)    # agenda, timers, web_radio, videos (and Weather's, in its own repository)
+        self.assertEqual(len(copies), 5)    # agenda, routines, timers, web_radio, videos (and Weather's, in its own repository)
         faults = pages.looks(copies)
         self.assertEqual(faults, [], "\n" + "\n".join(faults))
 

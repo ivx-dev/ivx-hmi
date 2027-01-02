@@ -119,6 +119,8 @@ sh_test(
 
 node_plugin("timers", "Timers", served = True)
 
+node_plugin("routines", "Routines", served = True)
+
 node_plugin("agenda", "Agenda", served = True)
 
 node_plugin("videos", "Videos", beside = {"counter": "Counter"})

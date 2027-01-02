@@ -26,7 +26,7 @@ spoke, while they type, in a call, and when she was asked in the same words to s
 keeps it by its own rules. Each has one line in the log: `ivx-system-ui: attention: cabin-management/doors, after cabin_open`, or
 `not ..., after ...: why`.
 
-A view's word (calendar, todo, notes, timers, seats, doors, charging) opens that view directly, as its button does, when the
+A view's word (calendar, todo, notes, timers, routines, seats, doors, charging) opens that view directly, as its button does, when the
 person asks to see it. `//plugins:screen_views_test` checks that every view a manifest declares is a word her prompt and tool name.
 
 After a change of `nina/`: `plugins/build-rules screen`, `scripts/nina-check screen`, `scripts/with-nina screen` (her side, with

@@ -178,6 +178,12 @@ local_path_override(
     path = "plugins/timers",
 )
 
+bazel_dep(name = "routines", version = "0.1.0", dev_dependency = True)
+local_path_override(
+    module_name = "routines",
+    path = "plugins/routines",
+)
+
 bazel_dep(name = "agenda", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "agenda",

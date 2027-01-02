@@ -48,7 +48,7 @@ class ScreenViews(unittest.TestCase):
         for path in MANIFESTS:
             with open(path) as f:
                 declared |= views(f.read())
-        self.assertTrue({"calendar", "todo", "notes", "timers"} <= declared, declared)  # Agenda's three, and Timers'
+        self.assertTrue({"calendar", "todo", "notes", "timers", "routines"} <= declared, declared)  # Agenda's three, Timers' and Routines'
         with open(PROMPT) as f:
             prompt = f.read()
         with open(TOOLS) as f:

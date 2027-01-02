@@ -11,6 +11,7 @@ FILES = [
     "//plugins:template-web/index.html",
     "//plugins:template-web/page.js",
     "@agenda//:own_web",
+    "@routines//:own_web",
     "@settings//:own_web",
     "@timers//:own_web",
     "@videos//:own_web",
@@ -30,7 +31,7 @@ exports_files(["live-look.js", "pages.py", "plugin_colours_test.py", "plugin_loo
 
 # No colour written in a plugin (ivx-docs IVX_Invariants INV-3): every plugin module of MODULE.bazel, and the templates. Exceptions
 # only in plugin_colours.allow, each with its count and its reason.
-PLUGINS = ["agenda", "feeds", "fm_radio", "narration", "notices", "profile", "screen", "settings", "timers", "videos", "web_radio"]
+PLUGINS = ["agenda", "feeds", "fm_radio", "narration", "notices", "profile", "routines", "screen", "settings", "timers", "videos", "web_radio"]
 
 VIEWS = ["@%s//:view_files" % p for p in PLUGINS] + ["//plugins:template_views"]
 

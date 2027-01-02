@@ -38,6 +38,7 @@ Canvas {
         case "calendar": c.strokeRect(2, 4, 18, 15); line(2, 9, 20, 9); line(7, 2, 7, 6); line(15, 2, 15, 6); for (const x of [6, 11, 16]) for (const y of [12.5, 16]) dot(x, y, 1); break
         case "todo": c.strokeRect(3, 3, 16, 16); line(7, 11, 10, 14, 15.5, 8); break
         case "notes": c.beginPath(); c.moveTo(4, 2); c.lineTo(13, 2); c.lineTo(18, 7); c.lineTo(18, 20); c.lineTo(4, 20); c.closePath(); c.stroke(); line(13, 2, 13, 7, 18, 7); line(7, 11, 15, 11); line(7, 15, 13, 15); break
+        case "routines": line(3, 5, 15, 5); line(3, 11, 11, 11); line(3, 17, 8, 17); line(12, 16, 15, 19, 20, 12); break
         case "seats": line(6, 3, 8, 13, 16, 13); line(8, 13, 7, 19); line(16, 13, 17, 19); line(9.5, 3, 11, 10, 17, 10); break
         case "doors": c.beginPath(); c.moveTo(3, 20); c.lineTo(3, 10); c.lineTo(9, 3); c.lineTo(19, 3); c.lineTo(19, 20); c.closePath(); c.stroke(); line(3, 11, 19, 11); line(14, 14, 17, 14); break
         case "charging": c.strokeRect(2, 6, 16, 11); line(20, 10, 20, 13); c.beginPath(); c.moveTo(11, 7.5); c.lineTo(7, 12); c.lineTo(10, 12); c.lineTo(9, 15.5); c.lineTo(13, 11); c.lineTo(10, 11); c.closePath(); c.fill(); break

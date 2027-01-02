@@ -14,10 +14,10 @@ tools:
     reply: ScreenAnswer
     description: >-
       Bring one application onto the screen, as a tap on its tab does: the film, the radio, the weather; or one view
-      of one, as its button in the top bar does: calendar, todo, notes, timers, seats, doors, charging. The car
-      decides the place. "home" shows Home, and closes nothing. It only shows: it starts no film and no music.
+      of one, as its button in the top bar does: calendar, todo, notes, timers, routines, seats, doors, charging. The
+      car decides the place. "home" shows Home, and closes nothing. It only shows: it starts no film and no music.
     fields:
-      app: {required: true, description: "its id or its name in screen_now, a view's word (calendar, todo, notes, timers, seats, doors, charging), or home"}
+      app: {required: true, description: "its id or its name in screen_now, a view's word (calendar, todo, notes, timers, routines, seats, doors, charging), or home"}
     deadline_ms: 2500
   - name: screen_fold
     request: ScreenFold

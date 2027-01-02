@@ -10,6 +10,7 @@ MANIFESTS = ["@%s//:plugin.yaml" % p for p in [
     "narration",
     "notices",
     "profile",
+    "routines",
     "screen",
     "settings",
     "test_air",

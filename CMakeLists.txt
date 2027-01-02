@@ -81,6 +81,7 @@ if(IVX_THEIA)
     add_subdirectory(plugins/narration)
     add_subdirectory(plugins/agenda)
     add_subdirectory(plugins/timers)
+    add_subdirectory(plugins/routines)
     add_subdirectory(plugins/settings)
     add_subdirectory(plugins/videos)
     # For the emulator's image. A plugin that asks the observer brings what it needs of vehicle/ itself.
