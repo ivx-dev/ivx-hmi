@@ -44,7 +44,7 @@ FrameDecoder::Verdict FrameDecoder::look(Frame& out, std::size_t& length) const 
     const std::uint32_t points = u32(b + 28), blocks = u32(b + 32);
     if (length < HeaderBytes || length > MaxFrame || length % Unit || blocks > MaxBlocks || points > MaxFrame / PointBytes)
         return Verdict::Broken;
-    if (next < have && next < length) return Verdict::Broken;
+    if (next < have && next + sizeof Start <= length) return Verdict::Broken;
 
     std::size_t at = HeaderBytes, points_at = 0, side_at = 0;
     for (std::uint32_t i = 0; i < blocks; ++i) {
@@ -65,9 +65,13 @@ FrameDecoder::Verdict FrameDecoder::look(Frame& out, std::size_t& length) const 
     if (length != (at + Unit - 1) / Unit * Unit) return Verdict::Broken;
     if (points && !points_at) return Verdict::Broken;
     if (have < length) return Verdict::More;
-    // Cut by four to seven bytes: the next start reaches into its end. (By fewer: not to be told from a noise value.)
-    for (std::size_t n = 4; n < sizeof Start; ++n)
-        if (std::equal(Start, Start + n, b + length - n)) return Verdict::Broken;
+    // Cut by a few bytes: the next start reaches into its end. Up to three may as well be a noise value: the frame counts,
+    // and they are left in the buffer for the next one, in case they are its first.
+    std::size_t reach = 0;
+    for (std::size_t n = 1; n < sizeof Start; ++n)
+        if (std::equal(Start, Start + n, b + length - n)) reach = n;
+    if (reach > 3) return Verdict::Broken;
+    length -= reach;
 
     out.number = u32(b + 20);
     out.subframe = u32(b + 36);

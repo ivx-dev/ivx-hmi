@@ -23,7 +23,10 @@ parts="Frame.cpp Radar.cpp People.cpp Settings.cpp"
     build address,undefined frame_test.cpp $parts -o "$out/frame_test"
     build address,undefined radar_test.cpp $parts -o "$out/radar_test"
 }
-"$out/frame_test"
-"$out/radar_test" config/places.conf
-"$out/fuzz_main"
-"$out/fuzz" -runs="$runs" -max_len=2000 -seed=42 -artifact_prefix="$out/" 2>&1 | tail -3
+# clang 14's ASan crashes at random before main where the kernel randomises addresses widely.
+run() { if setarch -R true 2>/dev/null; then setarch -R "$@"; else "$@"; fi; }
+run "$out/frame_test"
+run "$out/radar_test" config/places.conf
+run "$out/fuzz_main"
+run "$out/fuzz" -runs="$runs" -max_len=2000 -seed=42 -artifact_prefix="$out/" > "$out/log" 2>&1 || { tail -40 "$out/log"; exit 1; }
+tail -3 "$out/log"

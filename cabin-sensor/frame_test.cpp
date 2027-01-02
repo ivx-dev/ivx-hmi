@@ -80,12 +80,13 @@ void cut_and_joined() {
 
 void broken() {
     const Bytes good = made_up::frame(2, Two);
-    // Cut anywhere: every length that leaves the start whole. (One to three bytes of padding short is a whole frame.)
+    // Cut anywhere: every length that leaves the start whole. (One to three bytes short: a whole frame.)
     for (std::size_t n = 8; n + 4 <= good.size(); ++n) dropped("cut", Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n)));
     for (std::size_t n = good.size() - 3; n < good.size(); ++n) {
         FrameDecoder d;
         const auto f = decode(d, Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n)) + made_up::frame(3, Two));
-        CHECK(!f.empty() && same(f[0], Two));
+        // The clearness of the last point may be wrong then, its place is not.
+        CHECK(f.size() == 2 && f[0].points.size() == 2 && f[0].points[1].y == Two[1].y && same(f[1], Two));
     }
     // The frame's own length.
     for (const std::uint32_t lie : {0u, 32u, 64u, 96u, 160u, 192u, 224u, 12345u * 32, 20000u / 32 * 32, 0xFFFFFFFFu, 0xFFFFFFE0u}) {
@@ -135,6 +136,16 @@ void broken() {
     made_up::set(b, 44, 32000 - 48);
     CHECK(decode(d, b).empty());
     CHECK(decode(d, made_up::frame(2, Two)).size() == 1);
+
+    // A noise value that looks like the first bytes of a start, at the very end: the frame counts, and so does the next.
+    FrameDecoder ends;
+    Bytes side(8, 0);
+    Bytes last(24, 0);
+    last[22] = 2;
+    last[23] = 1;
+    auto f = decode(ends, made_up::frame(1, 2, {made_up::points_block(Two), {7, side}, {900, last}}));
+    CHECK(f.size() == 1 && f[0].points.size() == 2);
+    CHECK(decode(ends, made_up::frame(2, Two)).size() == 1 && ends.broken() == 0);
 
     Bytes noise(100000, 2);
     CHECK(decode(d, noise).empty() && d.waiting() < 8);
