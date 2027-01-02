@@ -1,0 +1,222 @@
+# The check of a plugin that has a repository of its own: its repository calls this at the commit of ivx-hmi that it is
+# checked with, and that one commit is the workflow's, the rig's and what the plugin is built with. The plugin's own pin in
+# MODULE.bazel is not used here. nina-car and ivx's shared models are pinned below too, not taken from their main of the day:
+# a red says something about the plugin.
+#
+#     jobs:
+#       check:
+#         uses: ivx-dev/ivx-hmi/.github/workflows/plugin.yml@<commit of ivx-hmi's main>
+#         with: {plugins: weather}
+name: Plugin
+on:
+  workflow_call:
+    inputs:
+      plugins:
+        type: string
+        required: true
+        description: "the packages in the repository, as web_radio; each in plugins/NAME, or one in the repository itself"
+      prepare:
+        type: string
+        default: ""
+        description: "shell lines that put the plugins into the checkout $IVX_HMI, and the tests run there. Empty: a module that builds by itself"
+      tests:
+        type: string
+        default: //...
+        description: "what bazel test is given; empty: none"
+      checks:
+        type: string
+        default: ""
+        description: "shell lines for the tests without Bazel, after all others: $IVX_HMI and $NINA_CACHE are there"
+      generated:
+        type: boolean
+        default: true
+        description: "whether the repository has a plugin.yaml and files that Theia makes from a model"
+      generate:
+        type: string
+        default: ""
+        description: "shell lines that make its generated files anew. Empty: plugins/generate for each plugin"
+      packages:
+        type: string
+        default: ""
+        description: "packages of Ubuntu that checks needs"
+      skipped:
+        type: string
+        default: ""
+        description: "the tests that do not run here, one in a line, each with its reason: for the summary"
+permissions:
+  contents: read
+concurrency:  # the group's name is not the caller's: a caller with the same one would end its own run
+  group: ivx-plugin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PIN_NINA_CAR: 3c9f5006d2e491df45e07dc0f76fe28cea7a8b5b
+  PIN_IVX: 5264af0ec3acd95def4d9898d51ebe673be44cb0
+  IVX_HMI: ${{ github.workspace }}/ivx-hmi
+  PLUGINS: ${{ inputs.plugins }}
+defaults:
+  run:
+    shell: bash
+    working-directory: plugin
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IVX_WORKSPACE: ${{ github.workspace }}/work
+      IVX_BAZEL_HOME_RC: 1  # ~/.bazelrc is written below
+      NINA_CACHE: ${{ github.workspace }}/nina
+      NINA_CAR: ${{ github.workspace }}/nina-car
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # as ivx-dev/.github host.yml
+        with: {path: plugin, persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {path: ivx-hmi, repository: ivx-dev/ivx-hmi, ref: "${{ job.workflow_sha }}", persist-credentials: false}
+      - name: What the tests need of Ubuntu, and TIPC (without it the run fails, a test that needs it is never skipped)
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          sudo apt-get update -qq
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -qq --no-install-recommends protobuf-compiler cmake ninja-build g++ ocaml-nox python3-yaml $PACKAGES
+          sudo modprobe tipc
+      - name: Bring back what the last run built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel-disk
+          key: bazel-${{ hashFiles('ivx-hmi/MODULE.bazel.lock', 'plugin/MODULE.bazel.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            bazel-${{ hashFiles('ivx-hmi/MODULE.bazel.lock', 'plugin/MODULE.bazel.lock') }}-
+            bazel-
+      - name: The plugins and ivx-hmi as one build
+        id: build
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: |
+          [ "$(git -C "$IVX_HMI" rev-parse HEAD)" = "${{ job.workflow_sha }}" ]
+          git -C "$IVX_HMI" remote set-url --push origin none
+          mkdir -p "$RUNNER_TEMP/bazel-disk"
+          touch "$RUNNER_TEMP/began"
+          echo "common --disk_cache=$RUNNER_TEMP/bazel-disk --remote_download_outputs=all" > ~/.bazelrc
+          if [ -n "$PREPARE" ]; then
+            bash -euxo pipefail -c "$PREPARE"
+            cd "$IVX_HMI"
+          else
+            scripts/bazel build --lockfile_mode=error --nobuild //...  # as it stands, with the ivx-hmi that it names: its lock is its MODULE.bazel's
+            echo "common --override_module=ivx_hmi=$IVX_HMI --override_module=screen=$IVX_HMI/plugins/screen" >> .bazelrc
+          fi
+          echo "at=$PWD" >> "$GITHUB_OUTPUT"
+          scripts/bazel mod deps --lockfile_mode=update > /dev/null
+      - name: Tests
+        id: tests
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' && inputs.tests != '' }}
+        working-directory: ${{ steps.build.outputs.at }}
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          # shellcheck disable=SC2086
+          scripts/bazel test --lockfile_mode=error $TESTS 2>&1 | tee "$RUNNER_TEMP/tests.log"
+      - name: Nina takes the plugins
+        id: nina
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        working-directory: ivx-hmi
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: |
+          git clone -q --filter=blob:none https://github.com/ivx-dev/nina-car.git "$NINA_CAR"
+          git -C "$NINA_CAR" checkout -q "$PIN_NINA_CAR"
+          for name in $PLUGINS; do
+            if [ -n "$PREPARE" ]; then scripts/nina-check "$name"
+            elif [ -d ../plugin/nina ]; then scripts/nina-check "$name" ../plugin
+            else echo "said=it brings nothing for her" >> "$GITHUB_OUTPUT"; fi
+          done
+      - name: The repository's tests without Bazel
+        id: checks
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' && inputs.checks != '' }}
+        env:
+          CHECKS: ${{ inputs.checks }}
+        run: bash -euxo pipefail -c "$CHECKS"
+      - name: What ran, and what did not
+        if: always()
+        env:
+          RESULTS: |
+            Bazel's tests|${{ steps.tests.outcome }}
+            Nina takes the plugins|${{ steps.nina.outputs.said || steps.nina.outcome }}
+            tests without Bazel|${{ steps.checks.outcome }}
+          SKIPPED: ${{ inputs.skipped }}
+        run: |
+          {
+            echo "With ivx-hmi ${{ job.workflow_sha }} and nina-car $PIN_NINA_CAR."
+            printf '\n| What | Result |\n|---|---|\n'
+            echo "$RESULTS" | sed -n 's/^\(..*\)|\(.*\)$/| \1 | \2 |/p'
+            [ ! -f "$RUNNER_TEMP/tests.log" ] ||
+              sed -nE 's/^(\/\/|@)([^ ]+) +(\(cached\) )?(PASSED|FAILED|TIMEOUT|FLAKY|NO STATUS|FAILED TO BUILD)\b.*/| `\1\2` | \4 |/p' "$RUNNER_TEMP/tests.log"
+            [ -z "$SKIPPED" ] || { printf '\nNot run here:\n\n'; echo "$SKIPPED" | sed -n 's/^\(..*\)$/- \1/p'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Of what was built, what this run used
+        if: ${{ success() && github.event_name != 'pull_request' }}  # after a whole run alone: the rest belongs to older sources
+        run: |
+          find "$RUNNER_TEMP/bazel-disk" -type f ! -newer "$RUNNER_TEMP/began" -delete
+          du -sh "$RUNNER_TEMP/bazel-disk"
+      - name: Keep it
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel-disk
+          key: bazel-${{ hashFiles('ivx-hmi/MODULE.bazel.lock', 'plugin/MODULE.bazel.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+  files:
+    name: plugin.yaml and generated files
+    if: inputs.generated
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IVX_WORKSPACE: ${{ github.workspace }}/work
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {path: plugin, persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {path: ivx-hmi, repository: ivx-dev/ivx-hmi, ref: "${{ job.workflow_sha }}", persist-credentials: false}
+      - name: "plugin.yaml: ivx-hmi's schema and IVI Core's reader give one verdict; the views keep to the catalog"
+        working-directory: ivx-hmi
+        run: |
+          scripts/bazel build --lockfile_mode=error //tests/protocol:native
+          for name in $PLUGINS; do
+            folder=$GITHUB_WORKSPACE/plugin/plugins/$name
+            [ -d "$folder" ] || folder=$GITHUB_WORKSPACE/plugin
+            TEST_TMPDIR=$(mktemp -d) tests/plugin/run.sh bazel-bin/tests/protocol/schema_check protocol/plugin.schema.json "$folder/plugin.yaml"
+            python3 tests/catalog/lint.py --plugin "$folder"
+          done
+      - name: Theia at ivx-hmi's commit of it, and its Artheia
+        if: ${{ !cancelled() }}
+        run: |
+          commit=$(sed -n '/module_name = "pero_theia"/,/commit/s/.*commit = "\(.*\)".*/\1/p' "$IVX_HMI/MODULE.bazel" | head -1)
+          git clone -q --filter=blob:none https://github.com/perotheia/theia.git "$RUNNER_TEMP/theia"
+          git -C "$RUNNER_TEMP/theia" checkout -q "$commit"
+          artheia=$(git -C "$RUNNER_TEMP/theia" rev-parse HEAD:artheia)
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyyaml "git+https://github.com/perotheia/artheia.git@$artheia"
+          git clone -q --filter=blob:none https://github.com/ivx-dev/ivx.git "$RUNNER_TEMP/ivx"
+          git -C "$RUNNER_TEMP/ivx" checkout -q "$PIN_IVX"
+      - name: Make the generated files again, and compare
+        if: ${{ !cancelled() }}
+        env:
+          GENERATE: ${{ inputs.generate }}
+        run: |
+          export THEIA_ROOT=$RUNNER_TEMP/theia PATH=$RUNNER_TEMP/venv/bin:$PATH IVX_MANIFESTS=$RUNNER_TEMP/ivx/manifests
+          git -C "$IVX_HMI" remote set-url --push origin none
+          if [ -n "$GENERATE" ]; then
+            bash -euxo pipefail -c "$GENERATE"
+          else
+            for name in $PLUGINS; do
+              folder=$PWD/plugins/$name
+              [ -d "$folder" ] || folder=$PWD
+              ln -sfn "$folder" "$IVX_HMI/plugins/$name"
+              for shared in $(sed -n 's/^import system\.\([a-z_]*\)\..*/\1/p' "$folder/system/$name/package.art"); do  # plugins/generate fetches them
+                ln -s "$IVX_HMI/plugins/common/system/$shared" "$folder/system/$shared"
+                echo "$folder/system/$shared" >> "$RUNNER_TEMP/links"
+              done
+              "$IVX_HMI/plugins/generate" "plugins/$name"
+            done
+            xargs -r rm < "$RUNNER_TEMP/links"
+          fi
+          git add --all
+          git diff --cached --exit-code || { echo "::error::the generated files are not those that the model makes: - is committed, + is made now"; exit 1; }

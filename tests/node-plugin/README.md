@@ -104,6 +104,9 @@ same commit as `ivx_hmi` (`strip_prefix = "plugins/screen"`, MODULE.bazel). What
 `protocol/` and `plugins/INTERFACE` say nothing of it. By hand with Nina, from a checkout of ivx-hmi:
 `scripts/with-nina example /path/to/its/repository` runs its `//tests:example_with_nina` (and its own, as here) there.
 
+On GitHub its repository calls `.github/workflows/plugin.yml`, which runs all this, its manifest's check, `scripts/nina-check` and `plugins/generate`
+against one commit of ivx-hmi.
+
 A plugin whose process systemd starts (plugin.cmake's `UNITS`) also checks its units against its `plugin.yaml`, as an image's
 build of it does, with `//plugins:units.bzl`:
 
