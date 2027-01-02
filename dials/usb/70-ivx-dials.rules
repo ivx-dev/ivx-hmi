@@ -1,0 +1,2 @@
+# The car's two dials (dials/usb/README.md): a link for each in /dev/ivx-dials, readable by the group dialout, and left alone by ModemManager.
+SUBSYSTEM=="tty", ACTION!="remove", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="4005", GROUP="dialout", MODE="0660", SYMLINK+="ivx-dials/%k", ENV{ID_MM_DEVICE_IGNORE}="1"

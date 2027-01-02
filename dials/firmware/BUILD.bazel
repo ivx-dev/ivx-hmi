@@ -1,0 +1,18 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# The dial's logic without its board. dial/dial.ino is the board's: nothing here builds it (README.md).
+cc_library(
+    name = "logic",
+    hdrs = glob(["dial/*.h"]),
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "firmware_test",
+    size = "small",
+    srcs = ["firmware_test.cc"],
+    args = ["$(rootpaths //ivi-core:interface)"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    data = ["//ivi-core:interface"],
+    deps = [":logic"],
+)

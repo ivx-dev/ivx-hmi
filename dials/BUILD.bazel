@@ -3,6 +3,8 @@ load("//bazel:node.bzl", "node_messages")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(["lib/main.cc"])  # usb/'s too
+
 node_messages(
     name = "messages",
     options = "proto/system/dials/dials.options",

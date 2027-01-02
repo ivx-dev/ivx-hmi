@@ -4,8 +4,9 @@ Six moves, told on Theia to the System UI (ivx `manifests/dials.art`): each dial
 pressed. They do not come through a window's keyboard, because the System UI's window and Nina's share the screen and a
 dial works whichever was touched last. What a move is for is in [`system-ui/Dials.h`](../system-ui/Dials.h).
 
-The System UI's process has the port (`ivi-core/node`). What reads a car's encoders is not built. In the emulator
-`dials-standin` takes its place, **never in an image for a car**:
+The System UI's process has the port (`ivi-core/node`). A car's two dials are boards on USB: [`usb/`](usb/README.md) reads them,
+[`firmware/`](firmware/README.md) is what runs on them, [`PROTOCOL.md`](PROTOCOL.md) is what they say to each other. None of it has been
+tried with a board yet. In the emulator `dials-standin` takes the reader's place, **never in an image for a car**:
 
 | | turned back | pressed | turned forward |
 |---|---|---|---|
@@ -27,5 +28,5 @@ System UI is there, a move is for nothing: none is sent later.
 **Without the two names it opens no device, and a test never names one of this machine's.** A touch screen made on a desk is a
 touch screen of that desk: on 24 December 2026 the test below had made one there at each run.
 
-CMake builds it with `-DIVX_DIALS_STANDIN=ON`. `lib/` and `proto/` are made by `dials/generate`, committed, and compared by
+CMake builds the stand-in with `-DIVX_DIALS_STANDIN=ON`. `lib/` and `proto/` are made by `dials/generate`, committed, and compared by
 the workflow "Generated files".

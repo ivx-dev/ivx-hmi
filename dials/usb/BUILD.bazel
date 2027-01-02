@@ -1,0 +1,50 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+COPTS = ["-std=c++17", "-Wall", "-Wextra"]
+
+cc_library(
+    name = "reader",
+    srcs = ["Reader.cc"],
+    hdrs = ["Reader.hh"],
+    copts = COPTS,
+    deps = ["//dials/firmware:logic"],
+)
+
+cc_binary(
+    name = "dials-usb",
+    srcs = ["usb.cc", "//dials:lib/main.cc"],
+    copts = COPTS + ["-Wno-unused-parameter"],
+    linkopts = ["-lpthread"],
+    deps = [":reader", "//dials:node", "@pero_theia//platform/supervisor/tombstone"],
+)
+
+# Over a pty, with the firmware's own logic at the other end.
+cc_library(
+    name = "pty",
+    testonly = True,
+    hdrs = ["Pty.hh"],
+    deps = ["//dials/firmware:logic"],
+)
+
+cc_test(
+    name = "reader_test",
+    size = "small",
+    srcs = ["reader_test.cc"],
+    copts = COPTS,
+    deps = [":pty", ":reader"],
+)
+
+# The program, and Theia to the port that the System UI has.
+cc_test(
+    name = "usb_test",
+    size = "small",
+    srcs = ["usb_test.cc"],
+    args = ["$(rootpath :dials-usb)"],
+    copts = COPTS + ["-Wno-unused-parameter"],
+    data = [":dials-usb"],
+    linkopts = ["-lpthread"],
+    tags = ["block-network", "resources:tipc:1"],
+    deps = [":pty", "//dials:node"],
+)

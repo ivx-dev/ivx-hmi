@@ -12,3 +12,13 @@ if(IVX_DIALS_STANDIN)
     target_link_libraries(dials-standin PRIVATE dials_pb theia::runtime theia::tombstone)
     install(TARGETS dials-standin RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx)
 endif()
+
+# For a car whose two dials are boards on USB (usb/README.md). Never together with the stand-in: they have one address.
+option(IVX_DIALS_USB "Build and install what reads the dials on USB, and its udev rule" OFF)
+if(IVX_DIALS_USB)
+    add_executable(dials-usb lib/main.cc usb/usb.cc usb/Reader.cc)
+    target_include_directories(dials-usb PRIVATE ..)
+    target_link_libraries(dials-usb PRIVATE dials_pb theia::runtime theia::tombstone)
+    install(TARGETS dials-usb RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ivx)
+    install(FILES usb/70-ivx-dials.rules DESTINATION lib/udev/rules.d)
+endif()
