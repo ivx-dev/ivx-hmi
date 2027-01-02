@@ -1,0 +1,83 @@
+# The licences and notices of a plugin's package, in the plugin's own folder, <datadir>/ivx/plugins/NAME/licenses: the car's
+# installer takes a plugin's files in its own folders alone.
+#
+#   LICENSE, NOTICE, THIRD_PARTY*       the plugin's, from its folder and each one above it up to its repository's top
+#   ivx-hmi/LICENSE, ivx-hmi/NOTICE     ivx-hmi's, of which plugins/common is linked in, where it is not the same repository
+#   nlohmann-json.txt                   where the plugin's build looks for its header (NLOHMANN_JSON_INCLUDE): its code is in
+#                                       the program, and its licence asks for its text
+set(IVX_HMI_TOP ${CMAKE_CURRENT_LIST_DIR}/.. CACHE INTERNAL "")
+
+# The top of the repository that `folder` is in: the first one up that has .git; else the build's own source folder.
+function(ivx_repository_top out folder)
+    set(at ${folder})
+    while(NOT EXISTS ${at}/.git)
+        get_filename_component(up ${at} DIRECTORY)
+        if(up STREQUAL at)
+            set(at ${CMAKE_SOURCE_DIR})
+            break()
+        endif()
+        set(at ${up})
+    endwhile()
+    get_filename_component(at ${at} REALPATH)
+    set(${out} ${at} PARENT_SCOPE)
+endfunction()
+
+function(ivx_plugin_notices here destination)
+    ivx_repository_top(top ${here})
+    get_filename_component(at ${here} REALPATH)
+    set(found "")
+    set(names "")
+    while(TRUE)
+        file(GLOB these LIST_DIRECTORIES false ${at}/LICENSE* ${at}/COPYING* ${at}/NOTICE* ${at}/THIRD_PARTY*)
+        foreach(one IN LISTS these)
+            get_filename_component(name ${one} NAME)
+            if(NOT name IN_LIST names)  # the nearest of a name is the plugin's own
+                list(APPEND names ${name})
+                list(APPEND found ${one})
+            endif()
+        endforeach()
+        get_filename_component(up ${at} DIRECTORY)
+        if(at STREQUAL top OR up STREQUAL at)
+            break()
+        endif()
+        set(at ${up})
+    endwhile()
+    if(NOT names MATCHES "(LICENSE|COPYING)")
+        message(FATAL_ERROR "${here}: no LICENSE from here up to ${top}: a package carries its licence")
+    endif()
+    install(FILES ${found} DESTINATION ${destination})
+
+    ivx_repository_top(hmi ${IVX_HMI_TOP})
+    if(NOT hmi STREQUAL top)
+        file(GLOB these LIST_DIRECTORIES false ${IVX_HMI_TOP}/LICENSE ${IVX_HMI_TOP}/NOTICE)
+        install(FILES ${these} DESTINATION ${destination}/ivx-hmi)
+    endif()
+    if(NLOHMANN_JSON_INCLUDE)
+        install(FILES ${IVX_HMI_TOP}/plugins/licenses/nlohmann-json.txt DESTINATION ${destination})
+    endif()
+endfunction()
+
+# The texts of the third parties whose sources a plugin's build fetches at the commits it pins: each folder's licence files, into
+# licenses/<the folder's name>. Nothing is listed by hand: a folder without one ends the configure step.
+#   ivx_plugin_third_party(<datadir>/ivx/plugins/NAME/licenses ${SOURCES}/one ${SOURCES}/two ...)
+function(ivx_plugin_third_party destination)
+    foreach(folder IN LISTS ARGN)
+        if(NOT IS_DIRECTORY ${folder})
+            continue()
+        endif()
+        file(GLOB these LIST_DIRECTORIES false ${folder}/*)
+        set(found "")
+        foreach(one IN LISTS these)
+            get_filename_component(name ${one} NAME)
+            string(TOUPPER ${name} upper)
+            if(upper MATCHES "^(LICEN[SC]E|COPYING|NOTICE)([._-].*)?$")
+                list(APPEND found ${one})
+            endif()
+        endforeach()
+        if(NOT found)
+            message(FATAL_ERROR "${folder}: no licence file: what is built from it cannot carry its text")
+        endif()
+        get_filename_component(name ${folder} NAME)
+        install(FILES ${found} DESTINATION ${destination}/${name})
+    endforeach()
+endfunction()

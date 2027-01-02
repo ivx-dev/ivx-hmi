@@ -8,7 +8,8 @@
 # IMPORTS: the packages that its .proto imports. USES: those of others whom its process calls;
 # Nina does not have them, and refuses a bounds.options that names their fields.
 #
-#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, avatar.webp, view/<machine>/<version>/lib<Node>View.so, nina/
+#   <datadir>/ivx/plugins/web-radio/     plugin.yaml, avatar.webp, view/<machine>/<version>/lib<Node>View.so, nina/,
+#                                        licenses/ (notices.cmake)
 #   <libexecdir>/ivx/web-radio/          the process, and its parameters beside it
 #   <prefix>/lib/tmpfiles.d/ivx-plugin-web-radio.conf
 #                                        the folders that `system.folders` asks for (plugins/common/Kept.h),
@@ -21,6 +22,7 @@
 # The process, nina/messages.binpb and nina/bounds.options are of one build: the process says the
 # hash of the two files when it attaches, and Nina refuses another (bazel/plugin.bzl).
 include(${CMAKE_CURRENT_LIST_DIR}/tree.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/notices.cmake)
 
 # <package>_pb, the plugin's messages; and what Nina makes her calls from, with the word of it (model/model.h) for its node.
 function(ivx_plugin_messages P_PACKAGE)
@@ -142,6 +144,7 @@ function(ivx_plugin name)
 
     set(folder ${CMAKE_INSTALL_DATADIR}/ivx/plugins/${name})
     install(FILES ${here}/plugin.yaml DESTINATION ${folder})
+    ivx_plugin_notices(${here} ${folder}/licenses)
     install(FILES ${here}/avatar.webp DESTINATION ${folder} OPTIONAL)  # its small picture, if it has one (protocol/README.md)
     install(TARGETS ${view} LIBRARY DESTINATION ${folder}/view/${CMAKE_SYSTEM_PROCESSOR}/${version})
     if(EXISTS ${here}/web)  # its panels are a page

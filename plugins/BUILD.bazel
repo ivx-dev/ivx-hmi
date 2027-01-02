@@ -39,6 +39,22 @@ py_test(
     },
 )
 
+# The licences and notices that a plugin's package carries.
+py_test(
+    name = "notices_test",
+    size = "small",
+    srcs = ["notices_test.py"],
+    args = ["$(rootpath @cmake//:bin/cmake)"],
+    data = [
+        "licenses/nlohmann-json.txt",
+        "notices.cmake",
+        "//:LICENSE",
+        "//:NOTICE",
+        "@cmake//:all",
+        "@cmake//:bin/cmake",
+    ],
+)
+
 # A plugin whose process systemd starts, in a repository of its own (ivx-plugin-google): its units and plugin.yaml as an
 # image's build finds them, by units.bzl's plugin_units_test from its pin of ivx-hmi. For tests only: what it runs.
 exports_files(["tree.cmake", "units_check.py"], visibility = ["//visibility:public"])
