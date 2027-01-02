@@ -4,10 +4,12 @@
 # whether it says its form, and whether the committed nina/rules/build is made from its nina/rules. It starts no
 # process: that hers and the plugin's attach is scripts/with-nina's to show.
 #   scripts/nina-check [PACKAGE...]    all, when none is named
+#   scripts/nina-check weather /path/to/ivx-plugin-weather    a plugin of a repository of its own, built there
 # Part of scripts/ci host; on GitHub a job of its own. Needs: go, cmake, a C++
 # compiler, git, curl, and for the rules ocamlopt and python3 with PyYAML.
 set -eu
 cd "$(dirname "$0")/.."
+case ${2:-} in */*) outside=$(cd "$2" && pwd); export outside; set -- "$1" ;; esac  # plugins/build-rules reads it too
 # shellcheck disable=SC2046  # package names
 [ $# -gt 0 ] || set -- $(for d in plugins/*/nina tests/plugins/*/nina; do basename "$(dirname "$d")"; done | grep -vx template)
 . scripts/nina-tools.sh

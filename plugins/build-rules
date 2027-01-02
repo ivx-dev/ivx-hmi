@@ -11,9 +11,9 @@ cd "$(dirname "$0")/.."
 only=
 [ "${1:-}" != --check ] || { only=yes; shift; }
 package=${1:?which package? as web_radio}
-. scripts/nina-tools.sh
+. scripts/nina-tools.sh  # $outside: the folder of a plugin of its own repository (scripts/nina-check)
 at=$(folder "$package")
-rules=$PWD/$at/nina/rules
+rules=$(cd "$at" && pwd)/nina/rules
 [ -f "$rules/port.llp" ] || { echo "$rules/port.llp is not there" >&2; exit 1; }
 make -s -C "$cache/metis-lang/src" metisc 2>/dev/null
 METISC=$cache/metis-lang/src/metisc
