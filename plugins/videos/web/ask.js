@@ -34,3 +34,10 @@ export function cardLook(goes, loading, trouble, playing, line) {
     const deaf = trouble === Deaf && !playing
     return {act: goes && !deaf ? "pause" : "play", line: !deaf && loading ? "loading…" : line}
 }
+
+// reloaded: what is said while a stuck player is loaded once more. After a press it did not answer (pressed), that it
+// does not answer, at once (2 January 2027, offline: each press within its first 15 s loaded it again and put the line
+// off by 15 s more: a black page with a pause button and no word for half a minute); else what is kept.
+export function reloaded(trouble, pressed) {
+    return pressed ? Deaf : kept(trouble)
+}

@@ -9,7 +9,7 @@ globalThis.__ninaTransport = {   // Live's card asks her nothing
 await import("./live/nina-icons.js")
 await import("./live/nina-cards.js")
 const {dress} = await import("./live-look.js"), {sheet: hers} = await import("./live/nina-ui.js")
-const {Deaf, unanswered, saying, kept, cardLook} = await import("./ask.js")
+const {Deaf, unanswered, saying, kept, cardLook, reloaded} = await import("./ask.js")
 dress(hers)     // Live's cards in the car's palettes, day and night
 
 const main = document.querySelector("main")
@@ -130,7 +130,7 @@ function revive() {
         if (playing) say("paused")
         const was = trouble
         open()
-        trouble = kept(was)         // still said while the new one has not answered
+        trouble = reloaded(was, stuck)      // still said while the new one has not answered; after a press, said now
         start = anew = true
     }
     show()

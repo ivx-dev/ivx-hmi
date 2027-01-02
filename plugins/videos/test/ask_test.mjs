@@ -1,7 +1,7 @@
 // node --test plugins/videos/test/ask_test.mjs: a player that does not answer is said, and asked again until it answers.
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {Deaf, Retry, First, Again, unanswered, saying, kept, cardLook} from "../web/ask.js"
+import {Deaf, Retry, First, Again, unanswered, saying, kept, cardLook, reloaded} from "../web/ask.js"
 
 test("a player that does not answer is said after a while, then loaded again while it is said", () => {
     assert.equal(unanswered(First, 0, ""), "", "not yet")
@@ -56,4 +56,11 @@ test("offline: Home's card pressed says why with a play button, not pause and lo
     assert.deepEqual(cardLook(true, true, "", false, "Nina's own films"), {act: "pause", line: "loading…"}, "a press with the internet there")
     assert.deepEqual(cardLook(true, false, Deaf, true, "a film"), {act: "pause", line: "a film"}, "it plays: whatever was said")
     assert.deepEqual(cardLook(false, false, "", false, "Nina's own films"), {act: "play", line: "Nina's own films"})
+})
+
+test("offline: a press it did not answer is said at once, not 15 s later", () => {
+    assert.equal(reloaded("", true), Deaf, "pressed, stuck: said now")
+    assert.equal(reloaded("", false), "", "loaded again by itself before it was said: not yet")       // CONTROL
+    assert.equal(reloaded(Deaf, false), Deaf)
+    assert.equal(reloaded("YouTube stopped the film", false), "", "about the player that goes")
 })
