@@ -1,0 +1,85 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# Who is where in the cabin, from a radar (README.md). Plain C++, no Theia, no vehicle signal.
+WARN = ["-Wall", "-Wextra"]
+
+# What others may ask, whichever sensor it is.
+cc_library(
+    name = "people",
+    srcs = ["People.cpp"],
+    hdrs = ["People.h"],
+    copts = WARN,
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "radar",
+    srcs = ["Frame.cpp", "Port.cpp", "Radar.cpp", "Settings.cpp"],
+    hdrs = ["Frame.h", "Port.h", "Radar.h", "Settings.h"],
+    copts = WARN,
+    visibility = ["//visibility:public"],
+    deps = [":people"],
+)
+
+cc_binary(
+    name = "cabin-sensor-read",
+    srcs = ["reader.cpp"],
+    copts = WARN,
+    deps = [":radar"],
+)
+
+cc_library(
+    name = "made_up",
+    testonly = True,
+    hdrs = ["Check.h", "MadeUp.h"],
+    deps = [":radar"],
+)
+
+# A board that is not there; never for a car.
+cc_binary(
+    name = "cabin-sensor-player",
+    testonly = True,
+    srcs = ["player.cpp"],
+    copts = WARN,
+    deps = [":made_up"],
+)
+
+cc_test(
+    name = "frame_test",
+    size = "small",
+    srcs = ["frame_test.cpp"],
+    copts = WARN,
+    deps = [":made_up"],
+)
+
+cc_test(
+    name = "radar_test",
+    size = "small",
+    srcs = ["radar_test.cpp"],
+    args = ["$(rootpath config/places.conf)"],
+    copts = WARN,
+    data = ["config/places.conf"],
+    deps = [":made_up"],
+)
+
+# 300000 inputs. The toolchain here has no sanitizers: fuzz-sanitizers.sh.
+cc_test(
+    name = "fuzz_test",
+    size = "small",
+    srcs = ["fuzz.cpp", "fuzz_main.cpp"],
+    copts = WARN,
+    deps = [":made_up"],
+)
+
+sh_test(
+    name = "player_test",
+    size = "medium",
+    srcs = ["player_test.sh"],
+    args = [
+        "$(rootpath :cabin-sensor-read)",
+        "$(rootpath :cabin-sensor-player)",
+        "$(rootpath config/cabin.cfg)",
+    ],
+    data = ["config/cabin.cfg", ":cabin-sensor-player", ":cabin-sensor-read"],
+)
