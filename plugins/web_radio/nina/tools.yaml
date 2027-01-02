@@ -1,4 +1,4 @@
-form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
+form: 4   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
 # Nina's tools of the radio: each is one operation of system.web_radio.RadioControl, named by its two messages.
 # The values are the .proto's names, <Enum>_<VALUE>.
 state: {request: RadioNow, reply: RadioState}   # what she reads after Attach and after PluginChanged
@@ -6,9 +6,8 @@ tools:
   - name: radio_play
     request: RadioPlay
     reply: RadioAnswer
-    description: "Play a station by its id: one you were told of, or that radio_stations has. The answer says only that it starts."
     fields:
-      station: {required: true, description: "its id"}
+      station: {required: true}
     deadline_ms: 2500                           # its handler makes four calls of the audio service at most: 1.8 s
     sent: &heard                                # the answer is not the end of it: the state is
       while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED]}   # paused by the car: it goes on by itself
@@ -18,21 +17,27 @@ tools:
   - name: radio_next
     request: RadioNext
     reply: RadioAnswer
-    description: "The next station in the list, past those that gave no sound. Only while the radio is on."
     deadline_ms: 2500
     sent: *heard
   - name: radio_stop
     request: RadioStop
     reply: RadioAnswer
-    description: "Stop the radio."
     deadline_ms: 2500
   - name: radio_now
     request: RadioNow
     reply: RadioState
-    description: "What the radio does: stopped, waiting, starting, playing, or paused by the car; the station; what went wrong last. While it waits, say `waits_for`, and no other cause."
+    description: "What the radio does: stopped, waiting, starting, playing, or paused by the car; the station; what went wrong last."
     deadline_ms: 1000
   - name: radio_stations
     request: RadioList
     reply: RadioStations
     description: "Each station's id, name and genre, and whether it was set aside because it gave no sound."
     deadline_ms: 1000
+together:   # her voice has these as one tool; each is still its own deed to her rules
+  - name: radio_work
+    description: "Work the radio."
+    by: what
+    of: {play: radio_play, next: radio_next, stop: radio_stop}
+    fields:
+      what: {description: "play: a station by its id, and the answer says only that it starts; next: the next one that gives a sound, only while it is on; stop"}
+      station: {description: "for play: its id, one you were told of or that radio_stations has"}

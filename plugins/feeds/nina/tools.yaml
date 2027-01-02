@@ -6,7 +6,7 @@ tools:
   - name: feeds_news
     request: FeedsNews
     reply: FeedsStories
-    description: "The newest stories of the car's publishers, as last read: whose each is, its title, its first words, how many minutes ago. No whole articles, no links, nothing older than two days."
+    description: "The newest stories of the car's publishers, as last read: whose each is, title, first words, how many minutes ago. No whole articles, nothing older than two days."
     fields:
       publisher: {description: "only this one's, by its name"}
       words: {description: "only stories with all of these: one or two English words"}

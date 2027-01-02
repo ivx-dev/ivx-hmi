@@ -1,4 +1,4 @@
-form: 2   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
+form: 4   # of nina/, as the specification of her plugins counts them (8.11); an older Nina says that she is too old
 # Nina's tools of the screen: each is one operation of system.screen.ScreenControl, named by its two messages.
 state: {request: ScreenNow, reply: ScreenState}
 tools:
@@ -10,19 +10,25 @@ tools:
   - name: screen_show
     request: ScreenShow
     reply: ScreenAnswer
-    description: "Bring an application onto the screen, or one view of one. It only shows: it starts no film and no music."
     fields:
-      app: {required: true, description: "its id or name in screen_now; a view: calendar, todo, notes, timers, routines, seats, doors, charging; or home, which closes nothing"}
+      app: {required: true}
     deadline_ms: 2500
   - name: screen_fold
     request: ScreenFold
     reply: ScreenAnswer
-    description: "Fold away what stands at the left. It goes on, and screen_show brings it back."
     deadline_ms: 2500
   - name: screen_size
     request: ScreenSize
     reply: ScreenAnswer
-    description: "Make what stands at the left a size larger or smaller; its largest is the whole screen."
     fields:
-      larger: {required: true, description: "true: larger; false: smaller"}
+      larger: {required: true}
     deadline_ms: 2500
+together:   # her voice has these as one tool; each is still its own deed to her rules
+  - name: screen_put
+    description: "Show an application on the screen, or fold away or size what stands at the left. Showing starts no film and no music."
+    by: what
+    of: {show: screen_show, fold: screen_fold, size: screen_size}
+    fields:
+      what: {description: "fold: it goes on, and show brings it back; size: one size larger or smaller, the largest is the whole screen"}
+      app: {description: "for show: its id or name in screen_now; a view: calendar, todo, notes, timers, routines, seats, doors, charging; or home, which closes nothing"}
+      larger: {description: "for size: true: larger; false: smaller"}
