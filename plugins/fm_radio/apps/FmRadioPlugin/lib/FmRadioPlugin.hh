@@ -62,6 +62,7 @@ using FocusRelease = system_ivxaudio_FocusRelease;
 using FocusIntent = system_ivxaudio_FocusIntent;
 using CallRouteAsk = system_ivxaudio_CallRouteAsk;
 using CallMuteAsk = system_ivxaudio_CallMuteAsk;
+using CallPhaseAsk = system_ivxaudio_CallPhaseAsk;
 using FocusDecision = system_ivxaudio_FocusDecision;
 using ProfileNow = system_profile_ProfileNow;
 using ActiveProfile = system_profile_ActiveProfile;

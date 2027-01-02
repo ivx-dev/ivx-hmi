@@ -78,6 +78,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_CallRouteAsk)
 #define THEIA_CODEC_system_ivxaudio_CallMuteAsk
 THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_CallMuteAsk)
 #endif
+#ifndef THEIA_CODEC_system_ivxaudio_CallPhaseAsk
+#define THEIA_CODEC_system_ivxaudio_CallPhaseAsk
+THEIA_DECLARE_REMOTE_CODEC(system_ivxaudio_CallPhaseAsk)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `VideosPlayer` / `VIDEOS_PLAYER_UNKNOWN`
