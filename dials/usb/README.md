@@ -46,6 +46,18 @@ What the System UI says (`DialsShown`): what a turn is for, the value in words w
 a turn is for nothing, day or night, and dark while the car's screen shows nothing. Three seconds without it, and the dial shows `Left` or
 `Right`, by night.
 
+## In the image
+
+[`tree.cmake`](tree.cmake) makes two files, which CMake installs with the program and the rule: `/usr/lib/theia/tree.d/dials.json`, by which Theia's supervisor starts it
+when the first dial is plugged in (`needs_path`), and `/usr/lib/tmpfiles.d/dials.conf`, its folders. The recipe has to
+
+- configure with `-DIVX_DIALS_USB=ON`, in no image that has the stand-in, and package the four files;
+- make the user `dials` with the group `dials`, no login, **in the group `dialout`**: the supervisor gives a child all the groups that its user has in
+  `/etc/group`. Theia takes that user without more, because he is called like the file's group;
+- keep `/var/lib/dials` over an update of the base, as the other folders of `/var/lib` are kept; else it asks once more which one is left.
+
+Needs a supervisor that knows `user`, `address_families` and `needs_path`.
+
 ## What is open
 
 - Not tried with a board ([what to try](../firmware/README.md#to-try-with-the-boards)).

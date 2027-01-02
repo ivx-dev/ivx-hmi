@@ -1,4 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("@rules_python//python:defs.bzl", "py_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -49,4 +50,13 @@ cc_test(
     linkopts = ["-lpthread"],
     tags = ["block-network", "resources:tipc:1"],
     deps = [":pty", "//dials:node"],
+)
+
+# Of tree.cmake, for an image's build.
+py_test(
+    name = "tree_test",
+    size = "small",
+    srcs = ["tree_test.py"],
+    args = ["$(rootpath @cmake//:bin/cmake)", "$(rootpath tree.cmake)", "$(rootpath 70-ivx-dials.rules)", "$(rootpath //dials:lib/DialSource.hh)"],
+    data = ["70-ivx-dials.rules", "tree.cmake", "//dials:lib/DialSource.hh", "//plugins:tree.cmake", "@cmake//:all", "@cmake//:bin/cmake"],
 )
