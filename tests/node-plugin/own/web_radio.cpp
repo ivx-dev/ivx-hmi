@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
         if (!so) qCritical() << js << core->ask("page web-radio " + js);
         return so;
     };
-    const QString card = "document.querySelector('nina-domain-card').shadowRoot.";
+    const QString card = "document.querySelector('nina-domain-card')?.shadowRoot.";  // not there yet: waited for, not thrown
     CHECK(core->ask("close web-radio") == "gone" && core->ask("show web-radio full") == "ok");
     CHECK(page(card + "textContent.includes('Radio Swiss Jazz')", "true") && core->ask("size web-radio 940 323") == "ok");
     QTest::qWait(1500);
@@ -158,10 +158,14 @@ int main(int argc, char** argv) {
     std::puts("PASS NP-16 the page is drawn in the car's typeface");
     // A finger on what has this label, or this text.
     const auto finger = [&](const QString& what) {
-        const auto at = core->ask("page web-radio (e => { if (!e || e.disabled) return ''; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(' ') })"
-                                  "([..." + card + "querySelectorAll('button, input, .item, li, div')].filter(e => e.offsetParent && ((e.getAttribute('aria-label') || e.title) === '" + what +
-                                  "' || e.textContent.trim().startsWith('" + what + "'))).pop())");
-        if (at.isEmpty() || !at.contains(' ')) qCritical() << what << at;
+        QString at;
+        wait([&] {  // the card and what is pressed are drawn after the state says them: neither may be there yet
+            at = core->ask("page web-radio (e => { if (!e || e.disabled) return ''; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(' ') })"
+                           "([...(document.querySelector('nina-domain-card')?.shadowRoot?.querySelectorAll('button, input, .item, li, div') ?? [])].filter(e => e.offsetParent && "
+                           "((e.getAttribute('aria-label') || e.title) === '" + what + "' || e.textContent.trim().startsWith('" + what + "'))).pop())");
+            return at.contains(' ');
+        }, 15000);
+        if (!at.contains(' ')) qCritical() << what << at;
         return at.contains(' ') && core->ask("touch web-radio " + at) == "ok";
     };
     const auto plays = [&](const char* station) { return wait([&] { return state()["station"] == station && state()["state"] == "playing"; }) && mpd.playing; };
@@ -218,7 +222,8 @@ int main(int argc, char** argv) {
     directory = false;
     // What is being typed stays, also when the radio changes meanwhile.
     CHECK(page(card + "querySelector('form button').textContent", "Find") && finger("Find a station by its name"));
-    CHECK(core->ask("type s") == "ok" && page(card + "querySelector('input').value", "waves"));
+    // The touch is on its way: a key sent before the input has the focus goes nowhere.
+    CHECK(page(card + "activeElement?.type", "search") && core->ask("type s") == "ok" && page(card + "querySelector('input').value", "waves"));
     CHECK(core->ask(R"(call web-radio play {"station": "swiss-jazz"})").contains("true") && plays("swiss-jazz"));
     QTest::qWait(500);
     CHECK(core->ask("type x") == "ok" && page(card + "querySelector('input').value", "wavesx"));
