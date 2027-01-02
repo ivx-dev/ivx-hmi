@@ -85,7 +85,8 @@ void FeatureModel::refresh() {
             for (qsizetype i = 0; i < of->views.size(); ++i)
                 if (of->views[i].view == under || of->views[i].view.startsWith(under + "/")) at = i + 1;
         }
-        for (auto& n : of->views) if (n.view == under) n.items = true;
+        // another plugin's page that is a node here has an empty path too, and is not the root
+        if (!under.isEmpty()) for (auto& n : of->views) if (n.view == under) n.items = true;
         of->views.insert(at, {v["id"].toString(), v["name"].toString(), v["icon"].toString(), full->id, {}, under, true, false});
     }
     // A plugin that came or went is a row; the others' delegates stay. Only a new order of those that stay is a reset.
