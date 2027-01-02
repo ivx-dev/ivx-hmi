@@ -307,7 +307,7 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
     });
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.4", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.5", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     if (!s.kept->before().empty()) rt::post_info(*this, "again");

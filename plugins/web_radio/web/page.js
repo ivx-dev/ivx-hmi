@@ -158,12 +158,7 @@ card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, car
 document.querySelector("main").addEventListener("click", event => {
     if (event.composedPath().some(at => at.classList?.contains("icon"))) event.stopImmediatePropagation()
 }, true)
-// Another name is being typed: the search before it is over. While that stands, Live's card puts its name back into the box at each change.
-document.querySelector("main").addEventListener("input", event => {
-    if (!search || event.composedPath()[0].value.trim() === search.query) return
-    search = null
-    tell()
-})
+// What is typed stays in the box across the radio's changes: Live's card keeps it (findShown, nina-kiosk 5a21249).
 // Enter or Find is the end of typing. Live's card gives its box the focus back at each change while somebody types, and the
 // car's on-screen keyboard follows the focus: it would come back over what was found.
 card.shadowRoot.addEventListener("submit", event => event.target.querySelector("input").blur(), true)

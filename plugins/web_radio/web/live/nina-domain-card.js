@@ -96,10 +96,23 @@ export function routineRow(it, now = Date.now()) {
 
 // radioWarning: a station that gave no sound, as one short line: its name cut to its first words (a directory's titles
 // run to lines: "# TOP 100 DJ CHARTS - DJ REMIX & CHARTS RADIO @ TikTok…"), what happened in plain words, what to do.
+// findShown: what her Radio card's search box shows when it is not being typed in. What the person typed stays, across
+// the radio's changes, until a search comes from elsewhere (her voice, another of her screens, ✕): then that search's
+// name, or nothing when it was cleared. (ivx-plugin, 2026-12-24: a second name typed went back to the first one at the
+// radio's next change, because the box took the search's name before what was typed.) st: the box's {query, typed}.
+export function findShown(st, query) {
+  query = query || "";
+  if (query !== st.query) { st.query = query; st.typed = query; }
+  return st.typed ?? query;
+}
+
 export function radioWarning(w) {
   let name = String(w.station || "the station").replace(/^[#*\s]+/, "").split(/\s+[-|@:–]\s+|\s*[|@]\s*/)[0].trim();
   if (name.length > 26) name = name.slice(0, 25).trimEnd() + "…";
   const why = String(w.why || "");
+  // no internet: no station plays, and none is to be chosen; the radio plays again by itself when the net is back (a
+  // car's radio, 2 January 2027: "No sound from … · another" sent the person to stations that could not play either)
+  if (/no internet/.test(why)) return "No internet · the radio plays again when it is back";
   const what = /not found/.test(why) ? `${name}: not found`
     : /not reachable/.test(why) ? "The player is not answering"
     : /stalled|stopped|went quiet/.test(why) ? `${name} went silent`
@@ -546,15 +559,16 @@ class NinaDomainCard extends Base {
   findBox() {
     if (this.findEl) { // the same box across her view's updates (every few seconds): what is typed, and the caret, stay
       const i = this.findEl.querySelector("input");
-      if (document.activeElement !== i && this.root?.activeElement !== i) i.value = this.radio?.query || this.typed || "";
+      const shown = findShown(this.find, this.radio?.query);
+      if (document.activeElement !== i && this.root?.activeElement !== i) i.value = shown;
       return this.findEl;
     }
-    const f = document.createElement("form"); f.className = "rfind"; this.findEl = f;
+    const f = document.createElement("form"); f.className = "rfind"; this.findEl = f; this.find = {};
     f.innerHTML = `<input type="search" placeholder="Find a station by its name…" enterkeyhint="search" aria-label="Find a station by its name"><button type="submit">Find</button>`;
     const i = f.querySelector("input"), b = f.querySelector("button");
-    i.value = this.radio?.query || this.typed || "";
+    i.value = findShown(this.find, this.radio?.query);
     f.addEventListener("click", (ev) => ev.stopPropagation());
-    i.addEventListener("input", () => { this.typed = i.value; if (!i.value.trim() && this.radio?.query) this.post("music_search", ""); });
+    i.addEventListener("input", () => { this.find.typed = i.value; if (!i.value.trim() && this.radio?.query) this.post("music_search", ""); });
     f.addEventListener("submit", (ev) => {
       ev.preventDefault(); ev.stopPropagation();
       const name = i.value.trim(); if (!name) { this.post("music_search", ""); return; }
@@ -570,7 +584,7 @@ class NinaDomainCard extends Base {
     const head = document.createElement("div"); head.className = "vl rhead";
     head.innerHTML = `<b></b><button type="button" class="rclear" title="Clear the search" aria-label="Clear the search">✕</button>`;
     head.querySelector("b").textContent = `Found for “${q}”`;
-    head.querySelector(".rclear").addEventListener("click", (ev) => { ev.stopPropagation(); this.typed = ""; this.post("music_search", ""); });
+    head.querySelector(".rclear").addEventListener("click", (ev) => { ev.stopPropagation(); if (this.find) this.find.typed = ""; this.post("music_search", ""); });
     const grid = document.createElement("div"); grid.className = "vl stations";
     for (const it of found) {
       const t = document.createElement("div"); t.className = "st" + (it.playing ? " on" : ""); t.tabIndex = 0; t.setAttribute("role", "button");

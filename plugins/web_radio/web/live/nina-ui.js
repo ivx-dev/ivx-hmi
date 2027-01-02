@@ -108,7 +108,7 @@ export const CSS = `${SCROLL()}
   h4 { margin: 10px 0 2px; font-weight: 600; font-size: .95em; } .row .u { opacity: .75; } .note.err { color: #f0a08a; }
   ha-card.alert .title { color: #f0a08a; } .item.over { background: rgba(180,40,30,.45); border-radius: 8px; }
   .item.chosen .what b { text-decoration: underline; } .item > button { align-self: center; }
-  img.image { max-width: 100%; border-radius: 8px; } .code { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 6px 0; }
+  img.image { max-width: 100%; border-radius: 8px; } img.image.thumb { width: 96px; height: 72px; object-fit: cover; } img.image[hidden] { display: none; } .code { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 6px 0; }
   .code[hidden] { display: none; } .code img { width: 220px; height: 220px; image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 8px; }
   .code .ctext { word-break: break-all; font-size: .8em; opacity: .8; }
   [hidden] { display: none !important; } /* hidden whatever its display (a flex label, a row) */
@@ -161,7 +161,7 @@ export const CATALOG = [
   { name: "heading", selector: "h4", what: "a part of a card, its name", html: `<h4>Its sensors</h4>` },
   { name: "text", selector: ".row .u", what: "words in a row, after its controls",
     html: `<div class="row"><label>Every</label><input type="number" value="30"><span class="u">seconds between readings</span></div>` },
-  { name: "image", selector: "img.image", what: "a picture of the plugin's", html: `<div class="empty">(an image)</div>` },
+  { name: "image", selector: "img.image, img.image.thumb", what: "a picture of the plugin's; thumb: small (a collapsed card's)", html: `<div class="empty">(an image)</div>` },
   { name: "code", selector: ".code > img + .ctext", what: "a code to scan, and its text (sent apart: a pairing)",
     html: `<div class="note">shown while a pairing is open</div>` },
 ];
@@ -297,6 +297,13 @@ export class Base extends HTMLElement {
       <div class="content"></div></div></ha-card>`);
     const card = this.root.querySelector("ha-card");
     if (this.c?.focus) card.style.setProperty("--focus", this.c.focus);
+    if (this.c?.guest) { // over her face, inside her guest card: its head and scene are the guest's, not drawn twice
+      this.root.querySelector(".head").style.display = "none";
+      this.root.querySelector(".bg").style.display = "none";
+      card.style.background = "transparent"; card.style.boxShadow = "none";
+      this.scene = () => {};
+      return this.root.querySelector(".content");
+    }
     if (this.c?.expanded) card.style.minHeight = "min(70vh, 520px)"; // opened large: large
     if (!this.c?.expanded) { // a single click on its icon: the card large
       const ic = this.root.querySelector(".icon");
