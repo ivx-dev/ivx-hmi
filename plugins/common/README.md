@@ -124,6 +124,35 @@ two together, so change both. The folder's `README.md` says which files are your
    The first line of `tools.yaml` is `form: 2`: which form of `nina/` it is written in, from the list in 8.11 of the
    specification of her plugins. A Nina that is too old for it says so (from nina-car 728b319 on). Raise it only when
    you use what a later form has: a higher number shuts out every car whose Nina is older.
+
+   | form | what it adds to `tools.yaml` |
+   |---|---|
+   | 1 | no `form:` line |
+   | 2 | `form:`, `about:`, `things:`, `thing:`, `sent.unknown`, `sent.overtaken`; the node's word of its model covers `bounds.options` |
+   | 3 | `again:`, on a tool that only reads |
+   | 4 | `together:`, several operations as one tool of her voice; `given:`, an argument she is not asked for, on such a tool or on a tool by itself |
+
+   ```yaml
+   form: 4
+   tools:
+     - {name: lamp_on, request: LampOn, reply: LampAnswer, deadline_ms: 1000}      # in a joined tool: no description
+     - {name: lamp_off, request: LampOff, reply: LampAnswer, deadline_ms: 1000}
+     - name: lamp_auto                                                            # by itself, of the one zone it has
+       request: LampAuto
+       reply: LampAnswer
+       description: "The lamps by themselves, by the daylight."
+       given: {zone: cabin}
+       deadline_ms: 1000
+   together:
+     - name: lamp_switch
+       description: "Switch the cabin's lamps."
+       by: what                                     # the argument that says which
+       of: {"on": lamp_on, "off": lamp_off}         # its words, each a tool above
+       given: {zone: cabin}
+   ```
+
+   Her gate, your rules and your process see the operation, by its own name. Keep by itself what her model does not find
+   inside a joined tool, and an argument whose 0 or false asks for something.
    `nina/messages.binpb` and `nina/bounds.options` are made by the build and not committed.
    A deed of hers brings the plugin's page onto the screen by itself (`plugins/screen`). Where that is wrong, or a node of its menu
    fits better, `plugin.yaml` says so at its top; IVI Core does not read it, and a Nina from before lets it be:
