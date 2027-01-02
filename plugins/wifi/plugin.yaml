@@ -1,0 +1,23 @@
+# The Wi-Fi the car is on: pick a hotspot, type its password, connect. README.md. Nina has nothing of it.
+name: wifi
+id: 31                     # ivx manifests/addresses.yaml
+version: 0.1.0
+category: management
+description: the Wi-Fi the car is on, and another one to join
+targets: [ivx]
+preinstalled: true         # it comes with the car
+removable: false
+needs: [ivx-view/2]
+view:
+  title: Wi-Fi
+  library: libWifiView.so
+  qml: Wifi.View
+  icon: wifi
+  launcher: false          # Settings, System, Wi-Fi leads to its page
+  configure: networks
+  menu:
+    items:
+      - {id: networks, name: Wi-Fi, icon: wifi}
+  presentations: [{id: full, kind: full}]
+system:
+  memory_mb: 64

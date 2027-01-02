@@ -1,0 +1,15 @@
+{
+  "package": "system.wifi",
+  "nodes": {
+    "wifi_plugin": {
+      "handler_limit_ms": 3000
+    },
+    "process": {
+      "handler_limit_ms": 3000
+    }
+  },
+  "aliases": {
+    "process": "wifi_plugin",
+    "view": "wifi_view"
+  }
+}

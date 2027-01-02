@@ -1,0 +1,14 @@
+load("@ivx_hmi//bazel:qml.bzl", "qml_resources")
+
+qml_resources(
+    name = "resources",
+    srcs = ["qmldir"] + glob(["*.qml"]),
+    prefix = "/qt/qml/Wifi/View",
+    plugin = "//:plugin.yaml",
+)
+
+filegroup(
+    name = "view_files",
+    srcs = glob(["*.qml", "*.js"], allow_empty = True),
+    visibility = ["//:__pkg__"],
+)

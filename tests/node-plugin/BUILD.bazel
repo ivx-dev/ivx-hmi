@@ -178,3 +178,5 @@ sh_test(
     data = LIVE + ["@noble_pipewire//:ROOT", "@noble_pipewire//:runtime", "@roboto_flex//file"],
     tags = ["block-network", "resources:tipc:1"],
 )
+
+node_plugin("wifi", "Wifi")

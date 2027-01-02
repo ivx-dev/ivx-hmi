@@ -1,0 +1,16 @@
+package system.wifi
+
+import system.ivx_plugin.*
+
+composition WifiPlugin { prototype WifiPlugin wifi_plugin }    // a process
+composition WifiView   { prototype WifiView   wifi_view }      // a library (gen-fc --library)
+
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition WifiWiring {
+    prototype WifiPlugin process
+    prototype WifiView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
+cluster Applications { composition WifiPlugin wifi }

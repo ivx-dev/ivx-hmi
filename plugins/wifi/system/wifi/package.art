@@ -1,0 +1,110 @@
+// The Wi-Fi the car is on (plugin 31, `system.wifi`): the presenter speaks D-Bus to connman 2.0, and this model to the page. connman keeps
+// what worked; nothing of a network is kept here. A passphrase goes from the page to the presenter in WifiConnect or WifiJoin, and from there
+// to connman when connman's agent asks for it: it is in no state, no answer, no event and no log. Nina has nothing of this plugin.
+package system.wifi
+
+import system.ivx_plugin.*
+
+enum WifiStatus {
+    WIFI_NO_SERVICE = 0             // connman does not answer
+    WIFI_NO_ADAPTER = 1             // it has no Wi-Fi
+    WIFI_OFF = 2
+    WIFI_ON = 3
+}
+enum WifiSecurity {
+    WIFI_OPEN = 0
+    WIFI_PASSWORD = 1               // WPA2 and WPA3 personal
+    WIFI_WEP = 2                    // listed, and not used here
+    WIFI_ENTERPRISE = 3             // 802.1x: listed, and not used here
+}
+enum WifiLink {
+    WIFI_LINK_NONE = 0
+    WIFI_LINK_JOINING = 1
+    WIFI_LINK_CONNECTED = 2         // it has an address; connman saw no internet through it, or has not looked
+    WIFI_LINK_ONLINE = 3
+}
+enum WifiProblem {
+    WIFI_PROBLEM_NONE = 0
+    WIFI_WRONG_PASSWORD = 1
+    WIFI_OUT_OF_REACH = 2           // too weak, or gone
+    WIFI_NO_ADDRESS = 3
+    WIFI_NOT_FOUND = 4              // a network that hides its name, and none of that kind is there
+    WIFI_NOT_USABLE = 5             // WEP and 802.1x
+    WIFI_FAILED = 6
+    WIFI_BUSY = 7                   // another one is being connected
+    WIFI_UNAVAILABLE = 8            // connman is away, or Wi-Fi is off
+    WIFI_NEEDS_PASSWORD = 9         // connman asked for one and none was given
+    WIFI_PASSWORD_LENGTH = 10       // 8 to 63 characters, or 64 hexadecimal digits
+    WIFI_SET_WITH_THE_CAR = 11      // `fixed`: it is not forgotten here
+}
+message WifiNetwork {
+    string network [max_size:128]   // connman's name for it: opaque
+    string name [max_size:33]
+    uint32 strength                 // 0 to 100
+    WifiSecurity security
+    WifiLink link
+    bool known                      // connman keeps it, and joins it by itself
+    bool fixed                      // set by the workshop (connman's Immutable)
+}
+message WifiState {
+    PluginStamp stamp
+    WifiStatus status
+    bool scanning
+    repeated WifiNetwork networks [max_count:24]    // strongest first
+    string connecting [max_size:128]                // the network being joined; for a hidden one its name
+    string connecting_name [max_size:33]
+    WifiProblem problem             // of the last attempt; cleared by the next one
+    string problem_name [max_size:33]
+    string problem_network [max_size:128]
+}
+message WifiAnswer {
+    PluginReason reason
+    WifiProblem problem             // with a refusal
+    WifiState state
+}
+message WifiNow { }
+message WifiPower { bool on }
+message WifiScan { }
+message WifiConnect {
+    string network [max_size:128]
+    string passphrase [max_size:65]     // empty: a known one, or an open one
+}
+message WifiJoin {                      // a network that hides its name
+    string name [max_size:33]
+    string passphrase [max_size:65]     // empty: an open one
+}
+message WifiDisconnect { string network [max_size:128] }    // also ends an attempt that runs
+message WifiForget { string network [max_size:128] }
+
+interface senderReceiver WifiEvents  { data WifiState wifi_state }
+interface clientServer   WifiControl {
+    operation Now(in request: WifiNow) returns WifiState   // reads
+    operation Power(in request: WifiPower) returns WifiAnswer
+    operation Scan(in request: WifiScan) returns WifiAnswer
+    operation Connect(in request: WifiConnect) returns WifiAnswer
+    operation Join(in request: WifiJoin) returns WifiAnswer
+    operation Disconnect(in request: WifiDisconnect) returns WifiAnswer
+    operation Forget(in request: WifiForget) returns WifiAnswer
+}
+
+node atomic WifiPlugin {
+    tipc type=0xd0495301 instance=31
+    requires_timers
+    reporting = true
+    ports {
+        server control provides WifiControl
+        sender events  provides WifiEvents
+    }
+    params {
+        handler_limit_ms: uint32 = 3000
+    }
+}
+
+node atomic WifiView {
+    tipc type=0xd0495302 instance=31
+    reporting = true
+    ports {
+        client   control requires WifiControl
+        receiver events  requires WifiEvents
+    }
+}

@@ -1,0 +1,15 @@
+// Made by plugins/generate from system/wifi/package.art. NO_SIDE_EFFECTS: it only reads.
+syntax = "proto3";
+package system_wifi;
+
+import "system/wifi/wifi.proto";
+
+service WifiControl {
+    rpc Now(WifiNow) returns (WifiState) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Power(WifiPower) returns (WifiAnswer);
+    rpc Scan(WifiScan) returns (WifiAnswer);
+    rpc Connect(WifiConnect) returns (WifiAnswer);
+    rpc Join(WifiJoin) returns (WifiAnswer);
+    rpc Disconnect(WifiDisconnect) returns (WifiAnswer);
+    rpc Forget(WifiForget) returns (WifiAnswer);
+}

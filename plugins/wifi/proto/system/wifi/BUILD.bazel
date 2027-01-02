@@ -1,0 +1,12 @@
+load("@ivx_hmi//bazel:node.bzl", "node_messages")
+
+exports_files(["wifi.options", "wifi.proto"])
+
+node_messages(
+    name = "wifi",
+    package = "wifi",
+    options = "wifi.options",
+    proto = "wifi.proto",
+    imports = ["@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto"],
+    deps = ["@ivx_hmi//plugins/common:messages"],
+)

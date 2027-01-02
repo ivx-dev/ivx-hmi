@@ -1,0 +1,3 @@
+import IVX.Catalog
+
+Content { }

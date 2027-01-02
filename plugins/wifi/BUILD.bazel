@@ -1,0 +1,22 @@
+load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
+
+exports_files(["config/wifi.json", "plugin.yaml"])
+
+# wifi.tar: the folder as it is installed. Without `nina` in it Nina does not take the plugin.
+plugin_folder(
+    name = "wifi",
+    package = "wifi",
+    plugin = "wifi",
+    protos = [
+        "//proto/system/wifi:wifi.proto",
+        "@ivx_hmi//plugins/common:proto/system/ivx_plugin/ivx_plugin.proto",
+    ],
+    view = "//apps/WifiView/library:WifiView",
+)
+
+# Its view's QML: //tests/theme:plugin_colours_test finds no colour written in it (INV-3); plugin.yaml says it was given.
+filegroup(
+    name = "view_files",
+    srcs = ["plugin.yaml", "//qml:view_files"],
+    visibility = ["//visibility:public"],
+)
