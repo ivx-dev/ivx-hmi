@@ -3,9 +3,10 @@
 
 Each entry reverts one rule by a single textual change and expects its test in
 //tests/plugin to fail, or the test whose whole label it names. The source is restored afterwards. Never two at once in
-one checkout (use a worktree). Exit 0 when every mutation is killed.
+one checkout (use a worktree). Exit 0 when every mutation is killed. An entry whose text is not in its source exactly once stops the
+run before anything is built, whether it was asked for or not; --check does only that look.
 
-    python3 ivi-core/mutate.py [NAME-PART]
+    python3 ivi-core/mutate.py [NAME-PART | --check]
 
 MUTATE_JOBS sets Bazel's --jobs (default 8): a shared machine may ask for fewer. IVX_BAZEL_STARTUP: Bazel's startup options, for a
 machine whose output root is elsewhere (`--output_user_root=...`).
@@ -33,8 +34,8 @@ M = [
  (R, "a person that went is listed", " + persons_.erase(name)", ""),
  (R, "a person's other version is not read", "turnedAway_.count(name) || persons_.count(name) || off", "turnedAway_.count(name) || off"),
  (R, "what a person needs is not looked at", "person ? unmet(plugin, offered) : QString()", "QString()"),
- (R, "a face of any folder", "&& folder.match(face).hasMatch()", ""),
- (R, "a picture of any plugin's folder", "(persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())) && folder", "folder"),
+ (R, "a face of any folder", "else if (!folder.match(face).hasMatch())", "else if (false)"),
+ (R, "a picture of any plugin's folder", "persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())) {", "true) {"),
  (P, "unknown keys accepted", "if (!known.contains(key))", "if (false)"),
  (P, "the directory's name not compared", "if (m.name != dir.fileName())", "if (false)"),
  (P, "targets not looked at", '.contains("ivx"))\n', '.contains("ivx") && false)\n'),
@@ -42,7 +43,7 @@ M = [
  (P, "a view without an id", "if (!m.id) throw Refusal(\"view: id is missing", "if (false) throw Refusal(\"view: id is missing"),
  (P, "a library outside the plugin", 'if (!m.library.startsWith(dir.canonicalFilePath() + "/"))', "if (false)"),
  (P, "a missing need accepted", "if (!platform.facilities.contains(need))", "if (false)"),
- (P, "the audio role not compared", "if (s->second.role != role)", "if (false)"),
+ (P, "the audio role not compared", "if (asked != has)", "if (false)"),
  (R, "the device not checked at activation", "!missing.isEmpty()) return entry->fail(missing);", "false) return entry->fail(missing);"),
  (R, "the nodes' word on a view not asked", "if (const auto problem = nodes_->problem(plugin); !problem.isEmpty())", "if (QString problem; false)", "plugin"),
  (R, "one QML module for two plugins", "std::any_of(entries_.begin(), entries_.end(), taken)", "false"),
@@ -55,7 +56,7 @@ M = [
  (P, "menu: a fourth level accepted", 'if (depth >= 3) throw', "if (depth >= 4) throw"),
  (P, "menu: nine items accepted", 'if (items.size() > 8) throw', "if (items.size() > 9) throw"),
  (P, "menu: a node with no page and none below accepted", 'if (!opens(n)) throw', "if (false) throw"),
- (P, "menu: without a launcher accepted", 'if (!launcher.toBool(true)) throw Refusal("view.menu is', 'if (false) throw Refusal("view.menu is'),
+ (P, "menu: without a launcher accepted", 'if (!settings && !launcher.toBool(true) && !configured) throw Refusal("view.menu is', 'if (false) throw Refusal("view.menu is'),
  (P, "views: an empty list accepted", 'if (views.isEmpty()) throw Refusal("view.views is empty");', ""),
  (P, "views: a default_view that is none of them accepted", 'throw Refusal("view.default_view is not one of view.views");\n        menu = node(', ";\n        menu = node("),
  (P, "views: the default view not first", "if (item[\"id\"] == first) items.prepend(item); else items.append(item);", "items.append(item);"),
@@ -84,7 +85,7 @@ M = [
  (T, "mark: another room does not move the row", "onPlaceChanged: Qt.callLater(keep)", "", "menus_ui"),
  (T, "mark: a person who moves the row is pulled back", "onMovementStarted: kept = false", "", "menus_ui"),
  (T, "views: reduced motion not heeded", "enabled: !tab.still", "enabled: true", "menus_ui"),
- (R, "live: what is here is added again", 'if (find(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });', "", "live_ui"),
+ (R, "live: what is here is added again", 'if (find(name) || persons_.count(name)) return QTimer::singleShot(0, this, [done] { done("it is here already"); });', "", "live_ui"),
  (R, "live: the exchanged one does not come back where it was", "if (why.isEmpty()) emit back(name);", "", "live_ui"),
  (R, "live: exchanged without letting the former go", "emit leaving(name);\n", "", "live_ui"),
  (R, "live: taken out, it is still in the list", "entries_.erase(name);\n        reach();", "reach();", "live_ui"),
@@ -94,7 +95,7 @@ M = [
  (R, "off: its next version is not read", "persons_.count(name) || off_.count(name))) return readAgain", "persons_.count(name))) return readAgain", "live_ui"),
  (R, "off: removed, it is still in the list", " + off_.erase(name)", "", "live_ui"),
  (R, "off: a person is there too", "            persons_.erase(name);\n            (off_", "            (off_", "plugin"),
- (R, "off: a person's face is not shown", "(persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty()))", "persons_.count(plugin)", "plugin"),
+ (R, "off: a person's face is not shown", "persons_.count(plugin) || (off != off_.end() && !off->second.persona.isEmpty())", "persons_.count(plugin)", "plugin"),
  (R, "live: a feature's library stays", "setLoadHints({})", "setLoadHints(QLibrary::PreventUnloadHint)", "live_ui"),
  (R, "live: one that keeps a library is exchanged", "if (entry->plugin->restart) return stays(name, done);\n    emit leaving", "emit leaving", "live_ui"),
  (R, "live: one that keeps a library is let go", "if (entry->plugin->restart) return stays(name, done);\n    whenReleased", "whenReleased", "live_ui"),
@@ -138,16 +139,19 @@ def label(test):
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ""
+    # All of them first: an entry that matches nothing must not wait for its turn, or for somebody to ask for it by name.
+    stale = [(name, n) for path, name, old, *_ in M if (n := (root / path).read_text().count(old)) != 1]
+    for name, n in stale:
+        print(f"BAD       {name}: pattern found {n} times", flush=True)
+    if stale or only == "--check":
+        print(f"{len(M)} entries, {len(stale)} that do not match their source")
+        return 1 if stale else 0
     bad = run = 0
     for path, name, old, new, *by in M:
         if only not in name:
             continue
         source, test = root / path, by[0] if by else "manifest" if path in (Y, P) else "plugin"
         text = source.read_text()
-        if text.count(old) != 1:
-            print(f"BAD       {name}: pattern found {text.count(old)} times", flush=True)
-            bad += 1
-            continue
         run += 1
         try:
             source.write_text(text.replace(old, new))
