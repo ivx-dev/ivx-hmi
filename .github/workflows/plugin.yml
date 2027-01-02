@@ -49,7 +49,7 @@ concurrency:  # the group's name is not the caller's: a caller with the same one
   group: ivx-plugin-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 env:
-  PIN_NINA_CAR: 3c9f5006d2e491df45e07dc0f76fe28cea7a8b5b
+  PIN_NINA_CAR: 34260520ee77b47e9b1cfaaf867a63089dee93c5
   PIN_IVX: 5264af0ec3acd95def4d9898d51ebe673be44cb0
   IVX_HMI: ${{ github.workspace }}/ivx-hmi
   PLUGINS: ${{ inputs.plugins }}
