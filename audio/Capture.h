@@ -24,8 +24,6 @@ enum class Purpose {
     Recording,  // anything else, a page's too: nobody has it by default
 };
 
-enum class CallPhase { None, Ringing, Active };
-
 enum class Refusal {
     None, UnknownApp, NotAllowed, Muted, NoDevice, InCall, NoCall, InUse, NotActivated, NotReady,
     TakenByCall, TakenByMute, DeviceGone, OwnerGone, Released, Failed,

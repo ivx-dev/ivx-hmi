@@ -113,6 +113,16 @@ or `FOCUS_NOT_COMPATIBLE` (its turn is not granted). No phone's card: `FOCUS_NO_
 `FOCUS_AUDIO_FAILED`. The switch on a real card is checked in M6; the tests here use a stand-in card (`card` in the
 fixture).
 
+A ring ends an assistant's hearing (CON-T07). The phone's presenter tells what its link is in by the node port's `Phase`
+(`CallPhaseAsk`: the part, its role, `CALL_NONE`, `CALL_RINGING` or `CALL_ACTIVE`, the id of its link, a revision). It
+is taken only from who speaks for a part of the `Call` role, with no turn needed; from anybody else it is answered
+`FOCUS_UNKNOWN_SERVICE` (`FOCUS_UNKNOWN_PLUGIN`), noted and counted. A revision not above the teller's last one is
+late: `FOCUS_SUPERSEDED`, nothing changes. Of several tellers the strongest counts: a call before a ring before none.
+What a teller said ends with it, as its leases do (its address gone, another start of it, it cannot be told). The
+phase is in the System UI's snapshot as `callPhase` (`None`, `Ringing`, `Active`), and with `--audio-capture` it goes to
+`audio/Capture`: at the first ring every assistant's route ends (`TakenByCall`), and after it each needs to be turned to
+again. Without the switch the ask is answered all the same and only the snapshot says it.
+
 A call's mute is this service's too, on the car's side. oFono 2.19's hands-free driver has no mute
 (`drivers/hfpmodem/call-volume.c`: `.mute = NULL`), so `CallVolume.Muted` answers NotImplemented for every phone; the
 car mutes what goes to the phone instead.
@@ -207,7 +217,8 @@ disconnected.
 Only for the System UI: `GetSnapshot` answers with the whole state (`snapshot`,
 `backend`, `error`) and `AudioStateChanged` brings it after each change;
 `AudioControlIntent` has the `binding` and one of `gain`, `steps`, `mute`;
-`ActivityContextChanged` has `activity`, `presentation`, `revision`.
+`ActivityContextChanged` has `activity`, `presentation`, `revision`. The whole state also has `callPhase` (the node
+port's `Phase`, below).
 
 ## The ReSpeaker array's values (`--array`, `/etc/ivx/target.d/respeaker.env`; `--array-state`, `/run/ivx/respeaker.json`)
 

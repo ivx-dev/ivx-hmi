@@ -32,6 +32,10 @@ public:
     PipeWireBackend* pipewire() const { return pw_.get(); }     // null unless pipewire
     QString backendName() const { return backendName_; }
     QString error() const;  // why there is no audio graph, if there is none
+    // What the phone's link is in, as told by the node port: here for the System UI's snapshot, whether or not anybody
+    // decides about the microphone.
+    CallPhase callPhase() const { return callPhase_; }
+    void callPhase(CallPhase phase);
     void note(const QString& line) const { if (trace_) trace_(line); }
 
 signals:  // from inside a call on policy(), or from the event loop
@@ -72,6 +76,7 @@ private:
     Policy policy_;
     QTimer tick_;
     bool pumpQueued_ = false;
+    CallPhase callPhase_ = CallPhase::None;
 };
 
 }  // namespace ivx::audio

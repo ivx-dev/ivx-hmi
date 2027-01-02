@@ -3,7 +3,7 @@
 //
 //   audio-plugin ID START [--no-address]
 //   request SERVICE MODE MS [ROLE] | renew LEASE | release LEASE | intent SERVICE INTENT | route SERVICE ROUTE [ROLE]
-//   | mute SERVICE 0|1 [ROLE]
+//   | mute SERVICE 0|1 [ROLE] | phase SERVICE PHASE LINK REVISION [ROLE]
 //     -> "answer REASON LEASE STATE MUTED", or "none" when there was no answer
 //   angles BEGAN ENDED    the same question; its answer's readings: "answer DEGREES@BEFORE ..."
 //   heard BEGAN ENDED     Nina's question, of a turn that began and ended so many ms ago (0 0: no times at all)
@@ -154,6 +154,15 @@ int main(int argc, char** argv) {
             put(m.service, service);
             put(m.role, role);
             m.on = on != 0;
+            ask(m);
+        } else if (what == "phase") {
+            CallPhaseAsk m{};
+            int phase = 0;
+            std::string role;
+            in >> service >> phase >> m.link >> m.revision >> role;
+            put(m.service, service);
+            put(m.role, role);
+            m.phase = decltype(m.phase)(phase);
             ask(m);
         } else if (what == "intent") {
             FocusIntent m{};

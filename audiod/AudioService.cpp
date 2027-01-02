@@ -56,6 +56,12 @@ QString AudioService::error() const {
     return e.empty() ? QString("connecting to PipeWire") : QString::fromStdString(e);
 }
 
+void AudioService::callPhase(CallPhase phase) {
+    if (phase == callPhase_) return;
+    callPhase_ = phase;
+    emit published(policy_.snapshot());
+}
+
 void AudioService::schedulePump() {
     if (pumpQueued_) return;
     pumpQueued_ = true;

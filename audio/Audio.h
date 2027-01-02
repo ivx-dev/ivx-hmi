@@ -74,6 +74,7 @@ enum class Reason {
 // User playback intent, reported by the functional service (§7: separate from
 // policy suspension; a lease release never undoes a manual pause or stop).
 enum class Intent { Playing, Paused, Stopped, SourceChanged };
+enum class CallPhase { None, Ringing, Active };  // of a telephone call, as Capture and the node port know it
 
 const char* name(LeaseState);
 const char* name(Notice);

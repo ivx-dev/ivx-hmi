@@ -13,7 +13,7 @@
 namespace ivx::audio {
 
 struct PluginAsk {
-    enum What { Request, Renew, Release, Report, Route, Mute } what = Request;
+    enum What { Request, Renew, Release, Report, Route, Mute, Phase } what = Request;
     uint32_t plugin = 0;
     std::string start, service;
     std::string role;                 // which of the part's roles (Call); empty: its only one
@@ -23,6 +23,8 @@ struct PluginAsk {
     bool on = false;                  // a call's mute: on or off
     Millis duration = 0;
     LeaseId lease = 0;
+    std::optional<CallPhase> phase;   // of the teller's link with the phone; none: no such phase
+    uint64_t link = 0, revision = 0;
 };
 struct PluginAnswer {
     Reason reason = Reason::None;

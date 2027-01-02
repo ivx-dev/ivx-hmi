@@ -152,7 +152,8 @@ PluginAnswer NodePort::answer(const PluginAsk& ask) {
 }
 
 PluginAnswer NodePort::reply(const PluginAsk& ask) {
-    if (!plugins_.count(ask.plugin)) return refused(Reason::UnknownApp);
+    if (!plugins_.count(ask.plugin))
+        return ask.what == PluginAsk::Phase ? refusedPhase(ask.plugin, Reason::UnknownApp) : refused(Reason::UnknownApp);
     if (ask.start.empty()) return refused(Reason::InvalidValue);
     auto it = clients_.find(ask.plugin);
     if (it != clients_.end() && it->second.start != ask.start) {
@@ -162,17 +163,9 @@ PluginAnswer NodePort::reply(const PluginAsk& ask) {
     }
     if (ask.what == PluginAsk::Request) {
         if (!ask.mode || ask.duration > LongestTransient) return refused(Reason::InvalidValue);
-        if (it == clients_.end()) {
-            Client c;
-            c.id = Ids + ++next_;
-            c.plugin = ask.plugin;
-            c.start = ask.start;
-            c.teller = teller(c);
-            it = clients_.emplace(ask.plugin, std::move(c)).first;
-            service_.note(QString("node.client %1 id=%2").arg(plugins_.at(ask.plugin)).arg(ask.plugin));
-        }
-        return request(it->second, ask);
+        return request(client(ask), ask);
     }
+    if (ask.what == PluginAsk::Phase) return phase(ask);
     if (it == clients_.end())
         return refused(ask.what == PluginAsk::Report || ask.what == PluginAsk::Route || ask.what == PluginAsk::Mute ? Reason::UnknownStream : Reason::UnknownLease);
     auto& c = it->second;
@@ -189,6 +182,61 @@ PluginAnswer NodePort::reply(const PluginAsk& ask) {
     if (lease == c.leases.end()) return refused(Reason::UnknownLease);
     return refused(ask.what == PluginAsk::Renew ? policy.renew(client, lease->first, lease->second, policy.epoch())
                                                 : policy.release(client, lease->first, lease->second, policy.epoch()));
+}
+
+// The plugin's client: made at its first request or phase, so that its going is noticed.
+NodePort::Client& NodePort::client(const PluginAsk& ask) {
+    auto it = clients_.find(ask.plugin);
+    if (it == clients_.end()) {
+        Client c;
+        c.id = Ids + ++next_;
+        c.plugin = ask.plugin;
+        c.start = ask.start;
+        c.teller = teller(c);
+        it = clients_.emplace(ask.plugin, std::move(c)).first;
+        service_.note(QString("node.client %1 id=%2").arg(plugins_.at(ask.plugin)).arg(ask.plugin));
+    }
+    return it->second;
+}
+
+// Taken only from who speaks for a part of the Call role; a turn it need not have, as a ring has none.
+PluginAnswer NodePort::phase(const PluginAsk& ask) {
+    const auto& services = service_.policy().config().services;
+    const auto its = services.find(part(ask));
+    if (its == services.end() || its->second.role != "call" || !its->second.clients.count(plugins_.at(ask.plugin).toStdString()))
+        return refusedPhase(ask.plugin, Reason::UnknownStream);
+    if (!ask.phase || !ask.revision) return refused(Reason::InvalidValue);
+    auto& c = client(ask);
+    if (ask.revision <= c.revision) return refused(Reason::Superseded);  // a late one
+    c.revision = ask.revision;
+    c.phase = *ask.phase;
+    c.link = ask.link;
+    phases();
+    return refused(Reason::None);
+}
+
+PluginAnswer NodePort::refusedPhase(uint32_t plugin, Reason why) {
+    service_.note(QString("node.phase refused id=%1 (%2 refused so far)").arg(plugin).arg(++phasesRefused_));
+    return refused(why);
+}
+
+void NodePort::phases() {
+    CallPhase top = CallPhase::None;
+    std::string id;
+    for (const auto& [plugin, c] : clients_)
+        if (c.phase > top) {
+            top = c.phase;
+            id = std::to_string(plugin) + ":" + std::to_string(c.link);
+        }
+    if (top == phase_ && id == call_) return;
+    phase_ = top;
+    call_ = id;
+    service_.note(QString("node.phase %1 %2").arg(top == CallPhase::Active ? "active" : top == CallPhase::Ringing ? "ringing" : "none",
+                                                  QString::fromStdString(id)));
+    service_.callPhase(top);
+    if (!capture_) return;
+    capture_->capture().call(top, id);
+    capture_->settle();
 }
 
 // Which of the part's roles: without one, the part's only role (an ask of before roles were named).
@@ -334,6 +382,7 @@ void NodePort::drop(uint32_t plugin, const QString& why) {
     service_.note(QString("node.gone %1 id=%2 %3").arg(plugins_.at(plugin)).arg(plugin).arg(why));
     leave(std::move(c.teller));
     service_.policy().clientGone(c.id);  // its turns end, and focus() then ends a mute of theirs
+    phases();                            // and what it told of a ring or a call ends with it
 }
 
 void NodePort::focus(const FocusEvent& e) {
