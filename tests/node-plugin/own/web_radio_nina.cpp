@@ -25,19 +25,19 @@ int main(int argc, char** argv) {
 
     // The first sentence of all is about nothing that plays: its rules say no, and the radio is not asked.
     const QJsonValue revision = core.see("web-radio")["revision"];
-    auto [right, said] = ask("stop the radio", "radio_stop", "{}", "refused");
+    auto [right, said] = ask("stop the radio", "radio_work", R"({"what":"stop"})", "refused");
     CHECK(right && log("plugin_call").isEmpty() && core.see("web-radio")["revision"] == revision);
     std::tie(right, said) = ask("another station", "radio_next", "{}", "refused");
     CHECK(right && log("plugin_call").isEmpty() && core.see("web-radio")["revision"] == revision);
     std::puts("PASS NR-02 stop and next while quiet: refused by the radio's rules, and no call reaches the radio");
 
     // A name that she made up: she is told what there is, and nothing is started.
-    std::tie(right, said) = ask("play some rock", "radio_play", R"({"station":"Rock standard"})", "failed");
+    std::tie(right, said) = ask("play some rock", "radio_work", R"({"what":"play","station":"Rock standard"})", "failed");
     CHECK(right && said.contains("RADIO_NO_SUCH_STATION") && !mpd.playing);
     for (const char* id : {"groove-salad", "drone-zone", "secret-agent", "radio-paradise", "swiss-jazz"}) CHECK(said.contains(id));
     std::puts("PASS NR-06 a station that does not exist: the answer has those that do");
 
-    std::tie(right, said) = ask("play Radio Paradise", "radio_play", R"({"station":"Radio Paradise"})", "confirmed");
+    std::tie(right, said) = ask("play Radio Paradise", "radio_work", R"({"what":"play","station":"Radio Paradise"})", "confirmed");
     CHECK(right && said.contains(R"("status":"sent")"));
     // By the radio's word that it changed, while she still waits with her answer or after it: without it she looks by herself, 12 s later.
     const auto settled = QRegularExpression("(\\d+) ms  package-carry-(?:soon|later)").match(said);
@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     CHECK(old && ::kill(rig.supervisor->process.processId(), SIGSTOP) == 0 && ::kill(old, SIGKILL) == 0);
     CHECK(wait([&] { return !log("plugin_unloaded").isEmpty(); }));
     const auto calls = log("plugin_call").size();
-    std::tie(right, said) = ask("put Groove Salad on", "radio_play", R"({"station":"SomaFM Groove Salad"})", "refused");
+    std::tie(right, said) = ask("put Groove Salad on", "radio_work", R"({"what":"play","station":"SomaFM Groove Salad"})", "refused");
     CHECK(right && said.contains("is not running at the moment") && log("plugin_call").size() == calls);
     mpd.forget();
     CHECK(::kill(rig.supervisor->process.processId(), SIGCONT) == 0);
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     CHECK(wait([&] { return mpd.heard().find("radioparadise") != std::string::npos; }) && core.says("web-radio", "web-radio.line", "Radio Paradise") && mpd.playing);
     std::tie(right, said) = ask("what plays now", "radio_now", "{}", "ok");
     CHECK(right && said.contains("RADIO_PLAYING") && said.contains("Radio Paradise"));
-    std::tie(right, said) = ask("now Groove Salad please", "radio_play", R"({"station":"SomaFM Groove Salad"})", "confirmed");
+    std::tie(right, said) = ask("now Groove Salad please", "radio_work", R"({"what":"play","station":"SomaFM Groove Salad"})", "confirmed");
     CHECK(right && core.says("web-radio", "web-radio.line", "SomaFM Groove Salad"));
     std::puts("PASS NR-04 the radio is killed while it plays: she says it is not running; it comes back, attaches to both, plays again by itself, and she uses it");
 
@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     std::puts("PASS NR-07 next while it plays: the station after it, confirmed");
 
     // The car takes the sound for a call and gives it back: it is still what the person had her play.
-    std::tie(right, said) = ask("play Radio Paradise", "radio_play", R"({"station":"Radio Paradise"})", "confirmed");
+    std::tie(right, said) = ask("play Radio Paradise", "radio_work", R"({"what":"play","station":"Radio Paradise"})", "confirmed");
     CHECK(right);
     QTest::qWait(1500);  // she has read the state after it
     const auto told = log("package-going").size();
@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
     QTest::qWait(1500);
     for (const auto& row : log("package-going").mid(told)) qCritical() << "told of the call:" << qPrintable(row);
     CHECK(log("package-going").size() == told);
-    std::tie(right, said) = rig.ask("stop that", "radio_stop", "{}", "confirmed", "withdrawal");
+    std::tie(right, said) = rig.ask("stop that", "radio_work", R"({"what":"stop"})", "confirmed", "withdrawal");
     CHECK(right && core.says("web-radio", "web-radio.line", "ask for a station") && !mpd.playing);
     std::puts("PASS NR-08 a call pauses what she played, and a finger takes another station: for her it goes on, and 'stop that' after it finds her deed");
 
