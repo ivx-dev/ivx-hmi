@@ -16,8 +16,8 @@ What is read in ivi-core/ (its packages ivi-core, ivi-core/node, ivi-core/web), 
            QLocalSocket/QTcpSocket/QUdpSocket/QNetworkAccessManager/QWebSocket; named FILE:WHAT
   op       every request CorePort handles (CoreNode.cc), the same set as its generated header lib/CorePort.hh says, and
            with --art the same as the model's (ivx manifests/ivi_core.art: PluginAttach and CarPluginList's operations)
-           (by hand for now: ivx-hmi's @ivx pin, e76d60b, is older than ivi_core.art. When the pin passes it, the .art is
-           given to this Bazel test as --art too.)
+           (by hand for now: ivx's manifests/BUILD.bazel exports no .art. When it exports ivi_core.art, that is given to this
+           Bazel test as --art too.)
 
 ivi_core_layout.allow has two kinds of line:
   ok   KIND NAME WHY                  layout's own (NAME may end in * for a prefix)
