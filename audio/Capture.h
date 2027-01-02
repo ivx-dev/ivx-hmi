@@ -42,15 +42,16 @@ struct Microphone {
 struct CaptureConfig {
     // By trusted registration, never by what a caller says of itself.
     std::map<std::string, std::set<Purpose>> allowed;
-    // Who hears without being turned to first: Nina, for her name. Until a call, a mute or the loss of the device takes the
-    // microphone: then this one needs a fresh turning to as well, and neither its restart nor ours is one (`kept`).
+    // Who hears without being turned to first: Nina, for her name. A mute or the loss of the device takes that too: then
+    // this one needs a fresh turning to, and neither its restart nor ours is one (`kept`). After a call that is over she
+    // hears for her name again, and for what is said to her only once turned to (her name is that).
     std::set<std::string> standing;
     bool bargeIn = false;  // only where the echo is known to be cancelled
     Millis confirm = 500;  // a route that has not answered by then has failed, to open or to close
 };
 
 struct CaptureEvent {
-    enum { Granted, Ended } what = Granted;
+    enum { Granted, Ended, CallOver } what = Granted;  // CallOver: app may ask for `Wake` again
     RouteId route = 0;
     std::string app;
     Purpose purpose = Purpose::Wake;
@@ -73,20 +74,28 @@ public:
     struct Answer { RouteId route = 0; Refusal why = Refusal::None; };  // a route: it is being opened, not open
     using Sink = std::function<void(const CaptureEvent&)>;
 
-    struct Kept { bool muted = false; std::set<std::string> activated; };  // what outlives this process
+    // What outlives this process. `asleep`: who may hear for the name again after a call that is over.
+    struct Kept {
+        bool muted = false;
+        std::set<std::string> activated, asleep;
+        bool operator==(const Kept& o) const { return muted == o.muted && activated == o.activated && asleep == o.asleep; }
+    };
 
     // `kept`: from the one before; none at the first start.
     Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink, std::optional<Kept> kept = {});
 
     // The person has turned to this one, by her name, a tap or its key: what a trusted input says, not the app itself.
-    // It holds until a call, a mute or the loss of the device takes the microphone; then it needs a fresh one.
+    // It holds until a call, a mute or the loss of the device takes the microphone; then it needs a fresh one (but for
+    // the standing one's name after a call).
     Refusal activated(const std::string& app);  // None: it holds
 
     Answer request(const std::string& app, Purpose purpose, const std::string& call = {});
     void release(const std::string& app, RouteId route);
     void gone(const std::string& app);  // its process is away
 
-    void call(CallPhase phase, const std::string& id = {});
+    // `ended`: with `None`, that somebody has said the call is over. False when only the one who told of it is gone:
+    // then nobody knows that it is over, and nobody hears again without being turned to.
+    void call(CallPhase phase, const std::string& id = {}, bool ended = true);
     void mute(bool on);     // the person's switch; clearing it gives nobody anything back
     void device(bool there);
     void lost();            // the sound's services are away, every route with them; `allClosed` says that they are back
@@ -98,6 +107,8 @@ public:
     void allClosed();
 
     const CaptureState& state() const { return state_; }
+    // While a call is on, nobody is kept as asleep: a restart in the middle of it must not open her ear.
+    Kept kept() const { return {state_.muted, state_.activated, phase_ == CallPhase::None ? asleep_ : std::set<std::string>()}; }
 
 private:
     struct Route {
@@ -117,6 +128,7 @@ private:
     Sink sink_;
     std::map<RouteId, Route> routes_;
     std::set<std::string> activated_;
+    std::set<std::string> asleep_;  // standing ones that a call took: `Wake` only
     CallPhase phase_ = CallPhase::None;
     std::string call_;
     bool ready_ = false;  // what was left open before us is closed

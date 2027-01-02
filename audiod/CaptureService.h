@@ -52,6 +52,7 @@ private:
     std::unique_ptr<QSocketNotifier> readable_;
     QTimer tick_;
     CaptureState told_;
+    Capture::Kept kept_;  // what is in the file
 };
 
 struct CaptureService::Simulated : Microphone {

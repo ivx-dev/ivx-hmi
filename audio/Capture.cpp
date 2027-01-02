@@ -7,8 +7,9 @@ namespace ivx::audio {
 Capture::Capture(CaptureConfig config, Microphone& microphone, const Clock& clock, Sink sink, std::optional<Kept> kept)
     : config_(std::move(config)), microphone_(microphone), clock_(clock), sink_(std::move(sink)) {
     activated_ = kept ? kept->activated : config_.standing;
+    if (kept) asleep_ = kept->asleep;
     state_.muted = kept && kept->muted;
-    if (state_.muted) activated_.clear();
+    if (state_.muted) { activated_.clear(); asleep_.clear(); }
     state_.activated = activated_;
     microphone_.closeAll();
 }
@@ -22,7 +23,7 @@ Refusal Capture::may(const std::string& app, Purpose purpose, const std::string&
     if (state_.muted) return Refusal::Muted;
     if (purpose == Purpose::Call) return phase_ == CallPhase::Active && !call.empty() && call == call_ ? Refusal::None : Refusal::NoCall;
     if (phase_ != CallPhase::None) return Refusal::InCall;
-    if (!activated_.count(app)) return Refusal::NotActivated;
+    if (!activated_.count(app) && !(purpose == Purpose::Wake && asleep_.count(app))) return Refusal::NotActivated;
     return Refusal::None;
 }
 
@@ -32,6 +33,7 @@ Refusal Capture::activated(const std::string& app) {
     if (state_.muted) return Refusal::Muted;
     if (phase_ != CallPhase::None) return Refusal::InCall;
     activated_.insert(app);
+    asleep_.erase(app);
     advance();
     return Refusal::None;
 }
@@ -66,6 +68,9 @@ void Capture::end(RouteId id, Refusal why) {
 }
 
 void Capture::take(Refusal why, bool callToo) {
+    if (why == Refusal::TakenByCall)
+        for (const auto& app : activated_) { if (config_.standing.count(app)) asleep_.insert(app); }
+    else asleep_.clear();
     activated_.clear();
     std::vector<RouteId> all;
     for (const auto& [id, r] : routes_) if (callToo || r.purpose != Purpose::Call) all.push_back(id);
@@ -79,15 +84,16 @@ void Capture::release(const std::string& app, RouteId route) {
 }
 
 void Capture::gone(const std::string& app) {
-    if (!config_.standing.count(app)) activated_.erase(app);
+    if (!config_.standing.count(app)) activated_.erase(app);  // asleep_ has standing ones only
     std::vector<RouteId> its;
     for (const auto& [id, r] : routes_) if (r.app == app) its.push_back(id);
     for (const auto id : its) end(id, Refusal::OwnerGone);
     advance();
 }
 
-void Capture::call(CallPhase phase, const std::string& id) {
+void Capture::call(CallPhase phase, const std::string& id, bool ended) {
     if (phase == phase_ && id == call_) return;
+    const bool was = phase_ != CallPhase::None;
     const bool another = id != call_ || phase != CallPhase::Active;
     phase_ = phase;
     call_ = phase == CallPhase::None ? std::string() : id;
@@ -96,6 +102,9 @@ void Capture::call(CallPhase phase, const std::string& id) {
         std::vector<RouteId> its;
         for (const auto& [route, r] : routes_) if (r.purpose == Purpose::Call) its.push_back(route);
         for (const auto route : its) end(route, Refusal::NoCall);
+        if (!ended) asleep_.clear();
+        if (was && !state_.muted && sink_)
+            for (const auto& app : asleep_) sink_({CaptureEvent::CallOver, 0, app, Purpose::Wake, Refusal::None});
     }
     advance();
 }

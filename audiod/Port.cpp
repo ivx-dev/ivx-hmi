@@ -308,6 +308,11 @@ QJsonObject Port::hearing(Connection& c, const QJsonObject& request) {
 
 void Port::heard(const CaptureEvent& e) {
     const auto stream = QString::fromStdString(e.app);
+    if (e.what == CaptureEvent::CallOver) {  // she asks for `Wake` again; no route yet, so no revision
+        for (auto& [id, c] : connections_)
+            if (c.streams.count(stream)) event(c, {{"event", "CallOver"}, {"stream", stream}});
+        return;
+    }
     ++heardRevision_;
     for (auto& [id, c] : connections_) {
         if (!c.streams.count(stream)) continue;

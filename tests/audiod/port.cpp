@@ -342,14 +342,30 @@ int main(int argc, char** argv) {
         hearing.tell("ring");
         CHECK(changed(*nina, route, "Ended", "TakenByCall") && nina->reason(ask) == "InCall");
         hearing.tell("hangup");
-        CHECK(nina->reason(ask) == "NotActivated");
+        CHECK(said(*nina, {{"event", "CallOver"}, {"stream", "nina"}}));  // over: she asks again, and hears for her name
+        route = asked();
+        CHECK(changed(*nina, route, "Granted"));
+        hearing.kill();  // a call that is over is kept over a restart: she hears for her name at once
+        CHECK(hearing.start());
+        hearing.tell("mic on");
+        nina = meet(hearing, "Nina");
+        CHECK(nina->reason(voice) == "None");
+        route = asked();
+        CHECK(changed(*nina, route, "Granted"));
+        hearing.tell("ring");
+        CHECK(changed(*nina, route, "Ended", "TakenByCall"));
+        hearing.kill();  // the service dies in the middle of a call: nothing says that it is over
+        CHECK(hearing.start());
+        hearing.tell("mic on");
+        nina = meet(hearing, "Nina");
+        CHECK(nina->reason(voice) == "None" && nina->reason(ask) == "NotActivated");
         hearing.kill();
         CHECK(write(kept, "{"));
         CHECK(hearing.start() && hearing.errors.contains("cannot be read"));
         hearing.tell("mic on");
         nina = meet(hearing, "Nina");
         CHECK(nina->reason(voice) == "None" && nina->reason(ask) == "NotActivated");
-        std::puts("PASS muted or taken by a call, she hears again only when the person turns to her, whoever restarts meanwhile");
+        std::puts("PASS muted, she hears again only when turned to; a call over gives her name back; whoever restarts meanwhile");
     }
     return 0;
 }

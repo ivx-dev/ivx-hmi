@@ -220,7 +220,7 @@ PluginAnswer NodePort::refusedPhase(uint32_t plugin, Reason why) {
     return refused(why);
 }
 
-void NodePort::phases() {
+void NodePort::phases(bool told) {
     CallPhase top = CallPhase::None;
     std::string id;
     for (const auto& [plugin, c] : clients_)
@@ -235,7 +235,7 @@ void NodePort::phases() {
                                                   QString::fromStdString(id)));
     service_.callPhase(top);
     if (!capture_) return;
-    capture_->capture().call(top, id);
+    capture_->capture().call(top, id, told);
     capture_->settle();
 }
 
@@ -382,7 +382,7 @@ void NodePort::drop(uint32_t plugin, const QString& why) {
     service_.note(QString("node.gone %1 id=%2 %3").arg(plugins_.at(plugin)).arg(plugin).arg(why));
     leave(std::move(c.teller));
     service_.policy().clientGone(c.id);  // its turns end, and focus() then ends a mute of theirs
-    phases();                            // and what it told of a ring or a call ends with it
+    phases(false);                       // what it told of a ring or a call ends with it, but nobody has said that the call is over
 }
 
 void NodePort::focus(const FocusEvent& e) {

@@ -120,8 +120,8 @@ is taken only from who speaks for a part of the `Call` role, with no turn needed
 late: `FOCUS_SUPERSEDED`, nothing changes. Of several tellers the strongest counts: a call before a ring before none.
 What a teller said ends with it, as its leases do (its address gone, another start of it, it cannot be told). The
 phase is in the System UI's snapshot as `callPhase` (`None`, `Ringing`, `Active`), and with `--audio-capture` it goes to
-`audio/Capture`: at the first ring every assistant's route ends (`TakenByCall`), and after it each needs to be turned to
-again. Without the switch the ask is answered all the same and only the snapshot says it.
+`audio/Capture`: at the first ring every assistant's route ends (`TakenByCall`); what the call's end gives back is under
+"Who may hear the microphone". Without the switch the ask is answered all the same and only the snapshot says it.
 
 A call's mute is this service's too, on the car's side. oFono 2.19's hands-free driver has no mute
 (`drivers/hfpmodem/call-volume.c`: `.mute = NULL`), so `CallVolume.Muted` answers NotImplemented for every phone; the
@@ -281,6 +281,7 @@ With the switch the service decides who hears (IVX-AUD §9, `audio/Capture.h`); 
     {"event": "CaptureStateChanged", "revision": 3, "stream": "nina", "route": 2, "state": "Granted"}
     {"event": "CaptureStateChanged", "revision": 4, "stream": "nina", "route": 2, "state": "Ended", "reason": "TakenByMute"}
     {"event": "AssistantActivated", "stream": "nina"}
+    {"event": "CallOver", "stream": "nina"}
 
 The System UI says `AssistantActivated` when her orb is tapped and when the keyboard's voice key is switched on, and only to a
 service that decides about the microphone. `MicrophoneMute` it can send (`AudioHost::muteMicrophone`); no screen has the switch yet.
@@ -289,11 +290,17 @@ A tap on her face in her own window, and her microphone switched on there, come 
 The reasons are `Refusal` in `audio/Capture.h`, by name. The System UI's `GetSnapshot` and `AudioStateChanged` have `capture`:
 `device`, `muted`, `hearing` (who hears now, also one that is not cut off yet), `activated`, `stuck`.
 
-Nina hears for her name from the start. After a call, a mute or the loss of the device she is refused with `NotActivated`
-until the System UI says that the person turned to her; her restart changes nothing of that, nor does the service's: it keeps
-both in `--capture-state` (`/var/lib/ivx/audio-capture.json`). A file that cannot be read says that nobody may hear yet.
+Nina hears for her name from the start. **After a call** (ended, missed or declined; IVX-EXP 10.1) she has the microphone
+back and is asleep until her name: `CallOver` tells her, and she may ask for `Wake` again; `Speech` still wants a fresh
+turning to her, which her name or a tap is. It needs the phone's presenter to have said that the call is over: a teller
+that is only gone, and a service that was restarted in the middle of a call, know nothing of that, and she is refused
+`NotActivated` until turned to. **After a mute or the loss of the device** she is refused `NotActivated` until the System
+UI says that the person turned to her, whatever calls came meanwhile. Her restart changes nothing of any of this, nor
+does the service's: it keeps them in `--capture-state` (`/var/lib/ivx/audio-capture.json`). A file that cannot be read
+says that nobody may hear yet.
 
-On the graph it takes the session manager's hook, `wireplumber/` (two files, not in meta-ivx yet): a recorder that has no route is
+On the graph it takes the session manager's hook, `wireplumber/` (two files; meta-ivx's package `ivx-audio-capture`
+lays them and starts this service and Nina's core with their switches, together or not at all): a recorder that has no route is
 not linked to a microphone, without an error to it, and is linked once it has one. The service takes away what is linked past
 that. Each knows of the other: no hook, and nothing is granted (`NotReady`); no service, and the hook holds everybody.
 Who records what the car plays is left alone. `wireplumber/check.py` runs all of it on an image's own PipeWire and

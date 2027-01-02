@@ -69,7 +69,7 @@ private:
     Client& client(const PluginAsk& ask);
     PluginAnswer phase(const PluginAsk& ask);
     PluginAnswer refusedPhase(uint32_t plugin, Reason why);
-    void phases();  // the strongest phase of all tellers, to who needs it
+    void phases(bool told = true);  // the strongest phase of all tellers, to who needs it; told false: a teller is gone
     PluginAnswer route(Client& client, const PluginAsk& ask);
     PluginAnswer mute(Client& client, const PluginAsk& ask);
     void settle();  // a mute ends with its turn

@@ -48,6 +48,7 @@ CaptureService::CaptureService(const Config& config, const QString& keptIn, std:
     }, read());
     if (simulated_) simulated_->capture = capture_.get();
     told_ = state();
+    kept_ = capture_->kept();
     if (graph_) {
         graph_->attach(*capture_);
         if (graph_->fd() < 0) note_("capture: PipeWire could not be set up: nobody hears");
@@ -80,23 +81,27 @@ std::optional<Capture::Kept> CaptureService::read() const {
     }
     kept.muted = text["muted"].toBool();
     for (const auto& app : text["activated"].toArray()) kept.activated.insert(app.toString().toStdString());
+    for (const auto& app : text["asleep"].toArray()) kept.asleep.insert(app.toString().toStdString());  // an older file has none
     return kept;
 }
 
 void CaptureService::write() {
-    QJsonArray activated;
-    for (const auto& app : state().activated) activated.append(QString::fromStdString(app));
+    QJsonArray activated, asleep;
+    for (const auto& app : kept_.activated) activated.append(QString::fromStdString(app));
+    for (const auto& app : kept_.asleep) asleep.append(QString::fromStdString(app));
     QSaveFile file(keptIn_);
-    const auto text = QJsonDocument(QJsonObject{{"muted", state().muted}, {"activated", activated}}).toJson(QJsonDocument::Compact);
+    const auto text = QJsonDocument(QJsonObject{{"muted", kept_.muted}, {"activated", activated}, {"asleep", asleep}}).toJson(QJsonDocument::Compact);
     if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
         note_("capture: " + keptIn_ + " cannot be written: " + file.errorString());
 }
 
 void CaptureService::settle() {
+    if (const auto kept = capture_->kept(); !(kept == kept_)) {
+        kept_ = kept;
+        write();
+    }
     if (state() == told_) return;
-    const bool keep = state().muted != told_.muted || state().activated != told_.activated;
     told_ = state();
-    if (keep) write();
     emit changed();
 }
 
