@@ -34,6 +34,9 @@ void lines() {
     const std::string word = "Lautst\xc3\xa4rke  innen";
     const auto title = fromUnit(bare(titleLine(word)));
     CHECK(title && title->what == FromUnit::Title && title->title == word);
+    const auto words = fromUnit(bare(wordsLine("45 %")));
+    CHECK(words && words->what == FromUnit::Words && words->title == "45 %" && wordsLine("") == "words\n" && fromUnit("words")->title.empty());
+    CHECK(fromUnit(bare(turnsLine(true)))->yes && !fromUnit(bare(turnsLine(false)))->yes && fromUnit("turns no")->what == FromUnit::Turns);
     CHECK(titleLine("") == "title\n" && fromUnit("title") && fromUnit("title")->title.empty());
     for (const Value v : {Value{2150, 1600, 2800}, Value{-5, -50, 0}, Value{-105, -1000, 1}, Value{0, 0, 99999999}}) {
         const auto m = fromUnit(bare(valueLine(v)));
@@ -46,12 +49,12 @@ void lines() {
 
     for (const char* line : {"", " ", "hello ", " hello", "hello 1", "beat", "beat -1", "beat 1 2", "beat 4294967296", "side", "side up", "side left right", "Side left", "titles", "title \x01", "title \xff", "title \xc3",
                              "title 1234567890123456789012345678901234567890123456789", "value 1", "value 1 2", "value 1 0 2 3", "value 3 0 2", "value 1 2 1", "value 1 1 1", "value 1. 0 2", "value .5 0 2",
-                             "value 1.234 0 2", "value 1,5 0 2", "value 1e1 0 20", "value --1 -2 2", "value 1234567 0 9999999", "value a b c", "look", "look dark", "asleep", "asleep maybe", "forward 1", "sleep yes"})
+                             "value 1.234 0 2", "value 1,5 0 2", "value 1e1 0 20", "value --1 -2 2", "value 1234567 0 9999999", "value a b c", "look", "look dark", "asleep", "asleep maybe", "forward 1", "sleep yes", "words \x01", "wordy", "turns", "turns maybe", "turns yes no"})
         CHECK(!fromUnit(line) || (std::printf("taken: '%s'\n", line), false));
 
     // The longest of each fits.
     const std::string longest(200, 'w');
-    for (const auto& line : {titleLine(longest), valueLine(Value{-99999899, -99999999, 99999999}), helloLine(std::string(16, 'v'), std::string(32, 'n')), beatLine(~0u, ~0u), moveLine(Kind::Forward, ~0u)})
+    for (const auto& line : {titleLine(longest), wordsLine(longest), valueLine(Value{-99999899, -99999999, 99999999}), helloLine(std::string(16, 'v'), std::string(32, 'n')), beatLine(~0u, ~0u), moveLine(Kind::Forward, ~0u)})
         CHECK(line.size() <= MaxLine + 1);
     CHECK(asTitle(std::string(47, 'a') + "\xc3\xa4").size() == 47);  // not half of a character
 
@@ -136,6 +139,8 @@ void waiting() {
     CHECK(!d.linked(5) && d.face() == Face{});
     hear("\nhello\nside left\ntitle Volume\nvalue 12.5 0 100\nlook day\nbeat 4\n", 1000);
     CHECK((d.face() == Face{Side::Left, "Volume", Value{1250, 0, 10000}, true, false}) && d.linked(4000) && !d.linked(4001));
+    hear("words Muted\nturns no\n", 1000);
+    CHECK((d.face() == Face{Side::Left, "Volume", Value{1250, 0, 10000}, true, false, "Muted", false}));
     d.moved(Kind::Forward, 3990), d.moved(Kind::Back, 4001);
     CHECK(d.say(4005) == "hello 1 0.1.0 dial-0200000000aa\n" && d.say(4005) == "beat 4 4005\n" && d.say(4005) == "forward 3990\n");
     CHECK(d.say(4302).empty());  // the second has waited 301 ms

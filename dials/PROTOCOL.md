@@ -29,7 +29,9 @@ it: the firmware makes it of the chip's own number.
 | `beat 17` | each second |
 | `side left` `side right` `side none` | which one it is; none: not known, or not used |
 | `title Volume` | UTF-8, at most 48 bytes, no control characters; `title` alone: none |
+| `words 21.5 C` | the value as a person reads it, as `title`; `words` alone: none, and its number stands there, if it has one |
 | `value 21.5 16 28` | a value, and the least and the most it can be. A number has at most six digits before the point and two after it, and may have a minus. `value` alone: none |
+| `turns yes` `turns no` | whether a turn does something now; not said: yes |
 | `look day` `look night` | the colours |
 | `asleep yes` `asleep no` | asleep the screen is dark; its moves are told all the same |
 
@@ -46,7 +48,8 @@ then asks `hello` each second; the dial shows its own name. Nobody has to be sta
 time. The unit counts by the dial's own clock: a beat that was said at T and answered with the clock at c means that the dial's clock
 was at c not before T, so a move with the time m is at most (now − T) − (m − c) old. Of the beats the one with the shortest way there and
 back is used, with 0.2 ms for each second since (two crystals differ by less). So a move is never taken for younger than it is, and a stall of
-either side gives no burst of old notches afterwards. Before the first beat is answered, a few ms after the hello, no move
+either side gives no burst of old notches afterwards. The unit says the time with the move (`made_ms` of ivx's `manifests/dials.art`, by
+CLOCK_BOOTTIME), so the same limit holds up to where the System UI takes it. Before the first beat is answered, a few ms after the hello, no move
 counts.
 
 ## Another version

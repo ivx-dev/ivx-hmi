@@ -185,17 +185,23 @@ inline std::string moveLine(Kind kind, uint32_t ms) {
 // ---- from the unit
 
 struct FromUnit {
-    enum What { Hello, Beat, Side, Title, Value, Look, Asleep } what;
+    enum What { Hello, Beat, Side, Title, Words, Value, Turns, Look, Asleep } what;
     uint32_t n = 0;
     dial::Side side = dial::Side::None;
-    std::string title = {};
+    std::string title = {};            // or the words
     std::optional<dial::Value> value = {};  // none: there is none to show
-    bool yes = false;                  // by day; asleep
+    bool yes = false;                  // it turns; by day; asleep
 };
 
 inline std::optional<FromUnit> fromUnit(std::string_view line) {
     if (line == "title" || line.substr(0, 6) == "title ") {
         FromUnit m{FromUnit::Title};
+        m.title = line.substr(line.size() < 6 ? line.size() : 6);
+        if (asTitle(m.title) != m.title) return {};
+        return m;
+    }
+    if (line == "words" || line.substr(0, 6) == "words ") {
+        FromUnit m{FromUnit::Words};
         m.title = line.substr(line.size() < 6 ? line.size() : 6);
         if (asTitle(m.title) != m.title) return {};
         return m;
@@ -225,6 +231,11 @@ inline std::optional<FromUnit> fromUnit(std::string_view line) {
         if (!isValue(*m.value)) return {};
         return m;
     }
+    if (w[0] == "turns" && n == 2 && (w[1] == "yes" || w[1] == "no")) {
+        FromUnit m{FromUnit::Turns};
+        m.yes = w[1] == "yes";
+        return m;
+    }
     if (w[0] == "look" && n == 2 && (w[1] == "day" || w[1] == "night")) {
         FromUnit m{FromUnit::Look};
         m.yes = w[1] == "day";
@@ -244,6 +255,11 @@ inline std::string titleLine(std::string_view s) {
     const auto title = asTitle(s);
     return title.empty() ? "title\n" : "title " + title + '\n';
 }
+inline std::string wordsLine(std::string_view s) {
+    const auto words = asTitle(s);
+    return words.empty() ? "words\n" : "words " + words + '\n';
+}
+inline std::string turnsLine(bool yes) { return yes ? "turns yes\n" : "turns no\n"; }
 inline std::string valueLine(const std::optional<Value>& v) {
     return v && isValue(*v) ? "value " + text(v->at) + ' ' + text(v->min) + ' ' + text(v->max) + '\n' : "value\n";
 }

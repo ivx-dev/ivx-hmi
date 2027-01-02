@@ -39,14 +39,15 @@ None of this has been done. In this order; 1 to 6 on a desk with one board.
 3. **The screen.** Not plugged into a unit that runs `dials-usb`, it shows `dial-` and twelve signs, upright and not mirrored, light grey-blue on dark blue-green. Red and blue
    exchanged: `rgb_order` in `Screen`. Colours as in a negative: `invert`.
 4. **The lines, by hand.** With `dials-usb` not running, `stty -F /dev/ivx-dials/ttyACM0 raw -echo` and `cat /dev/ivx-dials/ttyACM0` in one
-   terminal; in another `printf 'hello\n' > /dev/ivx-dials/ttyACM0`. It answers `hello 1 0.1.0 dial-…`, the same name after a new start, and another name on the other board. Then
-   `printf 'title Volume\nvalue 30 0 100\nlook day\n' > …`: the arc is at 30 of 100, for three seconds.
+   terminal; in another `printf 'hello\n' > /dev/ivx-dials/ttyACM0`. It answers `hello 1 0.2.0 dial-…`, the same name after a new start, and another name on the other board. Then
+   `printf 'title Volume\nvalue 30 0 100\nwords 30 %%\nlook day\n' > …`: the arc is at 30 of 100 and `30 %` stands in it, for three seconds. With `turns no` too the arc and the words are
+   in the muted colour; with `words Muted` the word fits into the arc.
 5. **The ring.** With `cat` running, ten notches clockwise are ten lines `forward`, ten back ten lines `back`. If they are exchanged, exchange `RingA` and `RingB`.
    Twenty for ten, or five: this ring has another number of changes in a notch than four (`Ring` in `Hand.h`). Then a whole turn as fast as a hand can, three times: as many
    lines as notches in a turn each time.
 6. **The push.** Twenty presses, some quick, some held for two seconds: twenty lines `press`. Pressed without turning there is no `forward` or `back`.
-7. **Which is left.** Both boards, `dials-usb` running, no file: both show `Press the left dial`. Turn both: nothing changes. Press the left one: they show `Left` and `Right`, and
-   the file has both names.
+7. **Which is left.** Both boards, `dials-usb` running, no file: both show `Press the left dial`, and the car's screen says it too. Turn both: nothing changes. Press the left one: they show `Volume` and `Cards`, or without a
+   System UI `Left` and `Right`, and the file has both names.
 8. **Plugging.** Unplug both, plug them in again in the other order and into the other sockets: the same sides, within about two seconds.
 9. **Starting anew.** End `dials-usb` and start it; press RESET on a board: each time both work again without a question.
 10. **A stall.** `kill -STOP` to `dials-usb`, turn ten notches, wait a second, `kill -CONT`: nothing moves on the car's screen. Turn on: each notch counts. Its log says how many

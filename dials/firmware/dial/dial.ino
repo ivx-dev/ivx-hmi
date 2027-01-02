@@ -17,7 +17,7 @@ using namespace ivx::dial;
 
 namespace {
 
-constexpr char FirmwareVersion[] = "0.1.0";
+constexpr char FirmwareVersion[] = "0.2.0";
 
 // The board's wiring.
 namespace pin {
@@ -131,14 +131,17 @@ void draw(const Shown& is) {
         write(name, Size / 2, 210, c.muted, {&fonts::FreeSans12pt7b, &fonts::FreeSans9pt7b, &fonts::Font2});
     } else {
         const std::string title = !face.title.empty() ? ascii(face.title) : face.side == Side::Left ? "Left" : face.side == Side::Right ? "Right" : "";
+        const std::string words = !face.words.empty() ? ascii(face.words) : face.value ? text(face.value->at) : "";
         if (face.value) {
             constexpr int Outer = 116, Inner = 102;
             picture.fillArc(Size / 2, Size / 2, Inner, Outer, ArcFrom, ArcFrom + ArcWhole, c.surface);
-            if (const int to = arc(*face.value)) picture.fillArc(Size / 2, Size / 2, Inner, Outer, ArcFrom, ArcFrom + to, c.accent);
-            write(text(face.value->at), 112, 170, c.text, {&fonts::FreeSansBold24pt7b, &fonts::FreeSansBold18pt7b});
+            if (const int to = arc(*face.value)) picture.fillArc(Size / 2, Size / 2, Inner, Outer, ArcFrom, ArcFrom + to, face.turns ? c.accent : c.muted);
+        }
+        if (!words.empty()) {
+            write(words, 112, 170, face.turns ? c.text : c.muted, {&fonts::FreeSansBold24pt7b, &fonts::FreeSansBold18pt7b, &fonts::FreeSansBold12pt7b, &fonts::FreeSansBold9pt7b, &fonts::Font2});
             write(title, 166, 150, c.muted, {&fonts::FreeSans12pt7b, &fonts::FreeSans9pt7b, &fonts::Font2});
         } else {
-            write(title, Size / 2, 220, c.text, {&fonts::FreeSans18pt7b, &fonts::FreeSans12pt7b, &fonts::FreeSans9pt7b, &fonts::Font2});
+            write(title, Size / 2, 220, face.turns ? c.text : c.muted, {&fonts::FreeSans18pt7b, &fonts::FreeSans12pt7b, &fonts::FreeSans9pt7b, &fonts::Font2});
         }
     }
     picture.pushSprite(0, 0);

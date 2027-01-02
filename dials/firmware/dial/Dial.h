@@ -13,8 +13,10 @@ struct Face {
     std::string title;
     std::optional<Value> value;
     bool day = false, asleep = false;
+    std::string words = {};  // the value as a person reads it; empty: its number, if there is one
+    bool turns = true;       // a turn does something now
     bool operator==(const Face& o) const {
-        return side == o.side && title == o.title && value == o.value && day == o.day && asleep == o.asleep;
+        return side == o.side && title == o.title && value == o.value && day == o.day && asleep == o.asleep && words == o.words && turns == o.turns;
     }
 };
 
@@ -32,6 +34,8 @@ public:
             case FromUnit::Beat: beat_ = m->n; break;
             case FromUnit::Side: face_.side = m->side; break;
             case FromUnit::Title: face_.title = std::move(m->title); break;
+            case FromUnit::Words: face_.words = std::move(m->title); break;
+            case FromUnit::Turns: face_.turns = m->yes; break;
             case FromUnit::Value: face_.value = m->value; break;
             case FromUnit::Look: face_.day = m->yes; break;
             case FromUnit::Asleep: face_.asleep = m->yes; break;
