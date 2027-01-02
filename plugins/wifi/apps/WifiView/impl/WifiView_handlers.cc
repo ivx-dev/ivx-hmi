@@ -104,7 +104,7 @@ QVariantMap WifiInView::map(const State& s) {
                              : connected.isEmpty()                                ? "Not connected"
                              : online ? "Connected to " + connected : "Connected to " + connected + ", no internet";
     return {{"status", word(s.status)}, {"scanning", s.scanning}, {"networks", networks}, {"connected", connected}, {"online", online},
-            {"headline", headline}, {"connecting", text(s.connecting)}, {"connecting_name", text(s.connecting_name)},
+            {"headline", headline}, {"in_settings", headline}, {"connecting", text(s.connecting)}, {"connecting_name", text(s.connecting_name)},
             {"problem", word(s.problem)}, {"problem_name", text(s.problem_name)}, {"problem_network", text(s.problem_network)}};
 }
 

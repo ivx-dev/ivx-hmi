@@ -190,6 +190,10 @@ _WIFI = [
     "@wifi//:wifi.tar",
     "@wifi//apps/WifiPlugin/main:wifi",
     "@wifi//:config/wifi.json",
+    # Nina's settings page, which has the Wi-Fi's subject; her node's stand-in answers it
+    "@settings//:settings.tar",
+    "@settings//apps/SettingsPlugin/main:nina_settings",
+    "@settings//:config/nina_settings.json",
     "wifi_standin.py",
 ]
 

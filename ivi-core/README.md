@@ -228,7 +228,8 @@ card may have one button of Core's at the end of its line, and then stands over 
   may ask for what another plugin declares in `settings` (`ivx.call("settings_of", {name, set})`), and, where one's settings are a node of its own
   menu (`view.configure`), has that node's name (`panel: {name}`) and has it opened (`{name, open: true}`: `{done}`). Of a plugin without a button in the bar (`view.launcher: false`) and without such a node it has the
   `state` too, and may call what that page may, without arguments (`{name, call: OPERATION}`): so Settings says how the Google account is, and of any other its `headline` and `advice`, with a button
-  for what it offers (`offer: {call, name}`). And it hears `point` when Configure is pressed elsewhere.
+  for what it offers (`offer: {call, name}`). Of one with such a node nothing of its state goes out but `in_settings`, if it says that: one
+  line to stand beside the button. And it hears `point` when Configure is pressed elsewhere.
   Its plugin may have a `menu` with `launcher: false`: the top bar's Settings has it. `ivx.view` says which node is shown, and `ivx.look({view})` asks for one.
 - A card that Nina serves (`served_by: nina`) as a page of Nina Live's: `<script src="/-/nina.js"></script>` next, and her modules find the
   way to her panel that `nina-port.js` asks for. It goes over ivx's `nina_page` messages (`plugins/common/PageView.h`); Core reads none of the JSON.

@@ -176,6 +176,24 @@ int main(int argc, char** argv) {
     CHECK(doing("events").endsWith("agent") && connect("Corner Cafe")["done"] == true && says("connected", "Corner Cafe"));
     std::puts("PASS WF-11 connman gone during an attempt and back: said, its agent registered again, and it connects");
 
+    // Settings, System: the subject that says which network is in use and opens this page
+    CHECK(rig.show(rig.plugin("settings"), "settings") && core->ask("size settings 960 338") == "ok");
+    const auto js = [&](const QString& what) { return core->ask("page settings " + what); };
+    const auto page = [&](const QString& what, const QString& want) {
+        if (Rig::wait([&] { return js(what) == want; }, 20000)) return true;
+        qCritical() << what << js(what) << "and not" << want;
+        return false;
+    };
+    const QString subject = "document.querySelector('#subjects button[aria-label=\"Wi-Fi\"]')";
+    CHECK(page("typeof ivx", "object") && core->ask("view settings system") == "ok" && page("!!" + subject, "true"));
+    CHECK(js("[...document.querySelectorAll('#subjects button')].map(b => b.getAttribute('aria-label')).join()") == "Appearance,Wi-Fi,Software");
+    CHECK(js("(" + subject + ".click(), 'ok')") == "ok");
+    CHECK(page("document.querySelector('#card .said').textContent", "Connected to Corner Cafe, no internet"));
+    QTest::qWait(500);
+    CHECK(core->ask("grab settings settings-wifi") == "ok");
+    CHECK(js("(document.querySelector('#card .btn.go').click(), 'ok')") == "ok" && Rig::wait([&] { return core->ask("configured") == "wifi networks"; }));
+    std::puts("PASS WF-13 Settings, System, Wi-Fi: the network in use, and a button that opens its page");
+
     // No password anywhere: not in the state, in what a plugin or IVI Core said, or in a file
     const auto all = core->ask("see wifi").toUtf8() + core->seen + core->logged + rig.supervisor->seen + rig.supervisor->logged;
     CHECK(!all.contains("Pa55word"));

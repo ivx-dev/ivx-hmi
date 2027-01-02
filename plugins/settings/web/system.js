@@ -1,4 +1,4 @@
-// The subjects of the group System: day and night, and the car's software. Both are Nina's to answer: she keeps the choice in the one profile and
+// The subjects of the group System: day and night, the Wi-Fi and the car's software. Day and night and the software are Nina's to answer: she keeps the choice in the one profile and
 // tells the System UI (/api/appearance), and she asks Theia's UCM, which judges (/api/software, IVX-PLT-UPD v0.1 §6). What is lit is her word and
 // not the press. A Nina that has one of them not ("not in the car") has no such subject.
 import {ask} from "./data.js"
@@ -6,7 +6,7 @@ import {esc, sentence, sign, button, off, chip, warning, note} from "./parts.js"
 
 const absent = answer => /^not in (a|the) car/.test(answer?.error ?? "")
 let draw = () => {}
-export const begin = drawn => { draw = drawn; readLook(); readSoftware() }
+export const begin = drawn => { draw = drawn; readLook(); readWifi(); readSoftware() }
 
 // ---- day and night
 const Choices = {
@@ -26,6 +26,19 @@ async function readLook() {
 const appearance = {id: "look", icon: "sun", name: "Appearance", there: () => !look.away || !!look.choice, view: () => ({sub: "Day and night",
     body: `<div class="modes">${Object.entries(Choices).map(([key, [words, icon]]) => chip(["look", key], key === look.choice, sign(icon) + words, off(look.busy))).join("")}</div>
         <p class="said">Now: <b>${ivx.mode === "day" ? "light" : "dark"}</b></p>${look.choice ? note(Choices[look.choice][2]) : ""}${look.wrong ? warning(esc(sentence(look.wrong))) : ""}`})}
+
+// ---- Wi-Fi: only where the plugin is. IVI Core says which network is in use (its `in_settings`), and opens its own page (view.configure), which
+// leads back here. Nina is asked for nothing.
+const net = {there: false, says: ""}
+async function readWifi() {
+    const its = await ivx.call("settings_of", {name: "wifi"}).catch(() => null)
+    net.there = !!its?.panel
+    net.says = its?.state?.in_settings ?? ""
+    draw()
+}
+ivx.addEventListener("others", readWifi)
+const wifi = {id: "wifi", icon: "wifi", name: "Wi-Fi", there: () => net.there, view: () => ({sub: "The network the car is on",
+    body: `<p class="said strong">${esc(net.says || "It is starting")}</p><div class="foot">${button(["wifi"], "Choose a network", "go")}</div>`})}
 
 // ---- the car's software. While a step is under way and somebody looks, it is asked every 2 s. An install may restart the page: it reads anew.
 const UnderWay = ["checking", "downloading", "installing"]
@@ -56,7 +69,7 @@ export async function readSoftware() {
     if (UnderWay.includes(software.at?.step) && !document.hidden) next = setTimeout(readSoftware, 2000)
     draw()
 }
-document.addEventListener("visibilitychange", () => document.hidden || readSoftware())
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { readWifi(); readSoftware() } })
 const soft = {id: "software", icon: "down", name: "Software", there: () => !!software.at && !software.away, view() {
     const at = software.at, sub = "The car’s own, and its updates", known = at.valid !== false && Said[at.step]
     if (at.valid === false) return {sub, body: `<p class="said strong">No update is started from here</p>${note(esc(sentence(at.reason)))}`}
@@ -67,7 +80,7 @@ const soft = {id: "software", icon: "down", name: "Software", there: () => !!sof
         (software.wrong ? warning(esc(sentence(software.wrong))) : "") +
         `<div class="foot">${button(["software"], ["offered", "downloading", "installing"].includes(at.step) ? "Update" : "Check for update", "go", off(going || park || software.busy))}${park ? warning("Park the car to update") : ""}</div>`}
 }}
-export const subjects = [appearance, soft]
+export const subjects = [appearance, wifi, soft]
 export const actions = {
     look: async (ui, choice) => {
         look.busy = true
@@ -78,6 +91,7 @@ export const actions = {
         if (answer?.done && Choices[answer.choice]) look.choice = answer.choice
         else look.wrong = answer ? answer.error || answer.reason || "it was not kept" : "Nina does not answer"
     },
+    wifi: async () => (await ivx.call("settings_of", {name: "wifi", open: true}).catch(() => null))?.done ? "" : "it cannot be opened now",
     software: async () => {
         const at = software.at
         software.busy = true

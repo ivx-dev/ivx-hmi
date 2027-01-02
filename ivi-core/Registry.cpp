@@ -758,7 +758,7 @@ bool Registry::inner(const Entry& entry) const {
 // What a person can set of a plugin: its model's settings with their words in `declared`, and in `panel` the node of its own menu that it
 // says its settings are on (view.configure), by the node's name, for a button. `open`: that node is to be opened, which the shell does.
 // One without a button in the bar (view.launcher: false) and without such a node has its `state` there too, as its own page has it, and
-// `call`: an operation of that page, without arguments.
+// `call`: an operation of that page, without arguments. One with such a node has of its state `in_settings` alone, if it says that.
 bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
     for (const auto& [id, entry] : entries_) {
         if (!entry->plugin || entry->plugin->name != given["name"].toString()) continue;
@@ -788,6 +788,9 @@ bool Registry::settingsOf(const QVariantMap& given, NodeModel::Answer answer) {
             QVariantMap all{{"declared", QVariantList()}, {"settings", QVariantMap()}};
             if (!panel.isEmpty()) all["panel"] = panel;
             if (inner && model->available()) all["state"] = model->state();
+            // With a button to its page, only what it means to be said beside that button (`in_settings`), if anything
+            else if (!panel.isEmpty() && model && model->available() && model->state().contains("in_settings"))
+                all["state"] = QVariantMap{{"in_settings", model->state()["in_settings"]}};
             answer(true, all);
             return true;
         }

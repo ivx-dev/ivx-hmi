@@ -32,6 +32,7 @@
 //   inks NAME            each text that is seen in it, as JSON: [{item, words, ink, edge, outlined, ground, brightest}], ground the
 //                        mean colour of what is drawn under it without any words, brightest its lightest place
 //   sign NAME ITEM       the sign on a button
+//   configured           the plugin and the node of its menu that a settings page asked to have opened (view.configure), which the shell opens
 //   wished               what Nina asked last of the screen (plugins/screen), which a stand-in for the shell answered:
 //                        web-radio can be shown, videos only while the car is parked, and only the radio can be folded or sized
 //   parked yes|no        whether the car is known to be parked, for what may be typed
@@ -111,6 +112,8 @@ int main(int argc, char** argv) {
         core.tellScreen(screen);
         answer(outcome, screen);
     };
+    QString configured;
+    QObject::connect(&core, &ivx::Registry::configureAt, &core, [&](const QString& id, const QString& view) { configured = id + " " + view; });
     QQuickWindow window;
     window.resize(1600, 800);
     window.show();
@@ -137,6 +140,7 @@ int main(int argc, char** argv) {
     };
     const auto carryOut = [&](const QStringList& w) -> QString {
         const auto name = w.value(1), part = w.value(2);
+        if (w[0] == "configured") return configured.isEmpty() ? "nothing" : configured;
         if (w[0] == "wished") return wished.isEmpty() ? "nothing" : wished;
         const auto fit = [&](const QString& room) {     // as the shell has them, beside Nina and with the margins of the middle
             const int across = room == "third" ? 480 : room == "whole" ? 1280 : 960;
