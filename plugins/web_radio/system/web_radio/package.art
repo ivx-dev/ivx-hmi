@@ -39,6 +39,7 @@ enum RadioProblem {
     RADIO_NO_SUCH_STATION = 14      // only in an answer
     RADIO_NOTHING_PLAYS = 15        // only in an answer
     RADIO_NOT_KEPT = 16             // only in an answer: a like that could not be written down
+    RADIO_NO_INTERNET = 17          // a station gave no sound, and the net does not answer: it plays again when it does
 }
 // A search by name: of the radio's own stations, and of Radio Browser, a public directory, which is told the name.
 enum RadioSearch {

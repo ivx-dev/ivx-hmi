@@ -48,6 +48,7 @@ QString word(RadioProblem p) {
     case RADIO_NO_SUCH_STATION: return "noSuchStation";
     case RADIO_NOTHING_PLAYS: return "nothingPlays";
     case RADIO_NOT_KEPT: return "notKept";
+    case RADIO_NO_INTERNET: return "noInternet";
     default: return "unknown";  // of a later radio
     }
 }

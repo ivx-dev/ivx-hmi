@@ -33,6 +33,7 @@ enum class Problem {
     PlayerNotReachable, PlayerNoAnswer, PlayerRefused,
     OtherSource, AudioNoAnswer, AudioGone, TurnRanOut,
     NoSuchStation, NothingPlays, NotKept,  // only in an answer: they change no state
+    NoInternet,  // a station gave no sound, and the net does not answer either: it plays again by itself when it does
 };
 
 // Offline: the directory did not answer, only the radio's own were looked through.
@@ -150,6 +151,16 @@ public:
     void found(std::string_view name, const std::optional<std::vector<Station>>& directory);
     const std::vector<Station>& results() const { return results_; }
 
+    // With no internet a station gives no sound, and it is no fault of the station's (2 January 2027, offline: "No sound
+    // from … · choose another" sent the person to stations that could not play either). When a station's trouble ends it,
+    // the net is asked once (`ask`, the plugin's: a second host, the directory); not answered within NetWait, or
+    // answered no, the problem is NoInternet, the station is not set aside, and the net is asked again every NetAgain:
+    // when it answers, that station plays again by itself (resume). It answers at once: the station's own words stay.
+    // Whatever the person asks ends the waiting.
+    static constexpr Millis NetWait = 3000, NetAgain = 30000;
+    void asksNet(std::function<void()> ask) { askNet_ = std::move(ask); }
+    void reached(bool there);
+
     void tick();  // once a second
     void heard(const Reading& reading);
     void decided(const Decision& decision);
@@ -174,6 +185,8 @@ private:
     void granted();
     void changed();
     void resumeEnds(Problem why);
+    static bool stationsOwn(Problem why);  // the station's own trouble
+    void lookForNet(const std::string& station);
 
     // resume(): when it began, how often the station failed since, and when it is tried again.
     std::optional<Millis> resuming_, resumeAt_;
@@ -210,6 +223,13 @@ private:
     std::optional<Millis> rests_;    // the station ended by itself: until when it is left alone
     std::optional<Millis> retried_;  // when that was last
     bool second_ = false;            // this start is the one after it
+
+    std::function<void()> askNet_;   // asksNet
+    std::optional<Millis> netAsked_;  // the net was asked then, and has not answered
+    std::optional<Millis> netAt_;     // when it is asked again, while a station waits for it
+    std::string netFor_;              // the station whose trouble asked it
+    std::string offline_;             // the station that plays again when the net answers
+    std::vector<std::string> asideAsked_;  // set aside while the net was asked: no fault of theirs if it is gone
 };
 
 }  // namespace ivx::radio

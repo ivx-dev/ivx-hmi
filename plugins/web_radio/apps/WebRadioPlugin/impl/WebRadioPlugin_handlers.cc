@@ -80,6 +80,7 @@ RadioProblem wire(Problem p) {
     case Problem::NoSuchStation: return RADIO_NO_SUCH_STATION;
     case Problem::NothingPlays: return RADIO_NOTHING_PLAYS;
     case Problem::NotKept: return RADIO_NOT_KEPT;
+    case Problem::NoInternet: return RADIO_NO_INTERNET;
     }
     return RADIO_PROBLEM_NONE;
 }
@@ -269,6 +270,21 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
         s.directory = other;
         rt::process_logger().warn("STAND-IN: stations are looked for at " + s.directory);
     }
+    // Whether the net is there at all, when a station gave no sound: the directory, a second host of its own, asked for
+    // its small statistics (nothing of the person). Any answer is the net's; none within Radio::NetWait is no internet.
+    s.radio->asksNet([this, &s] {
+        if (!s.probe) {
+            const auto host = s.directory.substr(s.directory.find("://") + 3);
+            s.probe = std::make_unique<ivx::net::Get>(Agent, std::vector{host}, s.directory.substr(0, s.directory.find(':')));
+        }
+        s.probe->ask(s.directory + "/json/stats", {}, [this, &s](ivx::net::Answer a) {
+            {
+                const std::lock_guard lock(s.mutex);
+                s.reach.push_back(a.what == ivx::net::Answer::Answered);
+            }
+            rt::post_info(*this, "reached");
+        });
+    });
     std::vector<std::string> said;
     auto stored = ivx::plugin::SettingsFile(Name).read(said);
     for (const auto& line : said) rt::process_logger().warn(line);
@@ -291,7 +307,7 @@ void WebRadioPlugin::init(WebRadioPluginState& s) {
     });
     // Whoever begins to listen is told what is: a change while it joined was told to nobody.
     pg_watch<RadioState>([this] { rt::post_info(*this, "listeners"); });
-    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.3", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), Name, s.start, "0.2.4", ivx::plugin::Model};
     s.core = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
     if (!s.kept->before().empty()) rt::post_info(*this, "again");
@@ -329,6 +345,16 @@ void WebRadioPlugin::handle_info(const char* info, WebRadioPluginState& s) {
         const auto stations = a.what == ivx::net::Answer::Answered && a.status == 200 ? readFound(a.body, name, s.mpd->plays()) : std::nullopt;
         if (!stations) rt::process_logger().warn("the directory of stations did not answer: " + (a.problem.empty() ? std::to_string(a.status) : a.problem));
         s.radio->found(name, stations);
+    } else if (what == "reached") {
+        bool there = false;
+        {
+            const std::lock_guard lock(s.mutex);
+            if (s.reach.empty()) return;
+            there = s.reach.front();
+            s.reach.pop_front();
+        }
+        if (!there) rt::process_logger().info("a station gave no sound, and the directory does not answer either: no internet");
+        s.radio->reached(there);
     } else if (what == "listeners") {
         broadcast_events_radio_state(whole(s));
     } else if (what.substr(0, 5) == "down:") {  // the audio service: whoever comes next knows no lease of ours

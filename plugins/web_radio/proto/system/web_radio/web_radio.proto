@@ -40,6 +40,7 @@ enum RadioProblem {
     RadioProblem_RADIO_NO_SUCH_STATION = 14;
     RadioProblem_RADIO_NOTHING_PLAYS = 15;
     RadioProblem_RADIO_NOT_KEPT = 16;
+    RadioProblem_RADIO_NO_INTERNET = 17;
 }
 
 enum RadioSearch {

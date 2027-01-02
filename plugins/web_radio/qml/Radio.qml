@@ -46,7 +46,8 @@ QtObject {
             audioGone: qsTr("The car's sound went away"),
             turnRanOut: qsTr("The radio's turn ran out"),
             noSuchStation: qsTr("There is no such station"),
-            nothingPlays: qsTr("Nothing plays")
+            nothingPlays: qsTr("Nothing plays"),
+            noInternet: qsTr("No internet · the radio plays again when it is back")  // no "choose another": none plays
         })[problem] ?? qsTr("The radio stopped") : ""
     }
 

@@ -124,7 +124,7 @@ ivx.addEventListener("state", () => {
 })
 function why(problem) {     // Live's warning reads its words: what a radio of hers says of the same
     return ({playerNotReachable: "player not reachable", playerNoAnswer: "player not reachable", noSuchStation: "not found",
-             stoppedPlaying: "stopped", wentQuiet: "went quiet", stoppedAtOnce: "stopped"})[problem] || "no sound"
+             stoppedPlaying: "stopped", wentQuiet: "went quiet", stoppedAtOnce: "stopped", noInternet: "no internet"})[problem] || "no sound"
 }
 
 let listing = false

@@ -50,6 +50,8 @@ struct WebRadioPluginState {
     std::string directory = ivx::radio::Directory;
     std::deque<std::pair<std::string, ivx::net::Answer>> answers;  // the directory's, from its thread
     std::unique_ptr<ivx::net::Get> get;    // made at the first search
+    std::unique_ptr<ivx::net::Get> probe;  // whether the net is there (Radio::asksNet): made at the first station that failed
+    std::deque<bool> reach;                // its answers, from its thread
     std::unique_ptr<ivx::radio::Mpd> mpd;  // last: its thread ends before what it writes to
 };
 

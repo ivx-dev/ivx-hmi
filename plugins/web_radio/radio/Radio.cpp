@@ -1,6 +1,7 @@
 #include "Radio.h"
 
 #include "Backoff.h"
+#include "Directory.h"
 
 #include <algorithm>
 #include <utility>
@@ -30,6 +31,7 @@ void Radio::choose(const Station& s, Phase phase) {
 // Nothing plays from here on, whatever the reason: the player is told so, the
 // turn is given back, and the person's wish is over.
 Answer Radio::end(Problem why, std::string about) {
+    const std::string was = state_.station;
     player_.stop();
     if (turn_ != Turn::None) {
         audio_.intent(Intent::Stopped);
@@ -48,16 +50,58 @@ Answer Radio::end(Problem why, std::string about) {
     state_.problem = why;
     state_.about = std::move(about);
     resumeEnds(why);
+    if (state_.problem == why && stationsOwn(why)) lookForNet(was);
     changed();
     return {why == Problem::None ? Reason::Ok : Reason::Refused, why};
+}
+
+bool Radio::stationsOwn(Problem why) {
+    return why == Problem::DidNotPlay || why == Problem::StoppedAtOnce || why == Problem::NoSound || why == Problem::StoppedPlaying ||
+           why == Problem::WentQuiet;
+}
+
+void Radio::lookForNet(const std::string& station) {
+    const Station* s = find(list_, station);
+    if (!askNet_ || !s || !outside(s->url) || netAsked_) return;  // one of the car's own sources: not the internet's
+    netFor_ = station;
+    netAsked_ = clock_();
+    asideAsked_.clear();
+    askNet_();
+}
+
+void Radio::reached(bool there) {
+    if (!netAsked_) return;  // late: it was taken as no answer
+    netAsked_.reset();
+    if (there) {
+        if (offline_.empty()) return;  // the directory answers: the station's own trouble, its own words
+        const std::string id = std::exchange(offline_, {});
+        netAt_.reset();
+        resume(id);  // quietly, as after a crash: the net may need a moment more
+        return;
+    }
+    if (offline_.empty()) {
+        const bool stopped = state_.phase == Phase::Stopped;
+        if (state_.phase == Phase::Playing) return;  // the next one the radio went on to plays: the net is there
+        if (stopped && !stationsOwn(state_.problem) && state_.problem != Problem::NoOtherStation) return;
+        for (const auto& id : asideAsked_) aside_.erase(id);  // no fault of theirs
+        aside_.erase(netFor_);
+        offline_ = netFor_;
+        const Station* s = find(list_, offline_);
+        if (!stopped) {
+            end(Problem::NoInternet, s ? s->name : std::string());  // it went on to the next: none plays without the net
+        } else {
+            state_.problem = Problem::NoInternet;
+            state_.about = s ? s->name : std::string();  // the one it began with, also after "no other station"
+            changed();
+        }
+    }
+    netAt_ = clock_() + NetAgain;
 }
 
 // What a resume() does when the station ends: tried again soon while its time lasts, then shown stopped; quietly, both.
 void Radio::resumeEnds(Problem why) {
     if (!resuming_) return;
-    const bool stations = why == Problem::DidNotPlay || why == Problem::StoppedAtOnce || why == Problem::NoSound ||
-                          why == Problem::StoppedPlaying || why == Problem::WentQuiet;
-    if (!stations) {
+    if (!stationsOwn(why)) {
         resuming_.reset(), resumeAt_.reset();
         return;
     }
@@ -82,6 +126,7 @@ Answer Radio::resume(std::string_view id) {
 
 Answer Radio::play(std::string_view words) {
     resuming_.reset(), resumeAt_.reset(), resumeFailures_ = 0;
+    offline_.clear(), netAt_.reset(), netAsked_.reset();
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
     const Station* s = known(words);
     if (!s) return {Reason::NoSuch, Problem::NoSuchStation};
@@ -110,6 +155,7 @@ Answer Radio::play(std::string_view words) {
 
 Answer Radio::next() {
     resuming_.reset(), resumeAt_.reset();
+    offline_.clear(), netAt_.reset(), netAsked_.reset();
     if (state_.phase == Phase::Stopped) return {Reason::Refused, Problem::NothingPlays};
     left_ = state_.station;
     const Station* s = following();
@@ -127,7 +173,10 @@ Answer Radio::next() {
     return {};
 }
 
-Answer Radio::stop() { return end(Problem::None); }  // also the end of a resume: it is no station's trouble
+Answer Radio::stop() {  // also the end of a resume, and of a wait for the net: it is no station's trouble
+    offline_.clear(), netAt_.reset(), netAsked_.reset();
+    return end(Problem::None);
+}
 
 Answer Radio::like(std::string_view words, bool on) {
     if (words.find_first_not_of(" \t\r\n") == words.npos) return {Reason::Invalid, Problem::NoSuchStation};
@@ -261,6 +310,12 @@ void Radio::waits(Lease told) {
 
 void Radio::tick() {
     const auto now = clock_();
+    if (netAsked_ && now - *netAsked_ >= NetWait) reached(false);  // not answered in time: not there
+    if (netAt_ && now >= *netAt_ && !netAsked_ && askNet_) {
+        netAt_.reset();
+        netAsked_ = now;
+        askNet_();
+    }
     if (resuming_ && state_.phase == Phase::Playing) resuming_.reset(), resumeAt_.reset();
     if (resumeAt_ && now >= *resumeAt_ && state_.phase == Phase::Stopped) {
         resumeAt_.reset();
@@ -354,6 +409,8 @@ void Radio::ended() {
 // that `next` came to gives way to the one after it without a word.
 void Radio::silent(Problem why) {
     if (std::exchange(second_, false)) why = Problem::StoppedPlaying;  // it did play
+    lookForNet(state_.station);
+    if (netAsked_) asideAsked_.push_back(state_.station);
     aside_.insert(state_.station);
     if (pick_ || tried_ >= list_.size()) {
         end(why, state_.name);

@@ -928,8 +928,90 @@ void afterACrash() {
     std::puts("PASS whatever the person asks ends it, and so does another sound");
 }
 
+// With no internet a station gives no sound, and it is no fault of the station's (2 January 2027, the SITL guest with
+// its way out cut: "No sound from … · choose another", and each one tried was set aside).
+void withoutTheNet() {
+    const std::vector<std::string> web = {"http://radio.example/a", "http://radio.example/b", "http://radio.example/c"};
+    {
+        Rig r(web);
+        int asks = 0;
+        r.radio.asksNet([&] { ++asks; });
+        r.player.offline = true;
+        r.radio.play("a");
+        r.grant();
+        r.ticks(1);
+        CHECK(r.stopped(Problem::DidNotPlay, "Station a") && asks == 1);  // its own words, while the net is asked
+        r.ticks(3);                                                        // not answered within NetWait
+        CHECK(r.stopped(Problem::NoInternet, "Station a") && !r.radio.aside(r.radio.list()[0]));
+        r.ticks(29);
+        CHECK(asks == 1);
+        r.ticks(1);
+        CHECK(asks == 2);  // every NetAgain
+        r.radio.reached(false);
+        CHECK(r.state().problem == Problem::NoInternet);
+        r.ticks(30);
+        CHECK(asks == 3);
+        r.player.offline = false;
+        r.radio.reached(true);  // back: the same station again, by itself
+        r.grant();
+        r.ticks(1);
+        CHECK(r.phase() == Phase::Playing && r.state().station == "a" && r.state().problem == Problem::None);
+    }
+    std::puts("PASS without the net a station's silence is said as no internet, and it plays again by itself when the net is back");
+    {
+        Rig r(web);
+        int asks = 0;
+        r.radio.asksNet([&] { ++asks; });
+        r.player.offline = true;
+        r.radio.play("a");
+        r.grant();
+        r.ticks(1);
+        r.radio.reached(true);  // the directory answers: the station's own trouble
+        r.ticks(40);
+        CHECK(r.stopped(Problem::DidNotPlay, "Station a") && r.radio.aside(r.radio.list()[0]) && asks == 1);
+    }
+    {
+        Rig r({"dead", "ok"});  // CONTROL: one of the car's own sources, not the internet's: nothing is asked
+        int asks = 0;
+        r.radio.asksNet([&] { ++asks; });
+        r.radio.play("a");
+        r.grant();
+        r.ticks(5);
+        CHECK(r.stopped(Problem::DidNotPlay, "Station a") && asks == 0);
+    }
+    std::puts("PASS the net answers, or the source is the car's own: the station's own words stay");
+    {
+        Rig r(web);
+        int asks = 0;
+        r.radio.asksNet([&] { ++asks; });
+        r.playing("a");
+        r.player.offline = true;
+        r.radio.next();  // b, then the radio goes on by itself to c: none plays without the net
+        r.ticks(4);
+        CHECK(r.stopped(Problem::NoInternet, "Station b") && asks == 1);
+        for (const auto& s : r.radio.list()) CHECK(!r.radio.aside(s));
+    }
+    std::puts("PASS going on to the next without the net: no internet, and none of them set aside");
+    {
+        Rig r(web);
+        int asks = 0;
+        r.radio.asksNet([&] { ++asks; });
+        r.player.offline = true;
+        r.radio.play("a");
+        r.grant();
+        r.ticks(4);
+        CHECK(r.state().problem == Problem::NoInternet);
+        r.radio.stop();  // the person: the wait is over
+        r.ticks(120);
+        r.radio.reached(true);
+        CHECK(asks == 1 && r.stopped(Problem::None) && r.player.plays == 1);
+    }
+    std::puts("PASS whatever the person asks ends the wait for the net");
+}
+
 int main() {
     ivx::net::retryJitter = [] { return 1.0; };
+    withoutTheNet();
     afterACrash();
     theModule();
     itsFaults();
