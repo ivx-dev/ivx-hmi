@@ -6,11 +6,9 @@ tools:
   - name: radio_play
     request: RadioPlay
     reply: RadioAnswer
-    description: >-
-      Play one of the radio's stations, by its id. There are only those that you were told of and that radio_stations
-      has. The answer says only that it starts; whether it is heard comes by itself a little later. A station that gives no sound is not swapped for another.
+    description: "Play a station by its id: one you were told of, or that radio_stations has. The answer says only that it starts."
     fields:
-      station: {required: true, description: "the id of one of its stations"}
+      station: {required: true, description: "its id"}
     deadline_ms: 2500                           # its handler makes four calls of the audio service at most: 1.8 s
     sent: &heard                                # the answer is not the end of it: the state is
       while: {phase: [RadioPhase_RADIO_WAITING, RadioPhase_RADIO_STARTING, RadioPhase_RADIO_PAUSED]}   # paused by the car: it goes on by itself
@@ -20,21 +18,21 @@ tools:
   - name: radio_next
     request: RadioNext
     reply: RadioAnswer
-    description: "Another station: the next one in the list after the one that plays, past those that gave no sound. Only while the radio is on."
+    description: "The next station in the list, past those that gave no sound. Only while the radio is on."
     deadline_ms: 2500
     sent: *heard
   - name: radio_stop
     request: RadioStop
     reply: RadioAnswer
-    description: Stop the radio.
+    description: "Stop the radio."
     deadline_ms: 2500
   - name: radio_now
     request: RadioNow
     reply: RadioState
-    description: "What the radio does now: stopped, waiting, starting, playing, or paused by the car; the station; and what went wrong last. While it waits, waits_for says what for: say that, and no other cause."
+    description: "What the radio does: stopped, waiting, starting, playing, or paused by the car; the station; what went wrong last. While it waits, say `waits_for`, and no other cause."
     deadline_ms: 1000
   - name: radio_stations
     request: RadioList
     reply: RadioStations
-    description: "The stations it has: each one's id, name and genre, and whether it was set aside because it gave no sound."
+    description: "Each station's id, name and genre, and whether it was set aside because it gave no sound."
     deadline_ms: 1000
