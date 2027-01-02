@@ -724,5 +724,69 @@ int main(int argc, char** argv) {
         CHECK(QTest::qWaitFor([&] { return turn(last) != 0; }, 5000) && is("off"));
     }
     std::puts("PASS a call's mute over the service's restart: kept by its marker, also with a turn, until the holder says or gives its turn back, no turn in 10 s, or no call's microphone; none without");
+
+    // ---- A ring and a call, as the phone's presenter tells them (Phase): an assistant's hearing ends at the first ring.
+    // With --audio-capture, then without it.
+    service.kill();
+    for (const bool decides : {true, false}) {
+        enum Phase { NoPhase, Quiet, Ringing, Talking };
+        const QString kept = root + "/capture.json";
+        QFile::remove(kept);
+        Service hearing(argv[1], root, decides ? QStringList{"--node", "--audio-capture", kept} : QStringList{"--node"});
+        CHECK(hearing.start());
+        Client ui(hearing.socket);
+        const auto snapshot = [&] { return ui.ask({{"op", "GetSnapshot"}}); };
+        CHECK(snapshot()["reason"] == "None");  // the fixture knows a client by its first packet
+        const auto call = [&] { return snapshot()["callPhase"].toString(); };
+        const auto hears = [&] { return snapshot()["capture"].toObject()["hearing"].toArray() == QJsonArray{"nina"}; };
+        Client nina(hearing.socket, "Nina");
+        CHECK(nina.next()["event"] == "Hello");
+        const auto listen = [&] {  // turned to, and hearing
+            nina.events.clear();
+            return ui.reason({{"op", "AssistantActivated"}, {"stream", "nina"}}) == "None" &&
+                   nina.reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Wake"}}) == "None" &&
+                   QTest::qWaitFor(hears, 3000);
+        };
+        const auto asks = [&] { return nina.reason({{"op", "RequestCapture"}, {"stream", "nina"}, {"purpose", "Wake"}}); };
+        if (decides) {
+            hearing.tell("mic on");
+            CHECK(nina.reason({{"op", "RegisterStream"}, {"stream", "nina"}}) == "None" && listen());
+        }
+        CHECK(call() == "None" && decides == snapshot().contains("capture"));
+        auto phone = std::make_unique<Plugin>(6, "v1");
+        const auto tell = [](Plugin& p, Phase phase, int revision, const char* part = "phone", const char* role = "") {
+            return p.reason(QString("phase %1 %2 7 %3 %4").arg(part).arg(int(phase)).arg(revision).arg(role).trimmed());
+        };
+        CHECK(QTest::qWaitFor([&] { return tell(*phone, Quiet, 1) == Ok; }, 3000));  // at its start
+
+        // Nobody else's word: another part, no part of the Call role, a plugin that is none. Refused, and counted.
+        Plugin music(2, "v"), stranger(9, "v"), projector(5, "v");
+        CHECK(tell(music, Ringing, 1, "mpd") == UnknownService);
+        CHECK(tell(music, Ringing, 2) == UnknownService);
+        CHECK(tell(projector, Ringing, 1, "projection", "Music") == UnknownService);
+        CHECK(tell(stranger, Ringing, 1) == UnknownPlugin);
+        CHECK(QTest::qWaitFor([&] { return hearing.errors.contains("(4 refused so far)"); }, 3000));
+        CHECK(call() == "None" && (!decides || hears()));
+        CHECK(tell(*phone, NoPhase, 2) == Invalid);
+
+        CHECK(tell(*phone, Ringing, 3) == Ok && call() == "Ringing");
+        if (decides) CHECK(QTest::qWaitFor([&] { return !hears(); }, 3000) && asks() == "InCall");
+        CHECK(tell(*phone, Quiet, 3) == Superseded && tell(*phone, Quiet, 2) == Superseded && call() == "Ringing");  // late ones
+        CHECK(tell(*phone, Talking, 4) == Ok && call() == "Active");
+        CHECK(tell(projector, Quiet, 1, "projection", "Call") == Ok && call() == "Active");  // another phone's quiet ends nothing
+        CHECK(tell(*phone, Quiet, 5) == Ok && call() == "None");
+        if (decides) CHECK(asks() == "NotActivated" && listen());
+
+        // The teller gone during a ring, and during a call: it ends by itself.
+        CHECK(tell(*phone, Ringing, 6) == Ok && call() == "Ringing");
+        phone->kill();
+        CHECK(QTest::qWaitFor([&] { return call() == "None"; }, 5000));
+        if (decides) CHECK(listen());
+        phone = std::make_unique<Plugin>(6, "v2");
+        CHECK(QTest::qWaitFor([&] { return tell(*phone, Talking, 1) == Ok; }, 3000) && call() == "Active");
+        phone->kill();
+        CHECK(QTest::qWaitFor([&] { return call() == "None"; }, 5000));
+    }
+    std::puts("PASS a ring and a call as the phone's presenter tells them: only from a part of the Call role, a late one counts for nothing, hearing ends at the first ring, and it all ends with its teller; without --audio-capture only the snapshot says it");
     return 0;
 }

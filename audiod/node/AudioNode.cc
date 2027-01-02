@@ -160,6 +160,18 @@ FocusAnswer AudioPort::handle_call(const CallMuteAsk& m, AudioPortState& s) {
     return answer(s, ask);
 }
 
+FocusAnswer AudioPort::handle_call(const CallPhaseAsk& m, AudioPortState& s) {
+    auto ask = from(PluginAsk::Phase, m);
+    ask.service = m.service;
+    ask.role = m.role;
+    ask.link = m.link;
+    ask.revision = m.revision;
+    if (m.phase == system_ivxaudio_CallPhase_CallPhase_CALL_NONE) ask.phase = ivx::audio::CallPhase::None;
+    if (m.phase == system_ivxaudio_CallPhase_CallPhase_CALL_RINGING) ask.phase = ivx::audio::CallPhase::Ringing;
+    if (m.phase == system_ivxaudio_CallPhase_CallPhase_CALL_ACTIVE) ask.phase = ivx::audio::CallPhase::Active;
+    return answer(s, ask);
+}
+
 FocusAnswer AudioPort::handle_call(const FocusIntent& m, AudioPortState& s) {
     auto ask = from(PluginAsk::Report, m);
     ask.service = m.service;
@@ -318,6 +330,7 @@ public:
         mux_.register_call<FocusIntent, FocusAnswer>(bound, node_);
         mux_.register_call<CallRouteAsk, FocusAnswer>(bound, node_);
         mux_.register_call<CallMuteAsk, FocusAnswer>(bound, node_);
+        mux_.register_call<CallPhaseAsk, FocusAnswer>(bound, node_);
         mux_.register_call<HeardFrom, HeardAnswer>(heard, seat_);
         plugins_.subscribe(PluginType, 1, ~0u);
         // One that leaves, also while another process has the same address.

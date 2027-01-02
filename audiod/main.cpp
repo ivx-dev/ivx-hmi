@@ -137,6 +137,7 @@ int main(int argc, char** argv) {
             for (const auto& r : from->between(begins, ends)) readings.push_back({uint32_t(ends - r.at), r.degrees});
             return readings;
         });
+    node.capture(capture.get());  // a ring or a call ends hearing; without --audio-capture there is nobody to tell
     node.callCard(service.pipewire());  // where a call is heard: the phone's Bluetooth card, on PipeWire
     node.callMute(service.pipewire(), options.value("call-state").toStdString());  // a call's mute, on the car's side
     if (!node.listen(&error)) ivx::log::say(ivx::log::Warn, "no port for plugin nodes: %s", qPrintable(error));

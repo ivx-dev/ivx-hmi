@@ -136,6 +136,7 @@ int main(int argc, char** argv) {
         }
     } mute;
     NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
+    node.capture(capture.get());
     node.callCard(&card);
     node.callMute(&mute, callState.toStdString());
     if (options.isSet("node") && !node.listen(&error)) {

@@ -58,6 +58,13 @@ enum CallRoute {
     ROUTE_HANDSET = 2
 }
 
+enum CallPhase {
+    CALL_PHASE_UNKNOWN = 0
+    CALL_NONE = 1
+    CALL_RINGING = 2
+    CALL_ACTIVE = 3                 // dialling too
+}
+
 // `plugin` is the plugin's id and its node's instance; `start` names one process of it. Another start is a new
 // process: what the one before it held ends.
 message FocusRequest {
@@ -103,6 +110,18 @@ message CallMuteAsk {
     string role [max_size:16]       // as in FocusRequest
     bool on
 }
+// What the phone's link is in: a ring or a call ends an assistant's hearing (audio/Capture.h). Only of a part of the Call
+// role, no turn needed. `revision` grows with each message of one `start`: one not above the last counts for nothing.
+// It holds until another is told, or the teller is gone.
+message CallPhaseAsk {
+    uint32 plugin
+    string start [max_size:16]
+    string service [max_size:32]
+    string role [max_size:16]       // as in FocusRequest
+    CallPhase phase
+    uint64 link                     // the teller's link with the phone
+    uint64 revision
+}
 message FocusAnswer {
     FocusReason reason
     uint64 lease
@@ -125,6 +144,7 @@ interface clientServer AudioFocus {
     operation Intent(in intent: FocusIntent) returns FocusAnswer
     operation Route(in route: CallRouteAsk) returns FocusAnswer
     operation Mute(in mute: CallMuteAsk) returns FocusAnswer
+    operation Phase(in phase: CallPhaseAsk) returns FocusAnswer
 }
 interface senderReceiver AudioDecisions {
     data FocusDecision decision

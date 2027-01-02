@@ -364,6 +364,8 @@ void Port::focus(const FocusEvent& e) {
 
 QJsonObject Port::whole(const Snapshot& s) const {
     QJsonObject all{{"reason", "None"}, {"backend", service_.backendName()}, {"error", service_.error()}, {"snapshot", wire::encode(s)}};
+    const auto call = service_.callPhase();
+    all["callPhase"] = call == CallPhase::Active ? "Active" : call == CallPhase::Ringing ? "Ringing" : "None";
     if (capture_) all["capture"] = wire::encode(capture_->state());
     return all;
 }

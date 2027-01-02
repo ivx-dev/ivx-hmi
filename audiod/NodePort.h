@@ -3,6 +3,7 @@
 #include "AudioService.h"
 #include "CallCard.h"
 #include "CallMute.h"
+#include "CaptureService.h"
 #include "node/AudioNode.h"
 #include <QObject>
 #include <QTimer>
@@ -34,6 +35,9 @@ public:
     bool listen(QString* error);
     // Where a call is heard: the card this service sets (README.md). None: a call's route is answered NoDevice.
     void callCard(CallCard* card) { card_ = card; }
+    // Who decides about the microphone: told of a ring and a call (Phase). None (the switch off): the phase is answered and
+    // in the snapshot, and no more.
+    void capture(CaptureService* capture) { capture_ = capture; }
     // A call's mute, the car's own side (README.md). `folder`: where a marker says, over this service's restart, that a
     // call is muted (the port's folder, which the unit keeps over a restart); empty: none is kept. A call's microphone is
     // born muted, and stays so while no Call turn is granted; with a turn, the holder's state (unmuted unless it said on).
@@ -51,6 +55,8 @@ private:
         std::map<std::string, Registered> streams;  // by service name
         std::map<LeaseId, std::string> leases;      // lease -> token, the most recent ones
         std::optional<FocusEvent> last;             // told, or on its way
+        CallPhase phase = CallPhase::None;          // of its link with the phone, as it told
+        uint64_t link = 0, revision = 0;            // the revision of the last phase taken
     };
 
     std::optional<PluginAnswer> asked(const PluginAsk& ask) override;  // the node's thread
@@ -60,6 +66,10 @@ private:
     PluginAnswer reply(const PluginAsk& ask);
     PluginAnswer request(Client& client, const PluginAsk& ask);
     std::string part(const PluginAsk& ask) const;
+    Client& client(const PluginAsk& ask);
+    PluginAnswer phase(const PluginAsk& ask);
+    PluginAnswer refusedPhase(uint32_t plugin, Reason why);
+    void phases();  // the strongest phase of all tellers, to who needs it
     PluginAnswer route(Client& client, const PluginAsk& ask);
     PluginAnswer mute(Client& client, const PluginAsk& ask);
     void settle();  // a mute ends with its turn
@@ -85,6 +95,10 @@ private:
     std::unique_ptr<AudioNode> node_;
     CallCard* card_ = nullptr;
     CallMute* mute_ = nullptr;
+    CaptureService* capture_ = nullptr;
+    CallPhase phase_ = CallPhase::None;
+    std::string call_;
+    uint64_t phasesRefused_ = 0;
     struct Muting {
         uint32_t plugin = 0;
         StreamId stream = 0;  // the Call part whose turn the mute lasts for
