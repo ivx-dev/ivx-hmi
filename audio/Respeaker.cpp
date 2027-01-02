@@ -269,18 +269,63 @@ void StateFile::put(const std::string& json) {
     failed_ = true;
 }
 
+std::optional<double> Directions::read(const Param& p) {
+    uint8_t reply[8] = {};
+    if (!usb_.read(readValue(p), p.id, reply)) return std::nullopt;
+    return decode(p, reply);
+}
+
+bool Directions::look(uint64_t now) {
+    const auto voice = read(VoiceActivity);
+    if (!voice) return false;
+    std::optional<double> from;
+    if (*voice == 1) {
+        from = read(DoaAngle);
+        if (!from) return false;
+    }
+    std::lock_guard<std::mutex> lock(m_);
+    while (!kept_.empty() && kept_.front().at + KeepMs < now) kept_.pop_front();
+    if (from && *from >= DoaAngle.min && *from <= DoaAngle.max) kept_.push_back({now, uint16_t(*from)});
+    return true;
+}
+
+std::vector<Directions::Reading> Directions::between(uint64_t begins, uint64_t ends) const {
+    std::vector<Reading> in;
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        for (const auto& r : kept_)
+            if (r.at >= begins && r.at <= ends) in.push_back(r);
+    }
+    if (in.size() <= Most) return in;
+    std::vector<Reading> some;
+    for (size_t i = 0; i < Most; i++) some.push_back(in[i * (in.size() - 1) / (Most - 1)]);
+    return some;
+}
+
 void Watch::start() {
     if (thread_.joinable()) return;
     stop_ = false;
     thread_ = std::thread([this] {
-        const auto t0 = std::chrono::steady_clock::now();
+        const auto ms = [] { return long(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); };
+        const long t0 = ms();
+        long next = t0, nextVoice = t0;  // the next look at the array's values, and at where it hears a voice
+        bool answers = false;
         std::unique_lock<std::mutex> lock(m_);
         while (!stop_) {
             lock.unlock();
-            array_.tick(long(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()));
-            state_.put(array_.stateJson());
+            if (ms() >= next) {
+                array_.tick(ms() - t0);
+                state_.put(array_.stateJson());
+                answers = array_.there();
+                next = ms() + period_;
+            }
+            if (directions_ && answers && ms() >= nextVoice) {
+                answers = directions_->look(uint64_t(ms()));
+                nextVoice = ms() + directions_->everyMs();
+            }
+            const long wait = (directions_ && answers ? std::min(next, nextVoice) : next) - ms();
             lock.lock();
-            cv_.wait_for(lock, std::chrono::milliseconds(period_), [this] { return stop_; });
+            cv_.wait_for(lock, std::chrono::milliseconds(std::max(wait, 1L)), [this] { return stop_; });
         }
     });
 }

@@ -86,6 +86,11 @@ struct Plugin {
         if (ms) *ms = a.state;
         return bool(a.lease) == standIn ? a.reason : -2;
     }
+    // The readings of the same answer, as plugin.cc prints them.
+    QByteArray angles(const QString& turn) {
+        write("angles " + turn);
+        return QTest::qWaitFor([this] { return !answers.isEmpty(); }, 5000) ? answers.takeFirst() : "none";
+    }
     // The next decision is this one, and newer than the one before it.
     bool hears(State state, Notice notice, Reason why, bool resume = false) {
         if (!QTest::qWaitFor([this] { return !told.isEmpty(); }, 3000)) {
@@ -238,6 +243,14 @@ int main(int argc, char** argv) {
         for (const auto& [word, seat] : {std::pair{"passenger\n", FrontPassenger}, {"rear", Rear}, {"unknown\n", NotDetermined},
                                          {"driver\n", Driver}, {"boot\n", NotDetermined}, {"", NotDetermined}, {"rear\n", Rear}})
             CHECK(write(said, word) && nina.seat() == seat);
+        // Directions after the word: the stand-in's readings of the whole turn. None: none, and none for times that cannot be.
+        CHECK(nina.angles("1000 0") == "answer");
+        CHECK(write(said, "unknown 320\n") && nina.seat() == NotDetermined);
+        CHECK(nina.angles("1000 0") == "answer 320@1000 320@750 320@500 320@250 320@0" && nina.angles("600 500") == "answer 320@100");
+        CHECK(nina.angles("20000 0").count('@') == 32 && nina.angles("500 3000") == "answer");
+        CHECK(write(said, "driver 10 200\n") && nina.seat() == Driver && nina.angles("600 0") == "answer 10@600 200@350 10@100");
+        CHECK(write(said, "driver 400\n") && nina.seat() == Driver && nina.angles("600 0") == "answer");
+        CHECK(write(said, "rear\n"));
         // It ends before it begins; it has not ended yet; it has no times.
         CHECK(nina.seat("500 3000") == NotDetermined && nina.seat("500 -60000") == NotDetermined && nina.seat("0 0") == NotDetermined);
         // The service is busy, and a plugin's question waits for it: hers does not.
@@ -255,10 +268,10 @@ int main(int argc, char** argv) {
         CHECK(radio.answers.isEmpty());  // it did wait all the while
         std::printf("     asked 20 times while the service was busy: at most %d ms\n", worst);
         CHECK(radio.answer().reason == NoAnswer && QTest::qWaitFor([&] { return service.seen.contains("held"); }, 3000));
-        CHECK(!service.errors.contains("rear") && !service.errors.contains("heard"));
+        CHECK(!service.errors.contains("rear") && !service.errors.contains("heard") && !service.errors.contains(" 320"));
         CHECK(QFile::remove(said));
     }
-    std::puts("PASS the seat a turn was heard from: the stand-in's word at each question, at once also when the service is busy, never in its log");
+    std::puts("PASS the seat a turn was heard from: the stand-in's word at each question, at once also when the service is busy, its directions, never in its log");
     service.tell("play mpd.service");
     CHECK(service.heard("mpd.service", 0));
 

@@ -18,6 +18,8 @@ namespace {
 
 constexpr uint64_t Ids = 1ull << 32;  // the socket's connections count from 1
 constexpr size_t LeasesKept = 32;     // more than a client can have live
+constexpr size_t StandInReadings = 32;   // the stand-in's directions: as many, and as often, as the array's (Respeaker.h)
+constexpr uint64_t StandInEvery = 250;
 constexpr Millis LongestTransient = 15000;
 constexpr auto Patience = std::chrono::milliseconds(400);  // less than a plugin's own
 constexpr auto KeptWait = std::chrono::seconds(10);        // a mute kept over a restart, without a Call turn
@@ -68,18 +70,26 @@ std::optional<PluginAnswer> NodePort::asked(const PluginAsk& ask) {
 
 // Nothing here touches the policy, waits, or goes to the log.
 Heard NodePort::heard(uint64_t begins, uint64_t ends) {
-    if (seatFile_.empty()) return {};
+    const bool standIn = !seatFile_.empty();
+    if (!standIn && !directions_) return {};
     timespec t{};
     ::clock_gettime(CLOCK_MONOTONIC, &t);
     const auto now = uint64_t(t.tv_sec) * 1000 + uint64_t(t.tv_nsec) / 1000000;
-    if (!begins || begins > ends || ends > now) return {Heard::NotDetermined, true};
+    if (!begins || begins > ends || ends > now) return {Heard::NotDetermined, standIn, {}};
+    if (!standIn) return {Heard::NotDetermined, false, directions_(begins, ends)};
     errno = 0;
     std::ifstream file(seatFile_);
-    if (!file) return {errno == ENOENT ? Heard::Driver : Heard::NotDetermined, true};
+    if (!file) return {errno == ENOENT ? Heard::Driver : Heard::NotDetermined, true, {}};
     std::string word;
     file >> word;
+    // and directions, if it has any: as an array would hear a voice from there all the while, one after the other, and again
+    std::vector<uint32_t> angles;
+    for (uint32_t degrees; angles.size() < StandInReadings && file >> degrees && degrees < 360;) angles.push_back(degrees);
+    std::vector<Heard::Reading> readings;
+    for (uint64_t at = begins; !angles.empty() && at <= ends && readings.size() < StandInReadings; at += StandInEvery)
+        readings.push_back({uint32_t(ends - at), angles[readings.size() % angles.size()]});
     return {word == "driver" ? Heard::Driver : word == "passenger" ? Heard::FrontPassenger : word == "rear" ? Heard::Rear
-                                                                                             : Heard::NotDetermined, true};
+                                                                                             : Heard::NotDetermined, true, readings};
 }
 
 void NodePort::gone(uint32_t plugin) {

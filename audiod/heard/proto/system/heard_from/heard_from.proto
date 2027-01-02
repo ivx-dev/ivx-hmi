@@ -16,8 +16,14 @@ message HeardFrom {
     uint64 ends = 2;
 }
 
+message HeardReading {
+    uint32 before_ms = 1;
+    uint32 degrees = 2;
+}
+
 message HeardAnswer {
     HeardSeat seat = 1;
     bool stand_in = 2;
+    repeated HeardReading readings = 3;
 }
 

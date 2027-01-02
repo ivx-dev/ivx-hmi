@@ -2,7 +2,7 @@
 // port its clients speak (README.md).
 //
 //   ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE]
-//              [--audio-capture [--capture-state FILE]] [--call-state DIR] [--array FILE [--array-state FILE]]
+//              [--audio-capture [--capture-state FILE]] [--call-state DIR] [--array FILE [--array-state FILE] [--array-directions]]
 #include "IvxLog.h"
 #ifdef IVX_AUDIO_NODE
 #include "NodePort.h"
@@ -65,7 +65,8 @@ int main(int argc, char** argv) {
                         {"array", "The ReSpeaker array's values, set each time it appears (Respeaker.h); no file: none.", "file",
                          "/etc/ivx/target.d/respeaker.env"},
                         {"array-state", "Where the array's state is written for her core: held, not held, gone.", "file",
-                         "/run/ivx/respeaker.json"}});
+                         "/run/ivx/respeaker.json"},
+                        {"array-directions", "Ask the array where a voice comes from, for her core's question about a turn. Off in every image."}});
     options.process(app);
 
     // Before any thread starts, so that none of them takes the signal.
@@ -90,6 +91,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<ivx::audio::respeaker::Usb> usb;
     std::unique_ptr<ivx::audio::respeaker::Array> array;
     std::unique_ptr<ivx::audio::respeaker::StateFile> stateFile;
+    std::unique_ptr<ivx::audio::respeaker::Directions> directions;
     std::unique_ptr<ivx::audio::respeaker::Watch> watch;  // after what it uses: it is stopped before they go
     const auto sayHere = [&app](ivx::log::Level level, const std::string& line) {
         QMetaObject::invokeMethod(&app, [level, line] { ivx::log::say(level, "%s", line.c_str()); }, Qt::QueuedConnection);
@@ -110,7 +112,8 @@ int main(int argc, char** argv) {
         stateFile = std::make_unique<ivx::audio::respeaker::StateFile>(
             options.value("array-state").toStdString(), [sayHere](const std::string& line) { sayHere(ivx::log::Error, line); });
         stateFile->put(ivx::audio::respeaker::NotHeld);
-        watch = std::make_unique<ivx::audio::respeaker::Watch>(*array, *stateFile);
+        if (options.isSet("array-directions")) directions = std::make_unique<ivx::audio::respeaker::Directions>(*usb);
+        watch = std::make_unique<ivx::audio::respeaker::Watch>(*array, *stateFile, ivx::audio::respeaker::Array::TickMs, directions.get());
         watch->start();
     } else {
         ::unlink(options.value("array-state").toLocal8Bit().constData());  // no board's file: no state, the shipped levels
@@ -128,6 +131,12 @@ int main(int argc, char** argv) {
 #ifdef IVX_AUDIO_NODE
     // Beside the socket: without it the car still has its sound.
     ivx::audio::NodePort node(service, installed.ids, options.value("heard-from-standin").toStdString());
+    if (directions)
+        node.directions([from = directions.get()](uint64_t begins, uint64_t ends) {
+            std::vector<ivx::audio::Heard::Reading> readings;
+            for (const auto& r : from->between(begins, ends)) readings.push_back({uint32_t(ends - r.at), r.degrees});
+            return readings;
+        });
     node.callCard(service.pipewire());  // where a call is heard: the phone's Bluetooth card, on PipeWire
     node.callMute(service.pipewire(), options.value("call-state").toStdString());  // a call's mute, on the car's side
     if (!node.listen(&error)) ivx::log::say(ivx::log::Warn, "no port for plugin nodes: %s", qPrintable(error));

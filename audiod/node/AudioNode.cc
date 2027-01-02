@@ -9,6 +9,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <iterator>
 #include <linux/tipc.h>
 #include <map>
 #include <mutex>
@@ -189,6 +190,12 @@ HeardAnswer SeatPort::handle_call(const HeardFrom& m, SeatPortState& s) {
     case ivx::audio::Heard::FrontPassenger: out.seat = system_heard_from_HeardSeat_HeardSeat_HEARD_FRONT_PASSENGER; break;
     case ivx::audio::Heard::Rear: out.seat = system_heard_from_HeardSeat_HeardSeat_HEARD_REAR; break;
     case ivx::audio::Heard::NotDetermined: break;
+    }
+    for (const auto& r : heard.readings) {
+        if (out.readings_count == std::size(out.readings)) break;
+        auto& to = out.readings[out.readings_count++];
+        to.before_ms = r.beforeMs;
+        to.degrees = r.degrees;
     }
     return out;
 }

@@ -16,6 +16,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -51,6 +52,10 @@ inline const std::vector<Param>& params() {
     };
     return table;
 }
+
+// What it says of a voice (the maker's table: read only): whether it hears one now, and from where: whole degrees, "orientation
+// depends on build configuration". How often it renews them, and where its zero lies, the maker does not say.
+inline constexpr Param VoiceActivity{"VOICEACTIVITY", 19, 32, true, 0, 1}, DoaAngle{"DOAANGLE", 21, 0, true, 0, 359};
 
 inline const Param* param(const std::string& name) {
     for (const auto& p : params())
@@ -111,6 +116,7 @@ public:
     // nowMs: a monotonic clock. Returns holds().
     bool tick(long nowMs);
     bool holds() const { return !at_.empty() && good_ >= Good && problems_.empty(); }
+    bool there() const { return !at_.empty(); }  // at the last look
     // The array's state, for her core (ivx-audiod writes it to /run/ivx/respeaker.json): {"array":"held"|"not held",
     // "at":…,"values":{… as last read back}} or {"array":"gone"}.
     std::string stateJson() const;
@@ -144,13 +150,40 @@ private:
     std::function<void(const std::string&)> say_;
     bool failed_ = false;
 };
+// Directions: from where the array hears a voice, for her core's question about a turn (README.md). A look every EveryMs at
+// most: does it hear a voice, and only then from where. What it said is in this process's memory for KeepMs and nowhere
+// else: in no log and no file, at no level. Times are CLOCK_MONOTONIC's, ms.
+class Directions {
+public:
+    static constexpr long EveryMs = 250;
+    static constexpr uint64_t KeepMs = 30000;
+    static constexpr size_t Most = 32;  // of one answer (ivx manifests/heard_from.art)
+    struct Reading {
+        uint64_t at;
+        uint16_t degrees;
+    };
+    explicit Directions(Usb& usb, long everyMs = EveryMs) : usb_(usb), every_(everyMs) {}
+    bool look(uint64_t now);  // on the thread of the Array's looks. false: the array did not answer
+    // The readings from `begins` to `ends`, the oldest first; more than Most: as many, evenly over the time. Any thread.
+    std::vector<Reading> between(uint64_t begins, uint64_t ends) const;
+    long everyMs() const { return every_; }
+
+private:
+    std::optional<double> read(const Param& p);
+    Usb& usb_;
+    const long every_;
+    mutable std::mutex m_;
+    std::deque<Reading> kept_;
+};
 // Watch: the looks on a thread of their own, every periodMs (Array::TickMs), the state put after each: a transfer takes
 // about 16 ms on pi4-nuc-5 (30 December 2026; up to 100 ms when the array hangs), which ivx-audiod's own thread, the
 // one that answers its clients, must not wait for. Lines go wherever the Array's and the StateFile's Say send them;
-// they are called on this thread. stop (or the destructor) ends it within one transfer.
+// they are called on this thread. stop (or the destructor) ends it within one transfer. directions (null: none): looked at
+// between them, on the same thread, for one device has one asker; not while the array is gone or does not answer.
 class Watch {
 public:
-    Watch(Array& array, StateFile& state, long periodMs = Array::TickMs) : array_(array), state_(state), period_(periodMs) {}
+    Watch(Array& array, StateFile& state, long periodMs = Array::TickMs, Directions* directions = nullptr)
+        : array_(array), state_(state), period_(periodMs), directions_(directions) {}
     ~Watch() { stop(); }
     void start();
     void stop();
@@ -159,6 +192,7 @@ private:
     Array& array_;
     StateFile& state_;
     long period_;
+    Directions* directions_;
     std::thread thread_;
     std::mutex m_;
     std::condition_variable cv_;

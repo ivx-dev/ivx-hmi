@@ -392,6 +392,112 @@ void watchOnItsThread() {
     std::puts("PASS the looks on their own thread: held in the state file; stopped at once");
 }
 
+// Where the array hears a voice: asked only while it hears one (one transfer, else two), kept with its time, given for the
+// question's own time; none outside it, none while nobody speaks, none that is no angle.
+void directionsHeard() {
+    CHECK(readValue(VoiceActivity) == 0xE0 && VoiceActivity.id == 19 && readValue(DoaAngle) == 0xC0 && DoaAngle.id == 21);
+    Fake usb;
+    Directions d(usb);
+    usb.keep(DoaAngle, 77);  // the last voice's, still there
+    usb.keep(VoiceActivity, 0);
+    CHECK(d.look(1000) && usb.reads == 1 && d.between(0, 5000).empty());
+    usb.keep(VoiceActivity, 1);
+    usb.keep(DoaAngle, 320);
+    CHECK(d.look(1250) && usb.reads == 3);
+    usb.keep(DoaAngle, 359);
+    CHECK(d.look(1500));
+    usb.keep(DoaAngle, 0);
+    CHECK(d.look(1750));
+    usb.keep(DoaAngle, 400);
+    CHECK(d.look(2000));
+    const auto r = d.between(1250, 1750);
+    CHECK(r.size() == 3 && r[0].at == 1250 && r[0].degrees == 320 && r[1].degrees == 359 && r[2].degrees == 0);
+    CHECK(d.between(1251, 1749).size() == 1 && d.between(1800, 9000).empty() && d.between(0, 1249).empty() && usb.writes == 0);
+    std::puts("PASS where a voice comes from: asked only while there is one, given for the question's time, nothing written");
+}
+
+// Kept for seconds only; a long turn's answer is as many as the message takes, over all of it.
+void directionsForSeconds() {
+    Fake usb;
+    Directions d(usb);
+    usb.keep(VoiceActivity, 1);
+    uint64_t t = 1000;
+    for (int i = 0; i < 400; i++, t += Directions::EveryMs) {
+        usb.keep(DoaAngle, i % 360);
+        CHECK(d.look(t));
+    }
+    const uint64_t last = t - Directions::EveryMs;
+    const auto r = d.between(0, t);
+    CHECK(r.size() == Directions::Most && r.back().at == last && r.front().at == last - Directions::KeepMs);
+    for (size_t i = 1; i < r.size(); i++) CHECK(r[i].at > r[i - 1].at && r[i].at - r[i - 1].at <= 4 * Directions::EveryMs);
+    CHECK(d.between(last - 1000, last).size() == 5);
+    std::puts("PASS kept for 30 s; a long turn: 32 readings over all of it");
+}
+
+// An array that does not answer, or is gone: one transfer, nothing kept.
+void directionsUnanswered() {
+    Fake usb;
+    Directions d(usb);
+    usb.keep(VoiceActivity, 1);
+    usb.dead = true;
+    CHECK(!d.look(1000) && usb.tries == 1);
+    usb.dead = false;
+    usb.at = "";
+    CHECK(!d.look(1250) && d.between(0, 5000).empty());
+    std::puts("PASS no answer: one transfer, no reading");
+}
+
+// On the looks' own thread: at most one look each period, the array's values looked at as before; no array: nothing is
+// asked; directions not wanted: no transfer more than before.
+void directionsOnTheWatch() {
+    const auto run = [](Fake& usb, Directions* d, std::vector<std::string>* said) {
+        char dir[] = "/tmp/respeaker-dir-XXXXXX";
+        CHECK(::mkdtemp(dir));
+        const std::string path = std::string(dir) + "/respeaker.json";
+        std::mutex m;
+        Array a(usb, board(), [&](Array::Level, const std::string& s) { std::lock_guard<std::mutex> l(m); if (said) said->push_back(s); });
+        StateFile state(path, [](const std::string&) {});
+        {
+            Watch w(a, state, 200, d);
+            w.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(700));
+            w.stop();
+        }
+        std::string text;
+        if (FILE* f = std::fopen(path.c_str(), "r")) {
+            char b[256] = {};
+            text.assign(b, std::fread(b, 1, sizeof b - 1, f));
+            std::fclose(f);
+        }
+        ::unlink(path.c_str());
+        ::rmdir(dir);
+        return text;
+    };
+    Fake usb;
+    usb.keep(VoiceActivity, 1);
+    usb.keep(DoaAngle, 321);
+    Directions d(usb, 50);
+    std::vector<std::string> said;
+    const auto text = run(usb, &d, &said);
+    const auto r = d.between(0, ~uint64_t(0));
+    CHECK(r.size() >= 3 && r.size() <= 15 && r[0].degrees == 321);
+    for (size_t i = 1; i < r.size(); i++) CHECK(r[i].at - r[i - 1].at >= 49);
+    const auto now = uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    CHECK(r.back().at <= now && r.back().at + 5000 > now);  // the clock her core's question is in
+    CHECK(text.find(R"("array":"held")") != std::string::npos && text.find("321") == std::string::npos);
+    for (const auto& s : said) CHECK(s.find("321") == std::string::npos);
+    Fake none;
+    none.at = "";
+    Directions d2(none, 10);
+    run(none, &d2, nullptr);
+    CHECK(none.reads == 0 && none.tries == 0 && d2.between(0, ~uint64_t(0)).empty());
+    Fake plain;
+    plain.keep(VoiceActivity, 1);
+    run(plain, nullptr, nullptr);
+    CHECK(plain.reads <= 4 * 2);  // the board's two values at each look, no more
+    std::puts("PASS on the looks' own thread, at its pace; in no state file and no line; no array: nothing asked; not wanted: nothing more");
+}
+
 int main() {
     encoding();
     config();
@@ -407,4 +513,8 @@ int main() {
     hungArray();
     staleStateRemoved();
     watchOnItsThread();
+    directionsHeard();
+    directionsForSeconds();
+    directionsUnanswered();
+    directionsOnTheWatch();
 }

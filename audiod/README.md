@@ -12,7 +12,7 @@ stays muted until its client has registered and asked again.
 | `Wire` | the names and values on the socket |
 | `heard/` | the model's files of the node that says which seat a turn was heard from; `heard/generate` makes them from ivx's `manifests/heard_from.art` |
 | `NodePort`, `node/` | the port for plugins that are Theia nodes: its model, its node, and its way to the policy |
-| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE] [--audio-capture [--capture-state FILE]] [--array FILE [--array-state FILE]]`, on PipeWire |
+| `main.cpp` | `ivx-audiod [--socket PATH] [--plugins DIR] [--services DIR] [--heard-from-standin FILE] [--audio-capture [--capture-state FILE]] [--array FILE [--array-state FILE] [--array-directions]]`, on PipeWire |
 | `CaptureService`, `wireplumber/` | who may hear the microphone; the session manager's hook and its check |
 | `fixture.cpp` | `ivx-audiod-fixture`: the same port on the simulated backend, for tests |
 | `client.cpp` | `ivx-audiod-client`: sends requests and prints what comes, for tests on a target |
@@ -243,6 +243,18 @@ nothing and gives write access to the array (USB 2886:0018) to ivx-audiod's user
 services hold (the security model's list of rights). `audio/Respeaker.h` has the parameters and their encoding, the
 maker's.
 
+### Where it hears a voice (`--array-directions`, off in every image)
+
+With the switch the same thread also asks the array, four times a second at most, whether it hears a voice
+(`VOICEACTIVITY`, 19/32), and only then from where (`DOAANGLE`, 21/0: whole degrees, 0 to 359; the maker says "orientation
+depends on build configuration", and not how often it is renewed). One transfer of about 16 ms, or two. The readings are
+in this process's memory for 30 s and go out in one way: in the answer to her core's `HeardFrom` (below), those within
+the turn, 32 at most. No log line, no file and no trace has one: the node is no reporting one (`reporting = false`), so
+Theia's tracer has nothing of its messages. The array gone, or not answering: none, until its next good look.
+
+This service does not judge them and knows no seat from them: whether a turn's readings agree, and which directions are
+the wheel's place, is her core's (nina-car, `cabin.wheel_sector`).
+
 ## Who may hear the microphone (`--audio-capture`, off in every image)
 
 With the switch the service decides who hears (IVX-AUD §9, `audio/Capture.h`); without it these operations are not known
@@ -315,10 +327,13 @@ CLOCK_MONOTONIC. She waits 100 ms at most, and no answer is `HEARD_NOT_DETERMINE
 driver is the owner, the front passenger a member, the rear and what is not determined a guest (IVX-AI section 10). It is
 a node of its own, so a plugin's question that waits for a busy service does not hold hers up, and the log has nothing of it.
 
-No microphone here knows it yet: without a stand-in the answer is always not determined, and everybody a guest. In
+No microphone here knows a seat: without a stand-in it is always not determined, and everybody a guest. The ReSpeaker
+array knows directions: with `--array-directions` the answer has its readings within the turn (`readings`: how long before
+the turn's end, and the degrees), and her core makes of them what it can. In
 the emulator `--heard-from-standin FILE` names a file, by agreement `/etc/ivx/heard-from`, that is read again at each
 question: one word, `driver`, `passenger`, `rear` or `unknown`. No file is the driver, any other word is unknown, and
-each answer says that it is a stand-in's.
+each answer says that it is a stand-in's. Directions after the word (`unknown 320`, or several: `unknown 320 40`) are a
+fixture for the readings: one every 250 ms of the turn, each in its turn. It is no array, and no car has it.
 
 ## Tests
 

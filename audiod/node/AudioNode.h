@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ivx::audio {
 
@@ -34,6 +35,10 @@ struct PluginAnswer {
 struct Heard {
     enum Seat { NotDetermined, Driver, FrontPassenger, Rear } seat = NotDetermined;
     bool standIn = false;  // no microphone says it
+    struct Reading {
+        uint32_t beforeMs = 0, degrees = 0;  // before the turn's end; in the array's own count
+    };
+    std::vector<Reading> readings;  // the microphone array's while it heard a voice, the oldest first
 };
 
 // What the service decides, on its way to one process of one plugin.

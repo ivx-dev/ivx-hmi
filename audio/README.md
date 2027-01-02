@@ -13,7 +13,7 @@ backend (step 4) come later.
 | `Random.h` | The product's token source (the OS random generator) |
 | `Simulated.h/.cpp` | The simulated backend, driven by tests |
 | `policy_test.cpp` | `//audio:policy_test` |
-| `Respeaker.h/.cpp` | The ReSpeaker array's (USB 2886:0018) parameters: the board's values (`/etc/ivx/target.d/respeaker.env`), set by ivx-audiod each time the array appears and read back, `//audio:respeaker_test` |
+| `Respeaker.h/.cpp` | The ReSpeaker array's (USB 2886:0018) parameters: the board's values (`/etc/ivx/target.d/respeaker.env`), set by ivx-audiod each time the array appears and read back; and, with `--array-directions`, from where it hears a voice (`Directions`: some seconds, in memory only, in no log), `//audio:respeaker_test` |
 | `GraphCheck.h` | `aud-graph-check`'s tone meter and role-loopback verdict, tested by `//audio:graph_check_test` |
 | `mutate.py` | The mutation check, run by hand: each rule reverted must fail the test |
 

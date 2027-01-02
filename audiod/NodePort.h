@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,6 +27,10 @@ public:
     // voice comes from (README.md); empty: nothing does, and no seat is ever determined.
     NodePort(AudioService& service, std::map<uint32_t, QString> plugins, std::string seatFile = {}, QObject* parent = nullptr);
     ~NodePort() override;
+    // What the microphone array heard a voice from, between two moments of CLOCK_MONOTONIC in ms (README.md); before listen,
+    // and called on the node's threads. None: no array says it.
+    using Directions = std::function<std::vector<Heard::Reading>(uint64_t begins, uint64_t ends)>;
+    void directions(Directions from) { directions_ = std::move(from); }
     bool listen(QString* error);
     // Where a call is heard: the card this service sets (README.md). None: a call's route is answered NoDevice.
     void callCard(CallCard* card) { card_ = card; }
@@ -71,6 +76,7 @@ private:
     AudioService& service_;
     const std::map<uint32_t, QString> plugins_;
     const std::string seatFile_;
+    Directions directions_;
     std::map<uint32_t, Client> clients_;            // by plugin
     std::set<uint32_t> before_;  // of these the process before is still to leave the name table
     std::vector<std::unique_ptr<Teller>> leaving_;  // closed; their last message may be under way
