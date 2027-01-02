@@ -1,7 +1,7 @@
 # What stands on the screen, by Nina's word. README.md
 name: screen
 id: 18                     # ivx manifests/addresses.yaml
-version: 0.1.3
+version: 0.1.4
 category: skills
 description: Nina opens an application on the screen, folds it away or makes it larger
 avatar: avatar.webp
