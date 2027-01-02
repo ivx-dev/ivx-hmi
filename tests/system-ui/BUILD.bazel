@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-exports_files(["main.cpp", "dials.cpp", "audio.cpp", "PersonaFixture.qml", "scripted-persona.sh"])
+exports_files(["main.cpp", "dials.cpp", "dials_usb.cpp", "audio.cpp", "PersonaFixture.qml", "scripted-persona.sh"])
 
 FEATURES = [
     "//features/radio:libradio-app.so",
@@ -37,6 +37,18 @@ sh_test(
     args = ["$(rootpath //system-ui:dials_ui_test)"] + ["$(rootpath %s)" % target for target in CARDS] +
            ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath //dials:dials-standin)"],
     data = ["//system-ui:dials_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "//dials:dials-standin"] + CARDS,
+    tags = ["block-network", "resources:tipc:1"],
+)
+
+# And with the program for the dials on USB, two boards' own logic at the other end of their ports: what the dials show, and what
+# the car's screen says of them.
+sh_test(
+    name = "dials_usb_ui_test",
+    size = "small",
+    srcs = ["run.sh"],
+    args = ["$(rootpath //system-ui:dials_usb_ui_test)"] + ["$(rootpath %s)" % target for target in CARDS] +
+           ["$(rootpath //system-ui:ivx-persona)", "$(rootpath PersonaFixture.qml)", "$(rootpath //dials/usb:dials-usb)"],
+    data = ["//system-ui:dials_usb_ui_test", "//system-ui:ivx-persona", "PersonaFixture.qml", "//dials/usb:dials-usb"] + CARDS,
     tags = ["block-network", "resources:tipc:1"],
 )
 

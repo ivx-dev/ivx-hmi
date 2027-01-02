@@ -43,6 +43,8 @@ namespace system_dials {
 // (system_dials_*); aliasing them here keeps callers'
 // signatures readable.
 using DialMoved = system_dials_DialMoved;
+using DialsThere = system_dials_DialsThere;
+using DialsShown = system_dials_DialsShown;
 
 
 
@@ -171,6 +173,8 @@ public:
     // gets emitted once. handle_call/handle_cast dispatch by
     // request type, not by port.
 
+    void handle_cast(const DialsShown& msg, DialSourceState& s);
+
 
 
     // ---- OTP init/1 — body in impl (DialSource_handlers.cc) ----------
@@ -192,6 +196,8 @@ public:
     // ---- send helpers — bodies in impl (the broadcast fan-out)
 
     void broadcast_dials_moved(const DialMoved& msg);
+
+    void broadcast_presence_there(const DialsThere& msg);
 
 
 private:
@@ -221,6 +227,23 @@ inline void DialSource::broadcast_dials_moved(const DialMoved& msg) {
                   "bound its repeated fields / strings smaller, or send it over RDS");
 #endif
     pg_.encode_broadcast_members<DialMoved>(msg);
+}
+
+inline void DialSource::broadcast_presence_there(const DialsThere& msg) {
+    // Ensure we're monitoring the group (OTP pg:monitor — idempotent), then cast
+    // `msg` to EACH watched member. group identity = msg_type_name<DialsThere>().
+    // The impl can call pg_members<DialsThere>() first to skip work when the list
+    // is empty (e.g. logcat stop-tailing) — this default just fans out to all.
+    pg_watch<DialsThere>();
+    // encode into the thread's pg buffer + cast to each member; a drop is counted,
+    // never silent, and a type too big for the wire does not build (PgClient.hh)
+#ifdef system_dials_DialsThere_size
+    // nanopb's max encoded size: a type the wire cannot carry does not build
+    static_assert(system_dials_DialsThere_size <= ::theia::runtime::kMaxPgPayload,
+                  "pg: DialsThere: nanopb max encoded size > kMaxPgPayload (65000 B): "
+                  "bound its repeated fields / strings smaller, or send it over RDS");
+#endif
+    pg_.encode_broadcast_members<DialsThere>(msg);
 }
 
 

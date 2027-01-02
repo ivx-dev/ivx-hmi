@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QTest>
+#include <QThread>
 #include <QtQml/qqmlextensionplugin.h>
 #include <csignal>
 #include <cstdio>
@@ -49,8 +50,9 @@ int main(int argc, char** argv) {
     QList<ivx::experience::Decision> made;
     QObject::connect(&host, &ivx::ui::PresentationHost::decided, [&](const auto& d) { made << d; });
     shell.core.useNodes(ivx::makePluginNodes());
+    shell.dialScreens.use(ivx::makeDialLink());
     int moves = 0;
-    QObject::connect(&shell.core, &ivx::Registry::dialed, [&] { ++moves; });
+    QObject::connect(&shell.dialScreens, &ivx::ui::DialScreens::moved, [&] { ++moves; });
     shell.core.discoverPlugins({}, [] { return ivx::Platform{}; });
     CHECK(shell.load() && QTest::qWaitForWindowExposed(shell.window));
     const auto touch = (folder + "/../fingers").toLocal8Bit();  // the touch screen's place: a pipe
@@ -308,6 +310,22 @@ int main(int argc, char** argv) {
     notch(RightBack);
     CHECK(host.marked() != at && active(""));
     std::puts("PASS HMI-T04 EXP-T32 the screen changes under a turning hand, or L8 starts anew: the rest of the turn is for nothing");
+
+    // The System UI stands still: what was turned meanwhile waits here, in Theia's hands, and is too old when its turn comes.
+    const auto stands = gain();
+    const int waited = moves;
+    for (int i = 0; i < 3; ++i) CHECK(give(LeftForward, 1) && give(LeftForward, 0));
+    QThread::msleep(700);
+    CHECK(moves == waited);
+    CHECK(wait([&] { return moves == waited + 3; }));
+    key(LeftBack);  // and a fresh one is what it was
+    CHECK(wait([&] { return gain() == stands - 5; }));
+    QTest::qWait(100);
+    CHECK(gain() == stands - 5);
+    shell.dials.told(ivx::Dial::LeftForward, 0);  // without a time
+    QTest::qWait(100);
+    CHECK(gain() == stands - 5);
+    std::puts("PASS DIAL-08 what waited while the System UI stood still is for nothing; the next turn counts");
 
     ::close(keyboard);
     CHECK(QFile::remove(device) && plug());

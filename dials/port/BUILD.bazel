@@ -1,0 +1,12 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+exports_files(["DialPort.h"], visibility = ["//system-ui:__pkg__"])
+
+# The node DialPort in the System UI's process.
+cc_library(
+    name = "port",
+    srcs = ["DialPort.cc", "DialPort.h"],
+    copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter", "-DQT_NO_KEYWORDS"],
+    visibility = ["//system-ui:__pkg__"],
+    deps = ["//dials:node", "//ivi-core:nodes", "//log:ivx_log"],
+)

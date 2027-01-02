@@ -113,6 +113,8 @@ public:
     void unmark();
     void expandMarked();  // or, on the settings page, into the marked card; inside it the control is used
     bool leaveMarked();   // out of the card on the settings page; false: it stands in none
+    QString markedOf() const;  // whose card the mark stands at or in, on the page that is seen; empty: none
+    QString dialsOf() const;   // whose page has both dials now; empty: none
     bool toPage(Dial event);  // a plugin's page that has the dials takes it; false: it is for nobody there
     void use();  // the card that is up was used, if one is
     // For a page that comes by itself (Visits.h): whose page is up once it has come to rest (`settings` too, empty: Home; none: it is on

@@ -33,6 +33,14 @@
 #define THEIA_CODEC_system_dials_DialMoved
 THEIA_DECLARE_REMOTE_CODEC(system_dials_DialMoved)
 #endif
+#ifndef THEIA_CODEC_system_dials_DialsThere
+#define THEIA_CODEC_system_dials_DialsThere
+THEIA_DECLARE_REMOTE_CODEC(system_dials_DialsThere)
+#endif
+#ifndef THEIA_CODEC_system_dials_DialsShown
+#define THEIA_CODEC_system_dials_DialsShown
+THEIA_DECLARE_REMOTE_CODEC(system_dials_DialsShown)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `DialMove` / `DIAL_MOVE_UNKNOWN`
@@ -49,4 +57,9 @@ inline constexpr DialMove DIAL_LEFT_FORWARD = system_dials_DialMove_DialMove_DIA
 inline constexpr DialMove DIAL_RIGHT_BACK = system_dials_DialMove_DialMove_DIAL_RIGHT_BACK;
 inline constexpr DialMove DIAL_RIGHT_PRESSED = system_dials_DialMove_DialMove_DIAL_RIGHT_PRESSED;
 inline constexpr DialMove DIAL_RIGHT_FORWARD = system_dials_DialMove_DialMove_DIAL_RIGHT_FORWARD;
+using DialsAsk = system_dials_DialsAsk;
+inline constexpr DialsAsk DIALS_ASK_NOTHING = system_dials_DialsAsk_DialsAsk_DIALS_ASK_NOTHING;
+inline constexpr DialsAsk DIALS_ASK_OTHER_DIAL = system_dials_DialsAsk_DialsAsk_DIALS_ASK_OTHER_DIAL;
+inline constexpr DialsAsk DIALS_ASK_PRESS_LEFT = system_dials_DialsAsk_DialsAsk_DIALS_ASK_PRESS_LEFT;
+inline constexpr DialsAsk DIALS_ASK_ONE_NAME = system_dials_DialsAsk_DialsAsk_DIALS_ASK_ONE_NAME;
 }  // namespace system_dials

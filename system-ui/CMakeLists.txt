@@ -12,11 +12,12 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 add_library(systemui STATIC
     Contracts.h FeatureModel.h FeatureModel.cpp Fonts.h Keyboard.h Keyboard.cpp LayoutManager.h
-    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp Appearance.h ScreenByWord.h ScreenByWord.cpp Shell.h Visits.h Visits.cpp
+    PresentationHost.h PresentationHost.cpp PersonaComponent.h PersonaComponent.cpp AudioHost.h AudioHost.cpp AudioLink.h AudioLink.cpp Dials.h Dials.cpp DialScreens.h DialScreens.cpp Appearance.h ScreenByWord.h ScreenByWord.cpp Shell.h Visits.h Visits.cpp
     AglShell.h AglShell.cpp)
 target_include_directories(systemui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../ivi-core" "${CMAKE_CURRENT_SOURCE_DIR}/../experience"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod" "${CMAKE_CURRENT_SOURCE_DIR}/../log")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../audio" "${CMAKE_CURRENT_SOURCE_DIR}/../audiod" "${CMAKE_CURRENT_SOURCE_DIR}/../log"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../dials/port")
 target_link_libraries(systemui PUBLIC Qt6::Quick Qt6::Network)
 if(DEFINED WIRE)
     # AUD's PipeWire backend needs the PipeWire client library (the pinned noble one).
@@ -62,7 +63,7 @@ elseif(IVX_PANE_RULES)
     target_compile_definitions(systemui PUBLIC IVX_PANE_RULES)
 endif()
 
-set(qml Main.qml TopBar.qml Icon.qml Page.qml Orb.qml PersonaPanel.qml Theme.qml)
+set(qml Main.qml TopBar.qml Icon.qml Page.qml Orb.qml PersonaPanel.qml DialsNotice.qml Theme.qml)
 list(TRANSFORM qml PREPEND "qml/")
 foreach(file IN LISTS qml)
     get_filename_component(alias "${file}" NAME)
@@ -79,7 +80,7 @@ target_link_libraries(ivx-system-ui PRIVATE systemui systemuiplugin)
 # or the target's own (IVX_THEIA). This program exports it to their views. Without it
 # such a plugin is refused.
 if(IVX_THEIA)
-    set(CORE_NODE core_node)
+    set(CORE_NODE core_node dials_port)
 endif()
 if(CORE_NODE)
     target_link_libraries(ivx-system-ui PRIVATE "${CORE_NODE}" systemui)
@@ -108,6 +109,12 @@ if(TEST_DIALS)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     qt_add_executable(dials_ui_test "${TEST_DIALS}")
     target_link_libraries(dials_ui_test PRIVATE systemui systemuiplugin "${CORE_NODE}" systemui Qt6::Test)
+endif()
+if(TEST_DIALS_USB)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+    qt_add_executable(dials_usb_ui_test "${TEST_DIALS_USB}")
+    target_include_directories(dials_usb_ui_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")  # dials/usb/Pty.hh, dials/firmware
+    target_link_libraries(dials_usb_ui_test PRIVATE systemui systemuiplugin "${CORE_NODE}" systemui Qt6::Test)
 endif()
 if(TEST_AUDIO)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

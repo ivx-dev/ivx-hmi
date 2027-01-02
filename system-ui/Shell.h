@@ -3,6 +3,7 @@
 #include "Reference.h"
 #include "Appearance.h"
 #include "AudioHost.h"
+#include "DialScreens.h"
 #include "Dials.h"
 #include "FeatureModel.h"
 #include "Keyboard.h"
@@ -72,7 +73,6 @@ struct Shell {
     Dials dials{host, audio};
     QMetaObject::Connection configured = QObject::connect(&core, &Registry::configure, &host, [this](const QString& id) { host.settings(id, "settings"); });
     QMetaObject::Connection configuredAt = QObject::connect(&core, &Registry::configureAt, &host, &PresentationHost::configure);
-    QMetaObject::Connection dialed = QObject::connect(&core, &Registry::dialed, &host, [this](Dial move) { dials.turn(move); });
     bool dialsRest = (qEnvironmentVariableIntValue("IVX_DIALS_REST") > 0 ? dials.restBetween(qEnvironmentVariableIntValue("IVX_DIALS_REST")) : void(), true);
     ScreenByWord screen{core, host, features, layout};
     Visits visits{core, host, features};
@@ -80,6 +80,8 @@ struct Shell {
     Appearance appearance;
     QMetaObject::Connection painted = QObject::connect(&appearance, &Appearance::changed, &core, [this] { core.setMode(appearance.mode()); });
     bool paintedFirst = (core.setMode(appearance.mode()), true);
+    DialScreens dialScreens{host, audio, features, appearance};
+    QMetaObject::Connection dialed = QObject::connect(&dialScreens, &DialScreens::moved, &host, [this](Dial move, qint64 made) { dials.told(move, made); });
 #ifdef IVX_PANE_RULES
     std::unique_ptr<PaneKeeper> pane;  // the left pane's rules; none: its plugins open in the middle
     bool usePane(const QString& rules, double seconds = 10) {  // before load()
@@ -122,12 +124,14 @@ struct Shell {
                                      {"features", QVariant::fromValue<QObject*>(&features)},
                                      {"layout", QVariant::fromValue<QObject*>(&layout)},
                                      {"appearance", QVariant::fromValue<QObject*>(&appearance)},
+                                     {"dials", QVariant::fromValue<QObject*>(&dialScreens)},
                                      {"persona", QVariant::fromValue<QObject*>(hasPersona ? &persona : nullptr)}});
         engine.loadFromModule("IVX.SystemUI", "Main");
         if (engine.rootObjects().isEmpty()) return false;
         window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         if (!window) return false;
         host.attach(window->contentItem());
+        dialScreens.watch(window);
         keyboard = std::make_unique<Keyboard>(host, layout, core);
         QObject::connect(keyboard.get(), &Keyboard::turnedToHer, &audio, [this] { audio.turnedTo("nina"); });
         if (hasPersona) {

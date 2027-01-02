@@ -283,6 +283,20 @@ QQuickItem* PresentationHost::dialled() const {
     return nullptr;
 }
 
+QString PresentationHost::dialsOf() const {
+    const auto* page = dialled();
+    if (!page || !page->property("dials").toBool()) return {};
+    if (fullSlot_ && fullSlot_->isVisible()) return shownFeature_;
+    for (auto at = settings_.cbegin(); at != settings_.cend(); ++at)
+        if (pageIn(at.value()) == page) return at.key();
+    return {};
+}
+
+QString PresentationHost::markedOf() const {
+    if (!settingsSlot_ || !settingsSlot_->isVisible()) return marked() ? marked_ : QString();
+    return settingsCard_ ? settings_.key(settingsCard_) : QString();
+}
+
 bool PresentationHost::toPage(Dial event) {
     auto* page = dialled();
     const bool both = page && page->property("dials").toBool();

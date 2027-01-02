@@ -21,7 +21,7 @@ public:
         PressLeft,  // two are there: which is the left one?
         OneName,    // two say the same name: neither is used
     };
-    using Told = std::function<void(Side, Kind)>;
+    using Told = std::function<void(Side, Kind, int64_t made)>;  // made: by the clock below, never later than it was
     using Say = std::function<void(bool wrong, const std::string&)>;
     using Clock = std::function<int64_t()>;  // ms; it goes on while the unit sleeps, as the dials' do
 
@@ -35,10 +35,12 @@ public:
     bool step(int ms, int stop = -1);
 
     // What a dial shows, kept for one that is plugged in later. On the thread of step().
-    void show(Side side, std::string title, std::optional<Value> value = {});
+    // words: the value as a person reads it, in place of its number. turns: a turn does something now.
+    void show(Side side, std::string title, std::optional<Value> value = {}, std::string words = {}, bool turns = true);
     void light(bool day, bool asleep);
 
     Asks asks() const { return asks_; }
+    bool there(Side side) const;  // it is used: its moves are told
 
 private:
     // One moment on both clocks: the dial's `ms` was not before `sent` here, and at most `trip` after it.

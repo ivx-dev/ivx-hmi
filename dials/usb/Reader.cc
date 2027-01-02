@@ -96,6 +96,10 @@ void Reader::look() {
 
 bool Reader::there(const Port& port) const { return !port.name.empty() && clock_() - port.heard <= Silent; }
 
+bool Reader::there(Side side) const {
+    return std::any_of(ports_.begin(), ports_.end(), [&](const auto& p) { return side != Side::None && p.second.side == side && there(p.second); });
+}
+
 bool Reader::flush(Port& port) {
     while (!port.out.empty()) {
         const ssize_t n = ::write(port.fd, port.out.data(), port.out.size());
@@ -155,7 +159,7 @@ void Reader::moved(Port& port, const FromDial& m) {
     const int64_t age = now - port.moment->sent - int32_t(m.ms - port.moment->ms);
     if (age > Late) ++late_;
     if (age > Late || age < -50) return;
-    if (port.side != Side::None) return told_(port.side, m.kind);
+    if (port.side != Side::None) return told_(port.side, m.kind, now - std::max<int64_t>(age, 0));
     if (port.asks != Asks::PressLeft || m.kind != Kind::Pressed || now - age < askedAt_ + TooSoon) return;
     left_ = port.name;
     right_ = asked_.first == left_ ? asked_.second : asked_.first;
@@ -224,17 +228,21 @@ void Reader::speak(Port& port) {
     const auto& old = port.shown;
     if (!old || old->side != face.side) port.out += sideLine(face.side);
     if (!old || old->title != face.title) port.out += titleLine(face.title);
+    if (!old || old->words != face.words) port.out += wordsLine(face.words);
     if (!old || !(old->value == face.value)) port.out += valueLine(face.value);
+    if (!old || old->turns != face.turns) port.out += turnsLine(face.turns);
     if (!old || old->day != face.day) port.out += lookLine(face.day);
     if (!old || old->asleep != face.asleep) port.out += asleepLine(face.asleep);
     port.shown = face;
 }
 
-void Reader::show(Side side, std::string title, std::optional<Value> value) {
+void Reader::show(Side side, std::string title, std::optional<Value> value, std::string words, bool turns) {
     if (side == Side::None) return;
     auto& face = faces_[side == Side::Right];
     face.title = asTitle(title);
     face.value = value && isValue(*value) ? value : std::nullopt;
+    face.words = asTitle(words);
+    face.turns = turns;
 }
 
 void Reader::light(bool day, bool asleep) { day_ = day, asleep_ = asleep; }

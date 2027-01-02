@@ -19,7 +19,7 @@ cc_library(
     name = "nodes",
     hdrs = ["Plugin.h", "PluginNodes.h", "Screen.h"],
     includes = ["."],
-    visibility = ["//ivi-core/node:__pkg__", "@screen//:__pkg__"],
+    visibility = ["//dials/port:__pkg__", "//ivi-core/node:__pkg__", "@screen//:__pkg__"],
     deps = [":car", "//plugins/common:view_link"],
 )
 

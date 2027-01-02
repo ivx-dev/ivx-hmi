@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Car.h"
-#include "Dial.h"
 #include "Plugin.h"
 #include "Screen.h"
 #include "../plugins/common/ViewLink.h"
@@ -71,8 +70,6 @@ public:
     // hearing for it has ended, or could not begin; why: a sentence for the person, or nothing.
     std::function<void(const QString& text, bool final)> dictated;
     std::function<void(bool on, const QString& why)> dictation;
-    // On a node's thread, once this serves: a dial was moved.
-    std::function<void(Dial)> dial;
     // On a node's thread, once this serves: Nina asks something of the screen. The answer comes on the Qt thread.
     std::function<void(const Screen::Wish&, Screen::Answer)> asked;
     virtual void screen(const Screen&) {}  // what stands there, at each change

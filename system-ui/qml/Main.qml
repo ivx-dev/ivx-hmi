@@ -10,6 +10,7 @@ Window {
     required property QtObject features
     required property QtObject layout
     required property QtObject persona
+    property QtObject dials: null       // DialScreens.h: what the car's two dials need a person for; none (the same test): nothing
     property QtObject appearance: null  // Appearance.h: day or night; none (a test of the System UI alone): night
 
     // Every colour of the System UI is a role of the Theme's, in the palette of the mode.
@@ -78,6 +79,13 @@ Window {
                     anchors.bottomMargin: edge ? 0 : Theme.px(12)
                     visible: false
                     clip: true
+                }
+                DialsNotice {
+                    objectName: "dials.notice"
+                    dials: window.dials
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.px(12)
                 }
             }
         }

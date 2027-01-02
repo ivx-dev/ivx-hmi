@@ -1,5 +1,6 @@
 #include "Dials.h"
 #include <QElapsedTimer>
+#include <ctime>
 
 namespace ivx::ui {
 
@@ -18,6 +19,15 @@ void Dials::restBetween(qint64 ms, std::function<qint64()> clock) {
         none_ = none;
     });
     none_ = host_.projection().dials == exp::Dials::None;
+}
+
+void Dials::told(Dial event, qint64 made) {
+    timespec now{};
+    ::clock_gettime(CLOCK_BOOTTIME, &now);
+    const qint64 age = qint64(now.tv_sec) * 1000 + now.tv_nsec / 1000000 - made;
+    const bool was = std::exchange(late_, age < 0 || age > Late);
+    if (!late_) return turn(event);
+    if (!was) qWarning("a move of a dial came %lld ms late, and is for nothing, as are others until one comes in time", static_cast<long long>(age));
 }
 
 bool Dials::held(Dial event) {

@@ -7,7 +7,7 @@ add_library(core_node STATIC CoreNode.cc ${PROJECT_SOURCE_DIR}/vehicle/state/Car
     ${CMAKE_CURRENT_SOURCE_DIR}/../../log/TheiaSink.cc ${sm}.pb.c ${supervisor}.pb.c)
 target_compile_definitions(core_node PRIVATE QT_NO_KEYWORDS)
 target_include_directories(core_node PRIVATE . .. ${PROJECT_SOURCE_DIR}/vehicle/state ${CMAKE_CURRENT_SOURCE_DIR}/../../log ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb dials_pb keyboard_pb screen_pb plugin_process theia::node_library Qt6::Core)
+target_link_libraries(core_node PUBLIC ivi_core_pb ivx_plugin_pb keyboard_pb screen_pb plugin_process theia::node_library Qt6::Core)
 
 # The installer's word to IVI Core about one plugin (ivx-docs, IVX-HMI-LIVE).
 add_executable(ivx-plugins ivx-plugins.cc)

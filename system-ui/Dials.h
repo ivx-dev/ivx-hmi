@@ -24,6 +24,11 @@ class Dials {
 public:
     Dials(PresentationHost& host, AudioHost& audio) : host_(host), audio_(audio) {}
     void turn(Dial event);
+    // As it comes from Theia: with when it was made, in ms of CLOCK_BOOTTIME, by which both the dials' reader and we count (it goes on
+    // while the unit sleeps, and nobody sets it). One that waited until it is older than 300 ms, here while this thread stood still or
+    // before, is for nothing: a hand turned what was on the screen then. So is one without a time.
+    void told(Dial event, qint64 made);
+    static constexpr qint64 Late = 300;
 
     // HMI-T04: a hand that is turning when the screen changes by something else than its own turn (Nina's card, a finger, a
     // call, a new session) turns on for nothing, and presses nothing, until the dials have rested. The volume is not held.
@@ -39,6 +44,7 @@ private:
     std::function<qint64()> clock_;
     bool own_ = false, moved_ = false;  // what is decided now is of a turn; something else has changed the screen since the last one
     bool none_ = false;
+    bool late_ = false;  // the last one was
 };
 
 }  // namespace ivx::ui

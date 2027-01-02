@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
     QStringList facilities{"ivx-view/1"};
 #ifdef IVX_PLUGIN_NODES
     shell.core.useNodes(ivx::makePluginNodes());
+    shell.dialScreens.use(ivx::makeDialLink());
     facilities << "ivx-view/2";
 #endif
 #ifdef IVX_WEB_PAGES

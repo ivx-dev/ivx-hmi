@@ -5,6 +5,13 @@ add_library(dials_pb STATIC ${message}.pb.c)
 target_include_directories(dials_pb PUBLIC ${CMAKE_CURRENT_BINARY_DIR} .)
 target_link_libraries(dials_pb PUBLIC theia::view_node)
 
+# The System UI's end.
+add_library(dials_port STATIC port/DialPort.cc)
+target_compile_features(dials_port PRIVATE cxx_std_20)
+target_compile_definitions(dials_port PRIVATE QT_NO_KEYWORDS)
+target_include_directories(dials_port PRIVATE . ../ivi-core ../log)
+target_link_libraries(dials_port PUBLIC dials_pb theia::runtime Qt6::Core)
+
 # For the emulator's image, never for a car's.
 option(IVX_DIALS_STANDIN "Build and install the dials' stand-in, six keys of a keyboard" OFF)
 if(IVX_DIALS_STANDIN)

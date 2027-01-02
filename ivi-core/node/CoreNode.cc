@@ -7,7 +7,6 @@
 
 #include "system/ivx_plugin/ivx_plugin.pb.h"  // the generated header names its types and does not include it
 #include "lib/CorePort.hh"
-#include "lib/DialPort.hh"
 #include "lib/ScreenPlugin.hh"
 #include "Attach.h"
 #include "model.h"
@@ -62,14 +61,6 @@ CarPluginAnswer CorePort::handle_call(const CarMarketRefresh&, CorePortState& s)
 
 }  // namespace system_ivi_core
 
-namespace system_dials {
-
-void DialPort::init(DialPortState&) {}
-void DialPort::handle_info(const char*, DialPortState&) {}
-void DialPort::handle_cast(const DialMoved& m, DialPortState& s) { s.moved(m.move); }
-
-}  // namespace system_dials
-
 namespace system_screen {
 
 void ScreenPlugin::init(ScreenPluginState&) {}
@@ -89,7 +80,6 @@ namespace {
 
 namespace rt = ::theia::runtime;
 using system_ivi_core::CorePort;
-using system_dials::DialPort;
 using system_screen::ScreenPlugin;
 
 template <size_t N> void put(char (&to)[N], const QString& from) {
@@ -215,18 +205,6 @@ public:
             if (*name) request["name"] = QString::fromUtf8(name);
             return answered(askMarket(request, 500));
         };
-        dials_.state().moved = [this](system_dials_DialMove move) {
-            using namespace system_dials;
-            switch (move) {
-            case DIAL_LEFT_BACK: return dial(Dial::LeftBack);
-            case DIAL_LEFT_PRESSED: return dial(Dial::LeftPressed);
-            case DIAL_LEFT_FORWARD: return dial(Dial::LeftForward);
-            case DIAL_RIGHT_BACK: return dial(Dial::RightBack);
-            case DIAL_RIGHT_PRESSED: return dial(Dial::RightPressed);
-            case DIAL_RIGHT_FORWARD: return dial(Dial::RightForward);
-            default: return;
-            }
-        };
         screen_.state().now = [this] {
             const std::lock_guard lock(mutex_);
             return wire(stands_);
@@ -241,7 +219,6 @@ public:
         if (hearing_) hearing_->quit();
         mux_.stop();
         hearing_.reset();
-        if (turning_) dials_.stop("end");
         if (showing_) screen_.stop("end");
         if (serving_) node_.stop("end");
     }
@@ -293,9 +270,6 @@ public:
         mux_.register_call<system_ivi_core_CarPluginInstall, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarPluginRemove, system_ivi_core_CarPluginAnswer>(bound, node_);
         mux_.register_call<system_ivi_core_CarMarketRefresh, system_ivi_core_CarPluginAnswer>(bound, node_);
-        auto* turned = dial ? mux_.bind_node(dials_, DialPort::kTipcType, DialPort::kTipcInstance) : nullptr;
-        if (turned) mux_.register_cast<system_dials_DialMoved>(turned, dials_);
-        else if (dial) ivx::log::say(ivx::log::Warn, "TIPC gives the dials no address: they do nothing\n");
         auto* shown = asked && version_ ? mux_.bind_node(screen_, ScreenPlugin::kTipcType, ScreenPlugin::kTipcInstance) : nullptr;
         if (shown) {
             using namespace system_screen;
@@ -313,8 +287,6 @@ public:
         if (hearing_) hearing_->start();
         if (shown) screen_.start();
         showing_ = shown;
-        if (turned) dials_.start();
-        turning_ = turned;
         serving_ = true;
         watch_ = std::make_unique<CarWatch>([this](CarState now) { if (car) car(now); });
         supervisor_ = std::make_unique<SupervisorWatch>([this](const auto& now) { if (processes) processes(now); });
@@ -432,7 +404,6 @@ private:
     rt::TimerService timers_;
     rt::TipcMux mux_;
     CorePort node_;
-    DialPort dials_;
     ScreenPlugin screen_;
     std::unique_ptr<plugin::Attach> nina_;  // the screen's, to her
     std::unique_ptr<rt::HeartbeatPublisher> beat_;
@@ -449,7 +420,7 @@ private:
     std::string start_;
     Screen stands_;
     uint64_t revision_ = 1;
-    bool serving_ = false, turning_ = false, showing_ = false;
+    bool serving_ = false, showing_ = false;
 };
 
 }  // namespace

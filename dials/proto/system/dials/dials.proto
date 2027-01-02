@@ -14,7 +14,39 @@ enum DialMove {
     DialMove_DIAL_RIGHT_FORWARD = 6;
 }
 
+enum DialsAsk {
+    DialsAsk_DIALS_ASK_NOTHING = 0;
+    DialsAsk_DIALS_ASK_OTHER_DIAL = 1;
+    DialsAsk_DIALS_ASK_PRESS_LEFT = 2;
+    DialsAsk_DIALS_ASK_ONE_NAME = 3;
+}
+
 message DialMoved {
     DialMove move = 1;
+    uint64 made_ms = 2;
+}
+
+message DialFace {
+    string title = 1;
+    string value = 2;
+    string unit = 3;
+    bool turns = 4;
+    bool ranged = 5;
+    sint32 at = 6;
+    sint32 least = 7;
+    sint32 most = 8;
+}
+
+message DialsShown {
+    DialFace left = 1;
+    DialFace right = 2;
+    bool day = 3;
+    bool asleep = 4;
+}
+
+message DialsThere {
+    bool left = 1;
+    bool right = 2;
+    DialsAsk asks = 3;
 }
 

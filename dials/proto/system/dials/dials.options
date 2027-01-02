@@ -6,3 +6,7 @@
 # Defaults: max_size 64, max_count 16;
 # override per field with an .art `[max_size:N]` / `[max_count:N]` option
 # (also: fixed_count, fixed_length, int_size, type:FT_*).
+
+system_dials.DialFace.title   max_size:49
+system_dials.DialFace.value   max_size:33
+system_dials.DialFace.unit   max_size:9

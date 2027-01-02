@@ -26,25 +26,28 @@ nothing, nor does a press within half a second of the question. The press that a
 - Two say the same name: neither is used, and the log says so. With our firmware this does not happen.
 - A third one is for nothing.
 
-### What the System UI must show for that
+### What a person is told
 
-**Not built.** `Reader::asks()` says which of these it is, but there is no message for it yet in ivx's `manifests/dials.art`:
+`Reader::asks()` says it, `DialsThere` of ivx's `manifests/dials.art` brings it to the System UI once a second and at each change, and that has a line for
+it at the lower edge of the middle ([`DialsNotice.qml`](../../system-ui/qml/DialsNotice.qml)), which a tap puts away:
 
 | `asks()` | On the car's screen |
 |---|---|
-| `PressLeft` | "Press the left dial." until it is pressed, then for a moment which one is which |
+| `PressLeft` | "Press the left dial." until it is pressed; then "Thank you. Left and right are known now." for four seconds |
 | `OtherDial` | "One dial is not known. Connect both." |
-| `OneName` | "The dials have the same name. Neither works." for a workshop |
+| `OneName` | "The dials have the same name. Neither works.", for a workshop |
 | `Nothing` | nothing |
 
-Until then the dials say it on their own screens (`Press the left dial`, `Connect the other dial`, `Two with one name`), in English.
+The dials say it on their own screens as well (`Press the left dial`, `Connect the other dial`, `Two with one name`), in English.
+
+## What a settled dial shows
+
+What the System UI says (`DialsShown`): what a turn is for, the value in words with its unit, an arc where it has a least and a most, muted colours when
+a turn is for nothing, day or night, and dark while the car's screen shows nothing. Three seconds without it, and the dial shows `Left` or
+`Right`, by night.
 
 ## What is open
 
-- **What a dial shows.** `Reader::show` and `Reader::light` (title, value, day or night, asleep) are there and tested, and nobody calls
-  them: that too needs a message from the System UI in `manifests/dials.art`. Until then a settled dial shows `Left` or `Right`, by night.
-- **Late in the System UI.** A move is dropped when it is older than 300 ms up to where Theia takes it. `DialMoved` has no time,
-  so what waits in a System UI that stands still is not dropped by anybody.
 - Not tried with a board ([what to try](../firmware/README.md#to-try-with-the-boards)).
 
 `reader_test` has the cases over ptys with the firmware's own logic at the other end; `usb_test` runs the program and Theia too.

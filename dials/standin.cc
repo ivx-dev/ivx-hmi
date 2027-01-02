@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <iterator>
 #include <map>
@@ -30,6 +31,13 @@ namespace {
 namespace rt = ::theia::runtime;
 
 constexpr rt::TipcAddr SystemUi{0xD0495306u, 0u, "dial_port"};
+
+// DialMoved's clock.
+uint64_t boottime() {
+    timespec t{};
+    ::clock_gettime(CLOCK_BOOTTIME, &t);
+    return uint64_t(t.tv_sec) * 1000 + uint64_t(t.tv_nsec / 1000000);
+}
 
 // Beside the dials' moves: two fingers on the left pane, one size smaller or larger.
 constexpr int Smaller = -1, Larger = -2;
@@ -233,6 +241,7 @@ private:
         }
         DialMoved m{};
         m.move = static_cast<DialMove>(move);
+        m.made_ms = boottime();
         const bool there = rt::cast(node_, m, SystemUi, nullptr, 100);
         if (there != there_) node_.log().info(there ? "the System UI takes them" : "no System UI: a turn is for nothing");
         there_ = there;
@@ -279,5 +288,6 @@ std::unique_ptr<Keyboards> keyboards;
 
 void DialSource::init(DialSourceState&) { keyboards = std::make_unique<Keyboards>(*this); }
 void DialSource::handle_info(const char*, DialSourceState&) {}
+void DialSource::handle_cast(const DialsShown&, DialSourceState&) {}  // a keyboard shows nothing, and never asks for it
 
 }  // namespace system_dials

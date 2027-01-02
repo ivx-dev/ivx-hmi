@@ -57,14 +57,11 @@ ok   op       PluginAttach                                  a plugin says it is 
 ok   op       CarPluginLive                                 the installer says a plugin was laid, exchanged or goes (IVX-HMI-LIVE)
 ok   op       CarPluginsNow                                 the registry's plugins and their states, read
 
-# ---- the screen plugin (show, fold, larger, smaller) and the dials: layout and input (ruling: g) ----
+# ---- the screen plugin (show, fold, larger, smaller): layout (ruling: g); the dials are the System UI's own (dials/port) ----
 ok   dep      @screen//:node                                the screen plugin's node: layout
 ok   link     screen_pb                                     its messages
 ok   include  lib/ScreenPlugin.hh                           its node
 ok   include  model.h                                       its model's word (bazel/plugin.bzl)
-ok   dep      //dials:node                                  the dials: input to the plugin in focus
-ok   link     dials_pb                                      their messages
-ok   include  lib/DialPort.hh                               their node
 
 # ---- the views' surfaces (ruling: f) ----
 ok   call     ProjectionSurface.cpp:socket(AF_UNIX)         the projection's frames: it composes a surface

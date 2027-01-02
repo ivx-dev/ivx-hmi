@@ -30,7 +30,7 @@ struct Car {
     void start() {
         reader.reset();
         reader = std::make_unique<Reader>(
-            ports(), kept(), [this](Side side, Kind kind) { told += side == Side::Left ? "L" : "R", told += kind == Kind::Back ? "- " : kind == Kind::Pressed ? "! " : "+ "; },
+            ports(), kept(), [this](Side side, Kind kind, int64_t when) { made = when, told += side == Side::Left ? "L" : "R", told += kind == Kind::Back ? "- " : kind == Kind::Pressed ? "! " : "+ "; },
             [this](bool, const std::string& what) { said += what + "\n"; }, [this] { return now; });
     }
     std::string ports() const { return (home / "ports").string(); }
@@ -80,6 +80,7 @@ struct Car {
 
     fs::path home;
     int64_t now = 5000000000;  // beyond 32 bits
+    int64_t made = 0;  // the last move
     std::string told, said;
     std::vector<PtyDial*> dials;
     std::unique_ptr<Reader> reader;
@@ -286,6 +287,30 @@ void broken() {
     PASS("DIALS-USB-6 a broken line, one too long, an unknown one, another protocol, a broken file: nothing of it is taken");
 }
 
+// For the System UI: which are there, and when a move was made.
+void said() {
+    Car car("said");
+    car.keep(Sides);
+    PtyDial a(A, car.link("ttyACM0"), 1), b(B, car.link("ttyACM1"), 2);
+    car.dials = {&a};
+    CHECK(!car.reader->there(Side::Left) && !car.reader->there(Side::None));
+    car.meet();
+    CHECK(car.reader->there(Side::Left) && !car.reader->there(Side::Right) && !car.reader->there(Side::None));
+    car.dials = {&a, &b};
+    car.meet();
+    CHECK(car.reader->there(Side::Left) && car.reader->there(Side::Right));
+    const auto made = car.now;
+    a.moved(Kind::Forward, made);
+    a.run(car.now);
+    car.now += 200;  // it waited in the port
+    CHECK(car.until([&] { return car.told == "L+ "; }));
+    CHECK(car.made <= made && made - car.made <= 100);  // never said to be younger than it is; the test's clock goes by 50 ms
+    car.dials = {&b};
+    car.pass(4000);
+    CHECK(!car.reader->there(Side::Left) && car.reader->there(Side::Right));
+    PASS("DIALS-USB-10 it knows which of the two are there, and of a move when it was made, not when it came");
+}
+
 void replaced() {
     Car car("replaced");
     car.keep(Sides);
@@ -321,6 +346,12 @@ void shown() {
     car.reader->show(Side::Left, "Volume", Value{5, 3, 3});  // no range
     CHECK(car.until([&] { return a.dial.face().title == "Volume" && !a.dial.face().value; }));
     CHECK(b.dial.face().title.empty());
+    a.heard.clear();
+    car.reader->show(Side::Left, "Volume", Value{4500, 0, 10000}, "Muted", false);  // in words, and a turn is for nothing
+    CHECK(car.until([&] { return !a.dial.face().turns; }));
+    CHECK(a.heard == "words Muted\nvalue 45 0 100\nturns no\n" && a.dial.face().words == "Muted");
+    car.reader->show(Side::Left, "Volume", Value{4500, 0, 10000}, "45 %");
+    CHECK(car.until([&] { return a.dial.face().words == "45 %" && a.dial.face().turns; }));
     PASS("DIALS-USB-8 a dial shows what it is told, and is told only what has changed");
 }
 
@@ -333,6 +364,7 @@ int main() {
     oneName();
     fast();
     broken();
+    said();
     replaced();
     shown();
     return failed != 0;

@@ -547,7 +547,6 @@ void Registry::useNodes(std::unique_ptr<PluginNodes> nodes) {
             else done("no such change: " + what);
         }, Qt::QueuedConnection);
     };
-    nodes_->dial = [this](Dial move) { QMetaObject::invokeMethod(this, [this, move] { emit dialed(move); }, Qt::QueuedConnection); };
     nodes_->asked = [this](const Screen::Wish& wish, Screen::Answer answer) {
         QMetaObject::invokeMethod(this, [this, wish, answer = std::move(answer)]() mutable {
             screenAsked ? screenAsked(wish, std::move(answer)) : answer(Screen::Outcome::NotSeen, {});
